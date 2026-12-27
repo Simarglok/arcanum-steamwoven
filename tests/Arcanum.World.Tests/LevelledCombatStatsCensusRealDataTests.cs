@@ -155,7 +155,7 @@ public sealed class LevelledCombatStatsCensusRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         var installed = InstalledCompanions.Read(root);
-        var records = AreaSpellCasting.Records(AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Arcanum.dat")).Data!);
+        var records = AreaSpellCasting.Records(AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Arcanum.dat"), Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data!);
         var spells = records.SelectMany((record, number) => record.Data.Components.Select(c => c.Data).OfType<Arcanum.Data.Magic.EffectData>().Where(e => e.Add).Select(e => (Effect: e.Effect, Spell: number)))
             .Distinct().ToLookup(e => e.Effect, e => e.Spell);
         var rules = spells.Select(group => installed.Hero.Effects!(group.Key)).OfType<Arcanum.Data.Characters.EffectRule>().Select(SessionEffectDefinition.FromRule)

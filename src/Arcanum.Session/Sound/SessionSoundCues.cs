@@ -95,6 +95,15 @@ public static class SessionSoundCues
     }
 
     /// <summary>
+    /// The sound of a trap's shot that struck (audio study SN42; 0x4BCDC0, 0x4B2870, 0x4B2F60), on its shooter object: the trap native clears the weapon of the attack, so it is a bare-handed hit on what was struck, whatever
+    /// the damage step did, and never a critical one or a miss. The shot itself has no use sound.
+    /// </summary>
+    /// <param name="target">What is struck: a critter, an object or a wall (null: its fields do not read, no sound).</param>
+    /// <param name="targetArmor">The body armour (wear slot 1006) a critter target wears, if any.</param>
+    public static PlacedSoundCue? TrapShotHit(ObjectSoundFields? target, ObjectSoundFields? targetArmor) =>
+        SoundCueRules.AttackResult(AttackSoundOutcome.Hit, null, null, target is null ? null : HitTarget(target, targetArmor), SoundLocalPc.Absent).SingleOrDefault();
+
+    /// <summary>
     /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the sound an attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>) plays on the attacker, the weapon's sound base + 7
     /// (<see cref="ItemSoundAction.OutOfAmmo"/>), nothing for a weapon without a sound base or for any other refusal or none; the use sound of the swing's start is not replaced.
     /// </summary>

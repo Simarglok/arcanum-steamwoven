@@ -756,7 +756,11 @@ public partial class AreaInventoryGridArea : Control
         if (ServiceLook) { NoItem(); return; }
         if (BarterLook)
         {
-            if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade) Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade)
+            {
+                _stillItem = null;
+                Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            }
             else NoItem();
             return;
         }
@@ -811,6 +815,9 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not { } held) return;
         Held = null;
         _overGamble = false;
+        // A drop on a grid or a doll slot of either side ends the rest (0x575200 and 0x575360 zero 0x681458): the next one is quoted anew on the same item too, and the drop's
+        // text stays over no item. The bet box, the drop and use boxes and a release outside do not.
+        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) _stillItem = null;
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
         QueueRedraw();
@@ -949,6 +956,10 @@ public partial class AreaInventoryGridArea : Control
         drawArt(art, x, y);
     }
 
+    // The colour a grid item's picture is multiplied by (ledger R5763-1), with HD on too (the pack holds no picture of a broken item, as the original has none).
+    private static Color ItemTint(bool broken) => broken
+        ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
+
     // A draw of the frame, or of the held item over the ringed buttons while any of them is the kit's.
     private void Paint(Action<CanvasItem> paint)
     {
@@ -1053,7 +1064,7 @@ public partial class AreaInventoryGridArea : Control
             var place = Scaled(x, y, texture.GetWidth(), texture.GetHeight());
             if (!Flat(number, 0, place)) DrawTextureRect(texture, place, false);
         }
-        void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, Vector2? origin = null, string? name = null)
+        void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, Vector2? origin = null, string? name = null, bool broken = false)
         {
             if (texture is null)
             {
@@ -1069,7 +1080,7 @@ public partial class AreaInventoryGridArea : Control
             var placed = origin is { } at ? new Rect2(at + new Vector2(x - rect.X, y - rect.Y) * _scale, new Vector2(w, h) * _scale) : Scaled(x, y, w, h);
             Paint(canvas =>
             {
-                canvas.DrawTextureRect(texture, placed, false);
+                canvas.DrawTextureRect(texture, placed, false, ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, placed, texture);
             });
         }
@@ -1145,7 +1156,7 @@ public partial class AreaInventoryGridArea : Control
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
-                name: item.Name);
+                name: item.Name, broken: item.Broken);
         }
         foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
         {
@@ -1216,7 +1227,7 @@ public partial class AreaInventoryGridArea : Control
             if (!Flat(number, 0, place)) DrawTextureRect(texture, place, false);
         }
         // An item's art centred in its rectangle (scaled down when larger) and cut to the band from clipTop to clipBottom of the frame.
-        void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, string name, float clipTop = float.MinValue, float clipBottom = float.MaxValue)
+        void Item(Texture2D? texture, (float X, float Y, float Width, float Height) rect, string name, float clipTop = float.MinValue, float clipBottom = float.MaxValue, bool broken = false)
         {
             var (top, bottom) = (Math.Max(rect.Y, clipTop), Math.Min(rect.Y + rect.Height, clipBottom));
             if (bottom <= top) return;
@@ -1236,7 +1247,7 @@ public partial class AreaInventoryGridArea : Control
             var ratio = texture.GetHeight() / h;
             Paint(canvas =>
             {
-                canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio));
+                canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio), ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, Scaled(x, from, w, to - from), texture);
             });
         }
@@ -1312,7 +1323,7 @@ public partial class AreaInventoryGridArea : Control
         {
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
-                AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name);
+                AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name, broken: item.Broken);
         }
         if (heroDoll)
         {
@@ -1371,7 +1382,7 @@ public partial class AreaInventoryGridArea : Control
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
             if ((barter is not null ? AreaBarterArtLayout.ItemRect(item, _lootScroll) : AreaLootArtLayout.ItemRect(item, _lootScroll)) is null) continue;
             Item(look.ItemArt(item.Entity), barter is not null ? AreaBarterArtLayout.FullRect(item, _lootScroll) : AreaLootArtLayout.FullRect(item, _lootScroll),
-                item.Name, shownTop, shownBottom);
+                item.Name, shownTop, shownBottom, item.Broken);
         }
         // ARC-DEV-339: the arrange button every mode makes (IW30), the barter window's too.
         DrawButton(look, AreaWindowButton.Arrange, AreaInventoryArtLayout.ArrangeButton.X, AreaInventoryArtLayout.ArrangeButton.Y);

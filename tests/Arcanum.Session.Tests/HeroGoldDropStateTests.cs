@@ -67,18 +67,18 @@ public sealed class HeroGoldDropStateTests
     }
 
     [TestMethod]
-    public void Two_drops_on_one_tile_make_a_junk_pile_and_a_loot_merges_the_coins()
+    public void Two_drops_on_one_tile_make_one_stack_and_a_loot_merges_the_coins()
     {
         using var owner = Hero();
         Assert.AreEqual("made:1", owner.DropHeroGold(owner.Version, 50, GoldPile).Item);
         Assert.AreEqual("made:2", owner.DropHeroGold(owner.Version, 70, GoldPile).Item);
         var junk = owner.QueryJunkPiles().Single();
-        CollectionAssert.AreEquivalent(new[] { "made:1", "made:2" }, junk.Items.Select(item => item.Entity).ToArray(), "gold piles do not merge on the ground (JP8)");
+        CollectionAssert.AreEqual(new[] { "made:1" }, junk.Items.Select(item => item.Entity).ToArray(), "the second drop joins the first one's stack (R5774-1)");
         Assert.AreEqual(265, owner.QueryGold());
-        var looted = owner.LootItem(owner.Version, junk.Entity, "made:2", Accept);
+        var looted = owner.LootItem(owner.Version, junk.Entity, "made:1", Accept);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (looted.Disposition, looted.Failure));
-        Assert.AreEqual(335, owner.QueryGold());
-        Assert.IsFalse(owner.QueryJunkPiles().Single().Items.Any(item => item.Entity == "made:2"));
+        Assert.AreEqual(385, owner.QueryGold());
+        Assert.AreEqual(0, owner.QueryJunkPiles().Single().Items.Count);
     }
 
     [TestMethod]

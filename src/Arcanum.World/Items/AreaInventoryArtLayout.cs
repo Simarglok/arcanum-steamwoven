@@ -21,6 +21,10 @@ public static class AreaInventoryArtLayout
     public const int DropOffArt = 224, DropOnArt = 225, UseOffArt = 342, UseOnArt = 343;
     public static readonly (int X, int Y) DropBox = (703, 344), UseBox = (703, 290);
 
+    /// <summary>The tint of a broken item's picture in the two grids of the window (ledger R5763-1, 0x5776A8 and 0x577FBC): the original multiplies each colour of the
+    /// art's palette by it, so the red part stays and green and blue go to 0; what is transparent stays so. The dolls, the cursor and the hotkey bar draw the item untinted.</summary>
+    public static readonly (int Red, int Green, int Blue) BrokenTint = (255, 0, 0);
+
     /// <summary>ARC-DEV-339 (B54): the arrange button (art 340 <c>tiny_butt</c>, 28 × 27) every mode of the window makes on open at (763, 197) of the
     /// window (0x572815..0x57287C, ledger IW30, IW37): its release calls the arrange function 0x4670A0, which lays the hero's items out again
     /// (<see cref="Arcanum.Simulation.Items.InventoryArrangeRules"/>); the first press after the window opens lays them out row by row, the next

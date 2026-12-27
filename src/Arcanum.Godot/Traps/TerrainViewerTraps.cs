@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-2620 (OD7–OD11, 0x43F1C0 → 0x43CCA0 → 0x423FF0, 0x459740): a scenery, trap or container the break destroyed ends its goal runs and tells its spell runs, as a script's destroy does (the trap fired before the break, the interrupt first).
         if (AreaObjectBreakHost.EndsRuns(steps) && ShownObjectRef(row) is { } destroyed) EndDestroyedObjectRuns(destroyed);
         // ARC-RENDER-1126 (OD15): the busting or destroying sound plays after the dispatch.
-        PlayObjectBreakSounds(row, steps);
+        _sound.PlayObjectBreakSounds(row, steps);
     }
 
     private void RunObjectBreakScripts(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null, Action? interrupt = null)

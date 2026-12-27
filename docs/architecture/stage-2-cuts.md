@@ -241,14 +241,19 @@ class; the restore of each class moves into it in the same step.
 ### The classes after the cut
 
 The report tells apart what a class keeps and what callers pass to it with a call ([the two numbers](../workflow/port-report.md#the-two-numbers)). The limit is for what is kept. Measured on
-`main` of 2026-12-26 with the spell runs cut out (#6076):
+`bd3912ff0`, the `main` of 2026-12-26 with all cuts in; what the whole of stage 2 brought is on the page of [the checkpoint](stage-2-checkpoint.md):
 
 | Class | Limit | Kept | Passed with calls | What is passed |
 | --- | --- | --- | --- | --- |
 | `FlightDomain` | 10 | 2 | 0 | - |
 | `CarryDomain` | 10 | 3 | 0 | - |
+| `ObjectFlagDomain` | 10 | 0 | 0 | - |
 | `SpellRunDomain` | 10 | 3 | 31 | `ISpellRunHost` (27) and `ISpellInvocationWorld` (4); both lead back to `GameSessionOwner` |
+| `SessionRestore` | 10 | 0 | 1 | The question for the hero's map (`heroMap` of `Read`), read from the code: the report does not see a delegate given to a static class ([#6153](https://github.com/Simarglok/arcanum-steamwoven/issues/6153)) |
+| `ViewerSound` | 40 | 26 | 1 | The question where an object of a script stands (`where` of `PlayScriptSound`) |
 | `ViewerEyeCandy` | 40 | 22 | 1 | The question whether a light is near enough (`near` of `AddEyeCandyLights`) |
+| `ViewerBodies` | 40 | 25 | 0 | - |
+| `ViewerFallenBodies` | 40 | 25 | 0 | - |
 | `FateWindow` | 40 | 12 | 0 | - |
 
 ## What the numbers do not say

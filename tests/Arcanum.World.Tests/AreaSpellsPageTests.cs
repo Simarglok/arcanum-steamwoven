@@ -44,7 +44,7 @@ public sealed class AreaSpellsPageTests
         for (var n = 0; n < 80; n++) texts.Append($"{{{700 + n}}}{{Does {n}}}\n");
         var components = Mes(string.Concat(Enumerable.Range(10, 25).Select(n => $"{{{n}}}{{type {n}}}\n")));
         var load = SpellData.Create(components, Mes(texts.ToString()), Mes(string.Concat(list.Select(p => $"{{{p.Key}}}{{{p.Value}}}\n"))),
-            SpellRecordMode.LikeOriginal);
+            SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, load.Status, $"{load.Refusal}");
         return load.Data!;
     }

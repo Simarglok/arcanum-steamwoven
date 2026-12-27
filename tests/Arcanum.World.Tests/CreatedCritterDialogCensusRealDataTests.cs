@@ -65,7 +65,7 @@ public sealed class CreatedCritterDialogCensusRealDataTests
         }
 
         // 3. Summons with a prototype (MG8: + 20); the four list summons are not resolved here.
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!.Records.Records;
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records;
         var summoned = new SortedSet<int>(spells.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>().Where(s => s.Prototype > 0).Select(s => s.Prototype + PrototypeOffset));
 
         string Speakers(IEnumerable<int> numbers) => string.Join(" ", numbers.Select(n => (n, Prototype(n))).Where(p => p.Item2 is { Type: 16 or 15 } && Dialog(p.Item2.Fields.GetValueOrDefault(ScriptsField)) is not null)

@@ -16,8 +16,8 @@ public static class ItemDurabilityLimits
 /// <summary>
 /// The durability of one item: its saved fields hp_pts (27, <see cref="Points"/>), hp_adj (28, <see cref="Adjustment"/>) and
 /// hp_damage (29, <see cref="Damage"/>), the "destroyed" bit (0x400) of its current art (<see cref="Broken"/>, which every
-/// broken test reads) and of its inventory art (<see cref="InventoryArtBroken"/>, which only the inventory icon shows: a master
-/// repair clears the current art's bit only).
+/// broken test reads) and of its inventory art (<see cref="InventoryArtBroken"/>, which no drawing reads: a master
+/// repair clears the current art's bit only, and the grids show an item red by that one).
 /// </summary>
 public readonly record struct ItemCondition(int Points, int Adjustment, int Damage, bool Broken, bool InventoryArtBroken = false)
 {

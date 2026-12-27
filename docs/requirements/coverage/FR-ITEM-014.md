@@ -18,6 +18,8 @@ generated containers are saved (schema 55), their source and flag are cleared, s
 
 direct restock without event checks (ARC-UI-038, exe OS8: the opening shop restocks the trader and its chest, a trader without its own source is only cleared) — `RegenerateInventory`; a container with flag 0x200 that breaks before its first open is generated first (ARC-WORLD-1301, VPG6: without the host's seed facts only the stored items spill; generated gold piles are destroyed, the ground holds none);
 
+a companion dismissed on a map other than its home is scheduled and restocked there as at home (ARC-WORLD-5892);
+
 what was sold into a container is spilled with the rest when it breaks (ARC-WORLD-1306).
 
 The coins of a set are generated, the open lid is drawn, and a restock runs the remove-item scripts (ARC-SCRIPT-2879).

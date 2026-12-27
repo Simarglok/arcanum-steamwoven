@@ -260,4 +260,51 @@ public sealed class SessionHitGoreTests
         Assert.IsTrue(heroPass.Life.Single(f => f.Event.Kind == SessionEventKinds.HeroPoisonDamage).Life.Outcome!.Events.HasFlag(LifeEvents.Died), "the tick killed the hero");
         CollectionAssert.AreEqual(new[] { 1 }, Asked(heroCaster, SessionSpellCaster.Hero).ToArray());
     }
+
+    // The tick's damage step waits for the floaters once, whatever it dealt; a step stopped before its floaters (veto, invulnerable, dead) leaves none. (0x4B1170 → 0x4B4390, ledger CH12, R5915-1; ARC-UI-5915.)
+    [TestMethod]
+    public void A_poison_tick_queues_its_number_once_for_the_hero_and_an_npc()
+    {
+        var (owner, caster) = Setup();
+        using var _ = owner;
+        var asked = new List<string>();
+        caster.DamageStepApplied = step => asked.Add(step.Victim);
+        PoisonPass(owner, caster, 600);
+        var hero = caster.TakeDamageSteps().Single();
+        Assert.AreEqual((SessionSpellCaster.Hero, 3, 0, 0, null, false), (hero.Victim, hero.Damage.HitPointDamage, hero.Damage.FatigueDamage, hero.Damage.PoisonDamage, hero.Attacker, hero.FromScript));
+        CollectionAssert.AreEqual(new[] { SessionSpellCaster.Hero }, asked, "the step's own callback (the near-death line 0x4AEAB0)");
+        Assert.IsEmpty(caster.ProcessEvents().Life);
+        Assert.IsEmpty(caster.TakeDamageSteps(), "no tick, no number");
+
+        var cases = new (string Name, CombatFields Fields, bool Veto, int? Printed)[]
+        {
+            ("hurt", AttackStateTests.Npc(), false, 3),
+            ("stoned", AttackStateTests.Npc(spellFlags: 0x10000), false, 0),
+            ("resisted to 0", AttackStateTests.Npc(resistances: [100, 0, 0, 0, 0]), false, 0),
+            ("vetoed", AttackStateTests.Npc(), true, null),
+            ("invulnerable", AttackStateTests.Npc(objectFlags: 0x400000), false, null),
+        };
+        foreach (var (name, fields, veto, printed) in cases)
+        {
+            var (o, c) = NpcSetup(fields, veto);
+            using var _o = o;
+            NpcPoisonPass(o, c, 600);
+            var steps = c.TakeDamageSteps();
+            Assert.AreEqual(printed, steps.SingleOrDefault()?.Damage.HitPointDamage, name);
+            Assert.IsTrue(steps.All(s => s.Victim == Victim), name);
+        }
+    }
+
+    [TestMethod]
+    public void A_lethal_poison_tick_queues_its_number_with_the_death_and_a_dead_victims_tick_none()
+    {
+        var (owner, caster) = NpcSetup(AttackStateTests.Npc());
+        using var _ = owner;
+        NpcPoisonPass(owner, caster, 600, damageFirst: -1);
+        var step = caster.TakeDamageSteps().Single();
+        Assert.AreEqual((3, true), (step.Damage.HitPointDamage, step.Life.Events.HasFlag(LifeEvents.Died)), "the packet's 3, not the hit point that was left");
+        owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, SessionEventKinds.PoisonDamageDelayMs, ClockAdvanceReason.OrdinaryAdvance);
+        Assert.IsTrue(NpcTick(caster.ProcessEvents()).Ticks[0].Life.Outcome!.Events.HasFlag(LifeEvents.AlreadyDead));
+        Assert.IsEmpty(caster.TakeDamageSteps());
+    }
 }

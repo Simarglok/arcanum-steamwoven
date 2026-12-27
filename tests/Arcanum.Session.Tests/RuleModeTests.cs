@@ -102,6 +102,12 @@ public sealed class RuleModeTests
         // ARC-WORLD-5698: WO6, the hero's walk off the tile's centre loses its click before a refused forced step under Original only.
         Assert.IsTrue(GameRules.Original.Navigation.OffCentreWalkLosesClick);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OffCentreWalkLosesClick);
+        // A retargeted walk goes one more tile straight on under Original only (R5747-1).
+        Assert.IsTrue(GameRules.Original.Navigation.RetargetWalksOneMoreTile);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.RetargetWalksOneMoreTile);
+        // A follower's run: its start, its end and its gait (R5879).
+        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
+        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });
         Assert.IsTrue(GameRules.Original.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.FarNpcWalkDoesNotStart);
         Assert.IsTrue(GameRules.Original.Navigation.PolymorphedPcMeetsPortalsAsWalls);

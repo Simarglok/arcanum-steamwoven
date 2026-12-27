@@ -23,11 +23,11 @@ public sealed class JunkPileStackTakeStateTests
         return owner;
     }
 
-    // Two gold piles (made:3 with 50, made:4 with 70) and a bullet stack (made:5 with 10) dropped on the hero's tile: one junk pile of three items.
+    // Two gold piles of different prototypes, which do not merge (made:3 with 50, made:4 with 70), and a bullet stack (made:5 with 10) dropped on the hero's tile: one junk pile of three items.
     private static (GameSessionOwner Owner, string Pile) Piled()
     {
         var owner = Hero();
-        Assert.AreEqual("made:3", owner.DropHeroGold(owner.Version, 50, GoldPile).Item);
+        Assert.AreEqual("made:3", owner.DropHeroGold(owner.Version, 50, GoldPile with { Prototype = 9056 }).Item);
         Assert.AreEqual("made:4", owner.DropHeroGold(owner.Version, 70, GoldPile).Item);
         Assert.AreEqual("made:5", owner.DropHeroAmmo(owner.Version, "made:2", 10, Bullets).Item);
         var pile = owner.QueryJunkPiles().Single();
@@ -98,11 +98,11 @@ public sealed class JunkPileStackTakeStateTests
         using var _ = owner;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.DropHeroAmmo(owner.Version, "made:2", 20, Bullets).Disposition);
         Assert.AreEqual(0, owner.QueryHeroAmmo().Count);
-        var stack = owner.QueryJunkPiles().Single().Items.Single(item => item.Entity != "made:3" && item.Entity != "made:4" && item.Entity != "made:5").Entity;
+        var stack = owner.QueryJunkPiles().Single().Items.Single(item => item.Entity is not ("made:3" or "made:4")).Entity;
         var taken = owner.TakeAmmoFromJunkPile(owner.Version, pile, stack, 7, Bullets, Accept);
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (taken.Disposition, taken.Failure));
         Assert.AreEqual(7, owner.QueryAmmo(taken.Item!)!.Value.Units, "a new stack of the units taken");
-        Assert.AreEqual(13, owner.QueryAmmo(stack)!.Value.Units, "the rest stays in the pile");
+        Assert.AreEqual(23, owner.QueryAmmo(stack)!.Value.Units, "the rest of the two drops, one stack by now, stays in the pile");
     }
 
     [TestMethod]

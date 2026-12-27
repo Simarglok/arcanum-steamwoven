@@ -1,0 +1,271 @@
+{
+ "note": "ARC-UI-6177: the words of the item picture prompt (docs/ui/item-picture-recipe.md). Text only. item_batch.py fills picture.txt: the surface sentence of an item from 'surfaces' by its kind, {ground} and {ground_rule} from 'grounds', the reference lines from 'roles'. 'kinds' are the kinds of the census (#6176); another one is refused. 'alone': never on a sheet with others, because moderation refuses a whole picture. 'items' may hold lines by set:file (lower case): 'subject' replaces the item's name from the game, 'details' names what must be kept, 'ground' overrides the ground chosen by rule. 'drawings_of_other_items': arts of workshop drawings that show another item than the one the schematic makes or other details of it (list of differences, #6174; 523 has spikes the grenade's picture lacks); they are no reference.",
+ "roles": {
+  "original": "ORIGINAL = the game's own small picture, enlarged by whole pixels on the flat ground: the truth for position, size, angle, outline, parts, colours, light and dark.",
+  "worn": "WORN = the same item as it is worn, another picture of the game: take only the make and the detail of its parts, never its position, size, angle or outline.",
+  "inventory": "INVENTORY = the same item in the inventory grid, another picture of the game: take only the make and the detail of its parts, never its position, size, angle or outline.",
+  "ground": "GROUND = the same item lying on the ground, another picture of the game: take only the make of its parts.",
+  "schematic-item": "PARTS = the same item in the game's workshop window: take only the make and the detail of its parts, never its position, size, angle or outline.",
+  "drawing": "DRAWING = an accepted large drawing of the same item in brown ink: the best source for the construction and the detail of its parts. Take no colour, no pen strokes, no hatching, no position, size, angle or outline from it.",
+  "record": "DRAWING = the game's own workshop drawing of the same item: take only the construction of its parts, no colour, paper, grid lines, position or size.",
+  "accepted": "ACCEPTED = the accepted new painting of the same item in its other view: the same item, the same materials, colours, wear and hand of the painter. Never its position, size, angle or outline."
+ },
+ "surfaces": {
+  "steel": "steel shows scratches along its length, nicks in the edge, grey-blue and warm brown tones and broken highlights.",
+  "plate": "plate steel shows hammer marks, scratches, dents, rubbed bright edges, dark grime in the seams and round every rivet, and broken highlights.",
+  "mail": "mail is rows of many small linked rings that follow the body, each ring a small bright glint with a dark gap, never an even knitted pattern; leather straps are creased, cracked and worn at the edges.",
+  "leather": "leather is creased, scuffed and cracked, with coarse uneven stitches and worn pale edges.",
+  "cloth": "cloth shows its weave, seams, uneven folds and worn places, silk with broken soft lights along the folds.",
+  "wood": "wood shows its grain in drawn lines, knots, dents and dark worn places; horn, cord and metal fittings keep their own surface.",
+  "gun": "gun metal is worn at the edges, scratched and stained, brass is dull with bright rubbed spots, the wood of the grip shows its grain.",
+  "jewel": "metal is hand-made: small dents, scratches, dark tarnish in the recesses and rubbed bright edges; a stone has clear facets with one small light.",
+  "glass": "glass is thick, uneven and hand-blown, with small bubbles, streaks and broken reflections; the liquid is darker at the edge; cork is pitted.",
+  "machine": "iron and brass show casting marks, scratches, oil stains, rust in the corners and rubbed bright teeth and edges.",
+  "paper": "paper and parchment are uneven, with fibres, creases, stains and frayed edges; a ribbon or wax seal keeps its own surface.",
+  "nature": "the natural surface is irregular: veins, pores, spots, bruises and broken lights, no two parts alike.",
+  "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections."
+ },
+ "kinds": {
+  "sword": {
+   "surface": "steel",
+   "alone": true
+  },
+  "sword-2h": {
+   "surface": "steel",
+   "alone": true
+  },
+  "dagger": {
+   "surface": "steel",
+   "alone": true
+  },
+  "axe": {
+   "surface": "steel",
+   "alone": true
+  },
+  "mace": {
+   "surface": "steel",
+   "alone": true
+  },
+  "thrown": {
+   "surface": "steel",
+   "alone": true
+  },
+  "bow": {
+   "surface": "wood",
+   "alone": true
+  },
+  "staff": {
+   "surface": "wood",
+   "alone": true
+  },
+  "pistol": {
+   "surface": "gun",
+   "alone": true
+  },
+  "rifle": {
+   "surface": "gun",
+   "alone": true
+  },
+  "explosive": {
+   "surface": "machine",
+   "alone": true
+  },
+  "ammunition": {
+   "surface": "machine",
+   "alone": true
+  },
+  "trap": {
+   "surface": "machine",
+   "alone": true
+  },
+  "broken": {
+   "surface": "mixed",
+   "alone": true
+  },
+  "armour-plate": {
+   "surface": "plate"
+  },
+  "shield": {
+   "surface": "plate"
+  },
+  "helmet": {
+   "surface": "plate"
+  },
+  "armour-chain": {
+   "surface": "mail"
+  },
+  "armour-leather": {
+   "surface": "leather"
+  },
+  "boots": {
+   "surface": "leather"
+  },
+  "gloves": {
+   "surface": "leather"
+  },
+  "clothes-barbarian": {
+   "surface": "leather"
+  },
+  "dress": {
+   "surface": "cloth"
+  },
+  "jacket": {
+   "surface": "cloth"
+  },
+  "robe": {
+   "surface": "cloth"
+  },
+  "suit": {
+   "surface": "cloth"
+  },
+  "undershirt": {
+   "surface": "cloth"
+  },
+  "ring": {
+   "surface": "jewel"
+  },
+  "amulet": {
+   "surface": "jewel"
+  },
+  "gem": {
+   "surface": "jewel"
+  },
+  "gold": {
+   "surface": "jewel"
+  },
+  "potion": {
+   "surface": "glass"
+  },
+  "medicine": {
+   "surface": "glass"
+  },
+  "chemical": {
+   "surface": "glass"
+  },
+  "machine-part": {
+   "surface": "machine"
+  },
+  "device": {
+   "surface": "machine"
+  },
+  "key": {
+   "surface": "machine"
+  },
+  "scroll": {
+   "surface": "paper"
+  },
+  "book": {
+   "surface": "paper"
+  },
+  "paper": {
+   "surface": "paper"
+  },
+  "herb": {
+   "surface": "nature"
+  },
+  "food": {
+   "surface": "nature"
+  },
+  "material": {
+   "surface": "mixed"
+  },
+  "curio": {
+   "surface": "mixed"
+  }
+ },
+ "grounds": {
+  "green": {
+   "ground": "pure green (#00FF00)",
+   "ground_rule": "Glass and pale parts are painted with their own solid colour; no green shows through them or is reflected in them."
+  },
+  "magenta": {
+   "ground": "pure magenta (#FF00FF)",
+   "ground_rule": "Glass and pale parts are painted with their own solid colour; no magenta shows through them or is reflected in them."
+  }
+ },
+ "drawings_of_other_items": [
+  515,
+  523,
+  530,
+  533,
+  553,
+  619,
+  689,
+  709,
+  767
+ ],
+ "items": {
+  "inventory:i_enchantedsword.art": {
+   "subject": "a long straight two-edged sword of pale steel, point down",
+   "details": "the round pommel, the wrapped grip, the gilded cross guard with a round knob at each end, the row of dark engraved signs down the middle of the blade, the bright point."
+  },
+  "paper:p_enchantedsword.art": {
+   "subject": "a long straight two-edged sword of pale steel, held at a slant with the point up to the left",
+   "details": "the wide bright blade narrowing to the point, the gilded cross guard with a round knob at each end, the round pommel."
+  },
+  "inventory:i_pistol07.art": {
+   "subject": "an old revolver from the side, the barrel to the right",
+   "details": "the thick drum of dull pale metal, the long thin round barrel, the rod below it, the small round trigger guard with its opening, the hammer, the curved grip of dark red-brown wood with two pins."
+  },
+  "paper:p_pistol07.art": {
+   "subject": "an old revolver held with the barrel down to the left",
+   "details": "the thick drum of dull pale metal, the long thin barrel with a brown side, the open round trigger guard, the hammer at the left, the grip of dark red-brown wood at the upper right."
+  },
+  "inventory:i_classicchain_m.art": {
+   "subject": "a mail shirt with long sleeves, lying flat, seen from the front, with a blue cloth panel on the chest",
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles that hold it, the two narrow openings between the body and the sleeves, the hanging uneven lower edge."
+  },
+  "paper:p_classicchain_m.art": {
+   "subject": "a mail shirt with long sleeves as worn, turned a little to the right, with a blue cloth panel on the chest",
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the ragged lower edge."
+  },
+  "inventory:standardplate_l.art": {
+   "subject": "the upper part of a suit of blackened plate armour, turned a little to the left",
+   "details": "the high collar with a row of round holes, the breastplate with its riveted border, the big ribbed shoulder piece at the right with a bright band, the round elbow plate with a spike, three buckled straps at the waist, the studded belt, the skirt of plates."
+  },
+  "inventory:i_magenta_dress.art": {
+   "subject": "a folded Victorian lady's dress with puffed sleeves",
+   "details": "the red-violet patterned bodice and sleeves, the pale violet laced corset with its point at the bottom, the short bell of the dark violet pleated skirt."
+  },
+  "paper:p_magenta_dress.art": {
+   "subject": "a long Victorian lady's dress seen from the front",
+   "details": "the red-violet patterned bodice with long narrow sleeves, the pale edge of the neck, the dark violet laced corset with a thin pale border, the two narrow openings between the waist and the sleeves, the long dark violet pleated skirt down to the ground."
+  },
+  "inventory:helmetofvision.art": {
+   "subject": "a closed knight's helmet of dark steel with copper bands, turned to the left, the face opening empty",
+   "details": "the copper band over the crown, the raised visor with its slits, the round pivot at the right, the dark empty opening for the face, the ribbed cheek piece, the copper studded rim at the neck."
+  },
+  "inventory:ring_general.art": {
+   "subject": "a plain broad finger ring of old gold, seen from slightly above",
+   "details": "the open middle, the dark inner wall at the upper left, one soft light on the front."
+  },
+  "inventory:i_potionheallight.art": {
+   "subject": "a small round-bellied glass flask full of red liquid with a short neck and a flat lip",
+   "details": "the round belly, the narrow neck, the wide lip and the stopper, one small light on the belly at the left."
+  },
+  "inventory:i_explosive_grenade.art": {
+   "subject": "an old fantasy fire pot: a ribbed grey metal can with a bent copper pipe on top",
+   "details": "the upright ribs, the flat rims at the top and at the bottom, the dark ring on the lid, the bent copper pipe that ends in a pale nozzle at the left."
+  },
+  "inventory:i_bullets.art": {
+   "subject": "five old brass cartridges with dark lead tips, three standing and two lying in front",
+   "details": "the count of five, the dark round tips, the brass cases with a flat rim, the round base of the one that lies at the right."
+  },
+  "inventory:i_scroll02.art": {
+   "subject": "a rolled parchment tied with a red ribbon, lying at a slant",
+   "details": "the rolled end at the left with its turns, the red band round the middle with a small seal, the hanging ribbon end."
+  },
+  "inventory:i_old_gear.art": {
+   "subject": "an old thick iron toothed wheel, red-brown with rust, seen at an angle",
+   "details": "the square teeth all round, the thickness of the wheel at the left, the open round hole in the middle with its bright rim, white rubbed spots."
+  },
+  "inventory:i_key01.art": {
+   "subject": "an old black iron key lying at a slant, the bow at the upper left",
+   "details": "the square bow with small dents, the thin shaft, the thick rough bit at the lower right."
+  },
+  "inventory:i_mushroom.art": {
+   "subject": "a brown boletus mushroom from the side",
+   "details": "the wide orange-brown cap with its dark lower edge, the thick pale grey-violet stem with a brown side."
+  }
+ }
+}

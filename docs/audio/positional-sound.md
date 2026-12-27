@@ -91,8 +91,7 @@ volume × channel / 127; the attack smoke requires its attacks to play their sou
 - Doors, chests and windows (the viewer cannot open them); the looping sound of a scenery with a one-frame ART (the original starts
   its loop for the sound alone; the host runs no loop for it) and of a created scenery (a Summon's piece); the fidget bark plays with the start of the
   fidget (the original plays it on frame 1 of the fidget animation, which is not drawn for an NPC, and an NPC with no fidget ART would not fidget at all);
-  the drop sound of a release into a grid cell or a worn slot (the original's release 0x575930 plays it for every release of the held item; only the
-  drop onto the ground has a caller here); the pickup of an item by an NPC; the hero's own fidget bark (the hero's fidget is not drawn); the alerted bark of an
+  the pickup of an item by an NPC; the hero's own fidget bark (the hero's fidget is not drawn); the alerted bark of an
   NPC that is already in reach when its attack starts (the approach goal's path node plays it; whether the original carries the slot into the attack goal was not
   read); an object that moved or is held when it breaks sounds at its map data's or live tile (a held item, with no tile, none); footsteps need the moving-body
   pass to draw each frame (a frame skipped by a low frame rate misses its step).

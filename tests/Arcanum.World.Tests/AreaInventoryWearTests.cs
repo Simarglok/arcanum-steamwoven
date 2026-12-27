@@ -151,6 +151,17 @@ public sealed class AreaInventoryWearTests
         Assert.IsFalse(facts.NoDrop);
         var moved = session.MoveHeroItem(session.Version, Entity(1), 25, facts, host.InsertCheck);
         Assert.AreEqual("moved torch to row 3, column 6", AreaInventoryHost.GridText(moved, "torch", 25));
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.GridMove, moved), "a move in the grid plays the drop sound");
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.GridMove, session.MoveHeroItem(session.Version, Entity(1), 25, facts, host.InsertCheck)),
+            "so does a release on its own place");
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.GridMove, session.MoveHeroItem(session.Version, Entity(1), 30, facts with { NoDrop = true }, host.InsertCheck)),
+            "and a refused no-drop item");
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.GridMove, session.MoveHeroItem(session.Version, Entity(1), 30, facts, _ => SessionInsertVerdict.TooHeavy)),
+            "and an item the insert check refuses");
+        var gold = view.Grid.Single(item => item.Entity == SessionHeroGrid.GoldEntity).Slot;
+        Assert.AreEqual((false, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.GridMove, session.MoveHeroItem(session.Version, Entity(1), gold, facts, host.InsertCheck)),
+            "a taken cell is silent");
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.PutBack, null), "an item put back plays the drop sound");
         view = host.View(session, null, 1, kitWear: KitWear);
         Assert.AreEqual(25, view.Grid.Single(item => item.Entity != SessionHeroGrid.GoldEntity).Slot);
 
@@ -161,13 +172,17 @@ public sealed class AreaInventoryWearTests
         Assert.AreEqual(AreaInventoryDropKind.TakeOffTo, drop.Kind);
         var taken = session.Unequip(session.Version, EquipmentSlot.Shield, host.InsertCheck, gridSlot: 25);
         Assert.AreEqual("torch stayed where it was: no room for it at row 3, column 6", AreaInventoryHost.GridText(taken, "torch", 25));
-        Assert.AreEqual(GameSessionDisposition.Changed, session.Unequip(session.Version, EquipmentSlot.Shield, host.InsertCheck, gridSlot: 0).Disposition);
+        Assert.AreEqual((false, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.TakeOffTo, taken), "a worn item on a taken cell is silent");
+        var takenOff = session.Unequip(session.Version, EquipmentSlot.Shield, host.InsertCheck, gridSlot: 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, takenOff.Disposition);
+        Assert.AreEqual((true, (string?)null), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.TakeOffTo, takenOff));
 
         // The taken torch into the empty shield slot, then the kit torch onto it: the taken one lands in the first free cell, on the cursor.
         Assert.AreEqual(AreaInventoryDropKind.Wear, AreaInventoryDrag.Release(new(Entity(1), null, 0), new(null, EquipmentSlot.Shield)).Kind);
         Assert.AreEqual(GameSessionDisposition.Changed, Wear(session, host, Entity(1), EquipmentSlot.Shield).Disposition);
         var swap = Wear(session, host, "kit:1", EquipmentSlot.Shield);
         Assert.AreEqual(Entity(1), swap.Displaced);
+        Assert.AreEqual((true, (string?)Entity(1)), AreaInventoryDrag.ReleaseSounds(AreaInventoryDropKind.Wear, swap), "a swap plays the drop sound, then the occupant's pickup sound");
         Assert.AreEqual(0, host.View(session, null, 1, kitWear: KitWear).Grid.Single(item => item.Entity == Entity(1)).Slot, "the cell kit:1 left");
     }
 

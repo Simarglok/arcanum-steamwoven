@@ -19,6 +19,7 @@ interface sound is non-positional at the plain volume (127, centre) through the 
 | The hero's encumbrance level changes; the same message posted again while it is the newest (ARC-UI-023) | 3004 (message), as the original's message log plays it when it draws a message entry ([ML5](../research/ledger/ui-audio.md#message-log-arc-ui-023)); scrolling the log and button names play nothing |
 | A quest becomes completed for the PC (also by un-botching) | 3028 (quest completed) |
 | An item is taken from a body in the inventory window | the item's pickup sound ([sound cues](sound-cues.md)) |
+| An item held on the cursor is released on the grid, on the hero's doll or outside both, or is dropped on a hotkey slot (ARC-UI-5762) | the item's drop sound, also when the move is refused; a grid place that is taken or too small is silent; a swap on the doll adds the pickup sound of the item that comes onto the cursor ([R5762-1, R5762-2](../research/ledger/ARC-UI-5762.md)) |
 | A button of the [interface bars](../rendering/terrain-viewer.md#interface-bars-arc-ui-018) is pressed; released over it (ARC-UI-018) | 3000; 3001. A toggle (Spells, Skills) plays 3000 turning on and 3001 turning off. The pointer entering or leaving plays nothing ([GB6](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
 | The pointer enters a button of the main menu, in-play menu or options window; a press on it (ARC-UI-018) | 3026; 3027. The release plays nothing ([GB7](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
 
@@ -54,9 +55,9 @@ by the smoke. The palette self-test counts 26 navigable controls and 8 number fi
 ## NOT READY
 
 - The inventory window's own sounds (container open, close and locked by the container's formula,
-  dropping items, 3007), the character sheet's and the conversation's buttons: the viewer's windows
+  lifting an item, 3007), the character sheet's and the conversation's buttons: the viewer's windows
   are diagnostic panels without the original's buttons, so they play nothing yet.
 - Interface sounds of windows the viewer does not have or draws without the original's buttons (schematics, written
-  items, barter with its refused-trade sound 8158, the options window's arrows), the bless, curse, poison and exclamation messages, the
+  items, barter with its sound 8158 (asked for after a trade, in no installed list), the options window's arrows), the bless, curse, poison and exclamation messages, the
   hot-key equip slot sound (switch candidate SN31).
 - Nothing was compared by ear with the running original.

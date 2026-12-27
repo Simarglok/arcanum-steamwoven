@@ -36,6 +36,8 @@ public interface IHeroAttackLive
     void CritterHit(AreaCombatTarget target, SessionAttackResult result, bool aimed, bool selfHitReachesTaunt, ValueTuple<int?>? weapon, AreaStrikeWeapon? sounding);
     /// <summary>ARC-MAGIC-5736 (PF17), Original only: a shot of the hero (<paramref name="attacker"/> null) or of an NPC met a target destroyed while it flew: the sounds of the hit, nothing else.</summary>
     void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon);
+    /// <summary>A trap's shot struck a critter (the hero's own row for the hero), an object or a wall: its hit sounds at the shooter object, which stands at <paramref name="from"/>.</summary>
+    void TrapShotHit(string shooter, CellCoord from, AreaObjectRecord struck);
     /// <summary>What follows a hit on a door, window, container, scenery or trap (floaters, the break steps, the witnesses).</summary>
     void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);
     void WallHit(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);

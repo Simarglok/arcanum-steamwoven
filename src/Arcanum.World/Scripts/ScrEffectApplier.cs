@@ -323,11 +323,13 @@ internal static class ScrEffectApplier
     }
 
     /// <summary>ARC-SCRIPT-3929 (0x4488E8, 0x45D900): a script's kill (58) of the PC, a death with no killer through the session's life step; the shown hero's dying animation and death event
-    /// follow from the session's life state, as after any other death. False when the session rejects it.</summary>
-    public static bool KillHero(GameSessionOwner session)
+    /// follow from the session's life state, as after any other death. <paramref name="killed"/> is told the life step (ARC-UI-5915: its damage floats). False when the session rejects it.</summary>
+    public static bool KillHero(GameSessionOwner session, Action<SessionLifeResult>? killed = null)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return session.Kill(session.Version, SessionLifeTarget.Hero).Disposition != GameSessionDisposition.Rejected;
+        var result = session.Kill(session.Version, SessionLifeTarget.Hero);
+        killed?.Invoke(result);
+        return result.Disposition != GameSessionDisposition.Rejected;
     }
 
     /// <summary>ARC-SCRIPT-1164 (WO5, WO9): the sector and generator toggles, each to the state the run left it in; a session rejection stops the later steps (false).</summary>

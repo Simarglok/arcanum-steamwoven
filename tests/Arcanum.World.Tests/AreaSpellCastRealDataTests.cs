@@ -38,7 +38,7 @@ public sealed class AreaSpellCastRealDataTests
         var inventory = AreaInventoryMap.Build(snapshot, steps).Map!;
         var combat = new AreaCombatHost(new AreaInventoryHost([inventory]));
         Trace($"map loaded in {clock.Elapsed.TotalSeconds:F0} s");
-        var spellData = AreaSpellsPage.LoadData(module).Data ?? throw new AssertFailedException("spell data");
+        var spellData = AreaSpellsPage.LoadData(module, Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data ?? throw new AssertFailedException("spell data");
         var records = Enumerable.Range(0, SpellRecord.Count).Select(n => SessionSpellRecords.Translate(spellData.Records[n])).ToArray();
 
         // College spells that damage a critter at BEGIN and cost fatigue.

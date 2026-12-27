@@ -56,7 +56,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
-    area_full_comparator area_metadata area_runner area_validation clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
+    area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn merge_turn_order move_sources owner_checks perf_correlate port_report qa render007_dev sdk session_trace smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check tidy universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
@@ -69,7 +69,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """),
     UI: _in("steamwoven_ui", """
     assemble bar_icons big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim
-    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes item_census lens_ring_build
+    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes item_batch item_census item_core lens_ring_build
     light_check logbook_backdrop map_backdrop map_cover menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
     message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
     prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
