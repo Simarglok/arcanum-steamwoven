@@ -1,0 +1,123 @@
+"""ARC-UI-6181: the words on the item pictures. The tests draw with Pillow's own font, so they need no download."""
+import hashlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import item_lettering as lettering  # noqa: E402
+
+try:
+    import numpy as np
+    from PIL import ImageFont
+    import scipy  # noqa: F401
+except ImportError:
+    np = None
+
+
+class Fonts(unittest.TestCase):
+    def test_every_font_is_named_with_a_free_licence_and_a_digest(self):
+        for name, (file, place, licence, digest) in lettering.FONTS.items():
+            self.assertIn(licence, ("SIL OFL 1.1", "Apache 2.0"), name)
+            self.assertEqual(place.split("/")[0], "apache" if licence.startswith("Apache") else "ofl", name)
+            self.assertRegex(digest, r"^[0-9a-f]{64}$", name)
+
+    def test_a_download_that_is_another_file_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(lettering.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"no font")):
+            with self.assertRaisesRegex(lettering.LetteringError, "sha256"):
+                lettering.fetch(Path(folder), say=lambda _: None)
+            self.assertEqual(list(Path(folder).iterdir()), [])
+
+    def test_a_known_file_is_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.ttf").write_bytes(b"x")
+            fonts = {"a": ("a.ttf", "ofl/a/", "SIL OFL 1.1", hashlib.sha256(b"x").hexdigest())}
+            with mock.patch.object(lettering, "FONTS", fonts):
+                said = []
+                lettering.fetch(Path(folder), say=said.append)
+                self.assertIn("SIL OFL 1.1", said[0])
+
+
+@unittest.skipIf(np is None, "numpy, scipy and Pillow come with the item tools' environment")
+class Letters(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.folder = Path(cls.temp.name)
+        cls.font = cls.folder / "own.ttf"
+        cls.font.write_bytes(ImageFont.load_default(size=20).font_bytes)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def paper(self, w=40, h=20, light=200.0):
+        out = np.full((h * 4, w * 4, 4), 255.0)
+        out[..., :3] = light
+        return out
+
+    def line(self, text="WATER", **more):
+        return lettering.Line(**{"text": text, "x0": 5, "x1": 35, "base": 12, "cap": 4, "font": self.font, "ink": (30, 20, 20), "wear": 0.0, **more})
+
+    def dark(self, picture):
+        return np.argwhere(picture[..., 0] < 120) / 4
+
+    def test_the_line_stands_at_its_place(self):
+        at = self.dark(lettering.letter(self.paper(), [self.line(align="fit")], self.folder))
+        self.assertAlmostEqual(at[:, 1].min(), 5, delta=0.6)
+        self.assertAlmostEqual(at[:, 1].max(), 35, delta=0.6)
+        self.assertAlmostEqual(at[:, 0].min(), 8, delta=0.6)
+        self.assertAlmostEqual(at[:, 0].max(), 12, delta=0.6)
+
+    def test_slope_and_arch_move_the_ends(self):
+        flat = self.dark(lettering.letter(self.paper(), [self.line("HHHHHHHH", align="fit")], self.folder))
+        rising = self.dark(lettering.letter(self.paper(), [self.line("HHHHHHHH", align="fit", slope=0.1)], self.folder))
+        arched = self.dark(lettering.letter(self.paper(), [self.line("HHHHHHHH", align="fit", arch=2)], self.folder))
+        right = lambda at: at[at[:, 1] > 33][:, 0].max()
+        middle = lambda at: at[abs(at[:, 1] - 20) < 2][:, 0].max()
+        self.assertAlmostEqual(right(flat) - right(rising), 3, delta=0.6)
+        self.assertAlmostEqual(middle(flat) - middle(arched), 2, delta=0.6)
+        self.assertAlmostEqual(right(flat), right(arched), delta=0.8)
+
+    def test_a_quad_lays_the_label_on_a_slanting_side(self):
+        quad = ((10, 2), (30, 6), (30, 18), (10, 14))
+        at = self.dark(lettering.letter(self.paper(), [self.line("HHHHHH", x0=1, x1=19, base=8, align="fit")], self.folder, quad, (20, 12)))
+        left, right = at[at[:, 1] < 14][:, 0].max(), at[at[:, 1] > 26][:, 0].max()
+        self.assertGreater(right - left, 1.8)
+        self.assertGreaterEqual(at[:, 1].min(), 10)
+        self.assertLessEqual(at[:, 1].max(), 30)
+
+    def test_the_ink_takes_the_light_of_the_paper(self):
+        paper = self.paper()
+        paper[:, 80:, :3] *= 0.3
+        out = lettering.letter(paper, [self.line("HHHHHHHHHH", align="fit", ink=(120, 120, 120), strength=1.0)], self.folder)
+        self.assertGreater(out[32:46, 30:60, 0].min(), 1.8 * out[32:46, 110:138, 0].min())
+
+    def test_nothing_is_drawn_outside_the_item(self):
+        paper = self.paper()
+        paper[:, 80:] = 0
+        out = lettering.letter(paper, [self.line(align="fit")], self.folder)
+        self.assertTrue((out[:, 80:] == 0).all())
+
+    def test_what_cannot_be_set_is_refused(self):
+        for bad, why in ((self.line(base=90), "does not lie"), (self.line(font="slab"), "no font")):
+            with self.assertRaisesRegex(lettering.LetteringError, why):
+                lettering.letter(self.paper(), [bad], self.folder)
+        with self.assertRaisesRegex(lettering.LetteringError, "quad"):
+            lettering.letter(self.paper(), [self.line()], self.folder, size=(3, 3))
+        with self.assertRaisesRegex(lettering.LetteringError, "no area"):
+            lettering.letter(self.paper(), [self.line()], self.folder, ((1, 1), (1, 1), (1, 1), (1, 1)), (3, 3))
+
+    def test_clear_takes_marks_off_and_leaves_the_rest(self):
+        marked = lettering.letter(self.paper(), [self.line(align="fit")], self.folder)
+        out = lettering.clear(marked, (3, 6, 37, 14))
+        self.assertGreater(out[24:56, 12:148, 0].min(), 180)
+        self.assertTrue((out[:20] == marked[:20]).all())
+
+
+if __name__ == "__main__":
+    unittest.main()
