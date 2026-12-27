@@ -268,7 +268,7 @@ public static partial class AiExecutorRules
                 var swing = world.BeginCast(owner, run, goal.Goal == GoalType.AttemptSpellWithAnimation);
                 if (!swing.Plays)
                     return End(world.ReleaseCast(owner, run) ? AiExecutorReason.CastReleased : AiExecutorReason.CastNotReleased);
-                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0), EyeCandy = swing.EyeCandy } };
+                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0), EyeCandy = swing.EyeCandy, Animation = swing.Animation } };
             case 2:
                 if (!world.CastActionFrame(owner, run)) return new(Move.Pop, Reason: AiExecutorReason.CastNotReleased);
                 return new(Move.Next, 3, Delay: Math.Max(goal.RestMs, 1), Reason: AiExecutorReason.CastReleased);
