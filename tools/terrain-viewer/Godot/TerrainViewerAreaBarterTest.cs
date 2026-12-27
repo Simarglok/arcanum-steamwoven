@@ -1008,6 +1008,7 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(area.Held is null && panel.ArtView!.LootGrid.Any(item => item.Entity == ware.Entity), "released on its own grid it went back");
         }
+        await CheckHeldOverBarsAsync("barter", area, panel.SetArtLook, true, Require);
         // ARC-UI-1194: with ARC_AREA_WINDOW_ART the window's frames (its background, the lens, the pack) are checked in the window-art mode under test (the pack's frames or the Legacy art) and captured.
         await WindowArtSmokeAsync("barter", area, [background, AreaInventoryHole.BarterArt, AreaInventoryArtLayout.PackArt, AreaInventoryArtLayout.ArrangeArt]);
         string doll;
