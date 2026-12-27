@@ -19,6 +19,11 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **Look at every palette before writing the words.** The signs on the blade of the enchanted sword exist only in its other palettes; the prompt had named them for the first one.
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
+- **Every material has its own edge and its own light.** The owner refused a cardboard box that looked like a brass cube and a sugar sack with cut-out edges. Name the material and what it is not ("thin cardboard, not metal, no bright line along an edge"); cloth gets a seam, corner ears, loose threads and a soft, uneven outline, cardboard folded, rubbed and slightly dented edges. For an old thing look at photographs of real ones first. Fibres drawn all one way turn cardboard into brushed metal.
+- **A sign that stands twice on an item is the same sign.** The tin 4048 carries one picture on its side and, lying in perspective, on its lid; words on the lid were refused.
+- **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
+- **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
+- **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
 
 ## Steps of a group
@@ -39,6 +44,8 @@ The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its pl
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
+
+Every picture also gets `soft.png`, its original enlarged smoothly: the hard one shows the colours, the soft one the parts.
 
 ## Several items in one picture
 
@@ -78,6 +85,14 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 
 The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outline_p95` 1.0, `colour` 2.3, `rim` at least 0.5, `detail_ratio` 1.3 to 2.7. An original that is all contrast by itself has the lower limit: four of the pilot, of which two need it (old gears 0.88, the slanting worn sword 1.04).
 
+## Writing
+
+The owner refused invented letters on 2026-12-27. Writing on a label, letter or paper is real English, spelled correctly, from the game's own texts where it has them, with the maker the game names. The places of the lines, print or handwriting and their strength are those of the original.
+
+The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, and the ink takes the light of the paper and is worn in places; a line that loses more than a tenth of its ink at the edge of the label or beside the item is refused; one lost letter of a long line is not. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+
+`sheet --notes FILE.json` prints a line under an item, for example the text used.
+
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; a few lone green pixels, slips of the original's palette, are left out; green that is drawn stays. A palette without colour (silver) gives a picture without colour.
@@ -108,3 +123,30 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 - **After the choice**: mail, scroll, ring and potion of the second round and everything else of the first are the accepted set; the gears went into a third round of their own, two requests with two versions in each picture. The words listed every patch and glint, the painter also saw the original enlarged softly, and fine rust, pits and chips were added by a script of the task; the owner took that version.
 - **Moderation** refused one: the worn revolver. The revolver in the grid, the grenade and the bullets passed. The worn one was made without the generator, from the new grid picture mirrored and turned by 106 degrees, and passes the checks. This was done by a script of the task; it is no command of the tool and was tried on this one weapon only.
 - **Price**: the 14 requests took the five-hour limit from 57 to 77 % and the weekly one from 36 to 39 %, with no other picture batch running: about 1.4 % and 0.2 % a request (the weekly figure is rough, whole percents). About 650 requests for the 589 images need some 9 to 11 full five-hour windows and one to two weekly limits.
+
+## Groups drawn
+
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC-UI-6184/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+
+| Group | Pictures | Writing set after the painting |
+| --- | --- | --- |
+| Potions, herbs, food ([#6181](https://github.com/Simarglok/arcanum-steamwoven/issues/6181)) | 30: 28 drawn (4028 and 4079 by the pilot), 2 by rule | wine 4031, water 4051, tea 4074, absinthe 4075 |
+| Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004 | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
+| Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
+| Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
+| Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
+| Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
+
+Common to the first three groups:
+
+- **Requests**: one a picture, a second only for a clear defect. Moderation refused none, the poisons, the wine and the bullets included.
+- **Price**: the five-hour limit was shared with other picture batches, so no price of one request can be read from it.
+- **Repairs by script of the task**, no command of the tool: tone pulled to the original's, black scraps of its rim taken off the outline, a straight cut made round.
+
+Medicines and tonics, part 2: moderation refused none; three were drawn again after the owner's remarks (tin 4048, cardboard box 4053, sugar sack 4055), the sack twice.
+
+Daggers and thrown weapons:
+
+- **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
+- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
+- **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).

@@ -1947,7 +1947,7 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In the inventory hold the arrange button, over a body hold Take all, for about a second, then let go over the button. | A click at once and again about four times a second, then the release click; the items move once, only when you let go. | open |
-| 2 | Lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. | open |
+| 2 | Under the Original rules lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. In Steamwoven the button does not answer (ARC-UI-5667 below). | open |
 | 3 | With two followers open a trade with one and use the arrows by the portrait. | The next or previous follower's window opens once; the arrows click in Steamwoven and are silent under the Original rules. | open |
 
 ## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
@@ -1964,7 +1964,7 @@ Known difference: the shadow is the Steamwoven look's own; with HD off the origi
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With HD on, open the world map on a walkable map and look at the Travel button and the compass, then the Back and Next buttons of the new character screen. | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
+| 1 | With HD on, look at the Back and Next buttons of the new character screen (the map's Travel button and compass: ARC-UI-5924). | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
 | 2 | With HD on, open the character sheet's skill, technology and spell pages. | The skill and technology buttons have a slightly wider shadow; the spell college tabs look as before. | open |
 | 3 | Look at the plus and minus of the sheet, the arrows of the new character screen, the note markers, Take all in a loot window and the magick weapon button. | None of them has a soft shadow, as before. | open |
 

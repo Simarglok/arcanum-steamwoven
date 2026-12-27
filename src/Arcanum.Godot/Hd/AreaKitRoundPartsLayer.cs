@@ -135,7 +135,7 @@ internal sealed partial class AreaKitRoundPartsLayer : Control
                 _material.SetShaderParameter("unit_size", new Vector2(part.Width + 2 * reach, part.Height + 2 * reach));
                 _material.SetShaderParameter("origin", new Vector2(reach, reach));
                 _material.SetShaderParameter("shadow", new Vector2(part.ShadowOffset, part.ShadowOffset));
-                _material.SetShaderParameter("shadow_shape", new Vector2(part.ShadowSigma, AreaKitRoundParts.ShadowStrength));
+                _material.SetShaderParameter("shadow_shape", new Vector2(part.ShadowSigma, part.ShadowOpacity));
             }
             else
             {
