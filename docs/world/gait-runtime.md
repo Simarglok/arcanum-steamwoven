@@ -150,7 +150,7 @@ An NPC, a companion and a created critter step with the ARTs of their own body, 
 (The other bodies beyond a third: `AreaBodyStrideTests.InstalledWalkArtsAndTheirTileTimesAgainstTheHumans`, opt-in.)
 
 A stealth walk is drawn from the file that times it: the ART of the weapon and shield the body shows ([#6340](https://github.com/Simarglok/arcanum-steamwoven/issues/6340), `AreaBodyMoves.Showing`), empty hands out of combat mode and
-the wielded weapon in it ([when both hold](../research/ledger/npc-ai.md#the-stealth-walk-and-combat-mode-arc-render-6340)).
+the wielded weapon in it ([when both hold](../research/ledger/ARC-RENDER-6340.md)).
 
 **Bounded.** The original looks for the bare stealth ART of a body only (0x41CE60): when it exists and the one of the shown weapon does not, it draws its "bad art" picture. Here the ART without the shield, then the bare one is drawn and timed.
 

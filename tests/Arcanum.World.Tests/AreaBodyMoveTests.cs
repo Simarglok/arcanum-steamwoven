@@ -145,7 +145,7 @@ public sealed class AreaBodyMoveTests
         });
     }
 
-    // #6340: a sneaking NPC shows the weapon and shield 0x465020 gives it, not the letters of its map art, and its picture is the file its step is timed by.
+    // A sneaking NPC shows the weapon and shield 0x465020 gives it, not the letters of its map art, and its picture is the file its step is timed by (#6340).
     [TestMethod]
     public void AStealthWalkIsDrawnFromTheArtOfTheShownWeaponThatTimesIt()
     {

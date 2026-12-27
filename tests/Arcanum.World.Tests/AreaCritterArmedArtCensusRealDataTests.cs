@@ -74,7 +74,7 @@ public sealed class AreaCritterArmedArtCensusRealDataTests
         Assert.AreEqual(0, differ.Count, "a body would be timed by another ART than the one it is drawn with");
     }
 
-    /// <summary>#6340: the stealth walk every installed body is drawn with, for every weapon part and shield it can show, is the file its step is timed by.</summary>
+    /// <summary>The stealth walk every installed body is drawn with, for every weapon part and shield it can show, is the file its step is timed by (#6340).</summary>
     [TestMethod, TestCategory("RealData")]
     public void Every_installed_stealth_walk_is_drawn_from_the_art_that_times_it()
     {
