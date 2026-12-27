@@ -1,12 +1,13 @@
 """ARC-UI-6178: the ready folder of the schematic record pictures that Codex moderation refused, for another image service, and the way back.
 
-    python3 -B tools/steamwoven_ui/schematic_other.py pack [--arts ART,ART] [--out DIR] [--local-root DIR]
+    python3 -B tools/steamwoven_ui/schematic_other.py pack [--arts ART,ART] [--new-prompts] [--out DIR] [--local-root DIR]
     python3 -B tools/steamwoven_ui/schematic_other.py return [--arts ART,ART] [--results DIR] [--out DIR] [--local-root DIR]
 
 `pack` makes `<local root>/other-service/` from the raw folders of `schematic.py refused`, `prompts/schematic/other-service.json` and `other-service.txt`: per record
 `attach/` (the pictures to send, numbered as the prompt names them), `prompt.txt`, `more/` (every other source picture) and `refused/` (the refused prompt and the answers),
-and `list.tsv`. It sends nothing, deletes nothing and never touches `results/`. The service is chosen and started by the owner.
-`return` takes `results/<ART>.png` (or .jpg, .jpeg, .webp), makes each a plain PNG and gives them to `schematic.py build`: cut, fit, checks and review sheets into `checked/`.
+and `list.tsv`. It sends nothing, deletes nothing and never touches `results/`; a `prompt.txt` that was changed by hand stays unless `--new-prompts` is given. The service is chosen and started by the owner.
+`return` takes `results/<ART>.png` (or .jpg, .jpeg, .webp), makes each a plain PNG and gives them to `schematic.py build`: cut, fit, checks and review sheets into a new folder
+`checked/<number>/`, so no earlier result can be taken for the present one.
 Exit codes as there: 0 = every record passes, 1 = one failed a check, 2 = an input could not be used. It installs nothing into the kit.
 """
 from __future__ import annotations
@@ -119,7 +120,7 @@ def masters() -> dict[int, str]:
     return {art: f"picture.{name.lower().replace('.', '_')}" for art, name in schematic_run.schematic_arts().items()}
 
 
-def write_record(data: dict, art: int, local_root: Path, out: Path, template) -> Path:
+def write_record(data: dict, art: int, local_root: Path, out: Path, template, new_prompts: bool = False) -> Path:
     from PIL import Image
     import schematic_batch
     import schematic_run
@@ -140,7 +141,11 @@ def write_record(data: dict, art: int, local_root: Path, out: Path, template) ->
     }
     for n, name in enumerate(roles(record), 1):
         make[name]().save(folder / "attach" / f"{n}-{name.lower()}.png")
-    (folder / "prompt.txt").write_text(compose(data, art), encoding="utf-8")
+    prompt, text = folder / "prompt.txt", compose(data, art)
+    if not new_prompts and prompt.exists() and prompt.read_text(encoding="utf-8") != text:
+        print(f"{art}: {prompt} differs from the library and stays (--new-prompts replaces it)")
+    else:
+        prompt.write_text(text, encoding="utf-8")
     for source in sorted(raw.glob("*.png")):
         shutil.copyfile(source, folder / "more" / source.name)
     shutil.copyfile(raw / "contents.txt", folder / "more" / "contents.txt")
@@ -155,7 +160,7 @@ def list_rows(data: dict) -> list[tuple[str, str, str, str]]:
     return sorted(rows, key=lambda row: int(row[0]))
 
 
-def pack(arts: set[int], local_root: Path, out: Path) -> int:
+def pack(arts: set[int], local_root: Path, out: Path, new_prompts: bool = False) -> int:
     import schematic_run
     data = load()
     known = {int(a) for a in data["records"]}
@@ -163,7 +168,7 @@ def pack(arts: set[int], local_root: Path, out: Path) -> int:
         raise ValueError(f"no description in other-service.json: {sorted(arts - known)}")
     template, _, _ = schematic_run.common_page(local_root, schematic_run.schematic_arts())
     for art in sorted(arts or known):
-        print(f"schematic other: wrote {write_record(data, art, local_root, out, template)}")
+        print(f"schematic other: wrote {write_record(data, art, local_root, out, template, new_prompts)}")
     (out / "results").mkdir(exist_ok=True)
     lines = ["\t".join(("art", "item", "folder", "result", "note"))]
     lines += ["\t".join((art, title, folder, f"results/{art}.png" if folder else "", note)) for art, title, folder, note in list_rows(data)]
@@ -206,6 +211,14 @@ def found_results(results: Path, arts: set[int]) -> dict[int, Path]:
     return found
 
 
+def new_run(out: Path) -> Path:
+    """The next numbered folder below `out`."""
+    out.mkdir(parents=True, exist_ok=True)
+    folder = out / str(max((int(p.name) for p in out.iterdir() if p.name.isdigit()), default=0) + 1)
+    folder.mkdir()
+    return folder
+
+
 def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int:
     from PIL import Image
     found = found_results(results, arts)
@@ -213,8 +226,9 @@ def take_back(arts: set[int], local_root: Path, results: Path, out: Path) -> int
         raise ValueError(f"no result in {results} for {sorted(arts - set(found))}")
     if not found:
         raise ValueError(f"no result NUMBER.png in {results}")
+    out = new_run(out)
     drawings, bad = out / "drawings", 0
-    drawings.mkdir(parents=True, exist_ok=True)
+    drawings.mkdir()
     command = ["build", "--out", str(out), "--local-root", str(local_root)]
     made = {}
     for art, path in found.items():
@@ -247,7 +261,9 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--arts", default="", help="ART,ART (default: all)")
         command.add_argument("--out", help=f"default: <local root>/{PACK}" + ("/checked" if name == "return" else ""))
         command.add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
-        if name == "return":
+        if name == "pack":
+            command.add_argument("--new-prompts", action="store_true", help="replace a prompt.txt that was changed by hand")
+        else:
             command.add_argument("--results", help=f"default: <local root>/{PACK}/results")
     args = parser.parse_args(argv)
     if not os.environ.get(schematic.IN_VENV):       # the locked dependencies, as schematic.py itself
@@ -257,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
         local_root = Path(args.local_root).expanduser() if args.local_root else prompt_library.default_local_root()
         arts, home = schematic.parse_arts(args.arts), local_root / PACK
         if args.command == "pack":
-            return pack(arts, local_root, schematic.checked_out_dir(Path(args.out) if args.out else home))
+            return pack(arts, local_root, schematic.checked_out_dir(Path(args.out) if args.out else home), args.new_prompts)
         return take_back(arts, local_root, Path(args.results).expanduser() if args.results else home / "results",
                          schematic.checked_out_dir(Path(args.out) if args.out else home / "checked"))
     except (ValueError, OSError, KeyError) as error:

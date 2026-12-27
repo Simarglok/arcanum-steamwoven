@@ -86,6 +86,39 @@ class Sheets(unittest.TestCase):
                 other.item_sheet([])
 
 
+class Pack(unittest.TestCase):
+    def test_a_second_pack_keeps_results_and_a_prompt_changed_by_hand(self):
+        from test_schematic import template
+        page, data = template(), other.load()
+        art = 520
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            raw, frame, out = root / other.RAW / str(art), root / "frame.png", root / other.PACK
+            raw.mkdir(parents=True)
+            (root / "masters").mkdir()
+            Image.fromarray(page.astype(np.uint8)).save(frame)
+            for name in ("original-1x.png", "item-product-1-inventory-1x.png", "item-ingredient-2-inventory-1x.png"):
+                Image.new("RGBA", (60, 40), (90, 60, 30, 255)).save(raw / name)
+            for name in ("contents.txt", "prompt.txt", "codex-answer.txt"):
+                (raw / name).write_text(name, encoding="utf-8")
+            for sample in data["records"][str(art)]["samples"]:
+                Image.new("RGB", (1062, 810), "white").save(root / "masters" / f"{other.masters()[sample]}.png")
+            with mock.patch.object(schematic_run, "common_page", return_value=(page, page, 134)), mock.patch.object(schematic_run, "frame_path", return_value=frame):
+                self.assertEqual(other.pack({art}, root, out), 0)
+                made = out / "520-elephant-gun"
+                self.assertEqual(sorted(p.name for p in (made / "attach").iterdir()), ["1-layout.png", "2-original.png", "3-item.png", "4-style.png"])
+                self.assertEqual((made / "prompt.txt").read_text(encoding="utf-8"), other.compose(data, art))
+                self.assertEqual((made / "refused" / "prompt.txt").read_text(encoding="utf-8"), "prompt.txt")
+                self.assertTrue((made / "more" / "item-ingredient-2-inventory-1x.png").is_file())
+                (out / "results" / "520.png").write_bytes(b"mine")
+                (made / "prompt.txt").write_text("changed", encoding="utf-8")
+                other.pack({art}, root, out)
+                self.assertEqual((made / "prompt.txt").read_text(encoding="utf-8"), "changed")
+                self.assertEqual((out / "results" / "520.png").read_bytes(), b"mine")
+                other.pack({art}, root, out, new_prompts=True)
+                self.assertEqual((made / "prompt.txt").read_text(encoding="utf-8"), other.compose(data, art))
+
+
 class WayBack(unittest.TestCase):
     def test_a_rounded_format_and_a_noisy_ground_become_a_plain_drawing(self):
         noisy = np.asarray(picture((1184, 864), (3, 250, 4))).astype(int)
@@ -120,6 +153,12 @@ class WayBack(unittest.TestCase):
             command = build.call_args[0][0]
             records = [command[i + 1].partition("=")[0] for i, word in enumerate(command) if word == "--record"]
             self.assertEqual(records, [str(source), twin])
+            self.assertTrue((root / "out" / "1" / "drawings" / f"{source}.png").is_file())
+            with mock.patch.object(schematic, "main") as build:         # a bad picture of an art that had a good result: nothing old in its new folder
+                picture((500, 500)).save(results / f"{source}.jpg")
+                self.assertEqual(other.take_back({source}, root, results, root / "out"), 2)
+            build.assert_not_called()
+            self.assertEqual(list((root / "out" / "2" / "drawings").iterdir()), [])
             picture().save(results / f"{source}.png")
             with self.assertRaisesRegex(ValueError, "two results"):
                 other.found_results(results, set())
