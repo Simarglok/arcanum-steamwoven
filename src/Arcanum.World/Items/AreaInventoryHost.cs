@@ -48,7 +48,7 @@ public sealed record AreaInventoryLine(string Entity, string Text)
 /// <summary>ARC-UI-019: one item of the hero's grid as the window draws it: its entity, slot (row × 10 + column), size in cells and name.</summary>
 public sealed record AreaGridItem(string Entity, int Slot, int Width, int Height, string Name)
 {
-    /// <summary>ARC-UI-5763 (R5763-1): the item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/>.</summary>
+    /// <summary>The item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/> (ledger R5763-1).</summary>
     public bool Broken { get; init; }
 }
 
@@ -739,7 +739,7 @@ public sealed class AreaInventoryHost
     }
 
     /// <summary>
-    /// ARC-UI-5763 (R5763-1, 0x5045A0): whether an item is broken: the destroyed bit of its current art, by the session's record of its condition, else by its row (an item without a row is as its
+    /// Whether an item is broken (ledger R5763-1, 0x5045A0): the destroyed bit of its current art, by the session's record of its condition, else by its row (an item without a row is as its
     /// prototype, and none of those is broken). A master's repair clears it; the bit it leaves on the inventory art is not asked.
     /// </summary>
     public bool IsBroken(GameSessionOwner session, string entity)

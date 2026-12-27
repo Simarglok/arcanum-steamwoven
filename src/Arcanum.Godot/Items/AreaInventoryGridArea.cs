@@ -949,7 +949,7 @@ public partial class AreaInventoryGridArea : Control
         drawArt(art, x, y);
     }
 
-    // ARC-UI-5763 (R5763-1): the colour a grid item's picture is multiplied by, with HD on too (the pack holds no picture of a broken item, as the original has none).
+    // The colour a grid item's picture is multiplied by (ledger R5763-1), with HD on too (the pack holds no picture of a broken item, as the original has none).
     private static Color ItemTint(bool broken) => broken
         ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
 

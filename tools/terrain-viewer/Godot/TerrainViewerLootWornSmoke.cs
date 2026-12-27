@@ -92,7 +92,7 @@ public partial class ViewerToolsApp
             var bag = Centre(AreaLootArtLayout.BagButton, AreaLootArtLayout.BagButtonArt);
             grid.PressAt(bag); grid.ReleaseAt(bag);
             Require(!grid.BodyDoll, "the bag button shows the grid again");
-            // ARC-UI-5763 (R5763-1): a broken item's picture in the hero's grid of this window and in the body's, where the body has an item in its shown rows.
+            // A broken item's picture (ledger R5763-1) in the hero's grid of this window and in the body's, where the body has an item in its shown rows.
             GD.Print($"ARC-UI-5763 loot-worn {await BrokenItemStepAsync(grid, session, "loot-hero", wornSlot.Entity!)}");
             GD.Print("ARC-UI-5763 loot-worn " + (panel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => AreaLootArtLayout.ItemRect(item, 0) == AreaLootArtLayout.FullRect(item, 0)
                     && item.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo)) is { } lying

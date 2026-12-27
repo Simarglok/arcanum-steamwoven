@@ -11,7 +11,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaRepairTests
 {
-    // ARC-UI-5763 (ledger R5763-1, 0x5776A8): the hero's grid marks a broken item from the break to a master's repair.
+    // The hero's grid (ledger R5763-1, 0x5776A8) marks a broken item from the break to a master's repair.
     [TestMethod]
     public void A_broken_item_of_the_hero_is_marked_in_the_grid_until_a_master_repairs_it()
     {

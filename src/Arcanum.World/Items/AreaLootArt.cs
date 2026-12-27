@@ -12,7 +12,7 @@ public sealed record AreaLootGridItem(string Entity, int Location, int Width, in
     /// <summary>ARC-UI-2766: the coins of a gold pile as the session holds them (the item window's Quantity line); null for any other item.</summary>
     public int? Quantity { get; init; }
 
-    /// <summary>ARC-UI-5763 (R5763-1): the item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/>.</summary>
+    /// <summary>The item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/> (ledger R5763-1).</summary>
     public bool Broken { get; init; }
 }
 
