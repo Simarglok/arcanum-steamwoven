@@ -48,7 +48,7 @@ public partial class ViewerToolsApp
                     return clock.Elapsed.TotalMilliseconds;
                 }
                 // A busy machine can hold up one frame for a second. A far frame over the limit is timed again, from a near view, so
-                // that the far view is built anew and a slow drawing is slow again (ARC-DEV-6300).
+                // that the far view is selected and submitted again (cached chunk textures stay) and a slow drawing is slow again (ARC-DEV-6300).
                 async Task<double> FarFrameAgainAsync()
                 {
                     camera.SetWorldZoom(1, WorldAnchor, viewport);
