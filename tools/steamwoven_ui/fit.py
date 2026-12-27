@@ -480,7 +480,7 @@ def _hair_lines(w: int, h: int, marked: set[int], clear: set[int]) -> dict[int, 
 def _hair_colours(data: bytearray, w: int, h: int, hair: list[int], colour: tuple[int, int, int], dist2: list[int], clear2: float) -> dict[int, tuple[tuple[float, ...], tuple[float, ...]]]:
     """Of each hair-line pixel, the middle of the line, which counts as opaque (the mean of the pixels farthest from the key colour, `HAIR_CORE`), and the colour of the art: the mean of the
     line's shaded pixels (`HAIR_SHADE`), each less the key it holds (as much as brings the key's tint to nothing) and weighted by the rest. Both are read across the line first (`HAIR_ACROSS` steps
-    from pixel to pixel) and then evened along it: the mean of the middle third, by tone, of what lies within `HAIR_REACH` steps, so a line that crosses this one does not colour it. The steps never
+    from pixel to pixel) and then evened along it: the mean of the middle third, by tone, of what lies within `HAIR_REACH` steps, so a line that crosses this one colours no more than about 6 px of it beside the crossing. The steps never
     enter another line (`_hair_lines`). A key without a hue leaves the middle's own colour."""
     marked = set(hair)
     line = _hair_lines(w, h, marked, {i for i in hair if dist2[i] >= clear2})
