@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
@@ -270,7 +271,7 @@ public partial class TerrainViewerApp
         {
             var inventory = _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap);
             var made = _objectTargets.Set(area, _areaPortals is { } portals ? AreaObjectTargets.From(area.Snapshot, portals, inventory)
-                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory));
+                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory, NightScenery.OutdoorOf(area.Snapshot)));
             _objectTargetsStamp = stamp;
             GD.Print($"ARC-COMBAT-008 object-targets map={_readyMapName} objects={made.Count}");
         }

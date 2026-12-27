@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Objects;
 using Arcanum.Data.StaticObjects;
@@ -348,7 +349,7 @@ public sealed partial class AreaDataOwner
         {
             var flags = unchecked((uint)Number(prototype, record, 18));
             disposition = scope == AreaScope.Context ? AreaDisposition.ContextOnly : (flags & 4096) != 0 ? AreaDisposition.ExteriorSectorInsertionRefusedByInventory :
-                (flags & SuppressingFlags(record.Type)) != 0 ? AreaDisposition.BodySuppressedBySerializedState : AreaDisposition.BodyEligibleConditionally;
+                (flags & SuppressingFlags(record.Type, NightScenery.Is(record.Type, Optional(prototype, record, SceneryFlagsSlot)))) != 0 ? AreaDisposition.BodySuppressedBySerializedState : AreaDisposition.BodyEligibleConditionally;
             if (!x.HasValue || !y.HasValue) throw Fail(AreaErrorCode.UnknownLocation, AreaStage.Appearance, offset, ordinal);
             // No body its serialized state hides at T0 is resolved (destroyed 0x1, off 0x2 or
             // don't-draw 0x100, but a trap's: ARC-RENDER-4881, every trap is stored don't-draw and keeps its body, which the consumers hide until the spot mark), whatever its type but an NPC stored off (see
@@ -433,7 +434,9 @@ public sealed partial class AreaDataOwner
     /// flips the flag when the story reaches it (the quest NPCs: the original's toggle state is a plain flag flip); the consumers hide it while the flag stands
     /// (the scene plan does not suppress it, the session's removed set does, <c>AreaObjectTargets.Gone</c>).
     /// </summary>
-    public static uint SuppressingFlags(int type) => type switch { 16 => 0x101u, 17 => 0x3u, _ => 0x103u };
+    /// <param name="type">The object's type.</param>
+    /// <param name="night">Whether the object is night scenery (<see cref="NightScenery"/>): the hour decides its off flag, so one stored off keeps its body too.</param>
+    public static uint SuppressingFlags(int type, bool night) => type switch { 16 => 0x101u, 17 => 0x3u, _ => night ? 0x101u : 0x103u };
 
     /// <summary>ARC-WORLD-5149: the fields the aggregate scan reads of each record before it knows whether it stands in the window: the location (1) and the holder of a held item.</summary>
     private static readonly int[] AggregateScanSlots = [1, ItemParentSlot];
