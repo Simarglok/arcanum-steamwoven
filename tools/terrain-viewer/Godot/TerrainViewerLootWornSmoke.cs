@@ -92,6 +92,11 @@ public partial class ViewerToolsApp
             var bag = Centre(AreaLootArtLayout.BagButton, AreaLootArtLayout.BagButtonArt);
             grid.PressAt(bag); grid.ReleaseAt(bag);
             Require(!grid.BodyDoll, "the bag button shows the grid again");
+            // ARC-UI-5763 (R5763-1): a broken item's picture in the hero's grid of this window and in the body's, where the body has an item in its shown rows.
+            GD.Print($"ARC-UI-5763 loot-worn {await BrokenItemStepAsync(grid, session, "loot-hero", wornSlot.Entity!)}");
+            GD.Print("ARC-UI-5763 loot-worn " + (panel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => AreaLootArtLayout.ItemRect(item, 0) == AreaLootArtLayout.FullRect(item, 0)
+                    && item.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo)) is { } lying
+                ? await BrokenItemStepAsync(grid, session, "loot-body", lying.Entity) : "loot-body not driven (no such item in the body's grid)"));
             // ARC-UI-1918 (IW26, IW30): the hero's own doll toggle of the same window (mode 2): its two buttons, the doll view with the hero's slots and no grid, and the bag button back.
             GD.Print($"ARC-UI-1918 loot-worn {await HeroDollWindowStepAsync(grid, panel.ViewForSelfTest!, "loot")} heroWorn={heroWorn.Length}");
             // ARC-UI-1925 (IW35, IW45): the cross-holder moves of the hero's doll slots: the item taken by the drag worn on a free hero slot, given to the body and taken and worn again.

@@ -25,7 +25,7 @@ Code: [`ItemDurabilityRules`](../../src/Arcanum.Simulation/Items/ItemDurabilityR
 
 `ItemCondition(Points, Adjustment, Damage, Broken, InventoryArtBroken)` holds the saved object fields hp_pts (27), hp_adj
 (28), hp_damage (29) and the "destroyed" bit (0x400) of the current art (`Broken`, which every broken test reads) and of
-the inventory art (`InventoryArtBroken`, which only the inventory icon shows). The host builds the baseline from an item's
+the inventory art (`InventoryArtBroken`, saved as the original keeps it; no drawing reads it). The host builds the baseline from an item's
 data with `SessionItemConditions.FromCombatFields` (a prototype, or an instance's fields over its prototype,
 ARC-DATA-021).
 
@@ -141,6 +141,6 @@ attacker's weapon wear by the struck material, and `DestroyItem` for the "destro
   the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008).
 - The viewer shows an item's condition in text and in its effects: the item window prints the session's current/maximum hit points of a
   weapon, an armour or a hit-point generic item and nothing once the item is broken (`AreaItemWindowLines`), the inventory refuses to
-  wear a broken item and the Repair skill sees damaged or broken items (`AreaInventoryHost`). It does not pass the session's condition to the item's
-  icon (`AreaItemIcons`), so the session's `InventoryArtBroken` does not change the inventory art; whether the destroyed bit of a stored art
-  id picks a different frame there is not checked (check when the viewer's item condition slice runs).
+  wear a broken item and the Repair skill sees damaged or broken items (`AreaInventoryHost`). The two grids of the
+  inventory window draw a broken item's picture red (`AreaInventoryHost.IsBroken`, `AreaInventoryArtLayout.BrokenTint`, ARC-UI-5763, ledger
+  [R5763-1](../research/ledger/ARC-UI-5763.md)); the doll, the cursor and the hotkey bar draw it plain, as the original does.
