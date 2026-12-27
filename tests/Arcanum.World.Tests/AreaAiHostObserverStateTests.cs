@@ -75,6 +75,17 @@ public sealed class AreaAiHostObserverStateTests
     }
 
     [TestMethod]
+    [DataRow(36, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag), DataRow(19, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag)]
+    public void A_hold_of_the_map_data_ends_when_the_session_clears_its_flag(int slot, SessionObjectFlagField field, int mask)
+    {
+        using var f = AreaAiHostRebindTests.Open(changeB: row => row with { EffectiveFields = [.. row.EffectiveFields.Where(x => x.Slot != slot), row.EffectiveFields.First(x => x.Slot == 36) with { Slot = slot, Number = mask }] });
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        Assert.AreEqual(FollowHold.Held, host.FollowHoldOf(f.B), "the flag the map data gives");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.B, field, mask, false).Disposition);
+        Assert.AreEqual(FollowHold.None, host.FollowHoldOf(f.B));
+    }
+
+    [TestMethod]
     public void A_paralysed_observer_still_sees_and_hears()
     {
         var (f, host) = Setup();

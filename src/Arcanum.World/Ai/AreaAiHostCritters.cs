@@ -108,14 +108,14 @@ public sealed partial class AreaAiHost
         && (id == Pc || Fields(id) is not null);
 
     /// <summary>What keeps a follower from walking after its leader: it cannot act (<see cref="Active"/>, and the stunned flag), or it is entangled and finds no way. Nothing for one without a life here.
-    /// Asked before each step of a follower, so its combat values are read once.</summary>
+    /// Asked before each step of a follower, so its combat values are read once. The flags are the data's with the session's writes over them; the build's traits are the data's alone and would keep a hold a script took away.</summary>
     public FollowHold FollowHoldOf(string id)
     {
         if (RawBuild(id) is not { } build || _session.QueryLife(build.Target).View is not { } life || Fields(id) is not { } fields) return FollowHold.None;
         var written = _session.QueryObjectFlags(id);
         var spell = (uint)written.Spell(unchecked((int)fields.Object.SpellFlags));
         var critter = (uint)written.Critter(unchecked((int)(fields.Critter?.Flags ?? 0)));
-        if (life.Status.IsDead || life.Status.IsUnconscious || life.Record.State.Conditions.HasFlag(LifeConditions.Stunned) || (build.Facts.Traits & (LifeTraits.Stoned | LifeTraits.Paralyzed)) != 0
+        if (life.Status.IsDead || life.Status.IsUnconscious || life.Record.State.Conditions.HasFlag(LifeConditions.Stunned)
             || (spell & StonedSpell) != 0 || (critter & (StunnedCritter | ParalysedCritter)) != 0) return FollowHold.Held;
         return (spell & EntangledSpell) != 0 ? FollowHold.Entangled : FollowHold.None;
     }
