@@ -368,6 +368,22 @@ def town_rows(keyed_entries: dict) -> dict:
     return rows
 
 
+ITEM_PREFIX = "item-"  # ARC-UI-6180: the ART name of an item's picture in the pack (the importer's HdItemKey.StagedPrefix); no window art has it
+ITEM_ROW = ("items", "pictures", False)  # their default layout row: interface/items/pictures/item-<file>-f000[-p<P>].png
+
+
+def item_rows(keyed_entries: dict) -> dict:
+    """ARC-UI-6180: the default layout row (screen `items`, kind `pictures`) of every item picture among the staged `keyed_entries`, by the ART name `art_of` finds in its staged file (`item-<file>`)."""
+    rows = {}
+    for e in keyed_entries.values():
+        if e.get("kind") == "sprite" and e["file"].startswith(f"{REPLACEABLE}{ITEM_PREFIX}"):
+            try:
+                rows[layout.art_of(e["file"])] = ITEM_ROW
+            except layout.LayoutError as err:
+                raise PackError(str(err)) from err
+    return rows
+
+
 def place_entry(e: dict, lm: "layout.LayoutMap") -> str:
     try:
         return layout.place(layout.art_of(e["file"]), e, lm)
@@ -443,7 +459,7 @@ def compute_plan(installed: Path, staged: Path, add_new: bool, base: dict | None
         raise PackError("--map only applies to a pack with a layout-map.tsv (run relayout first)")
     pack_rows = dict(lm.rows) if lm is not None else {}
     if lm is not None:  # ARC-UI-2865: a staged portrait needs no row in the map: it goes to interface/portraits/<heroes|npcs>/ and apply appends the row
-        lm = layout.LayoutMap({**portrait_rows(ks), **map_rows(ks), **town_rows(ks), **lm.rows})  # ARC-RENDER-3079: a staged world-map bitmap likewise goes to interface/world-map/maps/
+        lm = layout.LayoutMap({**portrait_rows(ks), **map_rows(ks), **town_rows(ks), **item_rows(ks), **lm.rows})  # ARC-RENDER-3079: a staged world-map bitmap likewise goes to interface/world-map/maps/
     if lm is not None and extra_map is not None:  # the pack's own rows win; the file only adds ARTs the pack's map lacks
         lm = layout.LayoutMap({**{a: r for a, r in extra_map.rows.items() if a not in lm.rows}, **lm.rows})
 
@@ -1640,6 +1656,92 @@ def townmap_plan(tiles: Path, out: Path, town: str, pack_id: str, scale: int, pa
     return {"schema": 1, "kind": TOWN_PLAN_KIND, "packId": pack_id, "scale": scale, "items": items}, len(found)
 
 
+ITEM_PLAN_KIND = "arcanum-steamwoven-hd-item-plan"
+ITEM_TABLE = REPO / "docs/ui/item-pictures.tsv"
+_ITEM_NAME = re.compile(r"^(?:[a-z]-)?(?P<set>inventory|paper)-(?P<number>\d+)(?:-p(?P<palette>[0-3]))?(?:-[0-9a-f]{8})?\.png$")
+
+
+def item_plan(folder: Path, out: Path, pack_id: str, table: Path | None = None) -> tuple[dict, dict]:
+    """ARC-UI-6180: the importer plan for a folder of accepted item masters (4 px per original pixel, docs/ui/item-picture-recipe.md), named as `item_batch.py` and the image archive name them:
+    `inventory-<number>.png` or `paper-<number>.png` for the first palette the census table says is used, `-p<P>` for another one (the archive's `b-` before and `-<8 hex>` after are read over). A folder
+    with two pictures of one item and palette is refused; other PNGs (sheets) are counted and left out. The census gives the file; a row that is `same` as a given one, but another file, takes its
+    picture for the first palette, where every pixel is equal. Image paths are relative to OUT. The importer checks each picture against the original it redraws."""
+    table = table or ITEM_TABLE
+    lines = table.read_text(encoding="utf-8").splitlines()
+    head = lines[0].split("\t")
+    rows = {f"{r['set']}:{r['number']}": r for r in (dict(zip(head, line.split("\t"))) for line in lines[1:])}
+    first = lambda r: int(r["palettes_used"].split(",")[0]) if r["palettes_used"] != "-" else 0
+    given: dict[tuple[str, int], Path] = {}
+    counts = {"pictures": 0, "other files": 0, "same picture, another file": 0}
+    for png in sorted(folder.glob("*.png")):
+        m = _ITEM_NAME.match(png.name)
+        if not m:
+            counts["other files"] += 1
+            continue
+        ident = f"{m['set']}:{m['number']}"
+        if ident not in rows:
+            raise PackError(f"{png.name}: {table.name} has no row {ident}")
+        if png.is_symlink() or not png.is_file():
+            raise PackError(f"{png} is not a plain file")
+        key = (ident, int(m["palette"]) if m["palette"] else first(rows[ident]))
+        if key in given:
+            raise PackError(f"{png.name} and {given[key].name} are both {ident} in palette {key[1]}; keep one")
+        w, h, depth, ctype, interlace = png_header(png)
+        size = tuple(int(rows[ident][side]) * 4 if rows[ident][side] != "-" else 0 for side in ("width", "height"))
+        if (w, h) != size or depth != 8 or ctype != 6 or interlace:
+            raise PackError(f"{png}: {w}x{h}, depth {depth}, colour type {ctype}; expected {size[0]}x{size[1]}, 8-bit RGBA, not interlaced")
+        given[key] = png
+    if not given:
+        raise PackError(f"no item picture in {folder} (inventory-<number>.png, paper-<number>.png, with -p<P> for a further palette)")
+    counts["pictures"] = len(given)
+    wanted: dict[tuple[str, int], Path] = {}  # (file, palette) -> image: one file may stand under several numbers
+
+    def want(file: str, palette: int, png: Path) -> bool:
+        known = wanted.setdefault((file.lower(), palette), png)
+        if known != png and sha256(known) != sha256(png):
+            raise PackError(f"{known.name} and {png.name} are different pictures of one file, {file} in palette {palette}")
+        return known is png
+
+    for (ident, palette), png in sorted(given.items()):
+        want(rows[ident]["file"], palette, png)
+    for ident, row in sorted(rows.items()):
+        if row["make"] == "same" and row["master"] in rows and (row["file"].lower(), first(row)) not in wanted:
+            master = rows[row["master"]]
+            if (png := given.get((row["master"], first(master)))) is not None and row["file"].lower() != master["file"].lower():
+                want(row["file"], first(row), png)
+                counts["same picture, another file"] += 1
+    items = [{"art": file, "palette": palette, "image": os.path.relpath(png, out.parent).replace(os.sep, "/")} for (file, palette), png in sorted(wanted.items())]
+    return {"schema": 1, "kind": ITEM_PLAN_KIND, "packId": pack_id, "scale": 4, "items": items}, counts
+
+
+def cmd_items_plan(a) -> int:
+    out = a.out
+    real = out.resolve()
+    anchored = any(p.name == "local" and (p.parent / ".git").exists() for p in real.parents)
+    if out.is_symlink() or not anchored or GAME_SUPPORT.resolve() in (real, *real.parents) \
+            or {"hd-packs", "hd_pack", "pack-out"} & set(real.parts):
+        raise PackError(f"{out} must be a plain file under a checkout's local/ directory, never inside an installed pack, a staging pack or a pack collection")
+    if out.suffix != ".json":
+        raise PackError(f"{out} must be a .json file")
+    if out.exists():
+        try:
+            if json.loads(out.read_text()).get("kind") != ITEM_PLAN_KIND:
+                raise ValueError("not an item plan")
+        except (OSError, ValueError, AttributeError) as e:
+            raise PackError(f"{out} exists and is not an item plan of this tool; refusing to overwrite it ({e})") from e
+    plan, counts = item_plan(a.pictures.resolve(), real, a.pack_id)
+    for name, n in counts.items():
+        print(f"  {name}: {n}")
+    print(f"plan {out}: {len(plan['items'])} item pictures, scale 4x, pack id {plan['packId']}")
+    if a.dry_run:
+        print("DRY-RUN: nothing written")
+        return 0
+    real.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
+    print(f"PASS items-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
+    return 0
+
+
 def cmd_townmap_plan(a) -> int:
     out = a.out
     real = out.resolve()
@@ -1753,6 +1855,11 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--expect", type=int, default=None, help="the number of tiles the town has (the .tmi tiles that exist); fewer is refused unless --partial")
     s.add_argument("--partial", action="store_true", help="accept fewer tiles than --expect")
     s.add_argument("--dry-run", action="store_true", help="read and check the images, print the count, write nothing")
+    s = add("items-plan", cmd_items_plan, "write the importer plan for accepted item pictures (ARC-UI-6180, docs/workflow/hd-pack.md#item-pictures-arc-ui-6180)")
+    s.add_argument("--pictures", type=Path, required=True, help="the folder of masters: inventory-<number>.png, paper-<number>.png, -p<P> for a further palette (a task's archive final/ folder works as it is)")
+    s.add_argument("--out", type=Path, required=True, help="the plan file, a .json under local/")
+    s.add_argument("--pack-id", default="interface-items", help="id of the staging pack the plan builds (default interface-items)")
+    s.add_argument("--dry-run", action="store_true", help="read and check the pictures, print the counts, write nothing")
     return p
 
 
