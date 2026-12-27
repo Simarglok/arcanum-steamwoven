@@ -68,6 +68,10 @@ public sealed record CombatItemFields(uint Flags, int Weight, int Worth, int Man
 
     /// <summary>ARC-UI-108: the coin quantity of a gold pile (type 8, field 0xA5); 0 for any other item.</summary>
     public int GoldQuantity { get; init; }
+
+    /// <summary>The picture a worn weapon (field 0x71) or piece of armour (field 0x97) has on the doll, an item art id of place 2; 0 when the record names none, null for any other type of item,
+    /// which the doll shows with <see cref="InventoryArt"/>. (ARC-UI-6179)</summary>
+    public uint? PaperDollArt { get; init; }
 }
 
 /// <summary>

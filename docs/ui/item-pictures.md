@@ -90,13 +90,13 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 | Where | Picture | Code |
 | --- | --- | --- |
 | Inventory grid, loot, container, steal, barter, identify, repair | inventory | `AreaInventoryGridArea` (`src/Arcanum.Godot/Items`) |
-| Worn on the doll, the hero's and the partner's | **inventory**; the original draws the worn picture for weapons and armour ([#6179](https://github.com/Simarglok/arcanum-steamwoven/issues/6179)) | the same |
+| Worn on the doll, the hero's (own size) and the partner's (two thirds) | worn for weapons and armour, as the original ([ARC-UI-6179](../research/ledger/ARC-UI-6179.md)), else inventory | the same, `AreaItemIcons.WornFrame` |
 | Held item | inventory; outside the window as the game cursor, at the original's size | the same, `TerrainViewerCursor` |
 | Quick slots | inventory when both sides are at most 32 px, else the icon of the item's type (interface art) | `AreaItemIcons.Icon` |
 | Schematic window, the ingredients | inventory | `TerrainViewerAreaSchematicArt` |
 | Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane` |
 
-- **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place. An item's
+- **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place; on the partner's doll it is always two thirds of its size. An item's
   cells come from the size of its original inventory picture ((pixels - 1) / 32 + 1 a side), so an HD picture must not be measured for them.
 - **Scale.** The windows are drawn at `min(W / 800, H / 600)`: 1.28 at 1024 x 768, 1.8 at 1920 x 1080, 2.4 at 2560 x 1440, 3.6 at 3840 x 2160.
   The original is drawn with the nearest filter, the HD picture with the smooth one.

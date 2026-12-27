@@ -89,6 +89,8 @@ for schematic records). The review sheets carry it as a "context" line per recor
 cut); the prompt subject is written from it in our own words, never pasted. Nothing read goes into git.
 Without the data the sheet says "context unavailable" and the drawing is judged on the original alone.
 **A moderation refusal is set aside at once (owner decision 2026-12-26, #2486).** The owner's words: «Чертежи где Codex сообщит об отказе модерации откладывать, будем делать через другой сервис.» So no second attempt and no other wording: run `python3 -B tools/steamwoven_ui/schematic.py refused --arts ART`, which puts everything another service needs into `local/steamwoven-ui/work/ARC-UI-2486/other-service/<art>/` and a row into its `list.tsv`, name the record in the report and go on with the next one. `tidy` of #2486 waits until those records are done.
+The folder the owner works from is made of that raw material by `python3 -B tools/steamwoven_ui/schematic_other.py pack`
+([TRD](steamwoven-interface-trd.md#the-pack-for-another-image-service-arc-ui-6178)); pictures that came back go through its `return`.
 
 Composition first: before accepting a generated redraw, write down the original's composition (which parts exist, how many, where they sit, how they connect) and check the result against it part by part; redraw when it differs.
 
