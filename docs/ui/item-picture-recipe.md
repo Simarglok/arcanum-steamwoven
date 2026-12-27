@@ -135,9 +135,15 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC
 | Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
 | Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
 | Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
+| Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
 
 Common to the first three groups:
 
 - **Requests**: one a picture, a second only for a clear defect. Moderation refused none, the poisons, the wine and the bullets included.
 - **Price**: the five-hour limit was shared with other picture batches, so no price of one request can be read from it.
 - **Repairs by script of the task**, no command of the tool: tone pulled to the original's, black scraps of its rim taken off the outline, a straight cut made round.
+
+Daggers and thrown weapons:
+
+- **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
+- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
