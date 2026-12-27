@@ -292,6 +292,9 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 var flags = row is null ? AreaObjectFlags.Of(owner, shown.Object, 0u) : AreaObjectFlags.Of(owner, shown.Object, row);
                 // The hero has no row; its body is drawn at 100 % too.
                 var scale = row is null ? 100 : AreaScenePlan.ScaleOf(row);
+                // The key the owner's body is drawn under: scenery and markers the session created have a row, but are drawn as placed things.
+                var drawnAs = shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel
+                    : row is not null && SessionCreatedObject.KindOf(shown.Object) is not (SessionCreatedKind.Scenery or SessionCreatedKind.EyeCandy) ? row.Key : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object);
                 foreach (var (variant, placed, place) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Parts.Background, AreaPartPlace.BeforeOwner),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, AreaPartPlace.OverAll) })
                 {
@@ -316,7 +319,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
-                        FirstRank = order.First, Place = place, PartOwner = row?.Key ?? (shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object)), Additive = translucent, Unlit = translucent };
+                        FirstRank = order.First, Place = place, PartOwner = drawnAs, Additive = translucent, Unlit = translucent };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }
