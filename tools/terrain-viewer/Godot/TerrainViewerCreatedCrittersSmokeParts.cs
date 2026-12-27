@@ -166,6 +166,7 @@ public partial class ViewerToolsApp
             await Settle(6);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } deadPrefix)
             {
+                await Settle(900); // the fall has played out
                 for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = GetViewport().GetTexture().GetImage();
                 Require(image.SavePng(deadPrefix + "-dead.png") == Error.Ok, "the capture was saved");

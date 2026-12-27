@@ -63,11 +63,12 @@ public partial class ViewerToolsApp
     private async Task<string> KerghanThirdFormAsync(AreaAiHost host, string second, Action frame, Action<bool, string> require)
     {
         var session = _areaSession!;
-        var life = CombatHost.Build(session, second).Combat!.Target;
+        var life = _combatHost!.Build(session, second).Combat!.Target;
         require(session.QueryLife(life).View is { Status.HitPoints: > 50 } view && session.ApplyDamage(session.Version, life, new() { HitPoints = view.Status.HitPoints - 50 }).Disposition == GameSessionDisposition.Changed, "he is hurt to 50 hit points");
         for (var i = 0; i < 3; i++) { frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         await NpcClipShotAsync("form-second", require);
-        var (key, cell) = (host.Scene.Npcs.First(n => n.Entity == second).Row.Key, session.QueryCreatedObject(second)!.Cell);
+        var stood = host.Scene.Npcs.First(n => n.Entity == second);
+        var (key, cell) = (stood.Row.Key, host.Movers.CellOf(second, stood.Origin)); // he may have walked since he was made
         var answer = DamageByScript(second, 1, 0, true);
         // frames: the new body is drawn within a few of them
         for (var i = 0; i < 10; i++) { frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
