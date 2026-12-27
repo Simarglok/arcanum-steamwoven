@@ -66,7 +66,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>The facing turn (0x42C850, <see cref="SpellFacingRules.Turn"/>) the start computed: a stoned, stunned or paralysed caster
-    /// cannot turn; a turn faces the NPC toward its run's target object (its body's facing; NPC ART is not read).</summary>
+    /// cannot turn; a turn faces the NPC toward its run's target object (its body's facing).</summary>
     public bool FaceCast(string id, int run)
     {
         _castFacing.Remove(run, out var facing);
@@ -79,7 +79,7 @@ public sealed partial class AreaAiHost
     /// The play's start (0x429F00, AG4): the target re-check (0x456A90, <see cref="SessionSpellCaster.TargetStillValid"/>), then the
     /// caster's cast eye candy (6 · spell, <see cref="AreaAiScene.CastEyeCandy"/>), whose release frame and last frame time the action
     /// frame and the rest (<see cref="CastEyeCandyAnimation"/>, played through with a passing release). A failed re-check, goal 83's
-    /// casting animation (NPC ART is not read) or no eye candy: no play, so the release runs at once. A play whose action frame is never
+    /// casting animation (not played, #6284) or no eye candy: no play, so the release runs at once. A play whose action frame is never
     /// reached (EC7) answers its whole length, and its action frame then releases nothing.
     /// </summary>
     [OriginalFunction(0x429F00, OriginalFunctionScope.Partial)]
