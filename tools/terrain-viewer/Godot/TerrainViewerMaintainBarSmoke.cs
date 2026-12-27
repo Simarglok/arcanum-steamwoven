@@ -109,8 +109,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>MB6, GB12: while another participant has the turn the pointer entering the slot at <paramref name="centre"/> describes and marks nothing; on the hero's turn it does both again. No frame runs in between, so the others do not act
-    /// Clicks on the slot and on every bar button only sound then; on the hero's turn the Skills button acts
-    /// (only the picture <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c> asks for draws one).</summary>
+    /// (only the picture <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c> asks for draws one). Clicks on the slot and on every bar button only sound on the other's turn; on the hero's the Skills button acts.</summary>
     private async Task MaintainHoverOnAnothersTurnSmokeAsync(GameSessionOwner session, Vector2 centre, Vector2 away, Action<Vector2, bool> button, Action<bool, string> require)
     {
         void Enter()
