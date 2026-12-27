@@ -282,7 +282,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-023: the bar's hover name is a hover entry of the message log (GB5, ML2): written when the pointer enters a
-    /// button and again on each move while it is there, shown only in the message mode and when no entry was stored in the last 3 s;
+    /// button and again on each move while it is there (the original: at each rest of 36 ms, R6445-5, not done), shown only in the message mode and when no entry was stored in the last 3 s;
     /// leaving the button takes it away.</summary>
     private void GameBarHover()
     {

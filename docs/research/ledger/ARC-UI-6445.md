@@ -13,5 +13,5 @@ Source: [#6445](https://github.com/Simarglok/arcanum-steamwoven/issues/6445). It
 
 Differences left:
 
-- **The rest of 36 ms.** Here a named button writes its name, and the pane changes, with the move itself, so a pointer that crosses the bar quickly shows names the original would skip.
-- **A quick move from an open spells or skills pane straight to the clock** shows the line here: the move above the strip gives the window back to the log first. The original drops the line, for its pane changes only at the rest.
+- **The rest of 36 ms.** Here a named button writes its name, and the pane changes, with the move itself, so a pointer that crosses the bar quickly shows names the original would skip: [#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452).
+- **A quick move from an open spells or skills pane straight to the clock** shows the line here: the move above the strip gives the window back to the log first. The original drops the line, for its pane changes only at the rest ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).

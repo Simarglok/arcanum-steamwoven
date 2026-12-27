@@ -76,7 +76,7 @@ public static class AreaGameBarLayout
         new(AreaBarButton.Sleep, AreaBarStrip.Top, 605, 9, 137, AreaBarButtonKind.Push, 1009),
     ];
 
-    /// <summary>ARC-UI-1111 (GB9): the invisible push button over the clock window (0x54ABD0 from the interface init: art -1, the window's
+    /// <summary>ARC-UI-1111 (GB11): the invisible push button over the clock window (0x54ABD0 from the interface init: art -1, the window's
     /// 128 × 30 rectangle, all four sounds -1). It is not one of the ten art buttons of <see cref="Buttons"/>.</summary>
     public static readonly AreaBarButtonSpec ClockSpec =
         new(AreaBarButton.Clock, AreaBarStrip.Top, AreaClockLayout.WindowX, AreaClockLayout.WindowY, -1, AreaBarButtonKind.Push, -1, Silent: true);

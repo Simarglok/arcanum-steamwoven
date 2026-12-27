@@ -21,7 +21,7 @@ public sealed class AreaGameClockTests
         chain.Refresh(0);
         Assert.AreEqual(Hour, chain.NextRefreshMs, "the Clock event re-arms an hour later (TL22)");
         var spec = AreaGameBarLayout.Spec(AreaBarButton.Clock);
-        Assert.AreEqual((AreaBarStrip.Top, 648, 5, -1, AreaBarButtonKind.Push, true), (spec.Strip, spec.X, spec.Y, spec.Art, spec.Kind, spec.Silent), "GB9 hit area");
+        Assert.AreEqual((AreaBarStrip.Top, 648, 5, -1, AreaBarButtonKind.Push, true), (spec.Strip, spec.X, spec.Y, spec.Art, spec.Kind, spec.Silent), "GB11 hit area");
         Assert.IsFalse(AreaGameBarLayout.Buttons.Any(button => button.Button == AreaBarButton.Clock), "not one of the ten art buttons");
     }
 
