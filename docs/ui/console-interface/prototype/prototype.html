@@ -264,10 +264,14 @@ const QUESTIONS = [
   ['The menu of a target', 'Two ways: D-pad up and X, or A held. Did you ever open it without wanting to?', 'market'],
   ['Walk and run', 'The tilt of the stick chooses. Is the border easy to find? The option "Walk and run" makes it a switch instead.', 'square'],
   ['Path and points', 'In your turn: do you know what a step costs before you take it, and what is left after it?', 'fight'],
-  ['The end of the turn', 'LB asks while points are left. Did a turn ever end that you did not want to end?', 'fight'],
+  ['The end of the turn', 'LB asks while points are left. The question opens on "Go on", a second LB ends the turn. Did a turn ever end that you did not want to end?', 'fight'],
   ['Trade', 'Two lists, one for each side, and your bag between them. Is it clear what a thing costs, and why he refuses?', 'trade'],
   ['The bag', 'The list is walked, the shaped bag shows the place. Do you miss walking in the bag itself?', 'bag'],
   ['Answers in a talk', 'A new line takes no press for a quarter of a second. Too short, too long? The option "Answers wait" changes it.', 'talk'],
+  ['Leaving a talk', 'As in the game, only an answer ends a talk: B goes to the last one, A gives it. Is that clear, or do you want B to do more?', 'talk'],
+  ['A buys at once', 'A buys or sells one thing without a question, only a pile asks how many. Is that too quick? A sale cannot be taken back.', 'trade'],
+  ['A when let go', 'A acts when you let it go, since A held opens the menu. Does it feel late? The option "A held on a target" makes A act on the press.', 'market'],
+  ['How much is covered', 'Slots, companions and the text of the target cover 11 % of the world, a talk 31 %. Is it too much, and what would you leave out?', 'square'],
   ['Size of text and touch', 'Can you read everything at arm\'s length? Can you hit what you touch?', 'bag'],
 ];
 </script>
@@ -2400,6 +2404,7 @@ function doPlan() {
     checkEnd,
   );
 }
+// The box opens on "Go on": A after an LB nobody wanted keeps the turn. A second LB ends it.
 function endTurn() {
   if (!myTurn()) return;
   const f = S.fight,
@@ -2414,6 +2419,7 @@ function endTurn() {
       text: `You still have enough for ${goodFor(f.pts)}.`,
       answers: [['End the turn', end], ['Go on']],
       again: 'LB',
+      focus: 'a1',
     }),
     250,
   );
@@ -4259,7 +4265,7 @@ LAYERS.reading = {
 };
 
 // ---- a talk ----
-// The line stands over the speaker, the answers in a band below. After a new line nothing is taken for a moment. B goes to the answer that ends the talk, a second B gives it.
+// The line stands over the speaker, the answers in a band below. After a new line nothing is taken for a moment. In the game neither Escape nor the cancel of the pad leaves a talk, so B only goes to the answer that ends it; A gives it.
 const answersOf = n => TALK[n].answers.filter(a => (!a.tag || !a.tag.startsWith('Persuasion') || S.val.Persuasion >= 2) && (!a.pay || S.coins >= a.pay)).slice(0, 5);
 function openTalk() {
   const l = open('talk', { node: S.talk, heard: [] });
@@ -4284,7 +4290,7 @@ LAYERS.talk = {
       lines = Math.ceil(wide(line, 30, false) / 720),
       [sx] = toScreen(who(TALK[l.data.node].who).i, who(TALK[l.data.node].who).j),
       bh = 24 + lines * 41,
-      x = 560;
+      x = 680; // clear of a message on the left
     const tall = all.map(a => (wide(a.say, 28.5, false) + (a.tag ? wide(a.tag, 26.4) + 40 : 0) > 1010 ? 96 : 72));
     let y = 966 - tall.reduce((a, b) => a + b + 7, -7),
       s = '';
@@ -4305,7 +4311,7 @@ LAYERS.talk = {
         ['Dud', 'Choose'],
         ['A', 'Answer'],
         ['X', 'Read back'],
-        ['B', 'Leave'],
+        ['B', 'To the last answer'],
       ])
     );
   },
@@ -4313,15 +4319,13 @@ LAYERS.talk = {
     Cam.di = Cam.dj = 3;
     hero().moving = false;
   },
-  leave(l, then) {
+  leave(l) {
     const all = answersOf(l.data.node),
       end = all.findIndex(a => a.to === 'end');
-    if (l.focus !== 'q:' + end) {
-      l.focus = 'q:' + end;
-      return true;
-    }
-    endTalk();
-    return false;
+    if (end < 0) say('This talk cannot be left here');
+    else if (l.focus === 'q:' + end) say('Only an answer ends a talk. A gives this one');
+    else l.focus = 'q:' + end;
+    return true;
   },
   on: { A: l => reply(l, answersOf(l.data.node)[+l.focus.slice(2)]), X: l => open('reading', { text: ['So far', l.data.heard.slice(-6).join('\n\n')] }) },
 };
@@ -4888,7 +4892,7 @@ LAYERS.look = {
           '',
           t(
             24,
-            'Afterwards a few words are enough: the number, or the name at the top of the screen, and what felt wrong. The look is not the question: every box is grey on purpose, and the numbers are examples.',
+            'Afterwards a few words are enough: the number, or the name at the top of the screen, and what felt wrong. The look is not the question: every box is grey on purpose, and all numbers, prices and the money are invented.',
             'd',
           ),
         ),
@@ -4985,8 +4989,10 @@ LAYERS.hello = {
         1200,
         260,
         'co ce',
-        t(28, 'A town square, a talk, a trade, a fight and all pages. Grey boxes, invented names, example numbers: what counts is how it feels in the hands.') +
-          t(28, 'Four abilities lie on X, Y, RB and RT. LT brings six more. View opens the pages, Menu the game menu.'),
+        t(
+          28,
+          'A town square, a talk, a trade, a fight and all pages. Grey boxes; the names, all numbers and the money are invented: what counts is how it feels in the hands.',
+        ) + t(28, 'Four abilities lie on X, Y, RB and RT. LT brings six more. View opens the pages, Menu the game menu.'),
         'gap:24px;align-items:center',
       ) +
       bx(360, 480, 1200, 52, 'r ce', t(26, pad ? '✓ A pad is connected' : 'No pad yet: press any of its buttons. Keys and touch work as well.', 'bo')) +

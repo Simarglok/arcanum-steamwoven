@@ -5,10 +5,10 @@ Part of the [gamepad interface concept](README.md), [#6431](https://github.com/S
 
 - **File:** [prototype.html](prototype/prototype.html). Complete in itself: no network, no library, no font to install. Open it in Edge or Chrome, press F11.
 - **For the owner:** how to copy it to the handheld, what to do in ten minutes and what to say: [owner check](../../project/owner-rechecks/ARC-GPAD-6431.md).
-- **What to look for** is a line of the game menu: twelve open questions, and A leads to the place where each can be tried. "Start again" is there too.
+- **What to look for** is a line of the game menu: sixteen open questions, and A leads to the place where each can be tried. "Start again" is there too.
 - **Not tried here:** a real pad and the handheld. The tests drive Chrome with a simulated pad, keys and touch.
 
-All boxes are grey, all names invented, the numbers are examples. Only the points of a turn follow the [rules of the round](../../world/turn-based-round-runtime.md): 2 for a step, 4 for a spell, skill or item, an attack by the speed of the weapon,
+All boxes are grey; the names, all numbers, the prices and the money are invented. Only the points of a turn follow the [rules of the round](../../world/turn-based-round-runtime.md): 2 for a step, 4 for a spell, skill or item, an attack by the speed of the weapon,
 and who has too few overreaches for 2 fatigue. A throw takes 2, as in Steamwoven. Running for 1 point a step is not in the prototype.
 
 ## Input
@@ -38,8 +38,8 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Companions and orders | D-pad down (in a turn LT first) | B | yes |
 | Sheet and belongings of a companion | D-pad down, the companion, the entry | B | yes |
 | Turn: marker, foe, part of the body | a fight begins; left stick, D-pad | ends with the fight | yes |
-| End of the turn | LB, then LB or A | B goes on | yes |
-| Dialogue | A on a person | B goes to the last answer, B again gives it | yes |
+| End of the turn | LB, then LB again | A or B goes on: the question opens on "Go on" | yes |
+| Dialogue | A on a person | only by an answer: B goes to the last one, A gives it | yes |
 | Trade | the answer that asks for goods | B, back into the talk | yes |
 | Quantity box | A on a pile in trade; Split, Drop, several | B | yes |
 | Gamble | trade, X, Stake coins for it | B | yes, as a question |
@@ -95,7 +95,8 @@ Small choices of ours [O]; each is easy to change.
 6. A slot that needs a target asks for it, with the foe in focus chosen; A or the slot's own button confirms.
 7. The hound and the fire ring use one mark for places on the ground: it starts at the nearest foe.
 8. Points spent are kept only after a question when the page is left. B takes them back, so B never spends anything.
-9. In a talk B does not close it: it goes to the answer that ends it, and a second B gives that answer.
+9. B never ends a talk, as in the game: there neither Escape nor the cancel of the pad leaves one ([dialogue runtime](../../scripting/dialog-conversation-runtime.md)), and a quest can hang on the answer. B goes to the answer that ends the talk,
+   A gives it; a line without such an answer says that it cannot be left. Escape opens the [locked game menu](../../architecture/interface-modes.md) there; the prototype has no menu in a talk.
 10. A new spell on a button changes places with what was there, when it already had a button.
 11. An empty list keeps a row with the focus, "Nothing of this kind".
 12. After a fight the camera, the weapon and the target start afresh; the party does not heal by itself.
@@ -122,8 +123,8 @@ It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and 
 | Lowest contrast | 5.2 : 1 | [4.5 : 1](rules.md#contrast) |
 | Smallest touch target | 48 px | [48](rules.md#touch) |
 | Text outside 96 px at the sides and 54 px above and below, cut, covered or on the bare world; targets over each other | 0 | 0 |
-| Elements reached with the D-pad | all 531 | [focus](rules.md#focus) |
-| Screens from which B leads back to the world | all 61 | |
+| Elements reached with the D-pad | all 535 | [focus](rules.md#focus) |
+| Screens from which B leads back to the world; in a talk B leads to the last answer and A ends it | all 61 | |
 | Planted faults: a dead direction, a dead B, a lost focus | all 3 found | |
 | Presses by chance, three runs of 2,000 | no error, no state without a focus | |
 | All tasks of the issue played with a simulated pad; keys and touch at 1280 × 800 | pass | |

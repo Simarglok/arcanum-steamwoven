@@ -148,8 +148,8 @@ window.test = {
     for (const k of all) if (!seen.has(k)) bad.push('not reached: ' + k); if (l.all.length || proto.S.fight) for (const k of sel) if (!chosen.has(k)) bad.push('not chosen: ' + k); return { all: all.size, bad: [...new Set(bad)] };
   },
 
-  // B again and again has to end in the world, with a focus after every press.
-  back() { for (let i = 0; i < 14; i++) { proto.onTop().guard = 0; const f = test.focusFault(); if (f) return f; if (proto.onTop() === proto.layers[0] && !proto.LtState.on) return ''; if (proto.LtState.on) proto.tap('LT'); else proto.tap('B'); } return 'B does not lead back from ' + proto.onTop().name; },
+  // B again and again has to end in the world, with a focus after every press. Only a talk is ended by its last answer: B leads there, A gives it.
+  back() { for (let i = 0; i < 14; i++) { proto.onTop().guard = 0; const f = test.focusFault(); if (f) return f; if (proto.onTop() === proto.layers[0] && !proto.LtState.on) return ''; const at = proto.focusName(); if (proto.LtState.on) proto.tap('LT'); else proto.tap('B'); if (proto.onTop().name === 'talk' && proto.focusName() === at) proto.tap('A'); } return 'B does not lead back from ' + proto.onTop().name; },
 
   monkey(seed, n) {
     const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, keys = ['A', 'A', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'DU', 'DD', 'DL', 'DR', 'DU', 'DD', 'DL', 'DR'], log = [], seen = new Set();
@@ -216,12 +216,17 @@ function hands(page) {
   const seen = () => page.run('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))');
   const hand = {
     async hit(...list) {
-      for (const b of list) {
-        await set(b, true);
-        await seen();
-        await set(b, false);
-        await seen();
-      }
+      // In the page itself: a press is one frame long, so it never turns into a held button on a busy machine.
+      await page.run(`(async () => {
+        const frame = () => new Promise(done => requestAnimationFrame(done));
+        for (const i of [${list.map(b => BUTTON[b])}]) {
+          Object.assign(fakePad.buttons[i], { pressed: true, value: 1 });
+          await frame();
+          Object.assign(fakePad.buttons[i], { pressed: false, value: 0 });
+          await frame();
+          await frame();
+        }
+      })()`);
     },
     async hold(b, ms) {
       await set(b, true);
@@ -368,6 +373,9 @@ async function play(page, half) {
     want('back in the talk', await top(), 'talk');
     await page.wait(300);
     await h.hit('B', 'B');
+    want('B does not end a talk', await top(), 'talk');
+    want('B leads to the last answer', await is(`proto.focusName() === 'q:' + (document.querySelectorAll('[data-f^="q:"]').length - 1)`), true);
+    await h.hit('A');
     await page.wait(100);
     want('world', await top(), 'world');
   });
@@ -475,6 +483,10 @@ async function play(page, half) {
     want('asks', await top(), 'box');
     await h.hit('LB');
     want('a double tap does not end it', await top(), 'box');
+    await page.wait(260);
+    await h.hit('A');
+    want('A keeps the turn', [await top(), await is('proto.S.fight.pts')].join(), 'turn,4');
+    await h.hit('LB');
     await page.wait(260);
     await h.hit('LB');
     for (let n = 0; n < 60 && (await is('!!proto.S.fight')); n++) {
