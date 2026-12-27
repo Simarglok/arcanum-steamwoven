@@ -42,7 +42,7 @@ public partial class ViewerToolsApp
         _messageLog.ClearHover();
     }
 
-    /// <summary>The opener in a sector a script has blocked (0x4D0EE0): 605 and no map; the sector is freed again.</summary>
+    /// <summary>The opener in a sector a script has blocked: 605 and no map; the sector is freed again.</summary>
     private async Task RunBlockedSectorRefusalSmokeAsync()
     {
         var session = _areaSession!;
@@ -51,6 +51,26 @@ public partial class ViewerToolsApp
         if (session.SetSectorBlocked(session.Version, map, x, y, true).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("ARC-UI-6312: the sector was not blocked");
         try { await WorldMapRefusalAsync(605, () => InventoryKey(Key.W)); if (WorldMapOpen) throw new InvalidOperationException("ARC-UI-6312: the map opened in a blocked sector"); }
         finally { session.SetSectorBlocked(session.Version, map, x, y, false); _worldMapStatus = null; }
+    }
+
+    /// <summary>An unconscious hero in a blocked sector: the opener refuses for the hero first, so the message window stays empty (WM3).</summary>
+    private void RequireNoWorldMapWordForDownedHero()
+    {
+        var session = _areaSession!;
+        var (map, at) = (new SessionMapId(CurrentAreaMap), PcCell());
+        var (x, y) = ((int)(at.X / 64), (int)(at.Y / 64));
+        if (session.SetSectorBlocked(session.Version, map, x, y, true).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("ARC-UI-6312: the sector was not blocked");
+        var shift = _messageClockShiftForSelfTest;
+        try
+        {
+            _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+            _messageLog.ClearHover(); _worldMapStatus = null;
+            var shown = _messageLog.Shown;
+            OpenWorldMap();
+            if (WorldMapOpen || _worldMapStatus is not null || _messageLog.Shown != shown) throw new InvalidOperationException($"ARC-UI-6312: a downed hero's map press spoke: open={WorldMapOpen} status={_worldMapStatus} shown={_messageLog.Shown?.Kind}");
+            GD.Print("ARC-UI-6312 native-smoke map-refusal downed-hero PASS");
+        }
+        finally { _messageClockShiftForSelfTest = shift; session.SetSectorBlocked(session.Version, map, x, y, false); }
     }
 
     // The interface bars are off in an automated run; the picture shows them, and the message window in them, as a player sees them.

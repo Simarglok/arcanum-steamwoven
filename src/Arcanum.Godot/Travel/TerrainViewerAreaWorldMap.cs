@@ -239,7 +239,8 @@ public partial class TerrainViewerApp
 
     private protected void OpenWorldMap()
     {
-        if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap)) return;
+        // A dead or unconscious hero is refused before everything else and without a word (0x45D8D0, 0x45D800, WM3).
+        if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap) || WindowRefusedForHero(InterfaceMode.WorldMap)) return;
         // The original's order (0x5607E0, WM3): message 602 for 4,000 real milliseconds after an encounter (0x560720), 605 in a sector a script blocked (0x4D0EE0), 600 under attack.
         // ARC-UI-1940 (WM3, ledger VC60): a PC in combat mode asks the exit gate (0x4B3D90) with the threat facts; a gate that refuses gives no map, one that allows
         // leaves combat mode (0x4B3F20) and the open goes on (a stunned hero the leave refuses goes on too, as the dialog start does). The gate is asked first, as in the original;

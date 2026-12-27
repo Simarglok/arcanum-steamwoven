@@ -15,6 +15,7 @@ public sealed class AreaWorldMapMessagesTests
     [DataRow(WorldMapOpenRefusal.UnderAttack, true, 600)]
     [DataRow(WorldMapOpenRefusal.AfterEncounter, true, 602)]
     [DataRow(WorldMapOpenRefusal.SectorBlocked, true, 605)]
+    [DataRow(WorldMapOpenRefusal.NotAvailable, true, 605)]
     public void A_refused_open_posts_the_original_s_message(WorldMapOpenRefusal refusal, bool teleport, int number) =>
         Assert.AreEqual(number, AreaWorldMapMessages.Of(refusal, teleport));
 
@@ -25,7 +26,6 @@ public sealed class AreaWorldMapMessagesTests
             foreach (var refusal in new[] { WorldMapOpenRefusal.None, WorldMapOpenRefusal.Loading, WorldMapOpenRefusal.TransferPending, WorldMapOpenRefusal.HeroMoving })
                 Assert.IsNull(AreaWorldMapMessages.Of(refusal, teleport), $"{refusal} {teleport}");
         Assert.AreEqual(605, AreaWorldMapMessages.Of(WorldMapOpenRefusal.NotOnStartMap, false));
-        Assert.IsNull(AreaWorldMapMessages.Of(WorldMapOpenRefusal.NotAvailable, true), "a scripted open without a world map is silent");
         Assert.IsNull(AreaWorldMapMessages.Of(WorldMapOpenRefusal.NotOnStartMap, true));
     }
 

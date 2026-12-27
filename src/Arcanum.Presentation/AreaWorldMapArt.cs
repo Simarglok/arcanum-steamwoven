@@ -349,7 +349,7 @@ public sealed record AreaWorldMapArtContent(IReadOnlyDictionary<int, AreaInterfa
     /// player's file has no such text; the project adds no words of its own.</summary>
     public AreaMessageEntry? TeleportRefused => Text(TeleportRefusedText) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Message, text) : null;
 
-    /// <summary>What the message window shows for a refusal of the world map: the text alone, posted as type 6 (0x550750: no sound, not stored). Null for no number and when the player's file has no such text;
+    /// <summary>What the message window shows for a refusal of the world map: the text alone, posted as type 6 (no sound, not stored). Null for no number and when the player's file has no such text;
     /// the project adds no words of its own.</summary>
     public AreaMessageEntry? Refusal(int? number) => number is { } message && Text(message) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Hover, text) : null;
 

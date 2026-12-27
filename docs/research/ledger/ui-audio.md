@@ -1133,7 +1133,7 @@ gameplay switch is left open until 0x5615D0(0) is read. The 1 px off-centre of t
 
 **Decisions of ARC-UI-6312**: every refusal of the world map the original puts into words is the player's own text of `mes\WorldMap.mes`, posted as type 6 (no sound, not stored, not shown within
 3 s of a stored entry or while a pane owns the window): 602, 605 for a blocked sector, 600, 605 for a module without a readable world map (in this order), 601 for a missing route, 610 and 611 in the
-town map. The full list of 30 waypoints is silent (WM96), and so is a scripted open without a world map (TP8). The project's own refusals of the opener, which the original does not have, are silent and only in
+town map. The full list of 30 waypoints is silent (WM96), and so is every open with a dead or unconscious hero (WM3). A scripted open of a module without a world map says 605 too (TP8). The project's own refusals of the opener, which the original does not have, are silent and only in
 the log and the diagnostic status line: the files are still read (the press is kept, ARC-UI-5405), a change of map is under way, the hero is between two cells. One of them speaks: off the start map, on a map that has an
 area, the original opens the map without travel (WM7) and Steamwoven still refuses ([#6348](https://github.com/Simarglok/arcanum-steamwoven/issues/6348)); the player is told 605, the text the original has for a map without an area.
 Message 605 of a module without a continent picture (WM62) is not built, because no installed module lacks it ([#6349](https://github.com/Simarglok/arcanum-steamwoven/issues/6349)). The project's words for a waypoint that cannot be deleted under the
