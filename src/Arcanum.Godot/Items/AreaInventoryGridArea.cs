@@ -986,6 +986,9 @@ public partial class AreaInventoryGridArea : Control
     private static Color ItemTint(bool broken) => broken
         ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
 
+    // Whether a slot of a doll shows an item: a held one leaves its slot to the cover.
+    private bool Wears(IEnumerable<AreaDollSlot> doll, Arcanum.Simulation.Equipment.EquipmentSlot slot) => doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity is { } worn && worn != Held?.Entity;
+
     private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
 
     // A draw of the frame, or of an item on its fill, or of the held item on the pointer's layer.
@@ -1198,9 +1201,11 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = true;
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
-            else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
             _onFill = false;
         }
+        // The covers of the empty slots come after all worn pictures. (0x5778BE)
+        foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
+            if (!Wears(_view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         if (Held is { } held)
         {
             var placed = _view.Grid.FirstOrDefault(item => item.Entity == held.Entity);
@@ -1367,9 +1372,10 @@ public partial class AreaInventoryGridArea : Control
                     _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
                 _onFill = false;
             }
+            foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
+                if (!Wears(view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
@@ -1398,9 +1404,11 @@ public partial class AreaInventoryGridArea : Control
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity)
                     Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
                 _onFill = false;
             }
+            foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
+                if (!Wears(view.BodyDoll, slot) && !SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover)
+                    DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
             if (view.BodyRatings is { } ratings)
             {
                 // The damage rating ends at the right edge of its box, the armour rating starts at the left edge of its box (0x576AF7..0x576C38); ARC-UI-2795: the other party's rating is font 0x682C74 (art 229, white).
