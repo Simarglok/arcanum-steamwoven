@@ -320,7 +320,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
                         FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
                     // An underlay has the lowest sort key of the draw (0x43B7AD), so it lies under its corpse; the other parts are over every flat body.
-                    if (variant == EyeCandyVariant.Underlay && row is not null && _client.FallenBodies.TryGetValue(row.Key, out var corpse) && corpse.Phase < 4) full = full with { Phase = 2 };
+                    if (variant == EyeCandyVariant.Underlay && (row is not null ? _client.FallenBodies.TryGetValue(row.Key, out var corpse) && corpse.Phase < 4
+                        : shown.Object == SessionSpellCaster.Hero && _client.Canvas?.HeroLiesFlat == true)) full = full with { Phase = 2 };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }

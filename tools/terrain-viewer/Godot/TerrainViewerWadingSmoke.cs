@@ -134,7 +134,10 @@ public partial class ViewerToolsApp
             // An NPC the AI host holds, stood on the shore and in the water by its mover. The host runs only from here: the creatures of the sewers kill a hero who walks.
             _aiForSmoke = true;
             for (long until = 0; (host = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            npc = host?.Scene.Npcs.FirstOrDefault(n => NpcT0Body(n.Row.Key) is { ArtClass: 2 or 12 or 13, Additive: false, Multiply: false } && !session.QueryNpcDead(n.Entity) && !IsAreaCompanion(n.Row.Key));
+            // The tallest of them, so that it and the hero's body cover each other.
+            npc = host?.Scene.Npcs.Where(n => NpcT0Body(n.Row.Key) is { ArtClass: 2 or 12 or 13, Additive: false, Multiply: false } && !session.QueryNpcDead(n.Entity) && !IsAreaCompanion(n.Row.Key)
+                && !_canvas.AreaHiddenOf(NpcT0Body(n.Row.Key)!))
+                .MaxBy(n => NpcT0Body(n.Row.Key)!.Destination.Height);
             if (npc is not null)
             {
                 before = host!.Movers.Of(npc.Entity); placeWas = session.QueryNpcPlace(npc.Entity);
@@ -154,6 +157,7 @@ public partial class ViewerToolsApp
                 }
             }
             var flat = await RequireFlatWadingAsync(session, area, npc is null || host is null ? null : (host, npc, AreaHeroGround.WorldCell(map.Chart, water)!.Value, water), Require, Picture);
+            var dead = npc is null || host is null ? "none" : await RequireDeadHeroFlatAsync(session, map, host, npc, [(shore, false), (water, true)], () => Frame(default), Require, Picture);
             // A creature the map data put into the water stands as low, though nothing asked its tile (the sewers have such, the town has none).
             var stored = host?.Scene.Npcs.Where(n => host.Movers.Of(n.Entity) is null && !session.QueryNpcDead(n.Entity) && NpcT0Body(n.Row.Key) is { ArtClass: 2 or 4 or 12 or 13 }
                 && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).ToArray() ?? [];
@@ -167,7 +171,7 @@ public partial class ViewerToolsApp
                 await Picture("stored");
                 return true;
             });
-            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length} flat={flat}");
+            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length} flat={flat} dead-hero={dead}");
         }
         finally
         {

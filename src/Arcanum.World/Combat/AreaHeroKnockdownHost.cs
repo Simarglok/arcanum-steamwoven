@@ -85,6 +85,9 @@ public sealed class AreaHeroKnockdownHost
     /// <summary>The fall has played to its last frame and the hero lies.</summary>
     public bool FellDown => _knockdown.Stage == AreaKnockdownStage.Down;
 
+    /// <summary>The hero lies dead: the last step of its dying goal (0x42FF40) gave its body the flat flag (0x4), which being brought back takes away at once (0x4B58C0), before it gets up. A knocked-out hero lies upright.</summary>
+    public bool LiesFlat => FellDown && _live.Session?.QueryHeroLife()?.Status.IsDead == true;
+
     /// <summary>The hero stands on its feet: nothing falls, lies or gets up.</summary>
     public bool StandsUp => !_knockdown.Lying;
 

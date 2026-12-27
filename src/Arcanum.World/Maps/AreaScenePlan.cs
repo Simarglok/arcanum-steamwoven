@@ -448,7 +448,8 @@ public sealed class AreaScenePlan
     {
         var ranks = SameCellRanks(placement.InstanceOffsetX!.Value, placement.InstanceOffsetY!.Value);
         // ActorIdentity is a reserved session sentinel, never a DATA009 identity.
-        return new AreaDrawCommand(default, default!, actorIdentity, default, actor.Destination, actor.FlipX, false, 4,
+        // The hero is drawn at 100 %, so its rectangle has the size of its picture.
+        return new AreaDrawCommand(default, default!, actorIdentity, new(0, 0, actor.Destination.Width, actor.Destination.Height), actor.Destination, actor.FlipX, false, 4,
             checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false)
         {
             // The anchor inside the rectangle, so a spell's shrink halves the hero's body about it as any other's (ARC-RENDER-5832).

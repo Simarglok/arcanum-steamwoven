@@ -252,6 +252,14 @@ public partial class TerrainCanvas
         set { if (_flatWadingLowestRows != value) { _flatWadingLowestRows = value; InvalidateAreaView(); } }
     }
 
+    private bool _heroLiesFlat;
+    /// <summary>Whether the hero's body lies flat, as a dead one does (<see cref="AreaHeroKnockdownHost.LiesFlat"/>): under everybody upright, and in water see-through as a whole.</summary>
+    internal bool HeroLiesFlat
+    {
+        get => _heroLiesFlat;
+        set { if (_heroLiesFlat != value) { _heroLiesFlat = value; InvalidateAreaView(); } }
+    }
+
     // The style of a command's body: the actor marker's, or the body's by identity (null: as drawn).
     private AreaBodyStyle? BodyStyleOf(AreaDrawCommand command) =>
         command.Identity is not { } key ? null : key == ActorSentinel ? _actorBodyStyle : _areaBodyStyles is { } styles && styles.TryGetValue(key, out var style) ? style : null;
@@ -546,7 +554,7 @@ public partial class TerrainCanvas
         var flat = _areaIndex!.Candidates(world.Position.X, world.Position.Y, world.End.X, world.End.Y);
         // ARC-RENDER-033: flat moved bodies (an item lying where no T0 body stood) join the flat commands in plan order.
         var flatCommands = flat.Select(index => _areaFlat[index]);
-        var ordered = (_areaMoving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flatCommands, _areaMoving, _areaMovingKeys) : flatCommands).Concat(upright);
+        var ordered = AreaFlatBodies.Order(flatCommands, _areaMoving, _areaMovingKeys, upright, _heroLiesFlat ? ActorSentinel : null);
         var visible = ordered.Where(command => Intersects(command) && (command.Identity == ActorSentinel ? _showActor : command.Identity is null || (_showStatics && !AreaHiddenOf(command) && !(HideCritters && command.ArtClass is 2 or 12 or 13 or 14)))).ToArray();
         // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
         if (_areaBodyStyles is not null || _actorBodyStyle is not null)
@@ -758,6 +766,7 @@ public partial class TerrainCanvas
     }
     private void ClearArea()
     {
+        _heroLiesFlat = false;
         _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.

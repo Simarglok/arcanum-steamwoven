@@ -126,6 +126,39 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual((AreaKnockdownStage.Down, 2), (host.Stage, host.Pose!.Value.Frame));
     }
 
+    // Ledger R6355-5: the last step of the dying goal (0x42FF40) gives the flat flag, bringing the dead back (0x4B58C0) takes it; a knocked-out or falling hero is upright.
+    [TestMethod]
+    public void TheHeroLiesFlatFromTheEndOfItsDyingUntilItIsBroughtBack()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(1); Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.LiesFlat), "knocked down");
+        host.ForceDown(false);
+        Tick(1); Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LiesFlat));
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.FallDown, lying: false);
+        Assert.IsFalse(host.LiesFlat, "dead, still standing");
+        Tick(1); Tick(150);
+        Assert.AreEqual((AreaKnockdownStage.Falling, false), (host.Stage, host.LiesFlat), "falling");
+        Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.LiesFlat));
+        // The same dead hero in a loaded game, or on a new window of the map, lies at once.
+        var loaded = new AreaHeroKnockdownHost(live);
+        loaded.Tick();
+        Assert.IsTrue(loaded.LiesFlat, "loaded");
+        live.DownRun = null;
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new Arcanum.Simulation.Combat.LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+        Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.LiesFlat), "brought back: upright before it gets up");
+        Tick(1); Tick(1000);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LiesFlat));
+    }
+
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
