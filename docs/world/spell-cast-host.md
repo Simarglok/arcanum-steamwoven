@@ -474,7 +474,7 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
 4. **Click** (MB5). The slots are push buttons: a press plays 3000, the release over the slot 3001; the release over a slot showing a run
    turns it to stopping and interrupts the run through the cast host (0x457110: MAINTAIN turns to END, its ticks go, it is processed);
    the run's end frees the slot. An empty or stopping slot does nothing. The stopping state is a session change even when the interrupt
-   changes no run.
+   changes no run. On another combatant's turn of a round the slot only sounds ([R6368](../research/ledger/ARC-UI-6368.md)).
 5. **Hover** (MB6). The pointer entering a slot that shows a run describes its spell as the hotkey bar's spell entry does (the spell's
    hint, or its name in a pane's text area). The text never names the spell's object; that object is marked on the map as if the pointer were on it
    (`AreaMaintainMark`, 0x43C270): the target, else the newest summoned object, else the caster. A critter gets the hover's rings, the hero white ones; an

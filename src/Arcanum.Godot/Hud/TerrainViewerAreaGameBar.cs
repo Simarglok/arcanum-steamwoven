@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
     private ObjectMark? _gameClockSession;
     private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
-    internal string? ClockLineForSelfTest { get; private set; }
+    internal string? ClockLineForSelfTest { get; private protected set; }
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
     /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's still pointer (PROJECT).</summary>
@@ -78,6 +78,7 @@ public partial class TerrainViewerApp
         if (_gameBarPanel is null)
         {
             _gameBarPanel = new AreaGameBarPanel(); AddChild(_gameBarPanel);
+            _gameBar.Refuses = _messageLog.Refuses = () => AnotherHasTheTurn;
             _gameBarPanel.Effect += GameBarEffect;
             _gameBarPanel.PointerMoved += GameBarPointerMoved;
         }
@@ -292,7 +293,7 @@ public partial class TerrainViewerApp
 
     private void GameBarPointerMoved(Vector2 screen)
     {
-        if (_gameBar.HoverMessage is not null) GameBarHover();
+        if (_gameBar.HoverMessage is not null && !AnotherHasTheTurn) GameBarHover();
         // A move over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); a move above it
         // gives the spells or skills pane's window to the log (0x54B7C0), not the weapon's spells.
         var down = _gameBar.IsOn(AreaBarButton.Spells) || _gameBar.IsOn(AreaBarButton.Skills);

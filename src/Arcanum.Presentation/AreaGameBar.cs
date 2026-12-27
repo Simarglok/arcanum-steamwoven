@@ -125,6 +125,10 @@ public sealed class AreaGameBar
     /// the host, which applies the game's events to it. <see cref="Reset"/> leaves it alone: it forgets the pointer only.</summary>
     public AreaBarLights Lights { get; } = new();
 
+    /// <summary>Whether the bar's filter passes no button event now: another participant has the turn in a round (0x54B5D0, 0x54C8E0; GB12).
+    /// The button library runs before it, so the frames and the sounds stay, and so does the leave (0x54DC80).</summary>
+    public Func<bool>? Refuses { get; set; }
+
     /// <summary>The button the pointer is over; null none.</summary>
     public AreaBarButton? Hovered { get; private set; }
     /// <summary>The push button held down by the pointer; null none.</summary>
@@ -145,7 +149,8 @@ public sealed class AreaGameBar
         if (Held is { } held && held != button) return AreaBarEffect.None;
         Hovered = button;
         var message = AreaGameBarLayout.Spec(button).HoverMessage;
-        HoverMessage = message >= 0 ? message : null;
+        // An entry refused is not made up for when the turn comes back: the pointer has to enter again.
+        HoverMessage = message >= 0 && Refuses?.Invoke() != true ? message : null;
         // The clock's hit area has no enter case in the filter: nothing is written or cleared on entering it (GB9).
         return HoverMessage is null ? AreaBarEffect.None : new([], null, true, HoverMessage);
     }
@@ -167,6 +172,8 @@ public sealed class AreaGameBar
             Held = button;
             return spec.Silent ? AreaBarEffect.None : new([AreaGameBarLayout.PressSound], null, false, null);
         }
+        // Refused, the pair stays as it is: the original's toggle flips its drawing without its pane (GB12, a display slip fixed in both rule modes).
+        if (Refuses?.Invoke() == true) return new([IsOn(button) ? AreaGameBarLayout.ReleaseSound : AreaGameBarLayout.PressSound], null, false, null);
         if (_on.Remove(button)) return new([AreaGameBarLayout.ReleaseSound], button, false, null);
         _on.Add(button);
         // The other of the Spells/Skills pair goes up without a sound (the filter sets its state, GB3).
@@ -181,7 +188,7 @@ public sealed class AreaGameBar
         if (Held is not { } held) return AreaBarEffect.None;
         Held = null;
         if (over != held) return AreaBarEffect.None;
-        return new(AreaGameBarLayout.Spec(held).Silent ? [] : [AreaGameBarLayout.ReleaseSound], held, false, null);
+        return new(AreaGameBarLayout.Spec(held).Silent ? [] : [AreaGameBarLayout.ReleaseSound], Refuses?.Invoke() == true ? null : held, false, null);
     }
 
     /// <summary>Forgets the pointer (hover, held button and hover message) and keeps the toggles: the bars were hidden, so no

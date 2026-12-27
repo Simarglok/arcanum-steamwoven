@@ -71,7 +71,7 @@ public partial class ViewerToolsApp
             GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
             Require(_hotkeyDescriptionsForSelfTest == described + 1, "hovering slot 0 described the spell");
             var mark = await MaintainMarkSmokeAsync(session, at!, centre, Require);
-            await MaintainHoverOnAnothersTurnSmokeAsync(session, centre, away, Require);
+            await MaintainHoverOnAnothersTurnSmokeAsync(session, centre, away, Button, Require);
 
             _gameBarSoundsForSelfTest.Clear();
             var stops = _maintainStopsForSelfTest;
@@ -109,8 +109,9 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>MB6, GB12: while another participant has the turn the pointer entering the slot at <paramref name="centre"/> describes and marks nothing; on the hero's turn it does both again. No frame runs in between, so the others do not act
+    /// Clicks on the slot and on every bar button only sound then; on the hero's turn the Skills button acts
     /// (only the picture <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c> asks for draws one).</summary>
-    private async Task MaintainHoverOnAnothersTurnSmokeAsync(GameSessionOwner session, Vector2 centre, Vector2 away, Action<bool, string> require)
+    private async Task MaintainHoverOnAnothersTurnSmokeAsync(GameSessionOwner session, Vector2 centre, Vector2 away, Action<Vector2, bool> button, Action<bool, string> require)
     {
         void Enter()
         {
@@ -138,11 +139,36 @@ public partial class ViewerToolsApp
                 require(GetViewport().GetTexture().GetImage().SavePng($"{capture}-another-turn.png") == Error.Ok, "turn capture saved");
             }
             require(seen is (0, null), $"on another's turn the slot describes and marks nothing: {seen}");
+            BarClicksOnAnothersTurn(session, centre, button, require);
             PassUntil(hero: true);
             Enter();
             require(_hotkeyDescriptionsForSelfTest == described + 1 && _maintainMark.Key is not null, "on the hero's turn it does both");
+            var (skills, at) = (_gameBar.IsOn(AreaBarButton.Skills), _gameBarPanel!.ButtonCentreForSelfTest(AreaBarButton.Skills));
+            button(at, true); button(at, false);
+            require(_gameBar.IsOn(AreaBarButton.Skills) != skills, "on the hero's turn the Skills button acts");
+            button(at, true); button(at, false);
         }
         finally { if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version); }
+    }
+
+    /// <summary>GB12: with another participant's turn running, a click on the maintain slot at <paramref name="slot"/> and on each button of the bars plays its sounds and changes nothing.</summary>
+    private void BarClicksOnAnothersTurn(GameSessionOwner session, Vector2 slot, Action<Vector2, bool> button, Action<bool, string> require)
+    {
+        string State() => $"stops={_maintainStopsForSelfTest} bar={string.Join(",", session.QueryMaintainBar().Slots.Select(s => $"{s.State}:{s.Run}"))} windows={string.Join(",", _interfaceWindows.Stack.Modes)} "
+            + $"toggles={_gameBar.IsOn(AreaBarButton.Spells)},{_gameBar.IsOn(AreaBarButton.Skills)} combat={HeroInCombatMode} clock={ClockLineForSelfTest} version={session.Version}";
+        void Refused(string what, Vector2 at, int sounds)
+        {
+            var before = State();
+            _gameBarSoundsForSelfTest.Clear();
+            button(at, true); button(at, false);
+            require(_gameBarSoundsForSelfTest.Count == sounds, $"{what} sounds on another's turn: {string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id))}");
+            require(State() == before, $"{what} does nothing on another's turn: {before} -> {State()}");
+        }
+        Refused("the maintain slot", slot, 2);
+        foreach (var spec in AreaGameBarLayout.Buttons)
+            Refused(spec.Button.ToString(), _gameBarPanel!.ButtonCentreForSelfTest(spec.Button), spec.Kind == AreaBarButtonKind.Push ? 2 : 1);
+        Refused("Clock", _gameBarPanel!.ClockCentreForSelfTest(), 0);
+        GD.Print($"ARC-UI-6368 native-smoke bar-other-turn PASS buttons={AreaGameBarLayout.Buttons.Count + 1}");
     }
 
     /// <summary>with the pointer just moved onto the slot at <paramref name="centre"/>, the spell's object <paramref name="held"/> has the hover's two rings and no text
