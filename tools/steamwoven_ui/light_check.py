@@ -15,6 +15,7 @@ The kit's picture is brought down to the original's pixels, so both are measured
 - the shadow: the same outside the outline, for what is dark there: the kit's own soft shadow, in the original the ground of the window the part stands in (`PLACES`; a part whose art has nothing round it has none to compare).
 - the agreement: how far light and dark steps inside the part run the same way as the original's (1 the same, -1 all turned round). It judges boards and sheets, which have no bevel round them.
 The original is right where it is lit otherwise itself: a part is compared with its own original, and a raised or sunk part is told by the original's direction (`otherwise` marks an original lit from neither).
+A part the viewer lays under a button's own soft shadow, and that is made lighter by it (`SHADED`), is read under that shadow, as the player sees it.
 A symbol lying on a button is measured in its own outline on the button's art. Overlays of a pressed or hovered button have no edge of their own and are left out with their count.
 """
 from __future__ import annotations
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import prompt_library  # noqa: E402
+from tools.steamwoven_ui import menu_ring_build, prompt_library  # noqa: E402
 
 MANIFEST = Path(__file__).resolve().parent / "kit.json"
 LUMA = np.array([0.299, 0.587, 0.114])
@@ -72,6 +73,8 @@ PLACES: dict[str, tuple[str, float, float]] = {
 }
 # Parts no window of the game draws any more: the lens arts' own squares hold the ring of `hardware.lens_ring`, cut by the square.
 UNDRAWN = {"hardware." + name for name in ("pcwincvr", "char_pcc", "lns_bart", "lns_loot", "lns_papr", "schm_pc_lens", "optionspclens", "saveloadpclens")}
+# Parts the viewer shades with the soft shadow of the button in them, and that are made lighter by it: how dark (0..1) it makes the master's pixels. They are read as the player sees them. (ARC-UI-6155)
+SHADED = {menu_ring_build.PART: menu_ring_build.dome_shade}
 # Parts looked at that the numbers judge wrongly (ARC-UI-5838): which findings, and why; any other finding of the part still fails.
 NEIGHBOURS = (frozenset({"shadow"}), "the original's ground beside it is dark from its neighbours")
 KNOWN: dict[str, tuple[frozenset[str], str]] = {
@@ -261,6 +264,11 @@ class Kit:
         else:
             size = tuple(max(1, round(v / UNIT)) for v in rgba.size)
         planes = np.asarray(rgba, float)
+        if ident in SHADED:
+            shade = SHADED[ident]()
+            if shade.shape != planes.shape[:2]:
+                raise ValueError(f"{ident}: {rgba.size} px, its shade is made for {shade.shape[::-1]}")
+            planes[..., :3] *= (1 - shade)[..., None]
         share = planes[..., 3:] / 255
         small = [np.asarray(Image.fromarray(plane.astype(np.float32), "F").resize(size, Image.BOX), float) for plane in (*np.moveaxis(planes[..., :3] * share, 2, 0), planes[..., 3])]
         alpha = small[3]
@@ -380,7 +388,11 @@ def main(argv: list[str] | None = None) -> int:
     if missing := [str(path) for path in (root / "census" / "frames", *masters) if not path.is_dir()]:
         print(f"light_check: not found: {', '.join(missing)}", file=sys.stderr)
         return 2
-    rows, left = check(root, masters, set(args.only.split(",")) if args.only else None)
+    try:
+        rows, left = check(root, masters, set(args.only.split(",")) if args.only else None)
+    except ValueError as error:
+        print(f"light_check: {error}", file=sys.stderr)
+        return 2
     if not rows:
         print("light_check: no part to measure", file=sys.stderr)
         return 2
