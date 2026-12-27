@@ -14,6 +14,8 @@ public sealed class AreaInventoryTexts
 {
     public const string InvenUiPath = "mes/inven_ui.mes", CritterPath = "mes/critter.mes";
     public const int WeightLine = 9, UnitLine = 6, EncumbranceLine = 10, SpeedLine = 11, StolenLine = 7, LevelNameBase = CarryRules.NameLine;
+    /// <summary>The word before the minimum strength on a too heavy weapon; the project has no word of its own for it.</summary>
+    public const int MinimumStrengthLine = 8;
     private static readonly IReadOnlyDictionary<int, string> ProjectInvenUi = new Dictionary<int, string>
     {
         [WeightLine] = "Total weight", [UnitLine] = "stone", [EncumbranceLine] = "Encumbrance", [SpeedLine] = "Speed",
@@ -39,12 +41,12 @@ public sealed class AreaInventoryTexts
         var levels = new Dictionary<int, string>();
         var details = new List<string>();
         if (AreaStartingHero.Table(stack, InvenUiPath, ContentLoadPhase.GameStart, required: true, out var invenDetail) is { } inven)
-            foreach (var number in ProjectInvenUi.Keys) { if (Decoded(inven, number) is { } text) invenUi[number] = text; }
+            foreach (var number in ProjectInvenUi.Keys.Append(MinimumStrengthLine)) { if (Decoded(inven, number) is { } text) invenUi[number] = text; }
         else details.Add($"{InvenUiPath} not read ({invenDetail})");
         if (AreaStartingHero.Table(stack, CritterPath, ContentLoadPhase.GameStart, required: true, out var critterDetail) is { } critter)
             for (var level = 0; level <= CarryRules.HeaviestLevel; level++) { if (Decoded(critter, LevelNameBase + level) is { } text) levels[level] = text; }
         else details.Add($"{CritterPath} not read ({critterDetail})");
-        return new(invenUi, levels, $"texts {invenUi.Count}/{ProjectInvenUi.Count} + levels {levels.Count}" + (details.Count == 0 ? "" : "; " + string.Join("; ", details)));
+        return new(invenUi, levels, $"texts {invenUi.Count}/{ProjectInvenUi.Count + 1} + levels {levels.Count}" + (details.Count == 0 ? "" : "; " + string.Join("; ", details)));
     }
 
     private static string? Decoded(MesFile table, int number) =>
@@ -54,6 +56,9 @@ public sealed class AreaInventoryTexts
     public string Line(int number) => _invenUi.GetValueOrDefault(number) ?? ProjectInvenUi.GetValueOrDefault(number, $"[{number}]");
 
     public string LevelName(int level) => _levels.GetValueOrDefault(level) ?? $"level {level}";
+
+    /// <summary>The line on a weapon too heavy for its wearer, <c>"%s: %d"</c> with line 8 and the minimum strength; empty when the game's file gave no line 8. (0x5774E3, ledger R6331-1)</summary>
+    public string MinimumStrength(int strength) => _invenUi.GetValueOrDefault(MinimumStrengthLine) is { } word ? $"{word}: {strength}" : string.Empty;
 
     /// <summary>The three lines of the redraw's mode-0 block (IW9, IW24): <c>"%s: %d %s"</c> with the total weight and the unit,
     /// <c>"%s: %s (%d)"</c> with the level's name and the carry weight times the level's threshold / 100, and <c>"%s: %d"</c> with the

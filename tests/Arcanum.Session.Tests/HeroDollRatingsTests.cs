@@ -103,6 +103,7 @@ public sealed class HeroDollRatingsTests
         using var heavy = CreateWith(HalfElf());
         Wear(heavy, "kit:1", EquipmentSlot.Weapon, Kit[0].Kind, Sword(minimumStrength: 20));
         Assert.IsTrue(heavy.QueryHeroDollRatings(_ => true)!.WeaponTooHeavy);
+        Assert.AreEqual(18, heavy.QueryHeroDollRatings(_ => true)!.WeaponMinimumStrength, "the line prints the value the test compares, not the stored one");
         using var light = CreateWith(HalfElf());
         Wear(light, "kit:1", EquipmentSlot.Weapon, Kit[0].Kind, Sword(minimumStrength: 9));
         Assert.IsFalse(light.QueryHeroDollRatings(_ => true)!.WeaponTooHeavy);

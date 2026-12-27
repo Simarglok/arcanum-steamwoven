@@ -30,7 +30,7 @@ public partial class ViewerToolsApp
         }
         AreaInventoryView Weapon(bool heavy) => view with
         {
-            HeroRatings = view.HeroRatings! with { WeaponTooHeavy = heavy },
+            HeroRatings = view.HeroRatings! with { WeaponTooHeavy = heavy, WeaponMinimumStrength = 12 },
         };
         var weaponRect = AreaInventoryDrag.SlotRects[EquipmentSlot.Weapon];
         var cells = AreaServiceArtLayout.SelectedRect(view, item.Entity)!.Value;
@@ -45,22 +45,29 @@ public partial class ViewerToolsApp
             {
                 using var before = await Shown(plain.Item1, plain.Item2);
                 using var after = await Shown(filled.Item1, filled.Item2);
+                // The line with the minimum strength lies over the picture, so its box is read apart. (ARC-UI-6331)
+                var line = area.MinimumStrengthForSelfTest;
+                if (check) require(line is not null == (name == "weapon"), $"the line with the minimum strength belongs to a too heavy weapon alone ({name}: {line})");
                 if (capture is not null) require(after.SavePng($"{capture}-{name}.png") == Error.Ok, "the picture is saved");
                 var scale = GetViewport().GetVisibleRect().Size.X > 0 ? before.GetWidth() / GetViewport().GetVisibleRect().Size.X : 1;
                 var corner = area.GetGlobalTransformWithCanvas() * (rect.Position * area._scale) * scale;
                 var end = area.GetGlobalTransformWithCanvas() * (rect.End * area._scale) * scale;
-                var (added, kept, wrong) = (0, 0, 0);
+                var box = line is { } printed ? area.GetGlobalTransformWithCanvas() * new Rect2(new Vector2(printed.Place.X, printed.Place.Y) * area._scale, new Vector2(printed.Place.Width, printed.Place.Height) * area._scale) : default;
+                box = new Rect2(box.Position * scale, box.Size * scale).Grow(2);
+                var (added, kept, wrong, letters) = (0, 0, 0, 0);
                 for (var y = (int)corner.Y + 2; y < (int)end.Y - 2; y++)
                     for (var x = (int)corner.X + 2; x < (int)end.X - 2; x++)
                     {
                         var (a, b) = (before.GetPixel(x, y), after.GetPixel(x, y));
                         bool Is(int red) => Math.Abs(b.R8 - Math.Min(255, a.R8 + red)) <= 1 && Math.Abs(b.G8 - a.G8) <= 1 && Math.Abs(b.B8 - a.B8) <= 1;
+                        if (line is not null && box.HasPoint(new Vector2(x, y))) { if (Math.Min(b.R8, Math.Min(b.G8, b.B8)) > Math.Max(a.R8, Math.Max(a.G8, a.B8)) + 40) letters++; continue; }
                         if (Is(64)) added++;
                         else if (Is(0)) kept++;
                         // The soft edge of an item lets a part of the fill through.
                         else if (b.R8 < a.R8 - 1 || b.R8 > a.R8 + 65 || Math.Abs(b.G8 - a.G8) > 1 || Math.Abs(b.B8 - a.B8) > 1) wrong++;
                     }
-                report.Add($"{name} added={added} item={kept} wrong={wrong}");
+                report.Add($"{name} added={added} item={kept} wrong={wrong}" + (line is { } shown ? $" line=\"{shown.Text}\" at {shown.Place} letters={letters}" : ""));
+                if (check && line is { } text) require(text.Text.EndsWith(": 12", StringComparison.Ordinal) && letters > 20, $"the minimum strength is printed over the weapon: {report[^1]}");
                 if (check) require(added > 100 && wrong == 0, $"the fill of the {name} place is added to the window's picture: {report[^1]}");
             }
             if (check)

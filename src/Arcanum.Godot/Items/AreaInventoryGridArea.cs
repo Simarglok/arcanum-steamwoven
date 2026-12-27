@@ -918,7 +918,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _runs.Clear(); _heldRuns.Clear();
         _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false; _fills.Clear(); _onFillPaints.Clear(); _onFill = false;
-        _lensRing.Clear();
+        _lensRing.Clear(); MinimumStrengthForSelfTest = null;
         DrawFrame();
         _flatFaces.Show(_flatItems);
         _rings.Show(_ringItems);
@@ -988,6 +988,17 @@ public partial class AreaInventoryGridArea : Control
 
     // Whether a slot of a doll shows an item: a held one leaves its slot to the cover.
     private bool Wears(IEnumerable<AreaDollSlot> doll, Arcanum.Simulation.Equipment.EquipmentSlot slot) => doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity is { } worn && worn != Held?.Entity;
+
+    // The line with the minimum strength on a too heavy weapon's picture, in the font of the window's weight lines; none on a weapon without a picture. (ledger R6331-1)
+    private void MinimumStrengthLine(AreaInventoryArtLook look, string weapon, Arcanum.Session.SessionDollRatings ratings, Func<int, int, int, (int X, int Y, int Width, int Height)> place)
+    {
+        if (look.Fonts?.Text is not { } face || look.Worn(weapon) is not { } picture) return;
+        MinimumStrengthForSelfTest = (look.Texts.MinimumStrength(ratings.WeaponMinimumStrength), place(picture.GetWidth(), picture.GetHeight(), AreaTextFontLayout.LineHeight(face.Frames)));
+        Block(face, MinimumStrengthForSelfTest.Value.Text, MinimumStrengthForSelfTest.Value.Place);
+    }
+
+    /// <summary>The line of the last draw with its place in units, null when no weapon was too heavy.</summary>
+    internal (string Text, (int X, int Y, int Width, int Height) Place)? MinimumStrengthForSelfTest { get; private set; }
 
     private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
 
@@ -1201,6 +1212,7 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = true;
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
+            if (_onFill) MinimumStrengthLine(look, entry!.Entity!, _view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
             _onFill = false;
         }
         // The covers of the empty slots come after all worn pictures. (0x5778BE)
@@ -1372,6 +1384,7 @@ public partial class AreaInventoryGridArea : Control
                     _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
@@ -1404,6 +1417,7 @@ public partial class AreaInventoryGridArea : Control
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity)
                     Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.BodyRatings!, (width, height, line) => AreaTooHeavyLine.TwoThirds(rect, width, height, line));
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
