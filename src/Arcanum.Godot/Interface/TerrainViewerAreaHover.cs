@@ -139,7 +139,8 @@ public partial class TerrainViewerApp
     /// (ARC-RENDER-011) is see-through for the pick, as the original skips walls with OWAF_TRANS_LEFT/RIGHT.</summary>
     /// <param name="roofs">False only for the roof smoke, to find a body under a roof.</param>
     /// <param name="spared">Objects the pick sees through besides the click-through ones (the spell cursor's, ARC-MAGIC-021).</param>
-    private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null)
+    /// <param name="mask">What the pointer asks of an object, by which a hidden body is refused for the objects of the pointer's tile (<see cref="AreaPointerPick"/>); 0 for a cursor that runs its own target test.</param>
+    private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null, ulong mask = AreaPointerPick.PressMask)
     {
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
@@ -150,11 +151,14 @@ public partial class TerrainViewerApp
         // ARC-UI-004: an item the PC took is no longer in the world.
         // ARC-WORLD-016: a companion is picked where it is drawn now, never on its T0 cell.
         // ARC-WORLD-017: a companion standing on another map is not picked on its T0 cell here.
-        return index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
+        var found = index.Pick(command => !AreaTakenByPc(command) && _areaCompanions?.Absent.Contains(command.Identity!.Value) != true
             // ARC-INPUT-5724: a body a spell shrank is picked at the size it is drawn.
             && AreaAlphaAt(_canvas?.AreaPickedBody(command) ?? command, AreaFrames(), transform, sx, sy) != 0
             && _canvas?.AreaWallFadeOf(command) is null or AreaWallFade.None
             && spared?.Invoke(command.Identity!.Value) != true, AreaMovingCommands());
+        // Only a critter is hidden at run time. An item that left its tile is no object of the tile.
+        return found is not { } body || mask == 0 || index.Row(body).Type != AreaHoverIndex.NpcType ? found
+            : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask, key => index.Contains(key) && _inventoryHidden?.Contains(key) != true && spared?.Invoke(key) != true);
     }
 
     /// <summary>Per-frame entry from _Process: cheap unless something the decision reads has changed.</summary>
@@ -198,7 +202,7 @@ public partial class TerrainViewerApp
         _hoverStamp = stamp;
         _hoverOverWorld = visible;
         // ARC-MAGIC-021: the open spell cursor names what its pick sees, through the objects it spares.
-        var key = visible ? AreaObjectAtScreen(screen, spared: SpellPickSpared() ?? PressPickSpared(Godot.Input.IsKeyPressed(Key.Alt))) : null;
+        var key = visible ? AreaObjectAtScreen(screen, spared: SpellPickSpared() ?? PressPickSpared(Godot.Input.IsKeyPressed(Key.Alt)), mask: HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask) : null;
         var action = open ? HoverAction(screen, key) : AreaHoverAction.None;
         ShowAreaHover(key, action, screen);
     }
