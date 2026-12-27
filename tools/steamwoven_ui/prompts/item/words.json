@@ -189,7 +189,7 @@
   }
  },
  "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
- "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint small blurred marks in the same lines, of the same tone, that cannot be read. No added labels, frames, grid lines or watermarks.",
+ "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint fine flowing pen or type strokes in the same lines, of the same tone, too small and worn to be read; never squares, blocks or a mosaic of the ORIGINAL's pixels. No added labels, frames, grid lines or watermarks.",
  "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
  "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
  "items": {
@@ -303,7 +303,7 @@
   },
   "inventory:i_coca_leaf.art": {
    "subject": "one long pointed green leaf, slanting, its stalk at the upper right",
-   "details": "the pale yellow-green middle rib from the lower left to the stalk; the left half bright green with fine side veins, the right half darker with a black-green fold along the rib; the lower left corner of the leaf is cut straight by the frame; the short dark stalk."
+   "details": "the pale yellow-green middle rib from the lower left to the stalk; the left half bright green with fine side veins, the right half darker with a black-green fold along the rib; the short dark stalk. In the ORIGINAL the leaf ends at the left and at the bottom in a straight cut, only because its small picture ends there: paint a whole leaf there, its left side one rounded even curve and its lower end a slender natural tip on the middle rib, both just inside the same place and size, with ground left of them."
   },
   "inventory:i_poppy_flower.art": {
    "subject": "one open yellow poppy flower with a bit of green stalk",
@@ -411,7 +411,7 @@
   },
   "paper:p_coins.art": {
    "subject": "stacks of old gold coins, three at the left and two at the right",
-   "details": "every stack is a pile of thin separate coins, their edges seen as level bright and dark lines; at the left one tall stack behind, a low one in front at the left and a middle one in front at the right; all three are cut straight by the lower edge of the picture; at the right one stack behind and a low one in front; the top coins brown and dull; dark right sides."
+   "details": "every stack is a pile of thin separate coins, their edges seen as level bright and dark lines; at the left one tall stack behind, a low one in front at the left and a middle one in front at the right; each of the three ends below in the rounded rim of its lowest coin; at the right one stack behind and a low one in front; the top coins brown and dull; dark right sides."
   },
   "inventory:bookred.art": {
    "subject": "a thick closed book bound in dark red leather, lying, the back to the viewer",
@@ -536,7 +536,7 @@
   },
   "inventory:i_energizer.art": {
    "subject": "a steel capsule lying on its side, the short neck to the left",
-   "details": "the short brown threaded neck; the round polished steel shoulder with a white light at the upper left and dark below; two long oval glass windows with a riveted steel frame, the upper one pale lilac and white, the lower one dark blue; the band of engraved ornament between them with one hard white slanting glint and small sky-blue flecks above it; the cut-off right end with a pale upright rim.",
+   "details": "the short brown threaded neck; the round polished steel shoulder with a white light at the upper left and dark below; two long oval glass windows with a riveted steel frame, the upper one pale lilac and white, the lower one dark blue; the band of engraved ornament between them with one hard white slanting glint and small sky-blue flecks above it; the flat closed right end with a pale upright rim, its corners slightly rounded.",
    "surface": "machine"
   },
   "inventory:i_intelligence_booster.art": {

@@ -76,7 +76,7 @@ def owner_sheet(items: list[dict], local_root: Path, decide: str) -> Image.Image
     widths = [max(max(cell[n].width for _, cell in rows), round(probe.textlength(HEADS[n], font=small))) for n in range(4)]
     said = [item.get("note", "") for item, _ in rows]
     notes = [f"DID NOT PASS: {'; '.join(item['failures'])}" if item.get("failures") else "" for item, _ in rows]
-    width = max(sum(widths) + 5 * gap, *(round(probe.textlength(text, font=small)) + 2 * gap for text in (decide, *notes, *said)))
+    width = max(sum(widths) + 5 * gap, *(round(probe.textlength(text, font=font if text is decide else small)) + 2 * gap for text in (decide, *notes, *said)))
     height = bar * 2 + sum(max(c.height for c in cell) + bar + (26 if note else 0) + (26 if line else 0) + gap for (_, cell), note, line in zip(rows, notes, said))
     out = Image.new("RGB", (width, height), BACK)
     draw = ImageDraw.Draw(out)
