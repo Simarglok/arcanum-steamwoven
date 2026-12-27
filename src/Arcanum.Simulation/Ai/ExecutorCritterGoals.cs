@@ -281,7 +281,34 @@ public static partial class AiExecutorRules
         or GoalType.RunNearTile or GoalType.RunNear or GoalType.GetUp or GoalType.AttemptPickLocks or GoalType.PleaseMove or GoalType.CombatApproach or GoalType.CastSpellWithAnimation
         or GoalType.AttemptPickpocket or GoalType.AnimateStunned or GoalType.ThrowItem;
 
-    // The end nodes of the critter-state goals (the stun 0x42B250, the get-up 0x42B090): the art goes back to standing (5 when concealed) and the stun's bit is cleared. The knock-down and dying have none.
+    /// <summary>
+    /// The dying goal's end node (ledger DA6, R5781-1): it runs at the goal's normal end too, so a critter killed in the middle of its fall, whose goal goes straight to the pool, lies on the fall's last frame at once. A run ended as
+    /// killed skips it (<see cref="EndRun"/>), and so does an art whose header does not read. Not modelled: the destroy of a critter on a blocking tile.
+    /// </summary>
+    [OriginalFunction(0x42FFE0, OriginalFunctionScope.Partial)]
+    private static void LeaveLastFrame(string owner, IAiGoalWorld world)
+    {
+        var shown = world.ShownAnimation(owner);
+        if (shown is not (DyingAnimationRules.FallDown or (>= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg)) || world.Clip(owner, shown) is not { } clip) return;
+        var last = Math.Max(clip.Frames - 1, 0);
+        if (world.ShownFrame(owner) != last) world.ShowArt(owner, shown, last);
+    }
+
+    /// <summary>Whether a fall (goal 62) has started, so the critter's art shows it: a fall started by the same blow that kills has not, and the kill's own dying animation plays (ledger R5781-1).</summary>
+    public static bool FallStarted(GoalFrame goal)
+    {
+        ArgumentNullException.ThrowIfNull(goal);
+        return goal.Goal == GoalType.KnockDown && PlayingNow(goal);
+    }
+
+    /// <summary>Whether a dying goal that has not played a frame will keep the fall the critter lies in or is falling in (node 3): the kill found it lying, or its art shows the fall.</summary>
+    public static bool KeepsFall(GoalFrame dying, int shownAnimation)
+    {
+        ArgumentNullException.ThrowIfNull(dying);
+        return !PlayingNow(dying) && (dying.Count != 0 || DyingAnimationRules.LiesFallen(shownAnimation));
+    }
+
+    // The end nodes of the critter-state goals (the stun 0x42B250, the get-up 0x42B090): the art goes back to standing (5 when concealed) and the stun's bit is cleared. The knock-down has none; dying's leaves the last frame.
     // A killed run (GS21) skips the original's stun end node and is left to the AI tick's cleanup of an orphaned bit (GT35); Steamwoven has no such tick, so the bit is cleared by every end.
     private static void CritterEndNode(string owner, GoalFrame frame, IAiGoalWorld world)
     {
@@ -294,6 +321,9 @@ public static partial class AiExecutorRules
                 break;
             case GoalType.GetUp:
                 world.ShowArt(owner, StandingAnimation(world, owner), 0);
+                break;
+            case GoalType.Dying:
+                LeaveLastFrame(owner, world);
                 break;
             // ARC-DEV-233 (GT172, GT178): the end node of goals 0 and 51 stands a critter (the other objects keep their last frame); goal 60 has none. The owners of the host's runs are critters.
             case GoalType.Animate:
