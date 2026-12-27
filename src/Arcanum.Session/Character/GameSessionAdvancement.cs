@@ -174,6 +174,14 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
     /// <summary>The level steps of the hero that a waiting follower missed, by follower.</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<MissedLevelStep>> Missed => _missed;
 
+    /// <summary>The NPC's saved record, else <paramref name="loaded"/>; whether it is monstrous always comes from <paramref name="loaded"/>.</summary>
+    internal SessionNpcAdvancement SavedOver(SessionNpcAdvancement loaded)
+    {
+        if (!_npcs.TryGetValue(loaded.Entity, out var saved)) return loaded;
+        var sheet = saved.Sheet.WithMonstrous(loaded.Sheet.Monstrous);
+        return ReferenceEquals(sheet, saved.Sheet) ? saved : saved with { Sheet = sheet };
+    }
+
     /// <summary>An NPC advances: a level with what its scheme bought, or one point of that scheme on the way there.</summary>
     internal void Advance(SessionNpcAdvancement npc) => _npcs[npc.Entity] = npc;
 
@@ -323,12 +331,7 @@ public sealed partial class GameSessionOwner
         return SavedOver(loaded);
     }
 
-    private SessionNpcAdvancement SavedOver(SessionNpcAdvancement loaded)
-    {
-        if (!_advancement.Npcs.TryGetValue(loaded.Entity, out var saved)) return loaded;
-        var sheet = saved.Sheet.WithMonstrous(loaded.Sheet.Monstrous);
-        return ReferenceEquals(sheet, saved.Sheet) ? saved : saved with { Sheet = sheet };
-    }
+    private SessionNpcAdvancement SavedOver(SessionNpcAdvancement loaded) => _advancement.SavedOver(loaded);
 
     /// <summary>
     /// A follower's level update after the hero's level step (0x4A6CB0; the step is an award's

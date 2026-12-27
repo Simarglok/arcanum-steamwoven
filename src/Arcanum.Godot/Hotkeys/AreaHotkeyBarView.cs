@@ -286,7 +286,10 @@ public partial class AreaHotkeyBarView : Control
     // ARC-UI-5253: the look or the window's step changed, so the kit's pictures are taken again.
     private void KitChanged()
     {
-        if (IsNodeReady()) Render();
+        if (!IsNodeReady()) return;
+        Render();
+        // The counts' HD letters are made for the exact device scale, so a new one draws them again. (ARC-UI-6141)
+        foreach (var count in _counts) count.QueueRedraw();
     }
 
     public override void _Process(double delta)

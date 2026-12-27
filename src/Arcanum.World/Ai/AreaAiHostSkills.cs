@@ -80,7 +80,7 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// The skill invocation at the attempt's action frame (0x42A2A0 → 0x4C7090, 0x4C7160; the 4 action points are already paid): the
     /// heal skill (10) is the session's <see cref="GameSessionOwner.HealByNpc"/> with the NPC's tool item (it must be a healing item the
-    /// NPC holds; without one the heal is impossible and nothing changes); its answer is the check's success, which sets the run's flag
+    /// NPC holds or a container of the map holds; without one the heal is impossible and nothing changes); its answer is the check's success, which sets the run's flag
     /// 0x40000 (ledger AK2). The pick pocket (skill 5) is <see cref="PickPocketAttempt"/> (ARC-DEV-246). ARC-AI-1854: the plain-roll skills are <see cref="PlainSkillAttempt"/>. ARC-AI-2623: gambling is <see cref="GamblingAttempt"/>. ARC-AI-2622: repair is <see cref="RepairAttempt"/>. Pick locks has its own attempt goal (67, <see cref="AttemptPickLocks"/>), so goal 34 never carries it. NOT READY: repair, which does nothing and
     /// answers false.
     /// </summary>
@@ -334,14 +334,15 @@ public sealed partial class AreaAiHost
         return Started(npc, current, result) ? "started" : $"not started: {(result.Refusal == AiStartRefusal.None ? "the table refused it" : result.Refusal)}";
     }
 
-    // The heal: the healer's sheet, the target's life and the held healing item; null with the refusal when the session is not asked.
+    // The heal: the healer's sheet, the target's life and the healing item; null with the refusal when the session is not asked. The item is the NPC's own or a container's: the original's attempt asks nothing of its holder
+    // (0x42A2A0, 0x4C7160, ledger R5767-3), so an NPC that walked away from its substitute container still uses the item it chose there.
     private SessionHealResult? HealByNpc(string id, string target, string? item, out string refusal)
     {
         refusal = "";
         if (Build(id) is not { } healer || _scene.Shared.NpcSheet(id) is not { } sheet) { refusal = "no sheet"; return null; }
         var life = target == Pc ? SessionLifeTarget.Hero : RawBuild(target)?.Target;
         if (life is null) { refusal = "no target"; return null; }
-        if (item is null || _scene.Combat.HeldItemFields(_session, id, item) is not { } fields
+        if (item is null || (_scene.Combat.HeldItemFields(_session, id, item) ?? _scene.Combat.ContainerItemFields(_session, item)) is not { } fields
             || AreaHealingItems.From(item, fields) is not { } healing)
         {
             refusal = "no healing item (impossible)";
@@ -366,7 +367,7 @@ public sealed partial class AreaAiHost
     /// </summary>
     public bool HealSkillAccepts(string npc, string item, string target)
     {
-        if (ItemFields(item) is not { } fields || !HealingTool(fields)) return false;
+        if ((ItemFields(item) ?? _scene.Combat.ContainerItemFields(_session, item)) is not { } fields || !HealingTool(fields)) return false;
         if (target != Pc && Fields(target)?.Critter is null) return false;
         return Fields(npc)?.Critter is { } healer && HealSkillUsable(healer.Flags);
     }

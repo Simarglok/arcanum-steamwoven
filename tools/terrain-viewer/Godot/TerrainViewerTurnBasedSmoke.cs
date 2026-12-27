@@ -41,6 +41,12 @@ public partial class ViewerToolsApp
             _turnBasedSetting = false; _roundLog.Clear();
             // The placement restarts the smoke clock at whole units; the frames here count tenths.
             AreaSmokePlace(map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
+            // The stage finds its own place: the start of the run (the shrine sector's, for one) can hem the hero in, and the walks below need a row of open tiles.
+            var stood = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
+            var place = NearestOpenRowStart(map, stood, 2);
+            Require(place is not null, $"no tile near {stood} has an open row of two tiles");
+            if (place!.Value != stood) AreaSmokePlace(map, place.Value);
+            GD.Print($"ARC-DEV-6343 turn-based place start={stood.X},{stood.Y} hero={place.Value.X},{place.Value.Y}");
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -229,7 +235,8 @@ public partial class ViewerToolsApp
                         for (var at = from; cells.Count < tiles && source.Assess(at, direction) == RouteStepVerdict.Open; cells.Add(at)) at = RoutePlanner.Neighbor(at, direction);
                         return cells;
                     }).MaxBy(cells => cells.Count)!;
-                    Require(row.Count >= 2, "ARC-COMBAT-5524: an open row of two tiles");
+                    Require(row.Count >= 2, $"ARC-COMBAT-5524: an open row of two tiles from {from} with {Round().ActionPoints} points: "
+                        + string.Join(" ", Enum.GetValues<NeighborDirection>().Select(d => $"{d}={source.Assess(from, d)}/{source.Assess(RoutePlanner.Neighbor(from, d), d)}")));
                     var goal = row[^1];
                     _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); PublishWorldSelection();
                     var name = $"fast-walk-{(fast ? RuleModeNames.Name(mode) : "option-off")}";
@@ -275,6 +282,29 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
         }
+    }
+
+    // The tile nearest to `around` (itself first) from which `length` tiles in one direction are open there and back, so that the tile itself can be stood on; critters block, dead ones too (stricter than a walk). Null: none within 20 tiles.
+    private CellCoord? NearestOpenRowStart(AreaMapRuntime map, CellCoord around, int length)
+    {
+        var area = (AreaGridSession)_worldActor.Session!;
+        var steps = new AreaRouteSource(map.Steps, map.Chart, area.Occupancy, () => area.Portals?.Invoke(), () => false, knownTraps: area.KnownTraps);
+        bool Row(CellCoord from, NeighborDirection direction)
+        {
+            for (var i = 0; i < length; i++)
+            {
+                var next = RoutePlanner.Neighbor(from, direction);
+                if (!steps.Contains(from) || !steps.Contains(next) || steps.Assess(from, direction) != RouteStepVerdict.Open) return false;
+                var back = Enum.GetValues<NeighborDirection>().First(d => RoutePlanner.Neighbor(next, d) == from);
+                if (steps.Assess(next, back) != RouteStepVerdict.Open) return false;
+                from = next;
+            }
+            return true;
+        }
+        return Enumerable.Range(-20, 41).SelectMany(x => Enumerable.Range(-20, 41).Select(y => new CellCoord(around.X + x, around.Y + y)))
+            .OrderBy(cell => Math.Max(Math.Abs(cell.X - around.X), Math.Abs(cell.Y - around.Y)))
+            .Where(cell => Enum.GetValues<NeighborDirection>().Any(direction => Row(cell, direction)))
+            .Select(cell => (CellCoord?)cell).FirstOrDefault();
     }
 
     // ARC-MAGIC-5564 (SPM6): with its action points spent the hero's cast is refused; Steamwoven posts one line for each click of the pane, a hotkey and an item's spell, Original posts nothing. Runs last on the hero's subturn (its

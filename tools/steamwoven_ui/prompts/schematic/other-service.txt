@@ -1,0 +1,32 @@
+Redraw one small old picture as a large, sharp drawing: {title}.
+
+It is an illustration for a fantasy video game set in an invented 19th-century world of steam engines and magic, a page of the game's book of schematics. The old file is only 295 x 225 pixels. I need the same picture again, large and full of drawn detail.
+
+WHAT THE PICTURE SHOWS
+{what}
+
+THE ATTACHED IMAGES
+{images}
+
+PLACE AND SHAPE (strict)
+The new picture has the format 4:3 and corresponds exactly to LAYOUT. Laid over each other, every outline of your drawing lies on the outline in LAYOUT: the same place in the picture, the same size, the same angle, the same view. Do not centre, enlarge, straighten, turn or mirror the object, even where it touches the edge of the picture. Add no part and leave none out.
+The old picture is small: its stepped edges and grains are pixels, not shapes. Draw straight edges straight and rings round. Where it is very pale or its outline breaks off, the object is lit strongly there: it goes on, so draw it pale with a thin complete outline.
+
+THE PARTS
+Places are shares of the picture's width (x, from the left) and height (y, from the top).
+{parts}
+
+STYLE
+A 19th-century engineering drawing in pen and wash, made by hand with a steel pen, brown ink and a nearly dry brush. All in brown ink tones, from nearly black to very pale, no other colours. The form of every part is modelled by VISIBLE SEPARATE STROKES: hatching that follows the form, ink lines that swell and break, dry brush marks, small blots. Metal is worn, with scratches, dents and broken highlights; wood shows its grain as drawn lines. Pale surfaces have a few strokes too.
+Here: {surface}
+NOT wanted: smooth gradients, airbrush, surfaces like plastic or porcelain, a 3D render, a photograph, gloss.
+
+LIGHT
+The light falls from the upper left. Keep the large light and dark areas where LAYOUT has them: pale parts stay pale, dark parts stay dark. No shadow of the object on the background.
+
+BACKGROUND
+Everything that is not the object, also every opening and gap between its parts, is one flat pure green, #00FF00: no paper, no texture, no grid, no frame, no gradient, no transparency. The object has a clean sharp edge without a glow, and there is no green in the object itself. Pale metal and glass are painted; the green does not show through them.
+No text, no letters, no numbers, no arrows, no signature.
+
+RESULT
+One picture, 4:3, at least 1450 x 1088 pixels, larger if possible, PNG.

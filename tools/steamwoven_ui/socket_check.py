@@ -84,6 +84,16 @@ def body_face(image: pngio.Image) -> pngio.Image:
     return out
 
 
+def circle_face(image: pngio.Image, circle: school_kit.Circle) -> pngio.Image:
+    """What a face holds inside its circle: without the ring's foot, which lies outside it at one side only and would pull the centre there (`FOOTED`)."""
+    out = pngio.Image(image.w, image.h, bytearray(image.data))
+    for y in range(image.h):
+        for x in range(image.w):
+            i = (y * image.w + x) * 4 + 3
+            out.data[i] = min(out.data[i], int(round(255 * school_kit.coverage(circle, (image.w, image.h), x + 0.5, y + 0.5))))
+    return out
+
+
 @dataclass(frozen=True)
 class Socketed:
     name: str                              # `plate.<name>`
@@ -124,6 +134,7 @@ BAR_BUTTONS = frozenset(("skills_button", "spells_button", "combat_button", "sch
 # (`iron_panes.ROUNDS` less the button's place 168, 56; `pane_faces.SMALL_AT`, `SMALL_RADIUS`; a test holds them equal).
 PAINTED_SOCKETS = {299: school_kit.Circle(23, 23, 11.55, 11.40, 10.9, 0.0)}
 BODIES = {808: big_button_kit.TAKE_ALL}  # ARC-DEV-5668: the arts whose master holds a shadow of its own: {art: the circle of the body}
+FOOTED = frozenset({563})                 # ARC-UI-6256: the arts whose face holds the ring's dark foot at one side (`weapon_ring.grounded`): the face judged is what lies in the ring's circle
 BALL_RING = "hardware.hud_top_ring"      # the ring the ball lies on, middle on middle (`SteamwovenKitComposer.RingedFace`)
 
 
@@ -304,6 +315,8 @@ def faces(part: Socketed, folder: Path) -> list[tuple[str, pngio.Image | str]]:
             image = ring_face(image)
         if part.art in BODIES:
             image = body_face(image)
+        if part.art in FOOTED:
+            image = circle_face(image, part.circle)
         if state == "idle":
             plate = image
         elif part.overlay:

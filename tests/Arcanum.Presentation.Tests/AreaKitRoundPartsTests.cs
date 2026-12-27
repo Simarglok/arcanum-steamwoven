@@ -53,7 +53,8 @@ public sealed class AreaKitRoundPartsTests
         Assert.AreEqual((45, 45, 21.45f, 21.60f, 21.5f), (compass.Width, compass.Height, compass.Cx, compass.Cy, compass.CutRadius));
         var weapon = AreaKitRoundParts.Of(563)!.Value;
         Assert.AreEqual((35, 36, 17.60f, 17.60f, 18.0f), (weapon.Width, weapon.Height, weapon.Cx, weapon.Cy, weapon.CutRadius));
-        foreach (var art in new[] { 813, 139, 563 }) Assert.IsFalse(AreaKitRoundParts.Of(art)!.Value.Uncut, $"art {art} is cut at its circle");
+        foreach (var art in new[] { 813, 139 }) Assert.IsFalse(AreaKitRoundParts.Of(art)!.Value.Uncut, $"art {art} is cut at its circle");
+        Assert.IsTrue(weapon.Uncut, "the weapon button's face reaches past its circle at the lower right, over the steel of the dial (ARC-UI-6256)");
         foreach (var art in new[] { 813, 139, 563, 808 }) Assert.IsFalse(AreaKitRoundParts.IsSocketDome(art), $"art {art} is no socket dome (it is a button with its own ring)");
     }
 

@@ -18,7 +18,7 @@ With ARC-UI-069 the shop window and barter in the original's layout (strips, Acc
 
 An item of the starting set with a get script makes the opening shop refuse it (no issue; no installed set is known to hold one).
 
-The random sets and purchase lists of pre-made heroes are not read (no issue).
+The random sets of pre-made heroes are not read ([#5783](https://github.com/Simarglok/arcanum-steamwoven/issues/5783), parked: no installed hero has one; the original gives a hero no purchase list).
 
 ## Documents
 

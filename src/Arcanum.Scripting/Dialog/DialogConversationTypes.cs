@@ -528,6 +528,9 @@ public interface IDialogSkillPort
     int Level(DialogSkillQuery query);
     int Training(DialogSkillQuery query);
     DialogCommandResult Execute(SkillTrainingCommand command);
+
+    /// <summary>A trainer offers a skill: the original finds out whether the PC may have the first tier by setting it and taking it back through the real setter (ledger DTR4). The training stays none, but what follows a training happens.</summary>
+    void FirstTierProbed();
 }
 
 /// <summary>

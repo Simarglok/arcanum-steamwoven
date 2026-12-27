@@ -178,7 +178,7 @@ public sealed class DialogTrainerTests
         Pick(conversation, 1);
         Pick(conversation, 1);
         Assert.AreEqual("5000 cls_m2m", conversation.NpcLine!.Text, "the setter refuses the first tier below level 1 (ledger SR1)");
-        Assert.AreEqual(0, rig.Skills.Commands.Count, "the probe writes nothing here");
+        Assert.AreEqual(0, rig.Skills.Commands.Count + rig.Skills.Probes, "the probe writes nothing here, and a refused one leads to nothing");
     }
 
     [TestMethod]
@@ -195,6 +195,7 @@ public sealed class DialogTrainerTests
         Pick(conversation, 2);
         Assert.AreEqual(new DialogNodeId(20), conversation.CurrentNode, "no leaves by the reply's response");
         Assert.AreEqual(0, rig.Pay.Moved.Count + rig.Skills.Commands.Count);
+        Assert.AreEqual(1, rig.Skills.Probes, "the accepted probe came with the offer, bought or not");
     }
 
     [TestMethod]

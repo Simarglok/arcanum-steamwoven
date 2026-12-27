@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
         public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? Worn(string id)
         {
             if (Session is not { } session) return null;
-            if (id == SessionSpellCaster.Hero) return AreaCombatHost.HeroWorn(session, app._areaKitDurability);
+            if (id == SessionSpellCaster.Hero) return app._combatHost?.HeroWornNow(session, app._areaKitDurability);
             return app._combatHost is { } combat ? WorldAssembly.ScriptNpcWorn(combat, session, app.CurrentAreaMap, id, app.CompanionRow(id) is not null) : null;
         }
 

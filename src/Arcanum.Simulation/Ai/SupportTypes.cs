@@ -136,7 +136,7 @@ public interface IAiSupportWorld : IHostilityWorld
     int FailChance(string critter, string target, int spell);
     int ItemFailChance(string critter, string item, string target, int spell);
     AiLineOfFire LineOfFire(string critter, string target);
-    /// <summary>The NPC's first healing item (the heal skill's supplementary item, 0x4C91F0), or null.</summary>
+    /// <summary>The NPC's first healing item, its own or its substitute container's (the heal skill's supplementary item, 0x4C91F0), or null.</summary>
     string? HealingItem(string npc);
     /// <summary>The heal skill check (0x4AE570): a generic item with the healing flag on a PC or NPC that is neither undead nor
     /// mechanical.</summary>

@@ -336,7 +336,8 @@ public partial class TerrainViewerApp
             + $" crit={AreaCombatHost.Criticals(result.Resolution, result.Criticals)}");
         if (byHero && result.Life is { } self && self.Events.HasFlag(LifeEvents.Stunned)) HeroStunned(owner);
         // ARC-DEV-260: the object's trap and its BUST script (the hero is the breaker; a ranged attack sets the trap off with no triggerer), then the hits their effects dealt.
-        RunObjectBreakSteps(target.Row, result.Host, byHero, ranged);
+        // An NPC whose attack broke it is the breaker of the BUST script and, in melee, the trap's triggerer (ledger R5766).
+        RunObjectBreakSteps(target.Row, result.Host, byHero, ranged, attacker, struck: true);
         // ARC-UI-5858 (SN41): the hit sound follows the damage step, so an object's break sounds first.
         PlayObjectStrikeSounds(byHero ? null : attacker, weapon, target.Row, result);
         // ARC-AI-2084 (0x4B4390 → 0x4AEE50): after the break, the guards near a portal, container or scenery see or hear the hero's or a player character's follower's attack on it.

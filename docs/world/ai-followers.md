@@ -61,7 +61,7 @@ FO7, FO8 and FO14, the stage's switches, are read where the leave, the danger up
 - **Host.** Since ARC-WORLD-115 the AREA viewer's AI host runs the hero's companions and its attack events tell the followers
   ([AI host](ai-host.md#followers-in-combat-arc-world-115)). Since ARC-WORLD-117 the viewer's orders go through that host: the
   attack order's target is the highlighted object (F2: the one under the pointer at the release; the portrait menu: the object of
-  the next press, its target cursor; U2 stays an inference), the followers' combat facts and the attack event's world are the
+  the next press, its target cursor; U2 stays an inference), also a door, container, scenery, trap or item on the ground ([R5766](../research/ledger/ARC-AI-5766.md)), the followers' combat facts and the attack event's world are the
   host's, each reached follower's AI pass runs through it, and a back off's interrupt is the host's. Since ARC-WORLD-119 the host
   runs free companions (released or cursed) as any leaderless NPC (FO20: the removal leaves no mark but the null leader, which the AI's follower branches read),
   a leave ends the leaver's run (the removal's interrupt at priority 5), and the curse's attack event runs through the host right

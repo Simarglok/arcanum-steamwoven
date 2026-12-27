@@ -778,6 +778,9 @@ public static class SteamwovenKitTable
         // The scroll arrows of the schemes page, 11 x 15 and 11 x 14 units: the idle plate holds the arrow's own shadow, so a state lies over it (AreaCharacterSheetSchemesView). (ARC-UI-5984)
         [AreaCharacterSheetSchemesLayout.UpArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54),
         [AreaCharacterSheetSchemesLayout.DownArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48),
+        // The stone Add and Remove of the technology and spells pages, 32 x 32 units (idle, pressed and hover). (ARC-UI-5960)
+        [AreaCharacterSheetPagesLayout.TechPlusArt] = new(SteamwovenKitWindow.Character, "plate.spelltech_add", 114, 114),
+        [AreaCharacterSheetPagesLayout.TechMinusArt] = new(SteamwovenKitWindow.Character, "plate.spelltech_minus", 114, 114),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
@@ -827,6 +830,13 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
         // The frame of a follower's portrait, 40 x 49 units, one look; it is drawn in pieces on whole device pixels (FollowerFramePixels). (ARC-UI-5940)
         [AreaFollowerFrameLayout.FrameArt] = new("hardware.followerframe", 144, 174),
+        // The stone buttons under the followers' portraits: show and hide, 67 x 13 units, one look; scroll up and down, 33 and 34 x 13 units, idle and pressed, and their dim faces at the end of the list. (ARC-UI-5960)
+        [AreaFollowerPanelRules.ShownArt] = new("plate.followerarrow_dwn", 240, 48),
+        [AreaFollowerPanelRules.HiddenArt] = new("plate.followerarrow_up", 240, 48),
+        [AreaFollowerPanelRules.UpArt] = new("plate.follow_scroll_up", 120, 48),
+        [AreaFollowerPanelRules.UpEndArt] = new("plate.follow_scroll_up_off", 120, 48),
+        [AreaFollowerPanelRules.DownArt] = new("plate.follow_scroll_dwn", 120, 48),
+        [AreaFollowerPanelRules.DownEndArt] = new("plate.follow_scroll_dwn_off", 120, 48),
         // The quantity pane's minus and plus (small faces of its panel, 13 x 10 units; idle, pressed and hover), only together (AreaKitPane.LayFlat). (ARC-UI-5986)
         [804] = new("plate.oldchar_minus", 48, 36, EveryState: true),
         [805] = new("plate.oldchar_plus", 48, 36, EveryState: true),

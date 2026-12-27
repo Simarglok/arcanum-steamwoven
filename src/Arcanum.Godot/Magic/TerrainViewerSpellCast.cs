@@ -89,7 +89,7 @@ public partial class TerrainViewerApp
             TakingDamage = TakingDamageGoesOn,
             ViolenceFilter = () => _gameSettings.ViolenceFilter,
             RaiseScript = RaiseGoesOn,
-            DamageStepApplied = AskNearDeathOfCastStep,
+            DamageStepApplied = AskNearDeathOfCastStep, DamageStepEnded = HeroWeaponLostToSpell,
             UseObject = UseScriptOfCast,
             LaunchTrapShot = Flights.LaunchTrapShot,
             TrapFires = firing => EyeCandyHostNow()?.PlayTrapFired(firing),

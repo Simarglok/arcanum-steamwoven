@@ -64,7 +64,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
     label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
-    round_centres schematic schematic_items schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
+    round_centres schematic schematic_items schematic_other schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
@@ -74,7 +74,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
     prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit
     scroll_arrow_build sheet_parts sheet_sockets sheet_tab_signs slot_overlay socket_check stone_sign strip_details strip_panes surface_compose symbol_centre tab_kit
-    tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts venv_guard wide_button_kit window_parts
+    tab_render_check toggle_kit tone_check top_round_build top_strip_build top_strip_parts venv_guard weapon_ring wide_button_kit window_parts
     """),
     MAC: tuple(MAC_ONLY),
 }

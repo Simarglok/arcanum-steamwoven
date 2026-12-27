@@ -10,9 +10,11 @@ the dialog action `tr` trains the hero by this rule, `et` checks level ≥ 9 and
 
 `map.patch` training words are applied at map open (ARC-DATA-028).
 
+The Educator background (51) raises each direct follower's training to one tier below the hero's in the skills in which the hero is an expert or a master, after each training the hero gets and after each new level; a follower needs the tier's own skill level, no tier that counts is lowered, and what was learned stays when the follower leaves and in the save (0x4C2950, SR11, ARC-SKILLS-5772).
+
 ## Left
 
-The Educator background's teaching of the followers (0x4C2950, SR11) is not built (no issue).
+The original's network message of the training setters is not sent (single player only).
 
 ## Documents
 

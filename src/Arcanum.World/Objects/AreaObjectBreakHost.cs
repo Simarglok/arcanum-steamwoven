@@ -48,9 +48,10 @@ public static class AreaObjectBreakHost
     /// <param name="byHero">The hero's attack broke the object (it is the BUST breaker).</param>
     /// <param name="ranged">The attack was ranged (it fires the trap with no triggerer).</param>
     /// <param name="breaker">ARC-TECHNOLOGY-1760, ARC-SCRIPT-4265 (OD15): the attacker of a hit that is no attack of the hero (a spell's caster, the hero included; a trap's shot: the shooter object), named by its script entity (<see cref="AreaObjectHit.Breaker"/>); it is the
-    /// BUST breaker when <paramref name="byHero"/> is false and does not reach the trap. Null: no attacker.</param>
+    /// BUST breaker when <paramref name="byHero"/> is false and does not reach the trap unless <paramref name="struck"/>. Null: no attacker.</param>
+    /// <param name="struck">The <paramref name="breaker"/> is an NPC whose own attack broke the object (ledger R5766): a melee one is the trap's triggerer too, a ranged one is not (OD4).</param>
     public static AreaObjectBreakRun Run(AreaUseScriptHost host, AreaTraps? traps, AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged,
-        ScrRuleProfile rules, string? breaker = null, Action? interrupt = null)
+        ScrRuleProfile rules, string? breaker = null, Action? interrupt = null, bool struck = false)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(rules);
         var entity = AreaUseScriptHost.EntityId(row);
@@ -59,9 +60,10 @@ public static class AreaObjectBreakHost
         if (steps.HasFlag(SessionObjectHostSteps.TrapFires) && traps is not null)
         {
             var triggerByHero = byHero && !ranged;
-            trap = traps.Attack(row, triggerByHero);
+            var triggerer = struck && !byHero && !ranged ? breaker : null;
+            trap = triggerer is null ? traps.Attack(row, triggerByHero) : traps.AttackByNpc(row, triggerer);
             if (trap is { Outcome: SessionTrapOutcome.Fired, Result.Run: null })
-                trapScript = host.RunTrapScript(row, triggerByHero ? host.Pc : null, rules);
+                trapScript = host.RunTrapScript(row, triggerByHero ? host.Pc : triggerer is null ? null : host.BreakerRef(triggerer), rules);
         }
         if (Interrupts(steps)) interrupt?.Invoke();
         if (steps.HasFlag(SessionObjectHostSteps.BustScript)) bust = host.RunBust(entity, byHero ? host.Pc : breaker is null ? null : host.BreakerRef(breaker), rules);

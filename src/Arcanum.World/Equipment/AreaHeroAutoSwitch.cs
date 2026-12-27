@@ -25,6 +25,19 @@ public static class AreaHeroAutoSwitch
         return enabled && AreaHeroWeaponLoss.TookStruckWeapon(result.Recipient, result.Criticals, result.Wear);
     }
 
+    /// <summary>The same branches in a spell's damage step (<see cref="SessionSpellCaster.DamageStepEnded"/>): a spell took the hero's wielded weapon.</summary>
+    public static bool LostToSpell(bool enabled, SessionSpellDamageStep step) => enabled && AreaHeroWeaponLoss.TookWeapon(step);
+
+    /// <summary>The re-wield (0x4B83E0 → 0x465170): the best weapon the hero still holds, for the object at <paramref name="hint"/> as seen from <paramref name="hero"/> (either null: no target).</summary>
+    public static EquipBestResult Wield(GameSessionOwner session, AreaInventoryHost host, IReadOnlyList<SessionWearableItem?>? kitWear, Func<uint, bool>? artExists,
+        (long X, long Y)? hint, (long X, long Y)? hero, bool magneticInversion)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        return session.WieldBestWeapon(session.Version, entity => host.Wearable(session, entity, kitWear), AreaHeroWearArt.Wield(session, artExists), host.InsertCheck,
+            Target(hint, hero, magneticInversion), host.ItemScripts(session));
+    }
+
     /// <summary>The target of the choice: the cell distance is the Chebyshev one the attack reads; without a hero cell the choice has no target.</summary>
     public static SessionWieldTarget? Target((long X, long Y)? hint, (long X, long Y)? hero, bool magneticInversion) =>
         hint is { } at && hero is { } cell ? new(checked((int)Math.Max(Math.Abs(at.X - cell.X), Math.Abs(at.Y - cell.Y))), magneticInversion) : null;
