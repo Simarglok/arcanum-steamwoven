@@ -52,8 +52,8 @@ public partial class ViewerToolsApp
         Require(frames.Max == show.Frames - 1 && _fallenBodies[key].Frame.Frame == show.Frames - 1, "the last frame is kept");
     }
 
-    /// <summary>The NPC is knocked out and killed by a head blow at a middle frame of its fall: the body lies on the fall's last frame at once and the kill's own animation is not played; then it is brought back.
-    /// <c>ARC_AREA_FALL_KILL_CAPTURE=PREFIX</c> saves the view at the kill and after it (a windowed run).</summary>
+    /// <summary>The NPC is knocked out and killed by a head blow at a middle frame of its fall: the body lies on the fall's last frame at once and the kill's own animation is not played; then it is brought back and stands at once.
+    /// <c>ARC_AREA_FALL_KILL_CAPTURE=PREFIX</c> saves the view at the kill, after it and after the raise (a windowed run).</summary>
     private async Task RequireKillInTheFallAsync(Arcanum.Session.GameSessionOwner session, int runtimeMap, string npc, Arcanum.Data.Area.AreaObjectKey key, Arcanum.Session.SessionLifeTarget target)
     {
         static void Require(bool value, string why)
@@ -72,7 +72,9 @@ public partial class ViewerToolsApp
         async Task Shot(string name)
         {
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_FALL_KILL_CAPTURE") is not { Length: > 0 } prefix || DisplayServer.GetName() == "headless") return;
-            var point = await HoverPointAsync(this, _fallenBodies[key]);
+            // The body where it is drawn now: with the AI host a walked NPC lies and stands away from its first cell.
+            var drawn = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key) ?? (_fallenBodies.TryGetValue(key, out var lying) ? lying : NpcT0Body(key));
+            var point = drawn is null ? null : await HoverPointAsync(this, drawn);
             GD.Print($"ARC-COMBAT-5781 smoke capture {name} body={point} host={AreaAiHostNow() is not null}");
             var hud = _hud?.Visible ?? false;
             if (_hud is not null) _hud.Visible = false;
@@ -103,9 +105,9 @@ public partial class ViewerToolsApp
         Require(!DyingPending(runtimeMap, npc, WorldMilliseconds()), "the dying goal is over");
         var raised = session.Heal(session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
         Require(raised.Disposition != Arcanum.Session.GameSessionDisposition.Rejected, "the NPC is brought back: " + raised.Failure);
-        // The raise leaves the host's art of a plain fall (#6321), so the smoke stands the NPC up.
-        _aiHost?.ShowArt(npc, 0, 0);
         PublishWorldSelection();
+        await Shot("raised");
+        Require(_aiHost?.ArtOf(npc) is null, "the raised NPC shows its standing art: " + _aiHost?.ArtOf(npc));
         Require(!_fallenBodies.ContainsKey(key), "the body stands again");
     }
 

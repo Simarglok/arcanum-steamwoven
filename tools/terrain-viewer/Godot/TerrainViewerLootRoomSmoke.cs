@@ -97,25 +97,32 @@ public partial class ViewerToolsApp
                 bodyArea.SetBodyDoll(false);
             }
             var before = session.QueryPcInventory().Count;
-            // ARC-UI-5614: with the game's art the first take comes from the button itself, pressed by a repeat with one of the body's items in hand: the item goes back first and the take runs once; what does not fit stays in the body.
+            // ARC-UI-5614, ARC-UI-5667: with the game's art one of the body's items is dragged onto Take all and held there. By the game's own rules (Steamwoven) the button does not answer and the item goes back; under the Original rules
+            // the repeat presses it: the item goes back first and the take runs once; what does not fit stays in the body.
             if (_inventoryPanel is { ArtMode: true } handPanel && handPanel._area is { LootLook: true } handArea && handPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => AreaLootArtLayout.ItemRect(item, handArea.LootScroll) is not null) is { } inHand)
             {
                 var all = session.QueryPcInventory().Select(item => item.Entity).Concat(Listed().Select(item => item.Entity)).Order(StringComparer.Ordinal).ToArray();
                 var asked = 0;
                 void Asked() => asked++;
+                var inPlay = handArea.InterfaceRules;
+                Require(ReferenceEquals(inPlay?.Invoke(), session.Rules.Interface), "the window asks the game's rules");
                 handArea.TakeAllRequested += Asked;
                 try
                 {
-                    var rect = AreaLootArtLayout.ItemRect(inHand, handArea.LootScroll)!.Value;
-                    var button = handArea.ButtonCentreForSelfTest(AreaWindowButton.TakeAll);
-                    handArea.PressAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
-                    Require(handArea.Held?.Entity == inHand.Entity, "the press lifts the body's item");
-                    handArea.MoveAt(button); handArea.PollHeld((long)Time.GetTicksMsec() + 1000); handArea.ReleaseAt(button);
-                    // frames: the deferred action runs at the end of the frame
-                    for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    foreach (var rules in InterfaceRuleProfile.All)
+                    {
+                        handArea.InterfaceRules = rules == session.Rules.Interface ? inPlay : () => rules;
+                        var rect = AreaLootArtLayout.ItemRect(inHand, handArea.LootScroll)!.Value;
+                        var button = handArea.ButtonCentreForSelfTest(AreaWindowButton.TakeAll);
+                        handArea.PressAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
+                        Require(handArea.Held?.Entity == inHand.Entity, "the press lifts the body's item");
+                        handArea.MoveAt(button); handArea.PollHeld((long)Time.GetTicksMsec() + 1000); handArea.ReleaseAt(button);
+                        // frames: the deferred action runs at the end of the frame
+                        for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        Require(asked == (rules.HeldListPressRepeats ? 1 : 0) && handArea.Held is null, $"{rules.Name}: Take all asked {asked} times, nothing in hand");
+                    }
                 }
-                finally { handArea.TakeAllRequested -= Asked; }
-                Require(asked == 1 && handArea.Held is null, $"one Take all, nothing in hand ({asked})");
+                finally { handArea.TakeAllRequested -= Asked; handArea.InterfaceRules = inPlay; }
                 Require(session.QueryPcInventory().Select(item => item.Entity).Concat(Listed().Select(item => item.Entity)).Order(StringComparer.Ordinal).SequenceEqual(all), "no item is lost or doubled");
                 GD.Print($"ARC-UI-5614 native-smoke take-all-in-hand PASS item={inHand.Entity}");
             }

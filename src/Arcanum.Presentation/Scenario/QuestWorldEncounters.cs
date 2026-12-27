@@ -43,16 +43,17 @@ public sealed partial class QuestWorld
     /// <summary>W: the world map opens at the hero's place (the viewer's opener without its panel).</summary>
     public AreaWorldMap OpenWorldMap()
     {
+        CloseWorldMap();
         var data = WorldData;
-        var onStart = MapNumber == data.StartRuntime;
-        TravelLocation? start = onStart ? new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)) : null;
-        return _openMap = new AreaWorldMap(data, Session, start);
+        var stand = WorldMapStand.At(data, MapNumber, new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)), townSector: false, Session.Rules.Travel);
+        return _openMap = new AreaWorldMap(data, Session, stand?.Location, stand?.Walkable == true) { StopPartyAttacks = () => _ai?.StopPartyAttacks() };
     }
 
     /// <summary>The world map closes (a journey that ended leaves no travel step behind).</summary>
     public void CloseWorldMap()
     {
         if (_openMap is null) return;
+        _openMap.Close();
         Session.CancelRealStep(SessionRealStep.WorldMapStep);
         _openMap = null;
     }

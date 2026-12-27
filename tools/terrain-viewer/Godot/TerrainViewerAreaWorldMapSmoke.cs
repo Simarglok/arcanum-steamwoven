@@ -207,8 +207,8 @@ public partial class ViewerToolsApp
                 .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).ToArray();
             // The farthest placed area: its straight route meets mountains or water it cannot pass around.
             var far = byDistance.Last(a => data.TravelAreas[a].Radius > 0 && data.TravelAreas[a].Location != default);
-            WorldMapWaypoint(() => map.AddArea(far), $"area {far}");
-            Require(map.Waypoints.Count == 0 && _worldMapPanel!.MessageForSelfTest().Contains("601", StringComparison.Ordinal), $"far area {far} refused: {_worldMapPanel!.MessageForSelfTest()}");
+            await WorldMapRefusalAsync(601, () => WorldMapWaypoint(() => map.AddArea(far), $"area {far}"));
+            Require(map.Waypoints.Count == 0 && _worldMapPanel!.MessageForSelfTest() is null or "", $"far area {far} refused with no words on the map: {_worldMapPanel!.MessageForSelfTest()}");
             var target = 0;
             // An area of negative radius is never discovered by travel (WT3): the target is one that can be. An unknown target is preferred (the journey then discovers it).
             // A click within 320 tiles of a KNOWN area snaps onto that area's location (WT4, 0x4CB2A0), and a segment whose end snaps back onto the start's own sector plans no route (601);
@@ -641,7 +641,7 @@ public partial class ViewerToolsApp
         var map = _worldMap!;
         var view = _worldMapPanel!.ArtView;
         Require(_worldMapPanel.ArtMode && view.HasTown && view.Kind == AreaWorldMapKind.Town, $"the town map {number} opened (kind {view.Kind}, town {view.HasTown})");
-        Require(!map.OnStartMap, "a PC in a town-map sector is not on the walkable world");
+        Require(!map.Walkable, "a PC in a town-map sector is not on the walkable world");
         var max = view.TownMaxOffset; var party = view.TownParty;
         Require(max.X >= 0 && max.Y >= 0, "scroll maxima");
         Require(view.TownOffset == AreaWorldMapArtLayout.CentreOn(view.TownParty.X, view.TownParty.Y, max), $"opened centred on the party pixel {view.TownParty}: offset {view.TownOffset}");
@@ -791,6 +791,11 @@ public partial class ViewerToolsApp
         void Refused(AreaTownWaypointRefusal refusal) => refusals.Add(refusal);
         _worldMapPanel.TownWaypointRefused += Refused;
         view.Centre();
+        // A press on the hero's own tile: start and target are one tile, no path (WM125).
+        var own = AreaTownMapLayout.ToPixel(info, pc.X, pc.Y);
+        var ownAt = AreaWorldMapArtLayout.ToWindow(own.X + 10, own.Y + 5, view.TownOffset);
+        await WorldMapRefusalAsync(610, () => { view.LeftForSelfTest(new Vector2(ownAt.X, ownAt.Y), true); view.LeftForSelfTest(new Vector2(ownAt.X, ownAt.Y), false); });
+        Require(_townWaypoints.Count == 0 && refusals is [AreaTownWaypointRefusal.Blocked] && view._message.Length == 0, $"the hero's own tile is refused with no words on the map: {string.Join(",", refusals)} '{view._message}'");
         // Tiles four apart in each direction (their diamonds lie 40 px or more apart on screen, beyond a waypoint's hit box).
         (int X, int Y)[] steps = [(4, 0), (8, 0), (0, 4), (0, 8), (-4, 0), (-8, 0), (0, -4), (0, -8)];
         var added = 0;
@@ -819,7 +824,7 @@ public partial class ViewerToolsApp
         {
             var seventh = steps.Select(step => AreaTownMapLayout.ToPixel(info, pc.X + step.X + 2, pc.Y + step.Y + 2)).Select(p => AreaWorldMapArtLayout.ToWindow(p.X + 10, p.Y + 5, view.TownOffset))
                 .FirstOrDefault(w => AreaWorldMapArtLayout.ToPicture(w.X, w.Y, view.TownOffset) is not null);
-            if (seventh != default) { view.LeftForSelfTest(new Vector2(seventh.X, seventh.Y), true); view.LeftForSelfTest(new Vector2(seventh.X, seventh.Y), false); }
+            if (seventh != default) await WorldMapRefusalAsync(611, () => { view.LeftForSelfTest(new Vector2(seventh.X, seventh.Y), true); view.LeftForSelfTest(new Vector2(seventh.X, seventh.Y), false); });
             Require(_townWaypoints.Count == AreaTownWaypoints.TownCap && refusals.Contains(AreaTownWaypointRefusal.TownCap), $"a seventh waypoint is refused with 611: {string.Join(",", refusals)}");
             capNote = "6 reached, 7th refused";
         }

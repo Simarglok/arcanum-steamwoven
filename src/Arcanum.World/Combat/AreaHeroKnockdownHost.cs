@@ -150,7 +150,7 @@ public sealed class AreaHeroKnockdownHost
             // Another body (its ARTs read, armour changed): the lying hero keeps its stage on the new body's last fall frame.
             _knockdown.Rebase(down || _knockdown.Stage != AreaKnockdownStage.GettingUp, fall);
         _for = (session.Version.Owner, body.Generation, profile);
-        // ARC-COMBAT-1793: a hero killed standing (or getting up) plays the dying animation its dying goal names (the goal's frame, the starter 0x435080); a hero that already lies or falls keeps its fall, as an NPC does (0x45D730):
+        // ARC-COMBAT-1793: a hero killed standing (or getting up) plays the dying animation its dying goal names (the goal's frame, the starter 0x435080); a hero that already lies or falls keeps its fall, as an NPC does (0x45D730; DiedInFall):
         // the goal's count says so for an unconscious or knocked-down one, and the stage the death was first seen in for a conscious one lying in the fall (its goal 62 is gone). The goal may start a frame late (a kill inside a spell run
         // waits for the spell system's end), so the frame is read whenever it shows, until the plain fall has reached its end. A death found at a rebase (a load kept the goal) reads it in the rebase's own frame.
         if (!status.IsDead) { _dyingAnimation = 0; _deathFrom = null; }
@@ -174,6 +174,7 @@ public sealed class AreaHeroKnockdownHost
         if (!_knockdown.Lying && down && settled) _octant = body.Facing;
         var wasLying = _knockdown.Lying;
         var stage = _knockdown.Stage;
+        if (DiedInFall(status) && (wasLying || settled)) _knockdown.Rebase(true, fall);
         _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");
@@ -194,6 +195,13 @@ public sealed class AreaHeroKnockdownHost
             pose = (ActorDiagnosticAction.Idle, body.StandingFacing, Math.Clamp(fidgetArt.Frame, 0, profile.Idle.FramesPerGroup - 1));
         Pose = pose;
     }
+
+    /// <summary>
+    /// Whether the hero was killed in its fall and does not lie yet (ledger R5781-1): the fall was on the screen, or its goal had started it (the dying goal's count), when the death came. The end node of the original's dying
+    /// goal (0x42FFE0) then leaves the fall's last frame at once, so the goal, the pool of blood and the death cover's 5 s do not wait for the rest of the fall.
+    /// </summary>
+    private bool DiedInFall(LifeStatus status) => status.IsDead && _knockdown.Stage != AreaKnockdownStage.Down
+        && (_deathFrom == AreaKnockdownStage.Falling || _live.DownRun is { Bottom: { Goal: GoalType.Dying, Count: not 0 } });
 
     /// <summary>ARC-DEV-187: the stun goal's end node for the hero: the stunned bit is cleared (idempotent) and, since ARC-COMBAT-1741, the standing art is shown again.</summary>
     public void StunEnds()

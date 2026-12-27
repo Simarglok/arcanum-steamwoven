@@ -3,6 +3,7 @@ using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Travel;
@@ -89,17 +90,61 @@ public sealed class AreaWorldMapTests
     }
 
     [TestMethod]
-    public void A_view_off_the_start_map_only_teleports()
+    public void A_view_without_a_position_only_teleports()
     {
-        // ARC-DEV-050: debug mode opens the view on another map without a position: no waypoint, no journey, teleport only.
+        // ARC-DEV-050: debug mode opens the view on a map without an area without a position: no waypoint, no journey, teleport only.
         using var session = ConversationSessionFixture.Create();
         var map = new AreaWorldMap(Data(), session, null);
-        Assert.IsFalse(map.OnStartMap);
-        Assert.AreEqual(AreaWorldMapRefusal.NotOnStartMap, map.AddArea(1));
-        Assert.AreEqual(AreaWorldMapRefusal.NotOnStartMap, map.AddWaypoint(AreaWorldMap.PixelOf(1, 1)));
-        Assert.AreEqual(AreaWorldMapRefusal.NotOnStartMap, map.Start());
+        Assert.IsFalse(map.Walkable);
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, map.AddArea(1));
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, map.AddWaypoint(AreaWorldMap.PixelOf(1, 1)));
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, map.Start());
         Assert.AreEqual(AreaWorldMapRefusal.None, map.Teleport(1, out _));
-        Assert.IsTrue(new AreaWorldMap(Data(), session, Sector(5, 10)).OnStartMap);
+        Assert.IsTrue(new AreaWorldMap(Data(), session, Sector(5, 10)).Walkable);
+    }
+
+    [TestMethod]
+    public void Off_the_start_map_the_party_stands_at_the_map_s_area_and_nothing_but_looking_is_possible()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var data = DataWithMaps(new() { [1] = 0, [7] = 2 });
+        var hero = new TravelLocation(5, 9);
+        var stand = WorldMapStand.At(data, 7, hero, townSector: false, TravelRuleProfile.Steamwoven);
+        Assert.AreEqual(new WorldMapStand(data.TravelAreas[2].Location, false), stand);
+        Assert.AreEqual(stand, WorldMapStand.At(data, 7, hero, townSector: true, TravelRuleProfile.Original));
+        var map = new AreaWorldMap(data, session, stand!.Value.Location, stand.Value.Walkable);
+        Assert.AreEqual((true, false, WorldTravelGeometry.Pixel(data.TravelAreas[2].Location, Width)), (map.HasPosition, map.Walkable, map.Position));
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, map.AddArea(1));
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, map.AddWaypoint(AreaWorldMap.PixelOf(1, 1)));
+        Assert.AreEqual((AreaWorldMapRefusal.NotWalkable, 0, false), (map.Start(), map.Waypoints.Count, map.Travelling));
+        // The start map: the hero's own place, walkable outside a town map's sector.
+        Assert.AreEqual(new WorldMapStand(hero, true), WorldMapStand.At(data, 1, hero, townSector: false, TravelRuleProfile.Steamwoven));
+        Assert.AreEqual(new WorldMapStand(hero, false), WorldMapStand.At(data, 1, hero, townSector: true, TravelRuleProfile.Steamwoven));
+    }
+
+    [TestMethod]
+    public void A_map_without_an_area_has_no_stand_and_only_Original_opens_one_of_area_0_at_the_east_edge()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var data = DataWithMaps(new() { [1] = 0, [7] = 0, [8] = -1 });
+        foreach (var rules in TravelRuleProfile.All)
+        {
+            Assert.IsNull(WorldMapStand.At(data, 9, default, false, rules), "no row in the map list");
+            Assert.IsNull(WorldMapStand.At(data, 8, default, false, rules), "area -1");
+        }
+        Assert.IsNull(WorldMapStand.At(data, 7, default, false, TravelRuleProfile.Steamwoven));
+        var edge = WorldMapStand.At(data, 7, default, false, TravelRuleProfile.Original);
+        Assert.AreEqual(new WorldMapStand(new(0, 0), false), edge);
+        // The empty location is the picture's last column, and its row 0 counts as 180.
+        Assert.AreEqual(new WorldMapPixel(Width, 180), new AreaWorldMap(data, session, edge!.Value.Location, false).Position);
+        Assert.AreEqual(new WorldMapPixel(200, 180), WorldMapStand.PartyPixel(new(Width * 64, 0), Width));
+        Assert.AreEqual(new WorldMapPixel(200, 3), WorldMapStand.PartyPixel(new(0, 3 * 64), 100_000));
+    }
+
+    private static AreaWorldMapData DataWithMaps(Dictionary<int, int> mapAreas)
+    {
+        var data = Data();
+        return new("start", 1, data.Areas, data.Sectors, Width, data.PictureSize, data.Picture, mapAreas: mapAreas);
     }
 
     [TestMethod]
@@ -336,6 +381,61 @@ public sealed class AreaWorldMapTests
         Assert.AreEqual(removal.Landing, map.Landing);
         Assert.AreEqual(0, map.Waypoints.Count);
         Assert.AreEqual(-1, map.Selected);
+    }
+
+    [TestMethod]
+    [DataRow("arrival")]
+    [DataRow("cancel")]
+    [DataRow("last waypoint removed")]
+    [DataRow("next segment refused")]
+    [DataRow("window closed")]
+    public void The_followers_stop_their_attacks_at_the_start_and_every_end_of_the_journey_lifts_it(string end)
+    {
+        const string follower = "oid:follower";
+        using var session = ConversationSessionFixture.Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, follower).Disposition);
+        bool NoAttack() => session.QueryDanger(follower).Flags.HasFlag(DangerFlags.NoAttack);
+        var pass = false; var stops = 0;
+        AreaWorldMap map = null!;
+        map = new AreaWorldMap(Data(), session, Sector(5, 10))
+        {
+            TravelCheck = () => pass,
+            StopPartyAttacks = () =>
+            {
+                stops++;
+                Assert.IsTrue(map.Travelling, "the party is switched off before it stops (0x5615D0)");
+                Assert.AreEqual(GameSessionDisposition.Changed, session.StopAttacking(session.Version, new() { Combatant = SessionCombatant.Hero }).Disposition);
+            },
+        };
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(8, 10), Width)));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(1));
+        Assert.AreEqual(AreaWorldMapRefusal.ActionsRefused, map.Start());
+        Assert.AreEqual((0, false), (stops, NoAttack()), "a refused start stops nobody");
+        pass = true;
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        map.Step(_ => { });
+        Assert.AreEqual((1, true), (stops, NoAttack()), "on the way");
+        switch (end)
+        {
+            case "arrival": while (map.Travelling) { Assert.IsTrue(NoAttack(), "through every waypoint"); map.Step(_ => { }); } break;
+            case "cancel": map.Cancel(); break;
+            case "last waypoint removed": Assert.AreEqual(AreaWorldMapRemoved.RemovedAndLeftTravel, map.RemoveWaypoint().Result); break;
+            case "next segment refused": pass = false; while (map.Travelling) map.Step(_ => { }); break;
+            default: map.Close(); break;
+        }
+        Assert.IsFalse(map.Travelling);
+        Assert.AreEqual((1, false), (stops, NoAttack()), end);
+    }
+
+    [TestMethod]
+    public void Closing_the_map_without_a_journey_leaves_a_back_off_order_in_force()
+    {
+        const string follower = "oid:follower";
+        using var session = ConversationSessionFixture.Create();
+        session.ForceJoinParty(session.Version, follower);
+        session.StopAttacking(session.Version, new() { Combatant = SessionCombatant.Critter(follower) });
+        new AreaWorldMap(Data(), session, Sector(5, 10)).Close();
+        Assert.IsTrue(session.QueryDanger(follower).Flags.HasFlag(DangerFlags.NoAttack));
     }
 
     [TestMethod]

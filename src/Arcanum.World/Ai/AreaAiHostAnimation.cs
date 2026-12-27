@@ -74,10 +74,23 @@ public sealed partial class AreaAiHost
     public (int Animation, int Frame)? ArtOf(string id)
     {
         if (!_arts.TryGetValue(id, out var art)) return null;
-        // A dying animation of an NPC that is no longer dead (a resurrection) is a stale write, not a pose.
-        if (art.Animation is >= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg && Status(id) is { IsDead: false }) { _arts.Remove(id); return null; }
-        return art;
+        if (!IsDeathPose(art.Animation) || Status(id) is not { } life) return art;
+        if (life.IsDead)
+        {
+            if (art.Animation == DyingAnimationRules.FallDown) _deadInFall.Add(id);
+            return art;
+        }
+        // The raise (0x4B58C0) writes the standing art at frame 0: the pose the critter died in goes. A living critter's own fall (a knock-down, a faint) stays.
+        if (art.Animation == DyingAnimationRules.FallDown && !_deadInFall.Contains(id)) return art;
+        _deadInFall.Remove(id);
+        _arts.Remove(id);
+        return null;
     }
+
+    // The bodies whose art 7 (the plain fall) was shown dead: with one of them alive again the art is the death's, not a knock-down's. Read only while the art is 7; every write of 7 sets it afresh.
+    private readonly HashSet<string> _deadInFall = [];
+
+    private static bool IsDeathPose(int animation) => animation is DyingAnimationRules.FallDown or (>= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg);
 
     /// <summary>Whether a dying run (goal 31) of the NPC is on the table: its pool of blood waits for the run to end (B13, 0x42FED0).</summary>
     public bool DyingRunning(string id) => _session.QueryGoals().RunsOf(id).Any(run => run.Frames.Any(f => f.Goal == GoalType.Dying));
@@ -130,11 +143,19 @@ public sealed partial class AreaAiHost
     private (int Animation, int Frame)? SyncedArt(string id)
     {
         SyncCrouch(id);
-        return _arts.TryGetValue(id, out var art) ? art : null;
+        return ArtOf(id);
     }
 
     public void ShowArt(string id, int animation, int frame)
     {
+        if (IsDeathPose(animation))
+        {
+            var dead = Status(id) is { IsDead: true };
+            // A critter raised while its dying goal still runs stands: the goal goes on to its end without a pose.
+            if (!dead && DyingRunning(id)) return;
+            if (dead && animation == DyingAnimationRules.FallDown) _deadInFall.Add(id);
+            else _deadInFall.Remove(id);
+        }
         // ARC-COMBAT-3979: a later frame of the stand animation is the fidget playing it; frame 0 of it is the object standing, which no entry says.
         // A write that changes nothing counts no revision, so a looping fidget of a one-frame art redraws nothing.
         if (animation == 0 && frame == 0) { if (!_arts.Remove(id)) return; }
