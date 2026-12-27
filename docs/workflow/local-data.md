@@ -339,6 +339,22 @@ A stop is SIGHUP, SIGINT or SIGTERM. After a SIGKILL nothing can clean up: the m
 living process in the name. A name without a process id that ends in a plain word (`arcanum-smoke-captures`) may be made by hand and stays. It prints counts, not names. `lsof` or `ps` not answering refuses the run. Other entries, such as `tmp.*`, `.tmp*` and nameless ones, are not told
 apart from other programs' and stay.
 
+### The nameless empty folders (ARC-DEV-6415)
+
+On 2026-12-28 about 30,000 empty folders without a telling name lay there. Each kind of command was run once with its own empty `TMPDIR`:
+
+| Name | Maker | Now |
+| --- | --- | --- |
+| six letters and digits (22,600) | the .NET SDK 10: two for each `dotnet build` and `dotnet test`, also when Godot builds the C# project | a `dotnet` run of `./arcanum run` has its own `TMPDIR`, `arcanum-run-<pid>-*`, which goes with it; the packager's is in its work folder |
+| a GUID (5,400) | the .NET SDK 8, the same way; nearly all are from before the project moved to SDK 10 on 2026-12-24 | hardly any new ones; the same folder of the run |
+| `.tmp` and six letters or digits (2,000) | not ours: the Codex CLI. The one that is not empty holds Codex's own runtime files, and 1,979 of 2,007 were made while a Codex session ran (a random moment: 14 %). Not reproduced: Codex without an account, on a local stand-in for its server, left none | stays Codex's |
+
+`git`, `gh`, `node`, the Python tests, `dotnet restore`, `dotnet msbuild -getProperty` and Godot without a C# build leave no such folder.
+
+- What a command run with `--kind dotnet` writes to `$TMPDIR` is gone after the run: a result to keep goes to a path of your own. The other kinds keep the folder they were given.
+- NuGet's locks (`NuGetScratch`) stay in the shared folder (`NUGET_SCRATCH`), since they guard the package folder that all runs share.
+- A `dotnet` or a Godot build started outside the queue's `dotnet` kind and the packager still leaves two folders.
+
 ## Owner questions
 
 Answered by the owner on 2026-12-10 (recorded in #4432):
