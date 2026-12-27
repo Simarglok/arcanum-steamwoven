@@ -33,7 +33,8 @@ it. The folder in it is self-contained too (the .NET runtime is inside); nothing
 
 **Which build is this?** The launcher and the main menu show a line in the bottom right corner:
 `Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-10-28` — the first ten digits of the commit of `main` it was built from
-and that commit's date. `BUILD.txt` has the full commit. A build started from the source instead says
+and that commit's date. For a build from the releases page, the text of its release links the full commit; a build made with
+`./arcanum package` has it in the `BUILD.txt` beside it. A build started from the source instead says
 `not a packaged build`.
 
 ## 2. Install and first start on macOS: "Open Anyway"
