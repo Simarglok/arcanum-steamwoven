@@ -28,7 +28,7 @@ public partial class ViewerToolsApp
             GD.Print("ARC-UI-011 main menu smoke FAILED: " + why);
             throw new InvalidOperationException("ARC-UI-011 main menu smoke: " + why);
         }
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-011-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-011-");
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
         _saveLibraryForSelfTest = new(directory);

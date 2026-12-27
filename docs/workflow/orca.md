@@ -633,7 +633,9 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   stays; its temporary files live only in the session scratchpad or that folder. The
   coordinator, after each release and before it ends, checks that `work/<TASK>` is
   gone and runs `./arcanum tidy --scratch --apply`, which removes the Claude scratch
-  folders of workspaces that no longer exist. Deleting frees no space while Time
+  folders of workspaces that no longer exist. Once a week it runs `./arcanum tidy --temp`
+  and `./arcanum tidy --kit-copies` as dry runs and then with `--apply`; the first `--apply` of each waits for
+  the owner's word on the list. Deleting frees no space while Time
   Machine local snapshots hold the data; thinning them is the owner's call.
 - **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
   A task worker releases its review worker after the review report and any

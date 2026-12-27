@@ -26,9 +26,11 @@ from pathlib import Path
 import re
 import resource
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import venv
@@ -38,7 +40,7 @@ DEFAULT_JOBS = 4
 sys.path.insert(0, str(ROOT))
 
 import tools.local_dev  # noqa: E402,F401  ARC-DEV-3829: drops a caller's GIT_DIR before the test processes inherit it
-from tools.local_dev import own_home, tooling_places  # noqa: E402
+from tools.local_dev import own_home, run_queue, temp_folders, tooling_places  # noqa: E402
 from tools.steamwoven_ui import prompt_library, schematic  # noqa: E402
 from tools.steamwoven_ui import venv_guard  # noqa: E402
 
@@ -160,17 +162,56 @@ def command_for(name: str, python: str, tests: Sequence[str] = ()) -> tuple[list
     return [python, "-B", "-m", "unittest", *(tests or [name])], ROOT
 
 
+STOP_GRACE_SECONDS = 5.0
+
+
+class Running:
+    """The test processes of the pool, so that a stop ends them and their homes go (ARC-DEV-6400)."""
+
+    def __init__(self) -> None:
+        self.lock, self.children, self.stopped = threading.RLock(), set[subprocess.Popen[str]](), False  # the signal handler may hold it already
+
+    def run(self, command: list[str], cwd: Path, environment: dict[str, str]) -> tuple[int, str]:
+        with self.lock:
+            if self.stopped:
+                return 128 + signal.SIGTERM, "stopped before it started"
+            child = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment, start_new_session=True)
+            self.children.add(child)
+        try:
+            out, err = child.communicate()
+            return child.returncode, out + err
+        finally:
+            with self.lock:
+                self.children.discard(child)
+
+    def stop(self, _number: int) -> None:
+        with self.lock:
+            self.stopped = True
+            groups = [child.pid for child in self.children if child.returncode is None]
+        self.signal(groups, signal.SIGTERM)
+        kill = threading.Timer(STOP_GRACE_SECONDS, self.signal, (groups, signal.SIGKILL))  # what a test process started holds its pipes and may not listen
+        kill.daemon = True
+        kill.start()
+
+    @staticmethod
+    def signal(groups: list[int], number: int) -> None:
+        for group in groups:
+            run_queue._signal_started_group(group, number)
+
+
+RUNNING = Running()
+
+
 def run_module(name: str, python: str, tests: Sequence[str] = ()) -> tuple[int, float, str]:
     started = time.monotonic()
     # a hashed venv is immutable once made and made under its own lock by ensure_venv, so no lock is held through the tests
     if name == FONT_PILOT_MODULE:
         python = font_pilot_venv()
     command, cwd = command_for(name, python, tests)
-    with tempfile.TemporaryDirectory(prefix="arcanum-test-home-", ignore_cleanup_errors=True) as home:  # ARC-DEV-5658: never the machine's own
-        environment = {**own_home.environment(Path(home), os.environ), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1"}
+    with temp_folders.folder(temp_folders.TEST_HOME) as home:  # ARC-DEV-5658: never the machine's own
+        environment = {**own_home.environment(home, os.environ), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1"}
         environment.pop("FORCE_COLOR", None)  # skipped() reads the plain last line
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, env=environment)  # hd_font picks its venv from its own lock read and the inherited override
-    code, output = done.returncode, done.stdout + done.stderr
+        code, output = RUNNING.run(command, cwd, environment)  # hd_font picks its venv from its own lock read and the inherited override
     if tests and code == 0 and not re.search(rf"^Ran {len(tests)} tests? in ", output, re.MULTILINE):
         code, output = 1, f"{output}\nthis part was given {len(tests)} tests and did not run them all"
     return code, time.monotonic() - started, output
@@ -207,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     venv_python = str(schematic.venv_python()) if VENV_MODULES.intersection(names) else ""  # once, before the pool
     python_of = lambda n: venv_python if n in VENV_MODULES else sys.executable  # noqa: E731
     names.sort(key=lambda n: SLOW_FIRST.index(n) if n in SLOW_FIRST else len(SLOW_FIRST))
-    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+    with temp_folders.stoppable(RUNNING.stop), ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         for label, code, seconds, output in chain.from_iterable(pool.map(lambda n: run_job(n, python_of(n)), names)):
             if args.on:  # ARC-DEV-5856: a test that cannot run in its place must not pass there
                 skips[label.split("[")[0]] += skipped(output)

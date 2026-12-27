@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         var scaled = false;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-362-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-362-");
         var libraryBefore = _saveLibraryForSelfTest;
         var heroBefore = session.QueryHeroLife()!.Record.State;
         try

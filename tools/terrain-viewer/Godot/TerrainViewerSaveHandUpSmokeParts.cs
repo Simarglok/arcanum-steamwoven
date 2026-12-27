@@ -74,7 +74,7 @@ public partial class ViewerToolsApp
     /// </summary>
     private void CheckSaveHandUps(GameSessionOwner session, Action<bool, string> require)
     {
-        var saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3618-").FullName;
+        var saveFolder = ViewerAutomatedStorage.TempFolder("arc-script-3618-");
         var library = _saveLibraryForSelfTest;
         var items = new List<string>();
         try

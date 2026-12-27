@@ -269,7 +269,7 @@ public partial class ViewerToolsApp
     // hit at the saved time, with the same roll (the random stream is saved), so the NPC's hit points end as the live hit left them, and no second swing was paid.
     private async Task SavedAttackAsync(AreaMapRuntime map, string entity, AreaObjectRecord row, Action<bool, string> require)
     {
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-317-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-317-");
         _saveLibraryForSelfTest = new(saves);
         try
         {

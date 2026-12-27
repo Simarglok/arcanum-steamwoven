@@ -133,7 +133,7 @@ history held about 500 runs of such copies of one template).
   owner on every smoke, and every lane's smoke does it again. Window flags do not stop that (Godot's `no_focus` and
   `unfocusable` act after the application is already active; a minimized window stops drawing). So on macOS each
   `./arcanum smoke` builds one small native library from `tools/local_dev/focus_guard_native/arcanum_nofocus.m` (clang,
-  about a second, into the run's settings folder, ad-hoc signed) and loads it into the Godot process of each window
+  about a second, into the run's settings folder, ad-hoc signed; clang's own temporary folders go with the build, ARC-DEV-6400) and loads it into the Godot process of each window
   smoke with `DYLD_INSERT_LIBRARIES` (the Godot app's entitlements allow it; a headless run does not need it). The library
   turns those calls into a background-only process: it is never the active application, shows no Dock icon and no window
   on the screen, and keeps drawing, so the viewer's own frame readbacks (viewport textures) work as before; the smokes
@@ -461,7 +461,8 @@ history held about 500 runs of such copies of one template).
 - **Own settings and environment.** Each smoke gets its own folder in a fresh `arcanum-smoke-*` folder under the system
   temporary folder, with every settings file pointed into it (`ALWAYS_RUN`, `AUDIO_VOLUMES`, `GAME_SETTINGS`,
   `LAUNCHER_SETTINGS`, `VISUAL_PROFILE`, `WORLD_DIAGNOSTIC_SETTINGS`, `WORLD_DIAGNOSTIC_ZOOM` `_TEST_PATH`); the
-  folder is removed after a passing run and kept after a failure or with `--keep-settings`. The owner's variables
+  folder is removed after every run, also a failed or stopped one ([ARC-DEV-6400](local-data.md#our-entries-in-the-temporary-folder-arc-dev-6400)), and kept only with `--keep-settings`
+  (as `arcanum-smoke-kept-*`; its user removes it); the viewer's own temporary files lie in it too (`ARCANUM_VIEWER_TEMP`). The owner's variables
   (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` except the queue's own, the settings paths) are dropped from the viewer's
   environment, and Godot starts as `godot_canonical` does (the sentinel, the pinned SDK, a plain `PATH`). `--env
   NAME=VALUE` adds one variable (a capture or probe switch) to the stages' smoke (not `PATH`, `DOTNET_ROOT`, `HOME`,
@@ -2035,11 +2036,12 @@ checkout, never git.
   second bake reuses what is unchanged.
 - **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (`kit_install.py parts` installs and backs them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. `lens_ring_build.py` writes them for the whole lens rings.
 - **Delivering the lens rings' step pictures** (ARC-UI-4405; written by `lens_ring_build.py` since ARC-UI-5838, `hardware_kit.py rule` leaves both rings alone): the pictures are local, so merging the code changes no kit. After the merge, from the merged code: `"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py build --out WORK/accepted` (both rings; the masters stay the same bytes), then `kit_install.py parts` for the two rings ([playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)), then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without that step the package's `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
+- **The shared kit is not written by these tools** (ARC-DEV-6405): a build of any tool on this page that names no `--out` (or `--masters`) stops at its first write into the shared `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`. Build into `work/<TASK>/` or a copy of the kit (`--local-root`), then `kit_install.py parts` ([the rule](local-data.md#copies-of-the-shared-kit-arc-dev-6405)). `fit.py --masters DIR` puts the record into `DIR/provenance/fit/`.
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
 python3 -B tools/steamwoven_ui/bake.py bake --dry-run          # plan: what would be baked, nothing written
-python3 -B tools/steamwoven_ui/bake.py bake [--steps x1-2,x1-3] [--only ID,...] [--prune]
+python3 -B tools/steamwoven_ui/bake.py bake --out WORK/baked [--masters WORK/masters] [--steps x1-2,x1-3] [--only ID,...] [--prune]   # the shared kit only through kit_install.py (ARC-DEV-6405)
 python3 -B tools/steamwoven_ui/bake.py verify                   # files, hashes and sizes of the sets against the manifests and masters
 python3 -B tools/steamwoven_ui/bake.py self-test                # task check: synthetic master, no file
 python3 -B -m unittest tools.steamwoven_ui.test_bake            # task check (also in the batched run_tests.py set)
