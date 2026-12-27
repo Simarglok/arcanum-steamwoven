@@ -2984,7 +2984,7 @@ Run with the private venv of `schematic.py`; `<dir>` must lie below `local/steam
 "$SCHEM_PY" -B tools/steamwoven_ui/light_check.py shadows <original.png> <kit.png> --at X,Y,RADIUS ...          # the shadow the game draws round a button, in two captures of one window
 ```
 
-Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
+Run with the private venv of `schematic.py`. The rule and the bounds are SWI-VER-14. A later `--masters` folder goes over an earlier one, so the candidates of a task are measured over the installed kit (name `masters/` first). A part the viewer shades with the button in it (`SHADED`: `hardware.menu_ring`) is read under that shade. `X,Y,RADIUS` are the button's middle and radius in the window's 800 x 600 units; a capture may have any size. Tests: `tools.steamwoven_ui.test_light_check`.
 
 ## Steamwoven looks of the inventory windows (ARC-UI-5922)
 

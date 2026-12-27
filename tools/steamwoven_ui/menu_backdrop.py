@@ -517,7 +517,7 @@ FIELDS = {322: ((197, 263, 326, 322),)}          # plain black fields, laid with
 
 
 def strips(local_root: Path) -> np.ndarray:
-    """The two strips of the menu screens where the screen lays them, black between (as `schematic_surface.kit_screen` for the play strips)."""
+    """The two strips of the menu screens where the screen lays them, black between (as `schematic_surface.kit_screen` for the play strips): today's masters on purpose, for the seam ratios only."""
     out = np.zeros((2160, ZONE[0], 3))
     for name, top, height in (("board.charcreatetopbar", 0, ss.SCREEN_ZONE[0]), ("board.charcreatebottombar", ss.SCREEN_ZONE[1], 2160 - ss.SCREEN_ZONE[1])):
         path = local_root / "masters" / f"{name}.png"
