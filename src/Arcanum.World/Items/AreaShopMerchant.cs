@@ -214,7 +214,11 @@ public sealed class AreaShopSession : IDisposable
             delta => owner.AdjustReaction(owner.Version, map.Merchant, state.NpcFactsFor(0), state.PcFactsFor(0), delta).Disposition == GameSessionDisposition.Changed, name,
             merchantGambling: () => effects is not null && AreaAdvancement.Npc(owner, map.Merchant, map.MerchantFields, effects) is { } sheet
                 ? owner.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Gambling] : null,
-            npcLine: category => lines.Pick(GamblingRules.LineRange(category)));
+            npcLine: category => lines.Pick(GamblingRules.LineRange(category)))
+        {
+            // The shop's merchant stands alive and idle on its map: nothing takes its voice.
+            Lines = new((first, last) => lines.Pick((first, last)), lines.PickClass, () => true),
+        };
         var opened = barter.Open();
         // ARC-WORLD-090: a substitute container that is gone leaves the merchant trading from its own list.
         if (opened is { Disposition: GameSessionDisposition.Rejected, Failure: GameSessionFailure.UnknownHolder } && barter.Merchant.Container is not null)
@@ -287,7 +291,7 @@ public sealed class AreaShopSession : IDisposable
 }
 
 /// <summary>
-/// ARC-UI-1806: the opening shop's merchant lines for the bet (<see cref="AreaConversationHost.PickLine"/> without a conversation host: the shop map has no dialog
+/// ARC-UI-1806: the opening shop's merchant lines for the bet, the quotes and the refusals (<see cref="AreaConversationHost.PickLine"/> without a conversation host: the shop map has no dialog
 /// speakers): a random line of a range of the plain NPC files for the merchant, its own override line first, read from the player's generated files at each pick
 /// and never stored. Null when nothing can be said (no content, texts that did not load, a range without an entry, a refused roll); the greeting texts are loaded once.
 /// </summary>
@@ -295,7 +299,14 @@ internal sealed class AreaShopLines(GameSessionOwner owner, AreaObjectRecord row
 {
     private AreaGreetingTexts? _texts;
 
-    public string? Pick((int First, int Last) range)
+    public string? Pick((int First, int Last) range) => Say((port, query, names) =>
+        DialogFollowerComment.Say(port, query, range.First, range.Last, names, DialogTextEncoding.Windows1252, DialogConversationOptions.HardMaxTextBytes, null));
+
+    /// <summary>The merchant's line of <paramref name="group"/> by its social class (<see cref="AreaConversationHost.PickClassLine"/>).</summary>
+    public string? PickClass(int group) => Say((port, query, names) =>
+        DialogFollowerComment.SayClass(port, query, group, names, DialogTextEncoding.Windows1252, DialogConversationOptions.HardMaxTextBytes));
+
+    private string? Say(Func<AreaGreeting, DialogReactionQuery, DialogSpeakerNames, DialogGenericGreetingResult> say)
     {
         try
         {
@@ -305,8 +316,8 @@ internal sealed class AreaShopLines(GameSessionOwner owner, AreaObjectRecord row
             var speaker = new AreaSpeaker(0, row, 0, 0, 0);
             var overrides = AreaGreeting.OverrideScript(speaker) is { } script && content.Dialog(script, owner.Rules.Data) is { Status: ScriptContentStatus.Read } read ? read.Document : null;
             var pc = owner.QueryHeroDialogFacts() ?? AreaConversationProfile.Diagnostic.Pc;
-            var said = DialogFollowerComment.Say(new AreaGreeting(owner, speaker, state, pc, _texts, overrides), new DialogReactionQuery(AreaConversationState.Npc(0), AreaConversationState.PcParticipant),
-                range.First, range.Last, AreaDialogNames.For(owner, AreaConversationProfile.Diagnostic.Names, merchantName), DialogTextEncoding.Windows1252, DialogConversationOptions.HardMaxTextBytes, null);
+            var said = say(new AreaGreeting(owner, speaker, state, pc, _texts, overrides), new DialogReactionQuery(AreaConversationState.Npc(0), AreaConversationState.PcParticipant),
+                AreaDialogNames.For(owner, AreaConversationProfile.Diagnostic.Names, merchantName));
             return said.Status == DialogGenericGreetingStatus.Said ? said.Text : null;
         }
         // As the host's line pick: a courtesy of the window, not its gate; a texts, facts or session failure says nothing (typed failure at the boundary).

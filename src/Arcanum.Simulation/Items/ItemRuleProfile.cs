@@ -70,12 +70,32 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool ServiceKeepsStalePrice { get; init; }
 
+    /// <summary>
+    /// Ledger R5774-2: gold or ammunition that falls on a stack of its kind in a junk pile is added to it, and the stack keeps its own decay event (0x466640 touches none), so
+    /// coins dropped now vanish with the old stack, perhaps in a minute, as the retail executable does. Steamwoven gives the grown stack the later of the two times (doubtful
+    /// behaviour, owner rule 2026-12-27: a drop lies two days, whatever it falls on); a stack that does not decay stays so.
+    /// </summary>
+    public bool MergedStackKeepsOldDecay { get; init; }
+
+    /// <summary>
+    /// Ledger R5773-2: gold or ammunition the hero gives to a junk pile in the loot window becomes a new object that no one schedules a decay for (0x464970 and 0x465A40 → 0x4617F0; only
+    /// 0x461CA0 and the drop 0x466E50 call 0x468090), so it lies there for good while an ordinary item given beside it vanishes after two days, as the retail executable does. Steamwoven
+    /// lets the stack decay as everything else in the pile (doubtful behaviour, owner rule 2026-12-27).
+    /// </summary>
+    public bool StackGivenToPileStays { get; init; }
+
+    /// <summary>
+    /// Ledger R5756-6 (0x578330): the barter quote joins its parts (the "not for sale" line, the price line and the markup in brackets) with nothing between them, and the installed lines have no space at
+    /// their ends, so the text runs together, as the retail executable does. Steamwoven puts one space between them, as the original's own bet quote does (owner rule 2026-12-27, ARC-SCRIPT-5756).
+    /// </summary>
+    public bool QuotePartsRunTogether { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };

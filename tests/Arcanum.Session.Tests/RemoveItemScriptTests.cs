@@ -32,7 +32,15 @@ public sealed class RemoveItemScriptTests
             return Slots.TryGetValue((attachee.Code, point), out var script) ? new ScrSlot(script, 0, 0) : null;
         }
 
-        public ScrScriptLookup Script(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
+        /// <summary>Runs as a script is about to run, as one of its lines would.</summary>
+        public Action? OnScript { get; set; }
+        public ScrScriptLookup Script(int number)
+        {
+            OnScript?.Invoke();
+            return Lookup(number);
+        }
+
+        private ScrScriptLookup Lookup(int number) => Programs.TryGetValue(number, out var program) ? ScrScriptLookup.Of(program) : ScrScriptLookup.Missing;
         public bool GlobalFlag(int index) => session.Flags.Read(new GlobalFlagReadRequest(new GlobalFlagRequestId(Guid.NewGuid()), session.FlagVersion, new FlagId(index))).Value ?? false;
         public int StoryState() => throw new InvalidOperationException("not admitted");
         public bool IsMonsterGenerator(ScrObjectRef attachee) => false;

@@ -207,11 +207,11 @@ public sealed class HolderGroundPileTests
     [TestMethod]
     public void Units_sold_into_a_container_that_make_a_new_stack_lie_on_the_containers_tile_when_the_check_refuses_it()
     {
-        // AMA5 (Original mode): the container's stack lookup by type never finds one, so the units enter as a new stack.
+        // Units of another prototype than the container's stack enter as a new stack.
         using var owner = Smith(smithPile: true, RuleMode.Original);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.BarterBuy(owner.Version, "smith", "bullets", 15, 0, Bullets, GoldPile, Accept, Accept, container: "chest").Disposition);
         var mine = owner.QueryHeroAmmo().Single().Entity;
-        var sold = owner.BarterSell(owner.Version, "smith", mine, 10, 0, Bullets, Refuse, container: "chest");
+        var sold = owner.BarterSell(owner.Version, "smith", mine, 10, 0, Bullets with { Prototype = 7060 }, Refuse, container: "chest");
         Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition);
         Assert.AreEqual((5, 5), (owner.QueryAmmo("bullets")!.Value.Units, owner.QueryAmmo(mine)!.Value.Units), "the hero's units went, the chest's stack is as it was");
         var lying = owner.QueryPlacedItems().Single(item => item.Kind.Type == SessionItemType.Ammo);

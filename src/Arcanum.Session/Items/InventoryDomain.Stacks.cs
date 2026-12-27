@@ -1,3 +1,5 @@
+using Arcanum.Simulation.Items;
+
 namespace Arcanum.Session;
 
 // What comes in coins and units: the hero's gold, the gold piles and the ammunition stacks. The hero's pile is a counter; any other pile or stack of a map's data keeps the count of its
@@ -58,6 +60,29 @@ internal sealed partial class InventoryDomain
 
     /// <summary>Units join a stack.</summary>
     internal void JoinUnits(SessionAmmoRecord stack, int units) => AddStack(stack with { Units = stack.Units + units });
+
+    // ---- two stacks become one ----
+
+    /// <summary>The gold or ammunition an item on the ground or of an attached map's data is, as <see cref="StackMergeRules"/> compares it; null for any other item and for one whose count is unknown or below 1.</summary>
+    internal ItemStack? StackOf(string entity)
+    {
+        var facts = _seeds.Values.Select(seed => seed.Items.GetValueOrDefault(entity)?.Facts).FirstOrDefault(found => found is not null);
+        if ((PlacedItem(entity)?.Kind ?? facts?.Kind) is not { Type: SessionItemType.Gold or SessionItemType.Ammo } kind) return null;
+        var units = kind.Type == SessionItemType.Gold ? _piles.TryGetValue(entity, out var coins) ? coins : facts?.Quantity : AmmoRecordOf(entity, facts)?.Units;
+        return units is >= 1 and var count ? new(kind.Prototype, count) : null;
+    }
+
+    /// <summary>All coins or units of one stack go into another of its prototype. The caller chose the two by <see cref="StackOf"/> and <see cref="StackMergeRules.Target"/>, and destroys the emptied one.</summary>
+    internal void MergeStack(string into, string from)
+    {
+        var (held, added) = (StackOf(into)!.Value.Units, StackOf(from)!.Value.Units);
+        var facts = _seeds.Values.Select(seed => seed.Items.GetValueOrDefault(into)?.Facts).FirstOrDefault(found => found is not null);
+        if (AmmoRecordOf(into, facts) is { } stack) JoinUnits(stack, added);
+        else PayIntoPile(into, held, added);
+    }
+
+    private SessionAmmoRecord? AmmoRecordOf(string entity, SessionItemFacts? facts) =>
+        _ammo.TryGetValue(entity, out var tracked) ? tracked : facts is { AmmoType: { } type, Quantity: { } units } ? new(entity, type, units) : null;
 
     /// <summary>A gold pile or an ammunition stack is gone, with what it held.</summary>
     internal void ForgetStack(string entity)
