@@ -76,6 +76,25 @@ public static partial class TerrainViewerSelfTest
             foreach (var texture in textures) Draw(texture);
             Require(Since() == (0, 0) && late.AreaScale == 2.4 && textures.All(texture => texture.AreaScale == 2.4), $"AC2: after the warm-up every frame draws the new scale's copy ({Since()})");
 
+            // ARC-RENDER-5636: the same at a whole scale of the chain (2 and 1): the earlier copy meanwhile, then the level, no decode on the main thread, the bytes counted against the budget.
+            foreach (var whole in new[] { 2, 1 })
+            {
+                device = whole;
+                using (InterfaceHd.HoldDirectWorkers())
+                {
+                    foreach (var texture in textures) Draw(texture);
+                    Require(Since() == (0, 0) && textures.All(texture => texture.IsAreaResampled && texture.AreaScale != whole), $"scale {whole}: the earlier copies draw while the levels are made ({Since()})");
+                }
+                DirectFrameWarm.Target(pack, InterfaceHd.DirectScale(device, 4));
+                DirectFrameWarm.Add(frames.Take(5));
+                await Settle();
+                Require(DirectFrameWarm.Warmed == 5 && DirectFrameWarm.AheadBytes == 2L * 4 * W * whole * H * whole, $"scale {whole}: two undrawn levels wait ({DirectFrameWarm.Warmed}, {DirectFrameWarm.AheadBytes})");
+                foreach (var texture in textures.Append(late)) Draw(texture);
+                var opened = Claimed(frames[4]);
+                Draw(opened);
+                Require(Since() == (0, 0) && textures.Append(late).Append(opened).All(texture => texture.AreaScale == whole) && DirectFrameWarm.AheadBytes == 0, $"scale {whole}: every draw takes its level ({Since()})");
+            }
+
             // AC4: the budget holds two copies of three; a frame left out is made at its draw as before.
             (width, height) = InterfaceResample.PixelSize(W, H, 1.333);
             DirectFrameWarm.BudgetForSelfTest(2L * 4 * width * height);

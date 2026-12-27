@@ -79,6 +79,10 @@ public static class InterfaceHd
         public bool Drawn;
         /// <summary>An item's picture (<see cref="ItemPictures"/>): small, wanted by the dozen at once, and named in the log when the pack's file is damaged.</summary>
         public bool ItemPicture;
+        /// <summary>Above 0: the copy is this level of the mip chain of the pack's frame, the one a screen of <see cref="Scale"/> samples (<see cref="MipLevel"/>), not an area resample. (ARC-RENDER-5636)</summary>
+        public int Level;
+        /// <summary>The level was made from the greyed frame (<see cref="Greyed(Texture2D)"/>).</summary>
+        public bool Grey;
     }
 
     // ARC-RENDER-3095: what the main thread still did for a direct frame whose copy was not ready: draws of the mip chain in its place, and decodes of the pack's frame to build that chain.
@@ -87,7 +91,8 @@ public static class InterfaceHd
     /// <summary>Draws of a mip chain while the area copy the window's scale asks for was not ready, since the start.</summary>
     internal static long DirectChainDraws => _directChainDraws;
 
-    /// <summary>Pack frames decoded on the main thread because the area copy the window's scale asks for was not ready, since the start.</summary>
+    /// <summary>Pack frames decoded on the main thread for textures that claim a device scale, since the start: the copy that scale asks for was not ready, or the scale (or the draw) needs the
+    /// whole mip chain.</summary>
     internal static long DirectMainDecodes => _directMainDecodes;
 
     private static readonly bool DirectLog = System.Environment.GetEnvironmentVariable("ARC_HD_DIRECT_LOG") == "1";
@@ -155,9 +160,9 @@ public static class InterfaceHd
         }
     }
 
-    /// <summary>The scale (rounded to 1/1000) a direct frame of a pack of <paramref name="packScale"/> is resampled to for the real device scale <paramref name="device"/>,
-    /// or null when it draws as before: a scale at or above the pack's, and a whole scale that divides the pack's (1 and 2 for a 4× pack: an exact mip level).
-    /// ARC-RENDER-3045: a whole scale that does not divide it (3 for a 4× pack, which the trilinear draw over-blurs) is resampled to exactly that whole scale (within 0.01).</summary>
+    /// <summary>The scale (rounded to 1/1000) the copy of a direct frame of a pack of <paramref name="packScale"/> is made for at the real device scale <paramref name="device"/>,
+    /// or null when it draws from its whole mip chain: a scale at or above the pack's, and a whole scale that divides the pack's by something else than a power of two (2 for a 6× pack).
+    /// ARC-RENDER-3045: a whole scale (within 0.01) counts as exactly that scale: one level of the chain where there is one (<see cref="MipLevel"/>; 1 and 2 for a 4× pack), else an area resample (3 for a 4× pack).</summary>
     internal static double? DirectScale(double device, int packScale)
     {
         if (!double.IsFinite(device) || device <= 0 || packScale < 2) return null;
@@ -165,7 +170,16 @@ public static class InterfaceHd
         if (scale <= 0 || scale >= packScale - 0.001) return null;
         var whole = Math.Round(scale);
         if (Math.Abs(scale - whole) >= 0.01) return scale;
-        return whole >= 1 && packScale % (int)whole != 0 ? whole : null;
+        return whole >= 1 && (packScale % (int)whole != 0 || MipLevel(whole, packScale) > 0) ? whole : null;
+    }
+
+    /// <summary>The level of the mip chain of a frame of a pack of <paramref name="packScale"/> that is exactly the frame at <paramref name="scale"/> (for a 4× pack 1 at scale 2 and 2 at scale 1), or 0 when
+    /// none below the full size is. (ARC-RENDER-5636)</summary>
+    internal static int MipLevel(double scale, int packScale)
+    {
+        if (scale < 1 || scale >= packScale || scale != Math.Floor(scale) || packScale % (int)scale != 0) return 0;
+        var ratio = packScale / (int)scale;
+        return System.Numerics.BitOperations.IsPow2(ratio) ? System.Numerics.BitOperations.Log2((uint)ratio) : 0;
     }
 
     /// <summary>ARC-RENDER-3106: the scale (rounded to 1/1000) a frame of an <see cref="HdInterfaceTexture.AreaFirst"/> texture is resampled to on a worker for the device scale <paramref name="device"/>:
@@ -185,9 +199,12 @@ public static class InterfaceHd
     }
 
     /// <summary>The entry of <paramref name="frame"/> for <paramref name="pack"/> at <paramref name="scale"/> (<see cref="DirectScale"/>): <c>Pixels</c> are set when ready, <c>Failed</c>
-    /// when the pack has no usable redraw, neither while a worker resamples it (this call starts the worker the first time). Main thread.</summary>
-    internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale, bool itemPicture = false)
+    /// when the pack has no usable redraw, neither while a worker resamples it (this call starts the worker the first time). With <paramref name="areaFirst"/> it is an area resample at every scale; else a
+    /// scale with a level of the mip chain gets that level, made from the greyed frame with <paramref name="grey"/>. Main thread.</summary>
+    internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale, bool itemPicture = false, bool areaFirst = false, bool grey = false)
     {
+        var level = areaFirst || itemPicture ? 0 : MipLevel(scale, pack.Scale);
+        grey &= level > 0;
         lock (DirectFrames)
         {
             var entries = DirectFrames.GetOrCreateValue(frame);
@@ -195,7 +212,7 @@ public static class InterfaceHd
             // ARC-RENDER-3045: a pack with no usable redraw for the frame has none at any scale; the failed entry answers every scale (no worker per new scale).
             var unusable = entries.Find(e => e.Unusable);
             if (unusable is not null) return unusable;
-            var known = entries.Find(e => e.Scale == scale);
+            var known = entries.Find(e => e.Scale == scale && e.Level == level && e.Grey == grey);
             if (known is not null)
             {
                 // Least recently used: the scale asked for last is the last to go.
@@ -203,7 +220,7 @@ public static class InterfaceHd
                 return known;
             }
             if (entries.Count >= DirectKeep) entries.RemoveAt(0);
-            var entry = new DirectFrameEntry(pack, scale) { ItemPicture = itemPicture };
+            var entry = new DirectFrameEntry(pack, scale) { ItemPicture = itemPicture, Level = level, Grey = grey };
             entries.Add(entry);
             Interlocked.Increment(ref _directPending);
             Interlocked.Increment(ref _directRequests);
@@ -224,6 +241,11 @@ public static class InterfaceHd
             lock (DirectFrames) if (!entries.Contains(entry)) { entry.Failed = true; return; }
             var clock = Stopwatch.StartNew();
             var pack = entry.Pack;
+            if (entry.Level > 0 && !entry.Grey && HdOptimizedStore.TryLevel(pack, query, frame.Rgba, entry.Level) is { } level)
+            {
+                Finish(level);
+                return;
+            }
             var hd = pack.ResolveSprite(query, frame.Rgba);
             if (hd is not { Status: HdFrameStatus.Hd, Rgba: { } rgba } || hd.Width != frame.Width * pack.Scale || hd.Height != frame.Height * pack.Scale)
             {
@@ -233,12 +255,17 @@ public static class InterfaceHd
                 entry.Unusable = true; entry.Failed = true; return;
             }
             var (width, height) = InterfaceResample.PixelSize(frame.Width, frame.Height, entry.Scale);
-            var pixels = InterfaceResample.ResampleStraight(rgba, hd.Width, hd.Height, width, height);
-            lock (DirectFrames) if (!entries.Contains(entry)) { entry.Failed = true; return; }
-            entry.Width = width; entry.Height = height; entry.Pixels = pixels;
-            Interlocked.Add(ref _directTicks, clock.ElapsedTicks);
-            if ((long)width * height > 200_000)
-                GD.Print($"ARC-RENDER-3002 direct frame {hd.Width}x{hd.Height} -> {width}x{height} resampled off the main thread in {clock.ElapsedMilliseconds} ms (scale {entry.Scale})");
+            Finish(entry.Level > 0 ? ChainLevel(rgba, hd.Width, hd.Height, entry.Level, entry.Grey) : InterfaceResample.ResampleStraight(rgba, hd.Width, hd.Height, width, height));
+
+            void Finish(byte[] pixels)
+            {
+                var size = InterfaceResample.PixelSize(frame.Width, frame.Height, entry.Scale);
+                lock (DirectFrames) if (!entries.Contains(entry)) { entry.Failed = true; return; }
+                (entry.Width, entry.Height) = size; entry.Pixels = pixels;
+                Interlocked.Add(ref _directTicks, clock.ElapsedTicks);
+                if ((long)size.Width * size.Height > 200_000)
+                    GD.Print($"ARC-RENDER-3002 direct frame {frame.Width * pack.Scale}x{frame.Height * pack.Scale} -> {size.Width}x{size.Height} resampled off the main thread in {clock.ElapsedMilliseconds} ms (scale {entry.Scale})");
+            }
         }
         catch (Exception e)
         {
@@ -255,6 +282,15 @@ public static class InterfaceHd
             if (!ViewerEngineTeardown.Work.Closing) Callable.From(() => FrameReady(frame)).CallDeferred();
             Interlocked.Decrement(ref _directPending);
         }
+    }
+
+    // One level of the mip chain a draw builds of the frame (HdInterfaceTexture.Active): the same steps, so the same bytes.
+    private static byte[] ChainLevel(byte[] rgba, int width, int height, int level, bool grey)
+    {
+        using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
+        if (grey) GreyImage(image);
+        image.GenerateMipmaps();
+        return HdOptimizedCache.Level(image.GetData(), width, height, level);
     }
 
     /// <summary>Raised on the main thread when a worker has finished with a frame.</summary>
@@ -464,8 +500,10 @@ public static class InterfaceHd
 /// at a zoom below 4× (200 % of 800 × 600 is 2×) is filtered down instead of sampled nearest, whatever the parent node's filter. The Legacy
 /// texture, the tile case and the bitmap fonts keep the parent's Nearest. The mip chain costs about a third more memory per decoded HD frame, and
 /// a magnification above 4× would now be soft rather than nearest.</para>
+/// <para>ARC-RENDER-5636: at a whole scale that is a level of the chain (1 and 2 of a 4× pack) a worker makes that one level the same way and it draws alone, byte for byte what the chain
+/// showed; a texture drawn at another size than its own keeps the chain (<see cref="KeepsChain"/>).</para>
 /// <para>ARC-RENDER-3002: at a fractional device scale below the pack's (a view's claimed scale source) a plain frame is resampled once per
-/// scale with the area filter on a worker (<see cref="InterfaceHd.DirectFor"/>) and drawn 1:1 from that copy; the mip chain it replaces is freed. Whole scales, scales
+/// scale with the area filter on a worker (<see cref="InterfaceHd.DirectFor"/>) and drawn 1:1 from that copy; the mip chain it replaces is freed. Other whole scales, scales
 /// from the pack's up, art-font canvases and textures with no claimed scale keep the trilinear draw.</para>
 /// </summary>
 public partial class HdInterfaceTexture : Texture2D
@@ -511,6 +549,10 @@ public partial class HdInterfaceTexture : Texture2D
 
     /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
     internal Func<Transform2D?>? DeviceSource { get; set; }
+
+    /// <summary>Set on a texture that needs the whole mip chain where one level of it would do for a draw at its own size (scales 1 and 2 of a 4× pack): it is also drawn at another size, or its pack
+    /// frame is read at full size (the ink of a schematic record). (ARC-RENDER-5636)</summary>
+    internal bool KeepsChain { get; set; }
 
     /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>
     internal bool CopyPending => _areaPending;
@@ -623,12 +665,12 @@ public partial class HdInterfaceTexture : Texture2D
             var cached = !_greyscale && !_premultipliedAlpha ? HdOptimizedStore.TryBind(pack, query, _frame.Rgba) : null;
             if (cached is not null)
             {
-                if (_areaPending) InterfaceHd.NoteMainDecode(_frame); // the cache's file is read and checked here, on the main thread
+                if (_areaPending || !_premultipliedAlpha && ScaleSource is not null) InterfaceHd.NoteMainDecode(_frame); // the cache's file is read and checked here, on the main thread
                 using (HeldImage held = cached) _hd = ImageTexture.CreateFromImage(held);
                 _hdCanvas = new CanvasTexture { DiffuseTexture = _hd, TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
                 return _hdCanvas;
             }
-            if (_areaPending) InterfaceHd.NoteMainDecode(_frame);
+            if (_areaPending || !_premultipliedAlpha && ScaleSource is not null) InterfaceHd.NoteMainDecode(_frame);
             var result = pack.ResolveSprite(query, _frame.Rgba);
             if (result.Status == HdFrameStatus.Hd && result.Rgba is { } rgba)
             {
@@ -653,7 +695,8 @@ public partial class HdInterfaceTexture : Texture2D
     {
         _areaPending = false;
         // Only a view that claims its device scale: a texture with no claim may be drawn at any scale, and a copy for the wrong one is blurrier than the mip chain.
-        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale) { DropArea(); return null; }
+        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale
+            || KeepsChain && !AreaFirst && InterfaceHd.MipLevel(scale, pack.Scale) > 0) { DropArea(); return null; }
         var real = (double)source();
         // Settled: the copy of this pack and scale is uploaded, so the draw takes no lock and no lookup.
         if (_areaCanvas is not null && _areaFrom is { } held && ReferenceEquals(held.Pack, pack) && held.Scale == scale && !held.Failed)
@@ -662,7 +705,7 @@ public partial class HdInterfaceTexture : Texture2D
             _activeScale = Math.Max(1, (int)MathF.Round(_activeRatio));
             return _areaCanvas;
         }
-        var entry = InterfaceHd.DirectFor(_frame, query, pack, scale, ItemPicture);
+        var entry = InterfaceHd.DirectFor(_frame, query, pack, scale, ItemPicture, AreaFirst, _greyscale);
         if (entry.Failed) { DropArea(); return null; }
         entry.Drawn = true;
         if (entry.Pixels is not { } pixels)
@@ -676,8 +719,8 @@ public partial class HdInterfaceTexture : Texture2D
         }
         else if (!ReferenceEquals(_areaFrom, entry) || _areaCanvas is null)
         {
-            // One texel per device pixel (Nearest) only when the copy is exactly what the view shows; otherwise Linear on an almost 1:1 sample.
-            Take(entry, Math.Abs(real - scale) < 0.001 && Math.Abs(_frame.Width * scale - entry.Width) < 0.001 && Math.Abs(_frame.Height * scale - entry.Height) < 0.001);
+            // One texel per device pixel (Nearest) only when the copy is exactly what the view shows; otherwise Linear on an almost 1:1 sample. A level of the mip chain is sampled as the chain was (Linear).
+            Take(entry, entry.Level == 0 && Math.Abs(real - scale) < 0.001 && Math.Abs(_frame.Width * scale - entry.Width) < 0.001 && Math.Abs(_frame.Height * scale - entry.Height) < 0.001);
             _hd = null; _hdCanvas = null; _failed = false;
         }
         _activeRatio = (float)(_area?.GetWidth() ?? 1) / Math.Max(1, _frame.Width);
@@ -688,7 +731,7 @@ public partial class HdInterfaceTexture : Texture2D
     // Uploads a finished copy and draws from it.
     private void Take(InterfaceHd.DirectFrameEntry entry, bool exact)
     {
-        using HeldImage image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale ? InterfaceHd.GreyBytes(entry.Pixels!) : entry.Pixels!);
+        using HeldImage image = Image.CreateFromData(entry.Width, entry.Height, false, Image.Format.Rgba8, _greyscale && !entry.Grey ? InterfaceHd.GreyBytes(entry.Pixels!) : entry.Pixels!);
         if (_premultipliedAlpha) image.Value.PremultiplyAlpha();
         _area = ImageTexture.CreateFromImage(image);
         _areaFrom = entry;
@@ -740,8 +783,10 @@ public partial class HdInterfaceTexture : Texture2D
         var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
         var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
         var drawn = rect;
+        // The clip ends half a texel inside the part. In the 4× chain that is an eighth of a pixel and bound nothing; in one level it is the middle of the last pixel, which its rounding moves.
+        var level = _areaFrom is { Level: > 0 } && ReferenceEquals(hd, _areaCanvas);
         if (hd is not null && !transpose && OnWholePixels(rect, srcRect) is { } whole) (drawn, source) = whole;
-        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv);
+        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv && !level);
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);
     }
 }

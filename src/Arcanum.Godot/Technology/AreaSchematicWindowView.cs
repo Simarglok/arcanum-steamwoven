@@ -392,6 +392,7 @@ public partial class AreaSchematicWindowView : Control
     /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the picture it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
     private CanvasTexture? OwnInk(HdInterfaceTexture picture, AreaInterfaceFrame original, AreaInterfaceFrame bare)
     {
+        picture.KeepsChain = true; // at scales 1 and 2 the ink is found in the pack's full-size frame
         if (picture.DrawnSource() is not { } source) return null;
         if (_ownInkMade is { } made && ReferenceEquals(made.From, source)) return made.Texture;
         if (picture.DrawnPixels() is not var (rgba, width, height)) return null;
