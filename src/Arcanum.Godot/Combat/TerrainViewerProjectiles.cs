@@ -16,7 +16,6 @@ public partial class TerrainViewerApp
     private readonly KeptWith<GameSessionOwner, AreaProjectileHost> _projectileHost = new();
     // The steps the host took when the bodies were last drawn: a frame draws again only when a tick ran.
     private int _projectileDrawnSteps;
-    private IReadOnlyList<int?>? _areaKitMissileArt => _scene.Kit.MissileArt;
     private IReadOnlyList<int?>? _areaKitThrowWeight => _scene.Kit.ThrowWeight;
     // ARC-DEV-4515: the projectile rules live in Arcanum.World (AreaProjectileFlights), shared with the headless tests; the viewer is their host program (ProjectileLive). What the flights did so far is the rules' own record.
     private AreaProjectileFlights? _flights;
@@ -67,7 +66,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-COMBAT-016: the flight of the hero's shot (<see cref="AreaHeroBlows.ShotFlight"/> over the wielded weapon's projectile art).</summary>
     private (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) =>
-        AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(_areaSession, _lentMissileArtForSelfTest, _areaKitMissileArt));
+        AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(_areaSession, _lentMissileArtForSelfTest, _inventoryHost, _areaKitDurability));
 
     /// <summary>
     /// ARC-COMBAT-016, per frame: the projectiles' runs step in the frame step (the router hands them to the host: a tick of steps every 35 ms of the
