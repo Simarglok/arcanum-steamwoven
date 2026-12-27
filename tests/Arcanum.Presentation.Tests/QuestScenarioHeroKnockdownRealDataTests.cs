@@ -56,6 +56,8 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         public void Stand()
         {
             Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.Heal(Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+            World.Frames(1);
+            Assert.AreEqual((AreaKnockdownStage.Standing, null), (Hero.Stage, Hero.Pose), "the raised hero stands at the next step with no get-up (0x4B58C0, ledger R6321-1)");
             Until(() => Hero.Stage == AreaKnockdownStage.Standing && Runs.DownRun is null, 600, "the raised hero stands");
             Assert.IsTrue(!Hero.LyingDown && Life is { IsDead: false, IsActive: true }, $"the hero was raised: {Life}");
         }
@@ -409,6 +411,11 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
             Assert.AreEqual((wanted.Action, wanted.Resource.FramesPerGroup - 1), (hero.Pose!.Value.Action, hero.Pose.Value.Frame), $"the hero lies on the last frame of {wanted.Action}");
             scene.Stand();
         }
+        // A hero raised in the middle of its death stands, and its dying goal, which waited for the fall, ends (ledger R6321-1).
+        scene.Session.Kill(scene.Session.Version, SessionLifeTarget.Hero);
+        scene.Until(() => hero is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 0 }, 100, "the hero is in the middle of its death");
+        Assert.AreEqual(GoalType.Dying, scene.Runs.DownRun?.Bottom.Goal);
+        scene.Stand();
         // A hero killed at a middle frame of its fall lies on the fall's last frame at once and the dying goal ends there (0x42FFE0, ledger R5781-1), whatever the blow names; unconscious or only knocked down.
         var last = profile.FallDown.FramesPerGroup - 1;
         foreach (var knock in new[] { new LifeDamage { Fatigue = 1000 }, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 } })

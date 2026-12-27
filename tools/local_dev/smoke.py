@@ -268,6 +268,7 @@ STAGE_ALSO_PASS = {
         "ARC-RENDER-5382 native-smoke walked-eye-candy PASS",
         "ARC-RENDER-5383 native-smoke walked-footstep PASS",
         "ARC-RENDER-5421 native-smoke walked-hero-eye-candy PASS",
+        "ARC-RENDER-6433 native-smoke eye-candy-order PASS",
         "ARC-RENDER-5551 native-smoke interrupted-push PASS",
         "ARC-RENDER-5593 native-smoke interrupted-hero-push PASS",
         "ARC-WORLD-5697 native-smoke hero-offset-save PASS",

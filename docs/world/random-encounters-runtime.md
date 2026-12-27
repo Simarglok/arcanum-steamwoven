@@ -46,6 +46,7 @@ ARC-WORLD-5778, [ledger R5778-1 to R5778-3](../research/ledger/ARC-WORLD-5778.md
 
 - **Facing.** A made creature is turned from the tile it ends on toward the place of the roll: the hero's tile, or the marker of a journey, where the party lands. The facing is its recorded place (`npc.pos`), so the AI host stands it so and a save keeps it.
 - **Blocked tiles.** The shown window answers for its own tiles; any other tile of the start map is read from its sector (`SectorTileBlocks`, held by `AreaStartMapTiles`): the block mask, the facade bit, the tile name's flags. During a journey the marker is mostly far outside the window, so every tile is read this way. The first read opens the shared content stack (up to about 0.2 s in a roll that ends the journey and loads the landing anyway); a sector then takes about a millisecond.
+- **Another critter's tile** ([ledger R6361-1, R6361-2](../research/ledger/ARC-WORLD-6361.md)). The shown window's map answers for its own tiles; for any other tile the session's residency does, which holds every mobile object of the start map with the session's changes: a moved critter counts where it was left, a dead one counts, a destroyed, switched-off or departed one does not. Without an open residency only the window's critters are seen. One sector of a journey has such a critter within reach of a roll: (1545, 656) (`AreaEncounterCrittersTests`).
 - **The search during a journey** (rule-mode switch `EncounterSearchStartsAtHero`). Original starts at the hero's tile, which is the one the party left: the creature stands there and not at the encounter. Steamwoven starts at the marker, over the tiles alone, and ends beside the party.
 - **Where it is met.** The marker stands on sector centres. Of the sectors a journey may cross and a roll may fire in, 17 authored ones have a blocked ring spot of 1,569,032; no terrain template has one (`AreaEncounterTilesTests`).
 
@@ -57,7 +58,6 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 
 - The arming is at the first event pass of a host with tables, not at a new game's start; a save from before holds no event and arms at its first pass.
 - The `-norandom` switch is not read.
-- The critters of the map's data that stand outside the shown window are not seen by the test for another critter on the tile ([#6361](https://github.com/Simarglok/arcanum-steamwoven/issues/6361)).
 - A roll on another map, or with the hero in a named area, only re-arms.
 
 ## Marker town map (ARC-WORLD-4604)

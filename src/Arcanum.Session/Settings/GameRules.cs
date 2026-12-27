@@ -2,6 +2,7 @@ using Arcanum.Data.Fixes;
 using Arcanum.Data.Written;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
+using Arcanum.Simulation.Animation;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Events;
@@ -41,7 +42,7 @@ public sealed class GameRules
         ReactionRuleProfile reaction, DataFixProfile data, ExperienceRuleProfile experience, SoundRuleProfile sound, ItemRuleProfile items,
         TechnologyRuleProfile technology, MagicAnomalyProfile magic, TravelRuleProfile travel, CompanionOrderRuleProfile orders, DialogRuleProfile dialog,
         WrittenRuleProfile written, NavigationRuleProfile navigation, CharacterCreationRuleProfile creation,
-        LifecycleRuleProfile lifecycle, InterfaceRuleProfile @interface)
+        LifecycleRuleProfile lifecycle, InterfaceRuleProfile @interface, SceneRuleProfile scene)
     {
         Mode = mode;
         Combat = combat;
@@ -62,6 +63,7 @@ public sealed class GameRules
         Creation = creation;
         Lifecycle = lifecycle;
         Interface = @interface;
+        Scene = scene;
     }
 
     public RuleMode Mode { get; }
@@ -124,6 +126,9 @@ public sealed class GameRules
     /// <summary>Interface (ARC-UI-056): CUA1, the called-shot cursors of the <c>.</c> and <c>/</c> keys show the other location's picture.</summary>
     public InterfaceRuleProfile Interface { get; }
 
+    /// <summary>World drawing (ARC-RENDER-6355): R6282-5, of a flat body in water only the lowest 15 rows are drawn.</summary>
+    public SceneRuleProfile Scene { get; }
+
     /// <summary>The options in force. The Original rules take only repairs of what is clearly a bug, so with them every option stands at its standard value.</summary>
     public RuleOptions Options => Mode == RuleMode.Original ? RuleOptions.Standard : Chosen;
 
@@ -150,14 +155,14 @@ public sealed class GameRules
         ReactionRuleProfile.Steamwoven, DataFixProfile.Steamwoven, ExperienceRuleProfile.Steamwoven, SoundRuleProfile.Steamwoven, ItemRuleProfile.Steamwoven, TechnologyRuleProfile.Steamwoven,
         MagicAnomalyProfile.Steamwoven, TravelRuleProfile.Steamwoven, CompanionOrderRuleProfile.Steamwoven,
         DialogRuleProfile.Steamwoven, WrittenRuleProfile.Steamwoven, NavigationRuleProfile.Steamwoven, CharacterCreationRuleProfile.Steamwoven,
-        LifecycleRuleProfile.Steamwoven, InterfaceRuleProfile.Steamwoven);
+        LifecycleRuleProfile.Steamwoven, InterfaceRuleProfile.Steamwoven, SceneRuleProfile.Steamwoven);
 
     /// <summary>The retail 1.0.7.4 behaviour in every domain.</summary>
     public static GameRules Original { get; } = new(RuleMode.Original, CombatAnomalyProfile.Original, GameEventQueueProfile.Original, ScrRuleProfile.Original,
         ReactionRuleProfile.Original, DataFixProfile.Original, ExperienceRuleProfile.Original, SoundRuleProfile.Original, ItemRuleProfile.Original, TechnologyRuleProfile.Original,
         MagicAnomalyProfile.Original, TravelRuleProfile.Original, CompanionOrderRuleProfile.Original,
         DialogRuleProfile.Original, WrittenRuleProfile.Original, NavigationRuleProfile.Original, CharacterCreationRuleProfile.Original,
-        LifecycleRuleProfile.Original, InterfaceRuleProfile.Original);
+        LifecycleRuleProfile.Original, InterfaceRuleProfile.Original, SceneRuleProfile.Original);
 
     /// <summary>Both modes, default first.</summary>
     public static IReadOnlyList<GameRules> All { get; } = [Steamwoven, Original];

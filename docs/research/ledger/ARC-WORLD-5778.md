@@ -16,4 +16,4 @@ Before, the creatures kept their prototype's facing, a tile outside the shown wi
 journey may cross and a roll may fire in (46 with the town-map sectors, where no roll fires); none of the terrain templates has a blocked ring spot at its middle. A walking hero
 meets it only when the window has not followed: it moves long before the ring reaches its edge.
 
-Not built: the test for another critter (0x4407C0) sees the critters of the map's data only inside the shown window ([#6361](https://github.com/Simarglok/arcanum-steamwoven/issues/6361)).
+The test for another critter (0x4407C0) outside the shown window: [ARC-WORLD-6361](ARC-WORLD-6361.md).
