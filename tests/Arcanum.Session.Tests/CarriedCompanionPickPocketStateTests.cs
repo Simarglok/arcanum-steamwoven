@@ -113,10 +113,13 @@ public sealed class CarriedCompanionPickPocketStateTests
         Fate(owner);
         var refused = Steal(owner, "bow", _ => SessionInsertVerdict.NoRoom);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, false, GameSessionFailure.InsertRefused), (refused.Disposition, refused.Moved, refused.Noticed, refused.Move!.Value.Failure));
+        Assert.AreEqual((true, (bool?)false), (refused.Check!.Success, refused.Succeeded), "a won check whose item does not fit is a failure (PP3): the thief's body plays the clip");
         Assert.IsTrue(owner.QueryNpcHolder("pal")!.Value.Holder.Items.Single(item => item.Entity == "bow").Facts.Worn);
         Assert.AreEqual(1, Places(owner, "bow"));
         Fate(owner);
-        Assert.AreEqual(1, Steal(owner, "bow").Moved);
+        var taken = Steal(owner, "bow");
+        Assert.AreEqual((1, (bool?)true), (taken.Moved, taken.Succeeded));
+        Assert.IsNull((taken with { Check = null }).Succeeded, "no check, no answer"); Assert.IsNull((taken with { Disposition = GameSessionDisposition.Rejected }).Succeeded);
         CollectionAssert.AreEqual(new[] { "locket", "purse" }, List(owner));
         Assert.AreEqual(1, Places(owner, "bow"));
         using var loaded = Reloaded(owner);
@@ -138,8 +141,9 @@ public sealed class CarriedCompanionPickPocketStateTests
         var mine = owner.QueryHeroAmmo().Single();
         Assert.AreEqual((10, 20), (owner.QueryAmmo(stack)!.Value.Units, mine.Units));
         Assert.AreEqual(20, Try(owner, PickPocketDirection.Plant, mine.Entity, stack: Bullets).Moved);
+        Assert.AreEqual(100, Try(owner, PickPocketDirection.Plant, SessionHeroGrid.GoldEntity, stack: GoldPile).Moved);
         using var loaded = Reloaded(owner);
-        Assert.AreEqual((30, 50, gold + 100), (loaded.QueryAmmo(stack)!.Value.Units, loaded.QueryNpcGold("pal"), loaded.QueryGold()));
+        Assert.AreEqual((30, 150, gold), (loaded.QueryAmmo(stack)!.Value.Units, loaded.QueryNpcGold("pal"), loaded.QueryGold()));
     }
 
     [TestMethod]

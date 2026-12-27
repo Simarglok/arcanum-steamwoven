@@ -1,3 +1,4 @@
+using Arcanum.Data.Lighting;
 using Arcanum.Presentation;
 using Arcanum.Data.Area;
 using Arcanum.Input;
@@ -37,7 +38,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
     private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
-    private protected (ObjectMark Session, long Revision, int Map)? _inventoryHiddenStamp;
+    private protected (ObjectMark Session, long Revision, int Map, SessionObjectStandingStamp Standing)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;
     // ARC-DEV-109: the one inventory panel is three modes of the stack, as the original's inventory opener has them: the hero's own list
     // (8), the loot window of a body, container or junk pile (10) and the steal window of a pocket being picked (11).
@@ -171,7 +172,8 @@ public partial class TerrainViewerApp
     {
         if (_canvas is null) return;
         if (!InventoryActive || _readyArea is null) { SyncAreaHiddenWithoutInventory(); return; }
-        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, CurrentAreaMap);
+        // The hour switches the night scenery without a revision; the standing stamp moves with it.
+        var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision, CurrentAreaMap, _areaSession.ObjectStandingStamp);
         if (!Equals(stamp, _inventoryHiddenStamp))
         {
             _inventoryHiddenStamp = stamp;
@@ -189,7 +191,7 @@ public partial class TerrainViewerApp
         if (SyncAreaGroundBodies()) _canvas.SetAreaMovingBodies(AreaMovingCommands());
     }
 
-    private (ObjectMark Session, long Revision, object Area)? _goneOnlyStamp;
+    private (ObjectMark Session, long Revision, object Area, SessionObjectStandingStamp Standing)? _goneOnlyStamp;
     private (object Area, AreaObjectTargets Targets)? _goneOnlyTargets;
     private IReadOnlySet<AreaObjectKey>? _goneOnlyHidden;
 
@@ -206,18 +208,19 @@ public partial class TerrainViewerApp
             if (_canvas.AreaHidden is not null) _canvas.SetAreaHidden(null);
             return;
         }
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object)area);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, (object)area, session.ObjectStandingStamp);
         if (!Equals(stamp, _goneOnlyStamp))
         {
             _goneOnlyStamp = stamp;
             if (_goneOnlyTargets is not { } held || !ReferenceEquals(held.Area, area))
-                _goneOnlyTargets = held = (area, new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null));
+                _goneOnlyTargets = held = (area, new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null, NightScenery.OutdoorOf(area.Snapshot)));
             _goneOnlyHidden = held.Targets.Undrawn(session) is { Count: > 0 } gone ? gone : null;
         }
         if (!ReferenceEquals(_canvas.AreaHidden, _goneOnlyHidden)) _canvas.SetAreaHidden(_goneOnlyHidden);
     }
 
-    private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _inventoryHidden?.Contains(key) == true;
+    // What the canvas does not draw is not picked, on a map without an inventory host too.
+    private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _canvas?.AreaHidden?.Contains(key) == true;
 
     /// <summary>The pickup or loot target that is the frontmost pickable object under the screen point, if any.</summary>
     private AreaInventoryTarget? InventoryTargetAt(Vector2 screen)
@@ -283,7 +286,7 @@ public partial class TerrainViewerApp
         var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);
         _inventoryStatus = AreaInventoryHost.Moved(result)
             ? $"picked up {name}{AreaInventoryHost.Printed(result)}" : $"pickup refused: {AreaInventoryHost.NotMoved(result)}";
-        if (AreaInventoryHost.Moved(result)) PlayPickupSound(target.Entity);
+        if (AreaInventoryHost.Moved(result)) _sound.PlayPickupSound(target.Entity);
         GD.Print($"ARC-UI-004 pickup disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         SyncAreaInventory(); RefreshAreaStatus();
     }
@@ -550,10 +553,11 @@ public partial class TerrainViewerApp
         string message;
         EquipmentMutationResult? result = null;
         // ARC-UI-090: the hero's gold pile moves in the grid like an item (ledger HG1). ARC-UI-091: the drop icon drops coins (the quantity window
-        // first); a release anywhere else puts it back (a throw and a sale of coins are NOT READY).
+        // first), the steal window plants them without asking (PP10, R5776-1); a release anywhere else puts it back (a throw and a sale of coins are NOT READY).
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
-        if (item == SessionHeroGrid.GoldEntity && drop.Kind != AreaInventoryDropKind.GridMove)
+        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant))
         {
+            _sound.PlayReleasedItemSounds(item);
             _inventoryStatus = $"{name} went back to its place (a sale of coins is NOT READY)";
             _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
             return;
@@ -611,6 +615,7 @@ public partial class TerrainViewerApp
             $"verdict={result?.Verdict?.ToString() ?? "-"} displaced={result?.Displaced ?? "-"} grid={session.QueryHeroGrid().Items.Count} worn={session.QueryEquipment().Worn.Count}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
+        _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         // A wear move's occupant ends up held, in the cell the session gave it (IW3).
         if (drop.Kind == AreaInventoryDropKind.Wear && result is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced })
             _inventoryPanel.Hold(new(displaced, null, 0));
@@ -669,7 +674,7 @@ public partial class TerrainViewerApp
         // ARC-UI-029: a gold pile or an ammunition stack of more than one unit asks how many first.
         if (TakeStackFromBody(holder, item)) return;
         var result = _inventoryHost!.Loot(_areaSession!, holder, item);
-        if (AreaInventoryHost.Moved(result)) PlayTakenItemSound(item);
+        if (AreaInventoryHost.Moved(result)) _sound.PlayTakenItemSound(item);
         var message = AreaInventoryHost.Moved(result)
             ? $"took {_inventoryHost.Name(item, _hoverNames?.Catalog)}{AreaInventoryHost.Printed(result)}" : $"not taken: {AreaInventoryHost.NotMoved(result)}";
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
@@ -726,7 +731,7 @@ public partial class TerrainViewerApp
                 : _inventoryHost!.Loot(_areaSession!, holder, line.Entity);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
             // One pickup sound for the whole take (the first item's), not one voice per item in the same frame.
-            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) PlayTakenItemSound(line.Entity); printed.Append(AreaInventoryHost.Printed(result)); }
+            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayTakenItemSound(line.Entity); printed.Append(AreaInventoryHost.Printed(result)); }
             else refused.Add($"{line.Text}: {AreaInventoryHost.NotMoved(result)}");
         }
         var message = $"took {taken} item(s){printed}" + (refused.Count == 0 ? string.Empty : "; not taken: " + string.Join("; ", refused));

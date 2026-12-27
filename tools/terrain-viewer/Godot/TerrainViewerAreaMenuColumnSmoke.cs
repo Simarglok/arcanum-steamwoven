@@ -12,6 +12,7 @@ public partial class ViewerToolsApp
     // to edge, black beside it), at each size of ARC_STEAMWOVEN_SIZES (default: the AC5 sizes, 2560x1440, 1920x1080, 2560x1600, 1920x1200, 3440x1440, 1280x800): the plate's scale and place, the black rectangles,
     // the pointer hitting the labels where they are drawn (the full-screen windows) and not on the black, the pixels of the black side. ARC_AREA_MENU_CAPTURE=PATH.png also saves
     // PATH-column-WINDOW-WxH.png and, ARC-DEV-2672, the main and options windows in the Original look (the HD option off, no plan) as PATH-legacy-WINDOW-WxH.png, with no layout checks (local, never in git).
+    // The options window's Video and Sound pages are saved in both looks too, as PATH-column-options-video-WxH.png and -sound- (the Game page is the window's own picture). (ARC-DEV-5971)
     // The window is not resized: the root viewport takes the size as its logical render target.
     private static bool ColumnMenuSmokeOn() => System.Environment.GetEnvironmentVariable("ARC_AREA_MENU_COLUMN") is { Length: > 0 } value && value != "0";
 
@@ -38,6 +39,17 @@ public partial class ViewerToolsApp
             await frames(2);
             using var image = GetViewport().GetTexture().GetImage();
             require(image.SavePng($"{capture}-{name}.png") == Error.Ok, "the capture saved: " + name);
+        }
+        async Task SaveOptionsPagesAsync(string look, Vector2I size)
+        {
+            if (capture is null) return;
+            foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound })
+            {
+                ShowOptionsPageForSmoke(page, require);
+                await SaveAsync($"{look}-options-{page.ToString().ToLowerInvariant()}-{size.X}x{size.Y}");
+            }
+            ShowOptionsPageForSmoke(AreaOptionsPage.Game, require);
+            await frames(2);
         }
         var checkedCases = 0;
         var firstPremade = true;
@@ -143,8 +155,9 @@ public partial class ViewerToolsApp
                             await DumpKitCentringAsync("new-character", size, layout.Layout.Step, panel._newCharacterArt.QueueRedraw, Restore, frames, require);
                             if (CentringFolder is not null) await DumpPressedMenuCentringAsync(size, layout, panel._newCharacterArt, Restore, frames, require);
                         }
-                        if (BigButtonsOn && screen.Name == "newcharacter") await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require);
+                        if (BigButtonsOn && screen.Name == "newcharacter") { await CaptureMenuRoundShadowAsync(size, panel._newCharacterArt, frames, require); await CaptureMenuStripPlacesAsync(size, panel._newCharacterArt, frames, require); }
                         await SaveAsync($"column-{tag}");
+                        if (screen.Name == "options") await SaveOptionsPagesAsync("column", size);
                         if (capture is not null && screen.Name == "premade") await CaptureMenuPartStatesAsync<AreaPremadeBrowserButton>($"{capture}-column-{tag}", panel._premadeArt, AreaPremadeBrowserArtLayout.Button, frames, require);
                         if (capture is not null && screen.Name == "newcharacter") await CaptureMenuPartStatesAsync<AreaNewCharacterArtButton>($"{capture}-column-{tag}", panel._newCharacterArt, AreaNewCharacterArtLayout.Button, frames, require);
                         if (capture is not null && screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-column-{tag}", panel._newCharacterArt, frames, require);
@@ -173,6 +186,7 @@ public partial class ViewerToolsApp
                         await frames(3);
                         require(!InterfaceHd.Enabled && art.FullScreenPlan is null, $"[legacy-{screen.Name}-{size.X}x{size.Y}] the HD option is off: no full-screen plan");
                         await SaveAsync($"legacy-{screen.Name}-{size.X}x{size.Y}");
+                        if (screen.Name == "options") await SaveOptionsPagesAsync("legacy", size);
                         if (screen.Name == "newcharacter") await CaptureHeldStripAsync($"{capture}-legacy-newcharacter-{size.X}x{size.Y}", panel._newCharacterArt, frames, require);
                     }
                     screen.Close();

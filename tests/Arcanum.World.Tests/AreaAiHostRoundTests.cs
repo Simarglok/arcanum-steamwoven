@@ -247,6 +247,53 @@ public sealed class AreaAiHostRoundTests
         Assert.IsTrue(Alive(host, walk));
     }
 
+    // A hold on the current participant ends its walk at the next step, so the round goes on to the next participant while the hold lasts (GT148, GT213; ARC-AI-5882).
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_hold_on_a_walking_npc_does_not_keep_its_subturn_open(bool stoned)
+    {
+        var (f, host) = Open();
+        using var fixture = f;
+        var world = BeginRound(f);
+        host.ObserveRound();
+        host.HookedSubturn = f.Session.QueryCombatSubturnStarts();
+        var from = host.Tile(f.A)!.Value;
+        var started = f.Session.StartGoal(new(f.A, GoalStarters.NoInterrupt, new GoalFrame(GoalType.MoveNearTile, tile: new(from.X, from.Y + 7))), new Ports());
+        Assert.IsTrue(started.Started);
+        var (field, flag) = stoned ? (SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag) : (SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.A, field, flag, true).Disposition);
+
+        for (var i = 0; i < 20 && f.Session.QueryCombatRound()!.Actor == SessionCombatant.Critter(f.A); i++)
+        {
+            host.Frames().AdvanceHost(50);
+            AreaTurnBased.Step(f.Session, world, heroIdle: true, host, maxSubturns: 1, eventFired: f.Session.QueryRealStep(SessionRealStep.TurnBasedStep) is not null);
+        }
+
+        Assert.IsFalse(Alive(host, started.Handle!.Value), host.TraceOf(f.A)?.Step);
+        Assert.AreEqual(from, host.Tile(f.A), "no step was taken");
+        Assert.AreNotEqual(SessionCombatant.Critter(f.A), f.Session.QueryCombatRound()!.Actor, "the turn passed with the hold still on");
+        Assert.IsTrue(stoned ? host.Stoned(f.A) : host.Paralysed(f.A));
+    }
+
+    // The movement gate (0x4339A0 → 0x45D790) refuses a held NPC, so its ended walk is not started again before the hold ends; then the same order starts one (ARC-AI-5882).
+    [TestMethod]
+    public void A_held_npc_starts_no_walk_until_the_hold_ends()
+    {
+        var (f, host) = Open();
+        using var fixture = f;
+        var from = host.Tile(f.A)!.Value;
+        var to = new CellCoord(from.X, from.Y + 7);
+        void Hold(bool on) => f.Session.WriteObjectFlag(f.Session.Version, f.A, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, on);
+        Hold(true);
+        Assert.AreEqual("refused by the movement gate", host.OrderWalk(f.A, to));
+        Assert.AreEqual("refused by the movement gate", host.ScriptWalk(f.A, to, run: true));
+        Assert.IsFalse(host.StartGatePasses(new(f.A, GoalStarters.Run, new GoalFrame(GoalType.RunToTile, tile: to))), "the back-off's run (0x433C80)");
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(f.A).Length);
+        Hold(false);
+        Assert.AreEqual("started", host.OrderWalk(f.A, to));
+    }
+
     // ARC-COMBAT-5628 (0x4B8040, GT230): who jumps without the option and with it.
     [TestMethod]
     public void The_current_participant_walks_fast_without_the_option_only_outside_combat_mode_attack_and_back_off()

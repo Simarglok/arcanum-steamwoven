@@ -326,7 +326,7 @@ public partial class TerrainViewerApp
     private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
-    // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead.
+    // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead; and those of the critters the session created here, which no plan has (ARC-RENDER-5857).
     private IReadOnlyList<(ObjectLight Light, bool Lies)> _visitorLights = [];
 
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
@@ -351,7 +351,7 @@ public partial class TerrainViewerApp
         }
         foreach (var (npc, offsetX, offsetY) in fallen)
             if (found.TryGetValue(npc.Entity, out var size)) lights.TryAdd(npc.Row.Key, new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY, Lies: true));
-        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, found.Keys);
+        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, ai.CreatedLit(), found.Keys);
         _visitorLights = saved;
         // The canvas keeps the source it was given with these places: a companion that dies, is raised or whose body is pulled is another key.
         foreach (var (key, carried) in lights) { hash.Add(key); hash.Add(carried); }

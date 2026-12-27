@@ -73,6 +73,7 @@ public sealed partial class AreaProjectileFlights
             SessionTrapVictim? result;
             try { result = caster.StrikeTrapShot(projectile.Shot, id); }
             finally { if (live.CastMap is { } done) done.DamageSource = null; }
+            if (result is not null) TrapShotSounds(shooter, struck);
             if (result is { } struckResult)
             {
                 TrapShotEnds.Add((projectile.Shot.Id, kind, id, struckResult.Hit, struckResult.HitPointDamage));
@@ -81,10 +82,19 @@ public sealed partial class AreaProjectileFlights
                 return ProjectileCrossResult.Ended;
             }
         }
+        // A wall and an object the cast host does not name go through the hit (0x4B2F60) as well: it sounds.
+        if (kind == ProjectileStrikeKind.Obstruction && ReferenceEquals(owner, live.Session)) TrapShotSounds(shooter, struck);
         owner.EndShot(projectile.Shot);
         TrapShotEnds.Add((projectile.Shot.Id, kind, null, null, 0));
         Ended(projectile, kind, null, kind != ProjectileStrikeKind.Obstruction ? "a trap's shot struck nothing"
             : struck?.Type == 0 ? "a trap's shot met a wall: it takes nothing (0x4B4390)" : "a trap's shot met an object the cast host does not name: no strike");
         return ProjectileCrossResult.Ended;
+    }
+
+    // The hit's sound comes after the damage step and whatever it did (0x4B2F60), from the shooter object and not from what is struck.
+    private void TrapShotSounds(string? shooter, AreaObjectRecord? struck)
+    {
+        if (shooter is null || struck is null || live.CastMap?.Object(shooter)?.Location is not { } at) return;
+        live.TrapShotHit(shooter, new(checked((int)at.X), checked((int)at.Y)), struck);
     }
 }

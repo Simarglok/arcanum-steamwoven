@@ -20,7 +20,7 @@ internal static partial class Program
         var opened = ContentStack.Open(discovery.Plan!);
         if (opened.Status != ContentStackStatus.Ready) throw new InvalidDataException($"AI_REDIRECT_STACK_{opened.Status}");
         using var stack = opened.Stack!;
-        var loaded = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var loaded = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         if (loaded.Status != SpellDataStatus.Read) throw new InvalidDataException($"AI_REDIRECT_SPELLS_{loaded.Status}");
         Console.WriteLine(JsonSerializer.Serialize(AiRedirectCensus(loaded.Data!.Records.Records), new JsonSerializerOptions { WriteIndented = true }));
         return 0;

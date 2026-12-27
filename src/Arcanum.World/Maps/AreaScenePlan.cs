@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Simulation;
 
@@ -25,7 +26,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     public int ArtClass { get; init; }
 
     /// <summary>ARC-MAGIC-045: the frame's hotspot as an offset inside <see cref="Destination"/> at the drawn size (set where a body is placed or re-placed from its frame, so a later shrink
-    /// can scale the rectangle about it, <see cref="AreaBodyStyleRules"/>); null for a command that has none (the actor marker, a terrain tile, a body some seam moved without one).</summary>
+    /// can scale the rectangle about it, <see cref="AreaBodyStyleRules"/>); null for a command that has none (a terrain tile, a body some seam moved without one).</summary>
     public (int X, int Y)? Hot { get; init; }
 
     /// <summary>ARC-RENDER-018: multiply blend (blit <c>0x40</c>): each opaque source pixel multiplies the colour
@@ -333,6 +334,13 @@ public sealed class AreaScenePlan
         };
     }
 
+    /// <summary>The object's own scale in percent, as its row stores it (the original's field 12): 100 without one, and for one <see cref="Create"/> refuses.</summary>
+    public static int ScaleOf(AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.EffectiveFields.FirstOrDefault(field => field.Slot == 11 && field.Presence == AreaPresence.Value)?.Number is > 0 and <= 200 and var stored ? (int)stored : 100;
+    }
+
     /// <summary>
     /// ARC-RENDER-5700: the stand body of the critter <paramref name="row"/> drawn from <paramref name="visual"/> at the row's cell, for a body the T0 plan does not hold (a critter the session created, an NPC on
     /// another body): placed as <see cref="Place"/> does, at the size of the row's object scale and shrunk flag and with its blend (<see cref="WithBlend"/>), as <see cref="Create"/> gives them to a map NPC's.
@@ -344,7 +352,7 @@ public sealed class AreaScenePlan
         if (row.WorldX is not { } x || row.WorldY is not { } y) throw new ArgumentException("AREA_PLACE_ROW");
         long Field(int slot, long none) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number ?? none;
         var full = Place(chart, row.Key, visual, x, y, false);
-        var scale = Field(11, 100) is > 0 and <= 200 and var stored ? (int)stored : 100;
+        var scale = ScaleOf(row);
         var half = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0 ? 2 : 1;
         var (hotX, hotY) = Hotspot(visual);
         var hot = (X: hotX * scale / 100 / half, Y: hotY * scale / 100 / half);
@@ -438,7 +446,11 @@ public sealed class AreaScenePlan
         var ranks = SameCellRanks(placement.InstanceOffsetX!.Value, placement.InstanceOffsetY!.Value);
         // ActorIdentity is a reserved session sentinel, never a DATA009 identity.
         return new AreaDrawCommand(default, default!, actorIdentity, default, actor.Destination, actor.FlipX, false, 4,
-            checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false);
+            checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false)
+        {
+            // The anchor inside the rectangle, so a spell's shrink halves the hero's body about it as any other's (ARC-RENDER-5832).
+            Hot = (checked((int)(actor.AnchorX - actor.Destination.X)), checked((int)(actor.AnchorY - actor.Destination.Y))),
+        };
     }
 
     /// <summary>ARC-RENDER-033: the plan's order of two commands (phase first, then the upright order and the visual's index), as
@@ -495,7 +507,7 @@ public sealed class AreaScenePlan
         long Field(int slot) => body.EffectiveFields.SingleOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number
             ?? throw new InvalidOperationException("AREA_MANDATORY_FIELD");
         var flags = unchecked((uint)Field(18)); var blit = unchecked((uint)Field(8));
-        var reason = (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory" : (flags & AreaDataOwner.SuppressingFlags(body.Type)) != 0
+        var reason = (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory" : (flags & AreaDataOwner.SuppressingFlags(body.Type, NightScenery.Is(body))) != 0
             ? "BodySuppressedBySerializedState" : (flags & 0x200) != 0 ? "InvisibleNoDetectionObserver" : "Eligible";
         var suppressed = reason != "Eligible";
         var scale = Field(11); var blitAlpha = Field(10);
@@ -513,7 +525,7 @@ public sealed class AreaScenePlan
         if ((flags & 0x10000000) != 0) throw new InvalidOperationException("AREA_UNSUPPORTED_BODY_STATE");
         // Wading (OF_WADING without OF_WATER_WALKING) as serialized at T0. The wading rows replace only the alpha
         // modes, so an additive or multiply body keeps its blend over the whole frame and does not wade.
-        var wading = (flags & 0x20000) != 0 && (flags & 0x40000) == 0 && !additive && !multiply;
+        var wading = AreaOverlayPartRules.Wades(flags) && !additive && !multiply;
         return new(suppressed, reason, (flags & 0x4) != 0, body.Type == 3 && (Field(36) & 0x200) != 0,
             (int)scale, (flags & 0x80) != 0, constant ? (int)blitAlpha : 255, additive, (blit & 1) != 0, (blit & 2) != 0,
             // ARC-RENDER-026: an additive, multiply or constant-alpha body is drawn with the base palette, unlit (ledger BL1, BL2).

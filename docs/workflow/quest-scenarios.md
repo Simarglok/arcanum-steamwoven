@@ -181,6 +181,10 @@ another number and stands there with its own light: the light level of its cell,
 
 A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, and the map left and entered again; the home map has no second body of it; raised, it holds what was left. A game day after its second death the body is gone and its items lie on its tile once, through a save, a load and a way home and back (ARC-WORLD-5752). The second test does the same for the one joinable companion that holds keys and picks its visible key up. The drawn body is the last part of the windowed stage `follower-home`.
 
+## Keys of a companion (`QuestScenarioFollowerKeysRealDataTests`, ARC-WORLD-5755)
+
+The one joinable companion that holds keys (dialog 1066) joins the hero in its own window of the main map: its four always locked doors and its locked chest refuse the hero alone, open with it in the party, refuse again after it left, and the chest opens at the hero's click when it is back. The hero's own key list stays empty.
+
 ## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
 
 The hero's walk over the main map's windows runs in the kit through the viewer's own decisions. `AreaMapStreamPolicy` (`Arcanum.World`) holds when a window moves (`Decide`: the actor `StreamMargin` = 16 cells beyond the centre sector; a failed sector waits for the centre
@@ -386,6 +390,7 @@ A spell whose components all name item triggers (the Wine record) applies nothin
 | `QuestScenarioAiReactRealDataTests` (town) | `ai-react` | an aggressive missile spell from range: COMBAT_FOCUS on the hero at the hit, the immediate AI pass, the reaction within 10 s of game time, the witnesses' FLEE |
 | `QuestScenarioScriptHooksRealDataTests` (town) | none (the hooks have no stage) | a lock spell near a guard calls the guard witnesses; a witness runs its catching-thief script through the AI scene's hook |
 | `QuestScenarioAiCastRealDataTests` (Crash Site) | `ai-cast` | an NPC caster chooses and plays a spell, casts a missile spell that flies from it and arrives, script casts with and without a caster, a script's damage, heal, object and ground-item damage, a healing potion drunk at the heal step, and a casting goal saved in its play that launches the same missile after a quick load (ARC-DEV-4765) |
+| `QuestScenarioNpcCastEyeCandyRealDataTests` (Crash Site) | - (stage `npc-cast` sees the draw) | the cast eye candy of a map NPC, a companion and a created critter shows exactly while its casting goal plays: to its last frame, cut, by death, two casters at once, over a save; records 207 and 208 play theirs as an overlay run (ARC-MAGIC-5760) |
 | `QuestScenarioAiCastPassRealDataTests` (Crash Site) | `ai-cast-pass` | every AI-list spell cast by an NPC settles, and the hero's cast through its casting goal, which ends for every spell, the release within two frames of the action frame (ARC-DEV-4421); no run or missile left; BEGIN refusals explained; maintained spells keep run and slot; the Resurrect pairs run with a stood-in dead ally and the hero's cast raises it (ARC-MAGIC-2657) |
 
 ## Spell ends and a radius spell (ARC-DEV-4421, viewer rules slice S5)

@@ -376,6 +376,7 @@ public partial class AreaHotkeyBarView : Control
                 _icons[i].Texture = icon;
                 _icons[i].Position = new Vector2(place.X, place.Y);
                 _icons[i].Size = new Vector2(place.Width, place.Height);
+                ItemPictures.DrawnBy(_icons[i], icon);
                 // ARC-UI-5253: the kit's picture in the same place, clipped as the art is (its top-left at the art's scale).
                 if (slot!.TypeIcon is { } art && IsInsideTree() && AreaKitFlatFaces.Item(art, 0, new Rect2(place.X, place.Y, place.Width, place.Height), this) is { } face)
                 {

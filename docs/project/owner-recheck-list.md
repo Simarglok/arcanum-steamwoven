@@ -207,7 +207,7 @@ rule modes** use the real radius of the grenade's spell and the original game wi
 Known differences (documented, not bugs):
 
 - Only the first generic item with the grenade flag in the NPC's list is thrown, as in the original; an NPC does not pick the strongest grenade.
-- The NPC's throw animation and the grenade's flight use the viewer's stand-ins; the NPC's own art is not read yet.
+- The grenade's flight uses the viewer's stand-in.
 
 ## ARC-RES-117 — Executable triage of 0x40-0x41 (2026-11-11)
 
@@ -920,10 +920,12 @@ The rules and what is built are in [the cast host](../world/spell-cast-host.md#h
 | 3 | Cast Invisibility (69) on a friendly companion or NPC. | Without detection the creature is not drawn at all (a creature of high perception, 20 or more, or a Detect Invisible effect shows it half transparent). | open |
 | 4 | Cast the spell that shrinks a creature (the one with the shrunk flag; the player's spell list names it) on a creature. | It is drawn at half size, standing on its tile. | open |
 | 5 | Cast Disintegrate (34) on a creature that stands near an eye candy (a burning or magic overlay). | The body lies there while the effect plays and is gone at its end (ARC-MAGIC-5821); the overlay on the neighbour goes on. | open |
+| 6 | Attack the creature of step 4 (a human or another of normal height; a short one always gets the low attack) in melee while it is shrunk, and again after the spell has ended. | The swings at the shrunk creature are the low attack, as at one that lies on the ground; after the spell they are the ordinary attack (ARC-COMBAT-5831). | open |
+| 7 | Cast Shield of Protection (30) on the shrunk creature and hit it. | The shield's flash is as small as the body, half its usual size (ARC-RENDER-5832). | open |
 
 Known differences (documented, not bugs):
 
-- The hero's own shrink is not drawn (the hero's draw has no hotspot to scale about); a shrunk hero is drawn full size.
+- The hero's own shrink is drawn since ARC-RENDER-5832, with the eye candy of every shrunk body.
 - One prototype's hit plays a fixed extra eye candy in the original (HE3); ours does not.
 - Magnetic inversion plays the fixed entry 0x449 when no run provides the flag; which installed record sets the flag by a non-spell path is not read, so step 1's variant for it is not listed.
 
@@ -2432,3 +2434,13 @@ The cover itself shows in the game since [#5916](https://github.com/Simarglok/ar
 | --- | --- | --- | --- |
 | 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
 | 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
+
+## ARC-UI-5865 — a trap's shot is heard (2026-12-27)
+
+A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). Save the game first, turn the music down.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one dull blow when the arrow arrives. The blow comes from the place the arrow came from, not from the hero. | open |
+| 2 | Load, put on metal body armour and do the same. | The blow is a knock on metal. | open |
+| 3 | Load, step onto the trap and run on out of the arrow's line. | The bow is heard. If the arrow hits nothing, there is no second sound. | open |

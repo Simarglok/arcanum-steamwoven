@@ -111,6 +111,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
+                        // Only when named, the cast eye candy of an NPC is drawn and lit on its body while its casting goal plays (AI on, --hero, a map with an NPC that can cast).
+                        if (only?.Contains("npc-cast") == true) await RunNpcCastEyeCandySmokeAsync(result);
                         // ARC-DEV-353 (V7d second part): only when named, an NPC's light is carried with the NPC (AI on, a lit map with an NPC that carries a light).
                         if (only?.Contains("critter-light") == true) await RunAreaCritterLightSmokeAsync();
                         if (only?.Contains("critter-light") == true) await RunWalkedNpcTintSmokeAsync();
@@ -160,6 +162,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("object-art") == true) await RunAreaObjectArtStageAsync();
                         // ARC-SCRIPT-1778: the same stage on a container and a door of the map (the new art closed and open, the new art's frames and open frame, the data's id returns the T0 body).
                         if (only?.Contains("object-art") == true) await RunAreaOpenableArtStageAsync();
+                        // With it, a window a break left busted is drawn from its busted ART, also when the map's portals are built again.
+                        if (only?.Contains("object-art") == true) await RunAreaBrokenWindowStageAsync();
                         // ARC-SCRIPT-1779 (AN10): with it, an item takes another ground art id: an NPC's item dropped next to the hero, and an item a T0 body draws where it lies.
                         if (only?.Contains("object-art") == true) await RunAreaObjectArtItemsStageAsync();
                         // ARC-DEV-370 (E1-c2): only when named, a critter the session creates by prototype is drawn, picked, moved by the AI's movers with a walk frame and gone once destroyed (--hero, a map window with the inventory).
@@ -263,6 +267,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("teleport-follow") == true) { await ReturnToSmokeBaselineWindowAsync("teleport-follow"); await RunAreaFollowerFarSmokeAsync(viaSpell: true); }
                 // ARC-WORLD-2261 (TT20): only when named (with --hero, the town), the hero's teleport from a deferred call, with a conversation open and without: queued as a script transfer, applied at the next frame.
                 if (_readyMapName is not null && only?.Contains("talk-teleport") == true) { await ReturnToSmokeBaselineWindowAsync("talk-teleport"); await RunAreaTalkTeleportSmokeAsync(); }
+                // The follow smoke of the transfer stage in the town window (ARC-DEV-6265), only when named (with --hero, the town): its own NPC, its own view, so a PR meets what the daily town battery would.
+                if (_readyMapName is not null && only?.Contains("follow-town") == true) { await ReturnToSmokeBaselineWindowAsync("follow-town"); await RunAreaMapCompanionSmokeAsync(); }
                 // ARC-SCRIPT-4144: only when named (with --hero, the town), the first talk with the doctor ends with his walk to the bank.
                 // ARC-DEV-305 (B01, B36): only when named (with --debug-mode and --hero), what the hero took and made survives the window move and a quick load (SM02).
                 if (_readyMapName is not null && only?.Contains("inv-carry") == true) { await ReturnToSmokeBaselineWindowAsync("inv-carry"); await RunAreaInvCarrySmokeAsync(); }

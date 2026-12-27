@@ -33,6 +33,19 @@ public sealed class SpellEyeCandyRealDataTests
         Assert.AreEqual(64, withArt.Count(e => (e.Flags & SpellEyeCandyFlags.Forever) != 0));
     }
 
+    // TT8 (0x4BCB70): what a fired native trap (30000..30006) plays on its triggerer, entry 3 * n of the trap list; a shot's (30002) is a sound with no picture, the bow.
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_trap_shot_fires_with_a_sound_and_no_picture()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in eye-candy check; this is not a synthetic pass.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var table = SpellEyeCandyTable.OpenTrap(stack).Table!;
+        var fired = Enumerable.Range(0, 7).Select(n => $"{30000 + n}:{(table.At(3 * n) is { } e ? $"{(e.Art is null ? "-" : "art")}/{e.Sound}" : "none")}").ToArray();
+        Console.WriteLine(string.Join(' ', fired));
+        Assert.AreEqual("30002:-/4060", fired[2]);
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void The_installed_missiles_match_the_census()
     {

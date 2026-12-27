@@ -28,7 +28,7 @@ import tempfile
 import threading
 from typing import Callable, Mapping, Sequence
 
-from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
+from . import bar_windows, config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
@@ -161,6 +161,7 @@ STAGE_PASS = {
     "follower-far": "ARC-DEV-170 native-smoke follower-far PASS",
     "teleport-follow": "ARC-MAGIC-1147 native-smoke teleport-follow PASS",
     "talk-teleport": "ARC-WORLD-2261 native-smoke talk-teleport PASS",
+    "follow-town": "ARC-WORLD-037 native-smoke follow PASS",
     "npc-roof": "ARC-WORLD-2792 native-smoke npc-roof PASS",
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
@@ -179,6 +180,7 @@ STAGE_PASS = {
     "sheet-tabs": "ARC-UI-4560 native-smoke sheet-tabs PASS",
     "please-move": "ARC-AI-1315 native-smoke please-move PASS",
     "walked-offset": "ARC-RENDER-5144 native-smoke walked-offset PASS",
+    "npc-cast": "ARC-MAGIC-5760 native-smoke npc-cast PASS",
     "npc-shot": "ARC-DEV-282 native-smoke npc-shot PASS",
     "npc-throw": "ARC-DEV-1762 native-smoke npc-throw PASS",
     "placement-census": "ARC-DEV-308 native-smoke placement-census PASS",
@@ -226,6 +228,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS",),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
@@ -300,6 +303,7 @@ HERO_STAGES = frozenset({
     "fidget",
     "fire-order",
     "floaters",
+    "follow-town",
     "follower-far",
     "follower-home",
     "guard-witness",
@@ -318,6 +322,7 @@ HERO_STAGES = frozenset({
     "map",
     "movement",
     "movies",
+    "npc-cast",
     "npc-roof",
     "npc-shot",
     "npc-throw",
@@ -408,6 +413,7 @@ ALONE_STAGES = frozenset({
     "loot-worn",
     "menu",
     "movement",
+    "npc-cast",
     "npc-roof",
     "npc-tile",
     "npc-wander",
@@ -601,7 +607,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
-    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261); the last of the town group
+    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261)
+    "follow-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the follow smoke of `transfer` with the town's NPC and view (ARC-DEV-6265); the last of the town group
     "npc-roof": _needs(**_MAIN_ONLY, sector=FARKHUS, only_sector=True, own=True),
     "npc-tile": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "npc-wander": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
@@ -642,6 +649,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "worn-light": _needs(),
     "relight": _needs(map=CAVE),
     "critter-light": _needs(map=LIGHT_MAP),
+    "npc-cast": _needs(),
     "walked-offset": _needs(map=SCENE_MAP),
     "eye-light": _needs(),
     "summon-flash": _needs(portable=True),
@@ -804,9 +812,10 @@ def map_step(name: str, inputs: dict, prefs_root: Path, environ: Mapping[str, st
                                                           debug_mode=any(stage in DEBUG_STAGES for stage in stages),
                                                           module=dict(extra).get(MODULE_ENV))]
         shown_stages, expect = stages, start_line(map_name, main_menu)
+    windows = bar_windows.chosen(extra)  # a capture of chosen windows asks for its own line and for no stage
     return Step(name, "window", godot_command(godot, prefs_root / name, viewer, environ, stages=shown_stages, extra=extra),
                 expect, settings=name, timeout=soak_timeout(stages, extra) if stages else BATTERY_MINUTES,
-                requires=tuple(stages) or BATTERY_STAGES,
+                requires=() if windows else tuple(stages) or BATTERY_STAGES, proofs=(bar_windows.DONE,) if windows else (),
                 estimate=soak_estimate(stages, extra, estimate(stages, full=any(name == ALL_ENV for name, _ in extra))))
 
 
@@ -960,12 +969,19 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
     return runs
 
 
+def installed_pack(environ: Mapping[str, str]) -> Path | None:
+    """The player's installed HD pack, None without one."""
+    home = environ.get("HOME")
+    pack = Path(home, *HD_PACK) if home else None
+    return pack if pack is not None and (pack / "manifest.json").is_file() else None
+
+
 def pinned_run(args: argparse.Namespace) -> bool:
     """ARC-DEV-2223: whether the request fixes what the default run chooses (a map, hero, sector, main menu, extra variables,
     no configuration check, or a `map NAME` / crash-site run): such a run is not the run of the stage the floor asks for."""
     return bool(getattr(args, "map", None) or getattr(args, "hero", None) or getattr(args, "sector", None)
                 or getattr(args, "main_menu", False) or getattr(args, "env", None) or getattr(args, "no_config_check", False)
-                or getattr(args, "name", None))
+                or getattr(args, "name", None) or getattr(args, "windows", None))
 
 
 def plan(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: Mapping[str, str], imported: bool,
@@ -981,7 +997,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
     environ = focus_guard.carry(dict(environ), focus_lib)
     godot = environ.get("GODOT") or DEFAULT_GODOT
     inputs = conf.get("inputs", {})
-    extra = parse_env(getattr(args, "env", None) or ())
+    extra = bar_windows.variables(getattr(args, "windows", None), parse_env(getattr(args, "env", None) or ()), getattr(args, "stages", None),
+                                  bool(getattr(args, "zones", None) or getattr(args, "auto", False)), installed_pack(environ))
     checked = not getattr(args, "no_config_check", False)
     wants_all = getattr(args, "all", False)
     steps = build_steps(environ, godot, build=not args.no_build, imported=imported)
@@ -1015,9 +1032,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
 
     def hd_readbacks() -> None:
         nonlocal skipped
-        home = environ.get("HOME")
-        pack = Path(home, *HD_PACK) if home else None
-        if pack is None or not (pack / "manifest.json").is_file():
+        pack = installed_pack(environ)
+        if pack is None:
             skipped = f"{HD_SKIPPED}: no HD pack (no manifest.json in ~/{'/'.join(HD_PACK)})"
             say(skipped)
             return
@@ -1632,6 +1648,8 @@ def configure(command: argparse.ArgumentParser) -> None:
     pr = targets.add_parser("pr", help="the per-PR scope: only the map smoke stages the change touches or is directly "
                            "related to (--stages), and the Crash Site smoke only when related (--crash-site)")
     pr.add_argument("--stages", help=stages)
+    pr.add_argument("--windows", metavar="NAME,...", help="with --stages bar: only the pictures of these windows of the Steamwoven look (inventory, loot, "
+                    "barter ...; an unknown name lists them all), not the stage: it needs --env ARC_AREA_BAR_CAPTURE=PREFIX and never counts for verify-pr")
     pr.add_argument("--zones", help="comma list of smoke zones to run (" + ", ".join(smoke_zones.CHOICES) + "; "
                     "docs/workflow/toolchain.md#smoke-zones-arc-dev-396), with or without --stages")
     pr.add_argument("--auto", action="store_true", help="pick the zones from the diff against the merge base with --base: "

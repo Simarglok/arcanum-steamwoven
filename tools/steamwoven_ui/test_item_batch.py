@@ -99,6 +99,19 @@ class ListAndWords(Case):
         with self.assertRaisesRegex(ValueError, "named before it is drawn"):
             item_batch.subject(data, nameless)
 
+    def test_mail_is_named_item_by_item_and_gets_its_sample(self):
+        data = item_batch.words()
+        row = lambda number, kind: item_source.Row("inventory", number, "x.art", kind, name="Thing")
+        mail, net, gloves = row(2060, "armour-chain"), row(2065, "armour-chain"), row(2504, "gloves")
+        self.assertEqual([item_batch.is_mail(data, r) for r in (mail, net, gloves)], [True, False, True])
+        text = lambda r, roles=(): item_batch.compose(data, [r], "green", core.GRID_CANVAS, (1, 1), list(roles))
+        self.assertIn("closed iron rings", text(gloves))
+        self.assertNotIn("closed iron rings", text(net))
+        self.assertIn("(file rings.png)", text(mail, [(1, "rings", "rings.png")]))
+        sample = np.asarray(item_batch.ring_sample(128))
+        self.assertEqual(sample.shape, (128, 128, 3))
+        self.assertGreater(sample.std(), 30)
+
     def test_the_pilot_list_is_complete(self):
         data = item_batch.words()
         rows = item_source.read_list(item_batch.PROMPTS / "pilot.tsv")

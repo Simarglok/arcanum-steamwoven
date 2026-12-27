@@ -166,7 +166,7 @@ public partial class AreaReadingArtView : Control
 
     public void CloseView()
     {
-        _kitSheet.Set(-1, Vector2.Zero); // no kit texture held by a closed window
+        _kitSheet.Set(null); // no kit texture held by a closed window
         Visible = false; _view = null; _lensCut = false; _pages = []; _single = []; _spread = 0; _picture = null;
         (_hoverPage, _pressedPage) = (-2, -2);
     }
@@ -242,8 +242,7 @@ public partial class AreaReadingArtView : Control
         _ownArts.Clear();
         var corner = AreaReadingArtLayout.BackgroundCorner;
         // ARC-UI-3034: over the kit's side bar and desk the window lays the kit's sheet and draws neither the frame art nor the paper's art; the bar panel publishes the three together or none.
-        var (width, height) = SteamwovenKitTable.ReadingSheetUnits;
-        _kitSheet.Set(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Reading && PaperArt is { } paper ? paper : -1, new Vector2(width, height), new Vector2(corner.X, corner.Y));
+        _kitSheet.Set(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Reading ? PaperArt : null);
         if (!_kitSheet.Shown) OwnBackground(document, corner);
         // The lens's art over the copy of the game view (the view-window mode's copy, then the art, as in the logbook).
         if (!_lensRing.Show(AreaReadingArtLayout.LensArt, AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y) && Texture(AreaReadingArtLayout.LensArt) is { } lens)
@@ -262,7 +261,7 @@ public partial class AreaReadingArtView : Control
 
     // ARC-UI-5216: the book arrows of the kit (plate.wrtnbooklarro and _rarro) over the art's rectangles, through the face layer, whatever the window's background.
     internal readonly AreaKitFaceLayer _kitFaces = new();
-    internal readonly AreaKitSheetView _kitSheet = new();
+    internal readonly AreaReadingSheet _kitSheet = new();
     private readonly AreaKitLensRingView _lensRing = new();
     private readonly AreaTextOverlay _text = new();
 

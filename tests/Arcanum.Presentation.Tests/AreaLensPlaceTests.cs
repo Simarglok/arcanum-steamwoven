@@ -62,13 +62,13 @@ public sealed class AreaLensPlaceTests
 
         AreaLensPlace.Unified = true;
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.WorldMap);
-        Assert.AreEqual((25, 23, 89), AreaWorldMapArtLayout.Lens);
-        Assert.IsTrue(AreaWorldMapArtLayout.LensContains(25, 23) && AreaWorldMapArtLayout.LensContains(113, 111));
-        Assert.IsFalse(AreaWorldMapArtLayout.LensContains(24, 60) || AreaWorldMapArtLayout.LensContains(60, 22) || AreaWorldMapArtLayout.LensContains(114, 60));
+        Assert.AreEqual((25, 24, 89), AreaWorldMapArtLayout.Lens);
+        Assert.IsTrue(AreaWorldMapArtLayout.LensContains(25, 24) && AreaWorldMapArtLayout.LensContains(113, 112));
+        Assert.IsFalse(AreaWorldMapArtLayout.LensContains(24, 60) || AreaWorldMapArtLayout.LensContains(60, 23) || AreaWorldMapArtLayout.LensContains(114, 60));
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Logbook);
-        Assert.AreEqual((25, 23, 89), AreaLogbookArtLayout.Lens);
+        Assert.AreEqual((25, 24, 89), AreaLogbookArtLayout.Lens);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Schematic);
-        Assert.AreEqual((50, 25, 89, 89), AreaSchematicWindowLayout.RoundView);
+        Assert.AreEqual((50, 26, 89, 89), AreaSchematicWindowLayout.RoundView);
         AreaLensPlace.Surface = AreaKitLens.CornerOf(SteamwovenKitWindow.Inventory);
         var (left, top) = AreaInventoryHole.Corner(AreaInventoryMode.Own);
         Assert.IsTrue(top + AreaLensPlace.Side <= 107);
@@ -76,16 +76,20 @@ public sealed class AreaLensPlaceTests
         Assert.IsFalse(AreaInventoryHole.Contains(AreaInventoryMode.Own, left + 89, top));
     }
 
-    /// <summary>ARC-UI-3296: the lens of a composed surface stands on the ring the original paints in its window art (circle fit of the brass, window units), within 0.15 units; the world map's stands on whole units 0.17 off in y.</summary>
+    /// <summary>The lens of a composed surface stands on the original's own lens hole of that window; the loot and barter windows stand at the inventory's place. (ARC-UI-5982)</summary>
     [TestMethod]
-    public void A_composed_surfaces_lens_stands_on_the_originals_painted_ring()
+    public void A_composed_surfaces_lens_stands_on_the_originals_hole()
     {
-        foreach (var (window, x, y) in new[] { (SteamwovenKitWindow.Inventory, 55.57, 52.60), (SteamwovenKitWindow.Character, 56.48, 53.40), (SteamwovenKitWindow.Logbook, 69.57, 67.58), (SteamwovenKitWindow.Schematic, 94.59, 69.58), (SteamwovenKitWindow.WorldMap, 69.51, 67.67) })
-        {
-            var corner = AreaKitLens.CornerOf(window) ?? throw new AssertFailedException(window.ToString());
-            Assert.AreEqual(x, corner.X + AreaLensPlace.Side / 2.0, 0.15, window + " x");
-            Assert.AreEqual(y, corner.Y + AreaLensPlace.Side / 2.0, window == SteamwovenKitWindow.WorldMap ? 0.2 : 0.15, window + " y");
-        }
+        (int, int)? At(SteamwovenKitWindow window) => AreaKitLens.CornerOf(window);
+        AreaLensPlace.Surface = null;
+        AreaLensPlace.Unified = false;
+        Assert.AreEqual(AreaInventoryHole.Corner(AreaInventoryMode.Own), At(SteamwovenKitWindow.Inventory));
+        Assert.AreEqual((AreaCharacterSheetArtLayout.Lens.X, AreaCharacterSheetArtLayout.Lens.Y), At(SteamwovenKitWindow.Character));
+        Assert.AreEqual((AreaLogbookArtLayout.Lens.X, AreaLogbookArtLayout.Lens.Y), At(SteamwovenKitWindow.Logbook));
+        Assert.AreEqual((AreaReadingArtLayout.Lens.X, AreaReadingArtLayout.Lens.Y), At(SteamwovenKitWindow.Reading));
+        Assert.AreEqual((AreaWorldMapArtLayout.Lens.X, AreaWorldMapArtLayout.Lens.Y), At(SteamwovenKitWindow.WorldMap));
+        Assert.AreEqual((AreaSchematicWindowLayout.RoundView.X, AreaSchematicWindowLayout.RoundView.Y), At(SteamwovenKitWindow.Schematic));
+        foreach (var window in new[] { SteamwovenKitWindow.Loot, SteamwovenKitWindow.Barter, SteamwovenKitWindow.BarterFollower }) Assert.AreEqual(At(SteamwovenKitWindow.Inventory), At(window), window.ToString());
     }
 
     /// <summary>ARC-UI-3296: one ring part for every lens, the filled one for art 367, centred on the lens square and 1:1 at the kit's 3.6 master px a unit.</summary>

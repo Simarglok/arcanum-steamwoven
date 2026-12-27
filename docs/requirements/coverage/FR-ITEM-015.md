@@ -20,9 +20,9 @@ Evidence: smoke stage `pickpocket`, `PickPocketStateTests`, `NpcPickPocketStateT
 
 A critter a spell or a script created is a victim as well (ARC-WORLD-5877).
 
-## Left
+The hero's coins are planted like any item: min(coins, 100) into the victim's one gold pile, without asking how many (ARC-SKILLS-5776, R5776-1, `PlantCoinsStateTests`).
 
-The hero's coins cannot be planted (no issue).
+## Left
 
 NPC thieves take only gold, as the installed scripts ask (PP15).
 

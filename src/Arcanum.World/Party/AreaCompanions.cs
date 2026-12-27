@@ -257,6 +257,17 @@ public sealed class AreaCompanion
     public bool RunRefused { get; internal set; }
     /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
     internal bool FollowRunning { get; set; }
+    // The leader's step last compared, and the answer: a Speed is read once a step.
+    private (ActiveSegment Step, bool Outpaced)? _leaderStep;
+    /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
+    internal bool? OutpacedBy(MovementState leader)
+    {
+        if (leader.Segment is not { } step) return null;
+        if (_leaderStep is { } known && ReferenceEquals(known.Step, step)) return known.Outpaced;
+        var outpaced = Grid.StepTime(MovementGait.Walk, step.Direction) is { } own && own.Value.CompareTo(step.Duration.Value * ExactScalar.Create(5, 4)) > 0;
+        _leaderStep = (step, outpaced);
+        return outpaced;
+    }
     /// <summary>ARC-RENDER-5384: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset => _mapOffset ??= new AreaAiNpc(Entity, Speaker.Row, default).MapOffset;
     private (int X, int Y)? _mapOffset;
@@ -470,6 +481,9 @@ public sealed class AreaCompanionGroup
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
 
+    /// <summary>Whether a spell or a state keeps the companion from walking after its leader (<see cref="AreaAiHost.FollowHoldOf"/>).</summary>
+    public Func<string, FollowHold>? HoldOf { get; set; }
+
     /// <summary>ARC-RENDER-5384: whether the walk the AI host gives a companion has steps left: its body rests between them, but the walk is not over. Null: none.</summary>
     public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
@@ -504,7 +518,7 @@ public sealed class AreaCompanionGroup
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
-    /// and the follow goal plans again from there. False for a companion not here or one with no goal running.</summary>
+    /// and only the start distance begins another run. False for a companion not here or one with no goal running.</summary>
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
@@ -611,19 +625,28 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions)
         {
             companion.Standing = session.QueryCompanion(companion.Entity).Standing;
-            if (companion.Standing != CompanionStanding.Following) { companion.FollowGoal = false; companion.NextAiTick = null; continue; }
-            // A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
-            if (companion.NextAiTick is { } due && now.Value < due.Value &&
-                due.Value <= now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000)) continue;
+            var following = companion.Standing == CompanionStanding.Following;
+            if (!following) companion.FollowGoal = false;
+            // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
+            if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
+            if (!AiPassDue(companion, now)) continue;
             var delay = AreaCompanionLoyalty.AiTickDelayMs(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell));
             companion.NextAiTick = new SimulationTime(now.Value + ExactScalar.Create(delay, 1000));
-            if (facts(companion) is not { } stepFacts) continue;
+            if (!following || facts(companion) is not { } stepFacts) continue;
             var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, companion.FollowGoal);
             if (result.Step is { Kind: LoyaltyStepKind.Left }) { companion.Standing = CompanionStanding.Free; companion.FollowGoal = false; }
             results.Add((companion, result));
         }
         return results;
     }
+
+    // Whether the companion's AI pass is due (none scheduled: yes). A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
+    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
+        || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
+
+    // What the follow decision asks of this companion at the frame, with its leader's movement.
+    private FollowFacts FactsOf(GameSessionOwner session, AreaCompanion companion, MovementState leader, SimulationTime frontier) =>
+        new(session.Rules.Navigation, AiPassDue(companion, frontier), () => companion.OutpacedBy(leader), () => HoldOf?.Invoke(companion.Entity) ?? FollowHold.None);
 
     /// <summary>
     /// One frame: the PC stands as <paramref name="pc"/> after its advance to <paramref name="frontier"/>; each
@@ -650,7 +673,7 @@ public sealed class AreaCompanionGroup
             var held = HeldByAi?.Invoke(companion.Entity) == true;
             if (heldOnly && !held) continue;
             var update = held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
-                : FollowDecision(session, companion, record, pc.CommittedCell, frontier);
+                : FollowDecision(session, companion, record, pc, frontier);
             // ARC-COMBAT-5726: whether the companion ran up to this frame by its own follow decision (a run under way, for the Original setting).
             var ran = companion.FollowRunning;
             companion.LastUpdate = update;
@@ -696,16 +719,17 @@ public sealed class AreaCompanionGroup
     /// its leader a companion of this group) follows that leader's committed cell, as the original's non-combat perform makes no leader-type test (docs/world/party-runtime.md); one whose leader this group does not hold,
     /// or that waits, holds.
     /// </summary>
-    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, CellCoord pc, SimulationTime frontier)
+    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, MovementState pc, SimulationTime frontier)
     {
         if (session.QueryNpcLink(companion.Entity) is { } link)
         {
             var leader = _companions.FirstOrDefault(c => c.Entity == link.Leader);
-            return leader is null || record.WaitFlag
-                ? companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, false, frontier)
-                : companion.Follow.Update(companion.Grid.State, leader.Grid.State.CommittedCell, record.SpreadOut, true, frontier);
+            return Decide(leader?.Grid.State ?? pc, leader is not null && !record.WaitFlag);
         }
-        return companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, record.Standing == CompanionStanding.Following && !record.WaitFlag, frontier);
+        return Decide(pc, record.Standing == CompanionStanding.Following && !record.WaitFlag);
+
+        CompanionFollowUpdate Decide(MovementState leader, bool following) =>
+            companion.Follow.Update(companion.Grid.State, leader.CommittedCell, record.SpreadOut, following, frontier, FactsOf(session, companion, leader, frontier));
     }
 
     /// <summary>

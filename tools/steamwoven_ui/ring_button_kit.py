@@ -137,7 +137,7 @@ def provenance_of(ident: str) -> str:
 def note_of(ident: str) -> str:
     """The manifest's note of a part with the default look."""
     if ident in MOVED:
-        return f"{_note_of(ident)}; " + ("rim: schem_rounds.py, ARC-UI-5742" if "combinebutt" in ident else "ring and pressed shade: schem_rounds.py, ARC-UI-5743")
+        return f"{_note_of(ident)}; " + ("rim: schem_rounds.py, ARC-UI-5742" if "combinebutt" in ident else "ring, pressed shade and canvas: schem_rounds.py, ARC-UI-5743, ARC-UI-5956")
     return _note_of(ident)
 
 

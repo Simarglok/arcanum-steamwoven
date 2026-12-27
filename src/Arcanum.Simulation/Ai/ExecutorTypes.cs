@@ -70,7 +70,7 @@ public enum AiExecutorReason
     NoPath,
     /// <summary>A step was blocked (a living critter near the path's end, a spotted trap, a step that cannot start).</summary>
     StepBlocked,
-    /// <summary>ARC-DEV-302 (GT148): the mover is held (paralysed or stoned, an entangled hero in Steamwoven): the walk waits in place for the hold to end.</summary>
+    /// <summary>ARC-DEV-302 (GT148): the mover is held (paralysed or stoned, an entangled hero in Steamwoven): the hero's walk waits in place for the hold to end (the original ends it, issue #6267), an NPC's melee approach or walk near ends (ARC-AI-5882).</summary>
     StepHeld,
     /// <summary>A step or an attack the owner cannot pay in its subturn: the run is killed.</summary>
     Unpaid,
@@ -197,8 +197,8 @@ public readonly record struct AiAttackFacts(
 public readonly record struct AiReachFacts(int Distance, int WeaponRange, bool Weapon, bool ClearLine);
 
 /// <summary>Whether a walk goal's next step is blocked: an occupied tile waits 0..300 ms before the walk gives up, a step that cannot
-/// start gives up at once (ledger EX20). ARC-DEV-302 (GT148): a held mover (paralysed or stoned, and in Steamwoven an entangled hero) waits in place: the step start answers false, the node
-/// starts again in the next frame and the run stays, so the walk goes on to its old destination when the hold ends.</summary>
+/// start gives up at once (ledger EX20). ARC-DEV-302 (GT148): a held mover (paralysed or stoned, and in Steamwoven an entangled hero) starts no step. The hero's
+/// walk asks again in the next frame (the original ends it, issue #6267); an NPC's run ends (ARC-AI-5882, GT213).</summary>
 public enum AiStepBlock
 {
     Clear,
@@ -225,7 +225,11 @@ public enum AiCastGoalStart
 /// (<see cref="Plays"/> false: the target re-check 0x456A90 at the play's start failed, or the spell has no art to play) the cast is
 /// released at once and the goal ends. Otherwise the game milliseconds to the action frame, then to the play's end.
 /// </summary>
-public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0);
+public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0)
+{
+    /// <summary>The cast eye candy the goal holds and shows on its caster until it ends; null when nobody draws it.</summary>
+    public GoalEyeCandy? EyeCandy { get; init; }
+}
 
 /// <summary>The animation an action goal plays (the art's animation number: 12 a skill and pick locks, 14 a throw).</summary>
 public enum AiActionAnimation
@@ -486,6 +490,8 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>Turns the object to <paramref name="target"/> (0x42C0F0) or to <paramref name="tile"/> (0x42C390): false for a missing
     /// object, a stoned object (spell flag 0x10000) or a stunned or paralysed critter (critter flags 0x60).</summary>
     bool FaceForAction(string id, string? target, CellCoord? tile);
+    /// <summary>Whether the object's body has the ART of the action's animation: the art node of the throw (0x42BD40) tests it before the thrower turns.</summary>
+    bool HasActionArt(string id, AiActionAnimation animation) => true;
     /// <summary>Sets the action's animation (0x42BD40) and starts it (0x42CB10, 0x42D300): its start and timing.</summary>
     AiActionSwing BeginAction(string id, AiActionAnimation animation);
     /// <summary>The skill attempt's invocation (0x42A2A0 after its 4 action points: 0x4C7090 with the skill, the user, the target and the

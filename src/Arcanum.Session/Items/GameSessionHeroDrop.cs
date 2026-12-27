@@ -23,16 +23,18 @@ public sealed partial class GameSessionOwner
     /// item's facts are the session's own worn record's (its no-drop flag and script points); <paramref name="item"/> gives a listed
     /// item's. With <paramref name="triggers"/>, a worn item's unwear executor runs (0x4CBFC0) before the move and its points 25 and 28 (ARC-SCRIPT-4286, ledger BTO4), then the removal's spell
     /// steps (<see cref="ISessionItemTriggers.Remove"/>: its runs ended, the drop withdrawal; ledger IU9). One revision for the move.
-    /// The caller places the actor on the hero's current tile first.
+    /// The caller places the actor on the hero's current tile first. With <paramref name="intoPile"/> the item is given to that junk pile of the actor's map in the loot window instead (R5773-3):
+    /// no drop script, a full pile refuses (<see cref="GameSessionFailure.InsertRefused"/>), and the item's insert-item script (21) runs last with the pile as the triggerer.
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x461A70, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     [OriginalFunction(0x461AB0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x466E00, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x467860, OriginalFunctionScope.Partial)]
     public InventoryMutationResult DropHeroItem(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts = null,
-        ISessionItemTriggers? triggers = null)
+        ISessionItemTriggers? triggers = null, string? intoPile = null)
     {
-        var result = DropHero(expected, entity, item, scripts, triggers, out var unwear);
+        SessionItemTriggerResult? unwear = null;
+        var result = WithLootedPile(intoPile, () => DropHero(expected, entity, item, scripts, triggers, intoPile, out unwear));
         // ARC-SCRIPT-4286 (BTO4, PI2): the unwear executor ran inside the move, before points 25 and 28; a drop refused after it still reports what the executor did.
         if (unwear is not null && result.Disposition != GameSessionDisposition.Changed) return result with { ItemSpells = [unwear], Version = Version };
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed) return result;
@@ -45,15 +47,15 @@ public sealed partial class GameSessionOwner
     }
 
     private InventoryMutationResult DropHero(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, out SessionItemTriggerResult? unwear)
+        ISessionItemTriggers? triggers, string? intoPile, out SessionItemTriggerResult? unwear)
     {
-        var result = DropHeroMove(expected, entity, item, scripts, triggers, out var gate, out unwear);
+        var result = DropHeroMove(expected, entity, item, scripts, triggers, intoPile, out var gate, out unwear);
         // ARC-SCRIPT-4396 (IE1): a drop script that ran at its line keeps its effects when the drop is refused after it.
         return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
     }
 
     private InventoryMutationResult DropHeroMove(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, out ItemScriptRuns? gateAtLine, out SessionItemTriggerResult? unwear)
+        ISessionItemTriggers? triggers, string? intoPile, out ItemScriptRuns? gateAtLine, out SessionItemTriggerResult? unwear)
     {
         gateAtLine = null;
         unwear = null;
@@ -62,11 +64,12 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(entity) || item.ScriptPoints is null || !Enum.IsDefined(item.Kind.Type) ||
             item.ScriptPoints.Any(point => point is < 0 or > SessionScriptPoint.Last)) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (!_drops.CellFor(intoPile, out var cell)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (HeldKind(entity) is not { } kind) return RejectItem(GameSessionFailure.ItemNotAvailable);
         if (kind != item.Kind) return RejectItem(GameSessionFailure.InventoryMismatch);
         var slot = _equipment.SlotOf(entity);
         var worn = slot is { } wornIn ? _equipment.Worn[wornIn] : null;
-        var points = (worn?.ScriptPoints ?? item.ScriptPoints).Where(point => point is SessionScriptPoint.Drop or SessionScriptPoint.RemoveItem ||
+        var points = (worn?.ScriptPoints ?? item.ScriptPoints).Where(point => point is SessionScriptPoint.Drop or SessionScriptPoint.RemoveItem || intoPile is not null && point == SessionScriptPoint.InsertItem ||
             worn is not null && point == SessionScriptPoint.WieldOff).ToHashSet();
         // A taken item's attached origin seed shows its drop script too (the critical drop's test).
         if (HeroItemDropScript(entity)) points.Add(SessionScriptPoint.Drop);
@@ -74,6 +77,7 @@ public sealed partial class GameSessionOwner
         if (scripts?.CarriedRowPoints(entity) is { } carried)
             foreach (var point in (ReadOnlySpan<int>)[SessionScriptPoint.Drop, SessionScriptPoint.RemoveItem])
                 if (HasLiveCarriedScript(entity, carried, point)) points.Add(point);
+        if (intoPile is not null) points.Remove(SessionScriptPoint.Drop);
         if (scripts is null && points.Count > 0) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (triggers is null && (worn?.ItemSpells == true || HasItemRuns(entity))) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
@@ -102,8 +106,8 @@ public sealed partial class GameSessionOwner
         }
         // Session policy, as the pickup's (IE1): the drop is refused; what the drop script did is kept (PI1, GateKept).
         if (item.NoDrop || worn?.Item.NoDrop == true) return RejectItem(GameSessionFailure.ItemNotDroppable) with { Scripts = runs?.Runs ?? [] };
-        var cell = _actor.Cell;
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit) with { Scripts = runs?.Runs ?? [] };
+        if (intoPile is not null && !_drops.HasRoom(entity, intoPile)) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);
         // ARC-SCRIPT-4286 (ledger BTO4, PI2): the removal runs the unwear executor (0x4CBFC0) before the wield-off point 25, as the take-off's does (ARC-SCRIPT-4273). The executor acts at once,
         // so the move is checked again after it: the item must still be the hero's worn item of the same slot.
         if (triggers is not null && slot is { } wornSlot)
@@ -119,14 +123,15 @@ public sealed partial class GameSessionOwner
         {
             // The original's order (0x461AB0, 0x466E00 → 0x467860): the item leaves the hero and lies on the tile, then wield off 25 (a worn place) and remove item 28 run at their lines.
             // A script that picks the item up again or destroys it leaves the drop's result as the move made it.
-            PlaceHeroItem(entity, cell);
+            PlaceHeroItem(entity, cell, into: intoPile);
             var moved = _revision;
             if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs!.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
             if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
+            if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.InsertItem) && _inventory.Objects.PileOf(entity)?.Entity == intoPile) runs.Run(SessionScriptPoint.InsertItem, entity, intoPile!, null);
             ThrowIfDisposed();
             return AtLineEnded(runs, entity, null, null, moved);
         }
-        PlaceHeroItem(entity, cell);
+        PlaceHeroItem(entity, cell, into: intoPile);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version)
             { Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
     }
@@ -137,7 +142,7 @@ public sealed partial class GameSessionOwner
     /// the stack (the stack goes at exactly the count, a deletion that runs its remove-item script (28, ARC-SCRIPT-2900), else it keeps the rest), then a new object
     /// of <paramref name="newStackKind"/> carries them (0x465A40: the original creates the type's base prototype; the host names the kind)
     /// and the drop's placement lays it on the hero's tile (0x466E50: a junk pile, then the decay timer). It joins the hero's placed items
-    /// as a made item. Unlike an ordinary item's drop (<see cref="DropHeroItem"/>) the stack's drop script and no-drop flag are not
+    /// as a made item, or joins a stack of its kind in a junk pile there and the item the result names is destroyed (R5774-1). Unlike an ordinary item's drop (<see cref="DropHeroItem"/>) the stack's drop script and no-drop flag are not
     /// consulted: the original's gold and ammunition path never reaches 0x461A70. No insert check, no events, no action points (IW8).
     /// A count of 0 changes nothing (<see cref="GameSessionDisposition.NoChange"/>), as the original's request does (QW5).
     /// Refused before any effect: an invalid input (<see cref="GameSessionFailure.InvalidItem"/>), a negative count or a kind that is
@@ -145,20 +150,24 @@ public sealed partial class GameSessionOwner
     /// (<see cref="GameSessionFailure.ItemNotAvailable"/>), fewer units than the count (<see cref="GameSessionFailure.AmmoShort"/>),
     /// the tile (<see cref="GameSessionFailure.DropTileUnfit"/>), a full list, record budget or no free made number
     /// (<see cref="GameSessionFailure.BudgetExceeded"/>), the revision. One revision. The caller places the actor on the hero's current
-    /// tile first.
+    /// tile first. With <paramref name="intoPile"/> the units are given to that junk pile of the actor's map (R5773-2); a stack with an insert-item script is refused then (not run here).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x465A40, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public InventoryMutationResult DropHeroAmmo(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts = null)
+    public InventoryMutationResult DropHeroAmmo(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts = null, string? intoPile = null) =>
+        WithLootedPile(intoPile, () => DropHeroAmmoMove(expected, stack, count, newStackKind, scripts, intoPile));
+
+    private InventoryMutationResult DropHeroAmmoMove(GameSessionVersion expected, string stack, int count, SessionItemKind newStackKind, ISessionItemScriptHost? scripts, string? intoPile)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(stack)) return RejectItem(GameSessionFailure.InvalidItem);
         if (count < 0 || newStackKind.Type != SessionItemType.Ammo) return RejectItem(GameSessionFailure.InvalidAmmo);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (!_drops.CellFor(intoPile, out var cell)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (!HeroHeld().Any(held => held.Entity == stack && held.Kind.Type == SessionItemType.Ammo)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var source = _inventory.Ammo[stack];
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
-        var cell = _actor.Cell;
+        if (intoPile is not null && PileHas(stack, SessionScriptPoint.InsertItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
         var emptied = source.Units == count;
         if (emptied && !_durability.Records.ContainsKey(source.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -198,9 +207,9 @@ public sealed partial class GameSessionOwner
         var item = CreateMadeItem(new(entity, newStackKind, SessionCreatePlace.HeroList, CreatedWeight(newStackKind.Prototype)));
         _inventory.AddStack(new(item.Entity, source.AmmoType, count));
         // The placement is the drop's (junk pile, decay) and makes the one revision.
-        PlaceHeroItem(item.Entity, cell);
+        PlaceHeroItem(item.Entity, cell, into: intoPile);
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { OnTile = _drops.LiesBeside(item.Entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>
@@ -210,23 +219,28 @@ public sealed partial class GameSessionOwner
     /// carries them (0x464970: the original creates the base prototype 9056; the host names the kind) and the drop's placement lays it on the
     /// hero's tile (0x466E50: a junk pile when items lie there, then the decay timer). The new pile is a made item with a coin record
     /// on the ground, picked up with <see cref="PickUpItem"/> or looted from its junk pile,
-    /// which merge its coins into the hero's again. No drop script, no no-drop flag, no insert check, no events, no action points
+    /// which merge its coins into the hero's again; where coins lie in a junk pile it joined them, and the item the result names is destroyed (R5774-1). No drop script, no no-drop flag, no insert check, no events, no action points
     /// (QW5, IW8). A count of 0 changes nothing (<see cref="GameSessionDisposition.NoChange"/>). Refused before any effect: a negative
     /// count or a kind that is not gold (<see cref="GameSessionFailure.InvalidItem"/>), the version, no hero
     /// (<see cref="GameSessionFailure.GoldUnavailable"/>), fewer coins than the count (<see cref="GameSessionFailure.GoldShort"/>), the tile
     /// (<see cref="GameSessionFailure.DropTileUnfit"/>), a full record budget or no free made number
     /// (<see cref="GameSessionFailure.BudgetExceeded"/>), the revision. One revision. The caller places the actor on the hero's current tile first.
+    /// With <paramref name="intoPile"/> the coins are given to that junk pile of the actor's map (R5773-2); a hero's pile with an insert-item script is refused then (not run here).
     /// </summary>
     [OriginalFunction(0x464970, OriginalFunctionScope.Partial)]
-    public InventoryMutationResult DropHeroGold(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts = null)
+    public InventoryMutationResult DropHeroGold(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts = null, string? intoPile = null) =>
+        WithLootedPile(intoPile, () => DropHeroGoldMove(expected, count, pileKind, scripts, intoPile));
+
+    private InventoryMutationResult DropHeroGoldMove(GameSessionVersion expected, int count, SessionItemKind pileKind, ISessionItemScriptHost? scripts, string? intoPile)
     {
         ThrowIfDisposed();
         if (count < 0 || pileKind.Type != SessionItemType.Gold) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (!_drops.CellFor(intoPile, out var cell)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
-        var cell = _actor.Cell;
+        if (intoPile is not null && WithHeroGoldObject(HeroGoldPoints).Contains(SessionScriptPoint.InsertItem)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
         if (GoldRecordCount >= _limits.MaxGoldRecords || _inventory.Held + 1 > _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -259,12 +273,11 @@ public sealed partial class GameSessionOwner
         var map = _actor.Map;
         CreateMadeItem(new(entity, pileKind, SessionCreatePlace.Ground, weight, 0, null, map, cell, SessionPlacedSource.Made));
         _inventory.AddPile(entity, count);
-        // The drop's placement (junk pile, decay) as the hero's other drops make it.
-        SettleDrop(entity, map, cell);
-        ScheduleDecay(entity, map);
+        // The drop's placement (junk pile, decay) as the hero's other drops make it, or the pile they are given to.
+        _drops.Lay(entity, map, cell, intoPile);
         Revise();
         if (standing) DeliverStanding(runs);
-        return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
+        return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { OnTile = _drops.LiesBeside(entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
 
     /// <summary>

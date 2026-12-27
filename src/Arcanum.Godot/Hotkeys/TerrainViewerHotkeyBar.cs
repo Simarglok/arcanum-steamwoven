@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
             _hotkeyItemIconCache.Clear();
             if (!SelfTestBootstrap && module is not null)
             {
-                _hotkeyItemIcons = AreaItemIcons.Open(module, out var detail);
+                _hotkeyItemIcons = ItemPictures.Open(module, out var detail);
                 GD.Print($"ARC-UI-032 hotkey item icons {detail}");
             }
             _hotkeyBarShown = null;
@@ -205,7 +205,7 @@ public partial class TerrainViewerApp
         var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
         (Texture2D[]? Icon, string Detail, int? TypeIcon) shown = icon.Status switch
         {
-            AreaItemIconStatus.InventoryArt => ([HotkeyTexture(icon.Art!)], icon.Detail, null),
+            AreaItemIconStatus.InventoryArt => ([ItemPictures.Texture(icon.Art!)], icon.Detail, null),
             AreaItemIconStatus.TypeIcon => (Art(icon.TypeIcon!.Value), icon.Detail, icon.TypeIcon),
             _ => (null, icon.Detail, null),
         };
@@ -257,8 +257,9 @@ public partial class TerrainViewerApp
         _hotkeyDrag = null;
         _hotkeyBarView?.SetDrag(false, null);
         _hiddenHotkeys?.View.SetDrag(false, null);
+        var dragged = drag.Kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[drag.Entry] : drag.Payload!;
         // ARC-UI-087 (HK15): an item entry dragged off the bar leaves its item on the game cursor (the entry itself is emptied, the fix of the original's lost hidden entry).
-        var heldOff = drop.Kind == HotkeyDropKind.Clear && drag.Kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[drag.Entry] is { Kind: HotkeyKind.Item, Item: { } offItem } ? offItem : null;
+        var heldOff = drop.Kind == HotkeyDropKind.Clear && dragged is { Kind: HotkeyKind.Item, Item: { } offItem } ? offItem : null;
         GameSessionMutationResult? result = drop.Kind switch
         {
             HotkeyDropKind.Move => session.MoveHotkey(session.Version, drop.Source, drop.Target),
@@ -266,6 +267,7 @@ public partial class TerrainViewerApp
             HotkeyDropKind.Clear => session.ClearHotkey(session.Version, drop.Source),
             _ => null,
         };
+        _sound.PlayReleasedItemSounds(HotkeyBarRules.DropSoundItem(drop, dragged));
         _hotkeyNotice = $"hotkey drop {drop.Kind}{(target is { } at ? " on " + KeyName(at) : " off the bar")}{(result is { } done ? $": {done.Disposition} {done.Failure}" : "")}";
         if (heldOff is not null && result is { Disposition: GameSessionDisposition.Changed })
             _hotkeyNotice += HoldItemOnGameCursor(heldOff, "hotkey-drag") is { } why ? $"; {why}" : "; the item is on the cursor";

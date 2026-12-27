@@ -32,7 +32,7 @@ namespace Arcanum.TerrainViewer;
 // 0x5570D0).
 public partial class TerrainViewerApp
 {
-    private protected SessionSpellRecord[]? _spellRecords;
+    private protected SessionSpellRecord[]? _spellRecords => _spellReader.Records;
     private readonly KeptWith<GameSessionOwner, SessionSpellCaster> _spellCasters = new();
     private protected SessionSpellCaster? _spellCaster => _spellCasters.Of(_areaSession);
     private protected readonly ShownCastMap _castMaps = new();
@@ -63,7 +63,6 @@ public partial class TerrainViewerApp
     private protected SessionSpellRecord[]? SpellRecordsNow()
     {
         AdoptSpellData();
-        if (_spellRecords is null && _spellData?.Data is { } data) _spellRecords = AreaSpellCasting.Records(data);
         return _spellRecords;
     }
 
@@ -80,7 +79,7 @@ public partial class TerrainViewerApp
             ClearEyeCandy("the map changed");
         }
         var runtimeMap = area.Snapshot.RuntimeMap;
-        var made = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, AreaEvents,
+        var made = new SessionSpellCaster(owner, _spellReader.Record, map, AreaEvents,
             id => HeroItemSpells(id, true) ?? _combatHost!.NpcItemSpells(owner, id) ?? _combatHost.ContainerItemSpells(owner, id));
         // ARC-DEV-4420: the hooks are wired by the shared AreaSpellCasterHost, the headless quest kit's too.
         AreaSpellCasterHost.Wire(made, new()
@@ -93,6 +92,7 @@ public partial class TerrainViewerApp
             DamageStepApplied = AskNearDeathOfCastStep,
             UseObject = UseScriptOfCast,
             LaunchTrapShot = Flights.LaunchTrapShot,
+            TrapFires = firing => EyeCandyHostNow()?.PlayTrapFired(firing),
             Teleport = NewSpellTeleportHost(),
             // The hero's effect tables (effect.mes, the module's gameeffect.mes); a rule the session refuses is none.
             EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_areaEffectRules, number),
@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
         var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
         map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
-        map.LaidTrapOfKey = key => _groundOnly.TryGetValue(key, out var laid) && laid.Row.Type == CreatedObjectRows.TrapType ? laid.Entity : null;
+        map.DrawnEntityOfKey = key => _groundOnly.TryGetValue(key, out var drawn) ? drawn.Entity : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
         return _castMaps.Set(owner, area, grid, _areaPortals, _combatHost!, map);
@@ -468,23 +468,23 @@ public partial class TerrainViewerApp
     // A key-up lost to a focus change cannot leave an Alt held: some Alt must still be down (as the attack's left Alt).
     private bool SpellAltHeld => (_spellAltLeft || _spellAltRight) && Godot.Input.IsKeyPressed(Key.Alt);
 
+    /// <summary>The map tile under a screen point; null beyond the edge of the map's coordinates.</summary>
+    private SpellLocation? PointedTile(Vector2 screen)
+    {
+        if (_canvas is null || _worldActor.Session is not AreaGridSession grid) return null;
+        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        return AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell && grid.Chart.ToWorld(cell) is { X: >= 0 and <= uint.MaxValue, Y: >= 0 and <= uint.MaxValue } at ? new SpellLocation((uint)at.X, (uint)at.Y) : null;
+    }
+
     /// <summary>What the cursor would cast at under the screen point (ARC-MAGIC-021: the pick 0x4F28A0's order, SU15–SU19): the object
     /// the screen pick finds there (seeing through what the mask spares), else the objects on the tile under the point (the hero
     /// first, then the map's rows), else the tile; an object that fails stands for its own tile once more. Null when the cursor is
     /// closed or there is no cast host; with no tile under the point only the object is tried.</summary>
     private (string? Object, SpellLocation Tile, SpellTargetTest Test)? SpellTargetAt(Vector2 screen)
     {
-        if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is not { } map || _canvas is null
-            || _worldActor.Session is not AreaGridSession grid) return null;
-        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared()) is { } found ? SpellPickId(found) : null;
-        var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
-        SpellLocation? tile = null;
-        if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is { } cell)
-        {
-            var world = grid.Chart.ToWorld(cell);
-            tile = new SpellLocation(checked((uint)world.X), checked((uint)world.Y));
-        }
-        var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, at, tile);
+        if (_spellTargeting is not { } targeting || SpellCasterNow() is not { } caster || _spellCastMap is null || _canvas is null || _worldActor.Session is not AreaGridSession) return null;
+        var at = AreaObjectAtScreen(screen, spared: SpellPickSpared(), mask: 0) is { } found ? SpellPickId(found) : null;
+        var pick = caster.PickTarget(SessionSpellCaster.Hero, targeting.Spell, targeting.Mask, at, PointedTile(screen));
         return (pick.Object?.Id, pick.Tile, pick.Test);
     }
 
@@ -646,8 +646,8 @@ public partial class TerrainViewerApp
             foreach (var hit in hits)
             {
                 GD.Print($"ARC-COMBAT-025 item-damage target={hit.Id} condition={hit.Item.Condition} break={hit.Item.Break} host={hit.Host}");
-                // ARC-COMBAT-1138: an item lying on the map floats its damage line over its cell; a worn item has no row and no cell to float over.
-                if (_castHostMap?.Row(hit.Id) is { } row)
+                // ARC-COMBAT-1138: an item lying on the map floats its damage line over the cell it lay on; a worn item has no row and no cell to float over.
+                if ((hit.Lay ?? _castHostMap?.Row(hit.Id)) is { } row)
                 {
                     FloatObjectDamage(hit.Id, row, AreaCombatFloaters.Of(hit));
                     RunObjectBreakSteps(row, hit.Host, false, false, hit.Breaker);

@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
@@ -15,7 +16,7 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class HeroAttackArtTests
 {
-    private const string Digest = "0000000000000000000000000000000000000000000000000000000000000000";
+    private const string Npc = "oid:11111111-2222-3333-4444-555555555555", Digest = "0000000000000000000000000000000000000000000000000000000000000000";
     private const uint Standing = 0x28000000u, ShortMonster = 0xC0000000u, TallMonster = 0xC0000000u | 8u << 23;
 
     private static AreaObjectRecord Target(uint art, uint flags = 0)
@@ -42,21 +43,38 @@ public sealed class HeroAttackArtTests
     public void TheAttackAnimationReadsTheTargetsPlacedArtAndFlags()
     {
         // A standing critter: the attack; shrunk (object flag 0x80): the low attack; lying in a fall (7): the low attack.
-        Assert.AreEqual(20, HeroAttackArt.Animation(CombatSkill.Melee, Target(Standing), null));
-        Assert.AreEqual(21, HeroAttackArt.Animation(CombatSkill.Melee, Target(Standing, WeaponArtRules.ShrunkFlag), null));
-        Assert.AreEqual(21, HeroAttackArt.Animation(CombatSkill.Melee, Target(Standing), 7));
+        Assert.AreEqual(20, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(Standing), Npc, null));
+        Assert.AreEqual(21, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(Standing, WeaponArtRules.ShrunkFlag), Npc, null));
+        Assert.AreEqual(21, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(Standing), Npc, 7));
         // A placed art lying (animation 9) without a host override; a bloody death (18) is no low target.
-        Assert.AreEqual(21, HeroAttackArt.Animation(CombatSkill.Bow, Target(Standing | 9u << 6), null));
-        Assert.AreEqual(20, HeroAttackArt.Animation(CombatSkill.Melee, Target(Standing), 18));
+        Assert.AreEqual(21, HeroAttackArt.Animation(null, CombatSkill.Bow, Target(Standing | 9u << 6), Npc, null));
+        Assert.AreEqual(20, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(Standing), Npc, 18));
         // The host's animation wins over the placed art's.
-        Assert.AreEqual(20, HeroAttackArt.Animation(CombatSkill.Melee, Target(Standing | 9u << 6), 0));
+        Assert.AreEqual(20, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(Standing | 9u << 6), Npc, 0));
         // A short monster species (0) takes the low attack, a tall one (8) the attack.
-        Assert.AreEqual(21, HeroAttackArt.Animation(CombatSkill.Melee, Target(ShortMonster), null));
-        Assert.AreEqual(20, HeroAttackArt.Animation(CombatSkill.Melee, Target(TallMonster), null));
+        Assert.AreEqual(21, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(ShortMonster), Npc, null));
+        Assert.AreEqual(20, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(TallMonster), Npc, null));
         // An object's art has no animation (0x503E20 answers 0): bits 6..10 of a scenery art do not make it lying.
-        Assert.AreEqual(20, HeroAttackArt.Animation(CombatSkill.Melee, Target(0x50000000u | 7u << 6), null));
+        Assert.AreEqual(20, HeroAttackArt.Animation(null, CombatSkill.Melee, Target(0x50000000u | 7u << 6), Npc, null));
         // A returning weapon (the throwing skill) throws, whatever the target.
-        Assert.AreEqual(14, HeroAttackArt.Animation(CombatSkill.Throwing, Target(ShortMonster, WeaponArtRules.ShrunkFlag), 7));
+        Assert.AreEqual(14, HeroAttackArt.Animation(null, CombatSkill.Throwing, Target(ShortMonster, WeaponArtRules.ShrunkFlag), Npc, 7));
+    }
+
+    [TestMethod]
+    public void TheHerosAttackOnATargetTheShrinkSpellHoldsIsTheLowAttackUntilItEnds()
+    {
+        // The attack node (0x42B9C0) reads the flags of the object itself: the placed row does not change, the session's written flag does.
+        using var f = AreaAiHostRebindTests.Open();
+        int Attack() => HeroAttackArt.Animation(f.Session, CombatSkill.Melee, Target(Standing), f.B, null);
+        void Shrink(bool on) => Assert.AreEqual(GameSessionFailure.None,
+            f.Session.WriteObjectFlag(f.Session.Version, f.B, SessionObjectFlagField.Object, SessionSpellCaster.ObjectShrunk, on, dataHas: false).Failure);
+        Assert.AreEqual(20, Attack());
+        Shrink(true);
+        Assert.AreEqual(21, Attack());
+        Assert.AreEqual(20, HeroAttackArt.Animation(f.Session, CombatSkill.Melee, Target(Standing), f.A, null), "another target is not shrunk");
+        Assert.AreEqual(14, HeroAttackArt.Animation(f.Session, CombatSkill.Throwing, Target(Standing), f.B, null), "a returning weapon still throws");
+        Shrink(false);
+        Assert.AreEqual(20, Attack());
     }
 
     [TestMethod]
@@ -145,6 +163,23 @@ public sealed class HeroAttackArtTests
             Assert.IsNull(load.Profile.LowAttack); Assert.IsNull(load.Profile.Throw);
             Assert.AreEqual((50, 5), (load.Textures.Count, load.Profile.Actions.Count));
         }
+    }
+
+    [TestMethod]
+    public void ABodyReadsItsSkillArtUnarmedAndWithoutOneLoadsWithoutIt()
+    {
+        var body = AreaHeroKnockdownTests.LoadWoman(("art/critter/HMF/HMFUWXAm.art", AreaHeroKnockdownTests.Art(9, 7, actionFrame: 8)));
+        Assert.AreEqual((9, 7, 8, ActorDiagnosticProfile.HumanSkillSelector), (body.Profile.Skill!.FramesPerGroup, body.Profile.Skill.RawFramesPerSecond, body.Profile.Skill.ActionFrame, body.Profile.Skill.Selector));
+        Assert.AreEqual((95, 95), (body.Profile.DistinctKeys, body.Textures.Count));
+        Assert.AreEqual(ActorDiagnosticAction.Skill, body.Profile.ActionFor(body.Profile.Skill.Selector));
+        Assert.AreEqual(ActorDiagnosticProfile.HumanSkillSelector, ActorDiagnosticProfile.HumanSelector(ActorDiagnosticAction.Skill));
+        Assert.AreEqual(ActorDiagnosticAction.Skill, body.Plan(new ActorDiagnosticPlacementInput(6, 1, 0, 0, 0, 0, ActorDiagnosticRenderBranch.NormalUncached,
+            100, false, ActorDiagnosticAction.Skill, 5, 8, 0, 0, 0, 0, 0, 0)).Current.Action);
+        Assert.IsNull(AreaHeroKnockdownTests.LoadWoman().Profile.Skill);
+        // In combat mode the sword and the shield are off the body while the clip plays, and no other ART stands in for it.
+        var armed = new HeroBody(0, 1, 2, 0, 3, 1);
+        Assert.AreEqual("art/critter/HMM/HMMLAXAm.art", armed.ArtPath(armed.Selector(ActorDiagnosticProfile.HumanSkillSelector)));
+        Assert.AreEqual(1, armed.Candidates(ActorDiagnosticProfile.HumanSkillSelector).Count);
     }
 
     [TestMethod]

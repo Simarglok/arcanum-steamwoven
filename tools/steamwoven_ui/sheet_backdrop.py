@@ -103,8 +103,8 @@ RECESS_EDGES = ((PAGE_PIT, 0.49, 2.05), (SCHEMES_WELL, 1.0, 1.7))
 SKILL_DISC_X = ((31.99, 98.35), (205.75, 98.57))   # row 0 centres (left = minus, right = plus) in panel units; rows 66 apart
 SKILL_DISC_PIT = 14.4
 SKILL_DISC_ERASE = 15.6
-# ARC-UI-4573: the lens knot. The lens circle of the editor's window (the common place, the circle inscribed in the 89 unit square at (12, 9)); the lens ring part's brass band lies 44.3..47.5 units from it (hardware_kit.py).
-LENS_CENTRE = (56.5, 53.5)
+# ARC-UI-4573: the lens knot. The lens circle of the editor's window (the common place, the circle inscribed in the 89 unit square at (12, 10), the original's); the lens ring part's brass band lies 44.3..47.5 units from it (hardware_kit.py).
+LENS_CENTRE = (56.5, 54.5)
 LENS_RING_INNER = 44.3                           # the ring part's inner brass edge (units; opaque from about 44.5), for the record
 KNOT_SCALE = 1.0                                 # the pack draws art 22 at 4 px per unit and its knot 0.8 % wider than the original's (inner edge of its ring 46.42 against 46.03 units): kept 1:1, the measured difference is under half a unit at the rim
 LENS_RING_VISIBLE = 44.25                        # where the lens ring part's brass is seen to begin in the game (units; the half-level edge measured in renders at 2560, 1920 and 1024 is 44.19 to 44.30)

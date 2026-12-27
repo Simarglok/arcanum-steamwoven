@@ -1,9 +1,11 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
@@ -141,18 +143,22 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     }
 
     /// <summary>ARC-MAGIC-021: the cast's id of a row by its key, or null (a carried item). ARC-DEV-076 (MIG3): a visiting companion's
-    /// row, another map's or another window's, is found too (by its entity).</summary>
+    /// row, another map's or another window's, is found too (by its entity). ARC-MAGIC-5837: an item lying on the map's ground is found whatever its row: one whose data puts it in a holder (flag 0x1000), and one drawn
+    /// under a key of the view's own (<see cref="DrawnEntityOfKey"/>: a kit or made item, another map's), as is a junk pile the session made.</summary>
     public string? IdOf(AreaObjectKey key)
     {
         SyncVisitors();
-        return _keys.GetValueOrDefault(key) ?? LaidTrapOfKey?.Invoke(key);
+        if (_keys.GetValueOrDefault(key) is { } listed) return listed;
+        if (_combat.Entity(_map, key) is { } own && Ground(own) is not null) return own;
+        return DrawnEntityOfKey?.Invoke(key) is { } drawn && (Ground(drawn) is not null || JunkPile(drawn) is not null || TrapMarker(drawn) is not null) ? drawn : null;
     }
 
     /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a created object that still stands, by its session entity: a laid trap marker (<see cref="AreaTraps.LaidTarget"/>) or, since ARC-MAGIC-5489, a scenery (<see cref="AreaCreatedSceneryTargets.Target"/>); null for any other object. Null: no created object takes damage.</summary>
     public Func<string, AreaObjectAttackTarget?>? CreatedTarget { get; set; }
 
-    /// <summary>ARC-TECHNOLOGY-5471: the session entity of the laid trap marker drawn under a key of the view's own, so a cast's pixel pick finds it; null for any other key.</summary>
-    public Func<AreaObjectKey, string?>? LaidTrapOfKey { get; set; }
+    /// <summary>The session entity of the object the view draws under a key of its own (it has no row among the map's), so a cast's pixel pick finds it; null for any other key. <see cref="IdOf"/> takes only a laid trap marker
+    /// (ARC-TECHNOLOGY-5471), an item on the ground and a junk pile (ARC-MAGIC-5837) from it.</summary>
+    public Func<AreaObjectKey, string?>? DrawnEntityOfKey { get; set; }
 
     // The rows of the created objects a damage reached: the host reads the row of a hit after the break took the object away.
     private readonly Dictionary<string, AreaObjectRecord> _laidRows = new(StringComparer.Ordinal);
@@ -200,7 +206,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         SyncVisitors();
         // ARC-UI-031: a carried item (object flag 0x1000) is no map object either: the cast host's item lookup places it at its holder.
         return !_held(id) && _rows.TryGetValue(id, out var row) && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0
-            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id) ?? JunkPile(id) ?? TrapMarker(id);
+            && Cell(row, _placed()) is { } cell ? RowObject(id, row, cell) : DroppedItem(id) ?? GroundItem(id) ?? JunkPile(id) ?? TrapMarker(id);
     }
 
     // ARC-TECHNOLOGY-5459: a laid trap marker by its session entity (the trapped object of a firing): a trap object on its cell.
@@ -227,7 +233,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         if (SessionJunkPile.Number(id) is null) return null;
         foreach (var pile in _session.QueryJunkPiles())
             if (pile.Entity == id)
-                return pile.Map.RuntimeMap == _map ? new(id, SpellTargetObject.Container, Location(pile.Cell), HitPoints: 1) : null;
+                return pile.Map.RuntimeMap == _map ? new(id, SpellTargetObject.Container, Location(pile.Cell), ObjectFlags: JunkPileRules.ObjectFlags, HitPoints: 1, ContainerFlags: JunkPileRules.ContainerFlags) : null;
         return null;
     }
 
@@ -236,8 +242,30 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     private SpellTargetObject? DroppedItem(string id)
     {
         if (_session.QueryDroppedItem(id) is not { } dropped || dropped.Map.RuntimeMap != _map) return null;
-        return new(id, (int)dropped.Item.Facts.Kind.Type, Location(dropped.Cell), HitPoints: 1, Weight: ItemWeight(id));
+        return new(id, (int)dropped.Item.Facts.Kind.Type, Location(dropped.Cell), ItemFlags(id), HitPoints: 1, Weight: ItemWeight(id));
     }
+
+    // Any other item on the map's ground, such as one a broken container spilled (its row carries the carried flag, or it has none here; ARC-MAGIC-5837).
+    private SpellTargetObject? GroundItem(string id) => Ground(id) is { } lying && !_session.QueryItemInFlight(id)
+        ? new(id, (int)lying.Item.Facts.Kind.Type, Location(lying.Cell), ItemFlags(id), HitPoints: 1, Weight: ItemWeight(id)) : null;
+
+    // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
+    private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
+
+    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else a bare one that names it. Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
+    private AreaObjectRecord? LyingRow(string id)
+    {
+        if (Ground(id) is not { } lying) return null;
+        var kind = lying.Item.Facts.Kind;
+        if ((_rows.GetValueOrDefault(id) ?? _combat.Known(_session, _map).Item(id)) is not { } row)
+            return Arcanum.Data.Objects.CreatedObjectRows.GroundItem((int)kind.Type, kind.Prototype, id, _map, lying.Cell.X, lying.Cell.Y);
+        return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
+            : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
+    }
+
+    // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
+    private int ItemFlags(string id) => Ground(id) is not { } lying ? 0
+        : (lying.Item.Facts.Invulnerable || ((GroundFields(id)?.Object.Flags ?? 0) & SpellTargetObject.Invulnerable) != 0 ? SpellTargetObject.Invulnerable : 0) | (_session.QueryItemOff(new SessionMapId(_map), id, lying.Item.Facts.OffInData) ? OffFlag : 0);
 
     // ARC-DEV-259 (B14): an item of the hero's the session lists as placed on this map, and not in flight, is a map object on its cell: a thrown
     // grenade is its own parent (0x450A50) and source when its shot's end fires the item event (0x4CBDB0), so the cast host must find it. The
@@ -249,7 +277,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         {
             if (placed.Entity != id) continue;
             if (placed.Map.RuntimeMap != _map || _session.QueryItemInFlight(id) || _session.IsItemDestroyed(id)) return null;
-            return new(id, (int)placed.Kind.Type, Location(placed.Cell), HitPoints: 1, Weight: ItemWeight(id));
+            return new(id, (int)placed.Kind.Type, Location(placed.Cell), ItemFlags(id), HitPoints: 1, Weight: ItemWeight(id));
         }
         return null;
     }
@@ -271,22 +299,23 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return moved;
     }
 
-    // ARC-MAGIC-1230 (UO2): the weight of each item lying on the map's ground (the spell area test "weight below 5" reads it), by id, built again when the session's state changed.
-    private (long Revision, Dictionary<string, int> Weights)? _weightsAt;
+    // The items lying loose on the map's ground (in no holder and no junk pile), by id, built again when the session's state or its attached seeds changed.
+    private (long Revision, long Seeds, Dictionary<string, SessionGroundItem> Items)? _groundAt;
 
-    private int ItemWeight(string id)
+    private SessionGroundItem? Ground(string id)
     {
-        if (_weightsAt is not { } known || known.Revision != _session.Version.Revision)
+        var (revision, seeds) = (_session.Version.Revision, _session.QueryInventorySeedGeneration());
+        if (_groundAt is not { } known || known.Revision != revision || known.Seeds != seeds)
         {
-            var weights = new Dictionary<string, int>(StringComparer.Ordinal);
-            if (_session.QueryMapInventory(new SessionMapId(_map)) is { } view)
-                foreach (var ground in view.Ground)
-                    weights[ground.Item.Entity] = _session.QueryItemWeight(ground.Item.Entity)?.Weight ?? ground.Item.Facts.Weight;
-            _weightsAt = known = (_session.Version.Revision, weights);
+            var items = new Dictionary<string, SessionGroundItem>(StringComparer.Ordinal);
+            foreach (var lying in _session.QueryMapInventory(new SessionMapId(_map))?.Ground ?? []) items[lying.Item.Entity] = lying;
+            _groundAt = known = (revision, seeds, items);
         }
-        // An item the ground view does not list (in a junk pile, a pushed carried row) weighs what the session keeps for it, else 0.
-        return known.Weights.TryGetValue(id, out var weight) ? weight : _session.QueryItemWeight(id)?.Weight ?? 0;
+        return known.Items.GetValueOrDefault(id);
     }
+
+    // ARC-MAGIC-1230 (UO2): the weight the spell area test "weight below 5" reads. An item the ground view does not list (in a junk pile, a pushed carried row) weighs what the session keeps for it, else 0.
+    private int ItemWeight(string id) => _session.QueryItemWeight(id)?.Weight ?? Ground(id)?.Item.Facts.Weight ?? 0;
 
     [OriginalFunction(0x440B40, OriginalFunctionScope.Partial)]
     public IReadOnlyList<SpellTargetObject> ObjectsInSquare(SpellLocation centre, int radius, int typeMask)
@@ -472,12 +501,13 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ObjectTarget(id) is { } target ? _session.QueryObjectCombat(target)
         : ItemTarget(id) is { } item ? _session.QueryItemCombat(item.Wear, item.Facts) : null;
 
-    /// <summary>ARC-AI-1755 (RE2, RS5): the stored magic resistance of a row that is no critter, the resistance array's element 4 (the 32-bit word as signed); 0 for no row, a critter row or a missing element.</summary>
+    /// <summary>ARC-AI-1755 (RE2, RS5): the stored magic resistance of a row that is no critter, the resistance array's element 4 (the 32-bit word as signed), or that of an item on the ground with no row here; 0 for no object, a critter row or a missing element.</summary>
     public int ObjectMagicResistance(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
         SyncVisitors();
-        if ((_rows.GetValueOrDefault(id) ?? Laid(id)?.Row) is not { } row || row.Type is PcType or NpcType) return 0;
+        if ((_rows.GetValueOrDefault(id) ?? Laid(id)?.Row) is not { } row) return GroundFields(id)?.Object.Resistances is { Count: > MagicResistanceIndex } own ? own[MagicResistanceIndex] : 0;
+        if (row.Type is PcType or NpcType) return 0;
         var element = row.EffectiveFields.FirstOrDefault(f => f.Slot == ResistanceSlot && f.Presence == AreaPresence.Array)?.Elements.FirstOrDefault(e => e.Key == MagicResistanceIndex);
         return element is { Words: [var word] } && word is >= 0 and <= uint.MaxValue ? unchecked((int)(uint)word) : 0;
     }
@@ -511,9 +541,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-COMBAT-025 (OD1–OD4, OD12): an item takes the same damage through its durability.
         if (ItemTarget(id) is not { } item) return false;
         var breaker = BreakerEntity(id, attacker);
+        var lay = item.OnGround ? LyingRow(id) : null;
         var damaged = _session.DamageItemUnattacked(_session.Version, item.Wear, item.Facts, damage.HitPointDamage, item.OnGround, breaker);
         if (damaged.Item is not { } outcome) return false;
-        _itemHits.Add(new(id, outcome, damaged.Host) { Breaker = breaker, Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
+        _itemHits.Add(new(id, outcome, damaged.Host) { Breaker = breaker, Lay = lay, Amount = Math.Clamp(damage.HitPointDamage, 0, Arcanum.Simulation.Items.ItemDurabilityLimits.MaxDamageStep) });
         return damaged.Disposition == GameSessionDisposition.Changed;
     }
 
@@ -564,13 +595,17 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return hits;
     }
 
-    // An item the damage reaches: lying on the shown map's ground (a row the object-attack host names as an item), or worn by a critter whose worn items a
+    // An item the damage reaches: lying on the shown map's ground (a row the object-attack host names as an item, or an item with no row here), or worn by a critter whose worn items a
     // query listed (listed again now, so an item taken off since is no target). Items in a pack, a container or a junk pile are not reached by areas.
     private (SessionWearItem Wear, SessionObjectBaseline Facts, bool OnGround)? ItemTarget(string id)
     {
         if (_objects is not null && _rows.TryGetValue(id, out var row) && row.Type is not (NpcType or PcType) &&
             _objects(row) is { Item: { } lying, ItemFacts: { } lyingFacts })
             return (lying, lyingFacts, true);
+        // An item on the ground with no row here takes damage by its own fields (ARC-MAGIC-5837).
+        if (_objects is not null && (ItemFlags(id) & OffFlag) == 0 && GroundFields(id) is { } fields
+            && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields) is { } facts)
+            return (wear, facts, true);
         if (!_wornHolder.TryGetValue(id, out var holder)) return null;
         foreach (var item in Worn(holder))
             if (item.Wear.Entity == id) return (item.Wear, item.Facts, false);
@@ -613,8 +648,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     private SpellTargetObject RowObject(string id, AreaObjectRecord row, (long X, long Y) cell)
     {
         var location = new SpellLocation(checked((uint)cell.X), checked((uint)cell.Y));
-        // ARC-SCRIPT-1360: an NPC the data stores off and a heartbeat switched on is no longer off; the gone set (the session's change over the data's) names the NPCs that are.
-        var objectFlags = (row.Type == NpcType ? Flags(row, ObjectFlagsSlot) & ~OffFlag : Flags(row, ObjectFlagsSlot)) | (_gone(row.Key) ? DestroyedOrOff : 0);
+        // ARC-SCRIPT-1360: an NPC the data stores off and a heartbeat switched on is no longer off, nor is night scenery stored off while the hour has it on; the gone set (the session's change over the data's) names the NPCs that are.
+        var objectFlags = (row.Type == NpcType || NightScenery.Is(row) ? Flags(row, ObjectFlagsSlot) & ~OffFlag : Flags(row, ObjectFlagsSlot)) | (_gone(row.Key) ? DestroyedOrOff : 0);
         // ARC-TECHNOLOGY-5471 (0x4BC090, 0x4F2D20, ledger LT6): a trap object's spotted mark clears the don't-draw flag its data stores, so a spell or an explosion reaches it like any drawn object.
         if (row.Type == TrapDeviceRules.ObjectTypeTrap && _session.TrapSpotRecorded(AreaUseScriptHost.Trapped(row))) objectFlags &= ~SpellTargetObject.DontDraw;
         if (row.Type == NpcType && Critter(id) is { } npc && _session.QueryLife(npc.Combat.Target).View is { } life)
@@ -655,6 +690,9 @@ public sealed record AreaItemHit(string Id, ItemDurabilityResult Item, SessionOb
 {
     /// <summary>ARC-SCRIPT-4265 (OD15): as <see cref="AreaObjectHit.Breaker"/>; the host runs it for a lying item (a carried item's BUST point already ran inside the damage step).</summary>
     public string? Breaker { get; init; }
+
+    /// <summary>The row of an item on the ground, on the cell it lay on when it was struck (it may be gone after the hit); null for a worn one.</summary>
+    public AreaObjectRecord? Lay { get; init; }
 
     /// <summary>ARC-COMBAT-1138: the hit-point damage the item was struck with (the damage packet's, clamped as the session applies it), the number its floater shows.</summary>
     public int Amount { get; init; }

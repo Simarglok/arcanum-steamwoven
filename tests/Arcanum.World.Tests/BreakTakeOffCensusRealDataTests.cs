@@ -25,7 +25,7 @@ public sealed class BreakTakeOffCensusRealDataTests
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!;
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!;
         var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var prototypes = new Dictionary<int, WorldObject?>();
         WorldObject? Prototype(int number)

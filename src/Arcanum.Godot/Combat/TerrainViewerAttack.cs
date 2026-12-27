@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
@@ -60,7 +61,7 @@ public partial class TerrainViewerApp
 
     private void BindAreaCombat(AreaInventoryHost host)
     {
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null;
+        CancelAreaAttack(null); CancelSpellCast(null); _heroSkillClip.Stop(_worldActor); ClearAreaProjectiles("the map changed"); _combatHost = WorldAssembly.Combat(host, () => _areaSession, CombatPrototype); _attackNotice = null;
     }
 
     // ARC-WORLD-106: a made item's prototype fields for the NPC combat host, from the barter data (null while it loads).
@@ -77,7 +78,7 @@ public partial class TerrainViewerApp
         // The publish unbinds twice, the second time after the scene's teardown cleared _areaSession; a session that is not the host's shows in the stamp (AreaAiHostNow builds again).
         if (_aiSlot.SurvivesUnbind(_aiKeepAcrossWindowMove, _areaSession)) _aiHost!.ReleaseCasts();
         else { RetireAiHost(); _aiHostStamp = null; }
-        CancelAreaAttack(null); CancelSpellCast(null); ClearAreaProjectiles("the map changed"); _combatHost = null; _attackNotice = null;
+        CancelAreaAttack(null); CancelSpellCast(null); _heroSkillClip.Stop(_worldActor); ClearAreaProjectiles("the map changed"); _combatHost = null; _attackNotice = null;
     }
 
     private static long Milliseconds(SimulationTime time) => (long)(time.Value.Numerator * 1000 / time.Value.Denominator);
@@ -270,7 +271,7 @@ public partial class TerrainViewerApp
         {
             var inventory = _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap);
             var made = _objectTargets.Set(area, _areaPortals is { } portals ? AreaObjectTargets.From(area.Snapshot, portals, inventory)
-                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory));
+                : new AreaObjectTargets(area.Snapshot.RuntimeMap, area.Snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), inventory, NightScenery.OutdoorOf(area.Snapshot)));
             _objectTargetsStamp = stamp;
             GD.Print($"ARC-COMBAT-008 object-targets map={_readyMapName} objects={made.Count}");
         }
@@ -662,7 +663,7 @@ public partial class TerrainViewerApp
     private Arcanum.Simulation.Ai.AiAttackSwing? BeginAttackAnimation(AttackGoal goal, SessionHeroAttack hero, bool replay = false)
     {
         // ARC-RENDER-039: the attack, low attack or throw (WA4); a body without that ART does not attack (the original's goal fails, WA5).
-        var animation = HeroAttackArt.Animation(hero.Skill, goal.Row, LyingAnimation(goal));
+        var animation = HeroAttackArt.Animation(_areaSession, hero.Skill, goal.Row, goal.Entity, LyingAnimation(goal));
         if (HeroAttackArt.Clip(_worldActor.Profile, animation) is not var (action, art, rateTable))
         { _attackBeginNotice = $"the hero's body has no ART for attack animation {animation}"; return null; }
         // ARC-COMBAT-020: in a turn-based round the attack's start charges its action points (ledger CT2); refused, there is no attack.
@@ -687,7 +688,7 @@ public partial class TerrainViewerApp
         goal.Player = new AreaAttackPlayer(clip, WorldMilliseconds());
         goal.Animation = animation; goal.Action = action;
         _worldActor.AttackPose = (action, goal.Octant, 0);
-        if (!replay) { PlayAttackStartSounds(sound.Roll?.Value); HeroWeaponEffect(WeaponHitEffectRules.Begin, goal.Octant, _areaSession is { } begun ? HeroWeaponPrototype(begun, null) : null); }
+        if (!replay) { _sound.PlayAttackStartSounds(sound.Roll?.Value); HeroWeaponEffect(WeaponHitEffectRules.Begin, goal.Octant, _areaSession is { } begun ? HeroWeaponPrototype(begun, null) : null); }
         GD.Print($"ARC-COMBAT-005 attack-start target={goal.Entity} weapon={weapon} animation={animation} drawn={action} art=0x{art.Selector:x8} frames={clip.Frames} action={clip.ActionFrame} pause={clip.PauseMs} rate={rate}"
             + $" sound={sound.Roll?.Value.ToString() ?? (replay ? "replay" : sound.Failure.ToString())} aim={goal.Aim?.ToString() ?? "none"}");
         PublishWorldSelection();
@@ -877,7 +878,7 @@ public partial class TerrainViewerApp
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.
-        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) TickScriptSounds();
+        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) _sound.TickScriptSounds();
     }
 
     private protected void LevelAreaFollowers(SessionExperienceAward? award)

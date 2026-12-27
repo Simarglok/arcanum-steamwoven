@@ -164,12 +164,12 @@ public partial class ViewerToolsApp
         require(at <= beside + .5, $"[{tag}] the {name} view's brass cover joins the frame's bracket without a line (the join stands out by {at:F2} of 255, the rows beside it by up to {beside:F2})");
     }
 
-    /// <summary>The live lens stands on the ring the original paints in art 138: its square's corner at (25, 23) of the window, 89 units wide.</summary>
+    /// <summary>The live lens stands on the ring the original paints in art 138: its square's corner at (25, 24) of the window, 89 units wide.</summary>
     private static void RequireLensPlace(string tag, string name, AreaWorldMapArtView view, Action<bool, string> require)
     {
-        var (from, to) = (view.WindowPointForSelfTest(25, 23), view.WindowPointForSelfTest(114, 112));
+        var (from, to) = (view.WindowPointForSelfTest(25, 24), view.WindowPointForSelfTest(114, 113));
         var shown = AreaRoundView.VisibleRects();
-        require(shown.Count == 1 && shown[0].Position.DistanceTo(from) < 1.5f && shown[0].End.DistanceTo(to) < 1.5f, $"[{tag}] the {name} view's lens stands at (25, 23) of the window (expected {from} to {to}, got {string.Join(", ", shown)})");
+        require(shown.Count == 1 && shown[0].Position.DistanceTo(from) < 1.5f && shown[0].End.DistanceTo(to) < 1.5f, $"[{tag}] the {name} view's lens stands at (25, 24) of the window (expected {from} to {to}, got {string.Join(", ", shown)})");
     }
 
     /// <summary>A left click in the lens at its place closes the window; one on the wood left of it, inside the kit's former common place (11, 9), does not.</summary>

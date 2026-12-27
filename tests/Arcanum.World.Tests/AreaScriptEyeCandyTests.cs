@@ -8,6 +8,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -212,6 +213,25 @@ public sealed class AreaScriptEyeCandyTests
         Assert.AreEqual(-1, f.Host.PlayScriptSounded(Hero, 4).Sound);
         Assert.IsFalse(f.Host.PlayScriptSounded(Hero, 9).Started, "no such entry");
         Assert.AreEqual(-1, f.Host.PlayScriptSounded(Hero, 9).Sound, "and no sound");
+    }
+
+    // TT8 (0x4BCB70): the entry a fired trap plays on its triggerer; a shot's holds a sound and no art.
+    [TestMethod]
+    public void A_fired_traps_sound_only_entry_is_heard_once_at_the_triggerer()
+    {
+        using var f = new Fixture();
+        SessionTrapFiring Firing(int script, string? triggerer) => new("trap", triggerer, TrapRules.NativeRun(script, TrapRules.NonmagicalFlag)!.Value, 0, 0);
+        var bow = EyeCandyEntryRef.Make(EyeCandyList.Trap, 6)!.Value;
+        f.Entries[bow] = new(null, SpellEyeCandyFlags.None, 4060, null, (0, 0, 0), 0);
+        f.Entries[EyeCandyEntryRef.Make(EyeCandyList.Trap, 3)!.Value] = new(0x1000, SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Animates, 41, null, (0, 0, 0), 0);
+        f.Host.PlayTrapFired(Firing(30002, Hero));
+        f.Host.PlayTrapFired(Firing(30002, Hero));
+        CollectionAssert.AreEqual(new[] { new EyeCandySound(Hero, bow, 4060), new EyeCandySound(Hero, bow, 4060) }, f.Host.TakeSounds().ToArray(), "once for each run");
+        f.Host.PlayTrapFired(Firing(30002, null));
+        f.Host.PlayTrapFired(Firing(30001, Hero));
+        f.Host.PlayTrapFired(Firing(30003, Hero));
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "nobody set it off, an entry with a picture, no entry");
+        Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
     }
 
     // ARC-RENDER-4885: the spotted mark stays on its carrier once (a mark a save restored is not played again) and the removal of the trap stops exactly that entry.

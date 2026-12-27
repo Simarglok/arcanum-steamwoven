@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Skills;
@@ -45,7 +46,7 @@ public partial class TerrainViewerApp
         var looted = _inventoryHost.Loot(session, holder, item);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
-        PlayTakenItemSound(item);
+        _sound.PlayTakenItemSound(item);
         var (result, message) = WearHeroItem(session, item, slot, name);
         SyncAreaInventory();
         _inventoryStatus = $"took {name}{AreaInventoryHost.Printed(looted)}; {message}";
@@ -65,21 +66,24 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-1925 (the loot window, mode 2; IW35, IW36): the hero's item, worn or in its pack, released on the holder's grid (or right-released) goes into the holder: the move executor removes it with the
-    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. PROJECT: the item goes to the holder's first free place, not the released cell; a stack
-    /// (ammunition, gold) and a junk pile are NOT READY here and go back.
+    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. PROJECT: the item goes to the holder's first free place, not the released cell. More than one
+    /// coin or unit of ammunition asks how many (QW1), and one goes at once.
     /// </summary>
-    private void GiveToHolder(AreaInventoryDrop drop)
+    private protected void GiveToHolder(AreaInventoryDrop drop)
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder || holder == _pickPocketVictim || _areaSession is not { } session) return;
         var item = drop.Held.Entity;
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
-        var kind = InventoryItemKind(session, item);
-        if (kind is null or { Type: SessionItemType.Gold or SessionItemType.Ammo } || SessionJunkPile.Number(holder) is not null)
-        { RenderHeroDollMove(holder, $"{name} went back to its place ({(kind is null ? "no facts" : "a stack or a pile is NOT READY here")})"); return; }
-        var triggers = ItemTriggersNow();
-        var scripts = _inventoryHost.ItemScripts(session);
-        var result = session.GiveItemToNpc(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts);
-        if (result.Failure == GameSessionFailure.UnknownHolder) result = session.GiveItemToContainer(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts);
+        var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
+        if (kind is null) { RenderHeroDollMove(holder, $"{name} went back to its place (no facts)"); return; }
+        if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
+        {
+            var units = stack.Type == SessionItemType.Gold ? session.QueryGold() : session.QueryAmmo(item)?.Units ?? 0;
+            var move = new AreaQuantityMove(item, name, null, stack, units) { GiveTo = holder };
+            if (QuantityBar.Ask((int)stack.Type, units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count); else AskQuantity(move);
+            return;
+        }
+        var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
         GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
         var message = AreaInventoryHost.Moved(result) ? $"put {name} into the holder{AreaInventoryHost.Printed(result)}" : $"not moved: {AreaInventoryHost.NotMoved(result)}";
         SyncAreaInventory();
@@ -102,7 +106,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         // The opening shop's session is not the area's: its wear moves are not built (the item goes back).
-        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { SyncAreaBarter(force: true); return; }
+        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { _sound.PlayReleasedItemSounds(drop.Held.Entity); SyncAreaBarter(force: true); return; }
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)
@@ -119,7 +123,8 @@ public partial class TerrainViewerApp
             }
             if (!Trade(item, sell: false)) return;
             var (bought, text) = WearHeroItem(session, item, slot, name);
-            _barterMessage = $"{_barterMessage}; {text}";
+            _barterText.Note($"{_barterText.Message}; {text}");
+            PostBarterLines(bought?.Messages ?? []);
             SyncAreaBarter(force: true);
             if (bought is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced }) _barterPanel!.Hold(new(displaced, null, 0));
             return;
@@ -128,21 +133,16 @@ public partial class TerrainViewerApp
         {
             // ARC-UI-2138 (IW35, BW5): the hero's item sold onto a slot of the merchant's doll, which the merchant wears. The wear test and a filled slot put it back silently.
             var sellable = _inventoryHost.Wearable(session, item, _areaKitWear);
-            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterMessage = ""; SyncAreaBarter(force: true); return; }
+            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Say(""); SyncAreaBarter(force: true); return; }
             var trade = _barter.SellOnSlot(item, slot, sellable, ItemTriggersNow());
             GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} moved={trade.Moved} total={trade.Total} failure={trade.Result.Failure} text={trade.Text}");
-            _barterMessage = trade.Text;
-            if (trade.Moved) PlayBarterTradeSound();
-            SyncAreaBarter(force: true);
+            ShowTrade(trade);
             return;
         }
         var (result, message) = WearHeroItem(session, item, slot, name);
-        _barterMessage = message;
+        _barterText.Say(message);
+        _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));
     }
-}
-
-public partial class TerrainViewerApp
-{
 }
