@@ -14,7 +14,7 @@ public enum LauncherUpdateState
 
 /// <summary>
 /// The update line of the launcher screen: what the look found, the download with its progress, how it ended, and the words for each. A look that
-/// brings no answer shows nothing. The buttons follow <see cref="State"/>; the host does the work. (ARC-DEV-6399)
+/// brings no answer changes nothing. The buttons follow <see cref="State"/>; the host does the work. (ARC-DEV-6399)
 /// </summary>
 public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdatePlace place)
 {
@@ -74,13 +74,14 @@ public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdate
         else Say("The update could not be put in place, so the old build was kept. Close other copies of the game and try again.", problem: true);
     }
 
-    /// <summary>The look's answer. Only a newer build of this system is offered.</summary>
+    /// <summary>The look's answer, or the build an earlier one found. Only a newer build of this system is offered; without an answer the line stays as it is.</summary>
     public void Looked(LauncherUpdateLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
-        if (Working || State == LauncherUpdateState.Ready) return;
+        if (Working || State == LauncherUpdateState.Ready || look.Status != LauncherUpdateStatus.Done) return;
+        if (State == LauncherUpdateState.Blocked) Message = ""; // it spoke of the build found before
         (State, Build) = (LauncherUpdateState.Hidden, null);
-        if (look is not { Status: LauncherUpdateStatus.Done, Build: { } build } || build.For(place.System) is null) return;
+        if (look.Build is not { } build || build.For(place.System) is null) return;
         if (!build.NewerThan(running.Commit, running.Time)) { State = LauncherUpdateState.UpToDate; return; }
         (State, Build) = (place.Status == LauncherUpdatePlaceStatus.Ready ? LauncherUpdateState.Offered : LauncherUpdateState.Blocked, build);
         if (State == LauncherUpdateState.Blocked)
