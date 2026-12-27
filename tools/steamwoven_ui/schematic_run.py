@@ -81,7 +81,7 @@ def build_record(art: int, drawing: Path, picture: np.ndarray, template: np.ndar
     if ground == "parchment":
         source, parchment = core.key_parchment(source)
         key = "#{:02X}{:02X}{:02X}".format(*core.PARCHMENT_KEY)
-    mask, opened = core.read_shape(picture, template)
+    mask, opened = core.read_shape(picture, template, art in core.OWN_PAPER)
     cutout, report = core.cut(source, key)
     plain, _ = core.cut(source, key, despill=False)     # only for the 4x edge sheet: what the despill changed
     fitted = core.register(cutout, core.original_ink(picture, template), mask, opened)

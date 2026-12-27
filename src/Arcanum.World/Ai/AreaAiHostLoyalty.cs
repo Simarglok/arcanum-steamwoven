@@ -1,6 +1,7 @@
 using Arcanum.Data.Characters;
 using Arcanum.Data.Combat;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Party;
@@ -26,12 +27,26 @@ public sealed partial class AreaAiHost
     /// </summary>
     public void LoyaltyCheck(string npc, bool followStarted)
     {
-        // ARC-COMBAT-4061: an auto-animator's fidget is a running goal here in the Original setting only (CombatAnomalyProfile.AutoAnimatorNeverWanders).
-        if (followStarted || AnimationRunning(npc) && !(_session.QueryGoals().MainRunOf(npc) is { } held && AutoFidgetGivesWay(npc, held) && !RunsBeyondFidget(npc))) return;
+        if (followStarted || LoyaltyGoalRuns(npc)) return;
         if (Leader(npc) is not { } leader || leader == Pc) return;
         if (_session.QueryNpcLink(npc) is not { } link) return;
         NpcLoyaltyStep(npc, leader, link.Forced);
     }
+
+    // The test before the step (0x423300, OL18): a run whose bottom goal is no overlay, a fidget too.
+    // ARC-COMBAT-4061: an auto-animator's fidget is a running goal here in the Original setting only (CombatAnomalyProfile.AutoAnimatorNeverWanders).
+    private bool LoyaltyGoalRuns(string npc) =>
+        AnimationRunning(npc) && !(_session.QueryGoals().MainRunOf(npc) is { } held && AutoFidgetGivesWay(npc, held) && !RunsBeyondFidget(npc));
+
+    /// <summary>
+    /// Whether the AI pass of the hero's follower <paramref name="npc"/> does not come to the loyalty step for a reason this host knows (ledger OL18, OL19; its own walk after the hero is the group's,
+    /// <see cref="AreaCompanion.FollowGoal"/>): a goal run of the host (0x423300), a danger state (0x4AC180 then performs something else), or a gate (0x4A8570) that ends the pass: the open dialog's
+    /// partner, a dead, hidden, stoned, stunned or unconscious one. A paralysed follower comes to it, as in the original.
+    /// </summary>
+    internal bool PassMissesLoyalty(string npc) =>
+        LoyaltyGoalRuns(npc) || _session.QueryDanger(npc).State != DangerState.None || Conversation(npc) != AiConversation.None
+        || Status(npc) is { } status && (status.IsDead || status.IsUnconscious) || !Sleeping(npc) && Hidden(npc) || Stoned(npc)
+        || (LifeState(npc)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
 
     /// <summary>Whether the NPC carries the mind-controlled spell flag (0x8000000, the object-flag layer over the stored word); false for an NPC whose fields do not read here.</summary>
     internal bool IsMindControlled(string npc) => Fields(npc) is { } fields && (SpellFlagsOf(npc, fields.Object.SpellFlags) & MindControlledSpell) != 0;

@@ -68,6 +68,8 @@ public sealed class HeroTalkGoalsTests
         public int Range = 2;
         public void UseObject(string target) => Log.Add("use " + target);
         public void PickUpObject(string target) => Log.Add("pickup " + target);
+        public int GuardEnds;
+        public void NoWalkApproachRefused() => GuardEnds++;
     }
 
     private sealed class FakeDoors(List<string> log) : IAiDoorWorld
@@ -526,6 +528,35 @@ public sealed class HeroTalkGoalsTests
             Assert.AreEqual(AiRunEnd.EndStep, last.End, goal.ToString());
             Assert.AreEqual(AiExecutorReason.NoWalkStep, last.Reason, goal.ToString());
         }
+    }
+
+    // Ledger R6263: the refused approach of a use, a loot or a pickup reaches the original's node guard, which the host turns into the end of the hero's turn; an order in reach, one with no way and one on a far goal's
+    // plain walk do not differ from what they were.
+    [TestMethod]
+    public void AShiftOrderOutOfReachTellsTheHostOnceThatTheGuardFired()
+    {
+        foreach (var run in new[] { UseRun(), UseRun(GoalType.UseContainer), PickupRun() })
+        {
+            var goal = run.Bottom.Goal.ToString();
+            var w = new World { Npc = new(16, 10), Range = 1 };
+            Drive(NoWalk(run), w);
+            Assert.AreEqual(1, w.GuardEnds, goal);
+            var far = new World { Npc = new(16, 10), Range = 1, FarPlan = true };
+            Drive(NoWalk(run), far);
+            Assert.AreEqual((1, 0), (far.GuardEnds, far.FollowRoutes), goal + ", a far goal");
+            var held = new World { Npc = new(16, 10), Range = 1, Block = AiStepBlock.Held };
+            Drive(NoWalk(run), held);
+            Assert.AreEqual(1, held.GuardEnds, goal + ", held");
+            var walked = new World { Npc = new(16, 10), Range = 1 };
+            Drive(run, walked);
+            Assert.AreEqual(0, walked.GuardEnds, goal + " without Shift");
+            var blocked = new World { Npc = new(16, 10), Range = 1, NoApproach = true };
+            Drive(NoWalk(run), blocked);
+            Assert.AreEqual(0, blocked.GuardEnds, goal + ", no way there");
+        }
+        var near = new World { Npc = new(11, 10), Range = 1 };
+        Drive(NoWalk(UseRun()), near);
+        Assert.AreEqual(0, near.GuardEnds, "in reach");
     }
 
     [TestMethod]

@@ -49,7 +49,7 @@ public partial class TerrainViewerApp : IBodiesPort
     private protected Dictionary<string, ViewerBodies.WornCompanion> _wornCompanions => _bodies._wornCompanions;
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _traitBodies => _bodies._traitBodies;
     private Dictionary<AreaObjectKey, AreaDrawCommand> _wornBodies => _bodies._wornBodies;
-    internal static uint TraitArtId(uint old, SessionTraitArt art) => ViewerBodies.TraitArtId(old, art);
+    internal static uint TraitArtId(uint old, SessionTraitArt art) => AreaNpcWornArt.TraitArt(old, art);
 
     private IReadOnlyList<AreaDrawCommand> AnimateCompanions(AreaCompanionGroup group, IReadOnlyList<AreaDrawCommand> commands) => _bodies.AnimateCompanions(group, commands);
     private IReadOnlyList<AreaDrawCommand> AnimateAiMovers(AreaAiHost host, IReadOnlyList<AreaDrawCommand> commands, long now) => _bodies.AnimateAiMovers(host, commands, now);

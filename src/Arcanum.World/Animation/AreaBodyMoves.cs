@@ -234,6 +234,23 @@ public static class AreaBodyMoveArt
         return action == ActorDiagnosticAction.Idle && !moved && octant == visual.NominalFacing;
     }
 
+    /// <summary>The animation, weapon part and shield of the files tried in turn for an armed animation (<see cref="LoadArmed"/> names the order); <see cref="AreaCritterArtFiles.Armed"/> times the body by the same ones.</summary>
+    internal static IReadOnlyList<(int Animation, int Weapon, int Shield)> ArmedTries(int animation, int weapon, int shield)
+    {
+        var tries = new List<(int Animation, int Weapon, int Shield)>();
+        foreach (var (w, s) in new[] { (weapon, shield), (weapon, 0), (WeaponArtRules.Unarmed, 0) })
+        foreach (var a in animation == WeaponArtRules.LowAttackAnimation && HeroBody.LowAttackRepaired(w) ? new[] { animation, WeaponArtRules.AttackAnimation } : [animation])
+        {
+            // MA2: animations 6..19 clear weapon and shield.
+            var named = a is >= 6 and <= 19 ? (a, 0, 0) : (a, w, s);
+            if (!tries.Contains(named)) tries.Add(named);
+        }
+        return tries;
+    }
+
+    /// <summary>Whether a critter ART can name this animation, weapon part and shield bit.</summary>
+    internal static bool NamesArmed(int animation, int weapon, int shield) => animation is >= 0 and <= 24 && weapon is >= 0 and < WeaponArtRules.WeaponParts && shield is 0 or 1;
+
     /// <summary>
     /// ARC-RENDER-038: the ART of an armed animation of the body (an NPC in combat mode: its stand, attack, low attack or throw), named as
     /// the original resolves it (MA2, MA3): the stand and the attacks keep weapon and shield, the throw (14, among 6..19) clears both; the
@@ -246,19 +263,12 @@ public static class AreaBodyMoveArt
     public static AreaBodyArmedLoad LoadArmed(AreaVisualRecord visual, string? archivePath, int animation, int weapon, int shield, AreaArtArchives? archives = null)
     {
         ArgumentNullException.ThrowIfNull(visual);
-        if (animation is < 0 or > 24 || weapon is < 0 or >= WeaponArtRules.WeaponParts || shield is not (0 or 1))
+        if (!NamesArmed(animation, weapon, shield))
             return new(AreaBodyMoveStatus.WalkMissing, null, animation, weapon, shield, "no critter ART names this animation or weapon");
         if (visual.RawArt >> 28 is not (2 or 12 or 13) || visual.Policy.Contains("badart", StringComparison.Ordinal))
             return new(AreaBodyMoveStatus.NotACritterArt, null, animation, weapon, shield, $"art class {visual.RawArt >> 28}");
         if (archivePath is null || !File.Exists(archivePath)) return new(AreaBodyMoveStatus.SourceUnavailable, null, animation, weapon, shield, visual.Entry.Source.ToString());
-        var tries = new List<(int Animation, int Weapon, int Shield)>();
-        foreach (var (w, s) in new[] { (weapon, shield), (weapon, 0), (WeaponArtRules.Unarmed, 0) })
-        foreach (var a in animation == WeaponArtRules.LowAttackAnimation && HeroBody.LowAttackRepaired(w) ? new[] { animation, WeaponArtRules.AttackAnimation } : [animation])
-        {
-            // MA2: animations 6..19 clear weapon and shield.
-            var named = a is >= 6 and <= 19 ? (a, 0, 0) : (a, w, s);
-            if (!tries.Contains(named)) tries.Add(named);
-        }
+        var tries = ArmedTries(animation, weapon, shield);
         try
         {
             using var own = archives is null ? new AreaArtArchives() : null;

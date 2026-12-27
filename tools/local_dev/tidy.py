@@ -256,6 +256,7 @@ WORK_REL = "local/steamwoven-ui/work"
 ARCHIVE_REL = "local/steamwoven-ui/archive"
 MASTERS_REL = "local/steamwoven-ui/masters"
 KEEP_PREFIXES = ("backup",)
+ITEM_MASTER = re.compile(r"^(?:[a-z]-)?(?:inventory|paper)-\d+(?:-p[0-3])?(?:-[0-9a-f]{8})?\.png$")  # as hd_pack.py items-plan reads them
 CANDIDATE_PREFIXES = ("masters", "baked")  # a task's own candidate set (ARC-DEV-5388)
 SHOWN_REFUSALS = 20
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
@@ -363,7 +364,8 @@ class _Archive:
     def judge(self, digest: str) -> tuple[bool, str]:
         """(the picture is kept, why); (False, "") when the archive says nothing about it.
 
-        The task's own accepted picture passes only when a later task replaced it; its own rejected one passes; else a
+        The task's own accepted picture passes only when a later task replaced it or it is the master of an item picture (its
+        place is the HD pack, filled from the archive, ARC-UI-6297); its own rejected one passes; else a
         copy of another task's picture passes when that task's archive holds it as final or rejected and this task never
         archived it: it is not this task's result, and nothing is lost with the copy."""
         rows = self.rows.get(digest, [])
@@ -372,6 +374,8 @@ class _Archive:
         if accepted:
             if not any(self.holds(row) for row in accepted):
                 return False, "is accepted (final) by the task, and no file of its archive holds it as final (missing, changed or never added)"
+            if any(row.get("kind") == "master" and ITEM_MASTER.match(Path(row["file"]).name) and self.holds(row) for row in accepted):
+                return True, "the task's archive holds it as an accepted item picture; the HD pack takes it from there"
             answers = [self._replacement(row) for row in accepted if self.holds(row)]
             return next((a for a in answers if a[0]), next((a for a in answers if "noted" in a[1]), answers[0]))
         if any(row.get("status") == "rejected" and self.holds(row) for row in own):
@@ -456,6 +460,8 @@ def judge_candidates(main: Path, task: str, target: Path, sets: list[Path]) -> t
                         judge(part["step_picture_sha256"], f"the step picture of {rel}", f"steps/{here.name}/{name}")
                 elif path.suffix.lower() in IMAGE_SUFFIXES:
                     judge(_sha256(path), rel, path.relative_to(folder).as_posix())
+                elif name == "metrics.json" and any(ITEM_MASTER.match(other) for other in files):
+                    continue  # item_batch.py writes these numbers again from the pictures
                 elif not (path.suffix == ".json" and here.parent.name == "steps" and _plain_file(path.with_suffix(".png"))):
                     problems.append(f"{rel} is not a picture of a kit set: not recognised")
                 elif _sha256(path.with_suffix(".png")) in shared and not _same_file(path, main / MASTERS_REL / "steps" / here.name / name):

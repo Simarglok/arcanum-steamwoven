@@ -11,7 +11,7 @@ cuts ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)).
 
 **Decided.** The owner took the recommendation on 2026-12-27 (relayed by the coordinator), word for word: «да, принимаю, закрывай этап 2 и запускай игровые задачи и 6224» ("yes, I accept it, close stage 2 and start the game tasks and 6224"). So:
 
-- The result of the frame time block is accepted, with the longer collector pauses, which #6224 looks into now, and with the processor time of a frame, which the block leaves undecided (+2.3 % ± 1.5 against a limit of 2 %).
+- The result of the frame time block is accepted, with the longer collector pauses, which #6224 looked into, and with the processor time of a frame, which the block leaves undecided (+2.3 % ± 1.5 against a limit of 2 %).
 - No more separate cuts of the two large classes. A part is taken out only together with game work that touches it, and the epic's limit still holds for it.
 - Stage 2 of the epic ends with this page, and game work goes on.
 
@@ -81,8 +81,8 @@ What the sides differ by is every change of `src/` merged between them, not only
 | Frames over 100 ms, all six runs | 0 | 1 | 3 | 2 |
 
 From first to base the sum grew by 133 ms ± 21, while two copies of one package differ by 30 ± 27; from base to new it did not grow (-12 ± 28). So it came with the work before the cuts, by a cause not known yet. The rule does not name it.
-**This measure was added after the numbers were seen**: the plan did not hold it, and the pauses were compared because the long frames had differed. It is open as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224).
-Added after this page was written: heap dumps show that merge #6031 left replaced values of old map windows alive, which is the likely cause; that is repaired ([what is alive](../workflow/mac-performance-monitoring.md#what-keeps-the-pauses-short-what-is-alive-arc-dev-6224)). Whether the pauses are short again is not measured yet.
+**This measure was added after the numbers were seen**: the plan did not hold it, and the pauses were compared because the long frames had differed. It was filed as [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224), closed on 2026-12-27.
+Added after this page was written: heap dumps show that merge #6031 left replaced values of old map windows alive, which is the likely cause; that is repaired ([what is alive](../workflow/mac-performance-monitoring.md#what-keeps-the-pauses-short-what-is-alive-arc-dev-6224)). Whether the pauses are short again is not measured yet; [#5693](https://github.com/Simarglok/arcanum-steamwoven/issues/5693) measures it.
 
 Every run, in the order it ran. The last four columns are the other processes in the measured 60 s, in percent of one core: the mean of all together, the busiest one in any look of about 2.6 s, the mean of the window server with the kernel, and the
 mean of Time Machine, XProtect and Spotlight. [Every look](../verification/stage-2-checkpoint-load.txt) is kept as numbers.
@@ -207,7 +207,7 @@ The rule asks for one failed point, and there are two: reading cost and #6120. I
 2. **What was cut stays.** It does not slow the game, every class is inside its limit, and putting it back would cost as much again. The numbers give no reason for it.
 3. **Go on with stage 3 as the epic has it**: a class is cut out only when game work goes there anyway and it fits the limit. The same for the window and the script pilot: a window takes the common shape, and a script change takes the plan, when its code is changed
    anyway.
-4. **Find the cause of the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work.
+4. **Find the cause of the longer collector pauses first** ([#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224)), before more state is moved in the session: they came with the work before the cuts, and stage 3 goes on with that kind of work. Done: likely cause found and repaired in [#6230](https://github.com/Simarglok/arcanum-steamwoven/pull/6230).
 5. **Look at the defects again after 7 days of game work.** A defect of a cut then would confirm the stop; none would not lift it.
 
 What speaks against stopping: the questions do not measure how safe a change is, no question asks for most of what was cut, and four of the five session classes stand nearly alone (0 to 3 ways back). Whoever weighs that higher than the reading cost

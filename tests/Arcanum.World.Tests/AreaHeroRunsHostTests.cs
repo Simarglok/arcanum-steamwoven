@@ -135,6 +135,8 @@ public sealed class AreaHeroRunsHostTests
         public void AttackEnds(string target, AiExecutorReason reason) => Attacks.Add("ends " + reason);
         // ARC-COMBAT-2736: the Shift use, loot or pickup out of reach ended at its first step.
         public readonly List<(GoalType Goal, string Target)> NoWalkEnds = [];
+        public int TurnEnds;
+        public void EndHeroTurn() => TurnEnds++;
         public void HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add((goal, target));
         // ARC-DEV-182: the throw goal 37 (animation: begin at once, action frame 300 ms, rest 200 ms).
         public readonly List<string> Throws = [];
@@ -1522,6 +1524,33 @@ public sealed class AreaHeroRunsHostTests
         f.Run(4000);
         Assert.AreEqual(1, f.Feet.Uses.Count);
         Assert.AreEqual(0, f.Feet.NoWalkEnds.Count);
+    }
+
+    // Ledger R6263 (0x423560, 0x4B7C90): out of reach with Shift the original ends the hero's turn, Steamwoven the order alone; a melee attack's walk that gets the flag under way counts too, a fresh Shift attack does not.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 1)]
+    [DataRow(RuleMode.Steamwoven, 0)]
+    public void ARefusedShiftOrderEndsTheHerosTurnUnderOriginalOnly(RuleMode mode, int ends)
+    {
+        using var f = new Fixture();
+        f.Session.SelectRules(mode);
+        Assert.IsTrue(f.Host.Use("obj:1", container: false, run: false, noWalk: true));
+        f.Run(400);
+        Assert.IsNull(f.Host.UseRun, "the run ended");
+        Assert.AreEqual(ends, f.Feet.TurnEnds, "use");
+
+        f.Feet.Npc = new(130, 100); f.Feet.TurnEnds = 0;
+        Assert.IsTrue(f.Host.AttemptAttack("atk:npc:1"));
+        f.Run(500);
+        Assert.IsNull(f.Host.AttackRun);
+        Assert.AreEqual(0, f.Feet.TurnEnds, "a fresh Shift attack pushes no approach");
+
+        Assert.IsTrue(f.Host.Attack("atk:npc:1", run: false));
+        f.Run(60);
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+        f.Run(1500);
+        Assert.IsNull(f.Host.AttackRun, "the Shift flag ended the walk");
+        Assert.AreEqual(ends, f.Feet.TurnEnds, "a melee attack's walk");
     }
 
     // ARC-COMBAT-2560: a priority-4 run (the attempt spell 27) refuses the click's level-3 interrupt; the click's Shift then sets 0x100 on that run.

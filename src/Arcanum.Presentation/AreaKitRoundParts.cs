@@ -107,9 +107,9 @@ public static class AreaKitRoundParts
         [AreaMenuArtLayout.LessArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
         [AreaMenuArtLayout.MoreArt] = new(29, 30, 14.5f, 14.5f, 13.8f, true, true),
         // ARC-UI-3352 (#3269, <c>ring_button_kit.RINGED</c>, <c>DOME</c>): the schematic window's two list tabs (6), with the shadow of the rule, and the assemble button's dome (357), which stands in the brass cup of
-        // `fixture.schem_channel`: no shadow of its own (owner 2026-12-25; the original paints none beside it). The tab's master circle (18.6 units) is wider than its art and comes out flat at the left and the top; the cut here is the largest circle inside
-        // the art (17.9), so the ring is a whole circle.
-        [AreaSchematicWindowLayout.ListTabArt] = new(37, 36, 18.2f, 17.9f, 17.5f),
+        // `fixture.schem_channel`: no shadow of its own (owner 2026-12-25; the original paints none beside it).
+        // The tab's ring is the original's, 18.4 units, which runs over the edge of its 37 x 36 art: the kit's face has a unit more on every side (`TAB` of `schem_rounds.py`; the view lays it a unit up and left). (ARC-UI-5956)
+        [AreaSchematicWindowLayout.ListTabArt] = new(39, 38, 19.2f, 18.95f, 18.0f),
         [AreaSchematicWindowLayout.AssembleArt] = new Part(51, 51, 25.5f, 25.5f, 25.0f) with { Shadowless = true },
     };
 

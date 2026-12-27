@@ -65,6 +65,9 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
     // already ended), else the session's.
     internal SpellRunTable LiveSpellRuns() => _activeSpellSystem?.Table ?? _spellRuns;
 
+    // The run whose action is processed now (the original's guard 0x5B0BA4), -1 for none: what a component does ends the other runs, never this one.
+    internal int ProcessedSpellRun() => _activeSpellSystem?.Processed ?? -1;
+
     /// <summary>The session's spell runs (ARC-MAGIC-010; not saved).</summary>
     public SpellRunTable QuerySpellRuns() { _core.ThrowIfDisposed(); return _spellRuns; }
 

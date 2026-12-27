@@ -14,6 +14,18 @@ public static class InterfaceResample
     public static (int Width, int Height) PixelSize(int width, int height, double scale) =>
         ((int)Math.Round(width * scale, MidpointRounding.AwayFromZero), (int)Math.Round(height * scale, MidpointRounding.AwayFromZero));
 
+    /// <summary>Where a copy of <paramref name="pixels"/> pixels goes on one axis so that each of its pixels fills one device pixel: the picture's start is rounded to a whole pixel, half a pixel at most.
+    /// <paramref name="at"/> and <paramref name="length"/> are the drawn part on the device, <paramref name="from"/> and <paramref name="span"/> the same part in the original's
+    /// <paramref name="units"/>. The first device pixel, the copy's first pixel and their count; null when the picture is drawn at another size than the copy's, or nothing of it is left.</summary>
+    public static (int At, int From, int Count)? WholePixels(double at, double length, double from, double span, int units, int pixels)
+    {
+        if (units < 1 || pixels < 1 || !(span > 0) || !(length > 0)) return null;
+        var unit = length / span;
+        if (Math.Abs(unit * units - pixels) > 1) return null;
+        int first = Math.Clamp((int)Math.Round(from * pixels / units), 0, pixels), last = Math.Clamp((int)Math.Round((from + span) * pixels / units), 0, pixels);
+        return last > first ? ((int)Math.Round(at - from * unit, MidpointRounding.AwayFromZero) + first, first, last - first) : null;
+    }
+
     /// <summary>The area (box) filter for a frame that keeps its transparency: the alpha of a target pixel is the area average of the source alphas
     /// (straight alpha, rounded) and its colour is weighted by alpha, so a transparent texel adds no colour and an edge does not grow a dark or light halo.
     /// <paramref name="source"/> is RGBA of <paramref name="sourceWidth"/> × <paramref name="sourceHeight"/> (e.g. the pack's 4× redraw); a source of the target's

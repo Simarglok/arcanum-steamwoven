@@ -28,11 +28,16 @@ public partial class AreaClockView : Control
         Size = CustomMinimumSize = new Vector2(AreaClockLayout.WindowWidth, AreaClockLayout.WindowHeight);
     }
 
-    /// <summary>Gives the view what to draw: the face (null: the window stays black) and the three arts' textures.</summary>
-    public void Set(AreaClockFace? face, Texture2D? strip, Texture2D? moon, Texture2D? needle)
+    // The kit's day and night, sampled linear, drawn over the arts' own units; null: the arts' frames are drawn.
+    internal (CanvasTexture Day, CanvasTexture Night)? _sky;
+
+    /// <summary>Gives the view what to draw: the face (null: the window stays black), the three arts' textures and the kit's day and night, which stand for the first two (null: the arts themselves).</summary>
+    public void Set(AreaClockFace? face, Texture2D? strip, Texture2D? moon, Texture2D? needle, (Texture2D Day, Texture2D Night)? sky = null)
     {
-        if (_face == face && _strip == strip && _moon == moon && _needle == needle) return;
+        if (_face == face && _strip == strip && _moon == moon && _needle == needle && _sky?.Day.DiffuseTexture == sky?.Day && _sky?.Night.DiffuseTexture == sky?.Night) return;
         _face = face; _strip = strip; _moon = moon; _needle = needle;
+        static CanvasTexture Sampled(Texture2D texture) => new() { DiffuseTexture = texture, TextureFilter = TextureFilterEnum.Linear };
+        _sky = sky is { } kit ? (Sampled(kit.Day), Sampled(kit.Night)) : null;
         QueueRedraw();
     }
 
@@ -47,7 +52,15 @@ public partial class AreaClockView : Control
                 var art = slice.Piece == AreaClockPiece.Strip ? _strip : _moon;
                 // The source rectangle is 30 rows high; the art has 29, so its last row stays black (the window is filled first).
                 var rows = Math.Min(AreaClockLayout.WindowHeight, art.GetHeight());
-                DrawTextureRectRegion(art, new Rect2(slice.DestX - AreaClockLayout.WindowX, 0, slice.Width, rows), new Rect2(slice.SourceX, 0, slice.Width, rows));
+                var (drawn, source) = ((Texture2D)art, new Rect2(slice.SourceX, 0, slice.Width, rows));
+                if (_sky is { } sky)
+                {
+                    drawn = slice.Piece == AreaClockPiece.Strip ? sky.Day : sky.Night;
+                    // Across and down apart: the kit's pictures have not one scale for both.
+                    var size = ((CanvasTexture)drawn).DiffuseTexture.GetSize() / art.GetSize();
+                    source = new Rect2(source.Position * size, source.Size * size);
+                }
+                DrawTextureRectRegion(drawn, new Rect2(slice.DestX - AreaClockLayout.WindowX, 0, slice.Width, rows), source);
                 slices.Add(slice);
             }
         }

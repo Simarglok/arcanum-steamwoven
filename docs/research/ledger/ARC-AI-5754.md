@@ -17,5 +17,5 @@ and by a second one that checked its claims. F2 where both agree, F1 where marke
 **Where a player meets them:** a companion with a healing item heals the hero or itself (0x4A8AA0, below 90 % health, out of danger: goal 34); a healer's paid or free healing in a talk (0x419CB0: 34); a thief whom a script lets steal (0x447220: 86);
 an NPC that throws its throwing weapon or a grenade (37).
 
-**Not the original's:** an ART that is there and cannot be read is timed by the usual numbers above and not drawn. So is the body of an NPC that acts outside the shown map window, which the viewer does not hold, also when it has no such ART
-([#6286](https://github.com/Simarglok/arcanum-steamwoven/issues/6286)).
+**Not the original's:** an ART that is there and cannot be read is timed by the usual numbers above and not drawn. An NPC that acts outside the shown map window is timed by its own ART and stopped by a missing one,
+as in the original, since [#6286](https://github.com/Simarglok/arcanum-steamwoven/issues/6286): the answer comes from its art id, not from the body drawn.

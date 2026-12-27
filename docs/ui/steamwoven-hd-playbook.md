@@ -326,6 +326,8 @@ steps, minus the card) that runs `steamwoven-hd`
     of a shared master of another task, then it passes by itself while that task's archive holds it as `final` or `rejected`
     and this task never archived it; when no archive does, leave the shared one alone and add the old copy as `rejected`, with
     `--note "replaced by <THAT TASK>"`.
+    An accepted item picture (`inventory-N*.png`, `paper-N*.png`) passes by itself while the task's archive holds it as `final`
+    with the kind `master`: its place is the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180), which takes it from there.
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to

@@ -207,7 +207,7 @@ public partial class AreaInventoryGridArea : Control
     {
         var barter = frame is not null;
         AreaKitStandIns.Pack(this, _scale);
-        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background));
+        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background), covered: BodyDoll);
         // ARC-UI-3358: the loot, steal and See Contents windows' art 221 held the arrange legend too (the barter's holder draws its own).
         if (!barter) AreaKitStandIns.ArrangeLegend(this, _scale);
     }
@@ -1080,6 +1080,7 @@ public partial class AreaInventoryGridArea : Control
             var placed = origin is { } at ? new Rect2(at + new Vector2(x - rect.X, y - rect.Y) * _scale, new Vector2(w, h) * _scale) : Scaled(x, y, w, h);
             Paint(canvas =>
             {
+                ItemPictures.DrawnBy(canvas, texture, placed.Size.X / texture.GetWidth());
                 canvas.DrawTextureRect(texture, placed, false, ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, placed, texture);
             });
@@ -1247,6 +1248,7 @@ public partial class AreaInventoryGridArea : Control
             var ratio = texture.GetHeight() / h;
             Paint(canvas =>
             {
+                ItemPictures.DrawnBy(canvas, texture, w * _scale / texture.GetWidth());
                 canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio), ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, Scaled(x, from, w, to - from), texture);
             });
