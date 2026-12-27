@@ -100,7 +100,8 @@ public sealed class AreaHeroKnockdownHost
     public bool MayWait(bool getUp)
     {
         if (_live.Body is null || _live.Session?.QueryHeroLife()?.Status is not { } status) return false;
-        if (!getUp) return true;
+        // The dying goal of a hero raised under it has no fall left to wait for (ledger R6321-1).
+        if (!getUp) return status.IsDead || _live.DownRun is not { Bottom.Goal: GoalType.Dying };
         return status.IsActive && (!_live.InTurnBasedRound || _live.Session.QueryCombatRound() is { Actor.IsHero: true });
     }
 
@@ -153,6 +154,7 @@ public sealed class AreaHeroKnockdownHost
         // ARC-COMBAT-1793: a hero killed standing (or getting up) plays the dying animation its dying goal names (the goal's frame, the starter 0x435080); a hero that already lies or falls keeps its fall, as an NPC does (0x45D730; DiedInFall):
         // the goal's count says so for an unconscious or knocked-down one, and the stage the death was first seen in for a conscious one lying in the fall (its goal 62 is gone). The goal may start a frame late (a kill inside a spell run
         // waits for the spell system's end), so the frame is read whenever it shows, until the plain fall has reached its end. A death found at a rebase (a load kept the goal) reads it in the rebase's own frame.
+        var raised = _deathFrom is not null && !status.IsDead;
         if (!status.IsDead) { _dyingAnimation = 0; _deathFrom = null; }
         else
         {
@@ -174,6 +176,8 @@ public sealed class AreaHeroKnockdownHost
         if (!_knockdown.Lying && down && settled) _octant = body.Facing;
         var wasLying = _knockdown.Lying;
         var stage = _knockdown.Stage;
+        // Ledger R6321-1 (0x4B58C0): the raise writes the standing art first: no get-up plays and no action points are paid.
+        if (raised) { _forcedDown = false; down = status.IsUnconscious; _knockdown.Rebase(false, null); }
         if (DiedInFall(status) && (wasLying || settled)) _knockdown.Rebase(true, fall);
         _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();

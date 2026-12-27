@@ -56,6 +56,8 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         public void Stand()
         {
             Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.Heal(Session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+            World.Frames(1);
+            Assert.AreEqual((AreaKnockdownStage.Standing, null), (Hero.Stage, Hero.Pose), "the raised hero stands at the next step with no get-up (0x4B58C0, ledger R6321-1)");
             Until(() => Hero.Stage == AreaKnockdownStage.Standing && Runs.DownRun is null, 600, "the raised hero stands");
             Assert.IsTrue(!Hero.LyingDown && Life is { IsDead: false, IsActive: true }, $"the hero was raised: {Life}");
         }

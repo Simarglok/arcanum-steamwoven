@@ -54,7 +54,7 @@ public partial class ViewerToolsApp
             }
             var grid = (AreaGridSession)_worldActor.Session!;
 
-            // Ledger R5781-1: a hero killed at a middle frame of its fall is drawn on the fall's last frame at the next step. ARC_AREA_HERO_FALL_KILL_CAPTURE=PREFIX saves the view at the kill and one step after it (a windowed run).
+            // Ledger R5781-1: a hero killed at a middle frame of its fall is drawn on the fall's last frame at the next step. ARC_AREA_HERO_FALL_KILL_CAPTURE=PREFIX saves the view at the kill, one step after it and after the raise (a windowed run).
             async Task KillInTheFall()
             {
                 async Task Shot(string name)
@@ -81,8 +81,13 @@ public partial class ViewerToolsApp
                 Require(_heroKnockdown.FellDown && _readyActor is { Action: ActorDiagnosticAction.FallDown } lies && lies.Frame == last, $"the killed hero lies on the fall's last frame: {_heroKnockdown.Stage} {_readyActor?.Action} {_readyActor?.Frame} of {last}");
                 HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel, "SMOKE_DONE");
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) Frame();
-                Require(!_heroKnockdown.Lying && session.QueryHeroLife()!.Status is { IsDead: false, IsUnconscious: false }, "the raised hero stands");
+                // Ledger R6321-1: the raise shows the standing art at once; the view a few steps later is where a get-up would be under way.
+                Frame();
+                var (raisedStage, raisedAction) = (_heroKnockdown.Stage, _readyActor?.Action);
+                for (var i = 0; i < 4; i++) Frame();
+                await Shot("raised");
+                Require(raisedStage == AreaKnockdownStage.Standing && raisedAction == ActorDiagnosticAction.Idle && !_heroKnockdown.Lying
+                    && session.QueryHeroLife()!.Status is { IsDead: false, IsUnconscious: false }, $"the raised hero stands at the next step: {raisedStage} {raisedAction}");
             }
 
             // The fatigue packet: current fatigue to −3, as in the owner's report.
