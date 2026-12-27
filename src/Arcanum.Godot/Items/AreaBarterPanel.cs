@@ -118,6 +118,8 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
         _area.HiddenEntity = entity;
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
+        // The strip's host shows with the row: the row takes the focus now, before the bars' next pass.
+        _quantity.GetParent<Control>().Show();
         _quantity.Show(); _area.Blocked = true;
         SetOthersDisabled(true);
         ShowQuantity();
