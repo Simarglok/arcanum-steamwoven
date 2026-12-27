@@ -99,7 +99,7 @@ public partial class ViewerToolsApp
     /// The hero's grid item under a resting pointer is filled in this window too, exactly its cells; the fill stays when the pointer only moves, goes with the hero's doll on, comes back with the bag and ends when the pointer rests on no item.
     /// A window whose grid is empty checks nothing and says so. (ARC-UI-6396)
     /// </summary>
-    private async Task RequireRestedFillAsync(string window, AreaInventoryGridArea area, Action<bool, string> require)
+    private async Task RequireRestedFillAsync(string window, AreaInventoryGridArea area, Action<bool, string> require, bool leave = false)
     {
         async Task Frames() { for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         if (area._view!.Grid.OrderByDescending(entry => entry.Width * entry.Height).FirstOrDefault() is not { } item) { GD.Print($"ARC-UI-6396 rested-fill SKIP {window}: the hero's grid is empty"); return; }
@@ -122,6 +122,22 @@ public partial class ViewerToolsApp
             require(!Filled(), $"the {window} window with the hero's doll on has no fill in the grid");
             area.SetHeroDoll(doll); await Frames();
             require(Filled() != doll, $"the {window} window's bag has the fill again");
+        }
+        if (leave)
+        {
+            // Real pointer events: a rest on the item, then the pointer goes off the window, where no more movement reaches it.
+            async Task Rest(Vector2 at, bool filled)
+            {
+                GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, true);
+                for (long until = 0; Filled() != filled && SmokeWaiting(ref until);) await Frames();
+            }
+            area.StillAt(new Vector2(-1, -1));
+            await Rest(area.GetGlobalTransformWithCanvas() * (AreaInventoryGridArea.CellCentre(item.Slot) * area._scale), true);
+            require(Filled(), $"the pointer's own rest fills the cells in the {window} window");
+            var outside = area.GetGlobalTransformWithCanvas() * new Vector2(area.Size.X / 2, area.Size.Y + 20);
+            require(GetViewport().GetVisibleRect().HasPoint(outside) && area._pointerOver, $"there is room beside the {window} window");
+            await Rest(outside, false);
+            require(!area._pointerOver && !Filled(), $"a rest off the {window} window ends the fill");
         }
         area.StillAt(new Vector2(-1, -1));
         await Frames();

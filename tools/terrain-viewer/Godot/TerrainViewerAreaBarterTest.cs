@@ -1051,6 +1051,7 @@ public partial class ViewerToolsApp
             using var shot = GetViewport().GetTexture().GetImage();
             if (shot.SavePng(capture) != Error.Ok) throw new InvalidOperationException("AREA_BARTER_CAPTURE_FAILED");
         }
+        await RequireRestedFillAsync("barter", area, Require);
         var line = $"background {background}, image {view.HolderImage?.ToString() ?? "none"}, shown {view.LootGrid.Count} (drawn {drawn}, container {view.HolderContainer}), "
             + $"hero grid {view.Grid.Count}, quote '{quote}', {doll}";
         GD.Print("ARC-UI-064 native-smoke barter-art PASS " + line);

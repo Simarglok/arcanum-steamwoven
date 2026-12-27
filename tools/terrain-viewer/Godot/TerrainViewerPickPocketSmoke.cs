@@ -178,10 +178,12 @@ public partial class ViewerToolsApp
                     .Cast<int?>().FirstOrDefault(location => AreaLootArtLayout.ItemAt(panel.ViewForSelfTest!.LootGrid, location!.Value) is null);
                 if (art && placed is not null && spot is { } location)
                 {
+                    grid.StillAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     grid.PressAt(AreaInventoryGridArea.CellCentre(placed.Slot));
                     Require(grid.Held is { Partner: false } held && held.Entity == entity, "the press on the hero's grid holds " + entity);
                     grid.ReleaseAt(new(AreaLootArtLayout.GridX + (location % AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels,
                         AreaLootArtLayout.GridY + (location / AreaLootArtLayout.Columns - grid.LootScroll + .5f) * AreaLootArtLayout.CellPixels));
+                    Require(grid.Remembered == entity, "an attempt is no placement, so the item under the pointer stays remembered (R6396-3)");
                     await Attempted();
                     dragged += step;
                 }

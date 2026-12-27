@@ -82,7 +82,7 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open).
     private bool _heroDoll;
     // ARC-UI-3370: the pointer has moved over the frame and not left it (a window opened under a still pointer shows no hover).
-    private bool _pointerOver;
+    internal bool _pointerOver;
     private ulong _movedAt;
     private bool _stillReported = true;
     private string? _stillItem;
@@ -432,6 +432,13 @@ public partial class AreaInventoryGridArea : Control
     internal string? Remembered => ServiceLook ? _service!.Selected : _stillItem;
 
     private void Remember(string? item) { if (_stillItem == item) return; _stillItem = item; QueueRedraw(); }
+
+    // A placement on either side forgets the item (0x575200, 0x575360); in the steal window a move across the sides is an attempt, which runs apart from them (0x575180, 0x575100). (R6396-3)
+    private void ForgetPlaced(AreaInventoryDrop drop)
+    {
+        var attempt = Mode == AreaInventoryMode.Steal && drop.Kind is (AreaInventoryDropKind.Take or AreaInventoryDropKind.TakeWear or AreaInventoryDropKind.Plant);
+        if (!attempt && drop.Kind is not (AreaInventoryDropKind.PutBack or AreaInventoryDropKind.DropToGround or AreaInventoryDropKind.UseIcon or AreaInventoryDropKind.Gamble)) Remember(null);
+    }
 
     // The remembered item's fill, drawn before its picture; true when its picture lies on it. (0x577607 in the hero's grid pass)
     private bool FillRemembered(AreaInventoryView view, string entity)
@@ -787,7 +794,7 @@ public partial class AreaInventoryGridArea : Control
         }
         if (LootLook)
         {
-            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) { Remember(null); Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred(); }
+            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) { ForgetPlaced(drop); Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred(); }
             else NoItem();
             return;
         }
@@ -842,7 +849,7 @@ public partial class AreaInventoryGridArea : Control
         if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) Remember(null);
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
-        if (drop.GridSlot is not null || drop.Slot is not null) Remember(null);
+        ForgetPlaced(drop);
         QueueRedraw();
         // The app re-renders the window, which may put an occupant on the cursor: after this input event returns.
         Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
