@@ -241,6 +241,7 @@ Arcanum.Session,DestroyUsedItemWithLines,,pending,
 Arcanum.Session,DestroyWornAtLine,,exempt,host
 Arcanum.Session,DissolveJunkPile,,pending,
 Arcanum.Session,DollValues,,exempt,host
+Arcanum.Session,Drop,,exempt,host
 Arcanum.Session,DropQueued,,pending,
 Arcanum.Session,DropWeapon,,exempt,host
 Arcanum.Session,DyingAnimationEnded,,exempt,host
@@ -249,7 +250,9 @@ Arcanum.Session,EmptySummonedAtDeath,,exempt,host
 Arcanum.Session,EndConcealmentForAttackEvent,,exempt,host
 Arcanum.Session,EndFleeGoals,,exempt,host
 Arcanum.Session,EndGoalsOfDestroyed,,exempt,host
+Arcanum.Session,EndItemRuns,,exempt,host
 Arcanum.Session,EndMaintainedSpells,,pending,
+Arcanum.Session,EndRuns,,exempt,host
 Arcanum.Session,EndShot,,pending,
 Arcanum.Session,EndStrike,,pending,
 Arcanum.Session,Facing,,pending,

@@ -66,9 +66,21 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **Mark.** A worn item that carries item spells and was worn through a trigger host keeps the mark `SessionWornItem.ItemSpells`;
   without a host `Equip` and `Unequip` refuse a move of a marked item or occupant (`ItemEffectUnsupported`), so a loaded game (whose
   runs are not saved, MT9b) still takes the item off through a host and runs its unwear. The other ways a worn item leaves run no
-  executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`), the best-items start's take-off
-  and wield (it never marks, skipping items with spells) and a critical or spell drop (step `ItemSpellsUnsupported`, #6327). A first break still
-  takes it off without its unwear (not ready).
+  executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`) and the best-items start's take-off
+  and wield (it never marks, skipping items with spells). A first break still takes it off without its unwear (not ready).
+- **A drop the hero did not ask for (ARC-MAGIC-6327).** A critical hit, a crippled arm and a spell's Disarm drop a marked item of the hero as any
+  other, through the host's standing executors (`GameSessionOwner.StandingItemTriggers`, `HeroDropRemoval`), in the original's order (0x461AB0 →
+  0x466E00 → 0x467860, IU9, PI2): the runs the item is the source of end (`EndRuns`, 0x457450), the unwear fires (0x4CBFC0), the item leaves the
+  hand, wield off 25, the drop's withdrawal (`Drop`, 0x4CC130), remove item 28, then the placement with junk pile and decay. A refused drop
+  (drop script, no-drop flag) fires nothing. Without a host the marked item stays (step `ItemSpellsUnsupported`). An unwear spell that takes the item
+  away or moves the hero to another map leaves nothing to drop (step `NoItem`). An NPC's item still runs none of these steps (BTO9: no installed
+  item reaches it). A Disarm's damage step runs inside the run rules, where the session refuses an action on the runs, so its spell steps wait, in the same
+  order, until the rules are idle (`SessionSpellCaster.RunOrDefer`, as the item events do; also for a worn item an acid breaks): they come after the
+  scripts 25 and 28 and after the next weapon is wielded, and see the item as it was in the hand. The original runs them inside the step; no installed
+  weapon has a wear, unwear or drop spell, so only the end of its runs is reached.
+  Reached: seven installed weapons carry item spells, and five of them stand on the maps, on the ground or carried: 6085 (5 times), 6130 (once),
+  6132 (9), 6133 (9) and 6134 (16) (`SpelledWeaponCensusRealDataTests`); a main-map mage's Disarm takes 6134 from the hero
+  (`QuestScenarioDisarmedHeroRealDataTests`).
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks
@@ -275,7 +287,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
 ## Not ready
 
 - The other inventory moves run no pickup or removal executor yet: barter (a sale of an item that sources a run is refused), the
-  throw, a critical drop, items placed or created on the ground by the session, the NPCs' own inventories and the items scripts move
+  throw, a critical drop of an NPC's item, items placed or created on the ground by the session, the NPCs' own inventories and the items scripts move
   (their pickup and drop fire nothing in the installed game; the removal's ending of runs is missing there). Picking such an item up
   again through `PickUpItem` or `LootItem` fires its pickup.
 - The item use's other branches (reading, lockpick, healing kit, food and scroll spending without magic) are the host's own calls

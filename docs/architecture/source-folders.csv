@@ -424,6 +424,7 @@ Session,GameSessionTypes.cs,.
 Session,GameSessionWear.cs,Equipment
 Session,GogInstallerUnpacker.cs,Launcher
 Session,HdTextFontChoice.cs,Launcher
+Session,HeroDropRemoval.cs,Items
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher

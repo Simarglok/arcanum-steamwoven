@@ -271,6 +271,75 @@ public sealed class SessionSpellCasterDisarmTests
         Assert.IsTrue(owner.QueryMapInventory(Exterior)!.Ground.Any(g => g.Item.Entity == Sword));
     }
 
+    // A record with item triggers whose BEGIN deals 2 damage at the holder when `strikes` fires; it is maintained while the item is worn.
+    private static SessionSpellRecord Carried(int number, uint triggers, uint strikes) =>
+        SessionSpellRecords.Translate(Record(number: number, beginTargets: 0x4, info: SpellInfo.Friendly,
+            components: [new(SpellAction.Begin, SpellComponentType.NoOp, new(0x4, 0, 0, 0, -1), 0, 0, null), new(SpellAction.Begin, SpellComponentType.Damage, new(0x4, 0, 0, 0, -1), 0, strikes, new DamageData(0, 2, 2, 0)),
+                new(SpellAction.Maintain, SpellComponentType.NoOp, new(0x4, 0, 0, 0, -1), 0, ItemSpellTriggerRules.Wear, null)])
+        with { Areas = [.. Enumerable.Repeat(new SpellArea(0x4, 0, 0, 0, -1), 5)], Cost = 0, MaintainCost = 0, MaintainPeriod = 5, DurationSeconds = 0, DurationStat = -1, DurationTriggerCount = 0,
+            ResistStat = -1, NoStack = 0, DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, ItemTriggers = triggers });
+
+    // The hero wields kit:1, whose worn spell 150 runs and whose spell 170 fires on the drop.
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster, SessionItemTriggers Triggers, SessionSpellRecord Disarm) SpelledBlade()
+    {
+        var records = new[] { Disarm(), Carried(150, ItemSpellTriggerRules.Wear | ItemSpellTriggerRules.Unwear, ItemSpellTriggerRules.Unwear), Carried(170, ItemSpellTriggerRules.Drop, ItemSpellTriggerRules.Drop) }
+            .ToDictionary(record => record.Data.Number);
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        var map = new Map(owner, Npc(Rat), Npc(Thug)) { Worn = { [Hero] = new() { [EquipmentSlot.Weapon] = new("kit:1", Sturdy) } } };
+        var caster = new SessionSpellCaster(owner, number => records.GetValueOrDefault(number), map, new Events(),
+            // As the client's lookup for an item that landed in a junk pile: it is not known once the placement has settled it (its decay runs).
+            id => id == "kit:1" && !owner.QueryItemDecays().Any(lying => lying.Entity == id) ? new SessionItemSpells(id, Hero, (int)SessionItemType.Weapon, [150, 170, 10000, 10000, 10000], -1, 10) : null);
+        var triggers = new SessionItemTriggers(caster, new NoCombat());
+        var wielded = owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon, new(Kit[0].Kind, [], true, Blade()), (_, _) => true, Accept, triggers: triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, wielded.Disposition, $"{wielded.Failure}");
+        Assert.AreEqual(1, owner.QuerySpellRuns().Runs.Count(), string.Join(" | ", wielded.ItemSpells.SelectMany(fired => fired.Spells)));
+        return (owner, caster, triggers, records[91]);
+    }
+
+    [TestMethod]
+    public void A_host_that_throws_after_the_drop_leaves_no_spell_step_for_a_later_action()
+    {
+        var (owner, caster, triggers, disarm) = SpelledBlade();
+        using var _ = owner;
+        owner.StandingItemTriggers = () => triggers;
+        var hitPoints = owner.QueryHeroLife()!.Status.HitPoints;
+        caster.DamageStepEnded = _ => throw new InvalidOperationException("the host's answer to the lost weapon");
+        Assert.ThrowsExactly<InvalidOperationException>(() => Cast(owner, caster, disarm, Thug, Hero));
+        caster.DamageStepEnded = null;
+        Assert.AreEqual("kit:1", owner.QueryPlacedItems().Single().Entity);
+        caster.ProcessEvents();
+        Assert.AreEqual(hitPoints, owner.QueryHeroLife()!.Status.HitPoints, "neither the unwear's nor the drop's 2");
+    }
+
+    [TestMethod]
+    public void An_npcs_disarm_takes_the_heros_weapon_with_item_spells_whose_worn_spell_ends_and_whose_drop_spell_fires()
+    {
+        var (owner, caster, triggers, disarm) = SpelledBlade();
+        using var _ = owner;
+        var wear = owner.QuerySpellRuns().Runs.Single();
+        Assert.AreEqual(("kit:1", (int)ItemSpellTriggerRules.Wear), (wear.Source!.Id, wear.Triggers));
+        var hitPoints = owner.QueryHeroLife()!.Status.HitPoints;
+
+        // Without a host that runs its spells the weapon stays, and so does its spell.
+        Cast(owner, caster, disarm, Thug, Hero);
+        Assert.AreEqual(SessionCriticalStepOutcome.ItemSpellsUnsupported, caster.TakeDamageSteps().Single().Criticals.Single().Outcome);
+        Assert.IsNotNull(owner.QuerySpellRuns()[wear.Id]);
+
+        owner.StandingItemTriggers = () => triggers;
+        Cast(owner, caster, disarm, Thug, Hero);
+        var drop = caster.TakeDamageSteps().Single(step => step.Criticals.Count > 0).Criticals.Single();
+        Assert.AreEqual(("kit:1", SessionCriticalStepOutcome.Dropped, (CellCoord?)Start.Cell), (drop.Entity, drop.Outcome, drop.Cell));
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+        Assert.AreEqual("kit:1", owner.QueryPlacedItems().Single().Entity);
+        Assert.AreEqual("kit:1", owner.QueryItemDecays().Single().Entity, "it decays as any dropped item");
+        // The unwear's recast may take the number of the run that ended: the event a run belongs to tells them apart.
+        Assert.IsFalse(owner.QuerySpellRuns().Runs.Any(run => run.Triggers == (int)ItemSpellTriggerRules.Wear), "the worn spell ended");
+        Assert.AreEqual(hitPoints - 4, owner.QueryHeroLife()!.Status.HitPoints, "the unwear's 2 and the drop's 2");
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual("kit:1", restored.QueryPlacedItems().Single().Entity);
+    }
+
     [TestMethod]
     public void An_npcs_disarm_takes_the_heros_weapon_to_its_cell_and_the_hero_is_bare_handed_after_a_restore()
     {
