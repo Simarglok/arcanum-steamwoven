@@ -74,11 +74,10 @@ keyboards have no Num Lock key; the palette option works everywhere.
   draws the vault ART (animation 13, resource1 ordinal 2677, 8 × 9 frames, 8 fps,
   commitment `e4f5ddec…`), played once over the step. `HumanFixedArea` (renamed from
   `HumanFixedRun`) now has 150 keys, 1,259,440 RGBA bytes (195 keys, 1,705,144 bytes with the ARC-COMBAT-005 attack). The anchor moves linearly
-  across the step and the cell commits at its half, not at the vault's action frame
-  (research W4); the next step resumes the gait; two vaults in a row each play from the
-  first frame. A follower's window step takes the vault time too and is drawn with his walk
-  cycle (ARC-WORLD-111; his vault ART is not read), and whether his (unique-NPC) ART may jump at all (research W2) is
-  NOT VERIFIED: his session reuses the PC's walker context.
+  across the step and the cell commits 125 ms after its start, at the vault's action frame (ARC-AI-5777, [R5777-3](../research/ledger/ARC-AI-5777.md)); the next step resumes the gait; two vaults in a row each play from the
+  first frame. A follower's and an NPC's window step takes the time of its own vault ART and is
+  drawn with it. A body whose art jumps none (a unique NPC, an animal; `WindowJumpRules.MayJump`) meets a window as a wall in its
+  plan and its steps (`AreaOccupancy.WindowsBlock`).
 - Where to see it: map mode ([ARC-RENDER-017](../rendering/area-map-mode.md)), for
   example `./arcanum map "fal'kins maze"` or `"vendigroth underground"`: the two complete
   interiors with window-jump steps reachable from their starts (22 directed steps). The

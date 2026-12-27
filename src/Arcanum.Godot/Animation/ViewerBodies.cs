@@ -202,7 +202,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             // ARC-DEV-370: a created critter's visual is not in the map's own (TryBodyVisual).
             if (command.Identity is not { } key || _client.FallenBodies.ContainsKey(key) || host.Scene.Npcs.FirstOrDefault(n => n.Row.Key == key) is not { } npc
                 || host.Movers.Of(npc.Entity) is not { } mover || !_client.TryBodyVisual(command.Visual, out var visual)) { drawn.Add(command); continue; }
-            var action = mover.Stepping(now) ? mover.Running ? ActorDiagnosticAction.Run : mover.Sneaking ? ActorDiagnosticAction.Sneak : ActorDiagnosticAction.Walk : ActorDiagnosticAction.Idle;
+            var action = mover.Stepping(now) ? mover.Jumping ? ActorDiagnosticAction.Vault : mover.Running ? ActorDiagnosticAction.Run : mover.Sneaking ? ActorDiagnosticAction.Sneak : ActorDiagnosticAction.Walk : ActorDiagnosticAction.Idle;
             if (!_bodyCycles.TryGetValue(key, out var cycle)) _bodyCycles[key] = cycle = new AreaBodyCycle();
             var octant = DiagnosticGridActor.Octant(mover.Facing);
             if (action == ActorDiagnosticAction.Idle && _client.FidgetBody(host, npc.Entity, npc.Row, command, visual, octant) is { } fidgeting) { cycle.Observe(action, now); drawn.Add(fidgeting); continue; }
@@ -210,7 +210,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             // ARC-RENDER-5383: the original's footstep reads the object's location (0x4F0ED0, 0x41B930), the tile under the anchor (HL1), not the step's destination.
             var cell = mover.CellAt(now);
             drawn.Add(AnimateBody(command, npc.Row, visual, action, octant, now, cycle, mover.FrameMs, gait: (k, r, a, f) => _client.NoteGaitFrame(k, r, a, f, cell),
-                walkArt: action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, npc.Entity, visual) : null));
+                walkArt: action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, npc.Entity, visual) : null, clipFrame: mover.JumpFrame(now)));
         }
         return drawn.AsReadOnly();
     }
@@ -371,10 +371,11 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
 
     // One body: its gait clock, then its pose (one that has not moved and faces as its map data keeps its T0 frame, and its move ARTs are not read).
     private AreaDrawCommand AnimateBody(AreaDrawCommand command, AreaObjectRecord row, AreaVisualRecord visual, ActorDiagnosticAction action,
-        int octant, long now, AreaBodyCycle cycle, double frameMs, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null)
+        int octant, long now, AreaBodyCycle cycle, double frameMs, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null, int? clipFrame = null)
     {
         if (command.Identity is not { } key || _scene.Area is not { } area) return command;
         var frame = cycle.Observe(action, now, frameMs);
+        if (clipFrame is { } own) frame = own; // a window jump plays with its step
         if (AreaBodyMoveArt.StandsAtT0(visual, action, octant, cycle.Moved)) return command;
         var moves = BodyMovesOf(area, visual);
         // ARC-RENDER-1485: the walk of the weapon the NPC shows (the move ARTs kept are the body's own).

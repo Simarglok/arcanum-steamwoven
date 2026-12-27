@@ -392,8 +392,11 @@ public sealed class AreaCompanionGroup
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.
-            AreaOccupancy Admission() => group!.WithExtra(group.OccupancyFor(index, leader: true));
-            AreaOccupancy Planning() => group!.WithExtra(group.OccupancyFor(index, leader: false));
+            AreaOccupancy Admission() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: true)));
+            AreaOccupancy Planning() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: false)));
+            // A window is a wall to a body that jumps none; a spell can change the body.
+            var ownBody = AreaNpcWornArt.Now(template.Speaker.Row, entity, session, static _ => null);
+            AreaOccupancy Windows(AreaOccupancy live) => (session.QueryTraitArt(entity) is { } monster ? AreaNpcWornArt.TraitArt(0, monster) : ownBody) is { } art && !WindowJumpRules.MayJump(art) ? live.WithWindowsBlocked() : live;
             // ARC-WORLD-075: its plan and its steps pass living critters while it is not in combat mode (read at each drive).
             bool Passes() => group!._companions[index].PassesCritters;
             // ARC-AI-4169: the plan and the steps ask the live passage of every door and window as this follower asks it (read at each use).

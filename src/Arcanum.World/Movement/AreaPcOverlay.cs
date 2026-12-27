@@ -3,6 +3,7 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -56,7 +57,11 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 
     /// <summary>The PC's live overlay: the companions' (which moves the removed objects too), or with no companions the removed objects alone
     /// (null when there are none), with the AI host's movers, the switched-on NPCs and the created critters that have not moved laid over it.</summary>
-    public AreaOccupancy? Pc() => WithPieces(WithCreated(WithSwitchedOn(WithAiMovers(CompanionPc()))));
+    public AreaOccupancy? Pc() => WithWindows(WithPieces(WithCreated(WithSwitchedOn(WithAiMovers(CompanionPc())))));
+
+    // The hero's own body jumps windows; the monster body of a spell only as its art does.
+    private AreaOccupancy? WithWindows(AreaOccupancy? occupancy) => live.Session?.QueryTraitArt(AiSchedulerRules.Pc) is { } monster && !WindowJumpRules.MayJump(AreaNpcWornArt.TraitArt(0, monster))
+        ? (occupancy ?? AreaOccupancy.None).WithWindowsBlocked() : occupancy;
 
     /// <summary>ARC-MAGIC-5460: the world cells of the shown map that created scenery holds against every walk (the same set while no piece came or went).</summary>
     public IReadOnlySet<CellCoord> Pieces() => _pieces.Cells(live.Session, live.Map, live.CreatedPrototypes);

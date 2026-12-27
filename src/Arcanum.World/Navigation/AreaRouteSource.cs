@@ -100,9 +100,14 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     private AreaStepVerdict Overlaid(AreaStepAssessment assessment, CellCoord from, NeighborDirection direction)
     {
         var live = occupancy?.Invoke();
-        return crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
+        var verdict = crittersPass?.Invoke() == true ? AreaOccupancyRules.ApplyPassingCritters(assessment, from, direction, live)
             : AreaOccupancyRules.Apply(assessment, from, direction, live, dead);
+        if (verdict.ReasonCode == AreaOccupancyRules.WindowBlocks) MetWindow = true;
+        return verdict;
     }
+
+    /// <summary>Whether a step this source assessed was refused only because its walker jumps no window (<see cref="AreaOccupancy.WindowsBlock"/>).</summary>
+    public bool MetWindow { get; private set; }
 
     /// <summary>ARC-WORLD-021: a window jump costs 50 on top of the plain step, as the source's path search does
     /// (research ARC-RES-047 W7). The planner asks right after <see cref="Assess"/> for the same Open step, which reuses

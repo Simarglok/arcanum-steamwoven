@@ -171,20 +171,32 @@ public sealed partial class AreaAiHost
             ahead => (path = PlanFrom(id, request, ahead, to, passes, asksPassing: true))?.Steps) is { } steps ? path! with { Steps = steps } : null;
     }
 
-    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes) =>
-        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id));
+    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes, bool roundWindows = false) =>
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target, roundWindows), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id));
 
     private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
     {
-        var path = PlanRoute(id, request, from, to, passes);
+        var roundWindows = KeepsFromWindows(id, request);
+        var path = PlanRoute(id, request, from, to, passes, roundWindows, out var metWindow);
+        // Steamwoven: a calm NPC takes the window after all when there is no other way.
+        if (path is null && roundWindows && metWindow && JumpsWindows(id)) path = PlanRoute(id, request, from, to, passes);
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
         if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true);
         return path;
     }
 
-    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes)
+    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes) => PlanRoute(id, request, from, to, passes, roundWindows: false, out _);
+
+    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool roundWindows, out bool metWindow)
     {
-        var source = RouteSource(id, request, passes);
+        var source = RouteSource(id, request, passes, roundWindows);
+        var path = PlanOver(source, id, request, from, to, passes, roundWindows);
+        metWindow = source.MetWindow;
+        return path;
+    }
+
+    private AiPath? PlanOver(AreaRouteSource source, string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool roundWindows)
+    {
         RoutePlan plan;
         switch (request.Kind)
         {
@@ -202,7 +214,7 @@ public sealed partial class AreaAiHost
         }
         // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
         if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
-            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes) is { } far) plan = far;
+            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, roundWindows) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }
 
@@ -213,7 +225,7 @@ public sealed partial class AreaAiHost
     public const long FarWalkRetryMs = 30_000;
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again).
-    private readonly Dictionary<(string Id, bool Passes), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until)> _noFarWalk = [];
+    private readonly Dictionary<(string Id, bool Passes, bool RoundWindows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -222,18 +234,18 @@ public sealed partial class AreaAiHost
     private bool ToOwnStandpoint(string id, CellCoord to) =>
         RouteOf(id) is { } route && (Standpoint(id, route, day: true) == new RouteLocation((uint)to.X, (uint)to.Y) || Standpoint(id, route, day: false) == new RouteLocation((uint)to.X, (uint)to.Y));
 
-    private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes)
+    private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes, bool roundWindows)
     {
         if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
         var (traps, fires) = (source.KnownTraps, source.Fires);
-        if (_noFarWalk.TryGetValue((id, passes), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until) return null;
+        if (_noFarWalk.TryGetValue((id, passes, roundWindows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until) return null;
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
-        if (plan is null) _noFarWalk[(id, passes)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs);
-        else _noFarWalk.Remove((id, passes));
+        if (plan is null) _noFarWalk[(id, passes, roundWindows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs);
+        else _noFarWalk.Remove((id, passes, roundWindows));
         return plan;
     }
 
@@ -297,13 +309,15 @@ public sealed partial class AreaAiHost
     // ARC-COMBAT-5212 (0x427640 node 6, 0x4288A0 node 11, GT229).
     /// <summary>ARC-COMBAT-5212: the step from <paramref name="from"/> to the neighbour <paramref name="next"/> jumps a window piece (a cardinal step over a window wall piece, open at T0: a window's portal that
     /// the open attempt of node 11 does not refuse is part of it; a closed one is opened by <see cref="ClosedDoorBetween(string, CellCoord, CellCoord)"/> first).</summary>
-    public bool WindowBetween(CellCoord from, CellCoord next)
+    public bool WindowBetween(CellCoord from, CellCoord next) => WindowBetween(from, next, Pc);
+
+    private bool WindowBetween(CellCoord from, CellCoord next, string walker)
     {
         if (AiExecutorRules.Distance(from, next) != 1) return false;
         var source = new AreaRouteSource(Steps, _scene.Chart, MovedRecords);
         var chart = ToChart(from);
         var direction = RoutePlanner.Toward(chart, ToChart(next));
-        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), PassagesFor(AiSchedulerRules.Pc)?.Invoke());
+        var assessment = source.Snapshot.Assess(source.Snapshot.Request(source.Chart.ToWorld(chart), source.Chart.ToWorld(ToChart(next)), GridReplay.MapDirection(direction)), PassagesFor(walker)?.Invoke());
         return assessment.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open && assessment.WindowJump is not null;
     }
 
@@ -333,7 +347,8 @@ public sealed partial class AreaAiHost
         // ARC-MAGIC-5460 (0x427110): the original tests no object on a step planned already, a piece that came since is walked through (Original); Steamwoven has the walk planned again from here.
         var piece = !flight && PieceOnStep(from, next);
         if (piece && !_session.Rules.Navigation.PlannedStepPassesNewPieces) return AiStepBlock.Replan;
-        AreaOccupancy Tested() => MovedRecords(piece ? AreaOccupancy.None.Pieces : Pieces());
+        var jumps = JumpsWindows(id);
+        AreaOccupancy Tested() => MovedRecords(piece ? AreaOccupancy.None.Pieces : Pieces()) is var live && jumps ? live : live.WithWindowsBlocked();
         var open = new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => passing, dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
         if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)

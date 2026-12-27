@@ -1,0 +1,197 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>An NPC, a companion and the hero in another body at a window (ledger R5777-1 to R5777-4), over invented rows and cells.</summary>
+[TestClass]
+public sealed class AreaNpcWindows5777Tests
+{
+    private const uint Townsman = 0x20000000, Unique = 0xD0000000, Wolf = 0xC2800000, Orc = 0xC1000000;
+    private static readonly CellCoord Start = AreaAiRouteTests.NpcCell;
+    private static CellCoord At(int east, int south = 0) => new(Start.X + east, Start.Y + south);
+
+    private static AreaObjectRecord Row(uint art)
+    {
+        var npc = AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1));
+        return npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, art, [], null)] };
+    }
+
+    // A wall along the east edge of the column one tile east of the NPC, over the whole map but for the door (none: no gap), with the window on the NPC's own row.
+    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false)
+    {
+        var walls = Enumerable.Range(0, 64).Where(y => door is not { } gap || y != Start.Y + gap).ToDictionary(y => new AreaStepCell(At(1).X, y),
+            y => new[] { new AreaStepWallEdge(AreaAiRouteTests.Key(500 + y), new(At(1).X, y), 5, y == Start.Y, y == Start.Y ? AreaStepEdgeRule.WindowJump : AreaStepEdgeRule.Block, "TEST") });
+        return AreaAiRouteTests.Open(Row(art), hero: () => new(1, 1), rules: rules, walls: walls, companion: companion, led: companion, size: 64,
+            adjust: (_, scene) => scene with { Shared = scene.Shared with { Timing = GaitTiming.HumanFixed } });
+    }
+
+    private static bool? ThroughTheWindow(AreaAiRouteTests.Scene scene, AiPathKind kind = AiPathKind.ToTile, bool scripted = false)
+    {
+        var path = scene.Host.PlanPath(scene.Npc, new AiPathRequest(kind, null, At(3), 0, false, false) { Scripted = scripted });
+        if (path is null) return null;
+        var steps = path.Steps.Insert(0, Start);
+        return Enumerable.Range(1, steps.Length - 1).Any(i => steps[i - 1] == At(1) && steps[i] == At(2));
+    }
+
+    // The door eight tiles away is dearer than the window's 50, the one two tiles away is cheaper.
+    [TestMethod]
+    [DataRow(Townsman, RuleMode.Original, 8, true)]
+    [DataRow(Townsman, RuleMode.Original, 2, false)]
+    [DataRow(Orc, RuleMode.Original, 8, true)]
+    [DataRow(Unique, RuleMode.Original, 8, false)]
+    [DataRow(Wolf, RuleMode.Original, 8, false)]
+    [DataRow(Townsman, RuleMode.Steamwoven, 8, false)]
+    [DataRow(Unique, RuleMode.Steamwoven, 8, false)]
+    public void A_calm_walk_takes_the_window_by_its_price_in_Original_and_the_door_in_Steamwoven(uint art, RuleMode rules, int door, bool window)
+    {
+        var scene = Open(art, rules, door);
+        using var session = scene.Session;
+        Assert.AreEqual(window, ThroughTheWindow(scene));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void With_no_door_a_body_that_jumps_takes_the_window_and_another_finds_no_way(RuleMode rules)
+    {
+        foreach (var (art, way) in new[] { (Townsman, (bool?)true), (Orc, true), (Unique, null), (Wolf, null) })
+        {
+            var scene = Open(art, rules, door: null);
+            using var session = scene.Session;
+            Assert.AreEqual(way, ThroughTheWindow(scene), $"{art:X8}");
+        }
+    }
+
+    [TestMethod]
+    public void In_Steamwoven_a_fight_a_script_and_a_follower_take_the_shorter_way()
+    {
+        var fighter = Open(Townsman, RuleMode.Steamwoven, 8);
+        using (fighter.Session)
+        {
+            Assert.AreEqual(false, ThroughTheWindow(fighter), "calm");
+            Assert.AreEqual(true, ThroughTheWindow(fighter, scripted: true), "a script's walk");
+            Assert.AreEqual(GameSessionDisposition.Changed, fighter.Session.SetCombatMode(fighter.Session.Version, SessionCombatant.Critter(fighter.Npc), true,
+                new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } }).Disposition);
+            Assert.AreEqual(true, ThroughTheWindow(fighter), "in combat mode");
+        }
+        var follower = Open(Townsman, RuleMode.Steamwoven, 8, companion: true);
+        using (follower.Session) Assert.AreEqual(true, ThroughTheWindow(follower), "a follower");
+        var unique = Open(Unique, RuleMode.Steamwoven, 8, companion: true);
+        using (unique.Session) Assert.AreEqual(false, ThroughTheWindow(unique), "a follower with a unique body goes by the door");
+    }
+
+    [TestMethod]
+    public void A_step_onto_the_window_is_refused_to_a_body_that_jumps_none_and_a_spells_body_decides()
+    {
+        foreach (var (art, first, inWolfsBody) in new[] { (Townsman, AiStepBlock.Clear, AiStepBlock.CannotStart), (Unique, AiStepBlock.CannotStart, AiStepBlock.CannotStart) })
+        {
+            var scene = Open(art, RuleMode.Original, null);
+            using var session = scene.Session;
+            scene.Host.BeginStep(scene.Npc, At(1), false);
+            Assert.AreEqual(first, scene.Host.StepBlocked(scene.Npc, At(2), false), $"{art:X8}");
+            Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(1, 1), false), "a step along the wall is open to every body");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, scene.Npc, new(5, 0)).Disposition);
+            Assert.AreEqual(inWolfsBody, scene.Host.StepBlocked(scene.Npc, At(2), false), "polymorphed");
+            Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, scene.Npc, new(2, 0)).Disposition);
+            Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, At(2), false), "in the body of species 2");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_jump_takes_the_clips_time_and_changes_the_tile_after_its_first_frame(bool running)
+    {
+        var scene = Open(Townsman, RuleMode.Original, null);
+        using var session = scene.Session;
+        var walked = scene.Host.BeginStep(scene.Npc, At(1), running);
+        var plain = scene.Host.Movers.Of(scene.Npc)!;
+        Assert.IsFalse(plain.Jumping);
+        Assert.AreEqual((Start, At(1)), (plain.CellAt(plain.StepStartMs + walked / 2 - 2), plain.CellAt(plain.StepStartMs + walked / 2 + 2)), "a walked step changes the tile half way");
+        Assert.AreEqual(9 * 125, scene.Host.BeginStep(scene.Npc, At(2), running));
+        var jump = scene.Host.Movers.Of(scene.Npc)!;
+        Assert.AreEqual((true, 125, 125), (jump.Jumping, jump.ShiftMs, jump.FrameMs));
+        Assert.AreEqual((At(1), At(2)), (jump.CellAt(jump.StepStartMs + 124), jump.CellAt(jump.StepStartMs + 125)));
+        CollectionAssert.AreEqual(new int?[] { 0, 0, 1, 8, null }, new[] { 0, 124, 125, 1124, 1125 }.Select(ms => jump.JumpFrame(jump.StepStartMs + ms)).ToArray(), "the clip's frames");
+        Assert.IsNull(plain.JumpFrame(plain.StepStartMs));
+        scene.Host.BeginStep(scene.Npc, At(3), running);
+        Assert.IsFalse(scene.Host.Movers.Of(scene.Npc)!.Jumping, "the step after it is walked again");
+    }
+
+    private sealed class Live(GameSessionOwner session) : IPcOccupancyLive
+    {
+        public GameSessionOwner? Session => session;
+        public AreaGridSession? Grid => null;
+        public int Map => AreaAiRouteTests.Map;
+        public AreaObjectTargets? ObjectTargets() => null;
+        public AreaAiHost? Ai => null;
+        public AreaCompanionGroup? Companions => null;
+        public AreaCombatHost? Combat => null;
+    }
+
+    [TestMethod]
+    public void The_hero_jumps_in_its_own_body_and_in_a_monsters_as_that_one_does()
+    {
+        var scene = Open(Townsman, RuleMode.Steamwoven, null);
+        using var session = scene.Session;
+        var overlay = new AreaPcOverlay(new Live(session));
+        Assert.IsFalse(overlay.Pc()?.WindowsBlock ?? false);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, AiSchedulerRules.Pc, new(5, 0)).Disposition);
+        Assert.IsTrue(overlay.Pc()!.WindowsBlock);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, AiSchedulerRules.Pc, new(2, 0)).Disposition);
+        Assert.IsFalse(overlay.Pc()?.WindowsBlock ?? false);
+    }
+
+    [TestMethod]
+    public void The_mark_stays_through_every_change_of_the_overlay()
+    {
+        var overlay = new AreaOccupancy([], [new(3, 3)]).WithWindowsBlocked();
+        Assert.IsFalse(AreaOccupancy.None.WithWindowsBlocked().IsEmpty);
+        Assert.IsFalse(AreaOccupancy.None.WindowsBlock);
+        Assert.AreSame(overlay, overlay.WithWindowsBlocked());
+        Assert.IsTrue(overlay.WithPieces(new HashSet<CellCoord> { new(1, 1) }).WindowsBlock);
+        Assert.IsTrue(overlay.WithHeld([new(2, 2)]).WindowsBlock);
+        Assert.IsTrue(overlay.WithRemoved(new HashSet<AreaObjectKey> { AreaAiRouteTests.Key(9) }).WindowsBlock);
+    }
+
+    // The grid that walks the hero and the companions: the cell commits at the vault's first frame, a walked step half way.
+    [TestMethod]
+    public void The_grids_window_step_commits_an_eighth_of_a_second_after_its_start()
+    {
+        var steps = Open(Townsman, RuleMode.Steamwoven, null).Steps!;
+        var chart = new AreaChart(0, 0, At(1), "TEST");
+        AreaGridSession Grid(bool blocked) => new(steps, SimulationTime.At(0), chart: chart) { Timing = GaitTiming.HumanFixed, Occupancy = () => blocked ? AreaOccupancy.None.WithWindowsBlocked() : AreaOccupancy.None };
+        InputBatch[] east = [new(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))])];
+        var grid = Grid(false);
+        grid.Advance(SimulationTime.At(124, 1000), east);
+        Assert.AreEqual(At(1), grid.State.CommittedCell);
+        grid.Advance(SimulationTime.At(125, 1000), []);
+        Assert.AreEqual(At(2), grid.State.CommittedCell);
+        Assert.AreEqual(125, grid.Timing!.FrameMs(grid.State.Segment!.Assessment), "the clip's own rate");
+        grid.Advance(SimulationTime.At(1126, 1000), []);
+        Assert.AreEqual(At(3), grid.State.Segment!.To, "the walk goes on when the clip is over");
+        grid.Advance(new SimulationTime(ExactScalar.Create(9, 8) + GaitTiming.HumanFixed.For(MovementGait.Walk, NeighborDirection.XPlus).Value * ExactScalar.Create(49, 100)), []);
+        Assert.AreEqual(At(2), grid.State.CommittedCell, "a walked step commits half way");
+        var barred = Grid(true);
+        barred.Advance(SimulationTime.At(1), east);
+        Assert.AreEqual(At(1), barred.State.CommittedCell);
+    }
+
+    [TestMethod]
+    public void The_one_installed_body_with_a_late_action_frame_changes_its_tile_late()
+    {
+        var human = GaitTiming.HumanFixed;
+        Assert.AreEqual(StepDuration.Of(1, 8), human.VaultEntry);
+        var late = new GaitTiming(human.Walk, human.Run, 8, 9, 8, vaultActionFrame: 8);
+        Assert.AreEqual((StepDuration.Of(7, 8), StepDuration.Of(9, 8)), (late.VaultEntry!.Value, late.Vault!.Value));
+        Assert.AreEqual(StepDuration.Of(7, 8), late.Paced(new(20)).VaultEntry, "no Speed in it");
+    }
+}

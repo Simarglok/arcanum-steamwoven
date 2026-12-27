@@ -99,10 +99,14 @@ public sealed partial class AreaAiHost
         // ARC-WORLD-5468: and the same body's timing (the group's TimingOf).
         var timing = (_scene.Shared.Timing is null ? null : _scene.Shared.BodyTiming(id) ?? _scene.Shared.Timing)?.Paced(Build(id) is { } build ? WalkPaces.Npc(_session, build) : GaitPace.Base);
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
+        // A window is jumped in the vault's own time, whatever the gait.
+        var jumps = timing is { Vault: not null, VaultEntry: not null } && WindowBetween(from, next, id);
+        if (jumps) duration = timing!.Vault!.Value;
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
         if (_followers.ContainsKey(id)) { if (_scene.Shared.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
-        else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: timing?.FrameMs(gait) ?? 0); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: jumps ? timing!.VaultFrameMs : timing?.FrameMs(gait) ?? 0,
+            shiftMs: jumps ? (int)(timing!.VaultEntry!.Value.Value.Numerator * 1000 / timing.VaultEntry.Value.Value.Denominator) : null); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }
