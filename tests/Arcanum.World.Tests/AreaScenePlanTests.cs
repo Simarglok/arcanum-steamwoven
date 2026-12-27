@@ -372,6 +372,10 @@ public sealed class AreaScenePlanTests
     public void WadingBodiesDrawTheirLowerFifteenDestinationRowsOrAFlatBodyWhole()
     {
         Assert.AreEqual(AreaScenePlan.WadingRows, Drawn(Body(0, flags: 0x20000)).WadeRows);
+        // 0x43DFD0: the rectangle lies 15 pixels lower, whatever the blend; not for an object that walks on water.
+        var dry = Drawn(Body(0)).Destination;
+        foreach (var (flags, blit, lower) in new[] { (0x20000u, 0L, 15), (0x20004u, 0L, 15), (0x20000u, 0x10L, 15), (0x20000u, 0x40L, 15), (0x60000u, 0L, 0) })
+            Assert.AreEqual(new TerrainRect(dry.X, dry.Y + lower, dry.Width, dry.Height), Drawn(With(Body(0, flags: flags), (8, blit))).Destination, $"{flags:X} {blit:X}");
         // Destination rows, after scale: a half-size body still wades in its lowest 15 drawn rows.
         var scaled = AreaScenePlan.Create([], [Body(0, flags: 0x20000, scale: 50)], [BodyVisual(Body(0), height: 240)]).Commands.Single();
         Assert.AreEqual((120, 15), (scaled.Destination.Height, scaled.WadeRows));

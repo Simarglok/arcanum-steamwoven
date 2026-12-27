@@ -49,6 +49,10 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// Relative to <see cref="Destination"/>, so a moved command keeps its water line.</summary>
     public int WadeRows { get; init; }
 
+    /// <summary>Whether <see cref="Destination"/> already holds the drop of an object that stands in water (<see cref="AreaBodyStyleRules.Sink"/>); true for an additive or multiply body too, which has no
+    /// <see cref="WadeRows"/>.</summary>
+    public bool Sunk { get; init; }
+
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
     public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
@@ -154,15 +158,13 @@ public sealed class AreaScenePlan
             var destination = new TerrainRect(checked(projected.X + visual.ObjectOffsetX + 40 - hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
                 checked(projected.Y + visual.ObjectOffsetY + 20 - hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1)), width, height);
             var ranks = BodyRanks(body.Type, visual.RawArt, visual.ObjectOffsetX, visual.ObjectOffsetY);
-            commands.Add(new(visual.Key, AreaFrameKey.From(visual), body.Key, new(0, 0, visual.Width, visual.Height),
+            commands.Add(AreaBodyStyleRules.Sink(new(visual.Key, AreaFrameKey.From(visual), body.Key, new(0, 0, visual.Width, visual.Height),
                 destination, visual.Mirrored != state.FlipX, state.FlipY, phase, checked((int)body.WorldX.Value), checked((int)body.WorldY.Value),
                 ranks.First, ranks.Second, state.Alpha, state.Additive)
             {
                 Hot = (hotX * state.Scale / 100 / (state.Shrunk ? 2 : 1), hotY * state.Scale / 100 / (state.Shrunk ? 2 : 1)),
                 ArtClass = (int)(visual.RawArt >> 28), Multiply = state.Multiply, Unlit = state.Unlit,
-                // A flat wading body is drawn whole at the wading alpha; an upright one only in its lower rows.
-                WadeRows = state.Wading ? state.Flat ? height : Math.Min(WadingRows, height) : 0,
-            });
+            }, state.Wading));
             coverage.Add(new(body.Key, visual.Key, state.Flat ? state.UnderAll ? AreaDisposition.FlatUnderAll : AreaDisposition.FlatBody
                 : AreaDisposition.UprightBody, "DATA009ResolvedBody"));
         }
@@ -362,7 +364,7 @@ public sealed class AreaScenePlan
             Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, at.Width * scale / 100 / half), Math.Max(1, at.Height * scale / 100 / half)),
             Hot = hot,
         };
-        return WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255));
+        return AreaBodyStyleRules.Sink(WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255)), AreaOverlayPartRules.Wades(unchecked((uint)Field(18, 0))));
     }
 
     /// <summary>
@@ -523,9 +525,8 @@ public sealed class AreaScenePlan
         // constant colour before any blit blend is considered.
         if ((flags & 0x40) != 0) throw new InvalidOperationException("AREA_UNSUPPORTED_TRANSLUCENCY");
         if ((flags & 0x10000000) != 0) throw new InvalidOperationException("AREA_UNSUPPORTED_BODY_STATE");
-        // Wading (OF_WADING without OF_WATER_WALKING) as serialized at T0. The wading rows replace only the alpha
-        // modes, so an additive or multiply body keeps its blend over the whole frame and does not wade.
-        var wading = AreaOverlayPartRules.Wades(flags) && !additive && !multiply;
+        // Wading (OF_WADING without OF_WATER_WALKING) as serialized at T0.
+        var wading = AreaOverlayPartRules.Wades(flags);
         return new(suppressed, reason, (flags & 0x4) != 0, body.Type == 3 && (Field(36) & 0x200) != 0,
             (int)scale, (flags & 0x80) != 0, constant ? (int)blitAlpha : 255, additive, (blit & 1) != 0, (blit & 2) != 0,
             // ARC-RENDER-026: an additive, multiply or constant-alpha body is drawn with the base palette, unlit (ledger BL1, BL2).
