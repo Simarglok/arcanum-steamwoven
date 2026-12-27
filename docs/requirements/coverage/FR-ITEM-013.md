@@ -16,9 +16,7 @@ Stacks ask the quantity (ARC-UI-3343), the merchant's worn items are on its doll
 
 ## Left
 
-**The merchant does not speak its own lines** for a quote or a refusal: the window prints its own text (no issue, `gd_npc_*` 800–1499 and 4600).
-
-A merchant with a purchase script (point 17) refuses every sale below Expert Haggle instead of running it (no issue).
+A merchant with a purchase script (point 17) refuses every sale below Expert Haggle instead of running it (#5775, met by no installed script).
 
 ## Documents
 

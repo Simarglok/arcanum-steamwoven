@@ -211,6 +211,10 @@ public sealed partial class GameSessionOwner
     private SessionAmmoRecord? ContainerStackOfType(string container, int ammoType) => _rules.Items.ContainerStackLookupFails ? null
         : ContainerStacks(container).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(stack => stack!.Value.AmmoType == ammoType);
 
+    // The stack of a container that units moved into it join: the original makes a new object and its insertion merges it by prototype (0x462930, 0x466640), so the failing lookup by type (AMA5) plays no part.
+    private SessionAmmoRecord? ContainerStackOf(string container, int prototype) =>
+        ContainerStacks(container).Where(pair => pair.Prototype == prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault();
+
     /// <summary>A container's current ammunition stacks in its list order (not spilled): its seed items still in it, then (ARC-WORLD-090)
     /// the stacks a barter window sold into it, each with its tracked or seed units. Found by entity, not through the type lookup.</summary>
     private IEnumerable<(SessionAmmoRecord Stack, int Prototype)> ContainerStacks(string container)

@@ -11,6 +11,25 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaRepairTests
 {
+    // The hero's grid (ledger R5763-1, 0x5776A8) marks a broken item from the break to a master's repair.
+    [TestMethod]
+    public void A_broken_item_of_the_hero_is_marked_in_the_grid_until_a_master_repairs_it()
+    {
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0,
+            null, null, 385, [new SessionHeroKitItem(new(SessionItemType.Weapon, 4027, 6000, 6001))]);
+        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
+        using var session = AreaTransitionCoordinator.CreateSession(ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(),
+            AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
+        var whole = new ItemCondition(40, 10, 0, false);
+        var host = new AreaInventoryHost([]);
+        bool Marked() => host.View(session, null, 1).Grid.Single(item => item.Entity == "kit:1").Broken;
+        Assert.IsFalse(Marked());
+        Assert.AreEqual(ItemBreakStep.Broken, session.DamageItem(session.Version, "kit:1", whole, 50).Break);
+        Assert.IsTrue(Marked());
+        Assert.AreEqual(ItemRepairStatus.Repaired, session.RepairItem(session.Version, "kit:1", whole, 50, 5, RepairTraining.Master).Repair);
+        Assert.IsFalse(Marked());
+    }
+
     [TestMethod]
     public void A_damaged_kit_item_is_repairable_and_its_baseline_comes_from_the_hero_load()
     {

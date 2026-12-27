@@ -81,6 +81,33 @@ public sealed class JunkPileRulesTests
     }
 
     [TestMethod]
+    public void ANewPileMergesTheStacksOfOnePrototypeAsItTakesThem()
+    {
+        ItemStack Gold(int units) => new(9076, units);
+        // The second gold stack needs no slot; one that may not move is no target and joins nothing; another prototype is a stack of its own.
+        var made = JunkPileRules.Place([], [new(1, 1, false, Gold(9)), new(2, 1, true, Gold(5)), new(1, 1, true, new(7059, 5)), new(11, 1, true, Gold(7)), new(1, 1, true)], 1, 1);
+        CollectionAssert.AreEqual(new[] { -1, 0, 2, -1, 3 }, made.Swept.ToArray());
+        CollectionAssert.AreEqual(new[] { -1, -1, -1, 1, -1 }, made.Joins.ToArray(), "a stack too big for the grid still joins");
+        Assert.AreEqual(4, made.Slot);
+        // The sums count on: the third stack no longer fits the first and starts the next one, which the fourth joins.
+        made = JunkPileRules.Place([], [new(1, 1, true, Gold(int.MaxValue - 5)), new(1, 1, true, Gold(5)), new(1, 1, true, Gold(1)), new(1, 1, true, Gold(2))], 1, 1);
+        CollectionAssert.AreEqual(new[] { 0, -1, 1, -1 }, made.Swept.ToArray());
+        CollectionAssert.AreEqual(new[] { -1, 0, -1, 2 }, made.Joins.ToArray());
+        // The dropped item needs a free slot whatever stack the pile holds (0x4664C0).
+        Assert.AreEqual(JunkPilePlacementKind.Loose, JunkPileRules.Place([Enumerable.Repeat(true, 960).ToArray()], [], 1, 1).Kind);
+    }
+
+    [TestMethod]
+    public void AStackJoinsTheFirstOneOfItsPrototypeWithRoom()
+    {
+        ItemStack?[] list = [null, new(7059, 3), new(9076, int.MaxValue), new(9076, 1)];
+        Assert.AreEqual(1, StackMergeRules.Target(list, new(7059, 1)));
+        Assert.AreEqual(3, StackMergeRules.Target(list, new(9076, 1)), "a full stack is passed over");
+        Assert.AreEqual(-1, StackMergeRules.Target(list, new(7058, 1)));
+        Assert.AreEqual((true, false), (ItemRuleProfile.Original.MergedStackKeepsOldDecay, ItemRuleProfile.Steamwoven.MergedStackKeepsOldDecay));
+    }
+
+    [TestMethod]
     public void APileWithOneItemOrNoneDissolves()
     {
         Assert.AreEqual(JunkPileDissolve.Remove, JunkPileRules.Dissolve(0));

@@ -46,7 +46,7 @@ Requirements: [FR-ITEM-013](../requirements/items-economy.md#fr-item-013) (trade
 | Follower (BT6) | A follower's window (the NPC's leader is the PC) has no prices: items move both ways for nothing, with no reaction change. The bet is the exception (ARC-UI-1808, GB6): its gate and a lost bet read the ordinary buy quote (the loss takes no item, as everywhere), and a won bet costs the follower reaction as it does a merchant's. | `AreaBarterMerchant.Follower` |
 | Substitute container (BT4, BT11) | An NPC with no leader whose field 0x126 names a container within 20 tiles (Chebyshev) shows and fills that container instead of its own list; a follower or a leader-led NPC has none. | `AreaInventoryMap.Substitute`, `AreaBarterMerchant.WithSubstitute` |
 | Open stock (BT11) | At every open the container's gold piles move onto the merchant in list order (each destroyed, the merchant's first pile grows; a merchant without one gets a new pile), then, without a PC leader, every entry of the merchant's and the container's lists gets the identified flag 0x1 (worn and gold included). | `GameSessionOwner.OpenBarter`, `AreaBarter.Open` |
-| Container trades (BT5) | A bought item comes out of the container, a sold item goes into it (ammunition joins its first stack of the type, which Original never finds: a new stack, AMA5); the coins are paid to and by the merchant, never the container. A sale of a whole item outside a follower's window marks it identified (units of ammunition are not marked: no complexity, no effect). | `BarterBuy`/`BarterSell` with `container`, `identify` |
+| Container trades (BT5) | A bought item comes out of the container, a sold item goes into it (ammunition joins its first stack of the prototype, in both modes, R5773-2); the coins are paid to and by the merchant, never the container. A sale of a whole item outside a follower's window marks it identified (units of ammunition are not marked: no complexity, no effect). | `BarterBuy`/`BarterSell` with `container`, `identify` |
 | Dealer test (BT8) | The merchant's own buy list, else its substitute container's (the container's inventory source, field 0x3D). | `AreaBarterMerchant.Deals` |
 | Identified (BT4, WB7) | The identified test (0x464370) reads the stored flag or the session's; the worth of an unidentified magickal item is 300. | `QueryItemIdentified`, `AreaBarter` lines |
 | Dialog (BT7) | A `b:` reply runs its action, then ends the dialog (not suspends it) and opens the window with the speaker; its response value is not followed. The open refuses only a dead or missing PC; nothing checks the merchant. | `DialogOptionTransition.Barter`, `DialogEndKind.BarterWindow` |
@@ -60,7 +60,7 @@ Requirements: [FR-ITEM-013](../requirements/items-economy.md#fr-item-013) (trade
 for an item, a total past 32 bits, a payer with fewer coins than the total (`GoldShort`: the original's "not enough money" before the
 move, and its rolled-back stack payment after it), and the payment refusals that do not depend on the move (a pile past 32 bits, a full
 record budget, a full NPC item budget or list, a transfer script or payment pile script that cannot be run at all); the buy's item move runs the
-item's insert-item script through the host, as a loot does. ARC-UI-1824: the lines the move's scripts printed (`InventoryMutationResult.Messages`) follow the window's trade text (bought, sold, a sale onto a slot, refused, and a won or refused bet's text), as the loot window's do. ARC-SCRIPT-4649: a sale's payment whose pile script run fails after the item moved is not refused: the coins are paid and the result names the
+item's insert-item script through the host, as a loot does. ARC-UI-1824: the lines the move's scripts printed (`InventoryMutationResult.Messages`) follow the trade's report in the log and the diagnostic window (bought, sold, a sale onto a slot, refused, and a won or refused bet's); since ARC-SCRIPT-6258 they are posted to the message window, where the original prints them ([after a trade](#after-a-trade-arc-script-6258)). ARC-SCRIPT-4649: a sale's payment whose pile script run fails after the item moved is not refused: the coins are paid and the result names the
 failure (ledger IAT53); only a run that cannot be made at all refuses the sale, with nothing moved. A payment refused after the move (the host's insert check of a new pile for
 the merchant, an exhausted made number, or coins an insert-item script spent) leaves the item moved and reports the payment's failure,
 as the original leaves a moved item whose payment failed. The NPC list and budget checks for a new pile run before the move, so a
@@ -80,6 +80,34 @@ the container flag of each added list. Tests: [`MerchantStockStateTests`](../../
 [`TradeOriginalExeTests`](../../tests/Arcanum.Simulation.Tests/Items/TradeOriginalExeTests.cs) (oracle),
 [`InventorySourceBuyRulesTests`](../../tests/Arcanum.Data.Tests/Characters/InventorySourceBuyRulesTests.cs),
 [`DialogBarterTests`](../../tests/Arcanum.Scripting.Tests/Dialog/DialogBarterTests.cs), [`AreaBarterTests`](../../tests/Arcanum.World.Tests/AreaBarterTests.cs).
+
+## Merchant lines (ARC-SCRIPT-5756)
+
+The quote line shows what the merchant says of the item under the resting pointer ([ledger R5756-1–R5756-8](../research/ledger/ARC-SCRIPT-5756.md)). `TradeLineRules` picks the ranges and the numbers,
+`AreaMerchantLines` reads a line of the player's own files (`AreaConversationHost.PickLine` and `PickClassLine` in play, `AreaShopLines` in the opening shop), and `AreaBarter.Hover` makes the text.
+
+| Case | Line |
+| --- | --- |
+| A ware with a price | 800 with the unit price; before it 1000 for a "won't sell" or worn ware (a Master of haggle); after it, from Apprentice haggle, the markup over the worth, such as `(12%)` |
+| A ware without a price | 900 |
+| A hero's item with a price | 1100 with the unit price, or 1400 with the price and the merchant's coins when it has too few |
+| A hero's item without a price, the hero's coins included | 4600 for a stolen item, else 1200 |
+| A purchase the hero cannot pay | the class line of group 2000 |
+| A refused drop | the text of the rest on that item stays; without one the item is quoted then; a refused or too dear stack does not ask its quantity |
+
+A merchant that fails the can-speak test says nothing (the markup stays). A follower's window has no quotes. One space stands between the parts in Steamwoven, none in Original (`ItemRuleProfile.QuotePartsRunTogether`).
+When no line can be read the window prints the project's own text (`Buy NAME: N`). Not built: the line 1300 of a purchase
+script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBarterTests`, `AreaShopMerchantTests`, `BarterLinesRealDataTests` (opt-in).
+
+### After a trade (ARC-SCRIPT-6258)
+
+`AreaBarterText` holds two texts of the open window: `Quote`, the quote line of the original look, and `Message`, the project's own last text for the diagnostic window. A finished trade (`AreaBarterTrade.Line` null)
+leaves the quote line, as the transfer 0x578EA0 does; its report `bought NAME for N (reaction +2)` goes to `Message` and the log alone, like the quantity question of a stack and its cancel. A drop of an item the
+pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. A refusal, the no-money line and a bet's line still take the quote line.
+
+The lines item scripts print at the window's open, a trade or a won bet go to the message window by their entry types (`AreaScriptMessages`; ledger R6258-1): the game bar's, which stays shown under the barter window
+(the popup when F10 hid the bar), and the menu's bottom one in the opening shop. Smoke stage `barter` holds both on the live window. Tests: `AreaBarterTests`, the viewer self-test.
+Still the project's own text on the quote line: a refusal of the move, the arrange button and the wear moves of the hero's own doll ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)).
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -112,7 +140,7 @@ through the rules above. Code: `GameSessionRestock.cs`; tests:
 | Schedule | 0x4640C0 at every window open (0x5733A9, RK2) | `ScheduleRestock(expected, holder, hasSource)` on the actor's map: with a source (the host's, RK1) the holder's pending event is replaced by one after a labelled `restock.delay` roll of 12–24 game hours (Steamwoven; 12 hours plus 0..32,767 ms under the Original setting, VPG5) (one revision); without one the pending event stays (`NoChange`). The multiplayer quarter delay is not modelled. |
 | Firing | 0x464180 → 0x463C60 (RK3) | The `ISessionRestockWorld` host gives the holder's facts (`RestockFacts`: kind, source, dead, PC leader, container flags, on screen) and, for an off-screen container without flag 0x400, its merchant (`RestockMerchant`: the first NPC of the game-window-sized area whose substitute it is) and that merchant's facts; `RestockRules.Fire` decides. `Reschedule` sets a new event (a new roll); `None` sets none; a missing holder does nothing. |
 | Clear | 0x463B30 keep 1 (RK5) | Every entry of the holder's current list (its seed items still there and its added items; worn and gold included) is deleted unless the host's `Persistent` says it carries flag 0x2000. A seed item gets the deleted-item record (it hides it from the seed); a made item leaves none and its number is kept as `lastDiscardedMade` (schema 51), so restocks do not fill the deleted-item budget and a new made item never takes a discarded number. |
-| Generation | 0x463E20 (RK4, RK6) | `RestockRules.Generate` with labelled session rolls `restock.coins` and `restock.line`. Coins above 0 become a new `made:n` gold pile of `RestockPileKind` (a persistent pile that stayed takes them instead); each created line is `RestockItem(basic prototype)` made as a `made:n` item at the end of the list after the host's `RestockInsertCheck` (refused: destroyed, counted as `Refused`). Ammunition joins the holder's stack as the insertion merges it (an NPC's stack of the prototype; a container's by the type lookup, which follows AMA5). |
+| Generation | 0x463E20 (RK4, RK6) | `RestockRules.Generate` with labelled session rolls `restock.coins` and `restock.line`. Coins above 0 become a new `made:n` gold pile of `RestockPileKind` (a persistent pile that stayed takes them instead); each created line is `RestockItem(basic prototype)` made as a `made:n` item at the end of the list after the host's `RestockInsertCheck` (refused: destroyed, counted as `Refused`). Ammunition joins the holder's stack as the insertion merges it (the first stack of the prototype, an NPC's or a container's, in both rule modes: R5773-2). |
 | Report | — | `SessionEventPassResult.Restocks`: the decision and each regeneration (`SessionRestockRegeneration`: outcome, removed, coins and pile, created items, refused and skipped counts), the merchant's first, then the container's; all of one firing in one revision. |
 
 Decisions of this slice for sets (`SessionRestockSet`, the host's reading of `InventorySourceRules`):
@@ -292,8 +320,8 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
 
 - **Examine.** In the original look a pointer resting on an item (the hero's or the merchant's) runs the item's examine script with the hero as the
   triggerer and, unless it answered skip default, draws the item window (`TerrainViewerApp.BarterPointerStill`, the same description as the inventory's
-  still pointer), and then makes the quote. The viewer runs it only with its interface on (an automated run without bars stays quiet); it hides its bars while the window is open, so the window is
-  drawn only when they show (a known gap), the script runs either way. A ware with no map row that the session did not make runs no script. The dialog start does the same for the speaker (`DescribeDialogSpeaker`).
+  still pointer), and then makes the quote. The viewer runs it only with its interface on (an automated run without bars stays quiet); the bars stay
+  shown under the window (ARC-UI-3344); with the bar hidden the script runs and no item window is drawn. A ware with no map row that the session did not make runs no script. The dialog start does the same for the speaker (`DescribeDialogSpeaker`).
 - **Cycle.** A follower's window while the hero leads two or more followers (the background 825) has the buttons 757 and 758
   (`AreaBarterArtLayout.CycleHit`, `AreaInventoryGridArea.CycleRequested`); a release over the pressed one asks for the previous or next follower of
   the hero's follower list (`AreaBarterCycle.Step`, wrapping, skipping the followers `BarterCycleSpeaker` refuses), closes the window and opens it again
@@ -340,8 +368,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   script condition `is identified` still read the stored flag.
 - **Buy-object script** (point 17): not run; a merchant that has one refuses every sale below Expert haggle. The original runs it at
   every sale quote (twice below Expert), so its side effects repeat on hover.
-- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Quote and refusal lines** (`gd_npc_*` 800–1499 and 4600, "not enough money" from
-  `gd_cls_*`): the window prints its own text. **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
+- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: a refused move, the arrange button and the hero's own wear moves write the project's own text on the quote line ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
 - **Paperdoll**: the merchant's worn items are not offered (the original reaches them only through its paperdoll); the follower menu and
   follower cycling open nothing.
 - The uninitialised "buys everything" flag of a set without a buy line and of an out-of-range source (BT8): read as 0 (buys nothing).

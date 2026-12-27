@@ -85,6 +85,7 @@ public partial class ViewerToolsApp
         Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest is { } view && view.Loot.Count == pile.Items.Count && view.HolderTitle == AreaInventoryHost.JunkPileTitle,
             "the loot window lists the pile's items");
         Require(AreaEvents.LootWindowShowsContainer, "the open pile holds the items' decay");
+        var given = GiveTwoCoinsAndBack(Require);
         var first = pile.Items[0].Entity;
         TakeFromBody(first);
         Require(session.QueryPcInventory().Any(item => item.Entity == first), $"{first} was taken: {_inventoryStatus}");
@@ -99,10 +100,28 @@ public partial class ViewerToolsApp
         GD.Print("ARC-WORLD-063 native-smoke junk-pile PASS " + System.Text.Json.JsonSerializer.Serialize(new
         {
             Map = _readyMapName, Container = candidate.Entity, Attacks = attacks, ViaDamage = damagedWithoutAttack, Spilled = spilled.Length, NoDecay = kept.Count, Piled = pile.Items.Count, Loose = loose.Length,
-            Art = $"0x{_junkPileArt:X8}", Taken = first, Left = left, Dissolved = dissolved,
+            Art = $"0x{_junkPileArt:X8}", Given = given, Taken = first, Left = left, Dissolved = dissolved,
             Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)",
         }));
         return Task.CompletedTask;
+    }
+
+    // The hero's coins go onto the grid of the open loot window's holder through the release's own path: the question comes, two are given and lie there, and the same two are taken back (R5773).
+    private string GiveTwoCoinsAndBack(Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        var gold = session.QueryGold();
+        if (gold < 2) return "NONE (the hero holds no two coins)";
+        int Lying() => _inventoryPanel!.ViewForSelfTest!.Loot.Where(line => line.StackKind is { Type: SessionItemType.Gold }).Sum(line => line.Units);
+        var before = Lying();
+        GiveToHolder(new(AreaInventoryDropKind.Give, new(SessionHeroGrid.GoldEntity, null, 0), GridSlot: 0));
+        require(_quantityMove is { GiveTo: not null }, $"a give of more than one coin asks how many: {_inventoryStatus}");
+        AcceptQuantity(2);
+        require(session.QueryGold() == gold - 2 && Lying() == before + 2, $"two coins went into the holder ({before} -> {Lying()}, the hero {gold} -> {session.QueryGold()}): {_inventoryStatus}");
+        TakeFromBody(_inventoryPanel!.ViewForSelfTest!.Loot.First(line => line.StackKind is { Type: SessionItemType.Gold }).Entity);
+        AcceptQuantity(2);
+        require(session.QueryGold() == gold && Lying() == before, $"and came back: {_inventoryStatus}");
+        return "2";
     }
 
     // Native observation (ARC-DEV-310, B04) before the stage above breaks anything: a junk pile of the map's data (a standing container of

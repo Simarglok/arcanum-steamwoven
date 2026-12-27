@@ -285,7 +285,7 @@ public partial class ViewerToolsApp
                 // The window's Buy button runs this handler.
                 BuyFromMerchant(ware.Entity);
                 Require(_barter!.View().HeroGold == view.HeroGold - ware.Quote.Price && _barter.View().Hero.Any(line => line.Entity == ware.Entity),
-                    $"she bought {ware.Text} for {ware.Quote.Price}: {_barterMessage}");
+                    $"she bought {ware.Text} for {ware.Quote.Price}: {_barterText.Message}");
                 return (ware.Entity, ware.Quote.Price);
             }
             var firstShop = await ShopBarterAsync();
