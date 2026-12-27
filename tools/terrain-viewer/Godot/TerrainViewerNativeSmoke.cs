@@ -134,6 +134,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("item-aim") == true) await RunAreaItemAimSmokeAsync();
                         // ARC-MAGIC-051 (technology audit T-s): only when named, Therapeutics and Chemistry products assembled and used on the player's data (--hero, the Crash Site cave).
                         if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
+                        // Only when named, the world map off the start map: it opens around the map's own area and takes no journey (--hero, an interior with an area; it ends on the start map).
+                        if (only?.Contains("worldmap-interior") == true) await RunWorldMapInteriorSmokeAsync();
                         // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
                         // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).

@@ -41,9 +41,9 @@ public partial class ViewerToolsApp
             Require(WorldMapOpen && WindowPanelsMatchStack && _worldMap is not null, "W opened the world map: " + _worldMapStatus);
             Require(_worldMapPanel!.DebugControlsShownForSelfTest(), "the area list and Teleport are shown");
             var map = _worldMap!;
-            Require(map.OnStartMap == (fromMap == data.StartRuntime), $"the view knows the start map: {map.OnStartMap} on map {fromMap}");
+            Require(map.Walkable == (fromMap == data.StartRuntime), $"the view knows the start map: {map.Walkable} on map {fromMap}");
             // The farthest placed area from the actor's sector on the start map, or from the map's first area elsewhere.
-            var here = map.OnStartMap ? WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
+            var here = map.Walkable ? WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
             var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
                 .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
             _worldMapPanel!.TeleportForSelfTest(target);

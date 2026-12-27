@@ -247,6 +247,7 @@ World,WholeMapMobileRows.cs,Maps
 World,WorldAssembly.cs,.
 World,WorldMapOpenRefusal.cs,Travel
 World,WorldMapPress.cs,Travel
+World,WorldMapStand.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
 Session,CarryDomain.cs,Items

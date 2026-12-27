@@ -641,7 +641,7 @@ public partial class ViewerToolsApp
         var map = _worldMap!;
         var view = _worldMapPanel!.ArtView;
         Require(_worldMapPanel.ArtMode && view.HasTown && view.Kind == AreaWorldMapKind.Town, $"the town map {number} opened (kind {view.Kind}, town {view.HasTown})");
-        Require(!map.OnStartMap, "a PC in a town-map sector is not on the walkable world");
+        Require(!map.Walkable, "a PC in a town-map sector is not on the walkable world");
         var max = view.TownMaxOffset; var party = view.TownParty;
         Require(max.X >= 0 && max.Y >= 0, "scroll maxima");
         Require(view.TownOffset == AreaWorldMapArtLayout.CentreOn(view.TownParty.X, view.TownParty.Y, max), $"opened centred on the party pixel {view.TownParty}: offset {view.TownOffset}");

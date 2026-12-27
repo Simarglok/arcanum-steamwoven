@@ -44,9 +44,8 @@ public sealed partial class QuestWorld
     public AreaWorldMap OpenWorldMap()
     {
         var data = WorldData;
-        var onStart = MapNumber == data.StartRuntime;
-        TravelLocation? start = onStart ? new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)) : null;
-        return _openMap = new AreaWorldMap(data, Session, start);
+        var stand = WorldMapStand.At(data, MapNumber, new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)), townSector: false, Session.Rules.Travel);
+        return _openMap = new AreaWorldMap(data, Session, stand?.Location, stand?.Walkable == true);
     }
 
     /// <summary>The world map closes (a journey that ended leaves no travel step behind).</summary>

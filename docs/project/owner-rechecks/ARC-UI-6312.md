@@ -9,4 +9,3 @@ When the world map could not open, or a route point could not be set, the game w
 | 3 | On the world map click a place behind mountains or water that cannot be reached. | No route point appears. The message window shows the game's text, nothing is written on the map. | open |
 | 4 | In a town with a town map press W and click your own marker. | No route point appears. The message window shows the game's text that the path is blocked. | open |
 | 5 | Set six route points on the town map, then a seventh. | The seventh is refused with the game's text in the message window. | open |
-| 6 | In a cave or a house that is a map of its own, press W. | The message window shows the game's text that the map is not available. (The original may open the map there without travel; that is issue #6348.) | open |
