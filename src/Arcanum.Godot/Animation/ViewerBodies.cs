@@ -135,7 +135,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             }
             drawn.Add(AnimateBody(command, companion.Speaker.Row, visual, state.Action, state.Facing, now, companion.Cycle, companion.Grid.Timing?.FrameMs(companion.Grid.State.Segment?.Assessment) ?? GaitTiming.HumanFixed.FrameMs(MovementGait.Walk),
                 gait: (k, r, a, f) => _client.NoteGaitFrame(k, r, a, f, _client.WorldCellCoord(companionGrid)),
-                walkArt: host is not null && state.Action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, companion.Entity, visual) : null));
+                shown: host is null ? null : moves => ShownMoves(host, companion.Entity, visual, moves, state.Action)));
         }
         return drawn.AsReadOnly();
     }
@@ -211,7 +211,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             // ARC-RENDER-5383: the original's footstep reads the object's location (0x4F0ED0, 0x41B930), the tile under the anchor (HL1), not the step's destination.
             var cell = mover.CellAt(now);
             drawn.Add(AnimateBody(command, npc.Row, visual, action, octant, now, cycle, mover.FrameMs, gait: (k, r, a, f) => _client.NoteGaitFrame(k, r, a, f, cell),
-                walkArt: action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? ArmedWalk(host, npc.Entity, visual) : null, clipFrame: mover.JumpFrame(now)));
+                shown: moves => ShownMoves(host, npc.Entity, visual, moves, action), clipFrame: mover.JumpFrame(now)));
         }
         return drawn.AsReadOnly();
     }
@@ -289,20 +289,15 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         }
     }
 
-    /// <summary>ARC-RENDER-1485: the walk ART of an NPC the AI walks, with the weapon part its body shows now (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020: the wielded weapon in combat mode, none out of it; the
-    /// walk keeps the weapon and clears the shield, MA2) in place of the weapon letter of its map art. Null when the ART with that very weapon cannot be read (the walk of its map art is drawn then).</summary>
-    private AreaBodyArt? ArmedWalk(AreaAiHost host, string entity, AreaVisualRecord visual)
+    /// <summary>ARC-RENDER-1485: the body's move ARTs with the walk or the stealth walk of the weapon part and shield it shows now (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020: the wielded weapon in combat mode, none
+    /// out of it) in place of the letters of its map art (<see cref="AreaBodyMoves.Showing"/>).</summary>
+    private AreaBodyMoves ShownMoves(AreaAiHost host, string entity, AreaVisualRecord visual, AreaBodyMoves moves, ActorDiagnosticAction action)
     {
-        if (_scene.Area is not { } area || ArmedWalkArt(area, host, entity, visual) is not { } art) return null;
-        _npcArmedWalkDraws++; // any weapon part, none included: the path is the one that draws the weapon a re-wield gives
-        return art;
-    }
-
-    private AreaBodyArt? ArmedWalkArt(AreaLoadResult area, AreaAiHost host, string entity, AreaVisualRecord visual)
-    {
-        var weapon = host.ShownWeapon(entity).Weapon;
-        var load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Walk, weapon, 0);
-        return load is { Art: { } art, Animation: AreaBodyMoveArt.Walk } && load.Weapon == weapon ? art : null;
+        if (_scene.Area is not { } area) return moves;
+        var (weapon, shield) = host.ShownWeapon(entity);
+        var drawn = moves.Showing(action, weapon, shield, (animation, part, bit) => ArmedArt(area, visual, entity, animation, part, bit));
+        if (!ReferenceEquals(drawn, moves)) _npcArmedWalkDraws++; // any weapon part, none included: the path is the one that draws the weapon a re-wield gives
+        return drawn;
     }
 
     /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion has now (its polymorph, body armour and shown weapon in it), from the files its art id names (<see cref="AreaNpcWornArt.Now(AreaObjectRecord, string, GameSessionOwner, AreaCombatHost)"/>), so one outside the
@@ -369,17 +364,15 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
 
     // One body: its gait clock, then its pose (one that has not moved and faces as its map data keeps its T0 frame, and its move ARTs are not read).
     private AreaDrawCommand AnimateBody(AreaDrawCommand command, AreaObjectRecord row, AreaVisualRecord visual, ActorDiagnosticAction action,
-        int octant, long now, AreaBodyCycle cycle, double frameMs, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, AreaBodyArt? walkArt = null, int? clipFrame = null)
+        int octant, long now, AreaBodyCycle cycle, double frameMs, Action<AreaObjectKey, AreaObjectRecord, ActorDiagnosticAction, int>? gait = null, Func<AreaBodyMoves, AreaBodyMoves>? shown = null, int? clipFrame = null)
     {
         if (command.Identity is not { } key || _scene.Area is not { } area) return command;
         var frame = cycle.Observe(action, now, frameMs);
         if (clipFrame is { } own) frame = own; // a window jump plays with its step
         if (AreaBodyMoveArt.StandsAtT0(visual, action, octant, cycle.Moved)) return command;
         var moves = BodyMovesOf(area, visual);
-        // ARC-RENDER-1485: the walk of the weapon the NPC shows (the move ARTs kept are the body's own).
-        // A run the body has no ART for is drawn as its walk (MA1), so the armed walk too.
-        var drawnMoves = walkArt is not null && moves.Status == AreaBodyMoveStatus.Ready && (action == ActorDiagnosticAction.Walk || action == ActorDiagnosticAction.Run && moves.Run is null || action == ActorDiagnosticAction.Sneak && moves.Sneak is null)
-            ? moves with { Walk = walkArt } : moves;
+        // ARC-RENDER-1485: the walk or stealth walk of the weapon the NPC shows (the move ARTs kept are the body's own).
+        var drawnMoves = shown?.Invoke(moves) ?? moves;
         // ARC-RENDER-1126 (0x4305D0): the walk or run frame the cycle is on, for the footsteps (frames 3 and 8).
         if (gait is not null && moves.Status == AreaBodyMoveStatus.Ready && drawnMoves.For(action) is { } gaitArt)
             gait(key, row, action, (int)(frame % gaitArt.FramesPerGroup));
@@ -394,13 +387,14 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         }
         catch (Exception error) when (error is Arcanum.Data.ArtException or ArgumentException or InvalidOperationException)
         {
-            // ARC-RENDER-1485: the armed walk that decodes no frame for this facing is not drawn again; the body draws its own walk (the move ARTs of the body stay).
+            // ARC-RENDER-1485: the shown walk or stealth walk that decodes no frame for this facing is not drawn again; the body draws its own walk (the move ARTs of the body stay).
             if (!ReferenceEquals(drawnMoves, moves))
             {
-                foreach (var known in _armedArts.Where(entry => ReferenceEquals(entry.Value.Art, walkArt)).Select(entry => entry.Key).ToArray())
+                var refusedArt = drawnMoves.For(action);
+                foreach (var known in _armedArts.Where(entry => ReferenceEquals(entry.Value.Art, refusedArt)).Select(entry => entry.Key).ToArray())
                     _armedArts[known] = _armedArts[known] with { Status = AreaBodyMoveStatus.Unreadable, Art = null, Detail = error.Message };
                 GD.Print($"ARC-RENDER-1485 npc-armed-walk object={key.SourceIndex} status=Unreadable detail={error.GetType().Name} {error.Message}");
-                return AnimateBody(command, row, visual, action, octant, now, cycle, frameMs, gait: null, walkArt: null);
+                return AnimateBody(command, row, visual, action, octant, now, cycle, frameMs, gait: null, shown: null);
             }
             // An ART that decodes no frame for this facing: the body keeps its T0 frame from now on.
             _bodyMoves[(visual.Entry, visual.RequestedPalette)] = moves with { Status = AreaBodyMoveStatus.Unreadable, Detail = error.Message };
