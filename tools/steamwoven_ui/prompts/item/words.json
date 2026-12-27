@@ -719,6 +719,110 @@
   "paper:p_scimitar.art": {
    "subject": "a scimitar, a strongly curved sword, held at a slant with the point up",
    "details": "the curved one-edged blade of dull dark grey steel with fine stains, narrow at the guard, widest in the upper half where the back at the right has a small step, the last sixth bright white to the point; the brass guard like a small cross: two short arms with hooked ends and a tongue up over the blade; the dark red-brown polished wooden grip that curves down to a brass cap. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_basebroadsword.art": {
+   "subject": "a very long two-edged two-handed sword with a dark red grip, point down",
+   "details": "the small warm brown bronze pommel, longer than wide; the long slim grip bound with dark red cord in close rings; the bronze cross guard: two straight thin arms that slope down to the sides like a wide roof, and a long narrow bronze tongue that runs down the middle of the blade; the broad flat blade of dull grey steel, its middle a little warmer than its edges, a brilliant white light on the right half in the last quarter, a short point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_basebroadsword.art": {
+   "subject": "a very long two-edged two-handed sword with a dark red grip, held at a slant with the point up to the left",
+   "details": "the broad blade with a middle ridge, dark grey steel at the lower left, paler blue-grey at the upper right, a brilliant white light along the lower left side near the point; the bronze cross guard: two thin straight arms that slope towards the blade like an open V, a narrow bronze tongue on the foot of the blade; the slim grip bound with dark red cord; the small bronze pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_2hsword02.art": {
+   "subject": "a very long slim sword of blackened steel, hilt and blade of one metal, point down",
+   "details": "a small steel ball as pommel; the steel grip that starts thin and widens to the guard, with four small round black holes in a row and cold blue lights at its right; the guard, a bundle of many thin twisted steel wires wound round like a bird's nest, their ends sticking out to both sides; the long slim blade in two halves: the left one warm grey steel with fine dark specks, the right one dark blue steel, one small brilliant blue-white light near the guard at the right and a long pale blue light near the narrow point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword02.art": {
+   "subject": "a long slim sword of blackened steel, hilt and blade of one metal, held at a slant with the point up to the left",
+   "details": "the blade in two halves: the lower left one dark copper-brown steel, the upper right one blue-grey steel with three lights, a brilliant blue-white one at the guard, a pale one in the middle, a blue one near the point; the guard of thick twisted steel and copper-brown strands wound round like a knot, with black gaps; the grip, thick at the guard and thin at its end, copper-brown at the lower left and dark blue at the upper right, with a row of small round black holes and one blue light; the small ball pommel of steel and copper. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_2hsword03.art": {
+   "subject": "a long cruel one-edged sword with a row of small hooked teeth, point down",
+   "details": "the round black pommel ring with a cold light; the grip wound with thick copper wire in clear separate coils with dark gaps; the wide copper ring guard with a pale light; the long straight blade of dark brown-black steel with fine grain along it; along its right side, in the upper half, a row of eighteen small curved steel hooks like the teeth of a comb with gaps between them, with cold pale points; below them a plain stretch, then one thin sharp barb that points down to the right and under it a round bite cut out of the edge with a pale blue bevel; the end cut off at a slant to the lower left with a bright steel bevel. The number and the places of the teeth are those of the ORIGINAL."
+  },
+  "paper:p_2hsword03.art": {
+   "subject": "a long cruel one-edged sword with a row of small hooked teeth, held at a slant with the point up to the left",
+   "details": "the blade of dark brown steel with fine grain along it, its back at the upper right one long straight line; along the lower left side, in the half near the hilt, a row of small curved black steel hooks like the teeth of a comb with gaps between them; above them a barb with a brilliant white light and a round bite cut out of the edge with a pale blue bevel; the end cut off at a slant with a pale steel bevel; the wide bright copper ring of the guard; the grip wound with copper wire; the round black pommel with a white light. The number and the places of the teeth are those of the ORIGINAL."
+  },
+  "inventory:i_generic_2_h_sword.art": {
+   "subject": "a large two-edged two-handed sword of polished steel with a dark blue grip, point down",
+   "details": "the steel pommel like a round flat-topped cup with one white light in its middle; the grip, thick in the middle, wound with dark slate-blue cord in close rings; a short steel collar with a white light; the cross guard, an open frame of thin bright steel rods: two arms that grow wider to their ends, each empty inside, so that the ground shows through both openings; the broad blade with a straight middle ridge, its left half pale grey, its right half dark grey, both darker to the short point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_generic_2_h_sword.art": {
+   "subject": "a large two-edged two-handed sword of polished steel with a dark blue grip, held at a slant with the point up to the left",
+   "details": "the broad blade with a straight middle ridge, its lower left half dark grey, its upper right half pale and growing to brilliant white near the point; the cross guard, a frame of dark steel rods with two arms that grow wider to their ends, dark inside; the grip wound with dark slate-blue cord; the round steel pommel with two white lights. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_rusted_generic_2_h_sword.art": {
+   "subject": "a large two-edged two-handed sword covered with rust, with a pale blue grip, point down",
+   "details": "the pommel like a round flat-topped cup, deep orange-brown with rust; the grip, thick in the middle, wound with faded pale blue cord in close rings; a rusty orange collar; the cross guard, an open frame of dull old brass rods: two arms that grow wider to their ends, each empty inside, so that the ground shows through both openings; the broad blade covered with dry matt red-brown rust, pitted and flaking, a stretch of bare grey-blue steel with dark stains near the guard and a few small pale specks of bare steel below, the right half a little darker. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_rusted_generic_2_h_sword.art": {
+   "subject": "a large two-edged two-handed sword covered with rust, with a pale blue grip, held at a slant with the point up to the left",
+   "details": "the broad blade covered with dry matt red-brown rust, pitted and flaking, with some bare dark steel near the guard and along the upper right side; the cross guard, a frame of dull old brass rods with two arms that grow wider to their ends, dark inside; the grip wound with faded pale blue cord; the round pommel of tarnished steel with a pale light. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_claymore.art": {
+   "subject": "a claymore, a very long two-edged Scottish two-handed sword, point down",
+   "details": "the small brass pommel, longer than wide; the long slim grip of dark red-brown leather; the brass cross guard: two thin arms that slope down to the sides like a wide roof, each ending in four small open brass rings set together like a four-leaved clover, with holes through which the ground shows; a long narrow brass tongue that runs down the middle of the blade; the broad flat blade of dull grey steel, a brilliant white light on the right half in the last quarter, a short point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_claymore.art": {
+   "subject": "a claymore, a very long two-edged Scottish two-handed sword, held at a slant with the point up to the left",
+   "details": "the broad blade with a middle ridge, dark grey steel at the lower left, paler grey at the upper right, a brilliant white light along the lower left side near the point; the brass cross guard: two thin arms that slope towards the blade like an open V, each ending in a small clover of four dark brass rings; a narrow brass tongue on the foot of the blade; the slim dark red-brown leather grip; the small brass pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_barbariansword.art": {
+   "subject": "a heavy ancient two-edged sword of steel and old brass with a dull red grip, point down",
+   "details": "the round flat pommel of dark olive-green brass with a yellow light; the straight dull red leather grip with one thin ring near its lower end; the wide heavy cross guard of dark olive-green brass like a flat bar with rounded ends; below it a sleeve of the same brass round the top of the blade: three upright olive bars with steel grooves between them, that ends in two small steel corners at the sides; the blade, narrow below the sleeve and a little wider lower down, with several long grooves, thin dark olive lines in them, dark steel at the right, a brilliant white light at the left near the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_barbariansword.art": {
+   "subject": "a heavy ancient two-edged sword of steel and old bronze with a dull red grip, held at a slant with the point up to the left",
+   "details": "the blade like a long leaf, widest in its upper third, with several long grooves with thin brown lines in them, a brilliant white light at the lower left near the point, paler steel at the upper right; at its foot two steel corners at the sides and a sleeve of worn brown bronze bars with steel between them; the wide heavy cross guard of rough brown bronze with rounded ends; the straight dull red leather grip; the flat round bronze pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_airsword.art": {
+   "subject": "a long two-edged sword of polished steel with two side blades and a bronze grip, point up",
+   "details": "the straight blade with a middle ridge, its left half brilliant white in the upper part and pale grey below, its right half dark grey; low on the blade two side blades like the heads of a slim axe, joined to it by grey plates, a smaller one at the left and a larger one at the right that sits higher, each with a sharp upper and lower tip and a pale outer edge; narrow gaps between their lower tips and the blade; the plain bronze grip: a wide flat rim at its top, a slim round shaft and a widened foot with an orange-gold light. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_airsword.art": {
+   "subject": "a long two-edged sword of polished steel with two side blades and a bronze grip, held at a slant with the point up to the left",
+   "details": "the straight blade with a middle ridge, its lower left half dark grey, its upper right half paler with a white light near the point; low on the blade two side blades like the heads of a slim axe: the left one dark with a white upper tip, the right one with a brilliant white outer edge, each with sharp tips and a small gap between its lower tip and the blade; the plain bronze grip with a wide rim, a slim round shaft and a widened round foot. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_flamberge.art": {
+   "subject": "a flamberge, a long two-handed sword with a wavy blade, point down",
+   "details": "the small steel ball pommel; the long black leather grip with three thin raised rings; the guard of dark steel: a short flat bar and two long thin arms that bow down to both sides, each with a small knob at its end, with a rose-brown light; under it a plain flat dark grey piece of the blade; then the long blade whose both edges run in regular gentle waves side by side, one after another down to the point, pale steel with white lights at the left, darker with a red-brown shine along the right side, dark grey near the narrow point. The waves are smooth and as many as in the ORIGINAL."
+  },
+  "paper:p_flamberge.art": {
+   "subject": "a flamberge, a long two-handed sword with a wavy blade, held at a slant with the point up to the left",
+   "details": "the long blade whose both edges run in regular gentle waves side by side from the guard to the point, one brilliant white wavy light along its upper right side in the half near the guard, dark rose-grey steel along the lower left side; a plain flat pale grey piece at the foot of the blade; the guard of dark steel: two long thin arms bent like an S, the lower left one with a white light; the black leather grip; the small steel ball pommel. The waves are smooth and as many as in the ORIGINAL."
+  },
+  "inventory:i_void_sword.art": {
+   "subject": "a strange curved sword of dark red metal with golden edges and a hilt of curled red iron, point down",
+   "details": "the hilt of dark red-brown metal like wrought iron: at the top a small bud, below it an open pointed leaf of thin bars with holes of different size through which the ground shows and one straight bar down its middle, then two large curls that roll inwards, one to each side, a waist, and two smaller curls that hold the blade; a small round golden flower where the blade begins; the curved blade of dark red metal with fine long grain, narrow at the top and wide in its lower third, a thin golden border along both edges, the left one growing bright yellow near the point, a sharp golden corner at the right; on the wide part an ornament of golden drops like a small flame or paw; the end cut in a hollow curve with its point at the lower right."
+  },
+  "paper:p_void_sword.art": {
+   "subject": "a strange curved sword of dark red metal with golden edges and a hilt of curled red iron, held at a slant with the point up to the left",
+   "details": "the curved blade of dark red metal with fine long grain, wide in its upper part and narrow at the hilt, a golden border along both edges, bright yellow at the upper left, a sharp golden corner at the right; the upper end cut in a hollow curve with its point at the top; on the wide part an ornament of golden drops like a small flame or paw; a small golden flower where the blade ends; the hilt of dark red-brown metal like wrought iron with orange-red lights: two smaller curls that hold the blade, two large curls that roll inwards, then an open pointed leaf of thin bars with holes through which the ground shows, and a small foot."
+  },
+  "inventory:i_arcanegreatsword.art": {
+   "subject": "a very long slender two-edged sword with a violet shine and a hilt of old gold, point down",
+   "details": "the small round pale pommel with a violet light; a stepped black cap; the long black-brown grip wound with cord; the hilt body of old pale gold like two smooth buds, one above the other, dark at the right; on both sides very thin curved golden arms with violet light on their undersides: the upper pair ends in small inward curls with a long thin wavy tip that reaches out to the edge of the picture, the lower pair bends into two large thin open rings beside the foot of the blade; the blade wide at the top, with a thin golden line down its upper quarter, dark in the middle with bright violet-blue light along both sides, tapering evenly all the way to a very long needle-thin dark grey point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_arcanegreatsword.art": {
+   "subject": "a very long slender two-edged sword with a violet shine and a hilt of old gold, held at a slant with the point up to the left",
+   "details": "the blade tapers evenly all the way to a very long needle-thin dark grey point, bright violet-blue light in its lower half, dark steel in the middle, a thin golden line on its foot; the hilt body of old pale gold like a smooth long bud; on both sides very thin curved golden arms with pale violet lights: a pair of large thin open rings beside the foot of the blade and a pair with small curls and long thin wavy tips; the long black-brown grip wound with cord; the small pale round pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_magicgreatsword.art": {
+   "subject": "a large two-edged two-handed sword of blue-grey steel with a red-brown grip, point down",
+   "details": "a thin steel plate on top; the grip of dark red-brown leather with coarse grain, a little wider at its top; a steel collar with a white light; the heavy cross guard of dark olive-black and blue steel: a thick bar whose ends are rounded like the closed beaks of eagles that look down, with small pale plates like feathers under the bar and many small white and blue glints; the long blade with a straight middle ridge, its left half dull grey, its right half dark blue-grey with one brilliant blue-white light in the upper third, both darker towards the short rounded point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_magicgreatsword.art": {
+   "subject": "a large two-edged two-handed sword of blue-grey steel with a red-brown grip, held at a slant with the point up to the left",
+   "details": "the long blade with a middle ridge, dark grey steel, one brilliant blue-white light in its lower half with violet-blue round it; the heavy cross guard of dark olive-black and blue steel whose ends are rounded like the closed beaks of eagles, with small plates like feathers and small white and blue glints; a steel collar; the grip of orange-brown leather with coarse dark grain, wider at its end. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_mysticgreatsword.art": {
+   "subject": "a very long slender two-edged sword of pale steel with a black grip, point down",
+   "details": "the small steel pommel like a stacked knob with white glints; a dark steel cap; the black polished grip with one soft long light at its left; the guard of dark olive-black iron, rough with many small pale glints: a thin straight cross bar and under it two thick hooks that curl down and inwards, one to each side; a plain narrow dull grey piece below the guard, then two small shoulders where the blade is widest; from there the blade tapers evenly all the way to a very long needle-thin dark point, dull grey in the middle with bright white light along both edges in its upper half. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_mysticgreatsword.art": {
+   "subject": "a very long slender two-edged sword of pale steel with a black grip, held at a slant with the point up to the left",
+   "details": "the blade tapers evenly all the way to a very long needle-thin dark point, a brilliant white light in the middle of its length, dark grey towards the hilt with paler edges, two small shoulders where it is widest and a plain narrow dark piece below them; the guard of dark olive-black iron, rough with many small pale glints: a thin straight cross bar with two hooks that curl towards the blade; the black polished grip; a steel cap; the small pale pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
   }
  },
  "workshop_pictures_of_other_items": [
