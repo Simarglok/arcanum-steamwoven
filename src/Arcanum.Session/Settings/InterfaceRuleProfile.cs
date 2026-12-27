@@ -76,7 +76,7 @@ public sealed record InterfaceRuleProfile
     /// <summary>
     /// ARC-UI-5598, ledger ALP16 and CHW29: the original answers every repeat of a held press (251 ms) as a new press. A held scroll track whose page passed the pointer pages back
     /// at the next repeat, so a short list flips between two places; a held scheme row sets whatever scheme the wheel has moved into it, and a press that began on no button and strays
-    /// onto a scheme row or a button of the save windows presses it. Steamwoven stops the track once a page has passed the pointer, sets a scheme once, on the press, and presses these only when the press began on them (gameplay bugs of the original, owner rule 2026-10-28); Original keeps the repeats.
+    /// onto a scheme row or a button of the save windows presses it, as does one that began on no push button and strays onto a button of the inventory, loot, steal, barter, identify and repair windows. Steamwoven stops the track once a page has passed the pointer, sets a scheme once, on the press, and presses these only when the press began on them (gameplay bugs of the original, owner rule 2026-10-28; the inventory windows by the owner's decision of 2026-12-24, ARC-UI-5667); Original keeps the repeats.
     /// </summary>
     public bool HeldListPressRepeats { get; init; }
 

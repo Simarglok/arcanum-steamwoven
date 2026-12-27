@@ -316,7 +316,7 @@ public partial class TerrainViewerApp
     private void EnsureInventoryPanel()
     {
         if (_inventoryPanel is not null) return;
-        _inventoryPanel = new AreaInventoryPanel(); AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
+        _inventoryPanel = new AreaInventoryPanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
         _inventoryPanel.CloseRequested += EndInventory;
         _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) TakeFromBody(item); };
         _inventoryPanel.TakeAllRequested += () => { if (!ContentsWindow) TakeAllFromBody(); };
