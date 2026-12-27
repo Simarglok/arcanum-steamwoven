@@ -155,6 +155,8 @@ public interface IAreaHeroRunsViewer
     void AttackEnds(string target, AiExecutorReason reason) { }
     /// <summary>ARC-COMBAT-2736: a Shift click's use (38, 81) or pickup (15) run ended at its first step because the target was out of reach (no-walk flag 0x100, GT148/GT213): the viewer's status line says so (the original says nothing).</summary>
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
+    /// <summary>A use, loot or pickup ended behind the window the hero jumped (Original, ledger R6352-3): the status line must not keep saying it started.</summary>
+    void HeroClickWindowEnds(GoalType goal, string target) { }
     /// <summary>ARC-DEV-182: the throw's start (the art 14, the action points); null when it cannot start.</summary>
     AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => null;
     /// <summary>ARC-DEV-182: the throw at the action frame.</summary>
@@ -941,6 +943,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
+        // The same for one that a window jump at the end of its way ended (ledger R6352-3).
+        if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } behind) _viewer.HeroClickWindowEnds(run.Bottom.Goal, behind);
         return stepped.Answer;
     }
 

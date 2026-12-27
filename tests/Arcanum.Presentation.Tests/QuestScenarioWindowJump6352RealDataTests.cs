@@ -52,6 +52,7 @@ public sealed class QuestScenarioWindowJump6352RealDataTests
     {
         using var world = Open(RuleMode.Steamwoven, Outer);
         if (world is null) return;
+        Grid(world).BodyTiming = () => GaitTiming.HumanFixed; // the kit's hero has no clips of its own
         world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(Inner.X, Inner.Y + 1)), false));
         for (var i = 0; i < 100 && !Grid(world).Jumping; i++) world.Frames(1);
         Assert.IsTrue(Grid(world).Jumping, "the jump began");

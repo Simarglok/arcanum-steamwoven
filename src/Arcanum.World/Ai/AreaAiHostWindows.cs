@@ -26,7 +26,7 @@ public sealed partial class AreaAiHost
     public bool WindowOn(string id, CellCoord next) => Tile(id) is { } from && WindowBetween(from, next, id);
 
     /// <summary>
-    /// The window jumps of the paralysed and the stoned are broken off (0x42D910, ledger R6352-4): each stands on the tile it is on, the near one until the clip's action frame and the far one after it, and its run ends.
+    /// The window jumps of the paralysed and the stoned are broken off (ledger R6352-4): each stands on the tile it is on, the near one until the clip's action frame and the far one after it, and its run ends.
     /// The original walks one more tile when the path goes on, a technical bug that is not copied.
     /// </summary>
     private void BreakHeldJumps()

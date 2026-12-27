@@ -165,6 +165,8 @@ public interface IHeroPorts
     bool HeroAttackRepeats(string target) => false;
     void AttackEnds(string target, AiExecutorReason reason) { }
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
+    /// <summary>A use, loot or pickup ended behind the window the hero jumped (Original, ledger R6352-3): the status line must not keep saying it started.</summary>
+    void HeroClickWindowEnds(GoalType goal, string target) { }
     AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => null;
     bool HeroThrowItem(string item, CellCoord tile) => false;
     void HeroThrowEnds(string item, AiExecutorReason reason) { }
@@ -675,6 +677,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool HeroAttackRepeats(string target) => Ports.HeroAttackRepeats(target);
     public void AttackEnds(string target, AiExecutorReason reason) => Ports.AttackEnds(target, reason);
     public void HeroClickNoWalkEnds(GoalType goal, string target) => Ports.HeroClickNoWalkEnds(goal, target);
+    public void HeroClickWindowEnds(GoalType goal, string target) => Ports.HeroClickWindowEnds(goal, target);
     public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => Ports.HeroBeginThrow(item, tile);
     public bool HeroThrowItem(string item, CellCoord tile) => Ports.HeroThrowItem(item, tile);
     public void HeroThrowEnds(string item, AiExecutorReason reason) => Ports.HeroThrowEnds(item, reason);

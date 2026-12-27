@@ -321,14 +321,15 @@ public sealed class AreaCombatRoundTests
         var window = Enum.GetValues<NeighborDirection>().Select(d => (Direction: d, To: Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(new(10, 10), d))).Single(s => grid.JumpsWindow(new(10, 10), s.To, s.Direction));
         var jump = default(AdmissionKey) with { From = new(10, 10), To = window.To, Direction = window.Direction };
         var host = new AreaHeroCombatHost(new ReplanLive(owner, world, grid));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime).Disposition);
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(new(null!, []) { AreaEvidence = [.. Enumerable.Repeat(new AreaGridStepEvidence(jump, grid.Assess(jump.From, jump.To, jump.Direction)) { Gait = MovementGait.Run }, 3)] });
+        Assert.AreEqual(counted, host.RunSteps);
         owner.StartCombatRound(owner.Version, world);
         AreaTurnBased.Step(owner, world, true);
         var points = owner.QueryCombatRound()!.ActionPoints;
         Assert.IsNull(host.StepCharge(jump, MovementGait.Walk));
         Assert.AreEqual((points - cost, 2), (owner.QueryCombatRound()!.ActionPoints, host.PendingCost));
-        host.StartRunSegment(0);
-        host.ObserveRunSteps(new(null!, []) { AreaEvidence = [.. Enumerable.Repeat(new AreaGridStepEvidence(jump, grid.Assess(jump.From, jump.To, jump.Direction)) { Gait = MovementGait.Run }, 3)] });
-        Assert.AreEqual(counted, host.RunSteps);
         Assert.AreEqual((mode == RuleMode.Original, mode == RuleMode.Original), (AreaWindowJumpTraps.Passes(owner, grid, jump), AreaWindowJumpTraps.Passed(owner, new(jump, grid.Assess(jump.From, jump.To, jump.Direction)))));
         var plain = jump with { From = new(20, 20), To = new(21, 20), Direction = Arcanum.Simulation.Navigation.RoutePlanner.Toward(new(20, 20), new(21, 20)) };
         Assert.IsFalse(AreaWindowJumpTraps.Passes(owner, grid, plain), "a walked step");

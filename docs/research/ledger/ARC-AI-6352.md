@@ -13,5 +13,6 @@
 Technical bugs of the original that are not copied: the second window of one path, the window as its first step (both [R5777](ARC-AI-5777.md)), the closed door or window right behind a jump that is passed without opening or
 jumping, and the tile of R6352-4.
 
-Not built: the first tile after a jump is charged without being asked for, so with too few points the original walks it, loses the turn and ends there; ours ends on the landing tile in both modes. A companion on its own walk
+Not built: the first tile after a jump is charged without being asked for, so with too few points the original walks it, loses the turn and ends there; ours ends on the landing tile in both modes. The hero is asked for the points of a step before a window that begins
+its path too, which only a hero with one point and no more than one fatigue left can fail. A companion on its own walk
 behind its leader plans again after a window at the end of its path, so its walk has no such end. The tile script of the far tile runs as the jump begins, as with every step of an NPC, also when a hold then leaves the NPC on the near tile.

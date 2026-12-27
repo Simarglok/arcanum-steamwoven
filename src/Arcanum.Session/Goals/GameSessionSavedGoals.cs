@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
     // The runs a save writes (saved-runs.md §3.1, §3.4, §3.5): not done, not the one being stepped, and of a kind this build saves.
     // ARC-DEV-288: a projectile's flight run goes with its projectile (saved only when the projectile is); ARC-DEV-289: a missile's with its missile.
     // ARC-DEV-290: a hero's run only with a hero (a session without one, a synthetic fixture's, keeps none: the restore refuses it).
-    private bool GoalRunIsSavedAlone(GoalRun run) => !run.Done && _goals.SteppingSlot != run.Handle.Slot && GoalRunIsSavedKind(run)
+    private bool GoalRunIsSavedAlone(GoalRun run) => !run.Done && _goals.SteppingSlot != run.Handle.Slot && GoalRunIsSavedKind(BeforeWindowJump(run))
         && (_hero is not null || !string.Equals(run.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal))
         && (!run.Owner.StartsWith(SessionProjectile.EntityPrefix, StringComparison.Ordinal) || ProjectileRunIsSaved(run))
         && (!run.Owner.StartsWith(SessionMissile.EntityPrefix, StringComparison.Ordinal) || MissileRunIsSaved(run));
@@ -137,6 +137,19 @@ public sealed partial class GameSessionOwner
     internal static bool HoldsHeroStun(GoalRunTable table) =>
         table.Runs.Any(r => string.Equals(r.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal) && r.Bottom.Goal == GoalType.AnimateStunned);
 
+    // A hero whose window jump (goal 14, the last step of its stored path, or a Shift order's) has not changed its tile yet stands before the window: its run is written as the walk that has the step still to take, without
+    // the jump and the opening of the window above it. Behind the window the run holds goal 14 and is no kind a save writes: a jump that ends its run would end it there.
+    private GoalRun BeforeWindowJump(GoalRun run)
+    {
+        if (!string.Equals(run.Owner, AiSchedulerRules.Pc, StringComparison.Ordinal)) return run;
+        var at = 0;
+        while (at < run.Frames.Length && run.Frames[at].Goal != GoalType.JumpWindow) at++;
+        if (at == 0 || at == run.Frames.Length) return run;
+        var jump = run.Frames[at];
+        var begun = jump.Node > 1;
+        return begun && (jump.Node > 2 || jump.PathIndex < 1 || jump.Path[jump.PathIndex - 1] == _actor.Cell) ? run : run.WithFrames(run.Frames[..at]);
+    }
+
     // ARC-DEV-290: the hero's walk (ARC-DEV-317: and an attack's approach walk) is written with its replan flag (the retarget's, GoalRunTable.Retarget): the step under way at the save is not saved (the hero's place is the committed cell), so the
     // loaded walk plans again from where the hero stands, as a retarget's walk does; a second save of the loaded walk is the same text. A far goal's mark that the viewer's route follows it (RouteFollow,
     // Steamwoven's) is not written either: the loaded route follows nothing, and the plan hands the goal to it again.
@@ -153,7 +166,7 @@ public sealed partial class GameSessionOwner
     {
         if (_goals.InUseCount == 0) return new(_goals.NextRunId, []);
         var (spells, saved) = SavedCasts();
-        return new(_goals.NextRunId, [.. _goals.Runs.Where(run => saved.Contains(run.Handle.Slot)).Select(run => SavedOverlayRun(SavedHeroWalk(run), spells))]);
+        return new(_goals.NextRunId, [.. _goals.Runs.Where(run => saved.Contains(run.Handle.Slot)).Select(run => SavedOverlayRun(SavedHeroWalk(BeforeWindowJump(run)), spells))]);
     }
 
     // Shapes the codec cannot know: the owners and entities are session entities, every goal has a descriptor (the run type guarantees it), the slots are
