@@ -12,6 +12,10 @@ internal sealed partial class AreaKitFaceLayer : Control
     /// <summary>One face to draw: the art it stands for, its texture and its rectangle in the view's units; <paramref name="Part"/> is the part of the texture shown there in its own pixels (ARC-UI-5253: an icon a hotkey slot clips; null the whole).</summary>
     internal readonly record struct Item(int Art, Texture2D Texture, Rect2 Rect, Rect2? Part = null);
 
+    /// <summary>The published kit face (<see cref="AreaKitSheets.Face"/>) of <paramref name="art"/> in the look of <paramref name="frame"/>, in the rectangle its own picture <paramref name="own"/> takes at <paramref name="place"/>; null: the art's own frame is drawn. (ARC-UI-5960)</summary>
+    internal static Item? Of(int art, int frame, Texture2D? own, (int X, int Y) place) =>
+        own is not null && AreaKitSheets.Face(art, frame) is { } face ? new Item(art, face, new Rect2(place.X, place.Y, own.GetSize())) : null;
+
     internal Item[] _items = [];
 
     internal AreaKitFaceLayer() : this(TextureFilterEnum.Linear) { }
