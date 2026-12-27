@@ -139,8 +139,9 @@ public partial class ViewerToolsApp
                 foreach (var portal in read)
                     Require(AreaRowLightLevel(rows[portal.Key]) == AreaPortalLightLevel(portal), $"the row of {portal.Entity} reads the portal's own light");
                 var apart = read.Where(portal => AreaPortalLightLevel(portal) != AreaCellLightLevel(portal.Cell.X, portal.Cell.Y)).ToArray();
-                if (apart.FirstOrDefault() is { } other)
-                    Require(AiPickLockTarget(other.Entity)?.Light == AreaPortalLightLevel(other), $"the pick of {other.Entity} reads the portal's own light");
+                Require(apart.Length > 0, "the town has doors whose light is not their tile's");
+                var other = apart[0];
+                Require(AiPickLockTarget(other.Entity)?.Light == AreaPortalLightLevel(other), $"the pick of {other.Entity} reads the portal's own light");
                 GD.Print($"ARC-WORLD-6392 item-aim portal-light portals={read.Length} other-than-their-tile={apart.Length}");
             }
 

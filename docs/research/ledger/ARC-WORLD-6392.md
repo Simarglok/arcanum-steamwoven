@@ -14,7 +14,8 @@ where the light of a door or window is taken: [R6385-1](ARC-RENDER-6385.md).
 The call in 0x4C8430 has no case for the type of the target: the level is the grey of the object's own colour, so for a door or window that of the side the view shows.
 
 **Ours.** The lockpick (the hero's and an NPC's), the spot and disarm rolls and the best-follower choice took the level of the portal's own tile, in an outer wall an indoor one. They
-now take the level of the light the portal is drawn with. The hit on a door or window was without a roll already and stays so.
+now take the level of the light the portal is drawn with. A blow or a shot at a door or window hit without a
+roll already and stays so. A throw at one still rolls here, as a throw at its tile, where the original hits at once: open, [#6465](https://github.com/Simarglok/arcanum-steamwoven/issues/6465).
 
 Shrouded Hills at 8 o'clock, the door at 90259,84154 and the shutter at 90262,84152: level 79 before, 233 now; the darkness term of an untrained hero without a light of
 their own 20 before, 2 now.

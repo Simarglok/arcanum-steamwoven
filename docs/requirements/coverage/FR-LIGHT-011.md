@@ -20,9 +20,11 @@ full light on a map without lighting;
 
 An NPC's attacks on the hero and on others read the light of the target's cell (`AreaAiHost`), and so do a container's pick and a trap's disarming (ARC-UI-1127, ARC-SKILLS-1156); a concealed hero's or follower's margin reads the light at it (ARC-AI-1518, -1560).
 
-**ARC-WORLD-6392:** a check on a door or window (the lockpick of the hero and of an NPC, the spot and disarm rolls of a trap on it) reads the light it is drawn with (`AreaLocalLighting.PortalLightLevel`), not its own tile's; a blow at one has no hit chance in the original ([ledger R6392](../../research/ledger/ARC-WORLD-6392.md)).
+**ARC-WORLD-6392:** a check on a door or window (the lockpick of the hero and of an NPC, the spot and disarm rolls of a trap on it) reads the light it is drawn with (`AreaLocalLighting.PortalLightLevel`), not its own tile's; an attack on one has no hit chance in the original ([ledger R6392](../../research/ledger/ARC-WORLD-6392.md)).
 
 ## Left
+
+A throw at a door or another object rolls with the light of its tile, where the original hits without a roll: [#6465](https://github.com/Simarglok/arcanum-steamwoven/issues/6465).
 
 The colour rules of 0x442520 and the display depth are not modelled (no issue).
 
