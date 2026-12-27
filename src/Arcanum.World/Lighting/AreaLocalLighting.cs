@@ -333,8 +333,8 @@ public sealed class AreaLocalLighting
     public int LightLevel(long worldX, long worldY, AmbientPair pair) => LightLuminance.Gray(Point(worldX, worldY, 0, 0, pair));
 
     /// <summary>
-    /// The light level a check reads for a door or window on the cell with the art rotation <paramref name="rotation"/> (0x4DCE10 over the portal branch of
-    /// 0x4DC210, ledger R6385-1): the grey of the colour it is drawn with, taken on the side the view shows and not on its own tile.
+    /// The light level a check reads for a door or window on the cell with the art rotation <paramref name="rotation"/>
+    /// (ledger R6392-1): the grey of the colour it is drawn with, taken on the side the view shows and not on its own tile.
     /// </summary>
     public int PortalLightLevel(long worldX, long worldY, int rotation, AmbientPair pair) => LightLuminance.Gray(PortalColor(worldX, worldY, rotation, pair, true));
 
