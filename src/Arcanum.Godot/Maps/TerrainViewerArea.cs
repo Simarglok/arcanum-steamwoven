@@ -88,8 +88,7 @@ public partial class TerrainViewerApp
         // Frame the actor before the first publication: SetAreaPlan Fits the whole
         // envelope at minimum zoom, and publishing there would submit ~32k items.
         FrameAreaCamera();
-        // As in WORLD: quarantine first, then enter Follow on the actor, so the
-        // safety reset cannot clear the fresh camera's actor tracking.
+        // As in WORLD: quarantine first, then centre on the actor.
         // ARC-UI-039: the session hero's body before the first publication, so the fixed human never shows for a frame.
         lap.Step("hero-body");
         _perfFirstSelection = true;

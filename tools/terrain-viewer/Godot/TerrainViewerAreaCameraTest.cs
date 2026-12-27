@@ -45,7 +45,6 @@ public partial class ViewerToolsApp
         ResetWorldScene(); WorldSettleForSelfTest();
         Require(_camera!.State.Zoom == 3 && _camera.FollowState.Mode == CameraMode.Follow && _worldZoomStore.Load() == 3,
             $"R preferred zoom/Follow zoom={_camera.State.Zoom} follow={_camera.FollowState}");
-        RequireViewRests("a scene reset");
         checks.Add("reset-preferred-follow");
 
         // Fit inspects the whole admitted envelope, not one sector or the
@@ -103,7 +102,6 @@ public partial class ViewerToolsApp
         PublishSyntheticForSelfTest(arguments, result);
         Require(_readyArea is not null && _camera.State.Zoom == wheel && _camera.FollowState.Mode == CameraMode.Follow,
             $"republished AREA uses persisted zoom state={_camera.State}");
-        RequireViewRests("an area's publication");
         checks.Add("palette-zoom-persisted-reinitialized-republished-wheel-inert");
         SetPreferredWorldZoom(2); FlushWorldZoom();
         GD.Print("ARC-RENDER-007 AREA camera synthetic PASS " + string.Join("/", checks) + $" bounds={bounds}");

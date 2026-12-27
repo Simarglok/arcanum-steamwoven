@@ -19,21 +19,21 @@ public sealed class CameraFollowTests
     }
 
     [TestMethod]
-    public void TheStickFollowsAfterAResetUntilAnotherDeviceTakesOver()
+    public void TheStickFollowsAfterAResetUntilAPointerPress()
     {
         var follow = new CameraFollowEngine();
         var stick = follow.Update(follow.ResetCentered(Hero, Bounds).State, Walked, Hero, default, Bounds, actorActive: true, manualActive: false);
         Assert.AreEqual(Walked, stick.Center);
         var released = follow.Update(stick.State, Hero, stick.Center, default, Bounds, actorActive: false, manualActive: false);
         Assert.AreEqual(Hero, released.Center, "the released stick's last step is still followed");
-        var mouse = follow.Update(follow.PadLeft(released.State), Walked, released.Center, default, Bounds, actorActive: false, manualActive: false);
+        var mouse = follow.Update(follow.EndStickFollow(released.State), Walked, released.Center, default, Bounds, actorActive: false, manualActive: false);
         Assert.AreEqual(Hero, mouse.Center);
     }
 
     [TestMethod]
-    public void LeavingThePadKeepsAPannedView()
+    public void APointerPressKeepsAPannedView()
     {
         var manual = new CameraFollowState(CameraMode.Manual, true, false);
-        Assert.AreEqual(manual, new CameraFollowEngine().PadLeft(manual));
+        Assert.AreEqual(manual, new CameraFollowEngine().EndStickFollow(manual));
     }
 }

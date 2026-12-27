@@ -495,7 +495,7 @@ actor/camera intent remains independent. Releasing pan while actor remains
 held stays Manual; both domains neutral arms return without snapping; the next
 actor-only activation (the left stick) selects Follow. A reset (a load, a landing, a window that centres
 the view) centres once and then stays until that activation, so a walk ordered with the mouse is not
-followed; a follow the stick started ends when another device takes over from the pad (ARC-INPUT-6383). Pan cancels stale return. Held opposing
+followed; a follow the stick started ends with a mouse or touch press (ARC-INPUT-6383). Pan cancels stale return. Held opposing
 keys count as activity even when their net vector is zero. The double camera
 center clamps to a stable envelope of terrain, five statics and **all** actor
 corner/frame/mirror extents, including rounding guard; small maps center at

@@ -38,7 +38,6 @@ public partial class TerrainViewerApp
         {
             if (_controllers is not null) return _controllers;
             _controllers = new ControllerFoundation(PadIdentityOf, HostIsSteamDeck, _gameSettings.Controls);
-            _controllers.Tracker.Changed += (before, _) => { if (before == ActiveDevice.Pad) _camera?.PadLeft(); };
             GD.Print($"ARC-GPAD-1374 controllers pad={_controllers.Settings.Pad} touch={_controllers.Settings.Touch} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
             return _controllers;
         }
@@ -79,6 +78,7 @@ public partial class TerrainViewerApp
     {
         var controllers = Controllers;
         var now = ControllerNow;
+        if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _camera?.EndStickFollow(); // the walk it orders is not followed
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;

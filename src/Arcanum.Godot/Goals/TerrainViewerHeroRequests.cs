@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
         public int ActorFacing => app._worldActor.State.Facing;
         public bool FastTurnBased => app._gameSettings.FastTurnBased;
-        // ARC-COMBAT-5524: the fast walk. A step taken at once is published as an advance's step is; the view, which a jump or a push held, goes with the hero again.
+        // ARC-COMBAT-5524: the fast walk. A step taken at once is published as an advance's step is; the hold of a jump or a push on the view ends, as with any step.
         public bool StepAtOnce(CellCoord cell)
         {
             if (app._worldActor.Session is not { } session || app._worldActor.StepAtOnce(cell) is not { } stepped) return false;

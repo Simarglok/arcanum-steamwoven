@@ -39,8 +39,8 @@ public sealed class CameraFollowEngine
     public CameraFollowStep ResetCentered(Vec2 actorPosition, CameraBounds bounds) =>
         new(new CameraFollowState(TrackingActor: false), bounds.ClampCenter(actorPosition), "reset centers on the actor once; Follow awaits fresh actor movement");
 
-    /// <summary>The player took another device than the pad in hand: a view the stick made follow stops following and stays where it is.</summary>
-    public CameraFollowState PadLeft(CameraFollowState previous) => previous.TrackingActor ? SafetyReset(previous) : previous;
+    /// <summary>A pointer press: a view the stick made follow stops following and stays where it is.</summary>
+    public CameraFollowState EndStickFollow(CameraFollowState previous) => previous.TrackingActor ? SafetyReset(previous) : previous;
 
     /// <summary>
     /// A lifecycle quarantine clears stale right-stick/recenter edges without moving
