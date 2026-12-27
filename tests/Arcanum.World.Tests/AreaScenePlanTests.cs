@@ -133,10 +133,10 @@ public sealed class AreaScenePlanTests
         var half = new TerrainRect(full.Destination.X + 61 - 30, full.Destination.Y + 71 - 35, 60, 40);
         foreach (var (underlay, crops) in new[] { (false, false), (false, true), (true, false) })
         {
-            var part = AreaBodyStyleRules.ShrinkPart(full, underlay, crops);
+            var part = AreaOverlayPartRules.PlacePart(full, 100, 0x80, underlay, crops);
             Assert.AreEqual((half, full.Source, (30, 35)), (part.Destination, part.Source, part.Hot!.Value), $"scaled whole ({underlay} {crops})");
         }
-        var cropped = AreaBodyStyleRules.ShrinkPart(full, underlay: true, cropsUnderlay: true);
+        var cropped = AreaOverlayPartRules.PlacePart(full, 100, 0x80, underlay: true, cropsUnderlay: true);
         Assert.AreEqual((half, new TerrainRect(0, 0, 60, 40)), (cropped.Destination, cropped.Source), "the top left quarter at full size");
         Assert.IsTrue(Arcanum.Simulation.Magic.MagicAnomalyProfile.Original.ShrunkUnderlayIsCropped);
         Assert.IsFalse(Arcanum.Simulation.Magic.MagicAnomalyProfile.Steamwoven.ShrunkUnderlayIsCropped);

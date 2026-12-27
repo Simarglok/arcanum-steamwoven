@@ -73,8 +73,6 @@ public static class AreaHoverRingRules
     /// <summary>The table's rows: one colour per reaction category (love 0 .. hatred 6).</summary>
     public const int ColourRows = 7;
     public const string ColoursPath = "rules/reaction_colors.mes";
-    /// <summary>The rows a wading critter's ring is moved down (0x443880: object flag 0x20000 without 0x40000).</summary>
-    public const int WadingShift = 15;
     /// <summary>The additive blend's art class for the ring commands: interface art, which HD pack binding leaves to Legacy.</summary>
     public const int InterfaceArtClass = 5;
 
@@ -136,7 +134,7 @@ public static class AreaHoverRingRules
     /// <summary>
     /// The command that draws <paramref name="frame"/> as a ring of the object whose body is <paramref name="body"/> (as the canvas holds it
     /// this submission): additive, unlit (the colour is the draw's tint), placed at the body's anchor (its destination plus its hotspot, the
-    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's ring is 15 pixels lower. Null for a
+    /// tile's centre and the object's offsets) plus the frame's delta less its centre; a wading body's ring is lower (0x443880, <see cref="AreaOverlayPartRules.WadingShift"/>). Null for a
     /// body without a hotspot (one a seam moved without placing it from its frame).
     /// </summary>
     public static AreaDrawCommand? Command(AreaDrawCommand body, AreaHoverRingFrame frame)
@@ -144,7 +142,7 @@ public static class AreaHoverRingRules
         ArgumentNullException.ThrowIfNull(body); ArgumentNullException.ThrowIfNull(frame);
         if (body.Hot is not { } hot) return null;
         var x = checked(body.Destination.X + hot.X + frame.DeltaX - frame.Visual.HotX);
-        var y = checked(body.Destination.Y + hot.Y + frame.DeltaY - frame.Visual.HotY + (body.WadeRows > 0 ? WadingShift : 0));
+        var y = checked(body.Destination.Y + hot.Y + frame.DeltaY - frame.Visual.HotY + AreaOverlayPartRules.WadingDrop(body.WadeRows > 0));
         return new AreaDrawCommand(frame.Visual.Key, frame.Key, null, new TerrainRect(0, 0, frame.Width, frame.Height),
             new TerrainRect(x, y, frame.Width, frame.Height), false, false, body.Phase, body.MapX, body.MapY, 0, 0, 255, true)
         { ArtClass = InterfaceArtClass, Unlit = true };

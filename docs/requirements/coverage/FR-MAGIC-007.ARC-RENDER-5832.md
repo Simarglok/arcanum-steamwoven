@@ -4,4 +4,4 @@ The Shrink spell halves the eye candy of its target with the body, and the hero'
 
 ## Left
 
-The original's object shadows are not drawn at all (#6237); an object's own scale does not reach its eye candy (#6238); the eye candy of a wading creature stands 15 pixels too high (#6240).
+The original's object shadows are not drawn at all (#6237); an object's own scale does not reach its eye candy (#6238).

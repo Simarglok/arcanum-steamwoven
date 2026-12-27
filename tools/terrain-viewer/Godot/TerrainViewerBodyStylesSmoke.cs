@@ -267,7 +267,8 @@ public partial class ViewerToolsApp
     }
 
     // Part of stage "body-styles" (ARC-RENDER-5832, ledger R5832-1 to R5832-3): the eye candy of a critter and of the hero, a foreground with a background (the cast effect of Shrink) and an underlay (script eye candy 30, what the trap scripts play),
-    // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them.
+    // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them. With the wading flag (ledger R6240-1) all of them stand 15 pixels
+    // lower, at half size too, and with the flag of walking on water at the anchor again; a critter whose map data stores the wading flag has them lower from the start.
     private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require)
     {
         const int ShrinkSpell = 47, ScriptUnderlay = 30;
@@ -307,7 +308,7 @@ public partial class ViewerToolsApp
             _hud.Visible = hudShown;
             if (image is null || image.SavePng($"{capture}-{name}.png") != Error.Ok) throw new InvalidOperationException("AREA_BODY_STYLES_CAPTURE_FAILED " + name);
         }
-        async Task Check(string who, bool shrunk, bool crops, string name)
+        async Task Check(string who, bool shrunk, bool crops, string name, int? drop = null)
         {
             foreach (var (entry, variants) in new[] { (overlay, new[] { (int)EyeCandyVariant.Foreground, (int)EyeCandyVariant.Background }), (underlay, new[] { (int)EyeCandyVariant.Underlay }) })
             {
@@ -321,12 +322,12 @@ public partial class ViewerToolsApp
                 foreach (var variant in variants)
                 {
                     var part = parts[variant]; var (width, height, hotX, hotY) = Whole(part); var at = part.Destination; var by = shrunk ? 1 : 0;
-                    var seat = body!.WadeRows > 0 ? 0 : body.Destination.Y + body.Hot!.Value.Y;
+                    var lower = drop ?? (body!.WadeRows > 0 ? 15 : 0); var seat = body!.Destination.Y + body.Hot!.Value.Y + lower;
                     require((at.Width, at.Height) == (Math.Max(1, width >> by), Math.Max(1, height >> by)), $"{name}: part {variant} of {entry} on {who} is drawn {at.Width}x{at.Height} of {width}x{height}");
-                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && (seat == 0 || at.Y + (hotY >> by) == seat), $"{name}: part {variant} of {entry} on {who} stands about the body's anchor ({at}, body {body.Destination} {body.Hot})");
+                    require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && at.Y + (hotY >> by) == seat, $"{name}: part {variant} of {entry} on {who} stands {lower} pixels below the body's anchor ({at}, body {body.Destination} {body.Hot})");
                     var cut = crops && variant == (int)EyeCandyVariant.Underlay;
                     require((part.Source.Width, part.Source.Height) == (cut ? (at.Width, at.Height) : (((IEyeCandyPort)this).ExtraVisuals[part.Visual].Width, ((IEyeCandyPort)this).ExtraVisuals[part.Visual].Height)), $"{name}: part {variant} of {entry} on {who} takes {part.Source}");
-                    GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height}");
+                    GD.Print($"ARC-RENDER-5832 body-styles eye-candy {name} object={who} entry={entry} part={variant} full={width}x{height} drawn={at.Width}x{at.Height} source={part.Source.Width}x{part.Source.Height} lower={lower}");
                 }
                 ShownEyeCandyHost?.Remove(who, entry, -1, true);
                 await settle(1);
@@ -345,13 +346,21 @@ public partial class ViewerToolsApp
                 var half = Body(who)!;
                 require(Math.Abs((double)half.Destination.Width / BodyFrameWidth(half) - ratio / 2) < 0.05, $"the body of {who} is half as large ({half.Destination})");
                 await Check(who, true, false, tag + "-shrunk");
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), true);
+                await Check(who, true, false, tag + "-shrunk-wading", 15);
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.WalksOnWater), true);
+                await Check(who, true, false, tag + "-shrunk-on-water", 0);
+                write(who, SessionObjectFlagField.Object, unchecked((int)(AreaOverlayPartRules.Wading | AreaOverlayPartRules.WalksOnWater)), false);
                 session.SelectRules(RuleMode.Original);
                 await Check(who, true, true, tag + "-shrunk-original");
                 write(who, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false);
                 await settle(3);
                 require(Math.Abs((double)Body(who)!.Destination.Width / BodyFrameWidth(Body(who)!) - ratio) < 0.05, $"the body of {who} is full size again");
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), true);
+                await Check(who, false, false, tag + "-wading", 15);
+                write(who, SessionObjectFlagField.Object, unchecked((int)AreaOverlayPartRules.Wading), false);
             }
-            GD.Print("ARC-RENDER-5832 body-styles shrunk-eye-candy checked npc and hero");
+            GD.Print("ARC-RENDER-5832 body-styles shrunk and wading eye-candy checked npc and hero");
         }
         finally
         {
