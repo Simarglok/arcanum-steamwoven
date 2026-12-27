@@ -86,16 +86,17 @@ public partial class ViewerToolsApp
         return new { ObjectLights = observed };
     }
 
-    // ARC-SCRIPT-2585 (ledger OT10): a script's toggle state of a scenery that carries a light switches the light off in the lighting the canvas gets, and the record's removal puts it back.
+    // ARC-SCRIPT-2585 (ledger OT10): a script's toggle state of a scenery that carries a light switches the light off in the lighting the canvas gets, and the record's removal puts it back; so does a break and its respawn.
     // The record is the one the toggle writes (SessionItemOff.Key); it is restored before this returns. "none" when the map has no lit scenery.
     private string ObserveSceneryToggleLights(AreaAmbientDriver driver, AreaLoadResult area, AreaLocalLighting all)
     {
         if (_areaSession is not { } session || ObjectTargets() is not { } targets) return "no-targets";
         var map = new Arcanum.Session.SessionMapId(area.Snapshot.RuntimeMap);
         bool LightOff(AreaObjectKey owner) => LightsNow(all, driver)!.Field.Source.Lights.Where(l => l.Owner == owner).All(l => (l.Flags & StationaryLightFlags.Off) != 0);
-        void Record(string entity, long? value)
+        void Record(string entity, long? value) => Write(entity, Arcanum.Session.SessionItemOff.Key(entity), value);
+        void Write(string entity, Arcanum.Session.MapChangeKey key, long? value)
         {
-            if (session.ApplyChanges(session.Version, null, [new(map, Arcanum.Session.SessionItemOff.Key(entity), value)]).Disposition != Arcanum.Session.GameSessionDisposition.Changed)
+            if (session.ApplyChanges(session.Version, null, [new(map, key, value)]).Disposition != Arcanum.Session.GameSessionDisposition.Changed)
                 throw new InvalidOperationException("SCENERY_LIGHT_RECORD_REFUSED " + entity);
             TickCarriedLight();
         }
@@ -116,6 +117,12 @@ public partial class ViewerToolsApp
             }
             finally { Record(entity, null); }
             if (LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_NOT_RESTORED " + entity);
+            // Broken and waiting for its respawn (ledger R6293-1, R6293-2): the condition the break writes and the respawn removes.
+            var condition = Arcanum.Session.MapChangeKey.ForEntity(entity, Arcanum.Session.GameSessionOwner.ObjectConditionProperty);
+            Write(entity, condition, (long)Arcanum.Session.SessionObjectCondition.Off);
+            try { if (!LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_STAYED_ON_BROKEN " + entity); }
+            finally { Write(entity, condition, null); }
+            if (LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_NOT_RESPAWNED " + entity);
             GD.Print("ARC-SCRIPT-2585 native-smoke scenery light PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.CatalogueMap, Entity = entity, Tried = tried }));
             return "toggled";
         }
