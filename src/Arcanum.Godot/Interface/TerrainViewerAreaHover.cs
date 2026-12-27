@@ -158,7 +158,7 @@ public partial class TerrainViewerApp
             && spared?.Invoke(command.Identity!.Value) != true, AreaMovingCommands());
         // Only a critter is hidden at run time. An item that left its tile is no object of the tile.
         return found is not { } body || mask == 0 || index.Row(body).Type != AreaHoverIndex.NpcType ? found
-            : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask, key => index.Contains(key) && _inventoryHidden?.Contains(key) != true && spared?.Invoke(key) != true);
+            : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask, key => index.Contains(key) && _canvas?.AreaHidden?.Contains(key) != true && spared?.Invoke(key) != true);
     }
 
     /// <summary>Per-frame entry from _Process: cheap unless something the decision reads has changed.</summary>
@@ -191,7 +191,7 @@ public partial class TerrainViewerApp
         // ARC-INPUT-2579: the view's size is in the stamp, since the pick's hide box is cut from it (a resize at rest picks again).
         var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
-            _inventoryHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
+            _canvas.AreaHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
             (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true),
             (_spellTargeting?.Spell, _spellTargeting?.Mask),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).

@@ -77,7 +77,7 @@ whether it is a junk pile.
   follower tree open it too, for the hero and every critter it leads (ledger R5755-1); the key stays with its holder, and one that waits, left or is dead opens nothing.
   NOT READY: the key-ring item and a key that stays loose ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249)).
 - **Bust and magic.** `SetOpenableBusted` (test seam, ARC-WORLD-051) sets the busted bit on frame 0, as the
-  original busts a window; its busted ART (bit 0x200) is not stored. A door the original destroys instead
+  original busts a window; its busted ART (bit 0x200) is not stored but follows from the bit (`AreaPortals.ChangedArts`, ARC-RENDER-5758). A door the original destroys instead
   is destroyed in the [object damage](object-damage-runtime.md) domain (ARC-COMBAT-008, condition `Destroyed`),
   which also busts a window through the same bit when an attack breaks it. Magically held writes have no caller yet.
 - **Not modelled.** NPC open attempts (an NPC walker), the multiplayer key branch and the

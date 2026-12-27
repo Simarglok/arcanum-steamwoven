@@ -210,7 +210,7 @@ public sealed class CorePolicyTests
             input with { RenderBranch = ActorDiagnosticRenderBranch.CachedUnsupported }, input with { RenderBranch = ActorDiagnosticRenderBranch.Unknown },
             input with { ScalePercent = 99 }, input with { ScalePercent = 101 }, input with { Shrunk = true }
         }) AssertViewerFailure(() => PlaceHuman(render, frame), TerrainViewerErrorCode.ActorRenderState, TerrainViewerFailureStage.ActorRenderState);
-        AssertViewerFailure(() => PlaceHuman(input with { Action = (ActorDiagnosticAction)14 }, frame), TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
+        AssertViewerFailure(() => PlaceHuman(input with { Action = (ActorDiagnosticAction)Enum.GetValues<ActorDiagnosticAction>().Length }, frame), TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
         AssertViewerFailure(() => PlaceHuman(input with { Facing = -1 }, frame), TerrainViewerErrorCode.ActorFacing, TerrainViewerFailureStage.ActorFacing);
         AssertViewerFailure(() => PlaceHuman(input with { Frame = -1 }, frame), TerrainViewerErrorCode.ActorFrame, TerrainViewerFailureStage.ActorFrame);
         AssertViewerFailure(() => PlaceHuman(input with { Width = 0 }, frame), TerrainViewerErrorCode.ActorFrame, TerrainViewerFailureStage.ActorFrame);

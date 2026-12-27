@@ -6,9 +6,11 @@ namespace Arcanum.Session;
 /// </summary>
 public readonly record struct SessionObjectStandingStamp
 {
-    internal SessionObjectStandingStamp(object changes, long writes, long flagWrites) => (Changes, Writes, FlagWrites) = (changes, writes, flagWrites);
+    internal SessionObjectStandingStamp(object changes, long writes, long flagWrites, bool day) => (Changes, Writes, FlagWrites, Day) = (changes, writes, flagWrites, day);
 
     private object Changes { get; }
     private long Writes { get; }
     private long FlagWrites { get; }
+    // Whether it is day for the night scenery, whose off flag is the hour's (ledger R5759-1).
+    private bool Day { get; }
 }

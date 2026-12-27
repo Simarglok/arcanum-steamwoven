@@ -1,6 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
 
@@ -63,11 +61,10 @@ public static class ObjectLightReader
     public const int MaxLights = 8192;
     // Project slots: offsets, light flags, ART, colour, the overlay arrays, object flags, the first type-specific slot.
     internal const int OffsetXSlot = 2, OffsetYSlot = 3, FlagsSlot = 12, ArtSlot = 13, ColorSlot = 14, OverlayFlagsSlot = 15,
-        OverlayArtSlot = 16, OverlayColorSlot = 17, ObjectFlagsSlot = 18, TypeFlagsSlot = 36;
+        OverlayArtSlot = 16, OverlayColorSlot = 17, ObjectFlagsSlot = 18;
     public const int OverlaySlots = 4;
     private static readonly int[] OverlaySlotsChecked = [OverlayFlagsSlot, OverlayArtSlot, OverlayColorSlot];
-    private const uint ObjectOffFlag = 0x2, InventoryFlag = 0x1000, NocturnalFlag = 0x4;
-    private const int SceneryType = 3;
+    private const uint ObjectOffFlag = 0x2, InventoryFlag = 0x1000;
     /// <summary>The object type of an NPC (critter), the one that carries a light of its worn items.</summary>
     public const int CritterType = 16;
     /// <summary>The original's runtime bits a saved flag word may carry (LT6, LT8, LT11): animating, changed, the primary and
@@ -113,14 +110,7 @@ public static class ObjectLightReader
     {
         // ARC-WORLD-4984: the tile ART is looked up only under the core objects (a main-map window holds about 100 000 terrain records), and one
         // field table serves every object; what each lookup returns is unchanged (the last terrain record of a cell, an object's last field of a slot).
-        var tiles = new Dictionary<(long, long), (uint Art, bool Found)>();
-        foreach (var o in snapshot.Objects)
-            if (o.Scope == AreaScope.Core && o.WorldX is { } atX && o.WorldY is { } atY) tiles.TryAdd((atX, atY), default);
-        foreach (var tile in snapshot.Terrain)
-        {
-            ref var under = ref CollectionsMarshal.GetValueRefOrNullRef(tiles, (tile.WorldX, tile.WorldY));
-            if (!Unsafe.IsNullRef(ref under)) under = (tile.RawArt, true);
-        }
+        var tiles = NightScenery.TilesUnder(snapshot, snapshot.Objects.Where(o => o.Scope == AreaScope.Core));
         var listed = AreaDataOwner.ListedIds(snapshot.Objects);
         var fields = new Dictionary<int, AreaFieldValue>();
         foreach (var o in snapshot.Objects)
@@ -144,9 +134,9 @@ public static class ObjectLightReader
             if ((objectFlags & InventoryFlag) != 0) continue;
             // ARC-DATA-4019: an item that a holder lists is held (its location is stale), flag or not; the original's fold tests only the flag, so a parented item that nobody lists stays on the ground.
             if (o.Type is >= 5 and <= 14 && listed.Contains(o.Key.ObjectIdSha256)) continue;
-            var nocturnal = o.Type == SceneryType && ((uint)(Number(TypeFlagsSlot) ?? 0) & NocturnalFlag) != 0;
+            var nocturnal = NightScenery.Is(o.Type, Number(NightScenery.TypeFlagsSlot));
             // LT4: the ART flag of the tile under the object (0x5038C0: bit 8 of a tile ART, bit 25 of a facade), an outdoor tile.
-            var outdoor = tiles[(x, y)] is { Found: true } under && OutdoorArt(under.Art);
+            var outdoor = NightScenery.OutdoorTile(tiles[(x, y)]);
             var offsetX = (int)(Number(OffsetXSlot) ?? 0); var offsetY = (int)(Number(OffsetYSlot) ?? 0);
             if (offsetX is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset || offsetY is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset)
                 return LightingFailure.LightRecordMalformed;
@@ -203,9 +193,6 @@ public static class ObjectLightReader
         return new(row.Key, row.Type, -1, x, y, (int)offsetX, (int)offsetY, flags, light, Rgb(Number(ColorSlot)), ((uint)(Number(ObjectFlagsSlot) ?? 0) & ObjectOffFlag) != 0, false, false);
     }
 
-    // 0x5038C0: the indoor/outdoor flag of a tile (type 0: bit 8) or facade (type 11: bit 25) ART; 0 for any other type.
-    private static bool OutdoorArt(uint art) => (art >> 28) switch { 0 => (art >> 8 & 1) != 0, 11 => (art >> 25 & 1) != 0, _ => false };
-
     /// <summary>The light's flags as the original's load leaves them (LT4, LT13): a nocturnal light that is built (at night,
     /// or on an indoor tile at any hour) has its object switched on, which clears the light's OFF bit; every other light keeps
     /// its saved flags.</summary>
@@ -224,7 +211,7 @@ public static class ObjectLightReader
     {
         ArgumentNullException.ThrowIfNull(light);
         if (hour is < 0 or > 23) throw new ArgumentOutOfRangeException(nameof(hour));
-        return !(light.Nocturnal && light.OutdoorTile) || !IsDayHour(hour);
+        return !light.Nocturnal || !NightScenery.Off(light.OutdoorTile, hour);
     }
 
     /// <summary>Whether <paramref name="hour"/> is light day for the scenery and lights of a sector (the sector light fold, 0x4F7940, LT4, SS8):

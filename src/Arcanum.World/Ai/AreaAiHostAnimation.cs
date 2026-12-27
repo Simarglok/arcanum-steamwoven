@@ -161,8 +161,6 @@ public sealed partial class AreaAiHost
     // The art 0x465020 rewrites for the NPC's weapon and shield (WA11); an NPC whose fields are not read is taken as a critter.
     private uint BodyArt(string id) => Fields(id)?.Object.CurrentArt ?? BodyArmorArtRules.CritterArt << 28;
 
-    /// <summary>ARC-WORLD-109: the skill animation's art (0x436220's test) is the fixed stand-in's, so every NPC the host walks has it.</summary>
-    public bool HasSkillArt(string npc) => Walks(npc);
     public bool BoomerangInFlight(string npc) => _session.QueryNpcBoomerangInFlight(npc);
 
     // The turn of a walked NPC toward a world cell: a map NPC's mover, a companion's own walk.

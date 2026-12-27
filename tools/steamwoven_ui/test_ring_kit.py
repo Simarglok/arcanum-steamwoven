@@ -194,7 +194,7 @@ class TableTests(unittest.TestCase):
             for ident, state in rk.idents(ring):
                 row = manifest[ident]
                 prefix = "rule" if state is None or ring.method == "pack" else "codex"
-                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"rule:pane_faces:{ident}" if ident in fit.BOTTOM_STRIP_PARTS else f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)     # ARC-UI-5993: the arrow has a writer of its own
+                self.assertEqual((row["status"], row["provenance"], row["batch"]), ("master", f"rule:{fit.BOTTOM_STRIP_PARTS[ident]}:{ident}" if ident in fit.BOTTOM_STRIP_PARTS else f"{prefix}:ring_kit:{ident}", "B-BUTTONS"), ident)     # ARC-UI-5993, ARC-UI-6170: the arrow and three marker faces have writers of their own
                 total += 1
             plate = manifest[f"plate.{ring.name}"]
             self.assertEqual((tuple(plate["size"]), plate["frames"], plate["source_arts"]), (ring.master, ring.frames, [str(ring.art)]), ring.name)
@@ -590,7 +590,9 @@ class CommandTests(unittest.TestCase):
             wedge = json.loads((root / "provenance" / "rule" / "plate.mpcycleleftbutton.json").read_text(encoding="utf-8"))
             plate = ["outbox/B-BUTTONS-RING/pm.png", "outbox/B-BUTTONS-RING/pm.provenance.json"]
             self.assertEqual(sorted(wedge["sources"]), ["census/frames/757-MPCycleLeftButton/f0.png", *plate])
-            self.assertEqual(run("build", "--local-root", str(root), "--only", "mmb_skull")[0], 0)
+            with mock.patch.dict(fit.BOTTOM_STRIP_PARTS):
+                del fit.BOTTOM_STRIP_PARTS["plate.mmb_skull"]     # marker_faces.py makes the kit's (ARC-UI-6170) of this dome and sign
+                self.assertEqual(run("build", "--local-root", str(root), "--only", "mmb_skull")[0], 0)
             skull = json.loads((root / "provenance" / "rule" / "plate.mmb_skull.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(skull["sources"]), ["outbox/B-BUTTONS-3207-markers/skull-neutral.png", "outbox/B-BUTTONS-3207-markers/skull-neutral.provenance.json", *plate])
             glyph = json.loads((root / "provenance" / "rule" / "glyph.tiny_butt.json").read_text(encoding="utf-8"))

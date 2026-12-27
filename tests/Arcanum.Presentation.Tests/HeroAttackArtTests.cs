@@ -166,6 +166,23 @@ public sealed class HeroAttackArtTests
     }
 
     [TestMethod]
+    public void ABodyReadsItsSkillArtUnarmedAndWithoutOneLoadsWithoutIt()
+    {
+        var body = AreaHeroKnockdownTests.LoadWoman(("art/critter/HMF/HMFUWXAm.art", AreaHeroKnockdownTests.Art(9, 7, actionFrame: 8)));
+        Assert.AreEqual((9, 7, 8, ActorDiagnosticProfile.HumanSkillSelector), (body.Profile.Skill!.FramesPerGroup, body.Profile.Skill.RawFramesPerSecond, body.Profile.Skill.ActionFrame, body.Profile.Skill.Selector));
+        Assert.AreEqual((95, 95), (body.Profile.DistinctKeys, body.Textures.Count));
+        Assert.AreEqual(ActorDiagnosticAction.Skill, body.Profile.ActionFor(body.Profile.Skill.Selector));
+        Assert.AreEqual(ActorDiagnosticProfile.HumanSkillSelector, ActorDiagnosticProfile.HumanSelector(ActorDiagnosticAction.Skill));
+        Assert.AreEqual(ActorDiagnosticAction.Skill, body.Plan(new ActorDiagnosticPlacementInput(6, 1, 0, 0, 0, 0, ActorDiagnosticRenderBranch.NormalUncached,
+            100, false, ActorDiagnosticAction.Skill, 5, 8, 0, 0, 0, 0, 0, 0)).Current.Action);
+        Assert.IsNull(AreaHeroKnockdownTests.LoadWoman().Profile.Skill);
+        // In combat mode the sword and the shield are off the body while the clip plays, and no other ART stands in for it.
+        var armed = new HeroBody(0, 1, 2, 0, 3, 1);
+        Assert.AreEqual("art/critter/HMM/HMMLAXAm.art", armed.ArtPath(armed.Selector(ActorDiagnosticProfile.HumanSkillSelector)));
+        Assert.AreEqual(1, armed.Candidates(ActorDiagnosticProfile.HumanSkillSelector).Count);
+    }
+
+    [TestMethod]
     public void TheAttackPoseDrawsTheChosenAction()
     {
         using var fixture = new GridWireFixture();

@@ -20,6 +20,7 @@ public partial class TerrainViewerApp
     private protected readonly Dictionary<HeroBody, HeroBodyLoad> _heroBodies = new();
     private protected readonly Dictionary<HeroBody, string> _heroBodyFailures = new();
     private protected string _heroBodyStatus = "fixed human";
+    private readonly HeroSkillClip _heroSkillClip = new();
     // ARC-COMBAT-021: why the human woman's own body (for a human or elf woman hero) did not read or swap; the fixed human draws her then.
     private protected string? _heroWomanFailure;
     private IReadOnlyList<ActorDiagnosticFrame>? _humanActorFrames;
@@ -90,7 +91,7 @@ public partial class TerrainViewerApp
     {
         if (_readyArea is null || _readyMode != TerrainViewerMode.Area || _readyActorPlan is null || _worldActor.Session is not AreaGridSession) return;
         // ARC-RENDER-037: a playing attack keeps its body (its clip has that body's attack ART's frames); a weapon change swaps after it.
-        if (_attack?.Player is { Playing: true }) return;
+        if (_attack?.Player is { Playing: true } || _heroSkillClip.Playing) return;
         var wanted = WantedHeroBody();
         // A body that did not read or swap is drawn as the fixed human, with the human's profile and timing.
         if (_heroBodyFailures.ContainsKey(wanted)) wanted = HeroBody.HumanFemale;

@@ -180,11 +180,14 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         // ARC-COMBAT-3979: and the ones whose fidget shows a later stand frame.
         var armed = UnmovedArmedNpcs(host);
         var fidgeting = host.Scene.Npcs.Where(npc => _client.PlaysStand(host, npc.Entity) && host.Movers.Of(npc.Entity) is null);
-        foreach (var npc in armed.Concat(fidgeting).DistinctBy(npc => npc.Entity))
+        // An NPC that acts on itself (heals itself) does not turn, so it has no mover either.
+        var acting = host.ActingNpcs(now).ToHashSet(StringComparer.Ordinal);
+        var unmoved = acting.Count == 0 ? [] : host.Scene.Npcs.Where(npc => acting.Contains(npc.Entity) && host.Movers.Of(npc.Entity) is null);
+        foreach (var npc in armed.Concat(fidgeting).Concat(unmoved).DistinctBy(npc => npc.Entity))
         {
             if (_client.FallenBodies.ContainsKey(npc.Row.Key) || _traitBodies.ContainsKey(npc.Row.Key)
                 || _client.NpcT0Body(npc.Row.Key) is not { } command || !_client.TryBodyVisual(command.Visual, out var visual)) continue;
-            if ((_client.FidgetBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing) ?? (armed.Contains(npc) ? ArmedBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing, now, attacks: false) : null)) is { } posed) drawn.Add(posed);
+            if ((_client.FidgetBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing) ?? (armed.Contains(npc) || acting.Contains(npc.Entity) ? ArmedBody(host, npc.Entity, npc.Row, command, visual, visual.NominalFacing, now, attacks: false) : null)) is { } posed) drawn.Add(posed);
         }
         return drawn;
     }
@@ -218,7 +221,8 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         // ARC-RENDER-038: an attack animation plays like a step; a weapon shown or put away (combat mode) is drawn once.
         var stepping = host.Movers.All.Any(m => m.Stepping(now) || host.AttackPose(m.Entity, now) is { Play.Art: not null })
             // ARC-COMBAT-2769: a companion's attack animation redraws it as well (it is no mover).
-            || _client.AreaCompanions is { } swingers && swingers.Companions.Any(c => host.AttackPose(c.Entity, now) is { Play.Art: not null });
+            || _client.AreaCompanions is { } swingers && swingers.Companions.Any(c => host.AttackPose(c.Entity, now) is { Play.Art: not null })
+            || host.ActingNpcs(now).Any();
         var armed = host.Movers.All.Aggregate(17L, (hash, m) => hash * 31 + host.ShownWeapon(m.Entity).GetHashCode());
         // ARC-RENDER-1544: the re-wielded or armed NPCs that stand where the map puts them are drawn again when the weapon they show changes.
         armed = UnmovedArmedNpcs(host).Aggregate(armed, (hash, n) => hash * 31 + host.ShownWeapon(n.Entity).GetHashCode());
@@ -231,16 +235,32 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         return animating;
     }
 
-    /// <summary>An NPC standing where the AI moved it, drawn armed: the frame of its attack ART while its attack animation plays (the ART the host timed the attack with), else in combat mode its stand with the weapon
+    /// <summary>Smoke observation: the frames of the action clips drawn, by entity and animation; null in play.</summary>
+    internal Dictionary<(string Entity, int Animation), SortedSet<int>>? ActionFramesOf { get; set; }
+
+    private void NoteActionFrame(string entity, int animation, int frame)
+    {
+        if (ActionFramesOf is not { } seen) return;
+        if (!seen.TryGetValue((entity, animation), out var frames)) seen[(entity, animation)] = frames = [];
+        frames.Add(frame);
+    }
+
+    /// <summary>An NPC standing where the AI moved it, drawn armed: the frame of its attack ART while its attack animation plays (the ART the host timed the attack with), the frame of its action goal's clip (a skill, a throw), else in combat mode its stand with the weapon
     /// and shield it shows (frame 0). Null when neither applies or the ART is not read (the stand then is its move stand; ARC-RENDER-038).</summary>
     private AreaDrawCommand? ArmedBody(AreaAiHost host, string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord visual, int octant, long now, bool attacks = true)
     {
         if (_scene.Area is not { } area) return null;
-        AreaBodyArmedLoad load; int frame; bool attack;
+        AreaBodyArmedLoad load; int frame; var attack = false; var acts = false;
         if (attacks && host.AttackPose(entity, now) is { Play.Art: { } art } pose)
         {
             load = ArmedArt(area, visual, entity, art.Animation, art.Weapon, art.Shield);
             frame = pose.Frame; attack = true;
+        }
+        else if (host.ActionPose(entity, now) is { Play.Art: var acting } action)
+        {
+            load = ArmedArt(area, visual, entity, acting.Animation, acting.Weapon, acting.Shield);
+            frame = action.Frame; acts = true;
+            if (load.Art is not null) NoteActionFrame(entity, acting.Animation, frame);
         }
         else
         {
@@ -248,14 +268,14 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             var shown = host.ShownWeapon(entity);
             load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield);
             if (shown.Weapon == 0 && load.Weapon != 0) return null;
-            frame = 0; attack = false;
+            frame = 0;
         }
         if (load.Art is not { } read) return null;
         try
         {
             if (AreaBodyMoveArt.Pose(command, row, visual, read, octant, frame) is not { } posed) return null;
             ((AreaFrameOverlay)_client.AreaFrames()).Add(posed.Pose.Key, posed.Pose.Frame);
-            if (attack) { _npcAttackDraws++; _npcAttackFrames.Add(posed.Pose.Key); if (!_npcAttackFramesOf.TryGetValue(entity, out var own)) _npcAttackFramesOf[entity] = own = []; own.Add(posed.Pose.Key); } else _npcArmedStandDraws++;
+            if (attack) { _npcAttackDraws++; _npcAttackFrames.Add(posed.Pose.Key); if (!_npcAttackFramesOf.TryGetValue(entity, out var own)) _npcAttackFramesOf[entity] = own = []; own.Add(posed.Pose.Key); } else if (!acts) _npcArmedStandDraws++;
             return posed.Command;
         }
         catch (Exception error) when (error is Arcanum.Data.ArtException or ArgumentException or InvalidOperationException)
