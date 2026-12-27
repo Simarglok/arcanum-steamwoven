@@ -93,7 +93,7 @@ The quote line shows what the merchant says of the item under the resting pointe
 | A hero's item with a price | 1100 with the unit price, or 1400 with the price and the merchant's coins when it has too few |
 | A hero's item without a price, the hero's coins included | 4600 for a stolen item, else 1200 |
 | A purchase the hero cannot pay | the class line of group 2000 |
-| A refused drop | the text of the rest on that item stays; without one the item is quoted then |
+| A refused drop | the text of the rest on that item stays; without one the item is quoted then; a refused or too dear stack does not ask its quantity |
 
 A merchant that fails the can-speak test says nothing (the markup stays). A follower's window has no quotes. One space stands between the parts in Steamwoven, none in Original (`ItemRuleProfile.QuotePartsRunTogether`).
 When no line can be read the window prints the project's own text (`Buy NAME: N`). A finished trade still writes the project's `bought NAME for N`, where the original leaves the quote. Not built: the line 1300 of a purchase

@@ -299,6 +299,10 @@ public sealed class AreaBarter
     private static string ProjectQuote(AreaBarterLine line, bool sale) => (sale ? "Sell" : "Buy") + (line.Quote.Price > 0
         ? $" {line.Text}: {line.Quote.Price}{(line.Count > 1 ? " each" : "")}" : $" {line.Text}: no price ({line.Quote.Refusal})");
 
+    /// <summary>Whether a drop goes on to the move, where a stack asks its quantity (ledger R5756-7): a refused item goes back before that, and so does a ware whose unit price the hero cannot pay.</summary>
+    public bool CanTrade(AreaBarterView view, AreaBarterLine line, bool sell) =>
+        Merchant.Follower || line.Quote.Price > 0 && (sell || view.HeroGold >= line.Quote.Price);
+
     // A drop writes no refusal of its own: the text of the rest on this item stays, or the item is quoted now when the pointer never rested on it.
     private string RefusalText(string entity, (string Entity, string Text)? quoted, string project) =>
         Lines is null || Merchant.Follower ? project : quoted is { } last && last.Entity == entity ? last.Text : QuoteText(View(), entity) ?? project;
@@ -527,9 +531,15 @@ public sealed class AreaBarter
     /// </summary>
     public AreaBarterGambleCheck CheckGamble(string entity)
     {
-        _quoted = null; // the bet's line replaces the quote
-        var view = View();
-        var (gate, _, price) = BetGate(view, entity);
+        var check = CheckGambleText(entity);
+        // The bet's line takes the place of the quote, but the item stays the last one quoted: a refused drop of it leaves the bet's line.
+        if (_quoted?.Entity == entity) _quoted = (entity, check.Text);
+        return check;
+    }
+
+    private AreaBarterGambleCheck CheckGambleText(string entity)
+    {
+        var (gate, _, price) = BetGate(View(), entity);
         if (!gate.Allowed) return new(gate, price, BetLine(GamblingRules.LineCategory(gate.Refusal), gate.Refusal == GambleRefusal.TooPoor ? price : null));
         var warning = gate.Warned ? BetLine(GamblingRules.WarningCategory) + " " : "";
         return new(gate, price, warning + BetLine(GamblingRules.ConfirmCategory, price));

@@ -756,8 +756,11 @@ public partial class AreaInventoryGridArea : Control
         if (ServiceLook) { NoItem(); return; }
         if (BarterLook)
         {
-            _stillItem = null;
-            if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade) Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade)
+            {
+                _stillItem = null;
+                Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+            }
             else NoItem();
             return;
         }
@@ -812,8 +815,9 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not { } held) return;
         Held = null;
         _overGamble = false;
-        // A drop ends the rest (0x681458 is zeroed): the next one is quoted anew on the same item too, and the drop's text stays over no item.
-        if (BarterLook) _stillItem = null;
+        // A drop on a grid or a doll slot of either side ends the rest (0x575200 and 0x575360 zero 0x681458): the next one is quoted anew on the same item too, and the drop's
+        // text stays over no item. The bet box, the drop and use boxes and a release outside do not.
+        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) _stillItem = null;
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
         QueueRedraw();

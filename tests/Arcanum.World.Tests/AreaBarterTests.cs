@@ -657,6 +657,39 @@ public sealed class AreaBarterTests
     }
 
     [TestMethod]
+    public void The_bets_line_takes_the_place_of_the_quote_for_a_later_refused_drop()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        Assert.AreEqual("L900.", barter.Hover("vest"));
+        var bet = barter.CheckGamble("vest");
+        Assert.AreNotEqual("L900.", bet.Text);
+        Assert.AreEqual(bet.Text, barter.Buy("vest").Text);
+        Assert.AreEqual(1, picks.Count, "no new quote");
+    }
+
+    [TestMethod]
+    public void A_stack_asks_its_quantity_only_when_the_drop_goes_on_to_the_move()
+    {
+        using var session = Session(bolts: true);
+        bool Can(AreaBarter barter, string entity, bool sell, int? gold = null)
+        {
+            var view = barter.View();
+            if (gold is { } coins) view = view with { HeroGold = coins };
+            return barter.CanTrade(view, (sell ? view.Hero : [.. view.Wares, .. view.WornWares]).Single(line => line.Entity == entity), sell);
+        }
+        var merchant = Barter(session, Data(), []);
+        var unit = merchant.View().Wares.Single(line => line.Entity == "bolts").Quote.Price;
+        Assert.IsTrue(Can(merchant, "bolts", sell: false, gold: unit), "the coins reach for one unit");
+        Assert.IsFalse(Can(merchant, "bolts", sell: false, gold: unit - 1));
+        Assert.IsFalse(Can(merchant, "vest", sell: false), "a refused ware");
+        Assert.IsTrue(Can(merchant, "kit:1", sell: true, gold: 0));
+        Assert.IsFalse(Can(Barter(session, Data("{1}{4020}"), []), "kit:1", sell: true), "a refused item of the hero");
+        Assert.IsTrue(Can(Barter(session, Data(), [], follower: true), "bolts", sell: false, gold: 0), "a follower's window has no prices");
+    }
+
+    [TestMethod]
     public void A_hero_without_the_money_hears_the_class_line_and_a_follower_quotes_nothing()
     {
         using var poor = Session();
