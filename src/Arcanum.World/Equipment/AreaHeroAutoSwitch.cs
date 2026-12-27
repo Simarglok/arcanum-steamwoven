@@ -25,7 +25,7 @@ public static class AreaHeroAutoSwitch
         return enabled && AreaHeroWeaponLoss.TookStruckWeapon(result.Recipient, result.Criticals, result.Wear);
     }
 
-    /// <summary>The same branches after the hero's own critical miss on a critter, an object or a wall (0x4B6410 turns the damage step on the attacker): it took the hero's weapon. A projectile's critical miss has no damage step.</summary>
+    /// <summary>The same branches after the hero's own critical miss on a critter, an object or a wall (which turns the damage step on the attacker, ledger R6326-1): it took the hero's weapon. A projectile's critical miss has no damage step.</summary>
     public static bool LostToOwnMiss(bool enabled, AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear) =>
         enabled && AreaHeroWeaponLoss.TookOwnWeapon(resolution?.Damage?.Recipient, criticals, wear);
 
@@ -51,6 +51,14 @@ public static class AreaHeroAutoSwitch
         ArgumentNullException.ThrowIfNull(host);
         return session.WieldBestWeapon(session.Version, entity => host.Wearable(session, entity, kitWear), AreaHeroWearArt.Wield(session, artExists), host.InsertCheck,
             target, host.ItemScripts(session));
+    }
+
+    /// <summary>The host's log line of a re-wield.</summary>
+    public static string Describe(string why, string hint, string? wielded, EquipBestResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return $"ARC-COMBAT-1720 auto-switch why={why} hint={hint} disposition={result.Disposition} failure={result.Failure}"
+            + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]";
     }
 
     /// <summary>The target of the choice: the cell distance is the Chebyshev one the attack reads; without a hero cell the choice has no target.</summary>

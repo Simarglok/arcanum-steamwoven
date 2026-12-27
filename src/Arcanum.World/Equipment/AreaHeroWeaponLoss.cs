@@ -17,7 +17,7 @@ public static class AreaHeroWeaponLoss
     public static bool TookStruckWeapon(DamageRecipient? recipient, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear) =>
         Took(DamageRecipient.Target, recipient, criticals, wear);
 
-    /// <summary>The same for the hero's own critical miss, which turns the damage step on the attacker (0x4B6410, ledger CR11): the attack's recipient was the attacking side and a step took that side's weapon.</summary>
+    /// <summary>The same for the hero's own critical miss, which turns the damage step on the attacker (ledger CR11): the attack's recipient was the attacking side and a step took that side's weapon.</summary>
     public static bool TookOwnWeapon(DamageRecipient? recipient, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear) =>
         Took(DamageRecipient.Attacker, recipient, criticals, wear);
 

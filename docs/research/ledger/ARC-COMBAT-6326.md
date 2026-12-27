@@ -1,7 +1,7 @@
 # The hero's weapon switch after its own critical miss (ARC-COMBAT-6326)
 
 Source: [#6326](https://github.com/Simarglok/arcanum-steamwoven/issues/6326). It continues [R5765-1](ARC-MAGIC-5765.md) and [CR11](combat.md).
-2026-12-27, F1: the decompiled C of 0x4B6410, 0x4B4390, 0x4B5580, 0x4B83E0, 0x465170 and 0x4C62E0, read by the implementer; nothing run.
+2026-12-27, F1: the decompiled C of 0x4B6410, 0x4B4390, 0x4B5580, 0x4B83E0, 0x465170, 0x4C62E0 and 0x4C69F0 (where it reads the hint), read by the implementer and again by the reviewer; nothing run. The failure chance 0x461700 is taken from ledger DV4.
 
 | ID | Function (address) | Original 1.0.7.4 | Verdict |
 | --- | --- | --- | --- |
