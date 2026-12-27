@@ -123,7 +123,8 @@ public sealed class AreaAiFollowerTests
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20, int companionConstitution = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
-        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human)
+        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human,
+        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -180,7 +181,8 @@ public sealed class AreaAiFollowerTests
         if (corner is { } c) objects[new(c.X, c.Y)] = [new(Key(9), new(c.X, c.Y), 5, CardinalTraversalCoverage.Supported,
             CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST")];
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
-            objects, new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
+            objects, wall is not { } w ? new Dictionary<AreaStepCell, AreaStepWallEdge[]>()
+                : new() { [new(w.Tile.X, w.Tile.Y)] = [new(Key(9), new(w.Tile.X, w.Tile.Y), w.Edge, false, AreaStepEdgeRule.Block, "TEST", RawRotation: 0)] });
         var walks = new Walks(new(Entity(1), Npc(1, start, healer ? 5 : 0, alignment: companionAlignment), start));
         // ARC-SCRIPT-1996: a cast host over the same rows (the healer talk's spell of a companion), as the viewer builds it: an invented healing spell, the host forward-referenced for the movers.
         AreaAiHost? built = null;
@@ -194,7 +196,7 @@ public sealed class AreaAiFollowerTests
         var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], combat, () => HeroCell);
         var scene = empty with
         {
-            LineOfFire = openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
+            LineOfFire = line is not null ? () => line : openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
             ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
             AttackArt = attackArt ?? empty.AttackArt,
             Shared = empty.Shared with
@@ -204,6 +206,7 @@ public sealed class AreaAiFollowerTests
                 FollowFacts = followFacts ?? empty.Shared.FollowFacts, Parameters = table,
             },
         };
+        if (mode != RuleMode.Steamwoven) session.SelectRules(mode);
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
         built = host;
         return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
@@ -1218,6 +1221,69 @@ public sealed class AreaAiFollowerTests
         Assert.IsTrue(outcome.Pass?.Pass is { Gate.Passed: true }, $"the stop's interrupt came first: the pass's gate finds it idle ({outcome.Pass?.Pass?.Gate?.Stop})");
         Assert.IsNull(host.RunOf(companion), "the attack run ended");
         Assert.IsFalse(host.Holds(companion), "its own walk follows the hero again");
+    }
+
+    // A line-of-fire map with one wall piece or one crate on it.
+    private sealed class CornerLine((CellCoord Tile, int Edge)? wall, CellCoord? crate) : ILineOfFireMap<AreaObjectRecord>
+    {
+        private readonly ClearLine _open = new();
+        public bool Contains(CellCoord tile) => _open.Contains(tile);
+        public CellCoord? Step(CellCoord from, int rotation) => _open.Step(from, rotation);
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) =>
+            wall == (tile, edge) ? [new LineOfFirePiece<AreaObjectRecord>(Npc(9, tile), LineOfFirePieceKind.Solid, 0)] : [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) =>
+            crate == tile ? [new LineOfFireObject<AreaObjectRecord>(Npc(9, tile), false, 0)] : [];
+    }
+
+    // The attacker stands at (x + 1, y + 1) of its target; the wall on the edge between the target's tile and (x, y + 1) stops the diagonal line, the tile (x + 1, y) is open.
+    [TestMethod]
+    public void An_attacker_at_a_wall_corner_steps_to_a_free_cell_and_strikes_in_Steamwoven_and_stands_in_Original()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            foreach (var hostile in new[] { false, true })
+            {
+                var struck = hostile ? HeroCell : EnemyCell;
+                var start = new CellCoord(struck.X + 1, struck.Y + 1);
+                var wall = (new CellCoord(struck.X, struck.Y + 1), 7);
+                var (session, host, walks, enemy, companion) = Open(companionAt: hostile ? null : start, enemyAt: hostile ? start : null, line: new CornerLine(wall, null), wall: wall, mode: mode);
+                var (attacker, target) = hostile ? (enemy, Pc) : (companion, enemy);
+                var name = $"{mode} {(hostile ? "an enemy of the hero" : "a companion")}";
+                Assert.IsTrue(host.AttackFacts(attacker, target).ForeignBlocker, name + ": the wall is in the line");
+                host.PerformAttack(attacker, target);
+                var hit = Run(host, attacker).Any(n => n.Kind == AreaAiNoticeKind.Hit && n.Npc == attacker && n.Target == target);
+                Assert.AreEqual((mode == RuleMode.Steamwoven, mode == RuleMode.Steamwoven ? new CellCoord(struck.X + 1, struck.Y) : start), (hit, host.Tile(attacker)!.Value), $"{name}: {host.TraceOf(attacker)?.Step}");
+                if (hit) continue;
+                // The next attack runs the same way.
+                host.PerformAttack(attacker, target);
+                Run(host, attacker);
+                Assert.AreEqual(start, host.Tile(attacker), name);
+            }
+    }
+
+    [TestMethod]
+    public void A_companion_told_to_wait_makes_no_way_round_a_corner()
+    {
+        var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+        var wall = (new CellCoord(EnemyCell.X, EnemyCell.Y + 1), 7);
+        var (_, host, _, enemy, companion) = Open(companionWaits: true, companionAt: start, line: new CornerLine(wall, null), wall: wall);
+        host.PerformAttack(companion, enemy);
+        Run(host, companion);
+        Assert.AreEqual(start, host.Tile(companion));
+    }
+
+    // The Crash Site's case: a thing on a side tile of the corner stops no blow at a target beside the attacker (0x43FE00, the last step), in both rule modes.
+    [TestMethod]
+    public void A_thing_beside_the_corner_does_not_keep_a_companion_from_striking()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+            var crate = new CellCoord(EnemyCell.X, EnemyCell.Y + 1);
+            var (_, host, walks, enemy, companion) = Open(companionAt: start, corner: crate, line: new CornerLine(null, crate), mode: mode);
+            host.PerformAttack(companion, enemy);
+            Assert.IsTrue(Run(host, companion).Any(n => n.Kind == AreaAiNoticeKind.Hit && n.Npc == companion && n.Target == enemy), $"{mode}: {host.TraceOf(companion)?.Step}");
+            Assert.AreEqual(0, walks.Steps, $"{mode}: from where it stood");
+        }
     }
 
     [TestMethod]

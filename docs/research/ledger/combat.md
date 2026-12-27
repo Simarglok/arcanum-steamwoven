@@ -266,8 +266,8 @@ parameter loader 0x44DD80). Rows are F2 where both readers read the code, F1 whe
 Anomalies:
 
 - APA1 (AP2): the untested last step lets the walk end next to a target across a wall edge it cannot step through; AP1's test
-  then fails and a re-plan of no step ends the attack after a second. In the original; no switch proposed (the viewer ends
-  the attack the same way: no route).
+  then fails and a re-plan of no step ends the attack after a second, and the next attack ends at once ([R6288-1](ARC-AI-6288.md)). In the original; the viewer ends
+  the hero's attack the same way (no route), an NPC's under the Original rules (`BlockedAttackerStandsStill`).
 - APA2: "attack possible" (0x4294F0) builds its own path state on the stack without its budget maximum, so its no-path check's
   budget is min(4 × distance + 5, whatever the stack holds); not decidable statically, a candidate for the oracle. Not
   implemented.
