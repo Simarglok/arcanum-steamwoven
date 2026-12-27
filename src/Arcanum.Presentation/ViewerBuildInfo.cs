@@ -1,4 +1,5 @@
 using System.Globalization;
+using Arcanum.Session.Launcher;
 
 namespace Arcanum.Presentation;
 
@@ -12,6 +13,7 @@ public sealed record ViewerBuildInfo(string? Commit, string? Date)
 {
     public const string CommitKey = "ArcanumPackageCommit";
     public const string DateKey = "ArcanumPackageDate";
+    public const string TimeKey = "ArcanumPackageTime";
     /// <summary>Digits of the commit shown to the player (git's usual short form).</summary>
     public const int ShortCommitLength = 10;
 
@@ -19,18 +21,23 @@ public sealed record ViewerBuildInfo(string? Commit, string? Date)
 
     public bool IsPackage => Commit is not null;
 
+    /// <summary>The commit time of a packaged build, which tells two builds of one day apart; null for a build without the stamp. (ARC-DEV-6399)</summary>
+    public DateTimeOffset? Time { get; init; }
+
     /// <summary>The build from assembly metadata pairs; a commit that is not 7–64 hex digits, or a date that is not
     /// YYYY-MM-DD, is ignored, so a broken stamp shows as an unpackaged build instead of as text from outside.</summary>
     public static ViewerBuildInfo FromMetadata(IEnumerable<KeyValuePair<string, string?>> metadata)
     {
         ArgumentNullException.ThrowIfNull(metadata);
         string? commit = null, date = null;
+        DateTimeOffset? time = null;
         foreach (var (key, value) in metadata)
         {
             if (key == CommitKey && value is { Length: >= 7 and <= 64 } && value.All(Uri.IsHexDigit)) commit = value.ToLowerInvariant();
             else if (key == DateKey && DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) date = value;
+            else if (key == TimeKey) time = LauncherUpdateManifest.ParseTime(value);
         }
-        return commit is null ? Source : new(commit, date);
+        return commit is null ? Source : new(commit, date) { Time = time };
     }
 
     /// <summary>The line the launcher and the main menu show.</summary>

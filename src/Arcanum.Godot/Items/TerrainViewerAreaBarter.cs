@@ -107,7 +107,7 @@ public partial class TerrainViewerApp
         var inventory = _inventoryHost ?? new AreaInventoryHost([]);
         // ARC-WORLD-090: the substitute container of a merchant without a leader within 20 tiles of where it stands now (BT4, ARC-WORLD-2245: the live cell, as the talk reach's).
         if (substitute)
-            merchant = merchant.WithSubstitute(inventory.Maps.FirstOrDefault(map => map.TryGetRow(entity, out _))?.Substitute(entity), host.Speakers[speaker], SpeakerCell, data);
+            merchant = merchant.WithSubstitute(inventory.Substitute(session, entity), host.Speakers[speaker], SpeakerCell, data);
         var state = host.State;
         return (new AreaBarter(session, inventory, data, merchant, () => state.Reaction(speaker),
             delta => session.AdjustReaction(session.Version, entity, state.NpcFactsFor(speaker), state.PcFactsFor(speaker), delta).Disposition == GameSessionDisposition.Changed,
@@ -188,11 +188,7 @@ public partial class TerrainViewerApp
         // the main menu up the view is not centred, IW33), when the shop's own strips and buttons can be drawn around it; else both stay
         // diagnostic (the docked diagnostic window keeps room for the shop's panel below it).
         _barterPanel.SetArtLook(!shop || _mainMenuPanel?.ShopArtSet == true ? InventoryArtLook() : null);
-        if (!shop && _camera is not null)
-        {
-            var zoom = _worldFitView ? _worldPreferredZoom : _camera.State.Zoom;
-            _worldFitView = false; _camera.ResetWorld(WorldAnchor, WorldViewport, zoom);
-        }
+        if (!shop) CentreGameViewOnHolder();
         var view = _barter.View();
         var art = BarterArt(view);
         if (!OpenWindowMode(InterfaceMode.Barter, () => _barterPanel!.Open(view, null, art), () => _barterPanel!.CloseView()))
@@ -489,22 +485,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-064: the pointer rested on an item of the original look, or on none: the quote line takes what <see cref="AreaBarter.Hover"/> says.
-    /// ARC-UI-1120 (HK25): the still-pointer handler (0x573C74) first describes the item for the PC (0x57CCF0, <see cref="DescribeItem"/>) and then
-    /// quotes it, whatever the item's examine script answered.</summary>
+    /// ARC-UI-1120 (HK25): the still-pointer handler (0x573C74) first describes the item (0x57CCF0, <see cref="DescribeRestedItem"/>) and then quotes it.</summary>
     private protected void BarterPointerStill(string? item)
     {
         if (!BarterOpen || _barterPanel?.View is null || _barter is null) return;
         if (_barterInShop && item is not null) ShopDescribeItem(item);
-        else if (item is not null && _areaSession is { } session && InterfaceBarsOn)
-        {
-            // The viewer hides the bars while the window is open (PROJECT: its message window is not there), so the examine script runs and the window
-            // is drawn only when the bars show (known gap: the bars are normally hidden under the barter window, so only the script runs); the script's effects
-            // and printed lines are the game's either way. PROJECT: the interface-on test is the viewer's (the original's still-pointer branch has no 0x5578C0 test),
-            // so that an automated run without bars stays quiet.
-            _hotkeyDescriptionsForSelfTest++;
-            if (_gameBarPanel is { Visible: true }) DescribeItem(session, item);
-            else if (InventoryItemKind(session, item) is not null) ItemExamineAllows(session, item, out _);
-        }
+        else if (item is not null) DescribeRestedItem(item);
         if (_barter.Hover(item) is not { } quote || quote == _barterText.Quote && quote == _barterText.Message) return;
         _barterText.Say(quote);
         _barterPanel.ShowQuote(quote);

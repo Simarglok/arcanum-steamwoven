@@ -101,6 +101,8 @@ public partial class ViewerToolsApp
             var heroDoll = session.QueryEquipment().Worn;
             GD.Print($"ARC-UI-1267 inv-ui hero doll ratings damage={heroRatings.Damage} armour={heroRatings.Armour} weaponTooHeavy={heroRatings.WeaponTooHeavy} worn={heroDoll.Count}");
             steps.Add("the hero's doll ratings are read");
+            if (_inventoryPanel is { ArtMode: true } heldPanel) await CheckHeldOverBarsAsync("inventory", heldPanel._area, heldPanel.SetArtLook, false, Require);
+            else Require(false, "the inventory shows the original look, so its held item can be checked over the bars");
             // ARC_AREA_INVENTORY_CAPTURE=<path>.png also saves the window three ways beside <path>-before, -after and -too-heavy.png (the ratings left out, as read, and the weapon forced too heavy) for the graphics report.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_INVENTORY_CAPTURE") is { Length: > 0 } capture && _inventoryPanel is { } capturePanel)
             {
@@ -360,6 +362,7 @@ public partial class ViewerToolsApp
 
             // ARC-DEV-306 (SM23 item steps, B31, B32, B41): the inventory window and the bars through real pointer events.
             await RunInventoryItemStepsAsync(steps);
+            await RunQuantityStillStepsAsync(steps);
 
             GD.Print("ARC-DEV-111 native-smoke inv-ui PASS " + System.Text.Json.JsonSerializer.Serialize(new { Steps = steps }));
         }

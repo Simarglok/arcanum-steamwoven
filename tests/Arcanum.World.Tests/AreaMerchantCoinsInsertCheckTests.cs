@@ -151,7 +151,7 @@ public sealed class AreaMerchantCoinsInsertCheckTests
         using var session = Session();
         var barter = Barter(session, _ => SessionInsertVerdict.NoRoom);
         var service = new AreaItemService(barter, ItemServiceKind.Identify, () => null);
-        var quoted = service.Click("kit:2");
+        var quoted = service.Rest("kit:2")!;
         Assert.AreEqual(ItemServiceStatus.Quoted, quoted.Quote!.Value.Status, quoted.Text);
         var paid = service.Click("kit:2");
         Assert.AreEqual(AreaItemServiceAction.Done, paid.Action, paid.Text);

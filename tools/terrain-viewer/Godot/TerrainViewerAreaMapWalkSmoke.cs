@@ -82,15 +82,15 @@ public partial class ViewerToolsApp
             }
             Steer();
             Require(WorldRoute((AreaGridSession)_worldActor.Session!)?.Status == RouteFollowStatus.Following, "ROUTE_NOT_SET");
-            // ARC-DEV-3212: the walk is driven by a route, not by the stick, so the view follows the hero only while the camera tracks the actor: it
-            // is put on the hero (Follow, tracking) once here, and each window swap must keep it there (ARC-RENDER-3129).
+            // ARC-DEV-3212: the walk is driven by a route, not by the stick, so the view does not follow the hero: it is put on the hero here and
+            // after every frame, and each window swap must keep it there (ARC-RENDER-3129).
             _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
             // frames: the synthetic smoke clock steps once per iteration, so the count bounds the walk's own time (a window load takes 1 s of wall time per step)
             while (frames < WalkFrameLimit)
             {
                 // The frame's main-thread cost: the walk, its route plans (a corridor over the window included) and the steering.
                 var frameClock = System.Diagnostics.Stopwatch.StartNew();
-                AreaSmokeFrame(); frames++; Steer();
+                AreaSmokeFrame(); frames++; _camera.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); Steer();
                 maxFrameMs = Math.Max(maxFrameMs, frameClock.Elapsed.TotalMilliseconds);
                 var now = (AreaGridSession)_worldActor.Session!;
                 var cell = now.Chart.ToWorld(now.State.CommittedCell);

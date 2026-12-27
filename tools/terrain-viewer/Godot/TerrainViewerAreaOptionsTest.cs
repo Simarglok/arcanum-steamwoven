@@ -81,7 +81,7 @@ public partial class ViewerToolsApp
             Require(MainMenuOpen && WorldModal && _mainMenu!.Window == AreaMenuWindow.Options && _mainMenuPanel!.HeaderForSelfTest() == "Options: Game",
                 "Options opened the options window at the Game page: " + _mainMenuPanel?.HeaderForSelfTest());
             var panel = _mainMenuPanel!;
-            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
+            Require(panel.ButtonsForSelfTest().SequenceEqual(["Game  (G)", "Video  (V)", "Sound  (S)", "Controls  (C)", "Done  (D)"]), "page buttons: " + string.Join("|", panel.ButtonsForSelfTest()));
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]),
                 "Game page: " + string.Join("|", Controls()));
             Require(!panel.NoteForSelfTest().Contains("Video: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Violence Filter: ", StringComparison.Ordinal) && !panel.NoteForSelfTest().Contains("Default Combat Mode: ", StringComparison.Ordinal) && panel.NoteForSelfTest().Contains("Module: ", StringComparison.Ordinal),
@@ -125,12 +125,12 @@ public partial class ViewerToolsApp
             _scene.ChosenRules = _scene.ChosenRules.With(RuleOptions.Standard);
             ApplySessionSettings(_areaSession!);
 
-            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (ARC-UI-1737: the Controls line and the evidence log's two lines are the Video page's).
+            // ARC-UI-146: the HD lines (HD, HD pack, generated interface) are no longer in this window: the Game page ends with Rules (the Controls line is on the page Controls, the evidence log's line on the Video page).
             Require(Controls().Length == 8 && !Controls().Any(line => line.StartsWith("HD ", StringComparison.Ordinal)), "no HD line: " + string.Join("|", Controls()));
 
             // ARC-UI-021: the Video page's floating text level and speed apply at once.
             Letter('v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().SequenceEqual(["Brightness: 0/9", "Text Duration: 6/10", "Floats: Minimal", "Float Speed: 2/10", "Combat Taunts: On", "Controls: Original", "Prompt style: Auto", "Evidence Log: Off"]), "Video page: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().SequenceEqual(["Brightness: 0/9", "Text Duration: 6/10", "Floats: Minimal", "Float Speed: 2/10", "Combat Taunts: On", "Evidence Log: Off"]), "Video page: " + string.Join("|", Controls()));
             Require(panel.NoteForSelfTest().Length == 0 || !panel.NoteForSelfTest().Contains("Text Duration", StringComparison.Ordinal), "Text Duration is no longer hidden (ARC-UI-1797): " + panel.NoteForSelfTest());
             // ARC-UI-1737 (OH1): Brightness is the Video page's first line, 0 to 9; the final colour layer shows at 1 and above with the factor 1.0 + 0.1 x value, hides at 0.
             Require(_brightnessLayer is null || !_brightnessLayer.Visible, "brightness 0 draws no layer: today's picture");
@@ -153,8 +153,10 @@ public partial class ViewerToolsApp
             panel.ChangeForSelfTest(4, 1);
             Require(_gameSettings.CombatTaunts && Controls()[4] == "Combat Taunts: On", "the list wrapped back to on: " + string.Join("|", Controls()));
 
-            // ARC-GPAD-1374, ARC-GPAD-1463: the Controls line (the Game page's) and the Prompt style line (the Video page's) switch at run time with no restart
+            // ARC-GPAD-1374, ARC-GPAD-1463: the Controls line and the Prompt style line of the page Controls switch at run time with no restart
             // and no window is closed; the strip follows the device in hand.
+            Letter('c');
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && panel.HeaderForSelfTest() == "Options: Controls" && Controls().Length == 8, "the page Controls: " + panel.HeaderForSelfTest());
             Require(Controllers is { Device: ActiveDevice.KeyboardMouse } && PromptStripForSelfTest.Length == 0, "the mouse and keyboard show no prompt line");
             void Hand(InputEvent input) { ObserveControllerInput(input); clock += .3; SyncControllerPrompts(); }
             Hand(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
@@ -174,25 +176,25 @@ public partial class ViewerToolsApp
             finally { TextFontsForSelfTest = null; }
             clock += .3; SyncControllerPrompts();
             Require(!PromptStripDrawnForSelfTest && PromptStripForSelfTest.StartsWith("PlayStation pad", StringComparison.Ordinal), "without the font the strip draws nothing");
-            panel.ChangeForSelfTest(6, 1);
-            Require(_gameSettings.Prompts == PromptStyle.Xbox && Controls()[6] == "Prompt style: Xbox" && Controllers.Family == GlyphFamily.Xbox, "the override wins: " + Controls()[6]);
-            panel.ChangeForSelfTest(6, -1); panel.ChangeForSelfTest(6, -1);
-            Require(_gameSettings.Prompts == PromptStyle.SteamDeck && Controls()[6] == "Prompt style: Steam Deck", "a list wraps back to its last value");
-            panel.ChangeForSelfTest(6, 1);
+            panel.ChangeForSelfTest(1, 1);
+            Require(_gameSettings.Prompts == PromptStyle.Xbox && Controls()[1] == "Prompt style: Xbox" && Controllers.Family == GlyphFamily.Xbox, "the override wins: " + Controls()[1]);
+            panel.ChangeForSelfTest(1, -1); panel.ChangeForSelfTest(1, -1);
+            Require(_gameSettings.Prompts == PromptStyle.SteamDeck && Controls()[1] == "Prompt style: Steam Deck", "a list wraps back to its last value");
+            panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.Prompts == PromptStyle.Auto && Controllers.Family == GlyphFamily.PlayStation, "Auto follows the pad again");
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[5] == "Controls: Original", "the Video page holds the Controls line before the prompt style: " + string.Join("|", Controls()));
-            panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings.Pad == PadScheme.Direct && _gameSettings.Touch == TouchScheme.Off && Controls()[5] == "Controls: A Direct" && Controllers.Settings.Pad == PadScheme.Direct,
-                "Controls: A Direct at once: " + Controls()[5]);
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Original", "the page holds the Controls line before the prompt style: " + string.Join("|", Controls()));
+            panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings.Pad == PadScheme.Direct && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: A Direct" && Controllers.Settings.Pad == PadScheme.Direct,
+                "Controls: A Direct at once: " + Controls()[0]);
             clock += .3; SyncControllerPrompts();
             Require(PromptStripForSelfTest == "PlayStation pad - A Direct", "the strip follows the switch: " + PromptStripForSelfTest);
-            panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings.Pad == PadScheme.Pointer && Controls()[5] == "Controls: B Pointer", "B Pointer");
+            panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings.Pad == PadScheme.Pointer && Controls()[0] == "Controls: B Pointer", "B Pointer");
             Hand(new InputEventScreenTouch { Index = 0, Position = new(100, 100), Pressed = true });
             Require(Controllers.Device == ActiveDevice.Touch && PromptStripForSelfTest.StartsWith("Touch", StringComparison.Ordinal) && PromptStripForSelfTest.Contains("original controls", StringComparison.Ordinal),
                 "a touch is in hand: " + PromptStripForSelfTest);
-            panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings.Touch == TouchScheme.TouchPad && _gameSettings.Pad == PadScheme.Off && Controls()[5] == "Controls: C Touch+pad", "Controls: C Touch+pad (no pad scheme beside it)");
+            panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings.Touch == TouchScheme.TouchPad && _gameSettings.Pad == PadScheme.Off && Controls()[0] == "Controls: C Touch+pad", "Controls: C Touch+pad (no pad scheme beside it)");
             clock += .3; SyncControllerPrompts();
             Require(PromptStripForSelfTest == "Touch - C Touch+pad", "touch line: " + PromptStripForSelfTest);
             foreach (var shown in new[] { "mouse", "keyboard", "click", "Esc" })
@@ -201,8 +203,14 @@ public partial class ViewerToolsApp
             clock += 1; Hand(new InputEventKey { Keycode = Key.A, PhysicalKeycode = Key.A, Pressed = true });
             Require(Controllers.Device == ActiveDevice.KeyboardMouse && PromptStripForSelfTest.Length == 0, "the mouse takes the strip away: " + PromptStripForSelfTest);
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the window stayed open through every device change");
-            panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings.Pad == PadScheme.Off && _gameSettings.Touch == TouchScheme.Off && Controls()[5] == "Controls: Original", "the list wraps back to Original");
+            panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings.Pad == PadScheme.Off && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: Original", "the list wraps back to Original");
+
+            // Every pad switch of the page changes at once and reaches the foundation.
+            foreach (var (line, step) in new[] { (2, 1), (3, 1), (4, -1), (5, 1), (6, 1), (7, -1) }) panel.ChangeForSelfTest(line, step);
+            Require(Controllers.Settings.Preferences == new PadPreferences(false, PadHoldMode.Toggle) { LeftStick = new(4, 6), RightStick = new(6, 4) }, "the pad switches: " + string.Join("|", Controls()));
+            foreach (var (line, step) in new[] { (2, 1), (3, 1), (4, 1), (5, -1), (6, -1), (7, 1) }) panel.ChangeForSelfTest(line, step);
+            Require(_gameSettings.PadPreferences == PadPreferences.Default, "and back: " + string.Join("|", Controls()));
 
             // The Sound page: a volume moves its channel; a slider stops at its end.
             Letter('s');

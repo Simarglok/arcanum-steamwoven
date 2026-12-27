@@ -35,6 +35,9 @@ public sealed record InputContext(
     /// <summary>ARC-DEV-200: a modal host whose mode still scrolls the view (the original's dialog, SA44) keeps the camera pan and drops
     /// everything else the modal drops (the actor, the zoom drive).</summary>
     public bool ScrollUnderModal { get; init; }
+    /// <summary>The player's sensitivity of each physical stick; keys on the same domain keep their speed.</summary>
+    public double LeftStickFactor { get; init; } = 1;
+    public double RightStickFactor { get; init; } = 1;
 }
 
 public sealed record IntentFrame(
@@ -175,13 +178,13 @@ public sealed class InputStateReducer
         // Sensitivity is deliberately a single, linear multiplier per domain.  Both
         // physical-stick and keyboard vectors use the same policy; normalization
         // only caps a mixed diagonal command and must not erase sensitivity.
-        var actor = CombineDirection(left, Normalize(raw.KeyboardActor)) * context.ActorSensitivity;
+        var actor = CombineDirection(left, Normalize(raw.KeyboardActor), context.LeftStickFactor) * context.ActorSensitivity;
         // Fixed-sign keyboard arrows are pre-flipped so the shared inversion
         // below always yields the false/false sign for them (sign-symmetric combine).
         var keyboardCamera = Normalize(raw.KeyboardCamera);
         if (context.KeyboardCameraFixedSign)
             keyboardCamera = new Vec2(context.InvertCameraX ? -keyboardCamera.X : keyboardCamera.X, context.InvertCameraY ? -keyboardCamera.Y : keyboardCamera.Y);
-        var cameraDirection = CombineDirection(right, keyboardCamera);
+        var cameraDirection = CombineDirection(right, keyboardCamera, context.RightStickFactor);
         // WORLD's valid huge finite trigger-only frames must not manufacture
         // NaN from zero * an overflowing pan scale. Keep the historical lab
         // route unchanged, and leave real nonzero overflow for host quarantine.
@@ -212,10 +215,11 @@ public sealed class InputStateReducer
     }
 
     private static Vec2 Normalize(Vec2 value) => value.Length > 0 ? value.Normalized() : default;
-    private static Vec2 CombineDirection(Vec2 first, Vec2 second)
+    // The stick and the keys together go no faster than the faster of the two at full.
+    private static Vec2 CombineDirection(Vec2 stick, Vec2 keys, double stickFactor)
     {
-        var combined = first + second;
-        return combined.Length > 1 ? combined.Normalized() : combined;
+        var combined = stick * stickFactor + keys; var most = Math.Max(1, stickFactor);
+        return combined.Length > most ? combined.Normalized() * most : combined;
     }
     private static bool Digital(RawInputFrame r) => r.Confirm || r.Cancel || r.Inspect || r.Previous || r.Next || r.Context || r.Settings || r.MenuUp || r.MenuDown;
     public static bool ValidTrigger(double value) => double.IsFinite(value) && value >= 0 && value <= 1;

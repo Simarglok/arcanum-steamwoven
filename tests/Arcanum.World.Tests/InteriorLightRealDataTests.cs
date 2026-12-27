@@ -121,6 +121,27 @@ public sealed class InteriorLightRealDataTests
         }
     }
 
+    /// <summary>The street of the owner's report in Shrouded Hills at 8 in the morning (docs/research/ledger/ARC-RENDER-6385.md): the doors and shutters stand on the houses'
+    /// indoor tiles, and those in a near wall take the street's light, as the wall round them does.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Shutters_and_doors_of_Shrouded_Hills_take_the_light_of_the_street()
+    {
+        using var stack = Stack();
+        var (source, local, snapshot) = Lighting(stack, Window(stack, 1410, 1314));
+        var pair = source.Schemes[1].At(8);
+        Assert.AreEqual(new AmbientPair(new(241, 230, 238), new(74, 80, 98)), pair);
+        var visuals = snapshot.Visuals.GroupBy(v => v.Key).ToDictionary(g => g.Key, g => g.First());
+        var portals = AreaScenePlan.Create(snapshot).Commands.Where(c => c.Identity is not null && visuals[c.Visual].RawArt >> 28 == 3)
+            .Select(c => (c.MapX, c.MapY, Own: local.TileChannel(c.MapX, c.MapY), Light: local.Body(c, AreaAmbientChannel.Outdoor, pair, lit: false).Left)).ToArray();
+        // The door the hero stood at and a shutter of the same house.
+        foreach (var (x, y) in new[] { (90259, 84154), (90262, 84152) })
+        {
+            var one = portals.Single(p => (p.MapX, p.MapY) == (x, y));
+            Assert.AreEqual((AreaAmbientChannel.Indoor, pair.Outdoor), (one.Own, one.Light), $"{x},{y}");
+        }
+        Console.WriteLine($"ARC-RENDER-6385 portals={portals.Length} on indoor tiles={portals.Count(p => p.Own == AreaAmbientChannel.Indoor)} of them lit by the street={portals.Count(p => p.Own == AreaAmbientChannel.Indoor && p.Light == pair.Outdoor)}");
+    }
+
     private sealed class NoWorld : ISessionEventWorld
     {
         public Arcanum.Simulation.Combat.LifeFacts? CritterFacts(SessionMapId map, string entity) => null;

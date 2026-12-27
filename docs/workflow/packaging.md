@@ -252,6 +252,17 @@ everything compiled into it, as the engine that exports holds them; the licence 
 libraries (`assets/licences/`); the OFL texts of the HD text fonts. FFmpeg's texts and its source archive lie in [its own folder](#ffmpeg-in-the-packages-arc-dev-5788).
 A NuGet library without a text in `licences.LIBRARIES`, or a missing text, fails the package.
 
+## What the launcher reads (ARC-DEV-6399)
+
+The launcher of a player's package looks for a newer build in the repository's GitHub releases ([launcher](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)): the latest published
+one with a [`build.json`](#buildjson-the-file-the-launcher-reads). Of the packages it needs:
+
+- the disk image with `Arcanum Steamwoven.app` (identifier `org.arcanumsteamwoven.game`, a whole signature) at its top;
+- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder. A top entry named `reports`, `saves` or `hd-pack`
+  is refused.
+
+The builds are not signed: the SHA-256 finds a broken download, not a taken GitHub account.
+
 ## Profiling package (ARC-DEV-3379)
 
     ./arcanum package mac --profiling     # for the owner's own measurements; never distributed
@@ -457,8 +468,8 @@ replaced while they played: `RESULT SKIP`);
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
   Source runs, the endpoint exports and the start-up splash keep Godot's logo
   ([#3467](https://github.com/Simarglok/arcanum-steamwoven/issues/3467)).
-- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit` and `ArcanumPackageDate` (as
-  environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
+- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit`, `ArcanumPackageDate` and `ArcanumPackageTime` (the commit time in UTC, by which
+  the launcher tells the newer build; as environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
   `Arcanum Steamwoven alpha · main <first 10 digits> · <date>` in the bottom right corner of the launcher and the main
   menu (a source run or an endpoint export shows `not a packaged build`). Every run prints
   `ARC-DEV-047 build <that line> user=<user folder>` at start.

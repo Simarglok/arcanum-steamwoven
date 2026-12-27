@@ -93,7 +93,8 @@ public sealed class ViewerSettingsConfigTests
     public void The_game_settings_round_trip_as_lines_and_a_missing_file_reads_the_defaults()
     {
         var text = ArcanumConfig.Format(ViewerSettingsConfig.GameChanges(Chosen).Select(change => new ArcanumConfigEntry(change.Name, change.Value!)));
-        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n", text);
+        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n"
+            + "pad pause=1\npad holds=hold\nleft stick deadzone=5\nleft stick sensitivity=5\nright stick deadzone=5\nright stick sensitivity=5\n", text);
         var read = Lines(text);
         Assert.AreEqual(Chosen, ViewerSettingsConfig.ReadGame(read));
         Assert.IsTrue(ViewerSettingsConfig.HasGame(read));
@@ -141,6 +142,19 @@ public sealed class ViewerSettingsConfigTests
         var both = ViewerSettingsConfig.ReadGame(Lines("pad scheme=direct\ntouch scheme=touchpad\n"));
         Assert.AreEqual((PadScheme.Off, TouchScheme.TouchPad), (both.Controls.Pad, both.Controls.Touch));
         Assert.IsTrue(saved.Controls.OriginalActive, "the original mouse and keyboard stay live whatever the lines hold");
+    }
+
+    [TestMethod]
+    public void The_pad_switches_default_to_pause_and_hold_and_a_bad_value_takes_its_own_default()
+    {
+        Assert.AreEqual(PadPreferences.Default, ViewerSettingsConfig.ReadGame(ArcanumConfigRead.Empty(ArcanumConfigReadStatus.Missing)).PadPreferences);
+        var chosen = new PadPreferences(PauseRealTime: false, Holds: PadHoldMode.Toggle) { LeftStick = new(0, 10), RightStick = new(7, 2) };
+        var lines = ViewerSettingsConfig.GameChanges(AreaGameSettings.Defaults with { PadPreferences = chosen });
+        var read = ViewerSettingsConfig.ReadGame(Lines(ArcanumConfig.Format(lines.Where(line => line.Value is not null).Select(line => new ArcanumConfigEntry(line.Name, line.Value!)))));
+        Assert.AreEqual(chosen, read.PadPreferences);
+        Assert.AreEqual(chosen, read.Controls.Preferences, "the foundation gets them with the scheme");
+        var damaged = ViewerSettingsConfig.ReadGame(Lines("pad pause=maybe\npad holds=toggle\nleft stick deadzone=11\nleft stick sensitivity=3\nright stick deadzone=-1\n")).PadPreferences;
+        Assert.AreEqual(new PadPreferences(Holds: PadHoldMode.Toggle) { LeftStick = new(5, 3) }, damaged);
     }
 
     [TestMethod]

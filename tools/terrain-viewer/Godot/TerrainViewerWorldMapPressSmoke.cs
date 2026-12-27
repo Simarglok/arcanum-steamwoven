@@ -69,6 +69,7 @@ public partial class ViewerToolsApp
             await WorldMapRefusalAsync(605, () => InventoryKey(Key.W));
             _worldMapData = read;
             await RunBlockedSectorRefusalSmokeAsync();
+            await RunWorldMapWalkSmokeAsync(click, frames, Require);
             GD.Print("ARC-UI-5405 native-smoke map-press PASS (Map button and W kept over the read, one window; dropped by a window, by combat mode and by a failed read)");
         }
         finally { _worldMapData = read; _worldMapDataTask = null; _worldMapStatus = null; }

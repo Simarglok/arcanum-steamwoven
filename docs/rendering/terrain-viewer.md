@@ -130,6 +130,17 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies` and `slides` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
+- **Updates (ARC-DEV-6399, owner 2026-12-27).** When the screen of a player's package first opens, `LauncherUpdater` asks GitHub once, off the main thread, for the
+  repository's releases and reads the `build.json` of the latest one that has it ([its form](../workflow/packaging.md#what-the-launcher-reads-arc-dev-6399)); the request names
+  the client `launcher` and carries nothing else. A build whose commit time is later than the running one's (`ViewerBuildInfo.Time`) is offered at the end
+  of the row of Play; no answer or a strange one is a log line (`ARC-DEV-6399 look`) and nothing on the screen. "Download and install" fetches the package of the system,
+  checks size and SHA-256 and unpacks it into `.arcanum-steamwoven-update` beside the build; "Restart now" starts a helper script (`/bin/sh`, Windows PowerShell), quits, and the helper
+  moves the build's own entries to `Arcanum Steamwoven previous build`, the new ones into their place and starts them with `--launcher`; a failed step is undone. Its answer
+  is `update-result.txt` in the user folder, shown by the next launcher. "Look for a new build when this screen opens" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
+  turns the look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
+  `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
+  and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+- **Keys and gamepad (ARC-DEV-6399).** Every button, box and list of the screen takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
   (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
   ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283). The
@@ -493,7 +504,9 @@ Arrows/right stick pans the world image and
 immediately selects Manual, even at zero dt or a clamped camera. Simultaneous
 actor/camera intent remains independent. Releasing pan while actor remains
 held stays Manual; both domains neutral arms return without snapping; the next
-actor-only activation selects Follow. Pan cancels stale return. Held opposing
+actor-only activation (the left stick) selects Follow. A reset (a load, a landing, a window that centres
+the view) centres once and then stays until that activation, so a walk ordered with the mouse is not
+followed; a follow the stick started ends with a mouse or touch press (ARC-INPUT-6383). Pan cancels stale return. Held opposing
 keys count as activity even when their net vector is zero. The double camera
 center clamps to a stable envelope of terrain, five statics and **all** actor
 corner/frame/mirror extents, including rounding guard; small maps center at
@@ -504,7 +517,7 @@ inversion applies to the right stick. LMB, drag, wheel and `+`/`-` have no world
 effect (ARC-INPUT-001). HUD/palette consumes pointer input;
 UI keyboard focus blocks world input. Resize clamps the center to viewport
 bounds but never derives actor state from `Camera2D`. Palette **Fit** fits and remains
-Manual/unarmed; **Reset scene** requests explicit safe scene/Follow reset without resetting
+Manual/unarmed; **Reset scene** requests explicit safe scene reset (view centred on the actor) without resetting
 preferences; **Reload current source** requests generation-aware reload. Both enqueue neutral and
 wait for accepted return/finish to reach Settled before replacing the session.
 The successor has a fresh input queue/sequence and snapshot epoch binding;
@@ -997,8 +1010,8 @@ game's state, never the object under the pointer: what a click would do there st
   controls with a cursor shape of their own (a text field's I-beam) keep it. The log prints `ARC-UI-056 cursor art ready=…`
   once and `ARC-UI-056 cursor art=N mode=M` at each change.
 - **Hidden under a dragged hotkey icon** (ARC-UI-5488, HK15). While a spell's, a skill's or an item spell's icon is dragged to or off a hotkey slot the custom
-  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is then on a canvas layer of its own over
-  everything the game draws (`AreaHotkeyBarView.PointerIconLayer`). The cursor art stays when the icon is not drawn and over a panel outside the stack.
+  cursor is an empty image and the icon stands in for it, the pointer at (16, 31) of its 32 × 32. The icon is on a canvas layer over
+  everything the game draws (`AreaPointerLayer`), and so are an item dragged from a slot and the item in the hand of an item window (ARC-UI-6382). The cursor art stays when the icon is not drawn and over a panel outside the stack.
 - **At exit** (ARC-DEV-1473). The app's `_ExitTree` gives the system cursor back (`ARC-UI-056 cursor released exiting=True`).
   Godot's display server keeps a reference to the custom cursor's texture and is destroyed after the rendering server; a
   cursor left set ends the log with a leaked-texture error and `RenderingServer::get_singleton()` is null (`~ImageTexture`).
@@ -1388,7 +1401,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   areas are now the arts' 80 × 43), the weight, encumbrance and speed lines (`inven_ui.mes` 9, 6, 10, 11 and `critter.mes`
   18 + level) and the gold and ammunition counts in the original's fonts (ARC-UI-2795). Every action of the diagnostic window stays: the doll, the
   grid, the boxes and a right click act as before, and (ARC-UI-2764) in the debug mode Ctrl+Shift+J shows the diagnostic panel (its
-  buttons) and back (ARC-UI-2615: nothing of the debug mode is on the original look; the diagnostic view's block off the window, `AreaDebugBlock`, holds the message and, in a test run, the key's note; the diagnostic quantity row stands on the bottom strip's message window); in play there is no switch and no message line (`DiagnosticSwitch`, off unless the debug mode or a self-test turns it on). The synthetic self-tests have no game folder and keep the diagnostic look. Grid items take their art's cells
+  buttons) and back (ARC-UI-2615: nothing of the debug mode is on the original look; the diagnostic view's block off the window, `AreaDebugBlock`, holds the message and, in a test run, the key's note; the diagnostic quantity row stands on the bottom strip's message window, where it waits hidden from before the question, so no window moves when it opens: ARC-UI-6384); in play there is no switch and no message line (`DiagnosticSwitch`, off unless the debug mode or a self-test turns it on). The synthetic self-tests have no game folder and keep the diagnostic look. Grid items take their art's cells
   (ARC-UI-055, `ARC-UI-055 native-smoke item sizes PASS` in the same stage). A worn weapon or piece of armour is drawn with its paper-doll art (fields 0x71, 0x97) on every doll, at its own size on the hero's and at two thirds
   on the other party's (ARC-UI-6179, [ledger](../research/ledger/ARC-UI-6179.md)). The native smoke checks it in the inventory stage (`ARC-UI-051 native-smoke inventory-art PASS`: every window
   art read, every grid and worn item's art read, three lines).
@@ -2649,26 +2662,26 @@ project's, except as below.
 
 - **Original look (ARC-UI-059,** [ledger MW7–MW8](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): with the game's
   art the window draws its background 556 `OptionsMenuBack` over the 800 × 600 screen as the main menu's windows do, and its page
-  buttons Game, Video, Sound and Done as art-font labels centred on (130, 221 + 40 × i), lit under the pointer, sounding and
+  buttons Game, Video, Sound, Controls and Done as art-font labels centred on (130, 213 + 34 × i) (the original's four: 221 + 40 × i), lit under the pointer, sounding and
   choosing as the main menu's labels (the focused one lit while the focus is on a page button). ARC-UI-061
   ([ledger MW9–MW10](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): each control in its own art at its slot (MW8):
   its background (688 `OptionSlider` or 671 `OptionMultiChoice`, 213 × 56), its label centred on it in `morph15font` (white), the
   arrows 667 and 668 at (+6, +21) and (+180, +21), a slider's bar 623 `SkilGauge` at (+47, +24) as wide as value × 120 / top, a
   list's value centred in red `Flare12Font` at (+47, +30). An arrow is a push button: the pointer over it shows its lit frame, a
   press its down frame with sound 3000, the release over it plays 3001 and changes the value. PROJECT: the shown controls take the
-  page's first slots in order (the Violence Filter (ARC-UI-1737) is the Game page's second line and the Rules line its eighth (ARC-COMBAT-1777 put Follower Skills before it); ARC-UI-1737 moved the Controls line (ARC-GPAD-1463), ARC-GPAD-1374's Prompt style line and the evidence log's two lines (ARC-GPAD-1376) to the Video page, which held Brightness, Floats, Float Speed, Combat Taunts, Controls, Prompt style, Evidence Log and Test Task, the eight slots of a page (ARC-UI-1797 made the last two one line, Off, On, Task 1 to 8, so the page holds Brightness, Text Duration, Floats, Float Speed, Combat Taunts, Controls, Prompt style and Evidence Log), so the Game page keeps its two free slots for Auto Switch Weapons (shown since ARC-COMBAT-1738, the Game page's fifth line) and Follower Skills (issues 1776 and 1777); ARC-UI-146 removed the HD graphics, HD interface and HD pack lines that stood after Rules, they are the [launcher screen](#launcher-screen-arc-ui-014)'s); the control with the keyboard or controller
+  page's first slots in order (the Violence Filter (ARC-UI-1737) is the Game page's second line and the Rules line its eighth (ARC-COMBAT-1777 put Follower Skills before it); ARC-UI-1737 moved the Controls line (ARC-GPAD-1463), ARC-GPAD-1374's Prompt style line and the evidence log's two lines (ARC-GPAD-1376) to the Video page, which held Brightness, Floats, Float Speed, Combat Taunts, Controls, Prompt style, Evidence Log and Test Task, the eight slots of a page (ARC-UI-1797 made the last two one line, Off, On, Task 1 to 8, so the page holds Brightness, Text Duration, Floats, Float Speed, Combat Taunts, Controls, Prompt style and Evidence Log; ARC-GPAD-1375 moved Controls and Prompt style on to the page Controls), so the Game page keeps its two free slots for Auto Switch Weapons (shown since ARC-COMBAT-1738, the Game page's fifth line) and Follower Skills (issues 1776 and 1777); ARC-UI-146 removed the HD graphics, HD interface and HD pack lines that stood after Rules, they are the [launcher screen](#launcher-screen-arc-ui-014)'s); the control with the keyboard or controller
   focus has its label lit in the page buttons' hover red; a text is one line. The line at the top names the hidden controls and the
   notice. Without the game's art (the synthetic self-tests) the whole window is the project's panel.
 
 - **Pages.** The buttons Game, Video, Sound and Done with the game's `MainMenu.mes` labels and letters (messages 4000–4003,
-  letters G, V, S, D); the window opens at the Game page each time. The letters act as in the other menu windows, in both
+  letters G, V, S, D); between Sound and Done the project's Controls (letter C, never read from the game's file; [the page](../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)); the window opens at the Game page each time. The letters act as in the other menu windows, in both
   rule modes; the original's options window ignores them (an original bug: its hotkey path runs such buttons only in
   the in-play windows, OP7), which the owner chose to fix everywhere without a switch (2026-10-28). The Video page (ARC-UI-021) shows Floats and
   Float Speed, the [floating text](#floating-text-arc-ui-021)'s level and speed, and Combat Taunts (ARC-AI-1527, default on, the settings file's `combat taunts` line: the followers' comment lines); ARC-UI-1737 adds Brightness first (0–9, default 0, the `brightness` line; the final colour multiply 1.0 + 0.1 × the value over the whole picture, interface and fades included, drawn by `AreaBrightnessLayer` and hidden at 0 so the picture is today's byte for byte; ledger OH1) and the Game page's Violence Filter (off/on, default off, the `violence filter` line; ledger OH2: no pool of blood, a dying critter falls down plainly, the hit's blood effect index is the clean one); ARC-UI-1797 shows Text Duration as the page's second line (a slider 0–10, default 6, the `text duration` line, the original's setting; the text bubbles that would live that many seconds are not built, so nothing reads it yet).
 - **Controls.** Each control shows its `options_ui.mes` label (message 100 + 100 × page + slot) and its value: a
   list's text from its value file (`OptionsDifficulty.mes`, `OptionsCombatMode.mes`, `OptionsOffOn.mes`), a slider as
   `N/10`. Game: Difficulty (Easy, Moderate, Hard), Violence Filter, Default Combat Mode (Real Time, Turn Based, Fast Turn Based), Auto Attack, Auto Switch Weapons (Off, On; default Off, ARC-COMBAT-1738), Always
-  Run, Follower Skills (Off, On; default On, ARC-COMBAT-1777: the lockpick use and the skill bar's Disarm Traps go to the best follower, [below](#follower-skills-arc-combat-1777)) and the project's Rules line (ARC-UI-014, below). Video: Brightness (0–9), Floats (Never, Minimal, Verbose) and Float Speed (0–10). Sound: Effects, Voice and Music (0–10). The arrows (or Left and Right on the focused control, which Up and Down or
+  Run, Follower Skills (Off, On; default On, ARC-COMBAT-1777: the lockpick use and the skill bar's Disarm Traps go to the best follower, [below](#follower-skills-arc-combat-1777)) and the project's Rules line (ARC-UI-014, below). Video: Brightness (0–9), Floats (Never, Minimal, Verbose) and Float Speed (0–10). Sound: Effects, Voice and Music (0–10). Controls: the project's eight lines for the gamepad ([the page](../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)). The arrows (or Left and Right on the focused control, which Up and Down or
   a click on an arrow choose, or a controller's confirm) change the value at once, as the original's setters run on each step: a list wraps around at either end, a
   slider stops there. Hidden with its reason: Module (one module).
 - **What each setting does.** Difficulty is the session's difficulty (its skill and experience readers, ARC-WORLD-030;
@@ -3502,15 +3515,15 @@ NPC; [NPC best items](../world/barter-runtime.md#npc-best-items-after-a-regenera
 A dialog reply `ii` or `ri` ends the talk (the original's interface-mode change, ledger WN1, WN2) and the viewer opens the **item identify window** (the interface mode `InventoryKind5`) or the
 **item repair window** (`InventoryKind6`) over the area session once nothing else owns input and the barter data is loaded
 ([contract](../world/item-service-runtime.md), ledger IS1–IS7). The window is a PROJECT diagnostic list (`AreaItemServicePanel`: the hero's items, one button each with its quote, the hero's
-gold, the NPC's name and the last message); the first click on an item selects and quotes it, the next click on the same item pays and does the service through the model
+gold, the NPC's name and the last message); one click on an item pays and does the service through the model
 (`AreaItemService`, [`TerrainViewerAreaItemService.cs`](../../src/Arcanum.Godot/Items/TerrainViewerAreaItemService.cs)). Like the barter window it is modal (gate closed, clock paused, a walk stopped),
 is the inventory family at Escape (the limited in-play menu opens and closes it), and closes with a replaced session, a dead hero or a map change; the NPC is held as the talk partner while it is open. The viewer's
-self-test stage `AreaItemService` covers both windows over a synthetic hero and merchant (identify, two clicks, Escape, repair, a replaced session); `ARC_UI_ITEM_SERVICE_CAPTURE` (a folder) saves a PNG
+self-test stage `AreaItemService` covers both windows over a synthetic hero and merchant (identify, one click, Escape, repair, a replaced session); `ARC_UI_ITEM_SERVICE_CAPTURE` (a folder) saves a PNG
 of each step for a graphics comparison. ARC-UI-1765: with the game's art the window draws the **original look** (ledger IS8–IS11): the inventory window's frame of modes 5 and 6 (`AreaInventoryGridArea` in its service look, `AreaServiceArtLayout`): background 223, the hero's
 grid and wear slots, counts, arrange button and round view as in the own window, without the weight lines and the drop and use boxes, the NPC's image (`HolderImage`, the loot window's rules) at (141, 36) at half size,
-the NPC's generated quote line (`AreaConversationHost.PickLine` / `PickClassLine`; the price in the quote's `%d`) in the rectangle (180, 29, 155 × 65), and the remembered item's cells filled dark red. A press on an item
-is the click (the first quotes, the next on the same item pays: PROJECT substitute for IS3's undecided event); the debug mode's Ctrl+Shift+J (ARC-UI-2764, ARC-UI-2615) shows the list and back; a release on the round view closes it.
-Positions, sizes and hit areas stay the Legacy ones. Without the art (self-tests) or after the debug key the diagnostic list stays. A pad or the keyboard: the D-pad steps over the hero's items and quotes the one it lands on, confirm clicks the remembered item (the second click pays); `ARC_AREA_ITEM_SERVICE_PROBE=1` runs the self-test stage alone; the native `barter` stage also opens both windows on the real data and checks the original look (`ARC_AREA_SERVICE_CAPTURE=PREFIX` saves PREFIX-identify.png and PREFIX-repair.png).
+the NPC's generated quote line (`AreaConversationHost.PickLine` / `PickClassLine`; the price in the quote's `%d`) in the rectangle (180, 29, 155 × 65), and the remembered item's cells filled dark red. The resting pointer describes and quotes
+an item, the left release on it pays (IS3, ARC-UI-6387); the debug mode's Ctrl+Shift+J (ARC-UI-2764, ARC-UI-2615) shows the list and back; a release on the round view closes it.
+Positions, sizes and hit areas stay the Legacy ones. Without the art (self-tests) or after the debug key the diagnostic list stays. A pad or the keyboard: the D-pad steps over the hero's items and quotes the one it lands on, one confirm pays for it, or quotes the first item when none is remembered; `ARC_AREA_ITEM_SERVICE_PROBE=1` runs the self-test stage alone; the native `barter` stage also opens both windows on the real data and checks the original look (`ARC_AREA_SERVICE_CAPTURE=PREFIX` saves PREFIX-identify.png and PREFIX-repair.png, and PREFIX-identify-open.png and PREFIX-repair-open.png before the rest).
 ### Reading window (ARC-UI-049)
 
 The inventory window shows a `Read:` button for each written item the hero holds; the session decides the use

@@ -8,6 +8,8 @@ Follow/Manual, LT/RT zoom and exact 1/2/3× steps, saved zoom; on the main map a
 
 The view scrolls as the original's and the Home key centres it (ARC-UI-100, -101, ARC-INPUT-1122); under the HD option the world zoom is a launcher choice (ARC-UI-3059).
 
+A map load, a landing or a window that centres the view does it once; a mouse walk after it does not move the view, as in the original (0x433640, ARC-INPUT-6383).
+
 Evidence: the smoke stage `hover` and the camera tests.
 
 ## Left

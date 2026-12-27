@@ -46,7 +46,7 @@ public sealed partial class GameSessionOwner
         }
 
         // A refusal of the rules or the insert check ends the step only; any other rejection ends the call.
-        GameSessionFailure Refusal(EquipmentMutationResult result, StepRecord step, string unsupported)
+        GameSessionFailure Refusal(EquipmentMutationResult result, EquipBestStepRecord step, string unsupported)
         {
             switch (result.Failure)
             {
@@ -57,7 +57,7 @@ public sealed partial class GameSessionOwner
             }
         }
 
-        GameSessionFailure TakeOff(EquipmentSlot slot, string occupant, StepRecord step)
+        GameSessionFailure TakeOff(EquipmentSlot slot, string occupant, EquipBestStepRecord step)
         {
             var result = Unequip(Version, slot, insertCheck, scripts, triggers);
             Absorb(result);
@@ -75,7 +75,7 @@ public sealed partial class GameSessionOwner
             return plan;
         }
 
-        GameSessionFailure Slot(EquipmentSlot slot, StepRecord step)
+        GameSessionFailure Slot(EquipmentSlot slot, EquipBestStepRecord step)
         {
             var plan = Read();
             int? keptWorth = null;
@@ -117,7 +117,7 @@ public sealed partial class GameSessionOwner
         foreach (var slot in slots)
         {
             if (emptyOnly && _equipment.Worn.ContainsKey(slot)) continue;
-            var step = new StepRecord(slot);
+            var step = new EquipBestStepRecord(slot);
             GameSessionFailure stop;
             try { stop = Slot(slot, step); }
             catch (BestPlan.Refused refused) { stop = refused.Failure; }

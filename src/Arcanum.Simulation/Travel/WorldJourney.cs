@@ -92,18 +92,46 @@ public sealed class WorldJourney
         }
         var route = Route.Clone();
         var rebuilt = _waypoints.Take(index).ToList();
-        for (var later = index + 1; later < _waypoints.Count; later++)
-        {
-            var (from, offset) = rebuilt.Count == 0 ? (WorldTravelGeometry.Location(Pixel, _width), 0) : (rebuilt[^1].End, rebuilt[^1].Start + rebuilt[^1].Steps);
-            // A waypoint that now lies in the sector the walk would already stand in has nothing left to walk to: it goes with the deleted one.
-            if (WorldTravelGeometry.Sector(from) == WorldTravelGeometry.Sector(_waypoints[later].End)) continue;
-            var plan = route.Plan(WorldTravelGeometry.Sector(from), WorldTravelGeometry.Sector(_waypoints[later].End), offset, passes, rules);
-            if (!plan.Planned) return TravelWaypointRefusal.NoRoute;
-            rebuilt.Add(_waypoints[later] with { Start = plan.Start, Steps = plan.Steps });
-        }
+        if (!PlanAnew(route, rebuilt, _waypoints.Skip(index + 1), passes, rules)) return TravelWaypointRefusal.NoRoute;
         Route = route;
         _waypoints.Clear(); _waypoints.AddRange(rebuilt);
         return TravelWaypointRefusal.None;
+    }
+
+    // Plans the waypoints on from the last of rebuilt (or the map position) and adds them to it; false when one has no route.
+    private bool PlanAnew(WorldRoute route, List<TravelWaypoint> rebuilt, IEnumerable<TravelWaypoint> waypoints, TravelSectorPasses passes, TravelRuleProfile rules)
+    {
+        foreach (var waypoint in waypoints)
+        {
+            var (from, offset) = rebuilt.Count == 0 ? (WorldTravelGeometry.Location(Pixel, _width), 0) : (rebuilt[^1].End, rebuilt[^1].Start + rebuilt[^1].Steps);
+            // A waypoint that now lies in the sector the walk would already stand in has nothing left to walk to: it goes with the deleted one.
+            if (WorldTravelGeometry.Sector(from) == WorldTravelGeometry.Sector(waypoint.End)) continue;
+            var plan = route.Plan(WorldTravelGeometry.Sector(from), WorldTravelGeometry.Sector(waypoint.End), offset, passes, rules);
+            if (!plan.Planned) return false;
+            rebuilt.Add(waypoint with { Start = plan.Start, Steps = plan.Steps });
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The route left here, taken up at another place (the window opens again, 0x5607E0: the waypoints and the step index outlive it). With <paramref name="planAnew"/> the
+    /// segments are planned from <paramref name="pixel"/> on, a waypoint in the sector the walk already stands in is dropped, and null says that one has no route; without it
+    /// the remaining steps go on as they were planned. This journey is not changed.
+    /// </summary>
+    public WorldJourney? TakenUpAt(WorldMapPixel pixel, bool planAnew, TravelSectorPasses passes, TravelRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(passes); ArgumentNullException.ThrowIfNull(rules);
+        var journey = new WorldJourney(Route.Clone(), _areas, _width, pixel);
+        if (planAnew) return journey.PlanAnew(journey.Route, journey._waypoints, _waypoints, passes, rules) ? journey : null;
+        journey._waypoints.AddRange(_waypoints); journey._step = _step;
+        return journey;
+    }
+
+    /// <summary>The sector one route direction on; a step that would leave the map stays where it is (0x4CFFA0 then writes nothing), which only a route taken up at another place can meet.</summary>
+    public TravelSector Onward(TravelSector sector, int direction)
+    {
+        var next = WorldTravelGeometry.Neighbor(sector, direction);
+        return next.X < 0 || next.Y < 0 || next.X >= _width || next.Y >= _width ? sector : next;
     }
 
     /// <summary>
@@ -140,7 +168,7 @@ public sealed class WorldJourney
         if (_waypoints.Count == 0) throw new InvalidOperationException("TRAVEL_NO_WAYPOINT");
         var old = Pixel;
         var segment = _waypoints[0];
-        var next = WorldTravelGeometry.Neighbor(WorldTravelGeometry.Sector(WorldTravelGeometry.Location(Pixel, _width)), Route.Step(_step));
+        var next = Onward(WorldTravelGeometry.Sector(WorldTravelGeometry.Location(Pixel, _width)), Route.Step(_step));
         _step++;
         var ended = _step >= segment.Start + segment.Steps;
         Pixel = ended ? WorldTravelGeometry.Pixel(segment.End, _width) : WorldTravelGeometry.Pixel(WorldTravelGeometry.Centre(next), _width);
@@ -160,12 +188,11 @@ public sealed class WorldJourney
     }
 
     /// <summary>Ends the journey where it stands (leaving travel, 0x5615D0): the landing of the map position, without the area
-    /// snap under the original's cancel (A4). The map position takes the landing (WT12).</summary>
+    /// snap under the original's cancel (A4). The map position takes the landing (WT12). The waypoints and the step index stay, for the next open (<see cref="TakenUpAt"/>).</summary>
     [OriginalFunction(0x5615D0, OriginalFunctionScope.Partial)]
     public TravelLocation Cancel(TravelRuleProfile rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        _waypoints.Clear(); _step = 0;
         var landing = Landing(WorldTravelGeometry.Location(Pixel, _width), rules, cancel: true);
         Pixel = WorldTravelGeometry.Pixel(landing, _width);
         return landing;
