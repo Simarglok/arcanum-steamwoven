@@ -265,7 +265,7 @@ public partial class TerrainViewerApp
         if (refused != WorldMapOpenRefusal.None)
         {
             // ARC-UI-5405: the press waits for the files, or for the hero to end its step (TakeWorldMapPress); the teleport spell's own open does not.
-            if (!teleport && refused is WorldMapOpenRefusal.Loading or WorldMapOpenRefusal.HeroMoving) _worldMapPress = WorldMapPressNow();
+            if (!teleport && refused is WorldMapOpenRefusal.Loading or WorldMapOpenRefusal.HeroMoving) _worldMapPress = WorldMapPressNow() is { } now ? now with { ForStep = refused == WorldMapOpenRefusal.HeroMoving } : null;
             if (!teleport && refused == WorldMapOpenRefusal.HeroMoving) { StopHeroForWorldMap(); return; }
             RefuseWorldMap(refused, why);
             return;

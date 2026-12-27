@@ -35,6 +35,15 @@ public sealed class WorldMapPressTests
     }
 
     [TestMethod]
+    public void Combat_begun_while_the_hero_ends_its_step_leaves_the_answer_to_the_opener()
+    {
+        var press = Press with { ForStep = true };
+        Assert.AreEqual(WorldMapPressStep.StopHero, Next(press, Press with { CombatMode = true }, settled: false));
+        Assert.AreEqual(WorldMapPressStep.Open, Next(press, Press with { CombatMode = true }));
+        Assert.AreEqual(WorldMapPressStep.Drop, Next(press, Press with { Mode = InterfaceMode.Dialog }));
+    }
+
+    [TestMethod]
     public void What_was_there_at_the_press_or_ended_since_does_not_drop_it()
     {
         var press = Press with { CombatMode = true, FateOpen = true, Mode = InterfaceMode.SkillTarget };

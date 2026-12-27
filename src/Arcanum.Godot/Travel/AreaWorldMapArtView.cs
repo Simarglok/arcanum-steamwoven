@@ -279,7 +279,7 @@ public partial class AreaWorldMapArtView : Control
         for (var area = 1; area < map.Data.TravelAreas.Count; area++) if (_known(area) && !_markers.Contains(area)) _markers.Add(area);
     }
 
-    /// <summary>Redraws after a change of the map or the message; a journey centres the map view on the party at every step (0x564C20 through 0x563590).
+    /// <summary>Redraws after a change of the map or the message; a journey centres the map view on the party at every step (ledger R6388-1, WM13).
     /// The original's right and lower limit lets the view run half a view past the picture; here the view ends at the picture's edge.</summary>
     public void Render(string? message)
     {

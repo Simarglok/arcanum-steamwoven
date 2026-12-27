@@ -289,7 +289,7 @@ public sealed class AreaWorldMap
         return new(step, step.GameMs, discovered);
     }
 
-    /// <summary>Stops a running journey where it stands (WT12, the setting's cancel landing) and returns the landing. The waypoints ahead stay (0x5615D0 does not touch them).</summary>
+    /// <summary>Stops a running journey where it stands (WT12, the setting's cancel landing) and returns the landing. The waypoints ahead stay, as in the original.</summary>
     public TravelLocation Cancel()
     {
         var landing = _journey.Cancel(Rules);

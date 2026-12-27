@@ -23,7 +23,8 @@ public enum WorldMapPressStep
 /// <param name="CombatMode">The hero is in combat mode.</param>
 /// <param name="FateOpen">The Fate Point window is open (it is no mode and stays under a press).</param>
 /// <param name="Mode">The top interface mode.</param>
-public sealed record WorldMapPress(object Session, int Map, bool CombatMode, bool FateOpen, InterfaceMode Mode)
+/// <param name="ForStep">The files were read at the press: it waits only for the hero to end its step. Combat mode begun in that step does not drop it: the opener asks the exit gate and opens or posts 600.</param>
+public sealed record WorldMapPress(object Session, int Map, bool CombatMode, bool FateOpen, InterfaceMode Mode, bool ForStep = false)
 {
     /// <param name="now">The same facts now; null while no map is shown.</param>
     /// <param name="blocked">A window, a dialog, the menu or another cover owns the input, the hero is down, or a change of map is under way.</param>
@@ -31,7 +32,7 @@ public sealed record WorldMapPress(object Session, int Map, bool CombatMode, boo
     /// <param name="settled">The hero stands on a cell.</param>
     public WorldMapPressStep Next(WorldMapPress? now, bool blocked, bool reading, bool settled)
     {
-        if (now is null || blocked || !ReferenceEquals(now.Session, Session) || now.Map != Map || now.CombatMode && !CombatMode || now.FateOpen && !FateOpen
+        if (now is null || blocked || !ReferenceEquals(now.Session, Session) || now.Map != Map || now.CombatMode && !CombatMode && !ForStep || now.FateOpen && !FateOpen
             || now.Mode != Mode && now.Mode != InterfaceMode.Game) return WorldMapPressStep.Drop;
         return reading ? WorldMapPressStep.Wait : settled ? WorldMapPressStep.Open : WorldMapPressStep.StopHero;
     }
