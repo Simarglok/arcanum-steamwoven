@@ -132,13 +132,12 @@ Done in the viewer: the backgrounds, the image, the name and quote line in the o
 wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the hero's grid, counts and boxes, the gamble box in its off art,
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
 session (PROJECT: into the hero's first free cells, a stack whole), and a right release on an item moves it to the other side the same
-way (IW36); the quote line shows a PROJECT quote text (`Buy NAME: N`) on a resting
-pointer and the trade messages; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
+way (IW36); the quote line shows the merchant's own line for the item under a resting
+pointer (ARC-SCRIPT-5756) and the trade messages; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,
 IW34; [menu windows plan](#menu-windows-plan-arc-ui-058) item 5).
 
-The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the gamble (check 0x579840, gamble 0x579B60, the box's on and refused arts), the
-generated quote phrases (0x413490 and its neighbours, `gd_*` lines), the count dialog for stacks, the hero's grid moves and drop and use
+The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the gamble (check 0x579840, gamble 0x579B60, the box's on and refused arts), the count dialog for stacks, the hero's grid moves and drop and use
 boxes inside the barter window, the follower's weight lines, the scroll bar's art.
 
 ARC-UI-1917 built the merchant's doll view and its two toggles in the barter window (IW29, IW30): the buttons 338 and 339 at (8, 123) and (46, 123), the toggle clear at every open;

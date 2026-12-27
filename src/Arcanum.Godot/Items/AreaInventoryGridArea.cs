@@ -756,6 +756,7 @@ public partial class AreaInventoryGridArea : Control
         if (ServiceLook) { NoItem(); return; }
         if (BarterLook)
         {
+            _stillItem = null;
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade) Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
             else NoItem();
             return;
@@ -811,6 +812,8 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not { } held) return;
         Held = null;
         _overGamble = false;
+        // A drop ends the rest (0x681458 is zeroed): the next one is quoted anew on the same item too, and the drop's text stays over no item.
+        if (BarterLook) _stillItem = null;
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
         QueueRedraw();

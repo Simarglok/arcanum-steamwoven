@@ -217,6 +217,7 @@ public sealed class AreaShopMerchantTests
             Write("modules/Syn.dat", AreaOwnerFixture.Dat());
             var lines = new StringBuilder();
             for (var number = 3100; number <= 3999; number++) lines.Append(CultureInfo.InvariantCulture, $"{{{number}}}{{@npcname@ says line {number}, price %d.}}\n");
+            for (var number = 800; number <= 899; number++) lines.Append(CultureInfo.InvariantCulture, $"{{{number}}}{{@npcname@ asks %d.}}\n");
             foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes(lines.ToString()));
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
             Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
@@ -228,6 +229,7 @@ public sealed class AreaShopMerchantTests
             using var shop = AreaShopSession.Open(owner, map, Data(), (entity, _) => entity, "Unmet Smith", out var refused, effects: _ => null, scriptContent: () => content,
                 npcName: _ => "Recognized Smith") ?? throw new AssertFailedException(refused ?? "refused");
             var ware = shop.Barter.View().Wares.Single(line => line.Kind.Prototype == Axe);
+            StringAssert.StartsWith(shop.Barter.Hover(ware.Entity), $"Recognized Smith asks {ware.Quote.Price}.", "the quote is the merchant's own line");
             var check = shop.Barter.CheckGamble(ware.Entity);
             Assert.IsTrue(check.Allowed, "the gate lets the bet through: " + check.Gate.Refusal);
             StringAssert.Contains(check.Text, "Recognized Smith says line", "the confirm line prints the recognized description");

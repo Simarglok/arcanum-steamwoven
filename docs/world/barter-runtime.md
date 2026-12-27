@@ -81,6 +81,24 @@ the container flag of each added list. Tests: [`MerchantStockStateTests`](../../
 [`InventorySourceBuyRulesTests`](../../tests/Arcanum.Data.Tests/Characters/InventorySourceBuyRulesTests.cs),
 [`DialogBarterTests`](../../tests/Arcanum.Scripting.Tests/Dialog/DialogBarterTests.cs), [`AreaBarterTests`](../../tests/Arcanum.World.Tests/AreaBarterTests.cs).
 
+## Merchant lines (ARC-SCRIPT-5756)
+
+The quote line shows what the merchant says of the item under the resting pointer ([ledger R5756-1–R5756-8](../research/ledger/ARC-SCRIPT-5756.md)). `TradeLineRules` picks the ranges and the numbers,
+`AreaMerchantLines` reads a line of the player's own files (`AreaConversationHost.PickLine` and `PickClassLine` in play, `AreaShopLines` in the opening shop), and `AreaBarter.Hover` makes the text.
+
+| Case | Line |
+| --- | --- |
+| A ware with a price | 800 with the unit price; before it 1000 for a "won't sell" or worn ware (a Master of haggle); after it, from Apprentice haggle, the markup over the worth, such as `(12%)` |
+| A ware without a price | 900 |
+| A hero's item with a price | 1100 with the unit price, or 1400 with the price and the merchant's coins when it has too few |
+| A hero's item without a price, the hero's coins included | 4600 for a stolen item, else 1200 |
+| A purchase the hero cannot pay | the class line of group 2000 |
+| A refused drop | the text of the rest on that item stays; without one the item is quoted then |
+
+A merchant that fails the can-speak test says nothing (the markup stays). A follower's window has no quotes. One space stands between the parts in Steamwoven, none in Original (`ItemRuleProfile.QuotePartsRunTogether`).
+When no line can be read the window prints the project's own text (`Buy NAME: N`). A finished trade still writes the project's `bought NAME for N`, where the original leaves the quote. Not built: the line 1300 of a purchase
+script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBarterTests`, `AreaShopMerchantTests`, `BarterLinesRealDataTests` (opt-in).
+
 ## Restock rules (ARC-WORLD-093)
 
 `Arcanum.Simulation.Items.RestockRules` holds the original's restock event as pure rules (ledger
@@ -340,8 +358,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   script condition `is identified` still read the stored flag.
 - **Buy-object script** (point 17): not run; a merchant that has one refuses every sale below Expert haggle. The original runs it at
   every sale quote (twice below Expert), so its side effects repeat on hover.
-- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Quote and refusal lines** (`gd_npc_*` 800–1499 and 4600, "not enough money" from
-  `gd_cls_*`): the window prints its own text. **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
+- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: a finished trade writes the project's own text on the quote line ([#6258](https://github.com/Simarglok/arcanum-steamwoven/issues/6258)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
 - **Paperdoll**: the merchant's worn items are not offered (the original reaches them only through its paperdoll); the follower menu and
   follower cycling open nothing.
 - The uninitialised "buys everything" flag of a set without a buy line and of an out-of-range source (BT8): read as 0 (buys nothing).
