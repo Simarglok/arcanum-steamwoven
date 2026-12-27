@@ -64,12 +64,12 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui", """
     bake button_kit codex_batch disc_kit fit fixtures follower_plate gauge_kit glyph_cells glyph_tone hardware_kit idle_centre idle_frames kit_check
     label_parts lamp_socket marker_kit painted_controls plank plate_rim_even ring_button_kit ring_centre ring_grain ring_retone
-    round_centres schematic schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
+    round_centres schematic schematic_items schematic_other schematic_surface schematic_tool sheet_backdrop sheet_tab_kit small_kit socket_arc_clean strip_seams surface_metrics surface_study
     tab_fit
     """),
     UI: _in("steamwoven_ui", """
     assemble bar_icons big_button_kit board_build bottom_strip_build brass centring_check clock_fresco column_kit count_icons cover_foot cutouts cycle_ring_build doll_rim
-    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rule image_archive iron_panes item_batch item_census item_core lens_ring_build
+    family_backdrop flat_button_kit follower_frame follower_plate_build hardware_build hud_ring_build icon_rim icon_rule image_archive iron_panes item_batch item_census item_core item_lettering lens_ring_build
     light_check logbook_backdrop map_backdrop map_cover marker_faces menu_backdrop menu_board_clean menu_dome menu_plate_edge menu_ring_build menu_socket_build
     message_frame_build note_tab_kit olive_plate options_backdrop pack_plan page_plate page_sockets pane_faces parchment_kit part_batch pinned_source pit_rim popup_kit pressed_centre
     prompt_library rag_paper reading_backdrop reading_picture red_cover reflection_meter ring_kit round_kit schem_rounds school_align school_draw school_kit

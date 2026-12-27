@@ -281,7 +281,7 @@ collections of the oldest generation have passed: the door host, traps, cast map
 
 With the repair on `ed1f9f33d`, at 18, 33 and 47 s of one walk: 581, 591 and 603 MB and one of each, against 579, 588 and 603 MB on `f796abcf0`.
 
-The pauses themselves are not measured with the repair yet: that needs a solo run, and [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224) stays open for it.
+The pauses themselves are not measured with the repair: the owner accepted that on 2026-12-27 and [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224) is closed; [#5693](https://github.com/Simarglok/arcanum-steamwoven/issues/5693) measures them with the choice of the collector.
 
 Counting what is alive needs neither the screen nor a quiet Mac: `dotnet-gcdump collect -p PID`, then `dotnet-gcdump report FILE`. Compare the count of a type
 that belongs to one map, and take several dumps a walk: one taken while a window loads shows two maps. A dump is a full collection, so pauses of that run count for nothing.

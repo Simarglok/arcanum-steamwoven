@@ -573,13 +573,13 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
 - **Viewer (AREA)**: the pose read (`AreaFallenPoses`) decodes every frame of the animation for the body's facing (kept per NPC and
   animation for the session, so a fallen body costs its frame count times one frame's pixels). A death or
   knockout the view sees plays from that moment on the world clock and keeps its last frame; a body already lying when the map and
-  session are first shown (a load, a map change) holds its last frame. An NPC killed while lying in its fall keeps the fall (after a
-  load too). The hero's pool waits until the dead hero lies down (its fall, ARC-COMBAT-021). A
+  session are first shown (a load, a map change) holds its last frame. An NPC killed in its fall, lying or still falling, does not play the kill's
+  animation: it lies on the fall's last frame at once (R5781-1, ARC-COMBAT-5781; after a load too). One killed as it gets up, or by the blow that knocks it down, plays the kill's. The hero's pool waits until the dead hero lies down (its fall, ARC-COMBAT-021). A
   recovered or raised NPC stands at once. The pool of blood comes when the dying goal ends ([above](#pool-of-blood-arc-render-041)).
   The log says `ARC-RENDER-040 lying entity=… wanted=… shows=… frames=… delay=… plays|held|kept ends-in=…` once per change.
 - **Smoke** (stage `attack`): the killed NPC's dying animation draws its frames on the world clock, no pool lies before its dying
   goal ends, the last frame stays (`ARC-RENDER-040 smoke dying npc=… drawn=…`); the knockout plays the fall. When the stage's attacks knock the target out
-  before the killing blow, the death is not played (it keeps the fall, above), so the stage checks that rule instead (`FallKept` of the lying show): the dying goal ends, no pool lies before, and the fall's last frame stays (`ARC-RENDER-040 smoke dying npc=… fall-kept`, ARC-DEV-083).
+  before the killing blow, the death is not played (it keeps the fall, above), so the stage checks that rule instead (`FallKept` of the lying show): the dying goal ends, no pool lies before, and the fall's last frame stays (`ARC-RENDER-040 smoke dying npc=… fall-kept`, ARC-DEV-083). It then kills the NPC at a middle frame of its fall, without and with the AI host (`ARC-COMBAT-5781 smoke fall-kill`; `ARC_AREA_FALL_KILL_CAPTURE=PREFIX` saves the views).
 - **Not ready**: the dying sounds (DA3), the dying goal's finish when
   interrupted (DA6: the viewer holds the last frame after a map change or load), an NPC's get-up animation, and HD frames of the poses.
 

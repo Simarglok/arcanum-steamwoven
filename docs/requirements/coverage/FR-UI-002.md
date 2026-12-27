@@ -40,8 +40,6 @@ The bars, the clock with the Sleep button, the follower panel with its scroll ar
 
 A drop on a hotkey slot plays the item's drop sound (ARC-UI-5762, R5762-2). The slots preview no action points (no issue, FR-COMBAT-011).
 
-A follower without a portrait shows its first letters instead of its body (no issue).
-
 ## Documents
 
 [Palette](../../input/diagnostic-palette.md), [health and fatigue bars](../../rendering/terrain-viewer.md#health-and-fatigue-bars-arc-ui-020), [panel art](../../rendering/terrain-viewer.md#panel-art-arc-ui-024), [the original's controls](../original-keyboard-mouse.md), [quick slots](../../world/spell-cast-host.md#the-hotkey-bars-art-and-drag-arc-ui-027), [gamepad presets](../../input/gamepad-presets.md), quick press of the combat button, [Controller schemes experiment](../../input/controller-schemes.md) (epic #1371).

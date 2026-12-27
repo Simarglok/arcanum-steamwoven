@@ -181,6 +181,12 @@ public sealed record MagicAnomalyProfile
     /// </summary>
     public bool ShrunkUnderlayIsCropped { get; init; }
 
+    /// <summary>
+    /// MG53 (ledger R6284-4; doubtful behaviour, the owner's rule of 2026-12-27): the start of a cast with a casting animation (0x455C30) keeps the caster's art from before its turn to the target, and goal 83 plays that art,
+    /// so the body casts, and stands afterwards, facing the way it faced before. Steamwoven keeps the caster turned to its target.
+    /// </summary>
+    public bool CastAnimationUndoesTurn { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly MagicAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -192,7 +198,7 @@ public sealed record MagicAnomalyProfile
         FreeKeepsOtherEvents = true, DifficultyScalesKillDamage = true, SpellDamageUsesCastersWeapon = true, MarginTakesFromNoDamage = true,
         AcidIgnoresBodyArmour = true, ResistedReflectionKeepsSwap = true, GoalRefusalChargesBegin = true, GoalEndChargesAnyRun = true,
         ItemRunDamageFiresHooks = true, AiItemCastClearsAnySource = true, ReResistReadsCachedTargetType = true, ElementalFlagsAssigned = true,
-        EyeCandyDestroysTheLiving = true, NoPcNeedsCritterBit = true, LeavingTheMapLosesTheDestroy = true, ShrunkUnderlayIsCropped = true,
+        EyeCandyDestroysTheLiving = true, NoPcNeedsCritterBit = true, LeavingTheMapLosesTheDestroy = true, ShrunkUnderlayIsCropped = true, CastAnimationUndoesTurn = true,
     };
 
     /// <summary>Both settings, default first.</summary>

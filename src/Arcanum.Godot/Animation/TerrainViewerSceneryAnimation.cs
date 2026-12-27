@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-142 (MIG13 S9a, docs/architecture/goal-table.md §3.5): the loop is the scenery's own goal run (goal 1, or 77 for a burning scenery, the S9 read GT75-GT78) that the frame step hands to the scenery host
 // through the router, on the animation clock (so the loops stop with the Esc pause); this file binds the host to the shown map and redraws a scenery whose frame the host moved.
 // ARC-DEV-144 (S9c): goal 77 burns the critters on the scenery's tile (TerrainViewerFire.cs).
-// ARC-RENDER-1126: the begin node's looping sound (ViewerSoundWorldEvents.cs). ARC-RENDER-1781: an object's ART changed at run time reframes its loop (TerrainViewerSceneryArt.cs). Not ready: the ambient sound of a one-frame ART and of a created scenery, restarting a loop when an object's OFF flag changes at runtime (AreaSceneryHost.Restart is the rule; no site calls it) and the items on a burning tile (busted scenery keeps its ground body,
+// ARC-RENDER-1126: the begin node's looping sound (ViewerSoundWorldEvents.cs). ARC-RENDER-1781: an object's ART changed at run time reframes its loop (TerrainViewerSceneryArt.cs). Not ready: restarting a loop when an object's OFF flag changes at runtime (AreaSceneryHost.Restart is the rule; no site calls it) and the items on a burning tile (busted scenery keeps its ground body,
 // unanimated). A table-exhaustion sweep ends the loops for good, as in the original (GT98).
 public partial class TerrainViewerApp
 {
@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
             _sceneryHost?.LoseAll();
             StopSceneryVoices();
             _sceneryStamp = area.Plan;
-            _sceneryAnimation = AreaSceneryAnimation.Create(area.Plan, area.Snapshot.Objects);
+            _sceneryAnimation = AreaSceneryAnimation.Create(area.Plan, area.Snapshot.Objects, area.Snapshot.Visuals);
             _sceneryHost = new(session, _sceneryAnimation, HeroWorldCell, FireBurnerFor(session));
             // ARC-RENDER-1781: the sceneries with a changed art get their loops before the loops start (the original starts a loop with the art the object has).
             SyncSceneryArt(_sceneryHost, newHost: true);

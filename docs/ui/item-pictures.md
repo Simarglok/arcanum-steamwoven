@@ -13,7 +13,7 @@ An empty cell is written `-`; a list is separated by `,` (items by `; `).
 | --- | --- |
 | `number` | the message number of the table (the key the item art id gives, `schematic_items.art_key`); the same number is the same item in both sets |
 | `set` | `inventory` (`item_inven.mes`) or `paper` (`item_paper.mes`, the worn picture) |
-| `file` | the ART file in `art/item/`, as the table writes it |
+| `file` | the ART file in `art/item/`, as the table writes it (4064: its real name) |
 | `kind` | kind of item: `sword`, `dagger`, `armour-plate`, ... |
 | `group` | the drawing group (one issue each); `-` when nothing is drawn |
 | `make` | `draw` (a drawing of its own), `size` or `recolour` (made from `master` by a rule), `same` (the same picture as `master`, nothing to do), `none` (not needed) |
@@ -45,14 +45,14 @@ python3 -B tools/steamwoven_ui/item_census.py sheets --game "$GAME" --out DIR  #
 | --- | ---: | ---: | ---: |
 | Numbers in the table | 712 | 415 | 1,127 |
 | Different file names | 652 | 369 | |
-| **To draw** (`draw`) | 526 | 175 | **701** |
+| **To draw** (`draw`) | 527 | 175 | **702** |
 | Made by a rule from another picture: `recolour` | 13 | 7 | 20 |
 | Made by a rule from another picture: `size` | 31 | 26 | 57 |
 | Further colours by palette, made by a rule | 43 | 31 | 74 |
 | The same picture as another number (`same`) | 17 | 122 | 139 |
-| Not needed (`none`) | 125 | 85 | 210 |
+| Not needed (`none`) | 124 | 85 | 209 |
 
-Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 701 drawings 117
+Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 702 drawings 118
 have a long side of at most 32 px, 214 of 33 to 64, 280 of 65 to 128 and 90 more (the largest 234).
 
 **Images.** Measured on the schematic drawings #4240 (2026-12-26, provenance records of its 44 batches): 77 images for 23 pictures, 3.3 a picture,
@@ -79,8 +79,9 @@ actions make an object whose number is computed. The scripts of the dialog lines
 Dialogs make no item: `IN` with a negative name hands over one that exists. Of the 128 names
 the dialogs hand over, 125 are on a met item; 5664, 5666 and 5681 are on none, and no picture depends on them. Items on the maps "Network Test" and "Multi2" alone would be `unsure`; there are none.
 
-The file of 4064 (elixir of hypnotic suggestion, a found schematic's product) is missing in the installed game: there is no original to redraw, so it is `none`
-and a new picture is the owner's call.
+The list misspells the file of 4064 (elixir of hypnotic suggestion, a found schematic's product): it says `i_elixir...`, the archive holds
+`i_elixr...`. The row names the real file; the client and the tools correct this one name and look for no similar ones
+([ledger](../research/ledger/ARC-UI-6299.md)).
 
 ## How the game draws them
 
@@ -89,24 +90,24 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 | Where | Picture | Code |
 | --- | --- | --- |
 | Inventory grid, loot, container, steal, barter, identify, repair | inventory | `AreaInventoryGridArea` (`src/Arcanum.Godot/Items`) |
-| Worn on the doll, the hero's and the partner's | **inventory**; the original draws the worn picture for weapons and armour ([#6179](https://github.com/Simarglok/arcanum-steamwoven/issues/6179)) | the same |
+| Worn on the doll, the hero's (own size) and the partner's (two thirds) | worn for weapons and armour, as the original ([ARC-UI-6179](../research/ledger/ARC-UI-6179.md)), else inventory | the same, `AreaItemIcons.WornFrame` |
 | Held item | inventory; outside the window as the game cursor, at the original's size | the same, `TerrainViewerCursor` |
 | Quick slots | inventory when both sides are at most 32 px, else the icon of the item's type (interface art) | `AreaItemIcons.Icon` |
 | Schematic window, the ingredients | inventory | `TerrainViewerAreaSchematicArt` |
 | Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane` |
 
-- **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place. An item's
+- **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place; on the partner's doll it is always two thirds of its size. An item's
   cells come from the size of its original inventory picture ((pixels - 1) / 32 + 1 a side), so an HD picture must not be measured for them.
 - **Scale.** The windows are drawn at `min(W / 800, H / 600)`: 1.28 at 1024 x 768, 1.8 at 1920 x 1080, 2.4 at 2560 x 1440, 3.6 at 3840 x 2160.
-  The filter is nearest.
+  The original is drawn with the nearest filter, the HD picture with the smooth one.
 - **Master.** The item tool ([recipe](item-picture-recipe.md)) makes 4 px per original pixel, a whole number so that the frame stays exact (the kit has 3.6):
   an item of 32 x 32 is 128 x 128, the largest (232 x 234) 928 x 936. At 2560 x 1440 it is drawn at 0.6 of that, at 1920 x 1080 at 0.45.
 - **Marks.** Nothing is drawn over the picture: no mark for hexed, magickal or unidentified items (the item window colours the name), no
   count. A broken item's picture is multiplied by pure red in the two grids (red stays, green and blue go to 0;
   [R5763-1](../research/ledger/ARC-UI-5763.md)), an HD picture too, so a pack needs no picture of its own for it. Under it lie the dark red fill of a weapon too heavy for the hero and the fill of the item chosen for a service. The schematic window
   shades an ingredient when the skill is too low. The colour variant is the palette in the item's art id, bits 4 and 5.
-- **HD today.** The HD option does nothing with item pictures: the frame carries no HD identity, and the key would write palette 0 for every
-  variant. The lookup is [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180).
+- **HD.** With the HD option on every place of the table above draws the HD pack's picture of the item's file and palette where the pack has one, in the original's rectangle; without one, or with HD off, the original
+  ([how](../formats/hd-pack.md#item-pictures-arc-ui-6180), [installing](../workflow/hd-pack.md#item-pictures-arc-ui-6180)). The system's cursor (an item held outside the windows) keeps the original's size, so there the HD picture is only smoother.
 
 ## Rules of the table
 
@@ -134,7 +135,7 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | ---: | --- | --- | ---: | ---: | ---: | ---: | --- |
 | 1 | `potions-food` | #6181 | 30 | 28 | 2 | 0 | the poison bottles and the wine and brandy labels |
 | 2 | `money-papers` | #6182 | 20 | 20 | 0 | 0 | the ammunition (bullets, charges) |
-| 3 | `medicines-1` | #6183 | 23 | 23 | 0 | 0 | the poisons, venom and hallucinite by name |
+| 3 | `medicines-1` | #6183 | 24 | 24 | 0 | 0 | the poisons, venom and hallucinite by name |
 | 4 | `medicines-2` | #6184 | 23 | 23 | 0 | 0 | the poisons, venom and hallucinite by name |
 | 5 | `machine-parts` | #6209 | 28 | 28 | 0 | 0 | the gun parts (chassis, chambers) |
 | 6 | `daggers-1` | #6185 | 22 | 22 | 0 | 0 | blades: seldom, when named as an item on a table |

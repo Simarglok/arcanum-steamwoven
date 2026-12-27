@@ -414,7 +414,7 @@ number	set	file	kind	group	make	master	width	height	palettes	palettes_used	size	
 4041	inventory	i_glyceride.ART	chemical	chemicals	draw	-	48	31	0	0	-	-	ground:G_GeneralCan.ART	10121 Doolittle's Glyceride	yes	on a map (10 placed)
 4042	inventory	i_intelligence_booster.ART	medicine	medicines-1	draw	-	64	60	0	0	-	-	ground:G_Theraputics.ART	10089 Potion of Persuasion	yes	schematic: learned schematic 3400
 4043	inventory	i_lavatory_cleaner.ART	chemical	chemicals	draw	-	52	60	0	0	-	-	ground:G_GeneralBox.ART	10093 Ammonia	yes	on a map (13 placed)
-4044	inventory	i_nerve_and_brain_pills.ART	medicine	medicines-2	draw	-	61	28	0	0	-	-	ground:G_GeneralBox.ART	10122 Nerve Pills	yes	on a map (7 placed)
+4044	inventory	i_nerve_and_brain_pills.ART	medicine	medicines-1	draw	-	61	28	0	0	-	-	ground:G_GeneralBox.ART	10122 Nerve Pills	yes	on a map (7 placed)
 4045	inventory	i_perception_booster.ART	medicine	medicines-2	draw	-	32	39	0	0	-	-	ground:G_Theraputics.ART	10123 Liquid of Awareness	yes	schematic: learned schematic 3420
 4046	inventory	i_phosphorous.ART	chemical	chemicals	draw	-	62	24	0	0	-	-	ground:G_GeneralCan.ART	10124 Nimm's Phosphorous Tincture	yes	on a map (7 placed)
 4047	inventory	i_quinine.ART	medicine	medicines-2	draw	-	59	30	0	0	-	-	ground:G_GeneralBottle.ART	10125 Quinine	yes	on a map (6 placed)
@@ -434,7 +434,7 @@ number	set	file	kind	group	make	master	width	height	palettes	palettes_used	size	
 4061	inventory	i_fortifier.ART	medicine	medicines-2	draw	-	29	30	0	0	-	-	ground:G_Theraputics.ART	10139 Fortifier	yes	schematic: found schematic 4220
 4062	inventory	i_sleep_aid.ART	medicine	medicines-2	draw	-	10	32	0	0	-	-	ground:G_GeneralBottle.ART	10140 Anaesthisizer	yes	schematic: learned schematic 2260
 4063	inventory	i_potion_of_paralysis.ART	medicine	medicines-2	draw	-	31	7	0	0	-	-	ground:G_GeneralBottle.ART	10141 Paralyzer	yes	schematic: learned schematic 2250
-4064	inventory	i_elixir_of_hypnotic_suggestion.ART	medicine	-	none	-	-	-	-	0	-	-	ground:G_GeneralBottle.ART	10131 Elixir of Hypnotic Suggestion	yes	schematic: found schematic 5400; the file is missing
+4064	inventory	i_elixr_of_hypnotic_suggestion.ART	medicine	medicines-2	draw	-	20	32	0	0	-	-	ground:G_GeneralBottle.ART	10131 Elixir of Hypnotic Suggestion	yes	schematic: found schematic 5400
 4065	inventory	i_brain_builder.ART	medicine	medicines-2	draw	-	30	29	0	0	-	-	ground:G_Theraputics.ART	10132 Brain Builder	yes	schematic: found schematic 5410
 4066	inventory	i_muscle_maker.ART	medicine	medicines-2	draw	-	29	28	0	0	-	-	ground:G_Theraputics.ART	10133 Muscle Maker	yes	schematic: found schematic 5420
 4067	inventory	I_PassionRoot.ART	herb	potions-food	draw	-	29	32	0	0	-	-	ground:G_PassionRoot.ART	10145 Passion Root	yes	on a map (3 placed)

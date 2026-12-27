@@ -183,7 +183,10 @@ public partial class TerrainViewerApp
         // ARC-UI-020: each portrait's bars from the follower's life.
         var shownFollowers = followers.Select(c => (c.Entity, CompanionName(c), CompanionLife(c), FollowerPortrait(c))).ToArray();
         if (shownFollowers.Any(f => f.Item3 is null)) _portraitLifeRetry = Engine.GetProcessFrames() + PortraitLifeRetryFrames;
-        _followerPortraits.Show(shownFollowers);
+        // A follower with no portrait number shows the icon of its flags and race (0x56B290, 0x553D10).
+        var icons = followers.Where(c => ShownPortrait(c.Speaker.Row) is null).Select(c => (c.Entity, Icon: AreaHoverWindow.CritterIcon(session, c.Speaker.Row)))
+            .Where(c => c.Icon is not null).ToDictionary(c => c.Entity, c => c.Icon!.Value, StringComparer.Ordinal);
+        _followerPortraits.Show(shownFollowers, icons);
         // The pointer rested on the portrait when the dialog opened (a click talks): the hover is forgotten with no exit, which would wipe the dialog start's description (DB3).
         if (held && !_followerPortraits.Inert) { _portraitHoverKey = null; _portraitAllows = null; _hoverStamp = null; }
         _followerPortraits.Inert = held;

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -98,6 +99,14 @@ class ListAndWords(Case):
         nameless = item_source.Row("inventory", 9, "x.art", "ring")
         with self.assertRaisesRegex(ValueError, "named before it is drawn"):
             item_batch.subject(data, nameless)
+
+    def test_the_painter_leaves_the_place_of_writing_empty(self):
+        data = item_batch.words()
+        Row = lambda file: SimpleNamespace(set="inventory", file=file)  # noqa: E731
+        wine, plain = Row("i_bottle_of_wine.ART"), Row("no_such_item.ART")
+        self.assertEqual(item_batch.text_rule(data, [plain]), data["no_text"])
+        self.assertEqual(item_batch.text_rule(data, [wine]), data["blank"])
+        self.assertEqual(item_batch.text_rule(data, [plain, wine]), f"CELL 1: {data['no_text']}\nCELL 2: {data['blank']}")
 
     def test_mail_is_named_item_by_item_and_gets_its_sample(self):
         data = item_batch.words()

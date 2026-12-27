@@ -196,6 +196,20 @@ public sealed class AreaAiFrameTests
         Assert.AreEqual(Arcanum.Simulation.Ai.AiConversation.None, host.Conversation("oid:someone-else"), "another NPC is not");
     }
     [TestMethod]
+    public void No_npc_passes_the_gate_while_a_journey_hides_the_hero()
+    {
+        // The party is switched off for the journey (0x5615D0), and the gate 0x4A8570 ends every pass while the local PC is.
+        var f = AreaAiHostRebindTests.Open();
+        using var fixture = f;
+        var travelling = true;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { HeroSwitchedOff = () => travelling });
+        Arcanum.Simulation.Ai.AiGateStop? Stop() => f.Session.RunAiPass(f.Session.Version, f.A, host).Pass?.Gate?.Stop;
+        Assert.AreEqual(Arcanum.Simulation.Ai.AiGateStop.PcHidden, Stop());
+        travelling = false;
+        Assert.AreNotEqual(Arcanum.Simulation.Ai.AiGateStop.PcHidden, Stop(), "after the journey the pass goes on");
+    }
+
+    [TestMethod]
     public void The_dialog_end_callback_is_always_set_and_ends_the_partners_conversation_through_the_viewer()
     {
         // ARC-DEV-177 (MIG13 S11e, GT138): 0x5F848C is stored once by the dialog UI's init and never cleared, so the gate's callback test passes whether or not a dialog is open;

@@ -12,11 +12,11 @@ namespace Arcanum.TerrainViewer;
 
 // World events that sound on their object's tile (docs/audio/positional-sound.md; checked in the 1.0.7.4 executable, docs/research/audio-evidence.md SN23-SN26): the looping sound of an animated scenery (0x42DA50), the busting and
 // destroying of an object (0x43F1C0), the footsteps of NPCs and companions on walk and run frames 3 and 8 (0x4305D0), an item dropped from the inventory window (the release 0x575930), and the barks of NPCs: fidget (0x42CF40),
-// attacking (1 attack in 4, 0x432700) and alerted (the combat approach goal, 0x4296D0). The rules are SoundCueRules and SceneryLoopSoundRules; the callers here read the object's sound fields and play through PlayCueAt (ARC-RENDER-1126).
+// attacking (1 attack in 4, 0x432700) and alerted (the combat approach goal, 0x4296D0). The rules are SoundCueRules and SceneryLoopSounds; the callers here read the object's sound fields and play through PlayCueAt (ARC-RENDER-1126).
 internal sealed partial class ViewerSound
 {
     // The looping voices of the shown map's sceneries, by entity: the begin node starts one only when it has none (0x42DA50 tests its handle).
-    private readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
+    internal readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
     internal readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
@@ -25,47 +25,41 @@ internal sealed partial class ViewerSound
     // ---- scenery loops (0x42DA50) ----
 
     /// <summary>
-    /// Per frame, after the scenery host stepped: each loop whose begin node ran decides its looping sound (<see cref="SceneryLoopSoundRules"/>):
-    /// within the sound's range of the local PC it starts a looping positional voice on the scenery's tile unless one sounds already, beyond it
-    /// it stops the one it has. The begins wait in the host while there is no audio backend or catalogue.
+    /// Per frame, after the scenery host stepped: the voices of the loops that ended stop, and the loops that began or, in Steamwoven, every loop after a step of the
+    /// player character or a switch are decided (<see cref="SceneryLoopSounds"/>). The begins wait in the host while there is no audio backend or catalogue.
     /// </summary>
     internal void TickSceneryLoopSounds(AreaSceneryHost host)
     {
-        StopKilledSceneryVoices(host);
-        if (_audio is null || AreaSoundCatalog() is not { } catalog) return;
-        foreach (var entity in host.TakeSoundBegins()) BeginSceneryLoopSound(host, entity, catalog);
+        SceneryLoops.StopEnded(host);
+        if (_audio is null || AreaSoundCatalog() is not { } catalog || _client.HeroWorldCell() is not { } pc) return;
+        SceneryLoops.Tick(host, pc, _client.ObjectTargets()?.Gone(host.Session), Positional(catalog.Positional), host.Session.Rules.Sound, WorldSilent);
     }
 
-    /// <summary>ARC-RENDER-1781: a loop an art change killed has its looping voice stopped (the end node 0x42DED0 stops the run's sound handle).</summary>
-    private void StopKilledSceneryVoices(AreaSceneryHost host)
+    /// <summary>Whether something that stopped every sound of the world still stands over it: the hero's death, a movie, a journey over the world map. No looping sound of the world starts until it is gone.</summary>
+    private bool WorldSilent => _client.HeroDeathCovering || _client.MovieCovering || _travelling;
+
+    private SceneryLoopSounds? _sceneryLoops;
+    private SceneryLoopSounds SceneryLoops => _sceneryLoops ??= new(new SceneryVoices(this));
+
+    // The looping voices over the sound output, by entity.
+    private sealed class SceneryVoices(ViewerSound sound) : ISceneryLoopVoices
     {
-        foreach (var entity in host.TakeKilledByArt())
+        public IReadOnlyCollection<string> Voiced => sound._sceneryVoices.Keys;
+        public bool Sounds(string entity) => sound._sceneryVoices.TryGetValue(entity, out var voice) && sound._audio?.Volume(voice) is not null;
+
+        public void Start(AreaScenerySound scenery, SoundCue cue, PositionalSize size)
         {
-            if (_audio is null || !_sceneryVoices.Remove(entity, out var voice)) continue;
-            _audio.Stop(voice);
-            _positionalVoices.RemoveAll(v => v.Handle == voice);
-            _sceneryLoopStops++;
+            if (sound.PlayCueAt(cue, scenery.X, scenery.Y, size, "scenery", loop: true).Result is not { Started: true, Handle: { } handle }) return;
+            sound._sceneryVoices[scenery.Entity] = handle;
+            sound._sceneryLoopStarts++;
         }
-    }
 
-    private void BeginSceneryLoopSound(AreaSceneryHost host, string entity, SoundCatalog catalog)
-    {
-        if (_audio is null || host.LoopOf(entity)?.Row is not { WorldX: { } x, WorldY: { } y } row || _client.HeroWorldCell() is not { } pc) return;
-        if (ObjectSoundReader.Read(row).Fields is not { } fields || SoundCueRules.Misc(fields.Type, fields.SoundEffect, MiscSoundAction.Animating) is not { } cue) return;
-        var size = PositionalSoundRules.Size(fields.Type, fields.SceneryFlags);
-        var sounding = _sceneryVoices.TryGetValue(entity, out var voice) && _audio.Volume(voice) is not null;
-        var range = SceneryLoopSoundRules.RangeTiles(Positional(catalog.Positional), size);
-        switch (SceneryLoopSoundRules.Decide(range, SceneryLoopSoundRules.Distance(x, y, pc.X, pc.Y), sounding))
+        public void Stop(string entity)
         {
-            case SceneryLoopSoundDecision.Start:
-                if (PlayCueAt(cue, x, y, size, "scenery", loop: true).Result is { Started: true, Handle: { } handle }) { _sceneryVoices[entity] = handle; _sceneryLoopStarts++; }
-                break;
-            case SceneryLoopSoundDecision.Stop:
-                _audio.Stop(voice);
-                _positionalVoices.RemoveAll(v => v.Handle == voice);
-                _sceneryVoices.Remove(entity);
-                _sceneryLoopStops++;
-                break;
+            if (!sound._sceneryVoices.Remove(entity, out var voice)) return;
+            sound._audio?.Stop(voice);
+            sound._positionalVoices.RemoveAll(v => v.Handle == voice);
+            sound._sceneryLoopStops++;
         }
     }
 
@@ -75,6 +69,7 @@ internal sealed partial class ViewerSound
         if (_audio is not null)
             foreach (var voice in _sceneryVoices.Values) { _audio.Stop(voice); _positionalVoices.RemoveAll(v => v.Handle == voice); }
         _sceneryVoices.Clear();
+        _sceneryLoops?.Reset();
     }
 
     // ---- busting and destroying (0x43F1C0) ----

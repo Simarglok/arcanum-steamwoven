@@ -152,6 +152,33 @@ public sealed class DatArchiveTests
     }
 
     [TestMethod]
+    public void ReadEntryStart_reads_the_first_bytes_alone_of_plain_and_zlib_entries()
+    {
+        // Longer than one read of the stored bytes, and a tail that a whole read refuses.
+        var random = new Random(6286);
+        var text = string.Concat(Enumerable.Range(0, 9000).Select(_ => (char)('a' + random.Next(26))));
+        var bytes = Fixture.Create(
+            (Fixture.Name("plain"), 1u, 3u, Encoding.ASCII.GetBytes("raw"), new byte[4]),
+            (Fixture.Name("packed"), 2u, 9000u, Fixture.Zlib(text), new byte[4]),
+            (Fixture.Name("tail"), 2u, 9000u, Fixture.Zlib(text).Concat(new byte[] { 1 }).ToArray(), new byte[4]),
+            (Fixture.Name("short"), 2u, 9u, Fixture.Zlib("x"), new byte[4]),
+            (Fixture.Name("bad"), 2u, 9u, Encoding.ASCII.GetBytes("not zlib"), new byte[4]));
+        using var archive = DatArchive.Open(new MemoryStream(bytes), leaveOpen: true);
+        string Start(int entry, int count) => Encoding.ASCII.GetString(archive.ReadEntryStart(archive.Entries[entry], count));
+
+        Assert.AreEqual("ra", Start(0, 2));
+        Assert.AreEqual("raw", Start(0, 132), "all of a shorter entry");
+        Assert.AreEqual(text[..132], Start(1, 132));
+        Assert.AreEqual(text[..8000], Start(1, 8000), "over several pieces of stored bytes");
+        Assert.AreEqual(text, Start(1, 9000));
+        Assert.AreEqual(text[..132], Start(2, 132), "what lies after the start is not checked");
+        Throws<DatFormatException>(() => archive.ReadEntryStart(archive.Entries[3], 5));
+        Throws<DatFormatException>(() => archive.ReadEntryStart(archive.Entries[4], 5));
+        CollectionAssert.AreEqual(Encoding.ASCII.GetBytes(text), archive.ReadEntry(archive.Entries[1]), "a whole read after a start is whole");
+        Throws<ArgumentOutOfRangeException>(() => archive.ReadEntryStart(archive.Entries[0], 0));
+    }
+
+    [TestMethod]
     public void Zlib_valid_empty_and_nonempty_entries_finish_with_exact_output()
     {
         var bytes = Fixture.Create(

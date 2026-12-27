@@ -231,10 +231,9 @@ Godot-free (`Arcanum.Simulation.Magic.SpellEyeCandyRules`, ledger [EC rows](../r
    last frame ends the goal one pace later. So frame k shows at (k − 1)·pace before the release and (k − 2)·pace after it; an
    action frame of 0 or past the last frame never releases, and the end frees the run (CG7). Without a cast eye candy (no art, no
    part, an ART that does not read, a rate of 0, no table) the release runs at once and the goal ends.
-   An NPC's, a companion's and a created critter's casting goal does the same (R5760-1, ARC-MAGIC-5760): its frame in the goal table holds the entry (`GoalFrame.EyeCandy`, saved with the run), and
+   Every caster's casting goal does the same, the hero's too (R5760-1, ARC-MAGIC-5760, ARC-MAGIC-6289): its frame in the goal table holds the entry (`GoalFrame.EyeCandy`, saved with the run), and
    `AreaEyeCandyHost.Shown` answers it with the frames that follow from the goal's node and the wait left (`CastEyeCandyAnimation.FramesAt`), so it is drawn and lit exactly while the goal is in the table.
-   A record with a casting animation (207, 208) plays its entry once as an overlay run beside goal 82 instead (R5760-2, `AreaAiNoticeKind.CastOverlay`). The hero's is still the viewer's own list and gives no light
-   ([#6289](https://github.com/Simarglok/arcanum-steamwoven/issues/6289)).
+   A record with a casting animation (207, 208) plays its entry once as an overlay run beside goal 82 instead (R5760-2, `AreaAiNoticeKind.CastOverlay`).
 2. **Its own goal (an overlay run, goals 45–48, 58, 59, 75, 76, EC9–EC10, ARC-DEV-143).** The release's secondary cast entry (6·spell + 4, on the caster, after
    a passed re-check) and an EyeCandy component's entry play only when the entry animates and has a foreground or underlay part. The play flags choose the goal
    (callback 47/48, end callback 58/59, fire damage 75/76, reverse the twin; the callback flag wins) and the run starts beside the owner's main run
@@ -477,7 +476,10 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
    the run's end frees the slot. An empty or stopping slot does nothing. The stopping state is a session change even when the interrupt
    changes no run.
 5. **Hover** (MB6). The pointer entering a slot that shows a run describes its spell as the hotkey bar's spell entry does (the spell's
-   hint, or its name in a pane's text area).
+   hint, or its name in a pane's text area). The text never names the spell's object; that object is marked on the map as if the pointer were on it
+   (`AreaMaintainMark`, 0x43C270): the target, else the newest summoned object, else the caster. A critter gets the hover's rings, the hero white ones; an
+   item, door, container or scenery its second draw. The mark stays after the pointer leaves the slot, until it meets the world, a follower's portrait
+   is entered, a dialog or the game menu starts, or a game is loaded. An open dialog refuses the hover.
 6. **Look** (MB8). A slot holding a run (showing or stopping) draws the spell's icon (`HotkeyBarRules.SpellIcon`, idle frame, the down
    frame while held); an open empty slot its art 188 + i; a closed slot art 188 + i with SP_Plugged 628 + i one pixel up and left, and
    takes no pointer. The arts load with the bars' art, the icons with the hotkey bar's.
@@ -561,8 +563,10 @@ not unconscious and is now (the fatigue setter 0x45D5A0) is **demaintained** (`S
 is **gone** (`ObjectGone`, 0x459740). The host queues the endings with the Destroy component's and tells them when the run rules are idle: at the end of its own
 action (`Act`, `FireItemEvents`, a burn) or of the frame's event pass (`ProcessEvents`): a death by the cast host's own damage is told at once, any other death (a melee blow) at the next pass, the next frame at the latest, and while the game is paused at the next pass of a frame that runs one. `EndMaintainedSpells` is the AI gate's
 step (0x4A8570 → 0x457450) and `ObjectGone` the NPC destroy's (`AreaAiHost.Destroy`, 0x43CCA0). An ended run takes its eye candy off, so the vines of an entangle
-leave the hero with its caster. Headless scenario `QuestScenarioSpellEndRealDataTests` (`docs/rendering/area-map-mode.md`). Differences: the ending comes after the outer action (the original ends the runs inside
-the kill, so a run killing its own parent is left alone by the guard 0x5B0BA4 there and is ended here), and the summon variants (0x4598D0, the summon list) are MT17's. The loss of consciousness is the transition test of the life step (conscious before, unconscious after); the setter's other conditions (a new fatigue damage of 0, the object test 0x405BC0, a critter flagged 0x4 that the original never counts as unconscious where this test uses the Undead trait) are not modelled. The sink belongs to the newest cast host: endings queued in a host that a map change retired are not told, so a run can outlive its dead parent for the moment between the map change and the new host's build.
+leave the hero with its caster. Headless scenario `QuestScenarioSpellEndRealDataTests` (`docs/rendering/area-map-mode.md`). A death or a destroy inside a run's action leaves that run alone, whoever died (its target, one of several, its own caster) and
+whether the damage or a script it runs did it, as the guard 0x5B0BA4 does in the original ([R6274-1–R6274-4](../research/ledger/ARC-MAGIC-6274.md)): `QueueRunEnd` keeps the run that is processed (`GameSessionOwner.ProcessedSpellRun`) with the queued `ObjectGone`. So Disintegrate hides the body at the
+action frame of its eye candy, and a save made before it keeps the waiting run. The demaintain of a fainted source has no such exception. Differences: the ending of the other runs comes after the outer action (the original ends them inside
+the kill), and the summon variants (0x4598D0, the summon list) are MT17's. The loss of consciousness is the transition test of the life step (conscious before, unconscious after); the setter's other conditions (a new fatigue damage of 0, the object test 0x405BC0, a critter flagged 0x4 that the original never counts as unconscious where this test uses the Undead trait) are not modelled. The sink belongs to the newest cast host: endings queued in a host that a map change retired are not told, so a run can outlive its dead parent for the moment between the map change and the new host's build.
 
 ### The world-map travel start (ARC-MAGIC-059)
 
@@ -617,13 +621,13 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | A broken item's inventory art carries the destroyed bit 10 (DU4), whose effect on the drawing was not read. | Drawn as stored; the bit is ignored. | — (not ready) |
 | A full maintain bar, or one with no open slot, writes the run into slot −1 (a neighbouring variable) and answers that it took it; more than five open slots (intelligence 24 and above) index past the table (MB3, MG12). | A full bar refuses the run, so the scheduler ends it; at most five slots open. With intelligence 24 and above the cap allows a sixth maintained spell, which ends at its first tick. | — (out-of-bounds write, fixed in both modes by the owner rule of 2026-10-17) |
 | The maintain bar is saved with the game (MB9). | Saved with its settled runs (ARC-DEV-210). | — |
-| Hovering a maintain slot also marks the run's target (or first target, or parent) as the hovered object (0x43C270, MB6). | Only the spell's description. | — (not ready) |
+| An item picked up from the ground while a maintained spell holds it keeps its old location, so hovering the slot tints the tile where it lay (MB6, inferred). | No mark for an item that is not on the map. | — (a stale-position slip, fixed in both modes) |
 | A freed run whose bar note never came keeps its slot, and the next run given its id shows there (no such path read). | A slot whose run the table no longer holds is emptied. | — (technical guard) |
 
 Recorded for MT20a-2, which plays the goals (F1, one reader):
 - **Friendly cast.** Goal 73 (the friendly cast) has no end and frees nothing on its refusals.
 - **Queued cast.** A queued cast stores its casting animation in another slot than the one goal 83 plays (no college spell has a
-  casting animation).
+  casting animation; ledger [R6284](../research/ledger/ARC-MAGIC-6284.md)).
 - **Overlay art.** A refused goal's overlay removal is called with art 0.
 
 
@@ -955,8 +959,7 @@ The session keeps the NPC flags (`obj_f_npc_flags`, field 0x118) a spell or the 
   0x57C080, IP7–IP9): later slices of ARC-UI-016. The host runs an item's own spells with the item as source since ARC-MAGIC-020
   ([item spell triggers](item-spell-triggers.md)); the weapon's spell pane is [above](#the-weapons-spell-pane-arc-ui-016).
 - The weapon's pane draws no spell icons and shows no hover description (0x5507E0).
-- The maintain bar (ARC-MAGIC-026): the hovered object of a slot's hover (0x43C270), the bar's save with the runs (MT9b), the
-  multiplayer stop message and the second set of slot buttons in their own windows (0x5C6E90, the compact interface).
+- The maintain bar (ARC-MAGIC-026): the multiplayer stop message and the second set of slot buttons in their own windows (0x5C6E90, the compact interface).
 - The pick's stand-ins (ARC-MAGIC-021): the hero is no drawn pick target, so the pick finds it only through its tile; the order of
   the objects on one tile is the host's (the hero, then the map's rows in file order; the original's sector list order is not
   read); the dead critters seen through are the whole map's, where the original takes those in a window-sized rectangle around the
@@ -995,7 +998,7 @@ change of place and the world map's teleport mode), `DropPlacementRules.PlaceOnc
 - **Type 1 (random tile).** The host draws the direction (`SpellRollPurpose.MovementDirection`, 0 to 8) and logs `SpellCastEventKind.MovementRandom` (the radius, the critter, the direction); the viewer places the critter with `DropPlacementRules.PlaceOnce` and runs the relocation of the first half. A step off the map relocates nothing. The original measures the placement from the run's target block; the host uses the current target object's tile, which differs only for a run with several targets (no installed record uses type 1).
 - **The scripts' order.** The hero's relocation enqueues the tile scripts of the walked tiles and runs them **before** the interrupt and the placement, then the last tile's full entry once more; NPCs and companions run theirs through `AreaAiHost.BeforeRelocationScripts`, as the original does (MV2, MV3).
 - **The teleport mode's window and the followers (ARC-MAGIC-1147, ledger [TP6–TP9](../research/ledger/spell-runs.md#teleport-types-and-the-anti-teleport-test-arc-magic-038)).** The original's pick has **no town map and no route points**: the scripted open clears the town number and the walkable flag, so the window opens in the map view, the town map cannot be reached, a click picks an area and never adds a waypoint, and the Travel button is hidden. The viewer does the same (`AreaWorldMapArtLayout.TravelShown`, the panel's `teleportMode`, the guard in `StartWorldMapTravel`); the compass, the continent view and the lens stay. The pick's landing is the world map's change of place of the hero (flags 0x20), so **the whole party goes with the hero** and arrives next to it (the carried companion is observed by the smoke stage `teleport-follow`, which casts spell 4, picks a known far area and checks the companion's distance and drawing); the area portal's request (flags 0x120) is the same without the wait orders. Not built: the fallback to the area portal when the map module cannot be read (TP8; it needs the same data), the carried followers of a follower and the exclusion by the follower flag field 0x118 bit 8 beyond what the change of place models.
-- **Not ready.** The multiplayer host branch of type 2; an NPC or other non-critter as the target of the portal and the relocation (the viewer logs "not ready"); message 640 shown as an English label; the centring of the view; the interrupt of goals other than walks.
+- **Not ready.** The multiplayer host branch of type 2; an NPC or other non-critter as the target of the portal and the relocation (the viewer logs "not ready"); the centring of the view; the interrupt of goals other than walks.
 
 - **Not ready.** See MV rows: types 1 to 3, objects that are no critter, a created critter, the interrupt of goals other than walks, the scripts' order against the placement.
 

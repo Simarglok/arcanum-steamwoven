@@ -25,9 +25,11 @@ public partial class ViewerToolsApp
             bool Laid() => kit.Shown && kit._panel._items is [var item] && item.Rect == place && SteamwovenKitStore.PartOf(item.Texture) == AreaKitPanels.Panes[art].Part && background.SelfModulate.A == 0 && background.Visible;
             require(Laid(), $"[{tag}] the pane {name} is {AreaKitPanels.Panes[art].Part} over its art's rectangle {place} (shown {kit.Shown}, {kit._panel._items.Length} panel items, missing {MissingOf(art)})");
             require(kit.GetChildCount() == 1, $"[{tag}] the pane {name} casts no shared shadow");
-            AreaKitFlatFaces.SuppressedForSelfTest.Add(art);
+            // The quantity box's plus and minus are parts of their own, so they go with its panel here. (ARC-UI-5986)
+            int[] parts = name == "quantity" ? [art, 804, 805] : [art];
+            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(parts);
             try { redraw(); require(!kit.Shown && kit._panel._items.Length == 0 && kit._facesLayer is null or { _items.Length: 0 } && background.SelfModulate.A == 1, $"[{tag}] without the kit's part the pane {name} is its own art"); }
-            finally { AreaKitFlatFaces.SuppressedForSelfTest.Remove(art); redraw(); }
+            finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(parts); redraw(); }
             require(Laid(), $"[{tag}] the pane {name} is the kit's again");
         }
         var log = panel.MessageLog;
@@ -48,9 +50,15 @@ public partial class ViewerToolsApp
                     foreach (var (hover, held, look) in new[] { (false, false, 0), (true, false, button == "marker" ? 0 : 2), (true, true, 1) })
                     {
                         PoseStripButton(rect, hover, held);
-                        var wanted = StripPaneParts.Button(number, rect.Position.X, rect.Position.Y, look);
+                        var wanted = StripPaneParts.Button(number, rect.Position.X, rect.Position.Y, look).Select(part => part.Part).ToArray();
+                        // The plus and the minus are flat faces in the arts' own places: one face a state. (ARC-UI-5986)
+                        if (SteamwovenKitTable.FlatFaces.TryGetValue(number, out var flat))
+                        {
+                            wanted = [flat.Part + look switch { 1 => "_pressed", 2 => "_hover", _ => "" }];
+                            require(kit.Faces._items.Count(item => item.Art == number && item.Rect == rect.GetRect()) == 1, $"[{tag}] {name} {button} (frame {look}) fills its art's place {rect.GetRect()}");
+                        }
                         var laid = kit.Faces._items.Where(item => item.Art == number && item.Rect.Intersects(rect.GetRect())).Select(item => SteamwovenKitStore.PartOf(item.Texture)).ToArray();
-                        require(laid.SequenceEqual(wanted.Select(part => part.Part)), $"[{tag}] {name} {button} (frame {look}) is laid of {string.Join(", ", wanted.Select(part => part.Part))} (got {string.Join(", ", laid)})");
+                        require(laid.SequenceEqual(wanted), $"[{tag}] {name} {button} (frame {look}) is laid of {string.Join(", ", wanted)} (got {string.Join(", ", laid)})");
                         require(rect.SelfModulate.A == 0 && rect.Visible && rect.MouseFilter == Control.MouseFilterEnum.Stop, $"[{tag}] {name} {button} keeps its control for the pointer");
                         PoseStripButton(rect, false, false);
                     }

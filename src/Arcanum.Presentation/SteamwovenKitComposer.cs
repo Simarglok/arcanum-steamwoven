@@ -118,6 +118,19 @@ public static class SteamwovenKitTable
     /// <summary>The master width of an end cap (<c>tools/steamwoven_ui/build_kit.py</c>, <c>CAP_WIDTH</c>) and of the soft shadow on its outer side; the rest, on the strip's side, is the brass bar the viewer does not draw (ARC-UI-5347).</summary>
     public const int CapMasterWidth = 72, CapShadowMasterWidth = 48;
 
+    /// <summary>
+    /// The four rivets of the top strips' iron ends, on the play screen's strip and on the menu screens' alike: each its own part, because the original's stand in different light (the left end's lower one in shade, the right end's lower one with a
+    /// full glint), with its middle at the original's place in units from the strip's corner (<see cref="SteamwovenKitLayer.Button"/>). They are drawn between device pixels, at <see cref="SteamwovenKitDraw.Place"/>. (ARC-UI-5885, ARC-UI-6168)
+    /// </summary>
+    public static IReadOnlyList<SteamwovenKitLayer> TopRivets { get; } =
+    [
+        new("hardware.hud_top_rivet_left", 850, 2, (240.2, 4.0)), new("hardware.hud_top_rivet_shade", 784, 107, (222.0, 33.4)),
+        new("hardware.hud_top_rivet_right", 1990, 2, (556.9, 4.2)), new("hardware.hud_top_rivet", 2053, 113, (574.3, 34.9))
+    ];
+
+    /// <summary>True for the parts of <see cref="TopRivets"/>.</summary>
+    public static bool IsTopRivet(string part) => part.StartsWith("hardware.hud_top_rivet", StringComparison.Ordinal);
+
     /// <summary>The strip art and the hardware layers over it (kit.json: <c>board.inttop</c> art 185, <c>board.intbotom</c> art 184; ARC-UI-2481: the layers are the <c>hardware.hud_*</c> parts at the master positions of
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements, in its draw order; a part that repeats is one baked file laid at several places). ARC-UI-4226: the four <c>hardware.hud_ring</c> layers are anchored to their buttons (the top left of each button's art in original units), see <see cref="SteamwovenKitLayer"/>.
     /// ARC-UI-5407: the ten <c>hardware.hud_slot</c> frames are anchored to their hotkey slots the same way. The bottom strip's rings and its lamp's housing are drawn between device pixels, at <see cref="SteamwovenKitDraw.Place"/>, by the layer of the round buttons.</summary>
@@ -125,10 +138,8 @@ public static class SteamwovenKitTable
     {
         [AreaBarStrip.Top] = new("board.inttop", "cap.top_strip_left", "cap.top_strip_right",
         [
-            new("hardware.hud_plate_left", 0, 0), new("hardware.hud_plate_right", 1938, 0), new("hardware.hud_top_slot", 0, 0), new("hardware.hud_top_slot", 132, 0),
-            new("hardware.hud_top_slot", 270, 0), new("hardware.hud_top_slot", 402, 0), new("hardware.hud_top_ring", 552, 18, (157.0, 9.0)), new("hardware.hud_top_ring", 2160, 18, (605.0, 9.0)),
-            new("hardware.hud_top_clock", 2322, 6), new("hardware.hud_top_infinity", 672, 12), new("hardware.hud_top_hourglass", 2076, 0), new("hardware.hud_top_rivet", 846, 0),
-            new("hardware.hud_top_rivet", 786, 108), new("hardware.hud_top_rivet", 1992, 0), new("hardware.hud_top_rivet", 2052, 114)
+            new("hardware.hud_plate_left", 0, 0), new("hardware.hud_plate_right", 1938, 0), new("hardware.hud_top_ring", 552, 18, (157.0, 9.0)), new("hardware.hud_top_ring", 2160, 18, (605.0, 9.0)),
+            new("hardware.hud_top_clock", 2322, 6), new("hardware.hud_top_infinity", 672, 12), new("hardware.hud_top_hourglass", 2076, 0), .. TopRivets
         ]),
         [AreaBarStrip.Bottom] = new("board.intbotom", "cap.bottom_strip_left", "cap.bottom_strip_right",
         [
@@ -139,6 +150,12 @@ public static class SteamwovenKitTable
             new("hardware.hud_slot", 2052, 0, HotkeySlot(9))
         ]),
     };
+
+    /// <summary>The kit's sky of the clock window by the art each replaces: the day strip 207 and the eight nights 208 to 215, cuts of one landscape (<c>tools/steamwoven_ui/clock_fresco.py</c>), with their size in master pixels. They are not of one scale with
+    /// the window (3.594 and 3.609 px a unit across), so each is drawn over its art's own units. (ARC-UI-5885)</summary>
+    public static IReadOnlyDictionary<int, (string Part, int MasterWidth, int MasterHeight)> ClockSky { get; } = Enumerable.Range(1, 8)
+        .Select(moon => (Art: AreaClockLayout.StripArt + moon, Sky: ($"gauge.clk_moon{moon}", 462, 102))).Prepend((Art: AreaClockLayout.StripArt, Sky: ("gauge.clk_timestrip", 1380, 102)))
+        .ToDictionary(entry => entry.Art, entry => entry.Sky);
 
     /// <summary>ARC-UI-5805: the lit sections of the experience strip (arts 773 to 782, in the order of <see cref="AreaExperienceStripLayout.Rows"/>): the part, where its top left lies in the bottom strip and its size, master pixels. A part is a clear
     /// layer over the strip's own unlit unit (in <c>hardware.hud_dial</c>): the burning tube and its light, no ground of its own (<c>tools/steamwoven_ui/gauge_kit.py</c>, <c>lit_section</c>, which holds the same places).</summary>
@@ -626,8 +643,7 @@ public static class SteamwovenKitTable
     /// <c>tools/steamwoven_ui/hardware_build.py</c>'s placements in its draw order (the top strip's rivets are the HUD top strip's own part). A screen is drawn from the kit only with every one of them in the set.</summary>
     public static IReadOnlyList<SteamwovenKitLayer> MenuTopLayers { get; } =
     [
-        new("hardware.menu_plate_left", 0, 0), new("hardware.menu_plate_right", 1914, 0), new("hardware.hud_top_rivet", 846, 0), new("hardware.hud_top_rivet", 786, 108),
-        new("hardware.hud_top_rivet", 1992, 0), new("hardware.hud_top_rivet", 2052, 114)
+        new("hardware.menu_plate_left", 0, 0), new("hardware.menu_plate_right", 1914, 0), .. TopRivets
     ];
 
     /// <summary>The bottom strip's hardware parts of the two-strip screens (<see cref="MenuTopLayers"/>): the message window's frame and the two round socket settings.</summary>
@@ -759,6 +775,9 @@ public static class SteamwovenKitTable
         // ARC-UI-3364 (#3272): the follower cycle arrows of the NPC sheet, 12 x 19 units (idle, pressed and hover).
         [AreaCharacterSheetArtLayout.CycleLeftArt] = new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66),
         [AreaCharacterSheetArtLayout.CycleRightArt] = new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66),
+        // The scroll arrows of the schemes page, 11 x 15 and 11 x 14 units: the idle plate holds the arrow's own shadow, so a state lies over it (AreaCharacterSheetSchemesView). (ARC-UI-5984)
+        [AreaCharacterSheetSchemesLayout.UpArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54),
+        [AreaCharacterSheetSchemesLayout.DownArrowArt] = new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48),
         [AreaSchematicWindowLayout.PreviousArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_larrow", 66, 78),
         [AreaSchematicWindowLayout.NextArt] = new(SteamwovenKitWindow.Schematic, "plate.schm_rarrow", 66, 78),
         // ARC-UI-5216 (#3310): the logbook's page arrows (18 x 22 units, the pack's frames cut as opaque patches of the page; idle, pressed and hover).
@@ -806,6 +825,11 @@ public static class SteamwovenKitTable
         [Hud.HotkeyBarRules.HexedMedallionIcon] = new("plate.hexedmedalionicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRingIcon] = new("plate.hexedringicon", 228, 228),
         [Hud.HotkeyBarRules.HexedRobesIcon] = new("plate.hexedrobesicon", 228, 228),
+        // The frame of a follower's portrait, 40 x 49 units, one look; it is drawn in pieces on whole device pixels (FollowerFramePixels). (ARC-UI-5940)
+        [AreaFollowerFrameLayout.FrameArt] = new("hardware.followerframe", 144, 174),
+        // The quantity pane's minus and plus (small faces of its panel, 13 x 10 units; idle, pressed and hover), only together (AreaKitPane.LayFlat). (ARC-UI-5986)
+        [804] = new("plate.oldchar_minus", 48, 36, EveryState: true),
+        [805] = new("plate.oldchar_plus", 48, 36, EveryState: true),
         [676] = new("plate.totalattack", 192, 258, EveryState: true),
         [677] = new("plate.totaldefens", 300, 258, EveryState: true),
         // ARC-UI-5368 (#3205, parchment_kit.py): the parchment oval boxes of the inventory, loot and barter windows, 80 x 43 units: Use, Drop and Gamble at rest, lit under an item the box takes and refused. Each state is an art of
@@ -896,10 +920,14 @@ public static class SteamwovenKitComposer
     /// stands on the slot's centre the icon covers its edge and no dark strip of the well shows beside the icon.</summary>
     public const double SlotOpeningX = 69, SlotOpeningY = 73, SlotOpeningWidth = 111.6, SlotOpeningHeight = 110.6;
 
-    /// <summary>The opening centre in master px and the button's side in units of an anchored ring part.</summary>
+    /// <summary>The middle of a rivet's dome in the master px of its part, 30 x 30 (<c>tools/steamwoven_ui/top_strip_parts.py</c>, <c>rivet</c>).</summary>
+    public const double TopRivetX = 15, TopRivetY = 12.77;
+
+    /// <summary>The opening centre in master px and the button's side in units of an anchored ring part; a rivet is anchored by its own middle.</summary>
     private static (double X, double Y, double Units, double ShiftX, double ShiftY) RingOf(string part) =>
         part == "hardware.hud_top_ring" ? (TopRingOpeningX, TopRingOpeningY, TopRingButtonUnits, TopRingDiscShiftX, TopRingDiscShiftY)
         : part == "hardware.menu_ring" ? (MenuRingOpeningX, MenuRingOpeningY, MenuRingButtonUnits, 0, 0)
+        : SteamwovenKitTable.IsTopRivet(part) ? (TopRivetX, TopRivetY, 0, 0, 0)
         : part == "hardware.hud_slot" ? (SlotOpeningX, SlotOpeningY, HotkeyBarRules.IconSize, 0, 0) : (RingOpeningX, RingOpeningY, RingButtonUnits, RingDiscShiftX, RingDiscShiftY);
 
     /// <summary>The top left of an anchored ring: the centre of its opening (<paramref name="ring"/>'s master px, scaled by the drawn size over the master size) on the centre of the button (its top left snapped to whole pixels,
@@ -992,15 +1020,23 @@ public static class SteamwovenKitComposer
         return new(new SteamwovenKitStripPlan(Draw(boardPart, rect, rect), placed, [.. shadows.OfType<SteamwovenKitDraw>()]), []);
     }
 
-    /// <summary>The place of a part of the bottom strip that is not rounded to whole pixels: a big ring with its opening on the original's ring, the lamp's housing at its table place. Null for every other layer.</summary>
+    /// <summary>The place of a part that is not rounded to whole pixels: a big ring of the bottom strip with its opening on the original's ring, the lamp's housing at its table place, a rivet of the top strip on the original's. Null for every other layer.</summary>
     private static SteamwovenKitPlace? PlaceOf(SteamwovenHudPlan plan, PixelRect strip, SteamwovenKitLayer layer, int masterW, int masterH)
     {
         var scale = (double)plan.Layout.Scale.Numerator / plan.Layout.Scale.Denominator;
         var (width, height) = (masterW * scale, masterH * scale);
         if (layer.Part == SteamwovenKitTable.LampHousing) return new(strip.X + layer.MasterX * scale, strip.Y + layer.MasterY * scale, width, height);
+        if (SteamwovenKitTable.IsTopRivet(layer.Part)) return RivetPlace(layer, strip.X, strip.Y, (double)strip.Width / AreaGameBarLayout.ScreenWidth, masterW, masterH);
         if (layer.Part != "hardware.hud_ring" || layer.Button is not { } button) return null;
         var unit = (double)strip.Width / AreaGameBarLayout.ScreenWidth;
         return new(strip.X + (button.X + RingButtonUnits / 2 + RingDiscShiftX) * unit - RingOpeningX * scale, strip.Y + (button.Y + RingButtonUnits / 2 + RingDiscShiftY) * unit - RingOpeningY * scale, width, height);
+    }
+
+    /// <summary>Where a rivet is drawn on a strip whose corner is at (<paramref name="x"/>, <paramref name="y"/>) and whose unit is <paramref name="unit"/> device px: its middle on the original's, its size the master's at that scale.</summary>
+    private static SteamwovenKitPlace? RivetPlace(SteamwovenKitLayer layer, double x, double y, double unit, int masterW, int masterH)
+    {
+        var (scale, (centreX, centreY)) = (unit * AreaGameBarLayout.ScreenWidth / SteamwovenKitTable.CompositionMasterWidth, layer.Button!.Value);
+        return new(x + centreX * unit - TopRivetX * scale, y + centreY * unit - TopRivetY * scale, masterW * scale, masterH * scale);
     }
 
     /// <summary>
@@ -1185,7 +1221,9 @@ public static class SteamwovenKitComposer
                     var (left, top) = AnchoredAt(buttonX, buttonY, plan.Factor, RingOf(layer.Part), layer.Disc, Master(set, part.Width), Master(set, part.Height), edges.Width, edges.Height);
                     edges = PixelRect.FromEdges(left, top, left + edges.Width, top + edges.Height);
                 }
-                layerDraws.Add(Draw(part, edges, rect));
+                var place = SteamwovenKitTable.IsTopRivet(layer.Part) ? RivetPlace(layer, zone.X, zone.Y + stripUnitsY * plan.Factor, plan.Factor, Master(set, part.Width), Master(set, part.Height)) : null;
+                var laid = Draw(part, edges, rect);
+                layerDraws.Add(place is null ? laid : laid with { Place = place, Exact = false });
             }
         }
         Lay(spec.TopLayers, topLayerParts, topPart, topRect, 0);
@@ -1305,6 +1343,19 @@ public static class SteamwovenKitComposer
     public static SteamwovenKitFace? FlatFace(SteamwovenKitSet set, int art) =>
         SteamwovenKitTable.FlatFaces.TryGetValue(art, out var spec) && Held(set, spec.Part, spec.MasterWidth, spec.MasterHeight) is { } idle && Faces(set, spec.Part, idle) is var faces
         && (!spec.EveryState || faces is { Pressed: not null, Hover: not null }) ? faces : null;
+
+    /// <summary>The kit's day strip and the night <paramref name="moonArt"/> of the clock window, or null when the set lacks any of the nine: day and night are cuts of one landscape, so the window never shows the kit's beside the pack's.</summary>
+    public static (SteamwovenKitPart Day, SteamwovenKitPart Night)? ClockSky(SteamwovenKitSet set, int moonArt)
+    {
+        if (moonArt == AreaClockLayout.StripArt || !SteamwovenKitTable.ClockSky.ContainsKey(moonArt)) return null;
+        var parts = new Dictionary<int, SteamwovenKitPart>();
+        foreach (var (art, (id, width, height)) in SteamwovenKitTable.ClockSky)
+        {
+            if (Held(set, id, width, height) is not { } part) return null;
+            parts[art] = part;
+        }
+        return (parts[AreaClockLayout.StripArt], parts[moonArt]);
+    }
 
     /// <summary>ARC-UI-3335: the kit's panel of the pop-up art <paramref name="art"/> (<see cref="AreaKitPanels.Table"/>), or null when the set lacks it at the table's size.</summary>
     public static SteamwovenKitPart? Panel(SteamwovenKitSet set, int art) =>

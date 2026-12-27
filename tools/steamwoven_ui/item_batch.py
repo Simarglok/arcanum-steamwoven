@@ -89,11 +89,11 @@ def subject(data: dict, row) -> str:
 
 
 def text_rule(data: dict, rows: list) -> str:
-    """The rule about writing: none at all, or, for items whose original shows some, their own line ('marks' = blurred marks nobody can read)."""
+    """The rule about writing: none at all, or, for items whose original shows some, their own line ('blank' = its place stays empty, item_lettering.py sets the words)."""
     own = [(n, item_words(data, row).get("text")) for n, row in enumerate(rows, 1)]
     if not any(line for _, line in own):
         return data["no_text"]
-    lines = [(n, data["marks"] if line == "marks" else line or data["no_text"]) for n, line in own]
+    lines = [(n, data["blank"] if line == "blank" else line or data["no_text"]) for n, line in own]
     return lines[0][1] if len(rows) == 1 else "\n".join(f"CELL {n}: {line}" for n, line in lines)
 
 

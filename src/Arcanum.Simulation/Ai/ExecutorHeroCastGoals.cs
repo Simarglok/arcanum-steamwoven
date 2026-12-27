@@ -43,7 +43,7 @@ public static partial class AiExecutorRules
                     world.HeroCastEnds(run, HeroCastEnd.EndStep);
                     return End(released ? AiExecutorReason.CastReleased : AiExecutorReason.CastNotReleased);
                 }
-                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };
+                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0), EyeCandy = swing.EyeCandy } };
             case 2:
                 if (!world.HeroCastActionFrame(run))
                 {

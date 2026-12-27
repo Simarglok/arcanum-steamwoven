@@ -261,6 +261,15 @@ class Master(unittest.TestCase):
         solid[5:9, 5:9] = False
         self.assertGreater(core.outline_distance(np.full((80, 80), 255.0), solid), 1)
 
+    def test_an_open_corner_of_the_frame_is_no_pinhole(self):
+        solid = np.ones((12, 10), bool)
+        solid[0, :3] = solid[1, :2] = solid[2, 0] = False           # six units beside a round shoulder
+        solid[7, 5] = False                                         # a pinhole inside
+        closed = core.without_pinholes(solid, 1)
+        self.assertFalse(closed[0, :2].any())
+        self.assertTrue(closed[7, 5])
+        self.assertEqual(core.outline_distance(np.where(solid.repeat(core.K, 0).repeat(core.K, 1), 255.0, 0.0), solid), 0.0)
+
 
 class CutApart(unittest.TestCase):
     """AC3: several items in one picture."""

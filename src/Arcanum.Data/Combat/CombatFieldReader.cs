@@ -32,6 +32,8 @@ public static class CombatFieldReader
         HpDamageSlot = 28, MaterialSlot = 29, ResistanceSlot = 30;
     // Item block (36..58).
     private const int EffectsDescriptionSlot = 48, GoldQuantitySlot = 60;
+    // The second field of the weapon and of the armour block.
+    private const int PaperDollArtSlot = 60;
     private const int ItemFlagsSlot = 36, WeightSlot = 38, MagicWeightSlot = 39, WorthSlot = 40, ManaStoreSlot = 41, InventoryArtSlot = 42, InventoryLocationSlot = 43,
         UseArtFragmentSlot = 44, ComplexitySlot = 45,
         DisciplineSlot = 46, FirstSpellSlot = 49, SpellManaStoreSlot = 54, AiActionSlot = 55;
@@ -225,6 +227,7 @@ public static class CombatFieldReader
             // ARC-UI-108: optional, read 0 when absent (the item window's effects description 0x63 and a gold pile's quantity 0xA5).
             EffectsDescription = Optional(EffectsDescriptionSlot),
             GoldQuantity = type == GoldType ? Optional(GoldQuantitySlot) : 0,
+            PaperDollArt = type is WeaponType or ArmorType ? unchecked((uint)Optional(PaperDollArtSlot)) : null,
         };
         CombatWeaponFields? weapon = null;
         CombatAmmoFields? ammo = null;

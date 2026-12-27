@@ -55,6 +55,14 @@ is stopped and started again under the lock goes silent, even with no player upd
 the streams off, apart from the combat flag, and the player stops them (ARC-WORLD-3809). Nothing reaches this in play,
 since the world stands still under a movie.
 
+## The journey over the world map (ARC-UI-5757)
+
+`StartJourneySound` empties both slots, drops a pending restore and ends the combat streams, whose flag stays. The end of a journey
+asks for nothing. `EnterMapSound(..., journeyLanding: true)`, the landing on the map the journey began on, changes nothing in the
+**Original** rule setting and is an ordinary map opening in **Steamwoven** (`SoundRuleProfile.JourneyLosesSchemes`,
+[reading](../research/ledger/ARC-UI-5757.md)). The sector's request follows by its own rule. The song is the
+[viewer's](../audio/viewer-audio.md#travel-music); no journey is ever saved, so the snapshot knows nothing of it.
+
 ## Snapshot schema 18
 
 `sound`: `{"slots":[s0,s1],"restorePending":b,"restore":[r0,r1],"combatMusic":b,"preCombat":[p0,p1]}`,

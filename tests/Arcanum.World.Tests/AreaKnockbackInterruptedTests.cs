@@ -27,13 +27,13 @@ public sealed class AreaKnockbackInterruptedTests
         public string Npc => Scene.Npc;
         public AreaAiHost Host => Scene.Host;
 
-        public Fixture(Func<CellCoord, bool>? wall = null, bool companion = false, RuleMode rules = RuleMode.Steamwoven, uint? art = null, Func<CellCoord?>? hero = null, bool ai = false)
+        public Fixture(Func<CellCoord, bool>? wall = null, bool companion = false, RuleMode rules = RuleMode.Steamwoven, uint? art = null, Func<CellCoord?>? hero = null, bool ai = false, Func<string, int, AiAnimationClip?>? clips = null)
         {
             var row = AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1));
             if (art is { } rotated) row = row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot != 0), AreaAiRouteTests.Field(0, rotated)] };
             // With the AI a second NPC stands where the push came from: another attacker.
             var other = AreaAiRouteTests.Npc(0, [], 0, (1, 1), (1, 1)) with { Key = AreaAiRouteTests.Key(1), WorldX = Source.X, WorldY = Source.Y };
-            Scene = AreaAiRouteTests.Open(row, second: ai ? other : null, adjust: ai ? (GameSessionOwner _, AreaAiScene scene) => scene with { Npcs = [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, Source)] } : null, hero: hero, rules: rules, wall: wall, companion: companion, led: companion, facts: ai ? _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
+            Scene = AreaAiRouteTests.Open(row, second: ai ? other : null, adjust: clips is not null ? (_, scene) => scene with { AnimationClip = clips } : ai ? (GameSessionOwner _, AreaAiScene scene) => scene with { Npcs = [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, Source)] } : null, hero: hero, rules: rules, wall: wall, companion: companion, led: companion, facts: ai ? _ => new SessionCombatantFacts { Speed = 7, Life = new LifeFacts() } : null);
             Pushes = new(Session, new AreaAiKnockbackBodies(() => Host), (_, end) => Ends.Add(end), Host.RunEndNodes);
             Host.KnockbackEnds = Pushes.EndNodes;
             Step = new FrameStep(Session, ai ? Host : AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => Host), null, null, () => Pushes) };
@@ -129,6 +129,27 @@ public sealed class AreaKnockbackInterruptedTests
         for (var i = 0; i < 100; i++) f.Step.AdvanceHost(50);
         Assert.AreEqual(offset, f.Rest, "dying has no end node that writes 0, 0 (WO7)");
         Assert.AreEqual(offset, f.Scene.Rebuild().ShooterOffset(f.Npc));
+    }
+
+    // Ledger R5781-1: a push has no art of its own, so a death in the slide plays the kill's animation from its first frame, unless the pushed NPC shows its fall.
+    [TestMethod]
+    [DataRow(false, 18, 4)]
+    [DataRow(true, 7, 11)]
+    public void A_death_in_the_slide_plays_the_kills_animation_and_keeps_a_fall(bool falling, int animation, int last)
+    {
+        using var f = new Fixture(clips: (_, shown) => new(shown == 7 ? 12 : 5, 10));
+        if (falling)
+        {
+            Interrupt(f, "knock-down");
+            f.Run(() => f.Host.ArtOf(f.Npc) is (7, 3));
+        }
+        f.HalfWay();
+        Assert.AreEqual(falling ? (7, 3) : null, f.Host.ArtOf(f.Npc), "the slide does not go on with the fall");
+        Interrupt(f, "death");
+        var frames = new SortedSet<int>();
+        f.Run(() => { if (f.Host.ArtOf(f.Npc) is { } art && art.Animation == animation) frames.Add(art.Frame); return f.Goal is null; });
+        Assert.AreEqual((animation, last), f.Host.ArtOf(f.Npc));
+        CollectionAssert.AreEqual(falling ? new[] { 3, 11 } : [0, 1, 2, 3, 4], frames.ToArray());
     }
 
     private static void Load(GameSessionOwner session, out GameSessionOwner loaded)

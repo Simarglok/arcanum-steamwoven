@@ -207,7 +207,7 @@ public partial class AreaInventoryGridArea : Control
     {
         var barter = frame is not null;
         AreaKitStandIns.Pack(this, _scale);
-        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background));
+        AreaKitStandIns.Holder(this, _scale, barter, frame is { } shown && AreaBarterArtLayout.CycleShown(shown.Background), covered: BodyDoll);
         // ARC-UI-3358: the loot, steal and See Contents windows' art 221 held the arrange legend too (the barter's holder draws its own).
         if (!barter) AreaKitStandIns.ArrangeLegend(this, _scale);
     }
@@ -1080,6 +1080,7 @@ public partial class AreaInventoryGridArea : Control
             var placed = origin is { } at ? new Rect2(at + new Vector2(x - rect.X, y - rect.Y) * _scale, new Vector2(w, h) * _scale) : Scaled(x, y, w, h);
             Paint(canvas =>
             {
+                ItemPictures.DrawnBy(canvas, texture, placed.Size.X / texture.GetWidth());
                 canvas.DrawTextureRect(texture, placed, false, ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, placed, texture);
             });
@@ -1168,7 +1169,7 @@ public partial class AreaInventoryGridArea : Control
                 var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
                 DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
             }
-            if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, name: entry.Name ?? "?");
+            if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
             else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         }
         if (Held is { } held)
@@ -1247,6 +1248,7 @@ public partial class AreaInventoryGridArea : Control
             var ratio = texture.GetHeight() / h;
             Paint(canvas =>
             {
+                ItemPictures.DrawnBy(canvas, texture, w * _scale / texture.GetWidth());
                 canvas.DrawTextureRectRegion(texture, Scaled(x, from, w, to - from), new Rect2(0, (from - y) * ratio, texture.GetWidth(), (to - from) * ratio), ItemTint(broken));
                 if (AreaSourceProbe.On) AreaSourceProbe.Texture(canvas, Scaled(x, from, w, to - from), texture);
             });
@@ -1335,15 +1337,15 @@ public partial class AreaInventoryGridArea : Control
                     var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
                     DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
                 }
-                if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, entry.Name ?? "?");
+                if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
                 else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
             }
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
             : (AreaLootArtLayout.GridY, AreaLootArtLayout.GridY + AreaLootArtLayout.ShownRows * AreaLootArtLayout.CellPixels);
-        // ARC-UI-072 (B30, IW29): the body's doll view replaces the holder's grid: art 349 at (0, 134), each worn item in its slot rectangle (PROJECT:
-        // its inventory art, as the hero's doll draws it; the original draws the paper-doll art at two thirds of its size), and a cover stretched to
+        // ARC-UI-072 (B30, IW29): the body's doll view replaces the holder's grid: art 349 at (0, 134), each worn item in its slot rectangle at two
+        // thirds of its picture's size (WornPlace), and a cover stretched to
         // the rectangle of every empty slot or of the slot whose item is on the cursor. ARC-UI-1121 (IW29, IW41, IW43): the weapon's slot is filled
         // dark red first when the weapon is too heavy for the body (0x465E90), and the body's two ratings (0x464630, 0x464700) are printed under the doll.
         // ARC-UI-1917 (IW29): the barter window's doll view is the same with art 337 at (0, 157), the same nine rectangles (0x5CAD78) and covers.
@@ -1364,7 +1366,8 @@ public partial class AreaInventoryGridArea : Control
                     var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
                     DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
                 }
-                if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.ItemArt(worn), rect, entry.Name ?? "?");
+                if (entry?.Entity is { } worn && worn != Held?.Entity)
+                    Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
                 else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
             }
             if (view.BodyRatings is { } ratings)
@@ -1374,6 +1377,10 @@ public partial class AreaInventoryGridArea : Control
                 Line(fonts?.Text, ratings.Armour.ToString(System.Globalization.CultureInfo.InvariantCulture), AreaLootArtLayout.ArmourRatingBox, AreaArtLabel.Alignment.Left);
             }
         }
+        // The pictures of the hidden doll are asked for ahead, so its first showing finds them in HD.
+        else if (TogglesShown)
+            foreach (var slot in view.BodyDoll)
+                if (slot.Entity is { } hidden) _ = look.Worn(hidden);
         // ARC-UI-4701: the line and dark column between the halves, over either kit background (barter, the opening shop, loot, steal, See Contents) and the doll covers.
         if (barterKit is not null || kit) AreaKitStandIns.Divider(this, _scale);
         foreach (var item in doll ? [] : view.LootGrid)
@@ -1440,6 +1447,11 @@ internal enum AreaWindowButton { Arrange, TakeAll, CycleLeft, CycleRight, StatWe
 /// entity (null when it does not read) and the line texts.</summary>
 public sealed record AreaInventoryArtLook(IReadOnlyDictionary<int, Texture2D> Art, Func<string, Texture2D?> ItemArt, AreaInventoryTexts Texts)
 {
+    /// <summary>The picture a worn item has on a doll, by entity; unset, the inventory art. (ARC-UI-6179)</summary>
+    public Func<string, Texture2D?>? WornArt { get; init; }
+
+    internal Texture2D? Worn(string entity) => (WornArt ?? ItemArt)(entity);
+
     /// <summary>ARC-UI-3370: every frame of the window's button arts (<see cref="AreaArtButtonFrames.ButtonArts"/>), by art; frame 0 is <see cref="Art"/>'s own texture. An art without an entry has one frame.</summary>
     public IReadOnlyDictionary<int, IReadOnlyList<Texture2D>> ButtonFrames { get; init; } = new Dictionary<int, IReadOnlyList<Texture2D>>();
 

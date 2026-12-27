@@ -52,6 +52,12 @@ public static class AreaFollowerFrameLayout
 
     public static IReadOnlyList<int> ArtNumbers { get; } = [FrameArt, FatigueArt, HealthArt, PoisonedHealthArt];
 
+    /// <summary>The scale an interface icon is drawn at in place of the portrait of a follower that has none (0x56B290 calls 0x56B510 with 50 percent, ledger PA6); the icons are 64 × 64, so it fills the portrait's square.</summary>
+    public const int IconPercent = 50;
+
+    /// <summary>The icons a frame can show (<see cref="AreaHoverWindow.CritterIcon"/>).</summary>
+    public static IReadOnlyList<int> IconNumbers { get; } = [.. AreaCharacterSheetIcon.ArtNumbers.Distinct()];
+
     /// <summary>The top left of slot <paramref name="slot"/> (0..5) on the 800 × 600 screen.</summary>
     public static (int X, int Y) Slot(int slot)
     {
@@ -146,7 +152,7 @@ public sealed record AreaPortraitContent(IReadOnlyDictionary<int, AreaInterfaceA
         var opened = ContentStack.OpenShared(found.Plan!);
         if (opened.Status != ContentStackStatus.Ready) return Failed(known, wanted, $"not read (content stack {opened.Status})");
         using var stack = opened.Stack!;
-        var art = known?.Art ?? AreaInterfaceArt.Load(stack, AreaFollowerFrameLayout.ArtNumbers.Concat(AreaFollowerPanelRules.ArtNumbers));
+        var art = known?.Art ?? AreaInterfaceArt.Load(stack, AreaFollowerFrameLayout.ArtNumbers.Concat(AreaFollowerPanelRules.ArtNumbers).Concat(AreaFollowerFrameLayout.IconNumbers));
         PortraitCatalogue? catalogue = known?.Catalogue;
         var catalogueDetail = known is null ? "" : "catalogue kept";
         if (known is null)

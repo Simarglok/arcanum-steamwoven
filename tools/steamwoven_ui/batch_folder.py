@@ -9,7 +9,7 @@ from pathlib import Path
 
 import prompt_library
 
-MODERATION = re.compile(r"moderation|safety|polic(y|ies)", re.I)
+MODERATION = re.compile(r"moderation|safety|polic(y|ies)|\b(illicit|violence)\b", re.I)    # Codex may tell it in Russian with the category alone in English (ARC-UI-4241)
 
 
 class BatchError(Exception):

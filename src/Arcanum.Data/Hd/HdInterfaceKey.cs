@@ -4,7 +4,7 @@ namespace Arcanum.Data.Hd;
 
 /// <summary>
 /// ARC-DEV-242: the portable key of interface ART (<c>art/interface/*.art</c>) in an HD pack. Interface art is
-/// drawn from palette slot 0, group 0, whole-file frames (<see cref="ArtDecoderOptions.AllowTrailingBytes"/>), so the
+/// drawn from palette slot 0 (an item's picture from the slot of its art id, <see cref="HdItemKey"/>), group 0, whole-file frames (<see cref="ArtDecoderOptions.AllowTrailingBytes"/>), so the
 /// key is <see cref="HdSpriteKey"/> with <c>Group = 0</c>, <c>Palette = 0</c> and the frame number, the SHA-256 of the whole
 /// file the content stack's winner holds, <c>View</c> = that file's length, and the name hash is the SHA-256 of the lowercase
 /// ASCII path (<c>art/interface/&lt;file&gt;</c>), so the builder and the viewer make the same key without a DAT entry's
@@ -40,12 +40,13 @@ public static class HdInterfaceKey
     public static HdInterfaceArtIdentity Identity(string fileName, ReadOnlySpan<byte> payload)
         => new(HdPackPath.Sha256(payload), payload.Length, NameSha256(fileName));
 
-    /// <summary>The question for one decoded interface frame (<paramref name="rgba"/> is <c>width × height × 4</c> bytes).</summary>
-    public static HdSpriteQuery Query(HdInterfaceArtIdentity art, int frame, int width, int height, ReadOnlySpan<byte> rgba)
+    /// <summary>The question for one decoded interface frame (<paramref name="rgba"/> is <c>width × height × 4</c> bytes) drawn with the palette slot <paramref name="palette"/>.</summary>
+    public static HdSpriteQuery Query(HdInterfaceArtIdentity art, int frame, int width, int height, ReadOnlySpan<byte> rgba, int palette = 0)
     {
         ArgumentNullException.ThrowIfNull(art);
+        if (palette is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(palette));
         if (frame < 0 || width <= 0 || height <= 0 || rgba.Length != (long)width * height * 4) throw new ArgumentException("Legacy RGBA must be width × height × 4 bytes.", nameof(rgba));
-        return new(new(art.PayloadSha256, art.ViewLength, 0, frame, 0), art.NameSha256, new(width, height, HdPackPath.Sha256(rgba)));
+        return new(new(art.PayloadSha256, art.ViewLength, 0, frame, palette), art.NameSha256, new(width, height, HdPackPath.Sha256(rgba)));
     }
 }
 

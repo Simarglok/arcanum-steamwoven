@@ -229,7 +229,7 @@ public partial class TerrainViewerApp
     // and the opening reads the view anew. An opening that comes first does all of it as before.
     private ObjectMark? _inventoryOpenWarmSession;
     // The pictures still to make: null before the view was asked, empty once the session is done.
-    private Queue<string>? _inventoryOpenWarmPictures;
+    private Queue<(string Item, bool Worn)>? _inventoryOpenWarmPictures;
 
     private void TickInventoryOpenWarm()
     {
@@ -244,12 +244,12 @@ public partial class TerrainViewerApp
             if (_inventoryOpenWarmPictures is null)
             {
                 var view = InventoryView(null);
-                _inventoryOpenWarmPictures = new(view.Grid.Select(item => item.Entity).Concat(view.Doll.Select(slot => slot.Entity).OfType<string>()));
+                _inventoryOpenWarmPictures = new(view.Grid.Select(item => (item.Entity, false)).Concat(view.Doll.Select(slot => slot.Entity).OfType<string>().SelectMany(item => new[] { (item, true), (item, false) })));
                 GD.Print($"ARC-UI-3419 inventory opening warm view items={_inventoryOpenWarmPictures.Count}");
                 return;
             }
             var started = Stopwatch.GetTimestamp();
-            do (look.ItemArt(_inventoryOpenWarmPictures.Dequeue()) as HdInterfaceTexture)?.Warm();
+            do (InventoryItemArt(_inventoryOpenWarmPictures.Peek().Item, _inventoryOpenWarmPictures.Dequeue().Worn) as HdInterfaceTexture)?.Warm();
             while (_inventoryOpenWarmPictures.Count > 0 && Stopwatch.GetElapsedTime(started).TotalMilliseconds < WarmSliceMilliseconds);
             if (_inventoryOpenWarmPictures.Count == 0) GD.Print("ARC-UI-3419 inventory opening warmed");
         }

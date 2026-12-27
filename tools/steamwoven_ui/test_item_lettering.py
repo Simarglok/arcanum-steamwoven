@@ -41,6 +41,13 @@ class Fonts(unittest.TestCase):
                 lettering.fetch(Path(folder), say=said.append)
                 self.assertIn("SIL OFL 1.1", said[0])
 
+    def test_a_download_lands_whole_under_its_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fonts = {"a": ("a.ttf", "ofl/a/", "SIL OFL 1.1", hashlib.sha256(b"x").hexdigest())}
+            with mock.patch.object(lettering, "FONTS", fonts), mock.patch.object(lettering.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"x")):
+                lettering.fetch(Path(folder), say=lambda _: None)
+            self.assertEqual([p.name for p in Path(folder).iterdir()], ["a.ttf"])
+
 
 @unittest.skipIf(np is None, "numpy, scipy and Pillow come with the item tools' environment")
 class Letters(unittest.TestCase):
@@ -97,20 +104,30 @@ class Letters(unittest.TestCase):
         out = lettering.letter(paper, [self.line("HHHHHHHHHH", align="fit", ink=(120, 120, 120), strength=1.0)], self.folder)
         self.assertGreater(out[32:46, 30:60, 0].min(), 1.8 * out[32:46, 110:138, 0].min())
 
-    def test_nothing_is_drawn_outside_the_item(self):
+    def test_a_line_that_loses_ink_is_refused(self):
         paper = self.paper()
         paper[:, 80:] = 0
-        out = lettering.letter(paper, [self.line(align="fit")], self.folder)
-        self.assertTrue((out[:, 80:] == 0).all())
+        with self.assertRaisesRegex(lettering.LetteringError, "past the item"):
+            lettering.letter(paper, [self.line(align="fit")], self.folder)
+        for bad in (self.line(base=2), self.line("HHHHHH", x0=25, x1=55, align="fit")):
+            with self.assertRaisesRegex(lettering.LetteringError, "cut off"):
+                lettering.letter(self.paper(), [bad], self.folder)
+
+    def test_a_letter_the_font_lacks_is_refused(self):
+        for text, why in (("W\u4e2dR", "has no"), (" ", "without text")):
+            with self.assertRaisesRegex(lettering.LetteringError, why):
+                lettering.letter(self.paper(), [self.line(text)], self.folder)
 
     def test_what_cannot_be_set_is_refused(self):
-        for bad, why in ((self.line(base=90), "does not lie"), (self.line(font="slab"), "no font")):
+        for bad, why in ((self.line(base=90), "cut off"), (self.line(font="slab"), "no font")):
             with self.assertRaisesRegex(lettering.LetteringError, why):
                 lettering.letter(self.paper(), [bad], self.folder)
         with self.assertRaisesRegex(lettering.LetteringError, "quad"):
             lettering.letter(self.paper(), [self.line()], self.folder, size=(3, 3))
+        with self.assertRaisesRegex(lettering.LetteringError, "quad"):
+            lettering.clear(self.paper(), (1, 1, 5, 5), quad=((1, 1), (9, 1), (9, 9), (1, 9)))
         with self.assertRaisesRegex(lettering.LetteringError, "no area"):
-            lettering.letter(self.paper(), [self.line()], self.folder, ((1, 1), (1, 1), (1, 1), (1, 1)), (3, 3))
+            lettering.letter(self.paper(), [self.line()], self.folder, ((1, 1), (1, 1), (1, 1), (1, 1)), (40, 20))
 
     def test_clear_takes_marks_off_and_leaves_the_rest(self):
         marked = lettering.letter(self.paper(), [self.line(align="fit")], self.folder)

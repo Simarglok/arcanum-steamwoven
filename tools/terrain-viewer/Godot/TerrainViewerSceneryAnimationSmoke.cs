@@ -33,7 +33,7 @@ public partial class ViewerToolsApp
             _canvas!.SetAreaMovingBodies(AreaMovingCommands());
             // The nearest loops near the PC whose T0 body the canvas draws (a roof or a fade can hide one).
             AreaSceneryLoop? loop = null;
-            foreach (var candidate in animation.Loops.Where(l => SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null)
+            foreach (var candidate in animation.Loops.Where(l => l.Frames.Count > 1 && SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null)
                 .OrderBy(l => Math.Max(Math.Abs(l.Loop.X - pc.X), Math.Abs(l.Loop.Y - pc.Y))).Take(4))
             {
                 var t0 = area.Plan.Commands.Single(c => c.Identity == candidate.Key);
