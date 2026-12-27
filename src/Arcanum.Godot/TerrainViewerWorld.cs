@@ -616,6 +616,8 @@ public partial class TerrainViewerApp
             FollowAreaAmbient(); lap?.Step("walls"); FollowAreaWalls(); lap?.Step("roofs"); FollowAreaRoofs();
             // ARC-COMBAT-005: fallen bodies move like companions, from the frame repository with their poses.
             lap?.Step("combat");
+            // The monster bodies come first: the fallen poses are read from them (ARC-RENDER-6353).
+            SyncTraitBodies();
             SyncAreaCombatBodies();
             // ARC-RENDER-033: destroyed ART and items lying away from a T0 body.
             lap?.Step("ground");
@@ -624,7 +626,6 @@ public partial class TerrainViewerApp
             lap?.Step("portals");
             FollowAreaPortals();
             lap?.Step("moving");
-            SyncTraitBodies();
             SyncAreaBodyStyles();
             FollowEyeCandyBodies();
             _canvas!.SetAreaMovingBodies(AreaMovingCommands()); _canvas.SetAreaAbsent(_areaCompanions?.Absent);
