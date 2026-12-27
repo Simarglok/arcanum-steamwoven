@@ -273,4 +273,51 @@ public sealed class NpcShotObjectStrikeTests
         Assert.IsTrue(owner.QueryObject(other).Damage > 0);
         Assert.AreEqual(0, owner.QueryObject(door).Damage);
     }
+
+    // A follower ordered to attack an item on the ground (ledger R5766): the hero's own item steps with the NPC as the attacker.
+    // An item the session laid on the ground (made there, or dropped by the hero) is struck as one of the map's data is, until it is destroyed.
+    [TestMethod]
+    public void AnAttackStrikesAnItemTheSessionLaidOnTheGround()
+    {
+        using var owner = ObjectAttackStateTests.Owner();
+        var fighter = Combat("wolf");
+        var laid = owner.CreateGroundItem(owner.Version, new(SessionItemType.Food, 10081, 7001, 10081), Exterior, new(300, 400), new CreatedItemsStateTests.OpenMap()).Item!;
+        var item = new SessionWearItem(laid, new ItemCondition(4, 0, 0, false));
+        var facts = new SessionObjectBaseline { Kind = DamageableObjectKind.Item, Material = ObjectMaterial.Glass };
+        SessionObjectAttackResult Blow() => owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = item, ItemFacts = facts });
+        for (var blow = 0; blow < 100 && owner.QueryItemCondition(laid, item.Baseline) is { Broken: false }; blow++) Assert.AreEqual(GameSessionFailure.None, Blow().Failure);
+        Assert.IsTrue(owner.QueryItemCondition(laid, item.Baseline) is null or { Broken: true });
+        for (var blow = 0; blow < 100 && owner.QueryItemCondition(laid, item.Baseline) is not null; blow++) Blow();
+        Assert.AreEqual(GameSessionFailure.ObjectUnavailable, Blow().Failure, "a destroyed item is no target");
+    }
+
+    [TestMethod]
+    public void AnNpcBreaksAnItemOnTheGroundInMelee()
+    {
+        using var owner = ObjectAttackStateTests.Owner();
+        var fighter = Combat("wolf");
+        var vase = new SessionWearItem("vase", new ItemCondition(4, 0, 0, false));
+        var facts = new SessionObjectBaseline { Kind = DamageableObjectKind.Item, Material = ObjectMaterial.Glass, Trapped = true };
+        SessionObjectAttackResult? last = null;
+        for (var blow = 0; blow < 100 && last?.Item?.Break != ItemBreakStep.Broken; blow++)
+        {
+            last = owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = vase, ItemFacts = facts });
+            Assert.AreEqual(GameSessionFailure.None, last.Failure);
+        }
+        Assert.AreEqual(ItemBreakStep.Broken, last!.Item!.Value.Break);
+        Assert.IsTrue(owner.QueryItemCondition("vase", vase.Baseline)!.Value.Broken);
+        Assert.IsFalse(last.Ranged, "bare hands: the trap gets the follower as its triggerer");
+        Assert.AreEqual(SessionObjectHostSteps.TrapFires | SessionObjectHostSteps.BustScript | SessionObjectHostSteps.BustSound | SessionObjectHostSteps.WitnessesHearBreak, last.Host);
+        Assert.AreEqual(GameSessionFailure.ObjectUnavailable, owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = new("cup", new(4, 0, 0, false)), ItemFacts = facts }).Failure, "an item in a chest");
+        Assert.AreEqual(GameSessionFailure.InvalidObject, owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = vase }).Failure, "no facts");
+        Assert.AreEqual(GameSessionFailure.InvalidObject, owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = vase, ItemFacts = facts, Wall = true }).Failure, "one target only");
+    }
+
+    [TestMethod]
+    public void AnArrowsStrikeOnAnObjectIsARangedOne()
+    {
+        using var owner = Owner();
+        var archer = Combat(Archer, BowFields());
+        Assert.IsTrue(owner.LandNpcShotOnObject(owner.Version, Shot(owner, archer, hit: true), new(archer) { Target = Door(points: 400), AttackerWorn = Worn() }).Ranged);
+    }
 }

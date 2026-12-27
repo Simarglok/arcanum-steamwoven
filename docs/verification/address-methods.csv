@@ -150,6 +150,7 @@ Arcanum.Presentation,Write,,exempt,host
 Arcanum.Scripting,Comment,,exempt,host
 Arcanum.Scripting,FinishJoinWithoutNode,,exempt,reference
 Arcanum.Scripting,FormatName,,exempt,reference
+Arcanum.Scripting,Guard,,exempt,host
 Arcanum.Scripting,MissingLine,,pending,
 Arcanum.Scripting,OpenService,,exempt,host
 Arcanum.Scripting,OpensWindow,,pending,
@@ -1265,6 +1266,7 @@ Arcanum.World,StepTurn,,pending,
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
 Arcanum.World,SubstituteContainer,,pending,
+Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
 Arcanum.World,Support,,pending,
 Arcanum.World,TakeSoundBegins,,exempt,host
@@ -1309,6 +1311,7 @@ Arcanum.World,WalkCheck,,pending,
 Arcanum.World,WalkCheckNpc,,exempt,host
 Arcanum.World,WalkerKind,,exempt,host
 Arcanum.World,Wearing,,pending,
+Arcanum.World,Wield,,exempt,host
 Arcanum.World,WieldStart,,pending,
 Arcanum.World,Wielder,,pending,
 Arcanum.World,WillKos,,exempt,host

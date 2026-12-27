@@ -216,7 +216,7 @@ public partial class TerrainViewerApp
             DropMap = AreaDropMapNow,
             // ARC-WORLD-1157 (SZ6): a generator's off-screen option reads the game window and the generator's drawn rectangle.
             Screen = () => new RestockScreen(this),
-            HeroWorn = () => AreaCombatHost.HeroWorn(session, _areaKitDurability),
+            HeroWorn = () => _combatHost?.HeroWornNow(session, _areaKitDurability),
             // ARC-AI-2673 (ledger DSV5): an NPC's repair of an item the PC holds; a kit item's baseline lives in the hero load, not in the session.
             HeroItemCondition = entity => _inventoryHost?.RepairBaseline(session, entity, _areaKitDurability),
             HeroCombatMode = CombatModeContext,

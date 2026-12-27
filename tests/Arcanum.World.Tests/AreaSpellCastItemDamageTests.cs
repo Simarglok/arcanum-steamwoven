@@ -203,6 +203,30 @@ public sealed class AreaSpellCastItemDamageTests
     }
 
     [TestMethod]
+    [DataRow(0x1L, false)]
+    [DataRow(0x21L, true)]
+    public void AWeaponTheHeroFoundIsListedWithItsOwnNoDropFlag(long itemFlags, bool noDrop)
+    {
+        const int flagsSlot = 36;
+        var row = Item(3, 0, VaseX, VaseY);
+        row = row with { EffectiveFields = [.. row.EffectiveFields.Select(field => field.Slot == flagsSlot ? Field(flagsSlot, itemFlags) : field)] };
+        var kind = new SessionItemKind(SessionItemType.Weapon, 15199, 6000, 6001);
+        var found = new AreaInventoryMap(1, new([], [new SessionSeedItem(Entity(3), new(kind, 1, 0, 0, null, []), new CellCoord(VaseX, VaseY))]), new Dictionary<string, AreaObjectRecord> { [Entity(3)] = row });
+        var inventory = new AreaInventoryHost([found]);
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, Entity(3), _ => SessionInsertVerdict.Accepted).Disposition);
+        var blade = new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Weapon, HitPoints = 10, MaxHitPoints = 10,
+            Weapon = new EquipmentWeapon { Skill = CombatSkill.Melee, Damage = DamageRanges.None with { Normal = new(2, 8) }, SpeedFactor = 15, CriticalHitChart = CriticalHitChart.Cutting, CriticalMissChart = CriticalMissChart.Bladed },
+        };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, Entity(3), EquipmentSlot.Weapon, new(kind, [], false, blade), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
+        var worn = new AreaSpellCastMap(session, 1, Steps(), [row], new AreaCombatHost(inventory), () => null, () => null).WornBySlot(SessionSpellCaster.Hero)!;
+        Assert.AreEqual((Entity(3), noDrop), (worn[EquipmentSlot.Weapon].Entity, worn[EquipmentSlot.Weapon].NoDrop));
+    }
+
+    [TestMethod]
     public void AnUnlistedItemOrWithoutTheItemHostTakesNone()
     {
         var f = Create();
@@ -247,6 +271,14 @@ public sealed class AreaSpellCastItemDamageTests
         var bySlot = withKit.WornBySlot(SessionSpellCaster.Hero)!;
         Assert.AreEqual(("kit:1", 1), (bySlot[EquipmentSlot.Weapon].Entity, bySlot.Count));
         Assert.IsNull(new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null).WornBySlot(SessionSpellCaster.Hero), "no kit values: unknown items, not an empty slot");
+        // An item the session made for the hero is listed beside the kit's and hides no weapon from the spell.
+        var held = new AreaCombatHost(new AreaInventoryHost([], prototypeFields: _ => fields), number => number == 2001 ? fields : null);
+        var helm = session.CreateItemForHero(session.Version, new(SessionItemType.Armor, 2002, 6002, 6003), _ => SessionInsertVerdict.Accepted).Item!;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, helm, EquipmentSlot.Helmet, new(new(SessionItemType.Armor, 2002, 6002, 6003), [], false,
+            new EquipmentItem { Kind = EquipmentItemKind.Armor, HitPoints = 10, MaxHitPoints = 10, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Helmet } }), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
+        var all = new AreaSpellCastMap(session, 1, Steps(), rows, held, () => null, () => null, heroKit: () => kit).WornBySlot(SessionSpellCaster.Hero)!;
+        Assert.AreEqual(("kit:1", helm), (all[EquipmentSlot.Weapon].Entity, all[EquipmentSlot.Helmet].Entity));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Unequip(session.Version, EquipmentSlot.Helmet, _ => SessionInsertVerdict.Accepted).Disposition);
         Assert.IsNull(withKit.DropMap, "no drop map given");
         var dropMap = new NoDrops();
         Assert.AreSame(dropMap, new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null, dropMap: () => dropMap).DropMap);

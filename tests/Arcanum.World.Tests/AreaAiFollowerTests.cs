@@ -617,6 +617,24 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(0, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
     }
 
+    // Ledger R5767-1 (0x4A8940 over the leader's followers, 0x4A8AA0): the healer itself and the hero are unhurt, so the skill goes to the other companion.
+    [TestMethod]
+    public void Out_of_danger_a_companion_heals_another_companion_of_the_hero_and_spends_one_use_of_its_item()
+    {
+        var (session, host, _, other, companion) = Open(healer: true, enemyLed: true);
+        var life = host.FollowerLifeTargets().Single(target => target.Entity == other);
+        Assert.IsFalse(host.Heal(companion), "nobody is hurt");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = session.QueryLife(life).View!.Status.MaxHitPoints / 3 }).Disposition);
+        var hurt = session.QueryLife(life).View!.Status.HitPoints;
+        Assert.IsTrue(host.Heal(companion), $"the heal step chose: {host.Find(other)?.HealthPercent} %, followers {string.Join(",", host.Followers(Pc))}");
+        StringAssert.Contains(host.TraceOf(companion)!.Item, $"heal {other} {AiHealStep.HealSkill} spell=-1 item={Entity(2)}");
+        host.Perform(companion);
+        var heal = Run(host, companion).Single(n => n.Kind == AreaAiNoticeKind.Skill && n.Npc == companion).Heal ?? throw new AssertFailedException(host.TraceOf(companion)?.Skill ?? "no heal");
+        Assert.AreEqual(GameSessionDisposition.Changed, heal.Disposition, $"{heal.Failure}");
+        Assert.IsTrue(heal.ItemDestroyed || heal.UsesLeft is Uses - 1, "the heal spends one use");
+        Assert.AreEqual(heal.Check!.Success, session.QueryLife(life).View!.Status.HitPoints > hurt);
+    }
+
     // ARC-WORLD-2117 (0x4AABE0 → 0x45DE00 → 0x4B0EE0): the danger setter reads the DIRECT leader's charisma, an NPC leader's too: FLEE under a leader of charisma 20 or more becomes COMBAT_FOCUS, under a lesser one stays FLEE.
     [TestMethod]
     public void An_npc_led_by_a_companion_flees_only_when_the_companions_charisma_is_below_twenty()

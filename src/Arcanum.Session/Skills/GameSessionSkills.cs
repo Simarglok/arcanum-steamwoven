@@ -120,8 +120,8 @@ public sealed partial class GameSessionOwner
     /// Sets the hero's training in a skill (ARC-SKILLS-004; the dialog action TR, the source's training setters 0x4C6170 and
     /// 0x4C6850) through <see cref="SkillRules.SetTraining"/> with the skill's effective level now: one tier up at a time, any tier
     /// down, the tier's minimum level. A refused tier, or the same tier, changes nothing (<see cref="GameSessionDisposition.NoChange"/>,
-    /// with the rules' answer). The source then runs the Educator update for an Educator PC; the session holds the hero's background
-    /// (ARC-WORLD-069) but not the Educator update, so nothing follows. Refused, in order: no hero (<see cref="GameSessionFailure.SkillsUnavailable"/>), an undefined skill or tier
+    /// with the rules' answer). After an accepted tier, the same one included, the source runs the Educator update: the host calls
+    /// <see cref="TeachFollower"/> for each follower. Refused, in order: no hero (<see cref="GameSessionFailure.SkillsUnavailable"/>), an undefined skill or tier
     /// (<see cref="GameSessionFailure.InvalidSkill"/>), the version, the revision.
     /// </summary>
     public SessionSkillTrainingResult SetHeroSkillTraining(GameSessionVersion expected, Skill skill, SkillTraining training)
@@ -143,6 +143,14 @@ public sealed partial class GameSessionOwner
         hero.Apply(hero.State.With([.. hero.State.Stats], hero.State.Level, hero.State.Experience, hero.State.UnspentPoints, advancement));
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, change, Version);
+    }
+
+    /// <summary>An Educator hero teaches one of its followers (<see cref="EducatorRules.Teach"/>); <paramref name="loaded"/> and <paramref name="modifiers"/> as <see cref="LevelFollower"/> takes them. NoChange when the hero is
+    /// no Educator or the follower learns nothing. Refused, in order: an invalid sheet or modifiers, an NPC that is no direct follower of the hero, the version, the budget of records, the revision.</summary>
+    public SessionTeachingResult TeachFollower(GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers)
+    {
+        ThrowIfDisposed();
+        return FollowerTeaching.Teach(_core, _party, _advancement, _limits.MaxAdvancementRecords, _hero?.State.Background == EducatorRules.Background ? HeroSkills() : null, expected, loaded, modifiers);
     }
 
     private SessionSkillTrainingResult RejectSkill(GameSessionFailure failure) =>

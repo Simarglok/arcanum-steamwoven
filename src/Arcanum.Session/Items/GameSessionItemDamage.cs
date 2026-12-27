@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!ValidItemDamage(item, facts)) return RejectItemDamage(GameSessionFailure.InvalidItem);
-        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity) && (!_inventory.LiesPlaced(item.Entity) || ItemInFlight(item.Entity))) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
+        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity)) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
         var result = DamageItem(expected, item.Entity, item.Baseline, Math.Clamp(amount, 0, ItemDurabilityLimits.MaxDamageStep), destroyPoint: true,
             onGround ? null : new HeldItemBreak(attacker));
         if (result.Disposition == GameSessionDisposition.Rejected) return RejectItemDamage(result.Failure);

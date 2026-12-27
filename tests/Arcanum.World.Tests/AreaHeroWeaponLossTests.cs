@@ -24,6 +24,7 @@ public sealed class AreaHeroWeaponLossTests
     public void A_dropped_destroyed_or_broken_weapon_of_the_struck_side_counts()
     {
         Assert.IsTrue(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.DropWeapon, SessionCriticalStepOutcome.Dropped)], null), "message 0x13");
+        Assert.IsTrue(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.ArmHitWeapon, SessionCriticalStepOutcome.Dropped)], null), "message 0x13 of a crippled arm");
         Assert.IsTrue(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], Wear(SessionWearStepKind.WeaponDestroy, ItemBreakStep.Deleted)), "message 0x16");
         Assert.IsTrue(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], Wear(SessionWearStepKind.WeaponDamage, ItemBreakStep.Broken)), "message 0x17");
     }
@@ -32,7 +33,8 @@ public sealed class AreaHeroWeaponLossTests
     public void Other_steps_and_other_sides_do_not_count()
     {
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], null));
-        Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.ArmHitWeapon, SessionCriticalStepOutcome.Dropped)], null), "an arm hit is another branch");
+        Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.ArmHitShield, SessionCriticalStepOutcome.Dropped)], null), "the shield's drop asks nothing");
+        Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.ArmHitWeapon, SessionCriticalStepOutcome.Kept)], null), "the arm still holds it");
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.DropWeapon, SessionCriticalStepOutcome.Kept)], null), "no drop happened");
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(SessionCriticalStepKind.DropWeapon, SessionCriticalStepOutcome.Dropped, DamageRecipient.Attacker)], null), "the attacker's own");
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Attacker, [Critical(SessionCriticalStepKind.DropWeapon, SessionCriticalStepOutcome.Dropped)], null), "the struck side is the target of this hit");
@@ -40,5 +42,24 @@ public sealed class AreaHeroWeaponLossTests
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], Wear(SessionWearStepKind.WeaponDestroy, ItemBreakStep.Deleted, skip: SessionWearSkip.Invulnerable)), "an invulnerable weapon is skipped");
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], Wear(SessionWearStepKind.AttackerWeapon, ItemBreakStep.Broken, DamageRecipient.Attacker)), "the attacker's wear is case b");
         Assert.IsFalse(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [], Wear(SessionWearStepKind.Armor, ItemBreakStep.Broken, slot: EquipmentSlot.Armor)), "armour is no weapon");
+    }
+
+    [TestMethod]
+    [DataRow(SessionCriticalStepKind.DropWeapon)]
+    [DataRow(SessionCriticalStepKind.ArmHitWeapon)]
+    public void A_refused_drop_counts_as_the_original_reads_no_answer(SessionCriticalStepKind kind) =>
+        Assert.IsTrue(AreaHeroWeaponLoss.TookStruckWeapon(DamageRecipient.Target, [Critical(kind, SessionCriticalStepOutcome.Refused)], null));
+
+    [TestMethod]
+    public void A_spells_step_counts_for_the_hero_with_the_setting_on()
+    {
+        static SessionSpellDamageStep Step(string victim, SessionCriticalStepOutcome? outcome) => new(victim, null!, null!, "oid:mage")
+            { Criticals = outcome is { } ended ? [Critical(SessionCriticalStepKind.DropWeapon, ended)] : [] };
+        Assert.IsTrue(AreaHeroAutoSwitch.LostToSpell(true, Step(SessionSpellCaster.Hero, SessionCriticalStepOutcome.Dropped)));
+        Assert.IsTrue(AreaHeroAutoSwitch.LostToSpell(true, Step(SessionSpellCaster.Hero, SessionCriticalStepOutcome.Refused)));
+        Assert.IsFalse(AreaHeroAutoSwitch.LostToSpell(false, Step(SessionSpellCaster.Hero, SessionCriticalStepOutcome.Dropped)), "the setting is off");
+        Assert.IsFalse(AreaHeroAutoSwitch.LostToSpell(true, Step("oid:guard", SessionCriticalStepOutcome.Dropped)), "an NPC's weapon is its AI's");
+        Assert.IsFalse(AreaHeroAutoSwitch.LostToSpell(true, Step(SessionSpellCaster.Hero, SessionCriticalStepOutcome.NoItem)), "nothing was wielded");
+        Assert.IsFalse(AreaHeroAutoSwitch.LostToSpell(true, Step(SessionSpellCaster.Hero, null)), "a spell that takes no weapon");
     }
 }

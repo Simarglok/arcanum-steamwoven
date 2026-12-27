@@ -743,6 +743,35 @@ public sealed class AreaObjectBreakHostTests
         });
     }
 
+    // Ledger R5766 (OD4, OD15): a follower's blow broke the object.
+    [TestMethod]
+    public void An_npc_whose_blow_broke_the_object_is_the_bust_breaker_and_in_melee_the_traps_triggerer()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var chest = Row(1, Container, 30001, 830);
+            var follower = Row(2, 16, 0, 0);
+            var probe = new Probe();
+            var (host, _) = Hosts(session, content, probe, true, chest, follower);
+            var entity = AreaUseScriptHost.EntityId(follower);
+            var triggerers = new List<string>();
+            var traps = new AreaTraps(session, host, [chest, follower], _ => false, () => probe.Effects with { ApplyByCritter = (who, _, _, _, _) => { triggerers.Add(who); return SessionTrapEffectResult.None; } });
+            var rules = session.Rules.Scripts;
+
+            var melee = AreaObjectBreakHost.Run(host, traps, chest, Both, byHero: false, ranged: false, rules, entity, struck: true);
+            Assert.AreEqual(SessionTrapOutcome.Fired, melee.Trap!.Outcome);
+            CollectionAssert.AreEqual(new[] { entity }, triggerers);
+            CollectionAssert.AreEqual(new[] { entity + ":4" }, probe.Damaged.ToArray(), "the BUST script names the follower");
+            Assert.AreEqual(0, probe.Order.Count, "neither the hero's effect nor the one with no triggerer");
+
+            AreaObjectBreakHost.Run(host, traps, chest, Both, byHero: false, ranged: true, rules, entity, struck: true);
+            Assert.AreEqual(1, triggerers.Count, "a ranged blow has no triggerer");
+            Assert.AreEqual(1, probe.Order.Count(o => o.StartsWith("trap-none")));
+            CollectionAssert.AreEqual(new[] { entity + ":4", entity + ":4" }, probe.Damaged.ToArray(), "but still a breaker");
+        });
+    }
+
     [TestMethod]
     public void An_object_that_is_the_attacker_of_a_break_is_the_bust_breaker_and_fires_the_trap_with_no_triggerer()
     {

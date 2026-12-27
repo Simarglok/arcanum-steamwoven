@@ -114,7 +114,7 @@ public sealed partial class AreaAiHost
             moved.Add(key);
             if (entity != mover && entity != target) held.Add(ToChart(cell));
         }
-        if (target is not null && Key(target) is { } targetKey) moved.Add(targetKey);
+        if (target is not null && (Key(target) ?? FoughtObject(mover, target)) is { } targetKey) moved.Add(targetKey);
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.Shared.SwitchedOn())
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));

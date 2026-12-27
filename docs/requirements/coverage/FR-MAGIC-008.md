@@ -62,8 +62,6 @@ Smoke stages `summon-undead`, `summon-wall` and `summon-flash`.
 
 ## Left
 
-Experience and guilt for the burning of a piece do not go to the summoner (no issue).
-
 A component with `Clear_Faction:` or `Palette:` is refused; no installed record has one.
 
 ## Documents

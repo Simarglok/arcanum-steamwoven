@@ -26,7 +26,7 @@ public sealed partial class AreaAiHost
     private bool _groundHeld;
 
     // The items an NPC's pickup goal is on its way to, with the cell each lay on at the start: Tile answers it (the item is no critter the host walks) without a query of the map's inventory at every step.
-    // Several NPCs may be after one item; an entry goes when the item is taken or lies nowhere, and with a reset. A load in the middle of a walk loses it (the restored run ends as the object gone).
+    // Several NPCs may be after one item; an entry goes when the item is taken or lies nowhere, and with a reset. A load in the middle of a walk loses it; the item is then found among the map's objects (AreaAiScene.ObjectFacts).
     private readonly Dictionary<string, CellCoord> _pickupItems = new(StringComparer.Ordinal);
 
     private sealed class GroundHold(AreaAiHost host) : IDisposable

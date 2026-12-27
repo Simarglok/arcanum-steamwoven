@@ -190,7 +190,7 @@ fellow follower, with a healing item through the skill goals above (ledger HI1, 
 
 | Part | Original | What it does |
 | --- | --- | --- |
-| Tool | 0x4C91F0 → 0x462760 (HI1) | `HealingItem` is the first item of the NPC's list as the session shows it (`AreaCombatHost.NpcItems`, worn items included, in the list's order) that is a generic item (type 14) with the healing flag (generic flags 0x8); none for the hero. |
+| Tool | 0x4C91F0 → 0x462760 (HI1) | `HealingItem` is the first item of the NPC's list as the session shows it (`AreaCombatHost.NpcItems`, worn items included, in the list's order) that is a generic item (type 14) with the healing flag (generic flags 0x8); without one the first of the substitute container (0x45F650, `AreaCombatHost.SubstituteItems`) of an NPC without a leader within 20 tiles of it, a shopkeeper's goods, whose uses it spends ([R5767-2, R5767-3](../research/ledger/ARC-AI-5767.md)); none for the hero. |
 | Check | 0x4AE570 (SP3, HI2) | `HealSkillAccepts` takes the item's fields (an item an NPC of the map holds), the target the hero or a critter of the map, and a healer that is neither undead (critter flag 0x4) nor mechanical (0x20000000), from its stored critter flags as the host reads them elsewhere. The target's flags are not read (the heal helper's mechanical test, P4, comes first; a dead target takes the resurrect rung instead). |
 | Choice | 0x4A8AA0 (SP2) | Out of danger with the target below 90 % HP the rung writes the pass action 3 with skill 10, the tool and the target; perform starts goal 33, the attempt goal 34 heals through `HealByNpc` (AK3) and spends a use of the item. A companion's skill run holds its own walk (`Holds`) until the goal pops. |
 
@@ -285,9 +285,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
   a grenade the grenade step chose are thrown (a grenade flies as ARC-DEV-258's shot; see [grenade step](#grenade-step-arc-dev-364)), whatever brought them to the NPC (ARC-MAGIC-5723),
   the weapon only without scripts (`ThrowableWeapon` answers no weapon for one with scripts, so the NPC attacks with it); the
   throw and remove-item scripts are not run and the item spells' unwear (0x4CBFC0) is not run.
-- **Action goals.** Pickups (I8b's goals) and goal 40 (the heal skill or pick locks with an item,
-  0x4352C0): the host's calls refuse or do nothing; the item search chooses nothing. ARC-WORLD-116: the heal skill's rung does not
-  search the substitute container of an NPC without a leader (HI1; a companion never has one); an NPC's item use runs no use
+- **Action goals.** Pickups (I8b's goals) and goal 40 with the heal skill (0x4352C0, which no installed item reaches, [R5767-5](../research/ledger/ARC-AI-5767.md)): the host's calls refuse or do nothing; the item search chooses nothing. An NPC's item use runs no use
   script (an item with one goes on as if the script let it, which the trace notes), and a trap device's use, reading a written item
   and a lockpick do nothing; the cancel after an NPC's item use, which in the original returns the player's interface to its normal
   mode and closes an open targeting cursor (NU3), does not touch the viewer's cursor;
@@ -299,7 +297,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
   viewer's orders carry the attack target and run the AI pass through the host; since ARC-WORLD-119 free companions are run as any
   leaderless NPC and the curse's attack event runs). Not ready: a curse from the viewer (reachable by typing the curse word since ARC-UI-2305), the
   curse's insult line, a leave outside an order seen only at the host's next pump or perform (an AI pass in between finds the old
-  run; a leave and a join between two looks, as a second join's leave-first, C5, is not seen at all: the run is kept), an attack order on a non-critter object (the host's world knows critters only), the
+  run; a leave and a join between two looks, as a second join's leave-first, C5, is not seen at all: the run is kept), the
   menu's target cursor drawn as the original's, the comment lines (taunts, near-death, the complaint's upset
   line), the world-map travel's stop and allow calls, the companion's loyalty step still on its own tick beside
   the AI tick (one tick in the original), a visiting companion whose home is the main map's window (no record: it neither fights nor is
