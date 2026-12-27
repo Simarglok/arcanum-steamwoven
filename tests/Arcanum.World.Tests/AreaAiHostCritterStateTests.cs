@@ -137,6 +137,7 @@ public sealed class AreaAiHostCritterStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { HitPoints = 5000 }).Disposition);
         var dying = f.Session.QueryGoals().RunsOf(f.A).Single(r => !r.Done && r.Bottom.Goal == GoalType.Dying).Bottom.Animation;
         Assert.AreEqual(DyingAnimationRules.BlownOutChunk, dying);
+        Assert.IsFalse(host.DeathKeepsFall(f.A), "said at the kill, when the host may still show the fall");
         var seen = new SortedSet<int>();
         Drive(host, step, f.A, () => { if (host.ArtOf(f.A) is (18, var frame)) seen.Add(frame); });
         Assert.AreEqual((18, 4), host.ArtOf(f.A));

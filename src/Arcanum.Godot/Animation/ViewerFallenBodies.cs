@@ -144,7 +144,9 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
         else
         {
             // 0x42BC10 has set frame 0 of the dying animation, so the start (0x42D570) plays it.
-            if (dead) { dyingStarts?.Invoke(); _deathAnimations[key] = wanted; }
+            if (dead) dyingStarts?.Invoke();
+            // The host may still show the pose the kill ended (a get-up, a stun), which no corpse lies in.
+            if (dead && wanted is AreaFallenPoses.FallDown or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg)) _deathAnimations[key] = wanted;
             var delay = dead ? DyingAnimationRules.Start(load.Pose!.Animation, 0, load.FramesPerSecond)!.Value : DyingAnimationRules.Delay(load.FramesPerSecond);
             next = new(wanted, dead, deathMs, load, now, delay, dead ? now + DyingAnimationRules.EndMs(load.Frames.Count, delay) : null);
         }
