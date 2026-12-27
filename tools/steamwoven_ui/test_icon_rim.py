@@ -54,6 +54,41 @@ class IconRimTests(unittest.TestCase):
         np.testing.assert_allclose(self.out[245, 128], 60.0)
         np.testing.assert_allclose(self.out[128, 245], 60.0)
 
+    def test_the_packs_own_rim_gives_way_to_the_stone_and_the_inside_stays(self) -> None:
+        frame = np.random.default_rng(1).uniform(40, 80, (256, 256, 3))
+        want = frame.copy()
+        frame[:12], frame[-12:], frame[:, :12], frame[:, -12:] = ((250.0,) * 3,) * 4       # a pale rim three units wide
+        for rows in (slice(0, 20), slice(-20, None)):
+            for columns in (slice(0, 20), slice(-20, None)):
+                frame[rows, columns] = 250.0                                             # and its notches
+        out = ir.bare_stone(frame)
+        self.assertLess(out.max(), 90)
+        np.testing.assert_array_equal(out[28:228, 28:228], want[28:228, 28:228])
+        np.testing.assert_array_equal(out[40:216, 16:28], want[40:216, 16:28])
+
+    def test_the_neighbours_dark_outline_does_not_come_along(self) -> None:
+        original, _, neighbour = pictures()
+        for turn in range(4):
+            np.rot90(neighbour, turn)[7] = 20.0
+        across = [ir.rim(original, neighbour, even)[:8, 128, 0] for even in (False, True)]
+        self.assertLess(across[0][7], 60)
+        np.testing.assert_allclose(across[1], BRASS[0], atol=2)
+
+    def test_each_icon_is_made_of_its_own_frame(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root, pack = Path(folder) / "local", Path(folder) / "pack"
+            (pack / ir.ICONS).mkdir(parents=True)
+            original, _, neighbour = pictures()
+            for art, name in ir.NAMES.items():
+                (root / f"census/frames/{art}-x").mkdir(parents=True)
+                Image.fromarray(original.astype(np.uint8), "RGB").save(root / f"census/frames/{art}-x/f0.png")
+                Image.fromarray(np.full((256, 256, 3), art - 400, np.uint8), "RGB").save(pack / ir.ICONS / f"{name}-f000.png")
+            for art in ir.NAMES:
+                out = Path(folder) / f"{art}.png"
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(ir.main(["--art", str(art), "--local-root", str(root), "--pack", str(pack), "--out", str(out)]), 0)
+                self.assertEqual(Image.open(out).getpixel((128, 128))[:3], (art - 400,) * 3)
+
     def test_main_writes_the_frame_and_never_into_the_pack(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             root, pack = Path(folder) / "local", Path(folder) / "pack"

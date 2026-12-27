@@ -82,7 +82,7 @@ Stand-ins, each a later slice's:
   companions the viewer's group carried here, standing where the group places them, never on their home-map cell; their combat values,
   worn items and the items' spells come from the resolver); in a square query a companion comes after the rows of the swept cells;
 - an NPC wields no weapon in a spell's context (MG36 only reaches a caster with a weapon);
-- spell damage to objects other than critters is ready since ARC-DEV-255 for the viewer's doors, windows, containers, scenery and traps ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)); since ARC-COMBAT-025 an item lying on the ground and an acid's worn items (an NPC's, the hero's starting kit) take the damage step too ([item damage](object-damage-runtime.md#damage-to-items-that-is-no-hero-attack-arc-combat-025)); any other item the hero wears is not listed.
+- spell damage to objects other than critters is ready since ARC-DEV-255 for the viewer's doors, windows, containers, scenery and traps ([object damage](object-damage-runtime.md#damage-that-is-no-hero-attack-arc-dev-255)); since ARC-COMBAT-025 an item lying on the ground and an acid's worn items (an NPC's, the hero's) take the damage step too ([item damage](object-damage-runtime.md#damage-to-items-that-is-no-hero-attack-arc-combat-025)); one worn item of the hero whose condition does not read leaves its list empty.
 
 ## The run host (`SessionSpellCaster`)
 
@@ -769,7 +769,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   with no art, so its END_CALLBACK Destroy runs at once and takes all five pieces in one action.
 - **The wall's burn (GT77, GT94, SUM4).** A created scenery whose start rule admits a loop gets one on the viewer's scenery host (goal 1, or goal 77 for `OSCF_IS_FIRE`) the first time it is shown, and is
   drawn at the loop's frame. The burn of a summoned piece has the summoner as its source: the source and the NPCs led by a PC source are spared, the source's stat 16 × 5 / 100 − 1 is added before a
-  round's doubling (order F1-low), and the victim's AI hears the attack (0x4A9650); a spared victim does not spend the round gate. The source is the viewer's, not saved: the first loop of the object in a
+  round's doubling (order F1-low), and the victim's AI hears the attack (0x4A9650); a spared victim does not spend the round gate. The wound's pool share, the kill and its guilt are the source's as a spell's are (ARC-MAGIC-5780, ledger [R5780](../research/ledger/ARC-MAGIC-5780.md)). The source is the viewer's, not saved: the first loop of the object in a
   session has it (after a load too, as the original saves the run with its slot), a loop started again on a new host (a window shown again, the sector reload) or after a sweep has none and burns
   everyone, as the original's restarted run.
 - **Lost callbacks.** The overlay runs are saved since ARC-MAGIC-1280 (a quick load brings them back with their tag; an eye candy whose spell run is gone is written with no tag) and are given up with their map or window. A run that can only be waiting for a callback (an END with END_CALLBACK components, or a processed BEGIN
@@ -793,7 +793,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   A created scenery with a destroyed art, a respawn or a BUST script is not handled (no installed summon or script makes one, SUM11, CSO1). Scenarios: `QuestScenarioWallBreaksRealDataTests` (`DAT_ROOT`), smoke stage `summon-wall`.
 
 **Not ready.** Critter summons (E1-e), a Dispel on a summoned scenery object (SUM8: it ends the run that made it and so that run's END, which is done by [Dispel](#dispel-arc-magic-034)), the summon branch of the object-gone endings (DS4: an active run whose summoned list holds a destroyed object ends by event;
-today only the run that destroys its own objects does so, and it is the one being processed), the network paths, the burn's experience, blame and witnesses, a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
+today only the run that destroys its own objects does so, and it is the one being processed), the network paths, a lost callback of a timed or maintained run (it is not called back; its CALLBACK line does not run). A creation or
 destroy is a session change inside the run pass: a pass the session then refuses (a full event budget) leaves the object made or gone with the run unchanged.
 
 

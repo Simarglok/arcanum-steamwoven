@@ -107,7 +107,7 @@ public static class WorldAssembly
         return session.Kill(session.Version, combat.Target);
     }
 
-    /// <summary>A script's combat read of an NPC: a companion's by identity through the record resolver (its home map's rows), any other NPC's as the shown map's.</summary>
+    /// <summary>A script's combat read of an NPC: a companion's by identity through the record resolver (its home map's rows), any other NPC's, placed or created, as the shown map's.</summary>
     public static SessionCritterCombatBuild ScriptNpcBuild(AreaCombatHost combat, GameSessionOwner session, int shownMap, string npc, bool companion) =>
         companion || CarriedBody(combat, session, shownMap, npc) ? combat.Build(session, npc) : combat.Build(session, shownMap, npc);
 

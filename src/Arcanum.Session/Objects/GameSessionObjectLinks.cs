@@ -3,7 +3,7 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-DEV-095 (MIG7d, TM10, GR36): one link field of an object's directory entry, found by the holder's identity: the holder's entity, the
 /// field, the map the holder stood on when the link was last written and the targets. A target is an object's identity, the entity, or the
-/// hero (<see cref="SessionCombatant.IsHero"/>); it is never a position or a map-local name, so it names the same object on any map. The
+/// hero (<see cref="SessionCombatant.IsHero"/>); an object with no identity of its own has a name of its map (<see cref="MapLocalNames.IsLocal"/>), and such a link ends when its holder travels to another map. The
 /// fields are <see cref="ObjectLinkVocabulary"/>'s: a combat focus, who hit the holder last and who it flees from hold one target, the
 /// enemy list holds its entries in the original's order (appended at the end, a removal fills the hole with the last entry). It is a row of the
 /// snapshot section <see cref="GameSessionSnapshot.Objects"/> (<see cref="SessionObjectRecords.Links"/>, schema 65); schema 64 saved the same
@@ -65,6 +65,7 @@ public sealed partial class GameSessionOwner
     // object is not known when the session has not recorded it away). Returns the holders changed.
     private int ApplyOpenMapLinkRule(SessionMapId map, IReadOnlyCollection<string> travelling)
     {
+        _danger.EndMapLocalLinks(map, travelling);
         if (!_rules.Lifecycle.OpeningMapNullsLinksToLeftObjects) return 0;
         var gone = new Dictionary<string, bool>(StringComparer.Ordinal);
         bool Gone(SessionCombatant target)
@@ -81,13 +82,7 @@ public sealed partial class GameSessionOwner
         var changed = 0;
         foreach (var holder in _danger.Records.Values.Where(record => _danger.LinkMaps.TryGetValue(record.Entity, out var at) && at == map).ToArray())
         {
-            var next = holder with
-            {
-                Focus = holder.Focus is { } focus && Gone(focus) ? null : holder.Focus,
-                FleeingFrom = holder.FleeingFrom is { } fleeing && Gone(fleeing) ? null : holder.FleeingFrom,
-                HitBy = holder.HitBy is { } hitBy && Gone(hitBy) ? null : holder.HitBy,
-                Enemies = holder.Enemies.Where(enemy => !Gone(enemy)).ToArray(),
-            };
+            var next = holder.Without(Gone);
             if (next.SameAs(holder)) continue;
             _danger.Put(next);
             changed++;

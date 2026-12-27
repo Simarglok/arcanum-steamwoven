@@ -150,7 +150,7 @@ public sealed class ScrDialogueDispatchTests
         var host = With(program); host.Leaders[npc2] = Pc;
         Assert.AreEqual(ScrOutcome.RunDefault, ScrDispatcher.RunObject(new(Dialog, Npc, Pc, npc2), host).Outcome);
         var noExtra = ScrDispatcher.RunObject(new(Dialog, Npc, Pc, null), host);
-        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.MissingObject, 0), (noExtra.Outcome, noExtra.Stop, noExtra.StopLine));
+        Assert.AreEqual((ScrOutcome.SkipDefault, ScrStop.ReturnSkipDefault, 0), (noExtra.Outcome, noExtra.Stop, noExtra.StopLine), "an absent first object follows nobody (ledger R6309-3)");
         host.PlayerRef = null;
         Assert.AreEqual(ScrStop.MissingObject, ScrDispatcher.RunObject(new(Dialog, Npc, Pc, npc2), host).Stop);
         // A tile or sector script has no attachee.

@@ -38,9 +38,7 @@ The NPCs' day, night, waypoints, standpoints, beds, fidgets and wandering run (A
 
 ## Left
 
-An NPC's heal with an item it aims at another (goal 40) does nothing (no issue).
-
-The substitute container is not searched for a healing item (no issue).
+An NPC's item use of a healing item starts no heal (goal 40); nothing in the installed game reaches it ([#6328](https://github.com/Simarglok/arcanum-steamwoven/issues/6328)).
 
 ## Documents
 

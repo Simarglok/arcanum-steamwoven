@@ -90,11 +90,11 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-COMBAT-1140: what follows an NPC's shot that struck an object or a wall (the AI host's <see cref="AreaAiScene.ObjectStruck"/>, or the arrow's landing): the floaters over the object, the status line, the trap and BUST script
-    /// of a break (no triggerer or breaker: the shooter is an NPC, not modelled), the redraw and the inventory a spill changed. <paramref name="target"/> is null for a wall.
+    /// of a break (the NPC is the breaker, and the triggerer of the trap when its attack was a melee one, ledger R5766), the redraw and the inventory a spill changed. <paramref name="target"/> is null for a wall.
     /// </summary>
     private void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
     {
-        if (target is not null) FinishObjectHit(target, result, ranged: true, byHero: false, attacker: shooter, weapon: weapon);
+        if (target is not null) FinishObjectHit(target, result, ranged: result.Ranged, byHero: false, attacker: shooter, weapon: weapon);
         else
         {
             _attackNotice = "an NPC's shot struck a wall: " + AreaObjectTargets.Describe(result);

@@ -1,5 +1,6 @@
 // smoke zones: as src/Arcanum.World/Scripts/AreaUseScriptHost.cs
 using Arcanum.Data.Area;
+using Arcanum.Data.Combat;
 using Arcanum.Data.Lighting;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
@@ -221,8 +222,8 @@ public sealed partial class AreaUseScriptHost
     // SG4: the item in that inventory location (the hero's worn slots; a holder's items by their location).
     public int? WieldedItemName(ScrObjectRef obj, int location) => Items(obj).FirstOrDefault(item => item.Location == location)?.Name;
 
-    /// <summary>OV3: a row's type field; the PC (no row) is type 15.</summary>
-    public int? ObjectType(ScrObjectRef obj) => IsPc(obj) ? PcType : Row(obj)?.Type;
+    /// <summary>OV3: a row's type field; the PC (no row) is type 15, a scenery the session created (no row: a spell's fire, which is the attacker of its burn) type 3.</summary>
+    public int? ObjectType(ScrObjectRef obj) => IsPc(obj) ? PcType : Row(obj)?.Type ?? (GameSessionOwner.ObjectOriginOf(obj.Code) == SessionObjectOrigin.Scenery ? CombatFieldReader.SceneryType : null);
 
     private sealed record HeldItem(int Name, int? Location);
 

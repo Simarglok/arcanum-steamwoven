@@ -80,7 +80,7 @@ public static class AreaHeroAttackRequests
             Aim = aim, Distance = distance,
             // ARC-COMBAT-015: the bow and firearms skills read the line of fire's cost and blocker (SC8).
             LineOfFire = line,
-            HeroWorn = AreaCombatHost.HeroWorn(owner, live.KitDurability),
+            HeroWorn = live.Combat!.HeroWornNow(owner, live.KitDurability),
             TargetWorn = live.Combat!.WornItems(owner, struck.Entity),
             // ARC-COMBAT-009: a critical drops the NPC's items where it stands (ARC-WORLD-092: where the AI walked it).
             TargetCell = cell,

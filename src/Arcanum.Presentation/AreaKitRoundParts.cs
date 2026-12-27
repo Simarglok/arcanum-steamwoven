@@ -20,15 +20,24 @@ public static class AreaKitRoundParts
         /// <summary>ARC-UI-3348: the part's size against the one the shadow's numbers were accepted on (the cut's diameter over <see cref="ShadowDiameter"/>).</summary>
         private float ShadowScale => 2f * CutRadius / ShadowDiameter;
 
+        /// <summary>The shadow measured on the original for this button alone (<see cref="OwnShadows"/>), or null: the shared one that grows with the part.</summary>
+        public Shadow? Own { get; init; }
+
         /// <summary>How far this part's shadow is moved, down and to the right alike, in units.</summary>
-        public float ShadowOffset => BaseShadowOffset * ShadowScale;
+        public float ShadowOffset => Own?.Offset ?? BaseShadowOffset * ShadowScale;
 
         /// <summary>The blur sigma of this part's shadow, in units.</summary>
-        public float ShadowSigma => BaseShadowSigma * ShadowScale;
+        public float ShadowSigma => Own?.Sigma ?? BaseShadowSigma * ShadowScale;
+
+        /// <summary>The opacity of this part's shadow where it is darkest.</summary>
+        public float ShadowOpacity => Own?.Strength ?? ShadowStrength;
 
         /// <summary>How far the shadow reaches beyond the disc towards the lower right, in units: the offset and three sigma (the node of a shadow is the art's rectangle grown by this on every side).</summary>
         public float ShadowReach => ShadowOffset + 3f * ShadowSigma;
     }
+
+    /// <summary>A shadow of a button's own: the offset down and right alike and the blur sigma, in units, and the opacity where it is darkest.</summary>
+    public readonly record struct Shadow(float Offset, float Sigma, float Strength);
 
     /// <summary>The half unit of the old art's dark outline that the cut keeps outside the gold (the outline is the ring's own edge; the old shadow and the stair lie beyond it).</summary>
     public const float Trim = 0.4f;
@@ -89,13 +98,13 @@ public static class AreaKitRoundParts
         [823] = new(28, 29, 13.35f, 13.0f, 12.8f),
         [824] = new(28, 29, 13.35f, 13.0f, 12.8f),
         // ARC-UI-5204 (#3271, <c>big_button_kit.BUTTONS</c>): the big round buttons of the world map (Travel 813 and the compass 139), the weapon button of the bottom strip (563) and the loot window's Take all (808). 813: an olive dome, its face circle
-        // measured on the original (26.63 units) plus the 1.5 black outline less Trim, as 321 and 323; 139 and 563: the ring's outer circle of the original less Trim. 808 is a rough wooden ring whose ragged edge is the art: its circle (the alpha's
-        // centroid and equal-area radius on the original's frames) is only its reference, and the part is <see cref="Part.Uncut"/> (the kit face's own alpha is the edge). 563 and 808 are <see cref="Part.Shadowless"/>: the original paints no drop shadow
-        // beside them (measured on its rendered window, the lower right of the ring is as bright as the upper left; the wooden ring of 808 is the art's own dark edge), where 813 and 139 have the original's own shadow and so keep the runtime's.
-        [813] = new(57, 57, 27.51f, 28.05f, 27.73f),
-        [139] = new(45, 45, 21.45f, 21.60f, 21.1f),
-        [563] = new Part(35, 36, 17.60f, 17.60f, 17.6f) with { Shadowless = true },
-        [808] = new(51, 50, 25.70f, 25.35f, 24.6f, true, true),
+        // measured on the original (26.63 units) plus the 1.5 black outline less Trim, as 321 and 323; 139 and 563: the ring's outer circle of the original less Trim (for 563 only its reference: its own row below). 808 is cut at its gold ring by the kit face itself, with its
+        // own soft short shadow in the picture (<c>big_button_kit.TAKE_ALL</c>): its circle here is only the ring's reference, and the part is <see cref="Part.Uncut"/> (the face's own alpha is the edge). All four are <see cref="Part.Shadowless"/>: the original paints no drop shadow
+        // beside 563 and 808 (measured on its rendered window: the lower right of the ring is as bright as the upper left), and the shadows of 813 and 139 are in the picture of the map window, the original's and the kit's alike.
+        [813] = new Part(57, 57, 27.51f, 28.05f, 27.73f) with { Shadowless = true },
+        [139] = new Part(45, 45, 21.45f, 21.60f, 21.1f) with { Shadowless = true },
+        [563] = new(35, 36, 17.60f, 17.60f, 17.6f, true, true),   // its face carries the ring's dark foot at the lower right, outside the circle (ARC-UI-6256)
+        [808] = new(51, 50, 24.30f, 24.00f, 17.9f, true, true),
         // ARC-UI-5203: NextBut 321 and BackBut 323 of the menu screens' bottom strip (one picture in the original; <c>big_button_kit.BUTTONS</c>: the dome's face circle measured on the original, 26.63 units, plus its 1.5 black outline less Trim). The face centre stands 2.00, 2.45 units up and left of the art's middle.
         [321] = new(61, 61, 28.50f, 28.05f, 27.73f),
         [323] = new(61, 61, 28.50f, 28.05f, 27.73f),
@@ -111,6 +120,21 @@ public static class AreaKitRoundParts
         // The tab's ring is the original's, 18.4 units, which runs over the edge of its 37 x 36 art: the kit's face has a unit more on every side (`TAB` of `schem_rounds.py`; the view lays it a unit up and left). (ARC-UI-5956)
         [AreaSchematicWindowLayout.ListTabArt] = new(39, 38, 19.2f, 18.95f, 18.0f),
         [AreaSchematicWindowLayout.AssembleArt] = new Part(51, 51, 25.5f, 25.5f, 25.0f) with { Shadowless = true },
+    };
+
+    /// <summary>
+    /// The buttons whose shadow in the original is not the shared one, fitted to the light beside them in the original's windows (2560x1440): the doll, bag and arrange buttons and the dialog box's two
+    /// cast a short one, the schematic window's list tabs a long one with a sharper edge. Every other part keeps the
+    /// shared shadow, which matches the original on the mean of its group. The kit tools read this table (<c>school_kit.own_shadows</c>). (ARC-UI-5924)
+    /// </summary>
+    private static readonly Dictionary<int, Shadow> OwnShadows = new()
+    {
+        [338] = new(1.5f, 1.5f, 0.6f),
+        [339] = new(1.5f, 1.5f, 0.6f),
+        [340] = new(1.5f, 1.5f, 0.6f),
+        [823] = new(2.5f, 1.0f, 0.6f),
+        [824] = new(2.5f, 1.0f, 0.6f),
+        [AreaSchematicWindowLayout.ListTabArt] = new(5.5f, 1.5f, 0.7f),
     };
 
     /// <summary>ARC-UI-3182: the art is a round button of a sheet page whose kit face stands in the page master's socket (<see cref="PageSockets"/>).</summary>
@@ -196,7 +220,7 @@ public static class AreaKitRoundParts
     public static IReadOnlyList<int> ArtNumbers { get; } = [.. Parts.Keys.Order()];
 
     /// <summary>The round part of <paramref name="art"/>, or null (not a round part: the art is drawn as it is).</summary>
-    public static Part? Of(int art) => Parts.TryGetValue(art, out var part) ? part : null;
+    public static Part? Of(int art) => Parts.TryGetValue(art, out var part) ? OwnShadows.TryGetValue(art, out var own) ? part with { Own = own } : part : null;
 
     /// <summary>
     /// The share of the point (<paramref name="x"/>, <paramref name="y"/>) of the art, in units from its top-left corner, that the cut keeps (0 outside the circle, 1 inside), the edge one device pixel wide centred on the circle
@@ -216,14 +240,14 @@ public static class AreaKitRoundParts
 
     /// <summary>
     /// The opacity of the shadow's black at the point (<paramref name="x"/>, <paramref name="y"/>) of the art's units: the disc moved by <see cref="Part.ShadowOffset"/> down and right, blurred (the edge a logistic of the distance with the slope of a
-    /// Gaussian of sigma <see cref="Part.ShadowSigma"/>), times <see cref="ShadowStrength"/>, and nothing where the part itself is (a button covers it): the cut's complement.
+    /// Gaussian of sigma <see cref="Part.ShadowSigma"/>), times <see cref="Part.ShadowOpacity"/>, and nothing where the part itself is (a button covers it): the cut's complement.
     /// </summary>
     public static float ShadowAt(Part part, float x, float y, float pixel)
     {
         if (part.Shadowless) return 0f;
         var moved = MathF.Sqrt((x - part.Cx - part.ShadowOffset) * (x - part.Cx - part.ShadowOffset) + (y - part.Cy - part.ShadowOffset) * (y - part.Cy - part.ShadowOffset)) - part.CutRadius;
         var edge = 1f / (1f + MathF.Exp(1.702f * moved / part.ShadowSigma));
-        return ShadowStrength * edge * (1f - CutCoverage(part, x, y, pixel));
+        return part.ShadowOpacity * edge * (1f - CutCoverage(part, x, y, pixel));
     }
 
     /// <summary>

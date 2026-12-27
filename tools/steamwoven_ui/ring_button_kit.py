@@ -886,7 +886,7 @@ def shadowed(part: Image, b: Button, master: tuple[int, int]) -> Image:
     """The part over the wood-like ground with the run-time shadow of each of its discs."""
     circle = b.circles[0]
     if b in RINGED:
-        return school_kit.staged(part, circle, master)
+        return school_kit.staged(part, circle, master, b.art)
     margin = school_kit.margin_of(circle, master)   # the dome and the wells lie inside the wide button's brass: no shadow of their own
     return plain(part, (master[0] + 2 * margin[0], master[1] + 2 * margin[1]))
 

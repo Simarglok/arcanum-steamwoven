@@ -1,0 +1,11 @@
+# The hero's weapon switch at the end of a damage step (ARC-MAGIC-5765)
+
+Source: [#5765](https://github.com/Simarglok/arcanum-steamwoven/issues/5765). It continues [XR15 and DW2](spell-runs.md), [OH3](ui-audio.md), [PI5](items.md) and [CR13](combat.md).
+2026-12-27, F1: the decompiled C of 0x4B4390, 0x4B83E0, 0x4B8330, 0x461A90 and 0x465170, read by the implementer; nothing run. The installed data were read from the game's archives.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R5765-1 | tail of the damage step (0x4B4390 → 0x4B83E0) | The step keeps one mark "the weapon is lost" and asks the re-wield once at its end, for the critter that took the damage with the attacker as the hint, after the experience, the AI pass of the victim, the item triggers and the attacker's weapon wear. **Four** branches set the mark: the drop of slot 1004 after an arm hit whose wear check refused it (message 0x13), the "damage weapon" that broke it (0x17), "destroy" and "explode" (0x16), and the dropped-weapon bit 0x2000 (0x13), a spell's too. The shield's (0x14) and the helmet's drop do not. | Original. Corrects OH3 and the code of ARC-COMBAT-1738, which left the arm hit out |
+| R5765-2 | the same, a refused drop | The mark is set after the call of 0x461A90, which answers nothing: an item its drop script or its no-drop flag keeps in the hand asks the re-wield all the same. A weapon the arm can no longer hold is then taken off by the choice (0x465170: it fails the wear check) and the best other one is wielded. | Original, both modes. Not built: a drop script that itself takes the weapon away (no installed item has a drop script, #6324) |
+| R5765-3 | who it is for (0x4B83E0) | Only a PC, with "auto switch" on. An NPC, a companion too, gets the look-for-a-weapon flag from the drop (CR14) and its AI chooses. | Original |
+| R5765-4 | reach of the crippling bits in `rules\SpellList.mes` | `Crippling` stands in two components, both `Heal` (records 62 and 196); no `Damage` component has the arm bit 0x400. `Weap_Dropped` stands in one, Disarm (record 0, `AI_Offensive: 1`). Seven NPCs of the main map have a rank in Conveyance, whose first spell is Disarm (`QuestScenarioDisarmedHeroRealDataTests`). | A spell that cripples an arm is **not reached** (#6324); a mage's Disarm on the hero is |

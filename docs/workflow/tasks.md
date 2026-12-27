@@ -807,8 +807,11 @@ python3 -B -c 'from tools.local_dev import smoke_zones as z, structure_check as 
    it. It does not repeat the single reviews.
 3. Open one PR with base `main` and one `Closes #N` for each joined issue: GitHub ignores the keyword in a PR
    with another base. `gh pr view P --json closingIssuesReferences` must list exactly these issues.
-4. Take the merge turn once and run the full checks once, on the joined head; then merge as usual.
-5. After the merge check that every joined issue is closed (close one that is not, with a link to the PR), and that every single
+4. Before the merge turn, on the joined and pushed head: `./arcanum smoke github-tests`, the structure check above,
+   `./arcanum smoke data-checks` and `./arcanum smoke pr --auto` with the stages the tasks name. On 2026-12-27 the groups H and I
+   left them to the turn and repeated three full rounds; group J ran them before it and held the turn for 9 minutes.
+5. Then take the merge turn once: the last merge of `main` and what `verify-pr` asks for on that head; then merge as usual.
+6. After the merge check that every joined issue is closed (close one that is not, with a link to the PR), and that every single
    PR, if a task had opened one, is shown as merged or is closed with a comment that names the joined PR. GitHub
    marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open. The
    single branches are not deleted.

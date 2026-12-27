@@ -7,9 +7,9 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-UI-3335: the three pop-up panels of <see cref="AreaKitPanels"/> (the Fate window, the Sleep window, the quit question's box) over the world: each draws the kit's part over the art's rectangle with the shared soft
+    /// ARC-UI-3335: the four pop-up panels of <see cref="AreaKitPanels"/> (the Fate window, the Sleep window, the quit question's box, the follower's order menu) over the world: each draws the kit's part over the art's rectangle with the shared soft
     /// shadow outside it, the shadow darkens the picture beside the panel by the rule's share, and without the kit's part the art's own frame stands with no shadow. With ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE each is captured in the three
-    /// looks (<see cref="CaptureBigButtonStatesAsync"/>). The smoke's hero may have no place to sleep, so that window and the box are views of the check's own, bound as the game binds them.
+    /// looks (<see cref="CaptureBigButtonStatesAsync"/>). The smoke's hero may have no place to sleep, and no follower, so those windows and the box are views of the check's own, bound as the game binds them.
     /// </summary>
     private async Task CheckKitPanelsAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
         var layer = new CanvasLayer { Name = "KitPanelsSmoke", Layer = 4 };
         AddChild(layer);
         var quit = new AreaQuitPanel();
+        var portraits = new AreaFollowerPortraits();
         try
         {
             var sleep = new AreaSleepView();
@@ -43,11 +44,28 @@ public partial class ViewerToolsApp
             quit.SetDialogArt(DialogBoxArt()!);
             quit.Ask(QuitTextsNow().Text(AreaMainMenuTexts.QuitQuestion));
             await CheckKitPanelAsync("quit", AreaDialogBoxLayout.BackgroundArt, quit._dialog, quit._dialog._kitPanel, quit._dialog.QueueRedraw, tag, size, panel, frames, require);
+            // Its cover would darken the next panel's picture.
+            quit.Dismiss();
+
+            for (long until = 0; _portraitContent is not { ArtReady: true } && SmokeWaiting(ref until);) await frames(1);
+            var content = _portraitContent;
+            require(content is { ArtReady: true }, $"[{tag}] the follower panel's art is read");
+            AddChild(portraits);
+            portraits.Bind(InterfaceTextures(content!.Art));
+            (portraits.MenuTexts, portraits.MenuFont) = (content.Menu, TextFonts()?.Text);
+            portraits.Show([("smoke:0", "F0", (AreaLife?)new AreaLife(100, 100, 50, 60, 0), (Texture2D?)null)]);
+            await frames(2);
+            // A change of the window's size closes the menu, so a redraw opens it again.
+            void Orders() { if (portraits.MenuShown) portraits.LayMenuPanel(); else portraits.OpenMenu("smoke:0"); }
+            Orders();
+            require(portraits.MenuShown && portraits._menuPanel is not null, $"[{tag}] the order menu opened with its panel");
+            await CheckKitPanelAsync("orders", AreaFollowerPanelRules.MenuArt, portraits._menu, portraits._menuPanel!, Orders, tag, size, panel, frames, require);
         }
-        finally { layer.QueueFree(); quit.QueueFree(); await frames(2); }
+        finally { layer.QueueFree(); quit.QueueFree(); portraits.QueueFree(); await frames(2); }
         GD.Print($"ARC-UI-3335 native-smoke kit-panels PASS {tag}");
         await CheckStripPanesAsync(tag, panel, frames, require);
         await CheckFollowerFrameLooksAsync(tag, frames, require);
+        await CheckFollowerButtonLooksAsync(tag, frames, require);
     }
 
     private async Task CheckKitPanelAsync(string name, int art, Control view, AreaKitPanelLayer kit, Action redraw, string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
