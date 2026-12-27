@@ -1,0 +1,39 @@
+# The gamepad interface: concept pages
+
+Epic [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417). The game gets a second interface for the gamepad. It is thought through on paper
+first: references and rules, the inventory of our screens, layouts, a prototype, and only then graphics and code. **Nothing on these pages is implemented**;
+what the pad does today is in [screens](screens.md#what-the-pad-does-today).
+
+| Page | What it holds | Issue |
+| --- | --- | --- |
+| [References](references.md) | How fourteen role-playing and tactics games solve each task with a pad, with links to the sources and to pages with screenshots | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
+| [Rules](rules.md) | Numbers for text, contrast, safe areas, wheels, focus, prompts, holds and chords | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
+| [Screens](screens.md) | Every screen, HUD part and world action of ours: its limits, the original's rules it depends on, keep, adapt or replace | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
+| [Concepts](concepts.md) | Three concepts of the whole interface as grey layouts to open in a browser, compared, one recommended | [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419) |
+| [Prototype](prototype.md) | The chosen concept as a page to play with a pad, the map of transitions, two ways for trade, the tests | [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) |
+
+## What holds for all pages
+
+Owner decisions:
+
+- The gamepad is whole in every rule mode, with HD on and off.
+- Its elements are our own new work, kept in the repository and not derived from the original's art.
+- Mouse and keyboard keep the original's interface ([KM-01](../../requirements/original-keyboard-mouse.md)).
+- Combat is designed for turn-based and fast turn-based first. Real time stays possible and is named as not recommended for the pad.
+- The owner accepted the split of the screens into keep, adapt and replace on 2026-12-27 ([screens](screens.md)).
+
+The device the numbers are made for: a handheld with a 7 inch screen of 1920 × 1080, a built-in Xbox pad and a touch screen (the ROG Ally X class). A pad on a
+Mac or PC and a television is the second case.
+
+## How to read the marks
+
+Every statement about another game or a guideline carries its basis:
+
+| Mark | Meaning |
+| --- | --- |
+| **[R]** | The page was opened and its text read on 2026-12-27. Pictures on it were not judged, only the text |
+| **[S]** | Seen only as an excerpt of a search result: the page refused the read or was not opened. A lead, not a fact |
+| **[O]** | Our conclusion. No source says it |
+| **not found** | Searched for and not found. It is not a statement that the game lacks it |
+
+"Players" beside a mark means a forum opinion, "review" one reviewer's opinion. Foreign pictures are linked, never copied.

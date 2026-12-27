@@ -48,7 +48,7 @@ public static partial class TerrainViewerSelfTest
         godot.Convert(Image.Format.Rgba8);
         Require(godot.GetData().AsSpan().SequenceEqual(tile.Rgba), "the reader and Godot decode a tile to the same pixels (the original look draws the same pixels as before)");
 
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3079-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3079-selftest-");
         try
         {
             var written = HdInterfacePackWriter.Write(System.IO.Path.Combine(root, "pack"), "map-selftest", Scale, [], DateTimeOffset.UnixEpoch, maps:

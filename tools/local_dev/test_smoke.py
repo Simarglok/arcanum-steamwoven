@@ -1074,11 +1074,11 @@ class RunTests(unittest.TestCase):
         steps = [smoke.Step("build", "dotnet", ("sh",)), smoke.Step("main", "window", ("g",), settings="main"),
                  smoke.Step("self-test", "headless", ("g",), settings="self-test")]
 
-        def mkdtemp(prefix: str) -> str:
+        def make(kind: str) -> Path:
             folder.mkdir()
-            return str(folder)
+            return folder
 
-        with mock.patch.object(smoke.tempfile, "mkdtemp", mkdtemp), mock.patch.object(smoke, "plan", return_value=steps), \
+        with mock.patch.object(smoke.temp_folders, "make", make), mock.patch.object(smoke, "plan", return_value=steps), \
                 mock.patch.object(smoke, "execute", execute), mock.patch.object(smoke.os, "access", return_value=godot), \
                 mock.patch.object(smoke, "focus_guard_library", return_value=None), \
                 mock.patch.dict(os.environ, {}, clear=False), redirect_stdout(io.StringIO()):
@@ -1086,15 +1086,15 @@ class RunTests(unittest.TestCase):
             result = smoke.run(parse(*argv))
         return result, folder, seen
 
-    def test_the_settings_folders_go_after_a_pass_and_stay_after_a_failure_or_when_kept(self) -> None:
+    def test_the_settings_folders_go_after_a_pass_and_a_failure_and_stay_when_kept(self) -> None:
         code, folder, seen = self.start(("self-test",), 0)
         self.assertEqual((code, folder.exists()), (0, False))
-        self.assertEqual(seen, [(str(smoke.ROOT), ["main", "self-test"])])
+        self.assertEqual(seen, [(str(smoke.ROOT), ["main", "self-test", smoke.VIEWER_TEMP])])
         code, folder, _ = self.start(("self-test",), 1)
-        self.assertEqual((code, folder.exists()), (1, True))
-        shutil.rmtree(folder)
+        self.assertEqual((code, folder.exists()), (1, False))
         code, folder, _ = self.start(("self-test", "--keep-settings"), 0)
-        self.assertEqual((code, folder.exists()), (0, True))
+        kept = folder.with_name("arcanum-smoke-kept-x")
+        self.assertEqual((code, folder.exists(), sorted(path.name for path in kept.iterdir())), (0, False, ["main", "self-test"]))
 
     def test_a_dry_run_or_a_missing_godot_runs_nothing_and_leaves_no_folder(self) -> None:
         code, folder, seen = self.start(("self-test", "--dry-run"), 0)

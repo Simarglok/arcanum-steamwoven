@@ -13,6 +13,7 @@ The kit's picture is brought down to the original's pixels, so both are measured
   from the upper left is 225 on a raised part and 45 on a sunk one. Its length is the share of the band's light (under `WEAK` it says nothing: the part is evenly lit).
 - the glint: the brightest luma of the edge that faces the upper left; where the original has one (metal), the kit has at least `GLINT` of it. An evenly lit ring has the right direction from its dome alone and still fails here.
 - the shadow: the same outside the outline, for what is dark there: the kit's own soft shadow, in the original the ground of the window the part stands in (`PLACES`; a part whose art has nothing round it has none to compare).
+- a dome in a circle with a crescent of brass beside it (`DOMES`): the edge and the glint are the dome's, the crescent's light is compared by itself.
 - the agreement: how far light and dark steps inside the part run the same way as the original's (1 the same, -1 all turned round). It judges boards and sheets, which have no bevel round them.
 The original is right where it is lit otherwise itself: a part is compared with its own original, and a raised or sunk part is told by the original's direction (`otherwise` marks an original lit from neither).
 A part the viewer lays under a button's own soft shadow, and that is made lighter by it (`SHADED`), is read under that shadow, as the player sees it.
@@ -35,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools.steamwoven_ui import menu_ring_build, prompt_library  # noqa: E402
+from tools.steamwoven_ui import fit, marker_faces, menu_ring_build, prompt_library  # noqa: E402
 
 MANIFEST = Path(__file__).resolve().parent / "kit.json"
 LUMA = np.array([0.299, 0.587, 0.114])
@@ -62,8 +63,8 @@ PLACES: dict[str, tuple[str, float, float]] = {
     "fixture.holder_pit_loot": ("234", 2, 130), "fixture.mt_ruler": ("22", 740, 60), "fixture.name_pit": ("223", 113, 21), "fixture.pack_pit": ("221", 5, 2),
     "fixture.panel_divider": ("234", 356, 0), "fixture.quote_field": ("825", 79, 122), "fixture.schem_channel": ("365", 33, 315), "fixture.sheet_derived_box": ("22", 10, 270),
     "fixture.sheet_name_box": ("22", 106, 2), "fixture.shield_frame": ("223", 245, 312), "fixture.stat_oval": ("22", 167, 225), "fixture.weapon_frame": ("223", 21, 312),
-    "hardware.cycle_ring": ("825", 151.42, 51.17), "hardware.delete_ring": ("745", 104.94, 345.43), "hardware.hud_cylinder": ("184", 163, 57), "hardware.hud_cylinder_r": ("184", 608, 56),
-    "hardware.hud_dial": ("184", 160, 0), "hardware.hud_gem": ("184", 605, 1), "hardware.hud_plate_left": ("185", 0, 0), "hardware.hud_plate_right": ("185", 537, 0),
+    "hardware.cycle_ring": ("825", 151.42, 51.17), "hardware.delete_ring": ("745", 104.94, 345.43), "hardware.hud_cylinder": ("184", 163.33, 56.67), "hardware.hud_cylinder_r": ("184", 608.33, 56.67),
+    "hardware.hud_dial": ("184", 160, 0), "hardware.hud_gem": ("184", 606.67, 1.67), "hardware.hud_plate_left": ("185", 0, 0), "hardware.hud_plate_right": ("185", 537, 0),
     "hardware.hud_ring": ("184", 79, 9), "hardware.hud_slot": ("184", 273, 0), "hardware.hud_top_clock": ("185", 645, 1.67), "hardware.hud_top_hourglass": ("185", 577, 0),
     "hardware.hud_top_infinity": ("185", 187, 3), "hardware.hud_top_ring": ("185", 600.55, 4.37), "hardware.hud_vial": ("184", 0, 2), "hardware.hud_vial_r": ("184", 740, 2),
     "hardware.hud_wires": ("184", 386, 0), "hardware.lens_ring": ("22", 4, 2), "hardware.lens_ring_filled": ("22", 4, 2), "hardware.menu_plate_left": ("336", 0, 0), "hardware.menu_plate_right": ("336", 532, 0),
@@ -75,13 +76,16 @@ PLACES: dict[str, tuple[str, float, float]] = {
 UNDRAWN = {"hardware." + name for name in ("pcwincvr", "char_pcc", "lns_bart", "lns_loot", "lns_papr", "schm_pc_lens", "optionspclens", "saveloadpclens")}
 # Parts the viewer shades with the soft shadow of the button in them, and that are made lighter by it: how dark (0..1) it makes the master's pixels. They are read as the player sees them. (ARC-UI-6155)
 SHADED = {menu_ring_build.PART: menu_ring_build.dome_shade}
+# Parts whose picture is one circle with a dome in it that stands off its middle and a crescent of the ring's brass beside it: the dome's middle and radius, units of the art. The dome is lit from the upper left, the hollow
+# crescent from the lower right, so round the whole circle the two nearly cancel and the direction says nothing; each is compared by itself. (ARC-UI-6371)
+DOMES = {f"plate.{name}": (*marker_faces.DOME, marker_faces.DOME_RADIUS) for _, name in fit.MARKER_FACES}
 # Parts looked at that the numbers judge wrongly (ARC-UI-5838): which findings, and why; any other finding of the part still fails.
 NEIGHBOURS = (frozenset({"shadow"}), "the original's ground beside it is dark from its neighbours")
 KNOWN: dict[str, tuple[frozenset[str], str]] = {
     **{f"hardware.hkslt{n}": (frozenset({"light", "flat", "glint"}), "a sunk slot: only its shade and lip, the wood shows through; the ten original woods differ") for n in range(10)},
     **{f"plate.{name}_tab": (frozenset({"shadow"}), "a page's tab: only its lower edge is free, so its shadow falls below it")
        for name in ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")},
-    **{f"plate.mmb_{name}": (frozenset({"glint"}), "the original's art holds a piece of the socket's ring; the ring is a part of its own") for name in ("ques", "chest", "note", "skull")},
+    "plate.mmb_ques": (frozenset({"glint"}), "the original's art holds a piece of the socket's ring; the ring is a part of its own"),
     "hardware.hud_cylinder_r": NEIGHBOURS, "hardware.hud_dial": NEIGHBOURS, "fixture.gear_scroll": NEIGHBOURS,
     "hardware.menu_plate_left": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
     "hardware.menu_plate_right": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
@@ -155,6 +159,19 @@ def vector(value: np.ndarray, weight: np.ndarray, nx: np.ndarray, ny: np.ndarray
 def edge_light(luma: np.ndarray, cover: np.ndarray) -> Light:
     away, nx, ny = outline(cover)
     return vector(luma, cover * (cover > 0.6) * (away > 0) * (away <= BAND), nx, ny)
+
+
+def dome_and_crescent(cover: np.ndarray, at: tuple[float, float, float], corner: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """The cover of the dome at `at` (middle and radius, units of the art) and of what the part shows beside it, for a picture whose corner lies at `corner`."""
+    rows, columns = np.mgrid[:cover.shape[0], :cover.shape[1]] + 0.5
+    share = np.clip(at[2] - np.hypot(columns + corner[0] - at[0], rows + corner[1] - at[1]) + 0.5, 0, 1)
+    return cover * share, cover * (1 - share)
+
+
+def crescent_light(luma: np.ndarray, cover: np.ndarray, beside: np.ndarray) -> Light:
+    """The light of a crescent between a dome and the part's outline, along that outline's normals."""
+    _, nx, ny = outline(cover)
+    return vector(luma, beside * (beside > 0.6), nx, ny)
 
 
 def glint(luma: np.ndarray, cover: np.ndarray) -> float:
@@ -284,7 +301,7 @@ class Kit:
             art = np.dstack([ndi.map_coordinates(wide[..., c], at, order=order, mode="constant") for c in range(4)])
         edge: tuple[Light, Light | None] = (edge_light(luma, body), None)
         shadow: tuple[Light, Light | None] = (kit_shadow(view, body), None)
-        agree = None
+        agree, crescent = None, None
         shine: tuple[float, float | None] = (glint(luma, body), None)
         if art is not None:
             seen = art[..., 3] > 128
@@ -294,9 +311,16 @@ class Kit:
                 edge = (edge_light(luma, both), edge_light(art_luma, both))
                 agree = agreement(luma, art_luma, both)
                 shine = (glint(luma, both), glint(art_luma, both))
+                if ident in DOMES:
+                    dome, beside = dome_and_crescent(both, DOMES[ident], corner)
+                    edge = (edge_light(luma, dome), edge_light(art_luma, dome))
+                    shine = (glint(luma, dome), glint(art_luma, dome))
+                    crescent = (crescent_light(luma, both, beside), crescent_light(art_luma, both, beside))
             if ident in PLACES:
                 shadow = (shadow[0], ground_shadow(art_luma, body))
         wrong, remark = judge(part["kind"], edge, shadow, agree, shine)
+        if crescent and "light" not in wrong and (min(light.strength for light in crescent) < WEAK or turn_between(crescent[0].angle, crescent[1].angle) > TURN):
+            wrong["light"] = f"the brass beside the dome is lit {crescent[1]} in the original, {crescent[0]} in the kit"
         kinds, reason = KNOWN.get(ident, (frozenset(), ""))
         verdict = "none" if art is None or edge[1] is None else "pass"
         if wrong:

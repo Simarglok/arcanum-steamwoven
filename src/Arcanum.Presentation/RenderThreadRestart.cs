@@ -120,8 +120,8 @@ public static class RenderThreadRestart
         return arguments.ToArray();
     }
 
-    /// <summary>The restarted process continues the start that Play (or a start without the screen) began: "show at every start" alone does
-    /// not open the screen again. Every other reason still does.</summary>
+    /// <summary>The restarted process continues the start that Play (or a start without the screen) began: "show at every start" or a
+    /// newer build alone does not open the screen again. Every other reason still does.</summary>
     public static LauncherShowReason Reason(LauncherShowReason decided, bool restarted)
-        => restarted && decided == LauncherShowReason.ShowAtStart ? LauncherShowReason.None : decided;
+        => restarted && decided is LauncherShowReason.ShowAtStart or LauncherShowReason.NewBuild ? LauncherShowReason.None : decided;
 }

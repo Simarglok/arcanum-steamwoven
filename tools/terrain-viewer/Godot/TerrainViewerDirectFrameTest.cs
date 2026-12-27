@@ -21,7 +21,7 @@ public static partial class TerrainViewerSelfTest
             "a whole scale that divides the pack's (1, 2), the pack's scale and above, a bad number and a pack of scale 1 draw as before");
         Require(InterfaceHd.DirectScale(3, 4) == 3 && InterfaceHd.DirectScale(3.004, 4) == 3 && InterfaceHd.DirectScale(2.996, 4) == 3 && InterfaceHd.DirectScale(3, 6) is null && InterfaceHd.DirectScale(4, 6) == 4 && InterfaceHd.DirectScale(5, 6) == 5,
             "ARC-RENDER-3045: a whole scale that does not divide the pack's is resampled to exactly that scale (3 of a 4x pack, 4 and 5 of a 6x pack), 3 of a 6x pack is a mip level");
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3002-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3002-selftest-");
         try
         {
             var legacy = new byte[W * H * 4];

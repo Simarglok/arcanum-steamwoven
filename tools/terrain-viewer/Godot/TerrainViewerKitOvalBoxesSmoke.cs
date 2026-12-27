@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
                 if (BigButtonsOn && kitFaces && size != default) await CaptureBigButtonStatesAsync(tag, size, panel, target, frames, require, ["idle", "hover"], whole: box.Name == "use" && state == "lit");
             }
         }
-        require(area.GetNode<Control>("Held").GetIndex() > area._flatFaces.GetIndex(), $"[{tag}] the {window} window draws the held item over its boxes");
+        require(area._heldCanvas.Layer > panel.Layer, $"[{tag}] the {window} window draws the held item over its boxes and the bars");
         area.Hold(null);
         await frames(2);
         GD.Print($"ARC-UI-5368 native-smoke oval boxes PASS {tag} {window} {(kitFaces ? "kit" : "own")}");

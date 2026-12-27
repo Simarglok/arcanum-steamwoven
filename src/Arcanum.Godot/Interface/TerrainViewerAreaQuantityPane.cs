@@ -66,9 +66,9 @@ public partial class TerrainViewerApp
         }
         var holder = AskingQuantityHost is { IsOpen: true, Quantity: not null } open ? open : null;
         var asking = holder is not null;
-        // Shown before the row moves in: a focused button takes the focus again only where it is visible.
         _quantityRowHost.Visible = asking;
-        foreach (var host in QuantityHosts) host.HostQuantityRow(ReferenceEquals(host, holder) ? _quantityRowHost : null);
+        // Both rows wait here, hidden, from before the question: a row shown inside its window first moved the whole window for a frame.
+        foreach (var host in QuantityHosts) host.HostQuantityRow(_quantityRowHost);
         // ARC-UI-3136: as the panel it left, the row is unseen in a player's run whose window could only draw the diagnostic look.
         var unseen = paneShown || holder is AreaInventoryPanel { ArtMode: false } or AreaBarterPanel { ArtMode: false } && !AreaFallbackLook.Allowed;
         _quantityRowHost.Modulate = unseen ? new Color(1, 1, 1, 0) : Colors.White;

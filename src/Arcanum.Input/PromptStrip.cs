@@ -8,13 +8,18 @@ public enum PromptContext { Play, Modal, Target }
 public enum PromptTrigger { None, Left, Right }
 
 /// <summary>One prompt of a scheme: <paramref name="Id"/> names the semantic action (the key of a user remap), <paramref name="Text"/> says what it does
-/// ("Talk"), and the input is a pad button or trigger, plus an optional touch gesture ("Tap").</summary>
+/// ("Talk"), and the input is a pad button or trigger, plus an optional touch gesture ("Tap"). <paramref name="Hold"/> marks an action that lasts while the
+/// input is held, or between two presses (<see cref="PadHoldMode"/>).</summary>
 public sealed record PromptEntry(string Id, PromptContext Context, string Text, ControllerButtons Button = ControllerButtons.None,
-    PromptTrigger Trigger = PromptTrigger.None, string? Touch = null);
+    PromptTrigger Trigger = PromptTrigger.None, string? Touch = null, bool Hold = false)
+{
+    public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
+    public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
+}
 
 /// <summary>The prompts of one scheme, immutable. Remaps rebind the pad button of an entry by its id, so a prompt always names the button the
 /// player pressed to get it (concept §0.3: "prompts follow remaps"). A scheme's behaviour slice supplies its own entries with its behaviour; the
-/// foundation has none, so no prompt names an input that does nothing.</summary>
+/// foundation has none, so no prompt names an input that does nothing. A row with two inputs at once is refused: no action needs a chord (concept §0.7).</summary>
 public sealed class PromptBindings
 {
     public const int MaximumEntries = 64;
@@ -26,6 +31,9 @@ public sealed class PromptBindings
     {
         ArgumentNullException.ThrowIfNull(entries);
         Entries = Array.AsReadOnly(entries.Take(MaximumEntries).ToArray());
+        foreach (var entry in Entries)
+            if ((entry.Button != ControllerButtons.None && !IsSingle(entry.Button)) || (entry.Button != ControllerButtons.None && entry.Trigger != PromptTrigger.None))
+                throw new ArgumentException($"the prompt '{entry.Id}' needs a chord", nameof(entries));
     }
 
     /// <summary>The bindings of a pad scheme. None are built yet: each scheme's slice (pointer, direct) adds its rows with its behaviour.</summary>
@@ -84,8 +92,8 @@ public static class PromptStrip
                 // Scheme C plays on the pad too (it walks and presses hotkeys with it), so the pad's line names it.
                 var scheme = settings.Pad != PadScheme.Off ? PadSchemeName(settings.Pad) : settings.Touch == TouchScheme.TouchPad ? TouchSchemeName(settings.Touch) : null;
                 if (scheme is null) return name + " - " + OriginalText;
-                var parts = padBindings.Entries.Where(entry => entry.Context == context && (entry.Button != ControllerButtons.None || entry.Trigger != PromptTrigger.None))
-                    .Select(entry => PadInputLabel(family == GlyphFamily.KeyboardMouse ? GlyphFamily.Xbox : family, entry) + " " + entry.Text).ToArray();
+                var parts = padBindings.Entries.Where(entry => entry.Context == context && entry.HasPadInput)
+                    .Select(entry => (entry.Hold && settings.Preferences.Holds == PadHoldMode.Hold ? "Hold " : "") + PadInputLabel(family == GlyphFamily.KeyboardMouse ? GlyphFamily.Xbox : family, entry) + " " + entry.Text).ToArray();
                 return parts.Length == 0 ? name + " - " + scheme : string.Join(" | ", parts);
             }
             case ActiveDevice.Touch:

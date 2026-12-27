@@ -174,6 +174,20 @@ public sealed class AreaWorldMap
         };
     }
 
+    /// <summary>The route with waypoints still ahead, for the next open to take up; null without one.</summary>
+    internal WorldJourney? RouteAhead => _journey.Waypoints.Count > 0 ? _journey : null;
+
+    /// <summary>
+    /// Takes up a route an earlier open left. A map that starts a journey plans it anew from its place unless <see cref="TravelRuleProfile.ReopenedRouteKeepsSteps"/>; one that only
+    /// shows it leaves the steps alone. False when it has no route from here: the map then opens without waypoints.
+    /// </summary>
+    internal bool TakeUp(WorldJourney left)
+    {
+        if (left.TakenUpAt(_journey.Pixel, Walkable && !Rules.ReopenedRouteKeepsSteps, Passes, Rules) is not { } journey) return false;
+        _journey = journey;
+        return true;
+    }
+
     /// <summary>Clears the waypoint selection (WM103: entering another tool state does; ARC-UI-110: the note quill of the map and continent views). The list keeps its waypoints.</summary>
     public void Deselect() => Selected = -1;
 
@@ -275,7 +289,7 @@ public sealed class AreaWorldMap
         return new(step, step.GameMs, discovered);
     }
 
-    /// <summary>Stops a running journey where it stands (WT12, the setting's cancel landing) and returns the landing.</summary>
+    /// <summary>Stops a running journey where it stands (WT12, the setting's cancel landing) and returns the landing. The waypoints ahead stay, as in the original.</summary>
     public TravelLocation Cancel()
     {
         var landing = _journey.Cancel(Rules);
@@ -311,7 +325,7 @@ public sealed class AreaWorldMap
             {
                 var direction = _journey.Route.Step(i);
                 if (direction is < 0 or > 7) break;
-                sector = WorldTravelGeometry.Neighbor(sector, direction);
+                sector = _journey.Onward(sector, direction);
                 pixels.Add(WorldTravelGeometry.Pixel(WorldTravelGeometry.Centre(sector), _data.Width));
             }
             pixels.Add(WorldTravelGeometry.Pixel(waypoint.End, _data.Width));

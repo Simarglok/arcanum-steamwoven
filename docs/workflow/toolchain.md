@@ -133,7 +133,7 @@ history held about 500 runs of such copies of one template).
   owner on every smoke, and every lane's smoke does it again. Window flags do not stop that (Godot's `no_focus` and
   `unfocusable` act after the application is already active; a minimized window stops drawing). So on macOS each
   `./arcanum smoke` builds one small native library from `tools/local_dev/focus_guard_native/arcanum_nofocus.m` (clang,
-  about a second, into the run's settings folder, ad-hoc signed) and loads it into the Godot process of each window
+  about a second, into the run's settings folder, ad-hoc signed; clang's own temporary folders go with the build, ARC-DEV-6400) and loads it into the Godot process of each window
   smoke with `DYLD_INSERT_LIBRARIES` (the Godot app's entitlements allow it; a headless run does not need it). The library
   turns those calls into a background-only process: it is never the active application, shows no Dock icon and no window
   on the screen, and keeps drawing, so the viewer's own frame readbacks (viewport textures) work as before; the smokes
@@ -461,7 +461,8 @@ history held about 500 runs of such copies of one template).
 - **Own settings and environment.** Each smoke gets its own folder in a fresh `arcanum-smoke-*` folder under the system
   temporary folder, with every settings file pointed into it (`ALWAYS_RUN`, `AUDIO_VOLUMES`, `GAME_SETTINGS`,
   `LAUNCHER_SETTINGS`, `VISUAL_PROFILE`, `WORLD_DIAGNOSTIC_SETTINGS`, `WORLD_DIAGNOSTIC_ZOOM` `_TEST_PATH`); the
-  folder is removed after a passing run and kept after a failure or with `--keep-settings`. The owner's variables
+  folder is removed after every run, also a failed or stopped one ([ARC-DEV-6400](local-data.md#our-entries-in-the-temporary-folder-arc-dev-6400)), and kept only with `--keep-settings`
+  (as `arcanum-smoke-kept-*`; its user removes it); the viewer's own temporary files lie in it too (`ARCANUM_VIEWER_TEMP`). The owner's variables
   (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` except the queue's own, the settings paths) are dropped from the viewer's
   environment, and Godot starts as `godot_canonical` does (the sentinel, the pinned SDK, a plain `PATH`). `--env
   NAME=VALUE` adds one variable (a capture or probe switch) to the stages' smoke (not `PATH`, `DOTNET_ROOT`, `HOME`,
@@ -2035,11 +2036,12 @@ checkout, never git.
   second bake reuses what is unchanged.
 - **A part's own step picture** (ARC-UI-4405): `masters/steps/<step>/<part id>.png` at exactly the baked size, with `<part id>.json` beside it (`{"master_sha256": ..., "bake_version": ...}`), replaces the area average for that step; files under `steps/` are not masters (`kit_install.py parts` installs and backs them up with the masters). A picture of another master or bake version, of another size or without its record is an error, and a changed or removed picture is rebaked and counts as not installed until it is. `lens_ring_build.py` writes them for the whole lens rings.
 - **Delivering the lens rings' step pictures** (ARC-UI-4405; written by `lens_ring_build.py` since ARC-UI-5838, `hardware_kit.py rule` leaves both rings alone): the pictures are local, so merging the code changes no kit. After the merge, from the merged code: `"$SCHEM_PY" -B tools/steamwoven_ui/lens_ring_build.py build --out WORK/accepted` (both rings; the masters stay the same bytes), then `kit_install.py parts` for the two rings ([playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca)), then `python3 -B tools/steamwoven_ui/ring_grain.py delivered`, which passes only when both rings' manifest entries at x2-3, x1-2 and x1-3 carry `step_picture_sha256`. Without that step the package's `kit_install.py` passes and the rings stay the plain area average. `ring_grain.py measure MASTER STEP...` gives the grain per quarter (method in the tool's doc).
+- **The shared kit is not written by these tools** (ARC-DEV-6405): a build of any tool on this page that names no `--out` (or `--masters`) stops at its first write into the shared `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`. Build into `work/<TASK>/` or a copy of the kit (`--local-root`), then `kit_install.py parts` ([the rule](local-data.md#copies-of-the-shared-kit-arc-dev-6405)). `fit.py --masters DIR` puts the record into `DIR/provenance/fit/`.
 - **Checks** against `kit.json`: the id must be a manifest part and a master of `units` size basis must have the manifest size (`provisional` only warns; `--no-kit` skips this for scratch masters).
 
 ```sh
 python3 -B tools/steamwoven_ui/bake.py bake --dry-run          # plan: what would be baked, nothing written
-python3 -B tools/steamwoven_ui/bake.py bake [--steps x1-2,x1-3] [--only ID,...] [--prune]
+python3 -B tools/steamwoven_ui/bake.py bake --out WORK/baked [--masters WORK/masters] [--steps x1-2,x1-3] [--only ID,...] [--prune]   # the shared kit only through kit_install.py (ARC-DEV-6405)
 python3 -B tools/steamwoven_ui/bake.py verify                   # files, hashes and sizes of the sets against the manifests and masters
 python3 -B tools/steamwoven_ui/bake.py self-test                # task check: synthetic master, no file
 python3 -B -m unittest tools.steamwoven_ui.test_bake            # task check (also in the batched run_tests.py set)
@@ -2836,9 +2838,9 @@ Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_ARE
 
 Strip places (ARC-UI-5885, ARC-UI-6148, ARC-UI-5339, ARC-UI-5880): the variant `ARC_STEAMWOVEN_VARIANTS=strips` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes at every size the whole top strip and its four rivets, the message window with each icon 438 to 444, the sheet's three tabs in three states, the magick weapon button 563 in the real strip (the game's own weapon bar; the wielded weapon is lent the facts of a magick weapon's prototype) and the clock at six hours, at the first size also under all eight moons; the looks are `original` (HD off) and `after`. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same two capture switches writes the menu strips and Back and Next.
 
-A few windows alone (ARC-DEV-5929): `./arcanum smoke pr --stages bar --windows inventory,loot,barter --env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440 --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_KIT_LOOK=<kit>/x2-3` opens only the named windows and writes the pictures the full stage writes of them open, under the same names (in the variant `kit` not the sheet's single pages, nor the pictures of single buttons, layers and backgrounds). Known windows: `inventory`, `loot`, `barter`, `sheet`, `logbook`, `map`, `schematics`, `reading`; an unknown one is refused with this list before the queue. The option sets `ARC_AREA_BAR_STEAMWOVEN=1` and takes the installed HD pack unless `ARC_HD_PACK` is given. `ARC_STEAMWOVEN_KIT_LOOK` is the baked step of the size (`x2-3` at 2560x1440, `x1-2` at 1920x1080 and 1024x768), so one run takes sizes of one step; without it the parts are flat colours. The variants are `kit` (`-kit-<size>-inventory-kit.png`, `-loot-open.png`, `-barter-window.png`), `column` (the pack without a kit) and `legacy` (the original, at `ARC_STEAMWOVEN_LEGACY_SIZES`). The run ends with `ARC-DEV-5929 bar windows captured:` and is never the `bar` stage: `smoke verify-pr` does not count it. One window at 2560x1440 took 34 s with the start of the viewer (23 s in the stage), the full stage of the same variant and size 680 s (673 s) (2026-12-27).
+A few windows alone (ARC-DEV-5929): `./arcanum smoke pr --stages bar --windows inventory,loot,barter --env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440 --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_KIT_LOOK=<kit>/x2-3` opens only the named windows and writes the pictures the full stage writes of them open, under the same names (in the variant `kit` not the sheet's single pages, nor the pictures of single buttons, layers and backgrounds). Known windows: `inventory`, `loot`, `barter`, `sheet`, `logbook`, `map`, `schematics`, `reading`, `items`, `identify`, `repair`; an unknown one is refused with this list before the queue. The option sets `ARC_AREA_BAR_STEAMWOVEN=1` and takes the installed HD pack unless `ARC_HD_PACK` is given. `ARC_STEAMWOVEN_KIT_LOOK` is the baked step of the size (`x2-3` at 2560x1440, `x1-2` at 1920x1080 and 1024x768), so one run takes sizes of one step; without it the parts are flat colours. The variants are `kit` (`-kit-<size>-inventory-kit.png`, `-loot-open.png`, `-barter-window.png`), `column` (the pack without a kit) and `legacy` (the original, at `ARC_STEAMWOVEN_LEGACY_SIZES`). The run ends with `ARC-DEV-5929 bar windows captured:` and is never the `bar` stage: `smoke verify-pr` does not count it. One window at 2560x1440 took 34 s with the start of the viewer (23 s in the stage), the full stage of the same variant and size 680 s (673 s) (2026-12-27).
 
-Item pictures in the windows (ARC-UI-6180): the same command with `--windows items` and `--env ARC_AREA_ITEM_PICTURES=<prototype>,...` gives the hero, the map's trader and its first container those items, breaks the last weapon or armour, and writes `<prefix>-hud-items-<tag>-inventory|hand|loot|barter|slots.png` (the variant `legacy` with HD off); `-inventory-worn`, `-barter-worn` and `-body-worn` (a looted NPC) show those of the hero's given items that fit a slot on the dolls of the window, in the picture only, never one item on both dolls (name a prototype twice to see it on both; the broken item is left off, so end the list with a spare weapon or armour; ARC-UI-6179); a line `ARC-UI-6180 item windows` gives the time of each opening and how long an original picture stood in for its HD one.
+Item pictures in the windows (ARC-UI-6180): the same command with `--windows items` and `--env ARC_AREA_ITEM_PICTURES=<prototype>,...` gives the hero, the map's trader and its first container those items, breaks the last weapon or armour, and writes `<prefix>-hud-items-<tag>-inventory|hand|hand-slot|loot|barter|slots.png` (the variant `legacy` with HD off); `-inventory-worn`, `-barter-worn` and `-body-worn` (a looted NPC) show those of the hero's given items that fit a slot on the dolls of the window, in the picture only, never one item on both dolls (name a prototype twice to see it on both; the broken item is left off, so end the list with a spare weapon or armour; ARC-UI-6179); a line `ARC-UI-6180 item windows` gives the time of each opening and how long an original picture stood in for its HD one.
 
 Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/logbook_backdrop.py build`.
 
@@ -3033,6 +3035,19 @@ The frames of 442 and 443 have a rim of the pack's own with notched corners: the
 
 It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rim`.
 
+## Steamwoven spell icon edges (ARC-UI-6416)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py measure [--pack DIR]           # the light of the four edges of the 160 frames, the original's and the HD pack's, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/spell_icon_edge.py build --out DIR [--pack DIR]   # the frames s_*-f000.png and s_*-f001.png with the original's button edge
+```
+
+The original's spell icon (32 units) is a button with an edge one unit wide: raised, light at the left and the top and dark at the right and the bottom; pressed, dark on all four sides. The tool draws that edge into the frames of the installed HD pack
+(`character-sheet/spells/s_*`, 80 icons with two frames each): place, tone and corners from the original's edge pixels, the fine surface from the common wear of `brass.py`. The pack's old chipped rim between the edge and the clean stone becomes stone again;
+the sign and the rank bars stay the pack's pixel by pixel. `measure` before: 158 of 160 frames are more than 12 levels off on a side; after: none. Build once from the pack as it was: a second run over its own frames changes nothing that matters, but the first set is the source.
+It refuses to write into the pack: the frames go in with [`hd_pack.py`](hd-pack.md), after the owner's OK; a run that shows them before takes `ARC_HD_PACK=<a copy of the pack>` with the frames in their place and `hd_pack.py refresh --installed <the copy>`.
+Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_spell_icon_edge`.
+
 ## Steamwoven ring of the magick weapon button (ARC-UI-6256)
 
 ```sh
@@ -3101,7 +3116,7 @@ It writes the kit masters `hardware.privmes_window.png` (art 642, 1476 x 384 px)
 ## Steamwoven panes and counter pictures of the bottom strip (ARC-UI-5803, ARC-UI-5928)
 
 ```sh
-"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 291, 564 and hardware.pane_ring: four panels and the round buttons' ring, about 15 s
+"$SCHEM_PY" -B tools/steamwoven_ui/strip_panes.py --out DIR          # arts 200, 274, 8, 291, 564 and hardware.pane_ring: five panels and the round buttons' ring, about 20 s
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py build --out DIR      # arts 474, 250 to 253: five counter pictures, a few seconds
 "$SCHEM_PY" -B tools/steamwoven_ui/bar_icons.py fit                  # prints the places of the objects (PLACES) again
 ```

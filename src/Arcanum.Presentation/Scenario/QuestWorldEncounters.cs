@@ -18,6 +18,7 @@ public sealed partial class QuestWorld
 {
     private AreaEncounterHost? _encounterHost;
     private AreaWorldMap? _openMap;
+    private KeptWorldRoute _keptRoute = new();
 
     /// <summary>What a fired roll did to the windows and the count of the fired rolls (the viewer's own record).</summary>
     public AreaEncounterAftermath Aftermath { get; } = new();
@@ -46,7 +47,9 @@ public sealed partial class QuestWorld
         CloseWorldMap();
         var data = WorldData;
         var stand = WorldMapStand.At(data, MapNumber, new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)), townSector: false, Session.Rules.Travel);
-        return _openMap = new AreaWorldMap(data, Session, stand?.Location, stand?.Walkable == true) { StopPartyAttacks = () => _ai?.StopPartyAttacks() };
+        _openMap = new AreaWorldMap(data, Session, stand?.Location, stand?.Walkable == true) { StopPartyAttacks = () => _ai?.StopPartyAttacks() };
+        _keptRoute.TakeUp(_openMap);
+        return _openMap;
     }
 
     /// <summary>The world map closes (a journey that ended leaves no travel step behind).</summary>
@@ -54,6 +57,7 @@ public sealed partial class QuestWorld
     {
         if (_openMap is null) return;
         _openMap.Close();
+        _keptRoute.Leave(_openMap);
         Session.CancelRealStep(SessionRealStep.WorldMapStep);
         _openMap = null;
     }

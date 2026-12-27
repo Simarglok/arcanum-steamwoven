@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         _aiForSmoke = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-308-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-308-");
         _saveLibraryForSelfTest = new(saves);
         try
         {

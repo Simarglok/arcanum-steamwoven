@@ -17,7 +17,7 @@ public partial class ViewerToolsApp
     // makes F8 fail and keeps the running session and map. Uses a temporary slot, never the player's quick save.
     private async Task RunAreaQuickSaveSmokeAsync()
     {
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-world-011-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-world-011-");
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         var messageShift = _messageClockShiftForSelfTest;
         _worldFocusSimulationForSelfTest = true;
@@ -77,6 +77,7 @@ public partial class ViewerToolsApp
 
             await UseNextToTriggerAsync(79);
             Require(_areaTransitions.CurrentMap == 79 && InCave, "the entrance took the actor into the cave");
+            RequireViewRests("the cave entrance");
             var caveSession = _areaSession;
             for (var i = 0; i < 3; i++) AreaSmokeFrame();
             Require(_spellCollege == otherCollege, "a map change keeps the chosen college: " + _spellCollege);
@@ -86,6 +87,7 @@ public partial class ViewerToolsApp
             Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 loaded: " + _quickSaveStatus);
             Require(!ReferenceEquals(caveSession, _areaSession) && _areaTransitions.CurrentMap == 1 && !InCave && ReferenceEquals(_readyArea, _exteriorArea),
                 "F8 restored the exterior under a new session");
+            RequireViewRests("a quick load");
             // ARC-DEV-168 (B35): the load's result is the window's one stored entry (the replaced session's went with it); the completion note
             // that follows it is held back by the 3 s rule.
             Require(_messageLog.Count == 1 && _messageLog.Shown is { Kind: AreaMessageKind.Message } loaded && loaded.Title == messages.Text(AreaSaveMessages.LoadDone),

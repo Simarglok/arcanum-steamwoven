@@ -54,6 +54,7 @@ World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party
 World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals
+World,AreaGreeters.cs,Dialog
 World,AreaGreeting.cs,Dialog
 World,AreaGuardWitnesses.cs,Ai
 World,AreaHealingItems.cs,Skills
@@ -128,6 +129,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
+World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
@@ -224,6 +226,7 @@ World,IAreaEventObjects.cs,Events
 World,IAreaHeroPush.cs,Combat
 World,InterfaceBarVisibility.cs,Hud
 World,InterfaceMode*.cs,Interface
+World,KeptWorldRoute.cs,Travel
 World,LightAnimationProbe.cs,Diagnostics
 World,LoadedSectorChart.cs,Residency
 World,MapResidentRows.cs,Maps
@@ -261,6 +264,7 @@ Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EncounterSpots.cs,Travel
+Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
@@ -438,6 +442,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
@@ -476,6 +481,7 @@ Godot,AreaExperienceStripView.cs,Hud
 Godot,AreaFallbackBox.cs,Interface
 Godot,AreaFateCounterView.cs,Hud
 Godot,AreaFateView.cs,Character
+Godot,AreaFillLayer.cs,Items
 Godot,AreaFloaterLayer.cs,Hud
 Godot,AreaFollowerPortraits.cs,Party
 Godot,AreaGameBarPanel.cs,Hud
@@ -499,6 +505,7 @@ Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
+Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuitPanel.cs,Menus

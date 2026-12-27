@@ -4,9 +4,9 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-UI-2071 (ledger DH8, DH10, SW12): the lone left release after a dialog reply. In the original no window captures a press: a reply is chosen on the press, the dialog ends, the
 // window the reply opens exists when the release of that same click is dispatched, and the window's mouse branch takes it with no press state (the identify and repair windows quote
-// the item under the pointer, the round view's square closes the inventory-style windows, the NPC sheet and the schematic window close on a release in their lens or close
+// and pay for the item under the pointer; Steamwoven only quotes it, ServiceReplyReleasePays, the round view's square closes the inventory-style windows, the NPC sheet and the schematic window close on a release in their lens or close
 // rectangle). A Godot control gets a release only from its own press, so the app keeps the release of a press that began over the open dialog and hands it to the window the reply
-// opened, in both settings (the original's behaviour, not an exe bug: no switch). Not wired: the barter window (its shop opens with the main menu up, IW34) and the world map (it acts on the press only, DH10).
+// opened, in both settings (the original's behaviour, not an exe bug). Not wired: the barter window (its shop opens with the main menu up, IW34) and the world map (it acts on the press only, DH10).
 public partial class TerrainViewerApp
 {
     // A left press began while the dialog was open: its release is the reply click's (the press that picked the reply; a press elsewhere on the dialog whose dialog then ends by itself is taken for it too).

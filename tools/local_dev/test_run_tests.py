@@ -120,8 +120,7 @@ class RunTestsTests(unittest.TestCase):
             self.assertIn("test_menubar[2/2]", text)
             self.assertIn("LOCAL_DEV TESTS PASS: 1/1", text)
         test = run_tests.test_ids("tools.local_dev.test_menubar")[0]
-        done = subprocess.CompletedProcess([], 0, "", "Ran 1 test in 0.1s\n\nOK\n")
-        with mock.patch.object(subprocess, "run", return_value=done):
+        with mock.patch.object(run_tests.RUNNING, "run", return_value=(0, "Ran 1 test in 0.1s\n\nOK\n")):
             self.assertEqual(run_tests.run_module("m", "python", [test])[0], 0)
             self.assertEqual(run_tests.run_module("m", "python", [test, test])[0], 1)
 

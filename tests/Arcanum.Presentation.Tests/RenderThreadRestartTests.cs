@@ -90,12 +90,12 @@ public sealed class RenderThreadRestartTests
     }
 
     [TestMethod]
-    public void The_restarted_start_goes_past_show_at_every_start_only()
+    public void The_restarted_start_goes_past_show_at_every_start_and_a_new_build_only()
     {
         foreach (var reason in Enum.GetValues<LauncherShowReason>())
         {
             Assert.AreEqual(reason, RenderThreadRestart.Reason(reason, restarted: false));
-            Assert.AreEqual(reason == LauncherShowReason.ShowAtStart ? LauncherShowReason.None : reason, RenderThreadRestart.Reason(reason, restarted: true));
+            Assert.AreEqual(reason is LauncherShowReason.ShowAtStart or LauncherShowReason.NewBuild ? LauncherShowReason.None : reason, RenderThreadRestart.Reason(reason, restarted: true));
         }
     }
 }

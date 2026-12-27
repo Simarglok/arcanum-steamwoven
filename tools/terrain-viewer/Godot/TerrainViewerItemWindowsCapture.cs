@@ -73,7 +73,11 @@ public partial class ViewerToolsApp
         }
 
         // The trader first: nothing in that window was shown before, the longest wait for the HD pictures.
-        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer, () => Dolls("barter", _barterPanel!._area));
+        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer, async () =>
+        {
+            await CheckHeldOverBarsAsync("barter", _barterPanel!._area, _barterPanel.SetArtLook, true, require);
+            await Dolls("barter", _barterPanel._area);
+        });
         else GD.Print($"ARC-UI-6180 item windows [{tag}] barter SKIP (the map has no trader)");
         await Open("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, async () =>
         {
@@ -86,12 +90,19 @@ public partial class ViewerToolsApp
             await WaitFramesResampledAsync(frames);
             await frames(4);
             await CaptureHudAsync($"items-{tag}-hand", frames);
+            var slot = _hotkeyBarView!._slots[5];
+            area.MoveAt(area.GetGlobalTransformWithCanvas().AffineInverse() * (slot.GetGlobalTransformWithCanvas() * (slot.Size / 2)) / area._scale);
+            area.QueueRedraw();
+            await frames(4);
+            await CaptureHudAsync($"items-{tag}-hand-slot", frames);
             area.Hold(null);
+            await CheckHeldOverBarsAsync("inventory", area, _inventoryPanel.SetArtLook, false, require);
             await Dolls("inventory", area);
         });
         if (PartnerDollNpc() is { } npc) await Open("body", () => OpenInventory(npc), () => InventoryOpen, EndInventory, () => Dolls("body", _inventoryPanel!._area));
         else GD.Print($"ARC-UI-6180 item windows [{tag}] body SKIP (no NPC of the map wears an item)");
-        if (loot is not null) await Open("loot", () => OpenContainerContents(loot), () => ContainerLootOpen, EndInventory);
+        if (loot is not null) await Open("loot", () => OpenContainerContents(loot), () => ContainerLootOpen, EndInventory,
+            () => CheckHeldOverBarsAsync("loot", _inventoryPanel!._area, _inventoryPanel.SetArtLook, true, require));
         else GD.Print($"ARC-UI-6180 item windows [{tag}] loot SKIP (the map has no container)");
         await CaptureHudAsync($"items-{tag}-slots", frames);
     }

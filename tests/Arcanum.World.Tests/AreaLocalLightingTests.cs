@@ -463,30 +463,6 @@ public sealed class AreaLocalLightingTests
         Assert.AreEqual(new AmbientColor(10, 20, 30), local.Actor(at with { MapX = 1, InstanceOffsetY = 0 }, Pair), "outdoor tile east");
     }
 
-    [TestMethod]
-    public void A_door_is_lit_by_the_tile_in_front_of_it_half_a_tile_towards_the_open_side_ARC_RENDER_3180()
-    {
-        // The tile (92928, 82560) is indoor, its neighbour one x further outdoor; the tile one y further is not known here.
-        var body = AreaCompositionFixture.Body(0);
-        AreaVisualRecord Portal(int rotation) => AreaCompositionFixture.Visual(body, 80, 100, 0, 0) with { RawArt = 0x30000000u | (uint)rotation << 11, ObjectOffsetX = 7, ObjectOffsetY = 9 };
-        AreaLitColors Lit(int rotation, params StationaryLight[] lights)
-        {
-            var visual = Portal(rotation);
-            var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
-            return Local([visual], lights).Body(command, AreaAmbientChannel.Outdoor, Pair);
-        }
-        AmbientColor indoor = new(50, 60, 70), outdoor = new(10, 20, 30);
-        foreach (var rotation in new[] { 0, 1, 6, 7 }) Assert.AreEqual(indoor, Lit(rotation).Left, $"rotation {rotation}: its own tile");
-        foreach (var rotation in new[] { 4, 5 }) Assert.AreEqual(outdoor, Lit(rotation).Left, $"rotation {rotation}: the tile in front");
-        foreach (var rotation in new[] { 2, 3 }) Assert.AreEqual(indoor, Lit(rotation).Left, $"rotation {rotation}: no tile known in front, its own");
-        // The anchors on the screen of the door's tile, whatever the object's own offsets: (60, 10), (20, 10) and, one tile over, (20, 30). Each light covers 10 x 10 pixels.
-        StationaryLight At(int x, int y) => Light(92928, 82560, x - 40, y - 20);
-        Assert.AreEqual(new AmbientColor(150, 60, 70), Lit(1, At(60, 10)).Left);
-        Assert.AreEqual(indoor, Lit(1, At(47, 29)).Left, "not at the object's offsets");
-        Assert.AreEqual(new AmbientColor(150, 60, 70), Lit(7, At(20, 10)).Left);
-        Assert.AreEqual(new AmbientColor(110, 20, 30), Lit(5, At(20, 30)).Left);
-    }
-
     private static AreaVisualRecord Wall(int rotation) => AreaCompositionFixture.Visual(AreaCompositionFixture.Body(0), 80, 100, 0, 0)
         with { RawArt = 0x10000000u | (uint)rotation << 11 };
 
@@ -514,6 +490,36 @@ public sealed class AreaLocalLightingTests
         var south = Wall(2);
         Assert.AreEqual(new AreaLitColors(new(10, 20, 30), new(10, 20, 30)),
             Local([south]).Body(command with { Visual = south.Key }, AreaAmbientChannel.Outdoor, Pair));
+    }
+
+    [TestMethod]
+    [DataRow(0, 60, 10, false)] [DataRow(1, 60, 10, false)] [DataRow(6, 20, 10, false)] [DataRow(7, 20, 10, false)]
+    [DataRow(2, 60, 30, true)] [DataRow(3, 60, 30, true)] [DataRow(4, 20, 30, true)] [DataRow(5, 20, 30, true)]
+    public void A_portal_is_lit_at_the_middle_of_its_edge_from_the_side_the_view_shows(int rotation, int x, int y, bool beyond)
+    {
+        // A door or shutter on an indoor tile (screen 0,0) with outdoor tiles beyond both near edges (docs/research/ledger/ARC-RENDER-6385.md); its own offsets take no part.
+        var body = AreaCompositionFixture.Body(0);
+        var portal = AreaCompositionFixture.Visual(body, 40, 70, 0, 0) with { RawArt = 0x30000000u | (uint)rotation << 11, ObjectOffsetX = 13, ObjectOffsetY = 7 };
+        var command = AreaScenePlan.Create([], [body], [portal]).Commands.Single();
+        AreaLocalLighting With(AreaTerrainRecord[] tiles, params StationaryLight[] lights) => AreaLocalLighting.Create(tiles, [portal], AreaChart.Exterior,
+            AreaStationaryLightSource.Create(5000, lights, [Uniform(9, 1, 1, 0, 0, 100)]));
+        AreaTerrainRecord[] street = [.. Tiles, Tile(92928, 82561, 0x100, 2)];
+        var start = beyond ? Pair.Outdoor : Pair.Indoor;
+        AreaLitColors One(AmbientColor color) => new(color, color);
+        Assert.AreEqual(One(start), With(street).Body(command, AreaAmbientChannel.Outdoor, Pair));
+        // A light of one pixel on the point counts, whichever side it stands on; one beside the point does not.
+        var at = Light(92928, 82560, x - 40, y - 20, 9);
+        var lit = One(start with { R = (byte)(start.R + 100) });
+        Assert.AreEqual(lit, With(street, at).Body(command, AreaAmbientChannel.Outdoor, Pair));
+        Assert.AreEqual(One(start), With(street, at).Body(command, AreaAmbientChannel.Outdoor, Pair, lit: false));
+        Assert.AreEqual(One(start), With(street, at with { OffsetX = x - 39 }).Body(command, AreaAmbientChannel.Outdoor, Pair));
+        // A carried light is taken at the same point.
+        var frame = AreaStationaryLightSource.Create(5000, [], [Uniform(1, 1, 1, 0, 0, 100)]).Frames[1];
+        var carried = With(street).WithCarried(frame, [new CarriedLight(92928, 82560, x - 40, y - 20, CarriedLightSize.Large)]);
+        Assert.AreEqual(lit, carried.AddCarried(command, AreaAmbientChannel.Outdoor, Pair, One(start)));
+        Assert.AreEqual(lit, carried.Body(command, AreaAmbientChannel.Outdoor, Pair));
+        // Nothing beyond the edge: the own tile's class.
+        Assert.AreEqual(One(Pair.Indoor), With([Tiles[0]]).Body(command, AreaAmbientChannel.Outdoor, Pair));
     }
 
     [TestMethod]

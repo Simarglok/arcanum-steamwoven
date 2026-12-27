@@ -264,7 +264,7 @@ The original's tiles show **noon**. Void-islands, whose light scheme changes mos
 [#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180) listed 24 towns as "light differs". Measured again:
 
 - **Bates Tunnel** (25.2 / 40.0, mean / worst, on 2026-11-24) and most of **Bessie Toones** (22.2 / 41.9) were already right on main of 2026-12-27: 1.21 / 1.95 and 1.88 / 21.7. The light rules merged in between fixed them; which one was not looked for.
-- **Dernholm**: a real bug of ours. Its doors were lit by the dark indoor tile under them; the original lights a door by the tile in front of it ([the light of a door](area-lighting.md#the-light-of-a-door-arc-render-3180)).
+- **Dernholm**: a real bug of ours. Its doors were lit by the dark indoor tile under them; the original lights a door by the tile in front of it ([ledger R6385-1](../research/ledger/ARC-RENDER-6385.md), fixed by ARC-RENDER-6385, which this group found on its own as well).
   Mean / worst window: 1.65 / 12.79 on 2026-11-24 (1.84 / 6.88 on main of 2026-12-27, at hour 15), 1.50 / 4.11 now: pass.
 - **The other towns: original content state, not light.** The map data differ from what the tiles were made of. Two checks, both on the worst windows:
   - *The lights agree everywhere else.* Of the lamps of a map the neighbourhood matches the original tile (mean error below 5) at 203 of 207 in Tarant Sewers Massive, 13 of 14 in Kryggyrd's Falchion, 24 of 26 in the BMC, 49 of 55 in Wheel Clan 2 and

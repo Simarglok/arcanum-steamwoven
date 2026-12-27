@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
             var saved = false;
             if (_areaSession is not null)
             {
-                quickDirectory = System.IO.Directory.CreateTempSubdirectory("arc-world-038-").FullName;
+                quickDirectory = ViewerAutomatedStorage.TempFolder("arc-world-038-");
                 _saveLibraryForSelfTest = new(quickDirectory);
                 QuickKey(Key.F7);
                 if (_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) != true) throw new InvalidOperationException("AREA_MAP_QUICK_SAVE " + _quickSaveStatus);
@@ -65,6 +65,7 @@ public partial class ViewerToolsApp
             if (!SameMapName(_readyMapName, pending.To.Name) || _worldActor.Session is not AreaGridSession arrived) throw new InvalidOperationException("AREA_MAP_TRANSFER_NOT_PUBLISHED " + _areaUseStatus);
             var at = arrived.Chart.ToWorld(arrived.State.CommittedCell);
             if (at != pending.Arrival) throw new InvalidOperationException($"AREA_MAP_TRANSFER_ARRIVAL {at} {pending.Arrival}");
+            RequireViewRests("an exit to " + (pending.SameMap ? "the same map" : "another map"));
             if (session is not null && (!ReferenceEquals(_areaSession, session) || _areaSession.QueryActor().Map.RuntimeMap != pending.To.Runtime
                 || _areaSession.QueryActor().Cell.X != pending.Arrival.X || _areaSession.QueryActor().Cell.Y != pending.Arrival.Y))
                 throw new InvalidOperationException("AREA_MAP_TRANSFER_SESSION_NOT_CARRIED");
@@ -106,6 +107,7 @@ public partial class ViewerToolsApp
                     throw new InvalidOperationException($"AREA_MAP_QUICK_LOAD_SCREEN_NOT_SHOWN loads={_transitionLoads - quickLoadScreens} loading={_transitionScreen.Loading} alpha={_transitionScreen.Alpha}");
                 await (_lastLoad ?? Task.CompletedTask);
                 RequireShownCastRows("quick-load-other-map");
+                RequireViewRests("a load of another map's save");
                 if (_transitionScreen.Covering || _transitionScreen.Loading)
                     throw new InvalidOperationException($"AREA_MAP_QUICK_LOAD_SCREEN_STAYED shade={_transitionScreen.Shade} loading={_transitionScreen.Loading}");
                 // The saved cell in world cells: a window map (ARC-RENDER-024) loads again around the saved cell, on its own chart.
@@ -165,6 +167,7 @@ public partial class ViewerToolsApp
         while (TransitionFadePending && held < 40) { AreaSmokeFrame(); held++; }
         Require(!TransitionFadePending && held is >= 19 and <= 21, $"the change ran when the screen was black, after {held} frames (about 20)");
         Require(owner.QueryChangeOfPlace() is null && !owner.ChangeOfPlaceInProgress, "the change ran to its end");
+        RequireViewRests("a jump on the shown map");
         // The sound plays on the hero at its departure point after the fade-out (SN29); the movie is NOT READY and says so once.
         Require(_audio is null || _transitionSoundsPlayed == soundsBefore + 1, "the teleport sound played on the hero: " + _cueNotice);
         Require(_transitionMoviesSkipped == moviesBefore + 1, "the movie step was met once and not shown");

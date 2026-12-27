@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
         var name = SteamwovenKitSet.FolderName(step);
         var real = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable(SteamwovenKitRoot.EnvName) ?? "", name);
         require(System.IO.File.Exists(System.IO.Path.Combine(real, "manifest.json")), $"[centring] ARC_STEAMWOVEN_KIT holds the {name} set");
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-centring-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-centring-");
         _centringRoots.Add(root);
         WriteSyntheticKitSet(root, step);
         var merged = System.IO.Path.Combine(root, name);
