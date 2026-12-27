@@ -17,7 +17,7 @@ public static partial class TerrainViewerSelfTest
     /// line writes the file; Reset replaces a newer build's file with the defaults.</summary>
     private static async Task AssertLauncherAsync(Node host)
     {
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-014-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-014-");
         var viewport = new SubViewport { Size = new(800, 600), TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
         var app = new ViewerToolsApp { SelfTestBootstrap = true };
         viewport.AddChild(app); host.AddChild(viewport);
@@ -469,7 +469,7 @@ public partial class ViewerToolsApp
     /// stages then run.</summary>
     private async Task RunLauncherSmokeAsync()
     {
-        var empty = System.IO.Directory.CreateTempSubdirectory("arc-ui-014-smoke-").FullName;
+        var empty = ViewerAutomatedStorage.TempFolder("arc-ui-014-smoke-");
         try
         {
             static void Require(bool value, string why) { if (!value) throw new InvalidOperationException(why); }

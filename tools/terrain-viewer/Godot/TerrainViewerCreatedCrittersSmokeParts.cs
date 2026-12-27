@@ -486,7 +486,7 @@ public partial class ViewerToolsApp
             Require(critters.All(c => session.QueryObjectFlags(c.Entity).CritterSet == SessionCreatedObject.EncounterCritterFlag), "each carries the encounter flag 0x20000 (PG1)");
             // ARC-SCRIPT-3613: a save right after the creating run, before any frame, first generates the critters' inventories and runs their tile notices.
             Require(_npcTilePending.Pending.Count(n => n.Held) >= critters.Length && _createdInventoryPending.Count >= critters.Length, "the creations wait for the frame");
-            var saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
+            var saveFolder = ViewerAutomatedStorage.TempFolder("arc-script-3613-");
             var library = _saveLibraryForSelfTest;
             try
             {
@@ -508,7 +508,7 @@ public partial class ViewerToolsApp
             var target = Enumerable.Range(-4, 9).SelectMany(dx => Enumerable.Range(-4, 9).Select(dy => new CellCoord(hero.Cell.X + dx, hero.Cell.Y + dy)))
                 .First(cell => cell != host.Tile(mover) && host.ScriptTeleportRefusal(mover, cell) is null && critters.All(c => host.Tile(c.Entity) != cell) && cell != new CellCoord(hero.Cell.X, hero.Cell.Y));
             Require(host.RequestScriptTeleport(mover, target, Arcanum.Simulation.ChangeOfPlace.ChangeOfPlaceFlags.None, 0) == "queued" && host.PendingScriptTeleports.Count == 1, "the teleport waits");
-            saveFolder = System.IO.Directory.CreateTempSubdirectory("arc-script-3613-").FullName;
+            saveFolder = ViewerAutomatedStorage.TempFolder("arc-script-3613-");
             try
             {
                 _saveLibraryForSelfTest = new(saveFolder);

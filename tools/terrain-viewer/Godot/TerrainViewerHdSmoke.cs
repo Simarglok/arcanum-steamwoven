@@ -73,7 +73,7 @@ public partial class ViewerToolsApp
         // ARC-RENDER-2175: the sprite path is dormant. Without the developer override (ARC_HD_WORLD_SPRITES=1) this stage checks the gate
         // (every candidate draws Legacy as WorldDormant, nothing decoded); the identity oracle then runs on the path with the gate opened.
         var gateByEnvironment = canvas.WorldSpritesFromPack;
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-hd-smoke-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-hd-smoke-");
         var hudVisible = hud.Visible;
         HdFrameSource? source = null;
         _relitLookHeld = true; SyncRelitLook(); // ARC-RENDER-2076: the identity oracle compares HD with Legacy, so the relit look (the one intended difference) is held off meanwhile

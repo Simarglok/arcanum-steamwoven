@@ -72,7 +72,7 @@ public static partial class TerrainViewerSelfTest
         Require(backend.Play(payload, AudioChannel.Effects, 63).Status == ViewerAudioStatus.Disposed, "a disposed backend plays nothing");
 
         var previous = OS.GetEnvironment(AudioVolumesStore.TestVariable);
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-040-store-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-040-store-");
         try
         {
             var path = System.IO.Path.Combine(root, "audio.cfg");
