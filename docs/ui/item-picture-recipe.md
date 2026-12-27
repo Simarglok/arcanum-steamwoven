@@ -2,7 +2,7 @@
 
 How a group of item pictures is drawn, from the list to the owner's sheet ([#6177](https://github.com/Simarglok/arcanum-steamwoven/issues/6177), epic [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175)). The tool is `tools/steamwoven_ui/item_batch.py`; its input is the [census table](item-pictures.md) of the item pictures, read by column names.
 
-Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). All 14 items are accepted, the old gears after they were drawn again. NOT READY: the drawing of the masters by the client.
+Status: the pilot [#6219](https://github.com/Simarglok/arcanum-steamwoven/issues/6219) is drawn (18 pictures), 15 more are made by rule, and the owner accepted the look for all item pictures on 2026-12-27 ([decision](../architecture/decisions.md)). All 14 items are accepted, the old gears after they were drawn again. The client draws them from the HD pack ([ARC-UI-6180](../formats/hd-pack.md#item-pictures-arc-ui-6180)).
 
 ## The look
 
@@ -94,6 +94,7 @@ All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
 | results and their records | `outbox/<batch>/` |
 | masters and `metrics.json` | `work/<TASK>/...` with `--out`, by default `work/item-pictures/<batch>/` |
 | refused pictures, one folder each, and `list.tsv` | `work/ARC-UI-6175/other-service/` |
+| accepted masters in the game | the HD pack, `interface/items/pictures/`, put there from `archive/<TASK>/final/` only as [this section](../workflow/hd-pack.md#item-pictures-arc-ui-6180) says |
 | every image of the task, the accepted ones as `final` | `archive/<TASK>/` ([image archive](steamwoven-hd-playbook.md#how-a-look-is-approved)) |
 
 In git are only text files: `words.json`, the template and the pilot's list.

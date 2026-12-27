@@ -145,7 +145,11 @@ public partial class AreaQuantityPaneView : Control
         _value = count;
         _icon.Texture = icon;
         _icon.Visible = icon is not null;
-        if (icon is not null) _icon.Size = icon.GetSize();
+        if (icon is not null)
+        {
+            _icon.Size = icon.GetSize();
+            ItemPictures.DrawnBy(_icon, icon);
+        }
         _count.Set(_look?.CountFont, count);
     }
 
