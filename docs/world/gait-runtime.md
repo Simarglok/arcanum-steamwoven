@@ -78,6 +78,9 @@ keyboards have no Num Lock key; the palette option works everywhere.
   first frame. A follower's and an NPC's window step takes the time of its own vault ART and is
   drawn with it. A body whose art jumps none (a unique NPC, an animal; `WindowJumpRules.MayJump`) meets a window as a wall in its
   plan and its steps (`AreaOccupancy.WindowsBlock`).
+- Under Original the jump costs no action points, passes a trap on the far tile, and ends the whole walk when it is the
+  last step of the stored path (8 steps at most); Steamwoven treats it as any step. Whoever is paralysed or stoned in the
+  middle stands on the tile it is on, in both ([R6352](../research/ledger/ARC-AI-6352.md)).
 - Where to see it: map mode ([ARC-RENDER-017](../rendering/area-map-mode.md)), for
   example `./arcanum map "fal'kins maze"` or `"vendigroth underground"`: the two complete
   interiors with window-jump steps reachable from their starts (22 directed steps). The

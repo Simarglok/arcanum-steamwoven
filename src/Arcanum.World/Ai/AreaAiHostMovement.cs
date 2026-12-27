@@ -368,7 +368,8 @@ public sealed partial class AreaAiHost
             open = Stranded();
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
-        if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
+        // Ledger R6352-2: a jump looks for no trap in Original.
+        if (open && !(_session.Rules.Combat.WindowJumpPassesTraps && WindowBetween(from, next, id)) && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
         return open ? AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
     }
 

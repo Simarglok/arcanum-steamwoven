@@ -17,6 +17,8 @@ public interface IAreaHeroRunsViewer
     bool Walking(CellCoord destination);
     /// <summary>ARC-RENDER-5593 (WO7): an end node of the hero's run writes its pixel offset 0, 0.</summary>
     void HeroCentres() { }
+    /// <summary>The hero's window jump under way is broken off (<see cref="IAreaHeroPush.BreakJump"/>).</summary>
+    void HeroBreaksJump() { }
     /// <summary>ARC-WORLD-5698: <see cref="IAiHeroWalkWorld.CentreAtTurn"/>.</summary>
     void HeroCentresAtTurn(CellCoord at, CellCoord next) { }
     /// <summary>ARC-DEV-187: the stun goal's end node: the hero's stunned bit is cleared (idempotent).</summary>
@@ -814,6 +816,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
                 if (step.Ended is { } end) EndNodes(end, "HOLD");
             if (change.Succeeded) ended++;
         }
+        if (ended > 0) _viewer.HeroBreaksJump();
         return ended;
     }
 
@@ -935,7 +938,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (stepped.Answer.NextDelayMs is null && stepped.End is not GoalStepperEnd.Finished) RouteEnds++;
         if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null) LastAttackEnd = $"{stepped.End} {stepped.Step?.Reason}";
         // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at its next step; the viewer's status line gets the reason as the attack goal's own refusals give it.
-        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.NoWalkStep);
+        if (IsHeroAttack(run) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason is AiExecutorReason.NoWalkStep or AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, stepped.Step.Reason);
         // ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ends silently in the original; the status line of the viewer must not keep saying the goal started.
         if ((IsHeroUse(run) || IsHeroPickup(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.NoWalkStep && run.Bottom.Target is { } clicked) _viewer.HeroClickNoWalkEnds(run.Bottom.Goal, clicked);
         return stepped.Answer;

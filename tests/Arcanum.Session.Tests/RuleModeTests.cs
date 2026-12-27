@@ -114,6 +114,9 @@ public sealed class RuleModeTests
         // A window at the end of a Shift order's way ends the order under Original only (R6303-4).
         Assert.IsTrue(GameRules.Original.Combat.WindowJumpEndsOrder);
         Assert.IsFalse(GameRules.Steamwoven.Combat.WindowJumpEndsOrder);
+        // What the jump through a window costs and meets (R6352-1, R6352-2).
+        Assert.IsTrue(GameRules.Original.Combat is { WindowJumpIsFree: true, WindowJumpPassesTraps: true });
+        Assert.IsTrue(GameRules.Steamwoven.Combat is { WindowJumpIsFree: false, WindowJumpPassesTraps: false });
         // A follower's run: its start, its end and its gait (R5879).
         Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
         Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });

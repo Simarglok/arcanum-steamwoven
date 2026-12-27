@@ -303,7 +303,21 @@ public sealed record CombatAnomalyProfile
     /// without testing the reach (ledger R6303-4, 0x42F140): the hero jumps in and stands beside the target. Original keeps it; Steamwoven carries the order out, for the same order works from one tile farther away.
     /// The owner's rule for doubtful behaviour of 2026-12-27.
     /// </summary>
+    /// <remarks>The same end meets every walk whose stored path (8 tiles at most) ends with the window, of the hero and of an NPC, with the use, talk or attack it was made for (ledger R6352-3): Original keeps it,
+    /// Steamwoven walks on.</remarks>
     public bool WindowJumpEndsOrder { get; init; }
+
+    /// <summary>
+    /// The step through a window costs no action points in a round and does not count as a run step that tires (ledger R6352-1, 0x42F000): only the points for a step are asked for before a jump that follows a walked tile.
+    /// Original keeps it; in Steamwoven the jump is paid like any other step, as the action-point preview shows it in both. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool WindowJumpIsFree { get; init; }
+
+    /// <summary>
+    /// A trap on the tile behind a window is neither noticed before the jump nor set off by the landing (ledger R6352-2, 0x42F000 against 0x4305D0). Original keeps it; in Steamwoven the jumper meets the trap as after any
+    /// step. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool WindowJumpPassesTraps { get; init; }
 
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
@@ -357,6 +371,8 @@ public sealed record CombatAnomalyProfile
         RefusedApproachEndsTurn = true,
         OrderedAttackOnUnbreakableNeverEnds = true,
         WindowJumpEndsOrder = true,
+        WindowJumpIsFree = true,
+        WindowJumpPassesTraps = true,
     };
 
     /// <summary>Both settings, default first.</summary>
