@@ -21,7 +21,7 @@ public sealed class AreaCritterArmedArtTests
     private sealed class Files(Dictionary<string, byte[]?> held)
     {
         public List<string> Read { get; } = [];
-        public AreaCritterArtFiles Arts => _arts ??= new((role, number) => number == 0 ? role == AreaMappingRole.MonsterNames ? "mon" : "uni" : null, held.ContainsKey, path => { Read.Add(path); return held[path]; });
+        public AreaCritterArtFiles Arts => _arts ??= new((role, number) => number == 0 ? role == AreaMappingRole.MonsterNames ? "mon" : "uni" : null, held.ContainsKey, (path, _) => { Read.Add(path); return held[path]; });
         private AreaCritterArtFiles? _arts;
     }
 

@@ -117,8 +117,11 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
-            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : $"{MapLocalNames.RowPrefix}{row.Key.Kind}:{row.Key.SourceIndex}");
+            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : RowId(row));
     }
+
+    /// <summary>The cast's id of a map row that has neither a session entity nor a sector.</summary>
+    internal static string RowId(AreaObjectRecord row) => $"{MapLocalNames.RowPrefix}{row.Key.Kind}:{row.Key.SourceIndex}";
 
     // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions the rows do not hold join them by their entity (never the cell index: their row's
     // cell is where they were at home; the placed rows say where they stand).
