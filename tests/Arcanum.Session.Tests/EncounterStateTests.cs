@@ -217,26 +217,49 @@ public sealed class EncounterStateTests
     [TestMethod]
     public void A_blocked_creature_of_a_journeys_roll_is_searched_round_the_marker_and_under_Original_round_the_hero()
     {
+        var settled = 0;
         foreach (var rules in new[] { GameRules.Steamwoven, GameRules.Original })
         {
             using var owner = Create();
             owner.SelectRules(rules);
             var host = HostWith(Tables("10%, First: 4001, 1"));
-            host.Site = host.Site! with { Place = new(new(5000, 4000), 0, 0, false, false), RollDropMap = new OpenMap(), Blocked = cell => cell == new CellCoord(4994, 4001) || cell == new CellCoord(5000, 3995) };
-            var made = Fire(owner, host).Made.Single();
+            host.Site = host.Site! with { Place = new(new(5000, 4000), 0, 0, false, false), DropMap = new HeroMap(), RollDropMap = new HeroMap(new(5000, 4000)), Blocked = cell => cell == new CellCoord(4994, 4001) || cell == new CellCoord(5000, 3995) };
+            var notice = Fire(owner, host);
+            if (notice.Lost == 1) continue; // the direction in place: the party's own tile
+            settled++;
+            var made = notice.Made.Single();
             var centre = rules == GameRules.Original ? Hero : new CellCoord(5000, 4000);
-            Assert.IsTrue(Math.Max(Math.Abs(made.Cell.X - centre.X), Math.Abs(made.Cell.Y - centre.Y)) is 0 or EncounterRules.Ring, $"{rules.Name}: {made.Cell}");
+            Assert.IsTrue(Math.Max(Math.Abs(made.Cell.X - centre.X), Math.Abs(made.Cell.Y - centre.Y)) is 1, $"{rules.Name}: {made.Cell}");
             Assert.AreEqual((NeighborDirection)LineOfFireRules.Rotation(made.Cell, new(5000, 4000)), owner.QueryNpcPlace(made.Entity)!.Value.Facing, rules.Name);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyCreatedObject(owner.Version, made.Entity).Disposition);
+            Assert.IsNull(owner.QueryNpcPlace(made.Entity), "the recorded place goes with the creature");
+        }
+        Assert.AreEqual(2, settled, "the seed draws a direction that leaves the tile");
+    }
+
+    [TestMethod]
+    public void A_search_that_ends_on_the_partys_tile_destroys_the_creature()
+    {
+        foreach (var rules in new[] { GameRules.Steamwoven, GameRules.Original })
+        {
+            using var owner = Create();
+            owner.SelectRules(rules);
+            var host = HostWith(Tables("10%, First: 4001, 1"));
+            // No path: the search answers its own centre, the marker the party lands on (Steamwoven) or the hero's tile (Original).
+            host.Site = host.Site! with { Place = new(new(5000, 4000), 0, 0, false, false), DropMap = new HeroMap(noPath: true), RollDropMap = new HeroMap(new(5000, 4000), noPath: true),
+                Blocked = cell => cell == new CellCoord(4994, 4001) || cell == new CellCoord(5000, 3995) };
+            var notice = Fire(owner, host);
+            Assert.AreEqual((0, 1), (notice.Made.Count, notice.Lost), rules.Name);
         }
     }
 
     // As OpenMap, with the hero on its own tile, where the walk of the search does not stop.
-    private sealed class HeroMap : IDropMap
+    private sealed class HeroMap(CellCoord? at = null, bool noPath = false) : IDropMap
     {
         private readonly OpenMap _open = new();
         public CellCoord? Step(CellCoord from, int rotation) => _open.Step(from, rotation);
-        public DropPath Path(CellCoord from, CellCoord to, DropOwner who) => _open.Path(from, to, who);
-        public bool HasCritter(CellCoord cell) => cell == Hero;
+        public DropPath Path(CellCoord from, CellCoord to, DropOwner who) => noPath ? DropPath.None : _open.Path(from, to, who);
+        public bool HasCritter(CellCoord cell) => cell == (at ?? Hero);
     }
 
     [TestMethod]

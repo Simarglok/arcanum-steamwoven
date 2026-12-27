@@ -24,7 +24,8 @@ internal static class EncounterSpots
                 try { moved = DropPlacementRules.PlaceOnce(centre, EncounterRules.Ring, DropOwner.PcSide, new WithTaken(drops, taken), rolls.Roll(DropRoll.Direction, 0, DropPlacementRules.MaxDirection)); }
                 catch (SessionDropRolls.ExhaustedException) { }
             }
-            if (moved is not { } relocated || site.Blocked(relocated)) return null;
+            // The search may end where it began (a direction in place, no path): the tile is asked of the map that was searched, which knows who stands at its centre.
+            if (moved is not { } relocated || site.Blocked(relocated) || drops!.HasCritter(relocated)) return null;
             spot = relocated;
         }
         return taken.Add(spot) && site.DropMap?.HasCritter(spot) != true ? spot : null;

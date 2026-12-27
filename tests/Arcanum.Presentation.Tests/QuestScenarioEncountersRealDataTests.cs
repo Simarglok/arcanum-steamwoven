@@ -99,6 +99,9 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsTrue(now.Length == first.Made.Count && now.All(o => o.Kind == SessionCreatedKind.Critter && o.Prototype == prototype), "the session holds exactly the made critters of the prototype");
         Assert.IsTrue(first.Made.All(o => Math.Abs(o.Cell.X - hero.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - hero.Y) <= 2 * EncounterRules.Ring), $"each stands near the ring spots: {string.Join(";", first.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}"))}");
         Assert.IsTrue(session.QueryEncounterUses().Any(u => u.Line == EncounterTables.TableBase && u.Count == 1), "the row's use count rose");
+        // Asked in the frame of the roll, before the AI moves one.
+        foreach (var o in first.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, hero), world.Ai.FacingOf(o.Entity), $"{o.Entity} at {o.Cell} faces the hero");
         world.Frames(6);
         Assert.IsTrue(first.Made.All(o => world.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity)), "the AI host holds each made critter");
         Assert.IsTrue(first.Made.All(o => world.QueuedInventories.Contains(o.Entity)), "each made critter's goods were queued (RK16)");
