@@ -59,6 +59,9 @@ ICON_RULE_ARTS = frozenset({"350", "351", "475", "476", "614", "615", "672", "67
 # `generated`: they come from a Codex drawing, whether accepted or not. Slice 1; arts 520 and 526 were refused and are not here; 510 was redrawn and accepted with slice 2 (#4494).
 # Slice 2 (ARC-UI-4240), accepted by the owner on 2026-12-26; arts 534, 540, 544 and 552 were refused by the picture service and are not here.
 SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", "515", "516", "517", "518", "519", "521", "522", "523", "524", "525", "527", "528", "529", "530", "531", "532", "533", "535", "536", "537", "538", "539", "541", "542", "543", "545", "546", "547", "548", "549", "550", "551", "553", "554"})
+# Slice 6 (ARC-UI-4244), accepted by the owner on 2026-12-27; 732 and 742 are the drawing of 598. Arts 735, 736, 741, 743, 789 and 821 were refused by the picture
+# service and are not here, nor is 767, which waits for the equal picture 622.
+SCHEMATIC_GENERATED_ARTS |= {"731", "732", "733", "734", "737", "738", "739", "740", "742", "768", "769", "790", "807"}
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 
