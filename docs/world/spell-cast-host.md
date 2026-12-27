@@ -279,7 +279,7 @@ the BEGIN waits for the missile's arrival. The rules are Godot-free (`SpellMissi
    map or session ends the missile's goal without its release: the original destroys the missile and frees nothing, so the run
    keeps its slot, never begun; both rule modes free it unpaid (owner decision 2026-10-28: fixed without a switch).
 6. **The viewer** (`TerrainViewerSpellMissiles.cs`). The hero's missile is drawn as the combat projectiles are (the faced art at its
-   step's frame, moved by its pixel offset, additive when translucent, at the art id's draw scale); the cast's log line follows the
+   step's frame, moved by its pixel offset, additive when translucent, at the full size of its frame, `AreaSpellMissileBody`); the cast's log line follows the
    arrival. The casting goal's facing turn turns the drawn hero in place until it moves. F7 saves a missile in flight (ARC-DEV-289,
    [saved runs](../architecture/saved-runs.md) §3.5: its flight, run and spell run are saved and it flies on after a load). Smoke: when its first damaging spell has no missile, the `cast` stage also casts the first critter
 spell that has one (learning it if needed) and sees the missile drawn faced toward the NPC. The turn, the one leg of the line's steps, the cost and the save in flight are the headless `QuestScenarioCastRealDataTests` (ARC-DEV-4773).
@@ -601,7 +601,7 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | A spell missile whose goal ends before it arrives (its next leg's line refused, the goal stopped) frees nothing: its run keeps its slot, never begun (MG44). | The run is freed unpaid. | — (owner decision 2026-10-28: fix in both modes, no switch) |
 | A missile's point off the map stops the game with an error (0x42F390). | The missile is lost (MG44's path). | — |
 | A missile's art with a frame rate of 0 divides by zero at its setup (0x42F2D0). | Its pace is 100 ms, as for an art that does not read. | — |
-| A missile carries its entry's light (0x458C00) and is drawn at its object's scale. | No light; drawn at its art id's draw scale ([R6290-2](../research/ledger/ARC-RENDER-6290.md), [#6373](https://github.com/Simarglok/arcanum-steamwoven/issues/6373)). | — (not ready) |
+| A missile carries its entry's light (0x458C00) and is drawn at its object's scale. | No light. The size is the original's: the object's scale, never the art id's percent ([R6373-1](../research/ledger/ARC-RENDER-6373.md)). | — (not ready) |
 | A target object freed while the missile flies has its location read from a freed handle (not read). | A target gone from the map counts as arrived; the re-check then refuses it. | — |
 | Goal 28's first leg builds its line only when the reused run slot's path flag is set; a slot whose last run did not end through the end step flies its stale line, and a never-used one does not advance (SM9; not observed in play). | The first leg always builds its line. | — (latent, no switch) |
 | The missile plays its projectile entry's sound once where it leaves (0x458C00, ES5). | The same (ARC-MAGIC-5457). | — |
