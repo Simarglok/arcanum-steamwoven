@@ -12,7 +12,7 @@ namespace Arcanum.World;
 public sealed partial class AreaAiHost
 {
     private const int UnreadSkillRate = 7;
-    // The numbers of nearly every installed ART of the two animations (63 of animation 12, 67 of animation 14; ledger R5754-5): they time the clip of a body whose ART the scene cannot read (null, not missing), which is then not drawn. NOT READY: an NPC outside the map window has no body in the scene, so it is timed so too (#6286).
+    // The numbers of nearly every installed ART of the two animations (63 of animation 12, 67 of animation 14; ledger R5754-5): they time the clip of a body whose ART the scene cannot read (null, not missing), which is then not drawn.
     private static readonly ActionClip UnreadSkillClip = ActionClip.Of(9, 8, UnreadSkillRate), UnreadThrowClip = ActionClip.Of(11, 4, 12);
 
     // Each NPC's last action clip; a clip shows only while its run lives.
@@ -25,7 +25,7 @@ public sealed partial class AreaAiHost
     /// <summary>The NPCs with a clip on their body at <paramref name="nowMs"/>.</summary>
     public IEnumerable<string> ActingNpcs(long nowMs) => _actionPlays.Keys.Where(id => ActionPose(id, nowMs) is not null);
 
-    // The ART of an action animation on the body the NPC has now: the scene reads it once per body, when an action first asks.
+    // The ART of an action animation on the body the NPC has now: the scene reads its header once per file, when an action first asks, whether or not the shown window holds the NPC.
     private (AreaAiAttackArt? Art, ActionClip Clip)? ActionArt(AreaAiNpc npc, AiActionAnimation animation)
     {
         var number = animation == AiActionAnimation.Throw ? WeaponArtRules.ThrowAnimation : ActionClip.SkillAnimation;
