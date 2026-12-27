@@ -65,9 +65,11 @@ internal sealed partial class ViewerSound
         if (_scene.Session is not { } session || _audio is null || AreaSoundCatalog() is not { } catalog) return;
         session.AttachSoundSchemes(new CatalogSchemes(catalog));
         var mapDefault = MapSoundDefault(catalogueMap);
-        var result = session.EnterMapSound(session.Version, mapDefault);
+        var landed = TakeJourneyLanding(catalogueMap, out var from);
+        var result = session.EnterMapSound(session.Version, mapDefault, landed);
         StopSceneSound();
-        _soundSector = null; FollowAreaSound();
+        // Without a map opening only a change of sector asks for a pair, so the Original setting keeps the sector the journey began in.
+        _soundSector = landed && session.Rules.Sound.JourneyLosesSchemes ? from : null; FollowAreaSound();
         var state = session.QuerySound().State;
         GD.Print($"ARC-UI-041 map-sound map={catalogueMap} default={(mapDefault is { } d ? $"{d.Music}/{d.Ambient}" : "none")} result={result.Disposition} slots={state.Slot0}/{state.Slot1}");
     }
@@ -77,6 +79,7 @@ internal sealed partial class ViewerSound
     {
         if (_scene.Session is not { } session || AreaSoundCatalog() is not { } catalog) return;
         session.AttachSoundSchemes(new CatalogSchemes(catalog));
+        StopTravelMusic(); _travelFrom = null;
         StopSceneSound();
         _soundSector = CurrentSoundSector();
     }
@@ -84,6 +87,7 @@ internal sealed partial class ViewerSound
     // The map's sound ends with the map.
     internal void RetireAreaSound()
     {
+        StopTravelMusic();
         StopAllSounds(); _schemePlayer = null; _schemeVoices.Clear(); _combatStinger = _combatLoop = null; _soundSector = null;
         StopPositionalSound();
     }

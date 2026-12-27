@@ -515,6 +515,7 @@ public partial class TerrainViewerApp
             return;
         }
         var refusal = _worldMap.Start();
+        if (refusal == AreaWorldMapRefusal.None) _sound.StartTravelMusic();
         var (steps, hours) = _worldMap.Estimate();
         GD.Print($"ARC-UI-048 travel start refusal={refusal} steps={steps} hours={hours}");
         // The first step falls due 50 ms later (TL28); each step asks for the next one 62 ms on (RunWorldMapStep).
@@ -652,7 +653,7 @@ public partial class TerrainViewerApp
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");
         // MIG12 S8: a journey that ended any way (landing, cancel, the panel closed) leaves no travel step behind.
-        _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep);
+        _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep); _sound.StopTravelMusic();
         CloseWindowMode(InterfaceMode.WorldMap); _worldMap = null; _teleportMode = null;
         QuarantineWorld(); RefreshReadyStatus();
     }

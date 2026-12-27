@@ -26,7 +26,7 @@ public sealed partial class AreaAiHost
     private uint NpcFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Npc(unchecked((int)stored)));
 
     private uint CritterFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Critter(unchecked((int)stored)));
-    public bool PcHidden => false;
+    public bool PcHidden => _scene.HeroSwitchedOff();
     public AiConversation Conversation(string npc) => _scene.ConversationPartner() == npc ? AiConversation.Pc : AiConversation.None;
     // The dialog end callback 0x5F848C is stored once by the dialog UI's init (0x567377 → 0x4A84D0) and never cleared: it is always set (ARC-DEV-177, the S11e read GT138).
     public bool ConversationCallback => true;

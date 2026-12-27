@@ -31,7 +31,7 @@ internal static class AreaAiEmptyScene
         HeroIdle = () => true, HeroRotation = () => null, HeroWorn = () => null, HeroItemCondition = _ => null, HeroPush = null, HeroCombatMode = () => SessionCombatModeContext.RealTime,
         HeroTurnBased = () => false, HeroAutoAttack = () => false, FastTurnBased = () => false, NextTurnDecides = () => { }, ObserverStep = _ => null,
         // No window is open.
-        ConversationPartner = () => null, ConversationEnded = _ => { }, LootWindowOpen = () => false,
+        ConversationPartner = () => null, HeroSwitchedOff = () => false, ConversationEnded = _ => { }, LootWindowOpen = () => false,
         // No script runs, so every default goes on.
         ItemScripts = () => null, ItemUseScript = (_, _, _) => true, WillKos = (_, _) => true, CatchingThief = (_, _) => true, CaughtThief = (_, _) => { }, GuardCatchingThief = (_, _, _) => true,
         TakingDamage = (_, _) => true, HitScripts = (_, _, _) => { }, ArmourScripts = (_, _, _) => { },

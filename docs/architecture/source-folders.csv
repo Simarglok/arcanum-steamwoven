@@ -439,6 +439,7 @@ Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
+Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
@@ -702,6 +703,7 @@ Godot,ViewerSoundEyeCandy.cs,Sound
 Godot,ViewerSoundInterface.cs,Sound
 Godot,ViewerSoundMenuMusic.cs,Sound
 Godot,ViewerSoundScripts.cs,Sound
+Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
