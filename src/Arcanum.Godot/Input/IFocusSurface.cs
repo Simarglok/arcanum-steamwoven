@@ -3,7 +3,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>A window the pad can walk through. It says where its places are now and does with one what the mouse does there; <see cref="ViewerFocus"/> steps between them and draws the ring.</summary>
+/// <summary>A window the pad can walk through. It says where its places are now and does with one what the mouse does there; <see cref="ViewerFocus"/> steps between them.</summary>
 internal interface IFocusSurface
 {
     /// <summary>What is shown: another value starts at the first place again (another holder, the next replies).</summary>

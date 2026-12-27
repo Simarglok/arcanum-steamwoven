@@ -327,7 +327,6 @@ public partial class ViewerToolsApp
                     await VerifySteamwovenWindowsAsync(tag, null, panel, frames, WaitSettledAsync, require);
                     if (BarWindowWanted("loot")) await CaptureLegacyLootPileAsync(tag, frames);
                     if (BarWindowWanted("items")) await CaptureItemWindowsAsync(tag, frames, require);
-                    if (BarWindowWanted("focus")) await CapturePadFocusAsync(tag, frames, require);
                     continue;
                 }
                 var whole = OriginalComposition.WholeFactor(size.X, size.Y);

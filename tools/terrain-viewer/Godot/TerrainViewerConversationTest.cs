@@ -35,27 +35,22 @@ public static partial class TerrainViewerSelfTest
     /// <summary>The pad on the reply rows: it starts at the first reply, passes the blocked one by, lights the row it stands on alone, and leaves nothing lit when the mouse comes back.</summary>
     private static async Task AssertPadFocusOnRepliesAsync(Node host, AreaConversationPanel panel)
     {
-        CanvasLayer? layer = null;
-        var focus = new ViewerFocus(added => host.AddChild(layer = added));
+        var focus = new ViewerFocus();
         IntentFrame Pulse(int down = 0, bool cancel = false) => new(default, default, false, cancel, false, false, false, false, false, down, 0, InputMethod.Gamepad, true, "self-test") { SourceDeviceId = 64 };
         async Task Frame() => await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         string Lit() => string.Join(",", panel.ButtonsForSelfTest().Select(button => button.HasMeta("rowLit") && button.GetMeta("rowLit").AsBool() ? 1 : 0));
-        try
-        {
-            focus.Sync(panel, padInHand: false);
-            Require(!focus.Pulse(panel, Pulse(down: 1), 0, stick: true) && focus.RingForSelfTest is null && layer is null, "with the mouse in hand the replies have no ring and no step");
-            focus.Sync(panel, padInHand: true); await Frame(); await Frame();
-            Require(focus.CurrentForSelfTest?.Id == "Reply1" && focus.RingForSelfTest is not null && Lit() == "1,0,0", $"the pad starts at the first reply, lit: {focus.CurrentForSelfTest?.Id} {Lit()}");
-            focus.Pulse(panel, Pulse(), 1, stick: true);
-            Require(focus.Pulse(panel, Pulse(down: 1), 2, stick: true), "a step is the window's"); await Frame(); await Frame();
-            Require(focus.CurrentForSelfTest?.Id == "Reply2" && Lit() == "0,1,0", $"the second reply is lit alone: {focus.CurrentForSelfTest?.Id} {Lit()}");
-            focus.Pulse(panel, Pulse(), 3, stick: true); focus.Pulse(panel, Pulse(down: 1), 4, stick: true);
-            Require(focus.CurrentForSelfTest?.Id == "Reply2", "the blocked reply is no place");
-            Require(!focus.Pulse(panel, Pulse(cancel: true), 5, stick: true), "B is left to the window");
-            focus.Sync(panel, padInHand: false); await Frame(); await Frame();
-            Require(focus.RingForSelfTest is null && Lit() == "0,0,0", $"the mouse in hand: no ring and no lit row: {Lit()}");
-        }
-        finally { layer?.QueueFree(); }
+        focus.Sync(panel, padInHand: false);
+        Require(!focus.Pulse(panel, Pulse(down: 1), 0, stick: true) && focus.Place is null, "with the mouse in hand no reply is a place and there is no step");
+        focus.Sync(panel, padInHand: true); await Frame(); await Frame();
+        Require(focus.CurrentForSelfTest?.Id == "Reply1" && focus.Place is not null && Lit() == "1,0,0", $"the pad starts at the first reply, lit: {focus.CurrentForSelfTest?.Id} {Lit()}");
+        focus.Pulse(panel, Pulse(), 1, stick: true);
+        Require(focus.Pulse(panel, Pulse(down: 1), 2, stick: true), "a step is the window's"); await Frame(); await Frame();
+        Require(focus.CurrentForSelfTest?.Id == "Reply2" && Lit() == "0,1,0", $"the second reply is lit alone: {focus.CurrentForSelfTest?.Id} {Lit()}");
+        focus.Pulse(panel, Pulse(), 3, stick: true); focus.Pulse(panel, Pulse(down: 1), 4, stick: true);
+        Require(focus.CurrentForSelfTest?.Id == "Reply2", "the blocked reply is no place");
+        Require(!focus.Pulse(panel, Pulse(cancel: true), 5, stick: true), "B is left to the window");
+        focus.Sync(panel, padInHand: false); await Frame(); await Frame();
+        Require(focus.Place is null && Lit() == "0,0,0", $"the mouse in hand: no place and no lit row: {Lit()}");
     }
 
     /// <summary>Synthetic panel flow: open, answer by number, end, dismiss. Headless and native.</summary>
