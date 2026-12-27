@@ -326,6 +326,8 @@ public partial class TerrainViewerApp
         PostScriptLines(result.BreakMessages);
         // ARC-COMBAT-1720: a weapon the wear broke is replaced at once (0x4B5580 → 0x4B83E0); an object has no magnetic inversion.
         if (byHero) HeroWeaponWornOut(result.Wear, target.Row, false);
+        // The end of the damage step (0x4B4390 → 0x4B83E0), ledger R6326-1: the hero's own critical miss took its weapon.
+        if (byHero) HeroWeaponLostToOwnMiss(result.Resolution, result.Criticals, result.Wear);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): the ammunition check refused the attack, so the best weapon for the target is wielded.
         if (byHero) { PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal); HeroOutOfAmmunition(result.Resolution?.Refusal, target.Row, false); }
         _attackNotice = AreaObjectTargets.Describe(result);
@@ -811,6 +813,8 @@ public partial class TerrainViewerApp
         _lastCritterAttackForSelfTest = result;
         // ARC-COMBAT-1720: a weapon the wear broke is replaced at once (0x4B5580 → 0x4B83E0), before anything else reads the hero's equipment.
         HeroWeaponWornOut(result.Wear, struck.Row, struck.Combat?.MagneticInversion == true);
+        // The end of the damage step (0x4B4390 → 0x4B83E0), ledger R6326-1: the hero's own critical miss took its weapon.
+        HeroWeaponLostToOwnMiss(result.Resolution, result.Criticals, result.Wear);
         // ARC-COMBAT-1738 (0x4B3170 → 0x4B83E0): no ammunition for the attack, so the best weapon for the target is wielded.
         PlayHeroAmmunitionRefusalSound(result.Resolution?.Refusal);
         HeroOutOfAmmunition(result.Resolution?.Refusal, struck.Row, struck.Combat?.MagneticInversion == true);

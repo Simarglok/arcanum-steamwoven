@@ -44,6 +44,10 @@ public partial class TerrainViewerApp
     private protected string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
         AreaHeroAutoSwitch.LostToStrike(_gameSettings.AutoSwitchWeapons, result) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
 
+    /// <summary>The hero's own critical miss took its weapon (0x4B6410 turns the damage step on the attacker, ledger R6326-1): the best weapon the hero still holds is wielded, with the hero itself as the hint. Returns the entity wielded, or null.</summary>
+    private protected string? HeroWeaponLostToOwnMiss(AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear) =>
+        _areaSession is { } owner && AreaHeroAutoSwitch.LostToOwnMiss(_gameSettings.AutoSwitchWeapons, resolution, criticals, wear) ? HeroWieldBest("own-miss", "self", AreaHeroAutoSwitch.OwnHint(owner)) : null;
+
     // A spell took the hero's weapon (Disarm), with its caster as the hint; a caster left over from another session asks nothing.
     private void HeroWeaponLostToSpell(SessionSpellDamageStep step)
     {
@@ -52,12 +56,17 @@ public partial class TerrainViewerApp
 
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)
     {
-        if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
         (long X, long Y)? hero = _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at ? (at.X, at.Y) : null;
-        var result = AreaHeroAutoSwitch.Wield(owner, host, _areaKitWear, CritterArtFileExists, hint is null ? null : LiveWorldCell(hint), hero, magneticInversion);
+        return HeroWieldBest(why, hint?.Key.ToString() ?? "none", AreaHeroAutoSwitch.Target(hint is null ? null : LiveWorldCell(hint), hero, magneticInversion));
+    }
+
+    private string? HeroWieldBest(string why, string hint, SessionWieldTarget? target)
+    {
+        if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
+        var result = AreaHeroAutoSwitch.Wield(owner, host, _areaKitWear, CritterArtFileExists, target);
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);
-        GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} disposition={result.Disposition} failure={result.Failure}"
+        GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint} disposition={result.Disposition} failure={result.Failure}"
             + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]");
         return wielded;
     }

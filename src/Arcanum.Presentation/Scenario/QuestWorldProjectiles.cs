@@ -193,13 +193,18 @@ public sealed partial class QuestWorld
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }
         public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
-        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon) => ObjectHit(target, result, weapon);
-        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) { }
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon)
+        {
+            world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
+            ObjectHit(target, result, weapon);
+        }
+        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) => world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
         public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => WallHit(wall, result, weapon);
         public void ShotPending(SessionAttackResult? critter) { if (critter is not null) world.HeroAttackResult = critter; }
         public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon)
         {
             world.HeroAttackResult = result;
+            world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
             CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null, weapon);
         }
         public void LineStruck(string entity) => world.Note(new("hero-line-struck", entity));
