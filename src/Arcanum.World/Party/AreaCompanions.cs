@@ -232,10 +232,9 @@ public sealed class AreaCompanion
     public CompanionStanding Standing { get; internal set; }
     public CompanionFollowUpdate LastUpdate { get; internal set; }
     public int Jumps { get; internal set; }
-    /// <summary>ARC-WORLD-045: whether the companion's follow goal lives (the original's goal starts when the leader is beyond the
-    /// start distance and is never ended by the goal itself, OL19); it ends when the companion stops following, a conversation
-    /// with it starts, or the group is rebuilt (a map change or a load). The loyalty step runs only without it (decision D5).</summary>
-    public bool FollowGoal { get; internal set; }
+    /// <summary>Whether a run of the companion's own walk lives: after its leader, to an ordered tile or off a shared cell, up to the end of its last step. An arrival, a refused step or an interrupt ends the
+    /// whole run and nothing is left of it (ledger OL19, R5879). The loyalty step runs only without one (decision D5).</summary>
+    public bool FollowGoal => Follow.Route.Status == RouteFollowStatus.Following || Grid.State.Phase != MovementPhase.Settled;
     /// <summary>ARC-WORLD-045: when the companion's next AI tick (and loyalty step) is due, or null before its first.</summary>
     public SimulationTime? NextAiTick { get; internal set; }
     /// <summary>ARC-WORLD-075: whether the companion's walk passes living critters, set from the session at each
@@ -605,16 +604,16 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions) companion.Standing = session.QueryCompanion(companion.Entity).Standing;
     }
 
-    /// <summary>ARC-WORLD-045: a conversation with the companion interrupts its goals, the follow goal too (OL19).</summary>
+    /// <summary>ARC-WORLD-045: a conversation with the companion interrupts its goals (0x424070 at level 2, which a walk yields to): its own walk ends with the step under way.</summary>
     public void InterruptGoals(AreaObjectKey key)
     {
-        foreach (var companion in _companions.Where(c => c.Key == key)) companion.FollowGoal = false;
+        foreach (var companion in _companions.Where(c => c.Key == key)) companion.Follow.Interrupt(companion.Grid.State.Time);
     }
 
     /// <summary>
     /// ARC-WORLD-045: the AI ticks due at <paramref name="now"/> (the PC stands as <paramref name="pc"/>). A following companion's
     /// tick runs the session's loyalty step (<see cref="GameSessionOwner.RunLoyaltyStep"/>) with the facts the host gives (none:
-    /// no step) and whether its follow goal lives, then schedules its next tick by its distance to the PC
+    /// no step) and whether a run of its walk lives, then schedules its next tick by its distance to the PC
     /// (<see cref="AreaCompanionLoyalty.AiTickDelayMs"/>); a waiting or free companion has no tick. Returns each step's result.
     /// </summary>
     public IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> Loyalty(GameSessionOwner session, MovementState pc, SimulationTime now,
@@ -626,7 +625,6 @@ public sealed class AreaCompanionGroup
         {
             companion.Standing = session.QueryCompanion(companion.Entity).Standing;
             var following = companion.Standing == CompanionStanding.Following;
-            if (!following) companion.FollowGoal = false;
             // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
             if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
             if (!AiPassDue(companion, now)) continue;
@@ -634,7 +632,7 @@ public sealed class AreaCompanionGroup
             companion.NextAiTick = new SimulationTime(now.Value + ExactScalar.Create(delay, 1000));
             if (!following || facts(companion) is not { } stepFacts) continue;
             var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, companion.FollowGoal);
-            if (result.Step is { Kind: LoyaltyStepKind.Left }) { companion.Standing = CompanionStanding.Free; companion.FollowGoal = false; }
+            if (result.Step is { Kind: LoyaltyStepKind.Left }) companion.Standing = CompanionStanding.Free;
             results.Add((companion, result));
         }
         return results;
@@ -688,10 +686,6 @@ public sealed class AreaCompanionGroup
                 companion.RunRefused = !AiExecutorRules.KeepsRunning(facts, ran && session.Rules.Navigation.OverloadedRunnerRunsOn);
                 companion.FollowRunning = update.Action == FollowAction.Run && !companion.RunRefused;
             }
-            // ARC-WORLD-045: an approach starts the follow goal, which then lives until something interrupts it.
-            // ARC-SCRIPT-1136 (CF9): a follower that carries the wait bit is waiting for the AI (the non-combat perform returns "waiting"), so it follows nobody.
-            if (record.Standing != CompanionStanding.Following || record.WaitFlag || held) companion.FollowGoal = false;
-            else if (update.Action is FollowAction.Walk or FollowAction.Run or FollowAction.Jump) companion.FollowGoal = true;
             if (update.JumpTo is { } jump)
             {
                 if (!Admitted(_steps, _chart, jump)) continue;

@@ -2506,6 +2506,33 @@ public sealed class AreaAiFollowerTests
         CollectionAssert.AreEqual(new[] { (before, new LoyaltyLines(1800, 1899), before + 1) }, calls, "no roll: the pick is the first draw");
     }
 
+    // The reasons of the AI host for which a follower's pass does not come to the loyalty step (0x4AC380 after the gate 0x4A8570 and the goal test 0x423300, ledger OL18, OL19).
+    [TestMethod]
+    public void A_followers_pass_misses_the_loyalty_step_while_it_fights_runs_a_goal_talks_or_cannot_act_but_not_while_it_is_paralysed()
+    {
+        var (session, host, _, enemy, companion) = Open();
+        Assert.IsFalse(host.PassMissesLoyalty(companion), "it stands by the hero");
+        foreach (var goal in new[] { GoalType.Fidget, GoalType.AttemptSpell })
+        {
+            Leftover(host, companion, goal);
+            Assert.IsTrue(host.PassMissesLoyalty(companion), $"{goal} is a goal of the action class");
+            host.Session.KillGoals(companion);
+            Assert.IsFalse(host.PassMissesLoyalty(companion), $"{goal} is gone");
+        }
+        void Flag(SessionObjectFlagField field, int flag, bool on) => session.WriteObjectFlag(session.Version, companion, field, flag, on);
+        Flag(SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
+        Assert.IsFalse(host.PassMissesLoyalty(companion), "the gate lets a paralysed one pass");
+        Flag(SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true);
+        Assert.IsTrue(host.PassMissesLoyalty(companion), "stoned");
+        Flag(SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, false);
+        Assert.IsFalse(host.PassMissesLoyalty(companion));
+        session.SetDangerState(session.Version, new SessionDangerRequest { Entity = companion, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(enemy) });
+        Assert.IsTrue(host.PassMissesLoyalty(companion), "in danger");
+
+        var talking = Open(dialogPartner: Entity(1));
+        Assert.IsTrue(talking.Host.PassMissesLoyalty(talking.Companion), "the hero talks with it");
+    }
+
     // ARC-AI-1677 (AC3, 0x4AC380): the loyalty step's own leave (not the hero's hit) says the refusal line of its reason after JILTED is set, when the follower is active.
     private static (LoyaltyStepResult Step, Scene Scene, List<(string Speaker, LoyaltyLines Lines)> Said) LoyaltyLeave(int reaction, Action<Scene>? arrange = null)
     {

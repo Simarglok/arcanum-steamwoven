@@ -223,11 +223,10 @@ viewer (exterior, cave and map mode):
 - **Facts.** `AreaCompanionLoyalty.Facts`: the companion's follow facts against the PC side (the session hero, ARC-WORLD-067, else
   the diagnostic PC with the shown area's conversation state's alignment), the companion's effective reaction under its facts, and
   its level now.
-- **Follow-goal gate (decision D5, both settings as the original).** `AreaCompanion.FollowGoal` stands for the original's follow
-  goal: an approach (walk, run or jump) starts it, and it lives after the companion arrives, as the original's goal does not end
-  by itself (OL19); it ends when the companion stops following, when a conversation with it starts (`InterruptGoals`) and when
-  the group is rebuilt (a map change, a quick load, a reset). While it lives the step is `GoalRunning`: in practice the step runs
-  before the companion first moves after the PC, and after a talk with it.
+- **Run gate (decision D5, both settings as the original).** No step runs while a run of the companion's own walk lives (`AreaCompanion.FollowGoal`: after the hero, to an ordered tile, off a shared cell, up to the
+  end of its last step). The arrival, a refused step or a talk with it (`InterruptGoals`) ends the run, so the step comes at the next pass after the companion has come up to the hero (OL19, ARC-AI-6275).
+- **Passes that do not come to it.** `AreaAiHost.PassMissesLoyalty`: the companion runs a goal of the AI host (a fidget too), is in a danger state, is the partner of the open dialog, or is dead, hidden, stoned, stunned
+  or unconscious. A paralysed one comes to it and may leave without a word, as in the original.
 - **Alignment.** The conversation state's `AL` arms the followers through `RecordPcAlignmentChange` before it changes the
   diagnostic alignment (a refusal leaves both).
 - **Wait timer.** `AreaEventWorld` gives a wait timeout the shown area's conversation state's facts. Since ARC-WORLD-046 the wait
