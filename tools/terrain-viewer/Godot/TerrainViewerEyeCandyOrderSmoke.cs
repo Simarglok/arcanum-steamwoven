@@ -1,3 +1,4 @@
+using Arcanum.Data.Magic;
 using Arcanum.Data.Terrain;
 using Arcanum.Session;
 using Arcanum.Simulation;
@@ -87,6 +88,7 @@ public partial class ViewerToolsApp
                                 }
                             }
                         }
+                foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original }) await SeveralOnOne(mode);
                 return true;
             });
             Require(seen.Distinct().Count() == 3, "all three parts were seen: " + string.Join(", ", seen.Distinct()));
@@ -102,6 +104,52 @@ public partial class ViewerToolsApp
             _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null;
             _worldFitView = false; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); PublishWorldSelection();
             _canvas.SetAreaMovingBodies(AreaMovingCommands());
+        }
+        // Ledger R6439-1 to R6439-3: a lasting effect, a second one, then a third in the place the first left; the part in place 0 is drawn last of its owner's foregrounds and backgrounds.
+        async Task SeveralOnOne(RuleMode mode)
+        {
+            Require(session.SelectRules(mode) != Arcanum.Session.GameSessionDisposition.Rejected, $"{mode} selected");
+            var spells = _spellData!.EyeCandy!.Entries;
+            var lasting = Lasting(translucent: true);
+            var play = EyeCandyHostNow()!; var owner = pair[0]; var at = new CellCoord(HeroNow().X + 3, HeroNow().Y);
+            // the blood of a hit (the first entry of the anim list) on a body with a lasting light, then on one with a lasting cover
+            foreach (var picture in capture.Length > 0 ? new[] { lasting, Lasting(translucent: false) } : [])
+            {
+                Require(play.Play(owner.Entity, picture, 0, 9004), "the lasting effect plays");
+                for (var i = 0; i < 16; i++)
+                {
+                    if (i == 6) Require(play.Play(owner.Entity, EyeCandyEntryRef.Make(EyeCandyList.Anim, 0)!.Value, 0, 9005), "the blood plays");
+                    TechSmokeFrame(); Stand(owner, at);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, $"several-{mode}-{picture}-{i:00}.png"));
+                }
+                _eyeCandyHost?.LoseAll(); ClearEyeCandy("the next picture");
+            }
+            foreach (var tag in new[] { 9001, 9002, 9003 })
+            {
+                if (tag == 9003) Require(play.Remove(owner.Entity, lasting, 9001, anyTag: false) == 1, "the first effect ends");
+                Require(play.Play(owner.Entity, lasting, 0, tag), $"effect {tag} plays");
+                AreaDrawCommand[] fore = [], back = [];
+                var wanted = tag switch { 9001 => "9001", 9002 => "9002 9001", _ => "9002 9003" };
+                for (var i = 0; i < 12; i++)
+                {
+                    TechSmokeFrame(); Stand(owner, at);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    fore = Parts(AreaPartPlace.OverAll); back = Parts(AreaPartPlace.BeforeOwner);
+                    if (Tags(fore) == wanted && Tags(back) == wanted) break;
+                }
+                Require(Tags(fore) == wanted && Tags(back) == wanted, $"{mode}: the foregrounds of one owner are drawn as {Tags(fore)}, its backgrounds as {Tags(back)}, wanted {wanted}");
+            }
+            _eyeCandyHost?.LoseAll(); ClearEyeCandy("the next picture");
+            GD.Print($"ARC-RENDER-6433 native-smoke eye-candy-order several-on-one {mode} entry={lasting} ok");
+
+            int Lasting(bool translucent) => Enumerable.Range(0, spells.Count).First(i => spells[i] is { Art: { } art } e && (e.Flags & SpellEyeCandyFlags.Forever) != 0 && EyeCandyArt.Translucent(art) == translucent
+                && AreaCastEyeCandy.Parts(e.Flags) is { Foreground: true, Background: true });
+            CellCoord HeroNow() => HeroWorldCell()!.Value;
+            AreaDrawCommand[] Parts(AreaPartPlace place) => [.. _canvas!.AreaVisibleCommands.Where(c => c.PartOwner == owner.Row.Key && c.Place == place)];
+            string Tags(AreaDrawCommand[] parts) => string.Join(' ', parts.Select(c => play.Shown().FirstOrDefault(s => c.Identity!.Value.ObjectIdSha256.StartsWith($"r{s.Handle.Slot}.{s.Handle.RunId}:", StringComparison.Ordinal))?.Eye.Tag.ToString() ?? "ended"));
         }
         void Stand(AreaAiNpc npc, CellCoord cell) => host!.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, cell, NeighborDirection.XPlus);
     }
