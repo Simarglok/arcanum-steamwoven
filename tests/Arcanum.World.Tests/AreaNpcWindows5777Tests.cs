@@ -291,17 +291,20 @@ public sealed class AreaNpcWindows5777Tests
 
     // A walk that may use no corridor goes round the fire only by a way it finds again on every segment; else through the fire, and it arrives.
     [TestMethod]
-    [DataRow(40, false)]
-    [DataRow(50, false)]
-    [DataRow(62, true)]
-    [DataRow(51, false)]
-    [DataRow(52, true)]
-    public void A_walk_round_a_fire_is_never_stranded_half_way(int gap, bool burnt)
+    [DataRow(40, 0, false)]
+    [DataRow(50, 0, false)]
+    [DataRow(51, 0, false)]
+    [DataRow(52, 0, true)]
+    [DataRow(62, 0, true)]
+    [DataRow(50, 12, false)]
+    [DataRow(56, 12, true)]
+    public void A_walk_round_a_fire_is_never_stranded_half_way(int gap, int start, bool burnt)
     {
         var fire = new HashSet<CellCoord> { At(2) };
         var scene = Open(Townsman, RuleMode.Steamwoven, null, column: 40, fires: _ => fire, wall: cell => cell.X == At(2).X && cell.Y != Start.Y && cell.Y != gap);
         using var session = scene.Session;
-        var (at, through) = (Start, false);
+        var (at, through) = (At(0, start), false);
+        Place(scene, at);
         for (var segment = 0; segment < 20 && at != At(5); segment++)
             foreach (var step in scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(5), 0, false, false))!.Steps.Take(8))
             {

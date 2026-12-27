@@ -35,8 +35,13 @@ public sealed partial class AreaAiHost
     {
         if (request.Kind == AiPathKind.Near && request.Range > 0 && StepsAside(request.Target)) return NearThroughWindow(id, request, to, plan) ?? round ?? (metWindow ? plan(default) : null);
         var path = round ?? (metWindow ? plan(default) : null);
-        return path is not null && path.Steps.Any(step => Burns(id, step)) ? plan(new(RoundFires: true)) ?? path : path;
+        return path is not null && path.Steps.Any(step => Burns(id, step)) ? RoundFires(id, request, to, plan, new(RoundFires: true)) ?? path : path;
     }
+
+    // The way without fire. One that leads out of the local search's reach of the goal is none for a walk that may use no corridor: from there it would find no way on.
+    private AiPath? RoundFires(string id, AiPathRequest request, CellCoord to, Func<WindowPlan, AiPath?> plan, WindowPlan windows) =>
+        plan(windows) is { } way && (request.Kind == AiPathKind.ToTile && ToOwnStandpoint(id, to)
+            || way.Steps.All(step => Math.Max(Math.Abs(step.X - to.X), Math.Abs(step.Y - to.Y)) < OriginalPathRequest.DirectLimit)) ? way : null;
 
     // The way to the tile an object stands on: round the windows when one without fire leads there, else by a window or a longer way without fire. Null when none does, or only one past a critter in a doorway: the walk's own plan stands. The ways
     // are asked whole and with one budget from everywhere, so the next segment decides the same. The object's own tile is not walked onto: a fire there does not count.
@@ -48,7 +53,7 @@ public sealed partial class AreaAiHost
         if (door is not null && Unburnt(door)) return Segment(door);
         door ??= plan(new(RoundWindows: true, OntoTarget: true));
         if (door is not null && Unburnt(door)) return null;
-        return Segment(plan(new(RoundFires: true, OntoTarget: true)) ?? (door is null ? plan(new(OntoTarget: true)) : null));
+        return Segment(RoundFires(id, request, to, plan, new(RoundFires: true, OntoTarget: true)) ?? (door is null ? plan(new(OntoTarget: true)) : null));
     }
 
     /// <inheritdoc />
