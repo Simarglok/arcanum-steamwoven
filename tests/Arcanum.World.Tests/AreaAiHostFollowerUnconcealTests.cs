@@ -80,6 +80,48 @@ public sealed class AreaAiHostFollowerUnconcealTests
         Assert.IsTrue(host.Mover(f.B).Concealed, "the end node's crouch art is the next run's unconceal test");
     }
 
+    // ARC-AI-6435 (0x4B3F80, ledger R6340-3): the toggle refuses, both ways, an NPC that shows the crouch; the concealment flag alone refuses nothing.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_crouching_follower_neither_enters_nor_leaves_combat_mode_and_a_concealed_one_that_stands_or_walks_does(bool walks)
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        var follower = SessionCombatant.Critter(f.B);
+        f.Session.ToggleHeroConcealment(f.Session.Version);
+        Assert.AreEqual(AiExecutorRules.ConcealedAnimation, host.ShownAnimation(f.B), "setup: it crouches");
+
+        var entry = host.EnterCombatMode(f.B)!;
+        Assert.AreEqual(SessionCombatModeRefusal.Concealed, entry.Refusal, "the entry");
+        Assert.IsFalse(f.Session.QueryCombatMode(follower));
+
+        StandOrWalk();
+        Assert.AreEqual(SessionCombatModeRefusal.None, host.EnterCombatMode(f.B)!.Refusal);
+        Assert.IsTrue(f.Session.QueryCombatMode(follower), "concealed, it enters once the crouch is not shown");
+
+        host.ShowArt(f.B, AiExecutorRules.ConcealedAnimation, 0);
+        host.LeaveCombatMode(f.B);
+        Assert.IsTrue(f.Session.QueryCombatMode(follower), "the crouch refuses the exit");
+
+        StandOrWalk();
+        host.LeaveCombatMode(f.B);
+        Assert.IsFalse(f.Session.QueryCombatMode(follower), "concealed, it leaves once the crouch is not shown");
+
+        // An attack goal's unconceal stands the follower up; a follow goal has none and steps from the crouch.
+        void StandOrWalk()
+        {
+            if (!walks) host.Unconceal(f.B);
+            else
+            {
+                host.BeginStep(f.B, new CellCoord(host.Tile(f.B)!.Value.X + 1, 10), running: false);
+                Assert.IsTrue(host.Movers.Of(f.B)!.Sneaking, "setup: it steps the stealth walk");
+            }
+            Assert.AreEqual(0, host.ShownAnimation(f.B), "neither shows the crouch");
+            Assert.IsTrue(f.Session.IsConcealed(follower), "setup: the flag stays under the concealed hero");
+        }
+    }
+
     [TestMethod]
     public void The_unconceal_of_a_concealed_follower_whose_hero_is_not_concealed_ends_its_concealment()
     {

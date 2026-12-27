@@ -111,6 +111,8 @@ public sealed partial class AreaAiHost
         if (_followers.ContainsKey(id)) { if (_scene.Shared.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: jumps ? timing!.VaultFrameMs : timing?.FrameMs(gait) ?? 0,
             shiftMs: jumps ? (int)(timing!.VaultEntry!.Value.Value.Numerator * 1000 / timing.VaultEntry.Value.Value.Denominator) : null); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        // The step's own animation replaces the crouch (0x42E9B0; ledger R6340-1): a follow goal walks without an unconceal, and the walk's end node crouches a flagged critter again.
+        if (_startedStep == id && ShownAnimation(id) == AiExecutorRules.ConcealedAnimation) ShowArt(id, 0, 0);
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }

@@ -65,7 +65,10 @@ public partial class ViewerToolsApp
         try
         {
             // Its own weapon: nothing is given to it, so the fight after this part is its own too.
-            host.EnterCombatMode(follower); host.ReWield(follower, allSlots: true);
+            // The toggle refuses a follower that shows the crouch (0x4B3F80), so it stands up first, as its next goal makes it do; under the concealed hero its flag stays.
+            host.Unconceal(follower);
+            require(host.EnterCombatMode(follower) is { InCombatMode: true }, "the standing concealed follower enters combat mode");
+            host.ReWield(follower, allSlots: true);
             if (host.ShownWeapon(follower).Weapon <= WeaponArtRules.Unarmed) results.Add("armed=NONE");
             else
             {
@@ -74,7 +77,7 @@ public partial class ViewerToolsApp
                 Walk("armed");
             }
         }
-        finally { host.LeaveCombatMode(follower); }
+        finally { host.Unconceal(follower); host.LeaveCombatMode(follower); }
         return string.Join(" ", results);
     }
 }
