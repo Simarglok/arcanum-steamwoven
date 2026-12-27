@@ -113,7 +113,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-WORLD-109: an NPC uses a healing item it holds on a living or dead critter, itself or the hero included: the heal case of the
+    /// ARC-WORLD-109: an NPC uses a healing item, its own or one of a container, on a living or dead critter, itself or the hero included: the heal case of the
     /// skill invocation (0x4C7160) that the AI's skill attempt (goal 34, 0x42A2A0) reaches after paying its own 4 action points, so
     /// nothing is charged here. The heal case reads no player test (ledger AK3): the check, the outcome and the item's uses follow
     /// <see cref="HealWithItem"/> (HL1, HL4, HL5) with the healer's heal level and training (its saved sheet when the session levelled
@@ -123,7 +123,7 @@ public sealed partial class GameSessionOwner
     /// not hold, that is not the sheet's NPC, or that is dead (<see cref="GameSessionFailure.HealUnavailable"/>); an item that is not a
     /// healing item or holds values outside the bounds (<see cref="GameSessionFailure.InvalidHealingItem"/>), an item with a use or
     /// destroy script (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), an item the session destroyed or the hero holds
-    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>; the caller vouches that the NPC holds it), a target whose values do not hold,
+    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>; the caller vouches that the NPC holds it or a container does), a target whose values do not hold,
     /// the version.
     /// </summary>
     public SessionHealResult HealByNpc(GameSessionVersion expected, SessionNpcHeal heal)

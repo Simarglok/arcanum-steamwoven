@@ -13,4 +13,4 @@ IA15 ([items](items.md)) and SX3 to SX8 ([skills](skills.md)).
 
 **Where a player meets it:** a shopkeeper of R5767-4 that was hurt and is out of danger again heals itself with the salve or kit it sells; the item has fewer uses afterwards and is gone from the shop after its last one.
 
-**Not the original's:** an item the player bought between the healer's choice and its gesture is not used from the player's pack; the original would use it there.
+**Not the original's:** an item the player bought between the healer's choice and its gesture is not used from the player's pack, nor one whose container was broken in that time from the ground; the original would use it there.
