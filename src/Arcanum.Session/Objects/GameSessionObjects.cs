@@ -18,6 +18,8 @@ public enum SessionObjectCondition
     Busted,
     /// <summary>A respawning scenery switched off until its respawn event fires.</summary>
     Off,
+    /// <summary>Broken night scenery a sector load switched on again before its respawn event (<see cref="BrokenNightScenery"/>).</summary>
+    StandsBroken,
 }
 
 /// <summary>
@@ -45,6 +47,8 @@ public sealed record SessionObjectBaseline
     public bool Busted { get; init; }
     public bool Trapped { get; init; }
     public CellCoord Cell { get; init; }
+    /// <summary>Night scenery only: whether its tile is outdoor, where the hour switches it; null for any other object.</summary>
+    public bool? NightOutdoor { get; init; }
     public SessionOpenableBaseline? Openable { get; init; }
 }
 
@@ -577,7 +581,7 @@ public sealed partial class GameSessionOwner
     {
         var entity = firing.Event.Payload.Entities[0];
         var map = new SessionMapId(entity.Map);
-        if (RecordedObject(_maps, map, entity.Code) is not { Condition: SessionObjectCondition.Off }) return GameEventHandlerOutcome.Refused;
+        if (!RespawnObjectExists(entity)) return GameEventHandlerOutcome.Refused;
         var result = ApplyChanges(Version, null, [new(map, MapChangeKey.ForEntity(entity.Code, ObjectConditionProperty), null)]);
         if (result.Disposition == GameSessionDisposition.Rejected) return GameEventHandlerOutcome.Refused;
         _passRespawns?.Add(new(firing.Event, map, entity.Code));
@@ -586,7 +590,7 @@ public sealed partial class GameSessionOwner
 
     // The queue's existence check for a respawn event's scenery when the host cannot answer it: the session's own record.
     private bool RespawnObjectExists(GameEventEntity entity) =>
-        RecordedObject(_maps, new(entity.Map), entity.Code) is { Condition: SessionObjectCondition.Off };
+        BrokenNightScenery.AwaitsRespawn(RecordedObject(_maps, new(entity.Map), entity.Code)?.Condition);
 
     /// <summary>The cell where a spilled container's items lie, or null when the holder is no container of the seed or did not spill
     /// (ARC-COMBAT-008).</summary>
@@ -672,7 +676,7 @@ public sealed partial class GameSessionOwner
             foreach (var step in walk)
                 if (step.Fate == SpillFate.Seed) edits.Add(new(target.Map, MapChangeKey.ForEntity(step.Entity, ItemDroppedProperty), DroppedValue(target.Baseline.Cell)));
         edits.Add(new(target.Map, MapChangeKey.ForEntity(target.Entity, ObjectConditionProperty),
-            condition == SessionObjectCondition.Whole ? null : (long)condition | (hit.Break == ObjectBreak.ContainerSpilled && !kept ? SpillValue(target.Baseline.Cell) : 0)));
+            condition == SessionObjectCondition.Whole ? null : BrokenNightScenery.Word(condition, target.Baseline) | (hit.Break == ObjectBreak.ContainerSpilled && !kept ? SpillValue(target.Baseline.Cell) : 0)));
         var applied = ApplyChanges(Version, null, edits);
         // The walk has dropped items already: a final write that was refused all the same (the budget a line used up) is not a refused break but a break that ended with its failure, as the destroy's at-line walk reports it.
         if (linePlan is not null && applied.Disposition == GameSessionDisposition.Rejected)
@@ -813,7 +817,7 @@ public sealed partial class GameSessionOwner
     private static bool Admits(DamageableObjectKind kind, SessionObjectCondition condition) => condition switch
     {
         SessionObjectCondition.Busted => kind is DamageableObjectKind.Scenery or DamageableObjectKind.Trap,
-        SessionObjectCondition.Off => kind == DamageableObjectKind.Scenery,
+        SessionObjectCondition.Off or SessionObjectCondition.StandsBroken => kind == DamageableObjectKind.Scenery,
         _ => true,
     };
 
@@ -830,14 +834,14 @@ public sealed partial class GameSessionOwner
         if (maps.Get(map, MapChangeKey.ForEntity(entity, ObjectConditionProperty)) is { } word and >= 0)
         {
             var value = (SessionObjectCondition)(word & 0xFF);
-            if (value is SessionObjectCondition.Destroyed or SessionObjectCondition.Busted or SessionObjectCondition.Off) condition = value;
-            if (word >> 8 is var packed and > 0) spill = new CellCoord((int)((packed - 1) & 0xFFFFFF), (int)(((packed - 1) >> 24) & 0xFFFFFF));
+            if (value is SessionObjectCondition.Destroyed or SessionObjectCondition.Busted or SessionObjectCondition.Off or SessionObjectCondition.StandsBroken) condition = value;
+            if ((word >> 8 & (1L << 49) - 1) is var packed and > 0) spill = new CellCoord((int)((packed - 1) & 0xFFFFFF), (int)(((packed - 1) >> 24) & 0xFFFFFF));
         }
         return damage is null && condition is null ? null : (damage, condition, spill);
     }
 
     // The spill cell above the condition byte (each coordinate in 24 bits, +1 so a cell at 0,0 is told from none).
-    private static long SpillValue(CellCoord cell) => (((long)cell.Y << 24 | (uint)cell.X) + 1) << 8;
+    internal static long SpillValue(CellCoord cell) => (((long)cell.Y << 24 | (uint)cell.X) + 1) << 8;
 
     // ARC-WORLD-063: an item in a junk pile lies in the pile, out of an attack's reach.
     private bool OnGround(string item) => _inventory.Objects.PileOf(item) is null &&
