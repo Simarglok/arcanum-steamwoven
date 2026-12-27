@@ -14,11 +14,11 @@ the costs of NPC action goals: cast 4 at goal start, skill attempt 4 (lock picki
 
 the viewer's AI host (ARC-WORLD-102, slice I10) executes these NPC goals in the round; since MIG13 S5b (ARC-DEV-136) the participant stall detector (the same points on two calls in a row — forced spending of the remainder, the original's A11) counts the round callback, not a host check on every frame.
 
-The action points are shown by the lamps with the original's art, the approach cost under the pointer included (ARC-UI-1888), and reading from the inventory window charges its 4 points (ARC-UI-025).
+The action points are shown by the lamps with the original's art, the approach cost under the pointer included (ARC-UI-1888), and reading from the inventory window charges its 4 points (ARC-UI-025), by the diagnostic view's Read button too; repair with the skill and assembly are free, as in the original ([the cost of each window action](../../research/ledger/ARC-COMBAT-5764.md), ARC-COMBAT-5764).
 
 ## Left
 
-Repair, assembly and the other window actions charge no action points in a round (no issue); climbing has no host (no issue; no player action needs it).
+Climbing has no host (no issue; no player action needs it).
 
 ## Documents
 
