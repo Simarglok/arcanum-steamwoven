@@ -193,9 +193,41 @@ the game as on its first run. The game folder of Arcanum is only read.
 
 ## 6. Updating
 
-The build does not update itself. A newer build is made on the developer's Mac as section 1 says. On macOS
-drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
-the old build may stay). Settings and saves stay in the folder above. A newer build loads the saves of older builds (from the first packaged
+When the **launcher** screen opens, the game asks GitHub once whether a newer build is published. That is all it does by itself: **nothing is
+downloaded until you press the button.** A line at the bottom of the screen says "This is the newest build." or names the new one with its date and size.
+Without a network, or when GitHub does not answer, the line stays empty and the game starts as usual.
+
+1. Press **Download and install**. The line shows how much is here; **Cancel** stops it. The game checks the size and the check sum of the file and
+   unpacks it beside the build you have. A broken file is thrown away and changes nothing.
+2. Press **Restart now**. The game closes, the new build takes the place of the old one and the launcher opens again (this takes a few seconds).
+
+The launcher opens by itself only on the first start. To see the update line, hold **Shift** while the game starts, or tick **Show this screen at every
+start** and press **Play**; on a handheld without a keyboard tick that box.
+
+- **Turn it off:** untick **Look for a new build when this screen opens**. The choice is kept at once, and the game then asks nobody.
+- **What is sent:** an ordinary request for a public page of this project on GitHub. It names the program "launcher" and nothing else: no
+  name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
+- **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
+  not moved.
+- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
+  To return to it, close the game and move its content back over the new files. If a step of the update fails, the game puts the old build back
+  by itself and says so.
+- **Where it cannot work:** a folder the game may not write into (`C:\Program Files`, another user's Applications folder), and on a Mac an app that was never moved out of the
+  folder it was downloaded to (macOS then runs a hidden read-only copy). The launcher says what to do. macOS may ask once whether Arcanum Steamwoven may
+  change apps (**System Settings > Privacy & Security > App Management**).
+- **What the check means:** the builds are **not signed** by a known publisher. The game takes them only from this project's page on GitHub, over a
+  secure connection, and the check sum finds a file that was damaged on the way. It does not protect you if somebody takes over the project's
+  GitHub account: the check sum comes from the same place as the file.
+
+The updated game should open without the questions of sections 2 and 3, because a file fetched by the game itself carries no download mark. This has
+not been tried on a Windows 11 PC yet.
+
+**By hand:** the builds are on the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases). On macOS
+drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old program files (`Arcanum Steamwoven.exe`,
+`Arcanum Steamwoven.pck`, the `data_...` and `ffmpeg` folders) and unpack the new zip in their place (do not unpack over them, or files of
+the old build may stay).
+
+Settings and saves stay in either case. A newer build loads the saves of older builds (from the first packaged
 build on); an older build refuses a save made by a newer one.
 
 ## 6a. Closing the game (Cmd+Q, Alt+F4)

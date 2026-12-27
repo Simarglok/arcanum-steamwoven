@@ -129,7 +129,9 @@ public partial class LauncherPanel : CanvasLayer
         });
         AddChild(_panel);
         // Both directions scroll (the default modes), so a row wider than a narrow viewport does not push the panel out of it.
-        _scroll = new ScrollContainer { Name = "Scroll" };
+        // Every control takes the focus (the engine's default), so Tab, the arrows and a gamepad's cross reach it and Enter, Space or the pad's lower
+        // button presses it; the lines scroll along.
+        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true };
         _panel.AddChild(_scroll);
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);
@@ -154,19 +156,19 @@ public partial class LauncherPanel : CanvasLayer
             button.ToggleMode = true;
             _rules.AddChild(button);
         }
-        _showAtStart = new CheckBox { Name = "ShowAtStart", Text = "Show this screen at every start", FocusMode = Control.FocusModeEnum.None, Modulate = dark };
+        _showAtStart = new CheckBox { Name = "ShowAtStart", Text = "Show this screen at every start", Modulate = dark };
         _showAtStart.Toggled += on => { if (!_rendering) ShowAtStartRequested?.Invoke(on); };
         // ARC-UI-3453 (owner request 2026-11-27): the original always plays them, so off by default.
-        _skipStartupMovies = new CheckBox { Name = "SkipStartupMovies", Text = "Skip the three start-up movies before the main menu", FocusMode = Control.FocusModeEnum.None, Modulate = dark };
+        _skipStartupMovies = new CheckBox { Name = "SkipStartupMovies", Text = "Skip the three start-up movies before the main menu", Modulate = dark };
         _skipStartupMovies.Toggled += on => { if (!_rendering) SkipStartupMoviesRequested?.Invoke(on); };
         // ARC-DEV-2270: a close request (Cmd+Q, Alt+F4, the window's close button) asks the original's quit question; holding the key quits at once.
-        _holdToQuit = new CheckBox { Name = "HoldToQuit", Text = "Hold Cmd+Q (Alt+F4) to quit without the question", FocusMode = Control.FocusModeEnum.None, Modulate = dark };
+        _holdToQuit = new CheckBox { Name = "HoldToQuit", Text = "Hold Cmd+Q (Alt+F4) to quit without the question", Modulate = dark };
         _holdToQuit.Toggled += on => { if (!_rendering) HoldToQuitRequested?.Invoke(on); };
         // ARC-RENDER-3420: the engine's separate rendering thread; Play restarts the game once to apply it.
         _renderThread = new CheckBox
         {
             // ARC-DEV-4696: the text says when the setting is not applied; the box still shows and changes the stored value.
-            Name = "RenderThread", FocusMode = Control.FocusModeEnum.None,
+            Name = "RenderThread",
             Text = RenderThreadRestart.Label(RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName())),
             Modulate = dark,
         };
@@ -174,7 +176,7 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-DEV-050: a development aid, never gameplay; stored, so it stays on until it is turned off here.
         _debugMode = new CheckBox
         {
-            Name = "DebugMode", Text = "Debug mode: every world-map area open, teleport from the world map (W); not gameplay", FocusMode = Control.FocusModeEnum.None,
+            Name = "DebugMode", Text = "Debug mode: every world-map area open, teleport from the world map (W); not gameplay",
             Modulate = new Color(.45f, .1f, .05f),
         };
         _debugMode.Toggled += on => { if (!_rendering) DebugModeRequested?.Invoke(on); };
@@ -186,7 +188,7 @@ public partial class LauncherPanel : CanvasLayer
         // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
         var fontChoices = Enum.GetValues<HdTextFontChoice>();
         _hdTextFontLabel = new Label { Text = "HD text font:", Modulate = dark, CustomMinimumSize = new Vector2(110, 30), VerticalAlignment = VerticalAlignment.Center };
-        _hdTextFont = new OptionButton { Name = "HdTextFont", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(220, 30), TooltipText = "The face of the HD interface's text; applies from the next start." };
+        _hdTextFont = new OptionButton { Name = "HdTextFont", CustomMinimumSize = new Vector2(220, 30), TooltipText = "The face of the HD interface's text; applies from the next start." };
         foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
         _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
         _hdPack.AddThemeConstantOverride("separation", 4);
@@ -196,7 +198,7 @@ public partial class LauncherPanel : CanvasLayer
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
         _monitor = new OptionButton
         {
-            Name = "Monitor", FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(300, 30), ClipText = true, FitToLongestItem = false,
+            Name = "Monitor", CustomMinimumSize = new Vector2(300, 30), ClipText = true, FitToLongestItem = false,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, TooltipText = "The monitor the game opens on.",
         };
         _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
@@ -214,6 +216,7 @@ public partial class LauncherPanel : CanvasLayer
         _reset = MakeButton("Reset", "Reset settings", () => ResetRequested?.Invoke());
         actions.AddChild(_reset);
         actions.AddChild(MakeButton("Quit", "Quit", () => QuitRequested?.Invoke()));
+        AddUpdateLine(actions, dark);
         _notice = Line(new Color(.45f, .1f, .05f));
         _notice.Visible = false;
         var hint = _hint = Line(new Color(.3f, .3f, .3f));
@@ -223,7 +226,8 @@ public partial class LauncherPanel : CanvasLayer
                     + "The game folder is only read, never written. An installation that the original game never started has no prototype files; "
                     + "the first Play prepares them from your own Arcanum.exe (about half a minute) and keeps them in Steamwoven's settings folder. "
                     + "Without Windows, \"Install from GOG installer…\" unpacks the GOG offline installer (setup_arcanum_….exe) with the free innoextract tool into a new folder you pick, and chooses it.";
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, _holdToQuit, _renderThread, _debugMode, actions, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
+        RenderUpdate();
         _dialog = new FileDialog
         {
             Name = "ChooseGameFolder", FileMode = FileDialog.FileModeEnum.OpenDir, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true,
@@ -330,7 +334,7 @@ public partial class LauncherPanel : CanvasLayer
 
     private static Button MakeButton(string name, string text, Action action)
     {
-        var button = new Button { Name = name, Text = text, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(120, 30) };
+        var button = new Button { Name = name, Text = text, CustomMinimumSize = new Vector2(120, 30) };
         button.Pressed += action;
         return button;
     }
@@ -362,6 +366,7 @@ public partial class LauncherPanel : CanvasLayer
             _holdToQuit.ButtonPressed = screen.Settings.HoldToQuit;
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;
             _skipStartupMovies.ButtonPressed = screen.Settings.SkipStartupMovies;
+            _lookForUpdates.ButtonPressed = screen.Settings.LookForUpdates;
             _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = _monitor.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
@@ -371,9 +376,10 @@ public partial class LauncherPanel : CanvasLayer
             _cancelInstall.Text = screen.CancelText;
             foreach (var button in _candidates.GetChildren().OfType<Button>()) button.Disabled = screen.Busy;
             RenderSteam(screen); // the notice too
-            RenderHd();
+            RenderHd(); RenderUpdate();
         }
         finally { _rendering = false; }
+        FocusFirst();
         ResizePanel();
     }
 

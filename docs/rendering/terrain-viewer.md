@@ -130,6 +130,17 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `ARC-UI-3453 start-up movies skipped`. Source and automated runs never play the installed start-up movies; the smoke stages `movies` and `slides` turn movies on for their own checks (`movies` checks the start-up queue with generated stand-in files)
   ([where movies play](../workflow/toolchain.md#movie-decoder-arc-render-1170)). Checked by the launcher self-test and the
   `movies` smoke stage.
+- **Updates (ARC-DEV-6399, owner 2026-12-27).** When the screen of a player's package first opens, `LauncherUpdater` asks GitHub once, off the main thread, for the
+  repository's releases and reads the `build.json` of the latest one that has it ([its form](../workflow/packaging.md#what-the-launcher-reads-arc-dev-6399)); the request names
+  the client `launcher` and carries nothing else. A build whose commit time is later than the running one's (`ViewerBuildInfo.Time`) is offered at the end
+  of the row of Play; no answer or a strange one is a log line (`ARC-DEV-6399 look`) and nothing on the screen. "Download and install" fetches the package of the system,
+  checks size and SHA-256 and unpacks it into `.arcanum-steamwoven-update` beside the build; "Restart now" starts a helper script (`/bin/sh`, Windows PowerShell), quits, and the helper
+  moves the build's own entries to `Arcanum Steamwoven previous build`, the new ones into their place and starts them with `--launcher`; a failed step is undone. Its answer
+  is `update-result.txt` in the user folder, shown by the next launcher. "Look for a new build when this screen opens" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
+  turns the look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
+  `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
+  and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+- **Keys and gamepad (ARC-DEV-6399).** Every button, box and list of the screen takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
   (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
   ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283). The

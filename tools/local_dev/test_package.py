@@ -176,6 +176,7 @@ class PackageTests(unittest.TestCase):
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
         self.assertEqual(environment["ArcanumPackageDate"], "2026-10-28")
+        self.assertEqual(environment["ArcanumPackageTime"], "2026-10-28T12:00:00Z")
         self.assertEqual(environment["PATH"].split(os.pathsep)[0], "/sdk")
         self.assertNotIn("/opt/homebrew/bin", environment["PATH"])
         self.assertEqual(environment["__GODOT_SHELL_ENV_SET"], "1")

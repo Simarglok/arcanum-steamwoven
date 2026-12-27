@@ -183,6 +183,26 @@ install's `.incoming-*`, as DISPOSABLE with its size; `./arcanum clean --apply` 
 and refuses while a package run is going (ARC-DEV-055, [build retention](build-retention.md)). Packages
 are local: the tool never commits, uploads or publishes them; giving a copy to a tester is the owner's own private act.
 
+## What the launcher reads (ARC-DEV-6399)
+
+The launcher of a player's package looks for a newer build in the repository's GitHub releases ([launcher](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)). What it needs of a release:
+
+- a tag `nightly-YYYY-MM-DD` or `nightly-YYYY-MM-DD-N` and an asset `build.json`; a release without it (one still being uploaded) is passed over, and of the rest the
+  latest published one counts;
+- `build.json` (UTF-8, at most 64 KB, unknown keys ignored), `date` and `time` being the packaged commit's, and `file` the asset's name on GitHub:
+
+  ```json
+  {"schema": 1, "tag": "nightly-2026-12-28", "commit": "<40 hex>", "date": "2026-12-28", "time": "2026-12-28T01:02:03Z",
+   "packages": [{"system": "macos-arm64", "file": "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg", "bytes": 80000000, "sha256": "<64 hex>"},
+                {"system": "windows-x64", "file": "Arcanum.Steamwoven.Windows.x64.zip", "bytes": 120000000, "sha256": "<64 hex>"}]}
+  ```
+
+- the disk image with `Arcanum Steamwoven.app` (identifier `org.arcanumsteamwoven.game`, a whole signature) at its top, the zip with the one top folder `Arcanum Steamwoven`
+  that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder. A top entry named `reports`, `saves` or `hd-pack` is refused.
+
+Another schema number, tag or form means "no update" for the launchers already out there, so a change of it is a change of both sides. The builds are not
+signed: the SHA-256 finds a broken download, not a taken GitHub account.
+
 ## Profiling package (ARC-DEV-3379)
 
     ./arcanum package mac --profiling     # for the owner's own measurements; never distributed
@@ -381,8 +401,8 @@ replaced while they played: `RESULT SKIP`);
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
   Source runs, the endpoint exports and the start-up splash keep Godot's logo
   ([#3467](https://github.com/Simarglok/arcanum-steamwoven/issues/3467)).
-- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit` and `ArcanumPackageDate` (as
-  environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
+- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit`, `ArcanumPackageDate` and `ArcanumPackageTime` (the commit time in UTC, by which
+  the launcher tells the newer build; as environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
   `Arcanum Steamwoven alpha · main <first 10 digits> · <date>` in the bottom right corner of the launcher and the main
   menu (a source run or an endpoint export shows `not a packaged build`). Every run prints
   `ARC-DEV-047 build <that line> user=<user folder>` at start.

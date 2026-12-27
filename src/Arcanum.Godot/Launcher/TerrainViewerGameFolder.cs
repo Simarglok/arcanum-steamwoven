@@ -166,6 +166,7 @@ public partial class TerrainViewerApp
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);
             _launcherPanel.CancelInstallRequested += () => { GD.Print("ARC-DEV-074/069 cancel requested (installer unpack, Steam copy or game data)"); _installCancel?.Cancel(); };
             WireSteamInstall(_launcherPanel);
+            LauncherUpdater.Attach(_launcherPanel, LauncherSettingsPath(), screen.Settings.LookForUpdates, on => LauncherChange(launcher => launcher.SetLookForUpdates(on)));
             _launcherPanel.PlayRequested += LauncherPlay;
             _launcherPanel.ResetRequested += () => LauncherChange(LauncherReset);
             _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); GetTree().Quit(); };
