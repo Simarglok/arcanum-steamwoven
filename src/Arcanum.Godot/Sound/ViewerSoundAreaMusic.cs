@@ -58,7 +58,7 @@ internal sealed partial class ViewerSound
     internal SessionMapSound? MapSoundDefault(ActorPlacement actor) =>
         SoundWorld().Maps?.ByRuntime(actor.Map.RuntimeMap) is { } entry ? MapSoundDefault(entry.Catalogue) : null;
 
-    /// <summary>A map opened in play (area start, a cave or map transfer): the session stops every sound and plays the map's
+    /// <summary>A map opened in play (area start, a cave or map transfer, a journey's landing): the session stops every sound and plays the map's
     /// default pair; every sound of the scene stops; the arrival sector applies.</summary>
     internal void EnterAreaMapSound(int catalogueMap)
     {
@@ -103,11 +103,28 @@ internal sealed partial class ViewerSound
         // ARC-MAGIC-5467 (ledger ES10): a looping eye candy's run goes on across the move, and so does the one voice it holds (its point is a world cell).
         var held = _eyeCandyVoices.ToArray();
         var kept = _positionalVoices.Where(v => held.Any(h => h.Value == v.Handle)).ToArray();
+        EndPlacedSounds(kept);
+        _positionalVoices.AddRange(kept);
+        foreach (var (key, voice) in held) _eyeCandyVoices[key] = voice;
+    }
+
+    /// <summary>
+    /// The scene of a teleport within the map shown ends: the original opens no map (0x4D3460), so the slots, their songs and the sector left behind
+    /// stay, and only the new sector's pair is asked for (0x4F2330, <see cref="FollowAreaSound"/>). The sounds placed in the old window end. False, with
+    /// nothing done, for the landing of a journey, which has a rule of its own (<see cref="SoundRuleProfile.JourneyLosesSchemes"/>).
+    /// </summary>
+    internal bool KeepForTeleportWithinMap()
+    {
+        if (_travelFrom is not null) return false;
+        EndPlacedSounds([]);
+        return true;
+    }
+
+    private void EndPlacedSounds(PositionalVoice[] kept)
+    {
         foreach (var voice in _positionalVoices.Except(kept).ToArray()) _audio?.Stop(voice.Handle);
         foreach (var voice in _sceneryVoices.Values.ToArray()) _audio?.Stop(voice);
         StopPositionalSound();
-        _positionalVoices.AddRange(kept);
-        foreach (var (key, voice) in held) _eyeCandyVoices[key] = voice;
     }
 
     internal void StopSceneSound()

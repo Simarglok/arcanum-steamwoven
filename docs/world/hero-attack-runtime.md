@@ -234,7 +234,7 @@ projectile art is field 127 (`CombatWeaponFields.MissileArt`, slot 74, [combat f
 | Crossing (PF5–PF7, PF9) | `ProjectileRules.Cross` (0x4B2870): a hit strikes its target where the target stands on the tile left; leaving the destination turns the shot into a free miss; a miss meets, flying free, the object stopping its next step, else each living critter on the tile left other than its target and the hero, struck when the session's `combat.StrayStrike` roll of 1..3 is 1; with nothing struck beyond the range from the start the flight ends. The obstruction is the line of fire's step cost (flags 0x0C): the original's flags 0x0D stop at a closed door or window before its cover test (PF7), which is not ready. |
 | Facing (PF13, PF14) | `ProjectileRules.Direction` (32 screen directions, 0 up, clockwise) and `FacedArt` (a scenery art: rotation direction mod 8, number + direction / 8). |
 
-Viewer (AREA): with the wielded kit weapon's projectile art (`AreaStartingHero.KitMissileArt`) the action frame's hit, the line of
+Viewer (AREA): with the wielded weapon's projectile art, whatever the weapon came from (`AreaDefaultThrow.MissileArt`: the starting kit's, a taken item's row, a made item's prototype), the action frame's hit, the line of
 fire's NPC or object blocker and the wall shot fly (`ARC-COMBAT-016 projectile-launch`); each frame the projectile takes the steps
 its ticks owe (`ProcessAreaProjectiles`), the tiles it leaves are crossed over the shown map (the struck target where it stands, the
 hero, the companions on their live cells and the map's living NPCs in row order, the line-of-fire view's step for an obstruction),
@@ -465,7 +465,7 @@ fatigue −3 kept standing and acting.
   (a typed fallback). The viewer reads the frame while the goal shows (a goal with count 1, made for a hero that was unconscious or knocked down, and a death first seen
   while the hero already lay or fell, keep the plain fall, as an NPC's does, 0x45D730; a goal a frame late, after a kill inside a spell run, is
   read until the plain fall has ended) and the knockdown machine plays that ART instead of the fall; the dying goal waits for it to end, so the
-  death cover's 5 s count from the end of the bloody animation. A window move or transfer keeps the animation of the dead hero (its corpse keeps
+  death cover's 5 s count from the end of the bloody animation. A hero killed while it still falls lies on the fall's last frame at the next step and the goal ends there (R5781-1, ARC-COMBAT-6322). A window move or transfer keeps the animation of the dead hero (its corpse keeps
   the bloody last frame); a new session (a load) reads the saved goal if there is one, else the hero lies on the plain fall. A monster body (hero in a monster body, ARC-MAGIC-052) loads the species' own optional 17, 18 and 19 ARTs the same way (ARC-COMBAT-1865: the file is named by N1 with weapon part 0, a file over the archive entry limit, 4 MiB as for the NPC bodies since ARC-COMBAT-5562, counts as missing and none installed is) and falls plain for the animation the species lacks; the same bodies read the stunned ART (23, weapon part 1).
 - Log lines `ARC-COMBAT-021 hero knockdown stage=… fatigue=…`; the status line adds ` | hero: falling`, `unconscious`, `dead` or
   `getting up`.
@@ -579,7 +579,7 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
   The log says `ARC-RENDER-040 lying entity=… wanted=… shows=… frames=… delay=… plays|held|kept ends-in=…` once per change.
 - **Smoke** (stage `attack`): the killed NPC's dying animation draws its frames on the world clock, no pool lies before its dying
   goal ends, the last frame stays (`ARC-RENDER-040 smoke dying npc=… drawn=…`); the knockout plays the fall. When the stage's attacks knock the target out
-  before the killing blow, the death is not played (it keeps the fall, above), so the stage checks that rule instead (`FallKept` of the lying show): the dying goal ends, no pool lies before, and the fall's last frame stays (`ARC-RENDER-040 smoke dying npc=… fall-kept`, ARC-DEV-083). It then kills the NPC at a middle frame of its fall, without and with the AI host (`ARC-COMBAT-5781 smoke fall-kill`; `ARC_AREA_FALL_KILL_CAPTURE=PREFIX` saves the views).
+  before the killing blow, the death is not played (it keeps the fall, above), so the stage checks that rule instead (`FallKept` of the lying show): the dying goal ends, no pool lies before, and the fall's last frame stays (`ARC-RENDER-040 smoke dying npc=… fall-kept`, ARC-DEV-083). It then kills the NPC at a middle frame of its fall, without and with the AI host (`ARC-COMBAT-5781 smoke fall-kill`; the raise after it must stand it up at once, ARC-COMBAT-6321; `ARC_AREA_FALL_KILL_CAPTURE=PREFIX` saves the views).
 - **Not ready**: the dying sounds (DA3), the dying goal's finish when
   interrupted (DA6: the viewer holds the last frame after a map change or load), an NPC's get-up animation, and HD frames of the poses.
 

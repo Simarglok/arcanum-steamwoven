@@ -68,9 +68,9 @@ public sealed class AreaWorldMapData
 public sealed record AreaWorldMapDataLoad(AreaWorldMapDataStatus Status, AreaWorldMapData? Data, string Detail);
 
 /// <summary>Why a waypoint, a journey or a debug teleport was refused: none, the journey is running, no waypoints, too many, no route
-/// (the original's message 601), a pixel off the map, the PC not on the start map (ARC-DEV-050: a debug-mode view opened elsewhere),
+/// (the original's message 601), a pixel off the map, a view that takes no journey (<see cref="AreaWorldMap.Walkable"/>),
 /// an area without a location on the map, or (ARC-MAGIC-059) the hero's running actions that the travel start check could not interrupt.</summary>
-public enum AreaWorldMapRefusal { None, Travelling, NoWaypoints, TooMany, NoRoute, OffMap, NotOnStartMap, NoLocation, ActionsRefused }
+public enum AreaWorldMapRefusal { None, Travelling, NoWaypoints, TooMany, NoRoute, OffMap, NotWalkable, NoLocation, ActionsRefused }
 
 /// <summary>What deleting a waypoint did (ARC-UI-085, ledger WM98): nothing to delete, one removed, one removed during travel (the travel is left and
 /// <see cref="AreaWorldMapRemoval.Landing"/> is where the PC lands), or the removal refused because the following segments have no route (Steamwoven).</summary>
@@ -100,18 +100,22 @@ public sealed class AreaWorldMap
     private readonly GameSessionOwner _session;
     private WorldJourney _journey;
 
-    /// <summary>A journey from <paramref name="start"/>, the PC's location on the start map. ARC-DEV-050: without a
-    /// <paramref name="start"/> (debug mode on another map) the view has no position, plans no journey and only teleports.</summary>
-    public AreaWorldMap(AreaWorldMapData data, GameSessionOwner session, TravelLocation? start)
+    /// <summary>A view with the party at <paramref name="start"/> (<see cref="WorldMapStand"/>), which plans journeys when <paramref name="walkable"/>. Without a
+    /// <paramref name="start"/> (debug mode on a map without an area) it has no position and only teleports.</summary>
+    public AreaWorldMap(AreaWorldMapData data, GameSessionOwner session, TravelLocation? start, bool walkable = true)
     {
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _session = session ?? throw new ArgumentNullException(nameof(session));
-        OnStartMap = start is not null;
-        _journey = new(new WorldRoute(), data.TravelAreas, data.Width, WorldTravelGeometry.Pixel(start ?? default, data.Width));
+        (HasPosition, Walkable) = (start is not null, start is not null && walkable);
+        _journey = new(new WorldRoute(), data.TravelAreas, data.Width, WorldMapStand.PartyPixel(start ?? default, data.Width));
     }
 
-    /// <summary>The PC stands on the start map, so the view has a position and plans journeys.</summary>
-    public bool OnStartMap { get; }
+    /// <summary>The view shows the party (at <see cref="Position"/>).</summary>
+    public bool HasPosition { get; }
+
+    /// <summary>The view takes waypoints and starts journeys: the PC stands on the start map outside a town map's sector (0x560EF0, ledger WM5). The teleport
+    /// mode's view passes true on every map, so that a click reaches its pick; its host starts no journey.</summary>
+    public bool Walkable { get; }
 
     public AreaWorldMapData Data => _data;
     /// <summary>The session the journey writes to.</summary>
@@ -134,6 +138,11 @@ public sealed class AreaWorldMap
     /// waypoints and lands. Unset (no host): the journey is not checked.
     /// </summary>
     public Func<bool>? TravelCheck { get; set; }
+    /// <summary>
+    /// The host's stop of the hero's followers when a journey is entered (0x4AA4A0 for the PC, called by 0x5615D0 after the check and the hiding of the party): each stops its fight and
+    /// gets NO_ATTACK (<see cref="AreaAiHost.StopPartyAttacks"/>). Every end of the journey lifts it here (<see cref="EndTravel"/>). Unset (no host): no fight is stopped.
+    /// </summary>
+    public Action? StopPartyAttacks { get; set; }
     private TravelRuleProfile Rules => _session.Rules.Travel;
 
     /// <summary>
@@ -148,7 +157,7 @@ public sealed class AreaWorldMap
     /// <summary>Adds a waypoint at a world-map pixel (the original's click, WT5): a known area within 320 tiles takes its place.</summary>
     public AreaWorldMapRefusal AddWaypoint(WorldMapPixel pixel)
     {
-        if (!OnStartMap) return AreaWorldMapRefusal.NotOnStartMap;
+        if (!Walkable) return AreaWorldMapRefusal.NotWalkable;
         if (Travelling) return AreaWorldMapRefusal.Travelling;
         if (pixel.X < 1 || pixel.X > _data.Width || pixel.Y < 0 || pixel.Y >= _data.Width) return AreaWorldMapRefusal.OffMap;
         Landing = null;
@@ -229,13 +238,14 @@ public sealed class AreaWorldMap
 
     public AreaWorldMapRefusal Start()
     {
-        if (!OnStartMap) return AreaWorldMapRefusal.NotOnStartMap;
+        if (!Walkable) return AreaWorldMapRefusal.NotWalkable;
         if (Travelling) return AreaWorldMapRefusal.Travelling;
         if (_journey.Waypoints.Count == 0) return AreaWorldMapRefusal.NoWaypoints;
         // The click clears the selected waypoint before entering the travel state (0x5C9AD8), then the state needs the start check (0x5615D0 → 0x565140); a refusal leaves the rest as it was.
         Selected = -1;
         if (TravelCheck?.Invoke() == false) return AreaWorldMapRefusal.ActionsRefused;
         Travelling = true; Landing = null; Steps = 0; GameMs = 0; Selected = -1;
+        StopPartyAttacks?.Invoke();
         return AreaWorldMapRefusal.None;
     }
 
@@ -258,7 +268,7 @@ public sealed class AreaWorldMap
         var discovered = 0;
         if (step.Discovered > 0 && _session.DiscoverArea(_session.Version, step.Discovered).Disposition == GameSessionDisposition.Changed) discovered = step.Discovered;
         if (_session.QueryLastDiscoveredArea() != 0) _session.ClearLastDiscoveredArea(_session.Version);
-        if (step.Landing is { } landing) { Travelling = false; Landing = landing; }
+        if (step.Landing is { } landing) { EndTravel(); Landing = landing; }
         return new(step, step.GameMs, discovered);
     }
 
@@ -266,8 +276,21 @@ public sealed class AreaWorldMap
     public TravelLocation Cancel()
     {
         var landing = _journey.Cancel(Rules);
-        Travelling = false; Landing = landing; Selected = -1;
+        EndTravel(); Landing = landing; Selected = -1;
         return landing;
+    }
+
+    /// <summary>The window closes (0x560F40): a journey still running, which a teleport out of it leaves without a landing of its own, ends for the followers too. Nothing without a journey.</summary>
+    public void Close()
+    {
+        if (Travelling) EndTravel();
+    }
+
+    // Every end of the travel state (0x5615D0 leaving state 2, 0x560F40) lets the followers attack again (0x4AA580), before the landing: after an encounter they fight at once.
+    private void EndTravel()
+    {
+        Travelling = false;
+        _session.AllowAttacking(_session.Version, SessionCombatant.Hero);
     }
 
     /// <summary>The route still ahead as world-map pixels, from the map position through every waypoint's remaining steps (for

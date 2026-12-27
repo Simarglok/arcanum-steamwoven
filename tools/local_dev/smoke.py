@@ -124,6 +124,7 @@ STAGE_PASS = {
     "roundtrip": "ARC-RENDER-024 native-smoke round-trip PASS",
     "stream": "ARC-RENDER-024 native-smoke stream PASS",
     "worldmap": "ARC-UI-048 native-smoke worldmap PASS",
+    "worldmap-interior": "ARC-UI-6348 native-smoke worldmap-interior PASS",
     "walk": "ARC-WORLD-042 native-smoke walk PASS",
     "census": "ARC-RENDER-027 native-smoke census PASS",
     "cast": "ARC-MAGIC-015 native-smoke cast PASS",
@@ -251,6 +252,9 @@ STAGE_ALSO_PASS = {
     "stream": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",
     ),
+    "worldmap": (
+        "native-smoke teleport-music PASS",
+    ),
     "roundtrip": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",
     ),
@@ -363,6 +367,7 @@ HERO_STAGES = frozenset({
     "weapon-art",
     "weapon-hit",
     "worldmap",
+    "worldmap-interior",
     "worn-light",
 })
 AUTO_HERO = "human-male"  # the full chain's hero on the main map; a map of the chain gets its own (elven ruins: elf-female)
@@ -448,6 +453,7 @@ ALONE_STAGES = frozenset({
     "walked-offset",
     "weapon-art",
     "weapon-hit",
+    "worldmap-interior",
     "worn-light",
     "wreck",
 })
@@ -570,6 +576,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "follower-home": _needs(**_MAIN_ONLY, **_BOTH),
     "stream": _needs(**_MAIN_ONLY),
     "worldmap": _needs(**_MAIN_ONLY),
+    "worldmap-interior": _needs(map=LIGHT_MAP, not_maps=(MAIN_MAP, CAVE, SCENE_MAP)),  # a map with an area and no town map; after `critter-light`, as its Teleportation pick ends on the start map
     "walk": _needs(**_MAIN_ONLY, only_sector=True, own=True),  # a stub of a few seconds (ARC-DEV-4490); fails off the main map
     "census": _needs(own=True),  # every map of the catalogue in turn
     "cast": _needs(),

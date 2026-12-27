@@ -78,6 +78,7 @@ public partial class ViewerToolsApp
         "roundtrip",
         "stream",
         "worldmap",
+        "worldmap-interior",
         "walk",
         "census",
         "cast",

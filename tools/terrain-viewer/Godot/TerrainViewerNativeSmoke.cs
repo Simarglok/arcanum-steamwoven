@@ -134,6 +134,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("item-aim") == true) await RunAreaItemAimSmokeAsync();
                         // ARC-MAGIC-051 (technology audit T-s): only when named, Therapeutics and Chemistry products assembled and used on the player's data (--hero, the Crash Site cave).
                         if (only?.Contains("tech-products") == true) await RunAreaTechProductsSmokeAsync();
+                        // Only when named, the world map off the start map: it opens around the map's own area and takes no journey (--hero, an interior with an area; it ends on the start map).
+                        if (only?.Contains("worldmap-interior") == true) await RunWorldMapInteriorSmokeAsync();
                         // ARC-SKILLS-1156: only when named, the hotkey bar's Disarm traps entry arms the skill cursor and a press disarms a trapped container (--hero, a map with a container in its window).
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
                         // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).
@@ -258,7 +260,7 @@ public partial class ViewerToolsApp
                 // ARC-DEV-1762: only when named (with --hero), an NPC that wields a throwing dagger throws it at the hero: the flight launches, the check plays out, the dagger lands and nothing stays in flight.
                 if (_readyMapName is not null && only?.Contains("npc-throw") == true) await RunAreaNpcThrowSmokeAsync();
                 // ARC-UI-048: after the stream, as the landing loads the start map around another place.
-                if (_readyMapName is not null && Stage("worldmap")) { await RunAreaWorldMapSmokeAsync(); await RunAreaPortalCombatSmokeAsync(); }
+                if (_readyMapName is not null && Stage("worldmap")) { await RunAreaWorldMapSmokeAsync(); await RunAreaPortalCombatSmokeAsync(); await RunTeleportMusicSmokeAsync(); }
                 // ARC-DEV-050: only when named (with --debug-mode), the debug teleport from this map to a far area.
                 if (_readyMapName is not null && only?.Contains("debug-travel") == true) { await ReturnToSmokeBaselineWindowAsync("debug-travel"); await RunAreaDebugTravelSmokeAsync(); }
                 // ARC-DEV-170 (B05): only when named (with --debug-mode and --hero), a joined speaker, the window moved to a far area and a quick load there (SM01).

@@ -167,7 +167,7 @@ public partial class ViewerToolsApp
             InventoryKey(Key.W);
             Require(WorldMapOpen && _worldMap is not null, "W opened the world map: " + _worldMapStatus);
             var map = _worldMap!;
-            var here = map.OnStartMap ? Arcanum.Simulation.Travel.WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
+            var here = map.Walkable ? Arcanum.Simulation.Travel.WorldTravelGeometry.Location(map.Position, data.Width) : data.TravelAreas[1].Location;
             var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default)
                 .OrderBy(a => Arcanum.Simulation.Travel.WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
             var session = _areaSession!;

@@ -144,6 +144,85 @@ public sealed class AreaAiHostCritterStateTests
         Assert.IsTrue(seen.Count > 2, "frame by frame: " + string.Join(",", seen));
     }
 
+    private static void Raise(AreaAiHostRebindTests.Fixture f, SessionLifeTarget target)
+    {
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Heal(f.Session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+        Assert.IsTrue(f.Session.QueryLife(target).View?.Status is { IsDead: false, IsUnconscious: false }, "alive and awake");
+    }
+
+    // Ledger R6321-1: the raise writes the standing art, whatever animation the NPC died in; nothing looks at the art between the death and the raise in the last two rows.
+    [TestMethod]
+    [DataRow("plain fall", 7)]
+    [DataRow("head blow", 17)]
+    [DataRow("spell or fire", 18)]
+    [DataRow("killed in its fall", 7)]
+    [DataRow("killed in its fall, raised in the same step", 7)]
+    [DataRow("raised before the dying goal's first step", 0)]
+    public void ARaisedNpcStandsAtOnceWhateverAnimationItDiedIn(string how, int lies)
+    {
+        var (f, host, target, step) = Open(Clips);
+        using var fixture = f;
+        WorldAssembly.BindKillNotice(f.Session, host, f.Session.QueryActor().Map.RuntimeMap);
+        if (how.StartsWith("killed in its fall", StringComparison.Ordinal))
+        {
+            KnockDown(f, target);
+            for (var i = 0; i < 100 && host.ArtOf(f.A) is not (7, 3); i++) step.AdvanceHost(50);
+            Assert.AreEqual((7, 3), host.ArtOf(f.A));
+        }
+        var damage = new LifeDamage { HitPoints = 5000, Location = how == "head blow" ? HitLocation.Head : default, PlainDeath = how is "plain fall" or "raised before the dying goal's first step" };
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, damage).Disposition);
+        if (!how.Contains("raised", StringComparison.Ordinal))
+        {
+            Drive(host, step, f.A);
+            Assert.AreEqual(lies, host.ArtOf(f.A)?.Animation);
+        }
+
+        Raise(f, target);
+
+        Assert.IsNull(host.ArtOf(f.A), "at once");
+        Assert.AreEqual((0, 0), (host.ShownAnimation(f.A), host.ShownFrame(f.A)));
+        for (var i = 0; i < 40; i++) { step.AdvanceHost(50); Assert.IsFalse(host.ArtOf(f.A) is { Animation: not 0 }, "and it stays up"); }
+        Assert.IsFalse(host.DyingRunning(f.A));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnNpcRaisedWhileItsDeathStillPlaysStands(bool plain)
+    {
+        var (f, host, target, step) = Open(Clips);
+        using var fixture = f;
+        f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { HitPoints = 5000, PlainDeath = plain });
+        for (var i = 0; i < 100 && host.ArtOf(f.A) is not (7 or 18, 2); i++) step.AdvanceHost(50);
+        Assert.AreEqual((plain ? 7 : 18, 2), host.ArtOf(f.A), "the death is under way");
+
+        Raise(f, target);
+
+        for (var i = 0; i < 40; i++) { Assert.IsNull(host.ArtOf(f.A)); step.AdvanceHost(50); }
+        Assert.IsFalse(host.DyingRunning(f.A), "the dying goal ran out");
+    }
+
+    [TestMethod]
+    public void ALivingNpcKnockedDownKeepsItsFallAlsoAfterADeathAndARaise()
+    {
+        var (f, host, target, step) = Open(Clips);
+        using var fixture = f;
+        for (var life = 0; life < 2; life++)
+        {
+            KnockDown(f, target);
+            var seen = new SortedSet<int>();
+            Drive(host, step, f.A, () => { if (host.ArtOf(f.A) is (7, var frame)) seen.Add(frame); });
+            CollectionAssert.IsSubsetOf(new[] { 0, 5, 11 }, seen.ToArray(), $"life {life}: the whole fall shows: {string.Join(",", seen)}");
+            f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { Fatigue = 5000 });
+            Drive(host, step, f.A);
+            Assert.AreEqual((7, 11), host.ArtOf(f.A), $"life {life}: the unconscious one lies");
+            Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Kill(f.Session.Version, target).Disposition);
+            Drive(host, step, f.A);
+            Raise(f, target);
+            Assert.IsNull(host.ArtOf(f.A), $"life {life}: raised, it stands");
+        }
+    }
+
     private static AiAnimationClip? Clips(string npc, int animation) => animation switch { 7 => new(12, 10), 8 => new(5, 10), _ => new(5, 10) };
 
     private static void KnockDown(AreaAiHostRebindTests.Fixture f, SessionLifeTarget target) =>

@@ -1936,6 +1936,7 @@ public sealed class AreaHeroRunsHostTests
         f.Run(200);
         Assert.IsNotNull(f.Host.DownRun, "the run waits while the fall plays");
         Assert.IsTrue(f.Feet.Forced, "the fall is forced (a knock-down result leaves the hero conscious)");
+        Assert.IsTrue(AiExecutorRules.FallStarted(f.Host.DownRun!.Bottom), "a kill now finds the hero in its fall (R5781-1), as an NPC");
         f.Feet.FellDown = true;
         f.Run(200);
         Assert.IsNull(f.Host.DownRun, "the run ends when the hero lies");

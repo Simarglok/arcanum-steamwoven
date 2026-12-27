@@ -101,6 +101,36 @@ public sealed class BrokenSceneryLightTests
     }
 
     [TestMethod]
+    public void Original_a_sector_load_by_night_brings_the_broken_lamp_and_its_light_back_and_both_stay_past_the_morning()
+    {
+        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            var session = ConversationSessionFixture.Create(1, rules);
+            var (targets, lighting) = (Targets(), Lighting());
+            Advance(session, 5 * Hour);
+            Break(targets, session, Lamp, ObjectBreak.SceneryRespawns);
+            Assert.IsTrue(targets.IsGone(session, Lamp.Key), "broken at 20:00");
+            Assert.AreEqual(ResidencyStatus.Open, session.OpenResidency(new(1), []).Status);
+            Assert.AreEqual(SectorsOpenStatus.Open, session.OpenSectors(new(1), new(2000, 2000)));
+            Assert.AreEqual(GameSessionFailure.None, session.TouchSectors(session.Version, new(1), [new(92929, 82560)]).Failure);
+            var back = rules == RuleMode.Original;
+            void Stands(string why)
+            {
+                Assert.AreEqual(!back, targets.IsGone(session, Lamp.Key), $"{rules} {why}");
+                Assert.AreEqual(!back, targets.Gone(session).Contains(Lamp.Key), $"{rules} {why}: drawn and in the way");
+                Assert.AreEqual(back, targets.Target(session, Lamp.Key) is not null, $"{rules} {why}: pointed at");
+                Assert.AreEqual(back, Burning(targets, session, lighting).Contains(Lamp.Key), $"{rules} {why}: its light");
+            }
+            Stands("20:00, the sector loaded");
+            Advance(session, 12 * Hour);
+            Stands("8:00: the hourly refresh passes a broken lamp by");
+            Advance(session, 24 * Hour);
+            Assert.AreEqual((true, 0), (targets.IsGone(session, Lamp.Key), targets.SceneryOffStates(session).Count), $"{rules}: respawned, and the hour decides again");
+            CollectionAssert.DoesNotContain(Burning(targets, session, lighting), Lamp.Key, $"{rules}: 8:00 after the respawn");
+        }
+    }
+
+    [TestMethod]
     public void A_busted_scenery_keeps_its_light_and_a_destroyed_one_loses_it()
     {
         var session = ConversationSessionFixture.Create();

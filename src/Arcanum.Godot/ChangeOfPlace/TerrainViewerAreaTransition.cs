@@ -119,7 +119,8 @@ public partial class TerrainViewerApp
         // fallback) brings keeps the sound state it holds, as a same-map quick load does.
         if (_mapHandoff is { Kind: MapHandoffKind.Stream } && ReferenceEquals(carried, _areaSession) && _schemePlayer is not null) KeepAreaSoundAcrossWindowMove();
         else if (_mapHandoff is { Kind: MapHandoffKind.QuickLoad or MapHandoffKind.Stream } && ReferenceEquals(carried, _areaSession)) RebindAreaSound();
-        else EnterAreaMapSound(area.Snapshot.CatalogueMap);
+        // A teleport within the map whose scene kept its songs (StopAreaTransitions) asks for nothing here: the next frame's sector alone does.
+        else if (_mapHandoff is not { WithinMap: true } || !ReferenceEquals(carried, _areaSession) || _schemePlayer is null) EnterAreaMapSound(area.Snapshot.CatalogueMap);
         lap.Step("transfers");
         if (mapMode)
         {
@@ -163,7 +164,7 @@ public partial class TerrainViewerApp
         _areaTransitions = null; _areaSession = null; _useOpenPending = null; _useTargets.Clear(); _mapTransfers = null; _mapEntered.Clear(); _useScriptHost = null;
         _exteriorArea = null; _caveLoad = null; _areaUseStatus = "cave: not loaded"; _companionTemplates = [];
         // ARC-RENDER-3129: a window move under the same session (the swap callback, `_streamSwapActive`) is no map change; the song and the sector it follows go on (KeepAreaSoundAcrossWindowMove).
-        if (!_streamSwapActive || _schemePlayer is null) RetireAreaSound();
+        if (_schemePlayer is null || !_streamSwapActive && !(_mapHandoff is { WithinMap: true } && _sound.KeepForTeleportWithinMap())) RetireAreaSound();
         ForgetSceneTiles(); // the scene's terrain must not outlive it (reload retention check)
     }
 
