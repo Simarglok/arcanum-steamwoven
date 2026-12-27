@@ -130,6 +130,13 @@ def square_to(quad, size: tuple[float, float]):
         raise LetteringError(f"the quad {quad} has no area") from error
 
 
+def flat_places(yy, xx, quad, size: tuple[float, float]):
+    """(rows, columns) on the flat label of the places `yy`, `xx` of the picture."""
+    a = square_to(quad, size)
+    w = a[2, 0] * xx + a[2, 1] * yy + a[2, 2]
+    return (a[1, 0] * xx + a[1, 1] * yy + a[1, 2]) / w, (a[0, 0] * xx + a[0, 1] * yy + a[0, 2]) / w
+
+
 def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float, float] | None = None, seed: int = 1):
     """The master (H x W x 4, 0..255, K px a unit) with the lines in it. With a `quad` (units of the original) the lines stand on a flat label of `size` units that is laid
     into it. The ink takes the paper's own light, so a label in shade has dark ink and a lit one does not lose its shine."""
@@ -144,9 +151,7 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     sub = 3
     yy, xx = (np.mgrid[:height * sub, :width * sub] + 0.5) / (K * sub)
     if quad is not None:
-        a = square_to(quad, size)
-        w = a[2, 0] * xx + a[2, 1] * yy + a[2, 2]
-        xx, yy = (a[0, 0] * xx + a[0, 1] * yy + a[0, 2]) / w, (a[1, 0] * xx + a[1, 1] * yy + a[1, 2]) / w
+        yy, xx = flat_places(yy, xx, quad, size)
     out = master.astype(float).copy()
     lum = out[..., :3] @ np.array(LUM)
     solid = out[..., 3] / 255
@@ -162,12 +167,15 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     return np.clip(out, 0, 255)
 
 
-def clear(master, box: tuple[float, float, float, float], drop: float = 8, reach: float = 1.5):
-    """The marks darker than their paper by `drop` inside `box` (x0, y0, x1, y1 in units) filled with the paper round them; the paper keeps its grain and light."""
+def clear(master, box: tuple[float, float, float, float], drop: float = 8, reach: float = 1.5, quad=None, size: tuple[float, float] | None = None):
+    """The marks darker than their paper by `drop` inside `box` (x0, y0, x1, y1 in units, on the flat label when a quad is given) filled with the
+    paper round them; the paper keeps its grain and light."""
     import numpy as np
     from scipy import ndimage as ndi
     out = master.astype(float).copy()
     yy, xx = np.mgrid[:out.shape[0], :out.shape[1]] / K
+    if quad is not None:
+        yy, xx = flat_places(yy, xx, quad, size)
     x0, y0, x1, y1 = box
     inside = (xx >= x0) & (xx < x1) & (yy >= y0) & (yy < y1) & (out[..., 3] > 200)
     lum = out[..., :3] @ np.array(LUM)
@@ -183,7 +191,9 @@ def clear(master, box: tuple[float, float, float, float], drop: float = 8, reach
     fill = np.where(near[..., None] > 0.02, fill, mean)
     grain = out[..., :3] - np.stack([ndi.gaussian_filter(out[..., c], K / 2) for c in range(3)], -1)
     spare = grain[good > 0]
-    fill = fill + spare[np.random.default_rng(1).integers(0, len(spare), bad.shape)].reshape(*bad.shape, 3) * 0.6
+    deep = np.clip((spare @ np.array(LUM)).std(), 0, 6)                     # one grain for the three colours, joined into short fibres: no bright single pixels
+    noise = ndi.gaussian_filter(np.random.default_rng(1).normal(0, 1, bad.shape), (0.6, 1.2))
+    fill = fill + np.clip(noise / noise.std(), -2, 2)[..., None] * deep
     soft = np.clip(ndi.gaussian_filter(bad.astype(float), 0.8) * 1.6, 0, 1)[..., None]
     out[..., :3] = np.clip(out[..., :3] * (1 - soft) + fill * soft, 0, 255)
     return out
