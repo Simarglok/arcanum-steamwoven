@@ -116,6 +116,7 @@ public sealed partial class QuestWorld
         public (long X, long Y) HeroTile => (world.HeroCell.X, world.HeroCell.Y);
         public TravelLocation? Marker => world._openMap is { Travelling: true } map && world._worldMap.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
         public bool RestWindowOpen => world.RestWindowOpen;
+        public IReadOnlyList<SessionResident> ResidentsAt(CellCoord cell) => world.Session.QueryResidentsInCells(Map, cell, cell).Residents;
         public SessionMapId Map => new(world.MapNumber);
         public Arcanum.Simulation.Items.IDropMap? DropMap => world.DropMap();
         public bool? Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;

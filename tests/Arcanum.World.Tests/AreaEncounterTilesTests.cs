@@ -121,6 +121,7 @@ public sealed class AreaEncounterTilesTests
         public (long X, long Y) HeroTile => (1384 * 64 + 32, 239 * 64 + 32);
         public TravelLocation? Marker => new((uint)marker.X, (uint)marker.Y);
         public bool RestWindowOpen => false;
+        public IReadOnlyList<SessionResident> ResidentsAt(CellCoord cell) => [];
         public SessionMapId Map => new(data.StartRuntime);
         public IDropMap? DropMap => null;
         public bool? Blocked(CellCoord cell) => null;

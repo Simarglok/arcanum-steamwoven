@@ -24,6 +24,8 @@ public interface IEncounterSiteLive
     TravelLocation? Marker { get; }
     /// <summary>Whether the rest window is open (it is part of the roll's place).</summary>
     bool RestWindowOpen { get; }
+    /// <summary>The objects the session's residency has on a tile of the shown map now, in the window or outside it (<see cref="GameSessionOwner.QueryResidentsInCells"/>).</summary>
+    IReadOnlyList<SessionResident> ResidentsAt(CellCoord cell);
     /// <summary>The map the session knows the shown window as.</summary>
     SessionMapId Map { get; }
     /// <summary>The host's map for the blocked-tile search (0x4F4E40), or null.</summary>
@@ -53,12 +55,18 @@ public static class AreaEncounterSites
         // 0x4D7110 locks the sector of any tile: the window answers for its own, the start map's files for the rest (a journey's marker is mostly far outside the window).
         bool Blocked(CellCoord cell) => live.Blocked(cell) ?? data.Tiles?.Blocked(cell) ?? false;
         var drops = live.DropMap;
+        // 0x4407C0 reads the object index of a sector that is not loaded: the window's map answers for its own tiles (and for the hero and the companions), the session's residency for the rest.
+        bool Critter(CellCoord cell) => drops?.HasCritter(cell) == true || live.Blocked(cell) is null && ResidentCritter(live, cell);
         // The party lands on the marker, so its tile counts as taken: the search then ends beside it, as it does beside the hero.
         var rollCell = new CellCoord(checked((int)location.X), checked((int)location.Y));
         return new(live.Map, place, heroCell)
         {
-            DropMap = drops, Blocked = Blocked,
-            RollDropMap = live.Marker is null ? null : new AreaOpenGroundMap(Blocked, cell => cell == rollCell || drops?.HasCritter(cell) == true),
+            DropMap = drops, Blocked = Blocked, Critter = Critter,
+            RollDropMap = live.Marker is null ? null : new AreaOpenGroundMap(Blocked, cell => cell == rollCell || Critter(cell)),
         };
     }
+
+    // The original's list at a tile skips destroyed and switched-off objects and takes a dead critter (0x4407C0, mask 0x18000). Without an open residency nobody is known there.
+    private static bool ResidentCritter(IEncounterSiteLive live, CellCoord cell) =>
+        live.ResidentsAt(cell).Any(resident => resident is { Kind: SessionResidentKind.Pc or SessionResidentKind.Npc, Excluded: false });
 }

@@ -53,6 +53,7 @@ public partial class TerrainViewerApp
         public (long X, long Y) HeroTile => app.PcCell();
         public TravelLocation? Marker => app.WorldMapOpen && app._worldMap is { Travelling: true } map && app._worldMapData?.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
         public bool RestWindowOpen => app.SleepOpen;
+        public IReadOnlyList<SessionResident> ResidentsAt(CellCoord cell) => app._areaSession?.QueryResidentsInCells(Map, cell, cell).Residents ?? [];
         public SessionMapId Map => new(app.CurrentAreaMap);
         public Arcanum.Simulation.Items.IDropMap? DropMap => app.AreaDropMapNow();
         // 0x4D7110, as the shown window's terrain tells it; null for a tile outside it, which AreaEncounterSites asks the start map's files for.

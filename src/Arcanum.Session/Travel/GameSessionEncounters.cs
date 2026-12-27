@@ -26,6 +26,8 @@ public sealed record SessionEncounterSite(SessionMapId Map, EncounterPlace Place
     public IDropMap? DropMap { get; init; }
     /// <summary>Whether a creature cannot stand on the tile (0x4D7110); null: no tile is blocked.</summary>
     public Func<CellCoord, bool>? Blocked { get; init; }
+    /// <summary>Whether a critter stands on a tile of the map, in the host's shown window or outside it (0x4407C0 with the critter types reads the object index of a sector that is not loaded); null: <see cref="DropMap"/> answers, for its own window only.</summary>
+    public Func<CellCoord, bool>? Critter { get; init; }
     /// <summary>The host's map round the place of the roll when that is not the hero's tile (a journey's marker), for the Steamwoven search (<see cref="TravelRuleProfile.EncounterSearchStartsAtHero"/>); null else.</summary>
     public IDropMap? RollDropMap { get; init; }
 }
@@ -112,8 +114,7 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-1159 (the hook 0x5595B0, the roll 0x558DE0, the creatures 0x559260; ledger PO13–PO19): the Random Encounters event came due. It re-arms first (0x559640), then asks the host where the hook acts; the
     /// roll (<see cref="EncounterRules.Roll"/>) draws from the session's generator in the original's order and counts the picked row's use (also when its groups came to no monster). A fired roll creates one critter per
     /// rolled creature (<c>oid:critter:n</c>, <see cref="SessionCreatedKind.Critter"/>, no encounter flag: the roll does not set it, ledger PO9) on the ring spots of <see cref="EncounterRules.Spot"/>; a spot the host calls
-    /// blocked is searched again and a creature still blocked, or on the tile of another critter, is destroyed unmade; each made one faces the place of the roll (<see cref="EncounterSpots"/>). Limit: the critters of the
-    /// map's data that stand outside the host's loaded window are not seen.
+    /// blocked is searched again and a creature still blocked, or on the tile of another critter, is destroyed unmade; each made one faces the place of the roll (<see cref="EncounterSpots"/>).
     /// </summary>
     [OriginalFunction(0x5595B0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x559260, OriginalFunctionScope.Partial)]
