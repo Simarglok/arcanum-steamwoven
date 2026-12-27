@@ -39,14 +39,19 @@ public partial class ViewerToolsApp
         {
             InventoryKey(key);
             require(MainMenuOpen, $"{key} opens the menu: {_mainMenuStatus}");
-            for (var i = 0; i < 4 && MainMenuOpen; i++) InventoryKey(Key.Escape);
+            InventoryKey(key); // the key closes the window it opened; Escape does nothing in the options window
             require(!MainMenuOpen && HeroCombat.AnotherHasTheTurn, $"the menu {key} opened closed");
         }
         var (setting, stored) = (_turnBasedSetting, _gameSettings);
         _turnBasedSetting = true;
+        // The round of this smoke started without the combat mode a played round has.
+        var combatMode = HeroInCombatMode;
+        if (!combatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        require(HeroInCombatMode && HeroCombat.AnotherHasTheTurn, "the hero is in combat mode, another has the turn");
         InventoryKey(Key.Space);
         require(!_turnBasedSetting && session.QueryCombatRound() is null, "Space ends the round: " + _turnBasedNotice);
         _turnBasedSetting = setting; SaveGameSettings(stored);
+        if (!combatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
         GD.Print($"ARC-UI-6444 native-smoke bar-keys-other-turn PASS refused={refused.Length}");
     }
 }
