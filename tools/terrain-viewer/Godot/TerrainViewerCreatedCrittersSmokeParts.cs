@@ -230,7 +230,7 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-SCRIPT-6309 (part of the stage "created-critter"): a load on the shown map can give a created critter's number to another critter. A game with a dead critter is loaded over one in which a critter of another
+    /// Part of the stage "created-critter": a load on the shown map can give a created critter's number to another critter. A game with a dead critter is loaded over one in which a critter of another
     /// prototype has its number: at once, before any further frame, the body is read by its own row and lies in the last frame of its own art, without falling again.
     /// </summary>
     private async Task CreatedCritterLoadAsync((int Number, uint Art) first, CellCoord hero, Func<int, Arcanum.Data.Characters.PrototypeFile> read, AreaExtraArt extra, AreaLoadResult area, Func<Task> settle, Action<bool, string> require)

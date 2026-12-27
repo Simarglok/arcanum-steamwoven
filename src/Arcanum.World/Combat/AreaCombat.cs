@@ -33,7 +33,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
     private readonly RecordResolver _resolver;
     private readonly Func<int, CombatFields?>? _prototypes;
     private readonly Func<GameSessionOwner?>? _session;
-    // ARC-SCRIPT-6309: an entity names another object after a load (a created critter's or a made item's number is given again), so each of the three caches below
+    // An entity names another object after a load (a created critter's or a made item's number is given again), so each of the three caches below
     // keeps the row its entry was read from and answers only for that same row.
     // ARC-MAGIC-1475: the session-less build over the written entries (SessionCritterIndexedWrites.Signature, empty when none) it was made for.
     private readonly Dictionary<(int Map, string Entity), (AreaObjectRecord Row, string Written, SessionCritterCombatBuild Build)> _builds = [];
