@@ -347,13 +347,23 @@ On 2026-12-28 about 30,000 empty folders without a telling name lay there. Each 
 | --- | --- | --- |
 | six letters and digits (22,600) | the .NET SDK 10: two for each `dotnet build` and `dotnet test`, also when Godot builds the C# project | a `dotnet` run of `./arcanum run` has its own `TMPDIR`, `arcanum-run-<pid>-*`, which goes with it; the packager's is in its work folder |
 | a GUID (5,400) | the .NET SDK 8, the same way; nearly all are from before the project moved to SDK 10 on 2026-12-24 | hardly any new ones; the same folder of the run |
-| `.tmp` and six letters or digits (2,000) | not ours; probably the Codex CLI, still being checked ([#6415](https://github.com/Simarglok/arcanum-steamwoven/issues/6415)). The one that is not empty holds Codex's own runtime files, and 1,979 of 2,007 were made while a Codex session ran (a random moment: 14 %). Not reproduced: Codex without an account, on a local stand-in for its server, left none | stays |
+| `.tmp` and six letters or digits (2,000) | not ours: the Codex CLI makes by far the most of them ([how it was found](#who-makes-the-tmp-folders)) | stays; Codex's to clean |
 
 `git`, `gh`, `node`, the Python tests, `dotnet restore`, `dotnet msbuild -getProperty` and Godot without a C# build leave no such folder.
 
 - What a command run with `--kind dotnet` writes to `$TMPDIR` is gone after the run: a result to keep goes to a path of your own. The other kinds keep the folder they were given.
 - NuGet's locks (`NuGetScratch`) stay in the shared folder (`NUGET_SCRATCH`), since they guard the package folder that all runs share.
 - A `dotnet` or a Godot build started outside the queue's `dotnet` kind and the packager still leaves two folders.
+
+#### Who makes the `.tmp` folders
+
+Codex without an account, on a local stand-in for its server, left none, so real runs were compared instead: the creation times of the 2,007 folders against the start and end
+of the 182 image batches of those days (`codex_batch.py`; the times are in the records of its outbox, 5 s added to the end).
+
+- 1,743 folders (87 %) were made while a batch ran; the batches cover 5 % of the time. One batch made none.
+- 45 batches had an equal stretch without a batch right before them: 465 folders came during these batches, 5 in the stretches before.
+- 264 folders were made outside the batches: 236 within the life of some other Codex session (within 10 s of it, by the times of the session files, which were not opened; to the second it is 211), 28 have no explanation.
+- The one folder that is not empty holds Codex's own runtime files.
 
 ## Owner questions
 
