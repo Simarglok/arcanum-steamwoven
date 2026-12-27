@@ -17,13 +17,15 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class QuestScenarioDisarmedHeroRealDataTests
 {
-    private const int Disarm = 0;
+    private const int Disarm = 0, SpelledWeapon = 6134;
     private static readonly CellCoord CrashSite = new(92958, 82592);
 
     [TestMethod, TestCategory("RealData")]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void A_mage_disarms_the_hero(bool autoSwitch)
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    [DataRow(false, true)]
+    public void A_mage_disarms_the_hero(bool autoSwitch, bool spelled)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, CrashSite);
@@ -32,6 +34,8 @@ public sealed class QuestScenarioDisarmedHeroRealDataTests
         world.Frames(5);
         world.AutoSwitchWeapons = autoSwitch;
         var session = world.Session;
+        // The spell steps of a drop the hero did not ask for go through the cast host, as in the viewer.
+        session.StandingItemTriggers = () => world.SpellCaster.ItemTriggers;
         var npc = session.QueryMapInventory(new(world.MapNumber))!.Holders
             .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && world.Ai.Tile(h.Entity) is not null && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free
                 && world.Combat.Fields(world.MapNumber, h.Entity)?.Critter?.SpellTech.Take(SpellBookRules.Colleges).Any(rank => rank > 0) == true)
@@ -51,9 +55,19 @@ public sealed class QuestScenarioDisarmedHeroRealDataTests
             if (worn.Disposition == GameSessionDisposition.Changed) weapons.Add(made);
         }
         Assert.AreEqual(2, weapons.Count, "two installed weapons the hero can wield");
+        if (spelled)
+        {
+            // An installed weapon that carries an item spell and lies or is carried 16 times on the maps (SpelledWeaponCensusRealDataTests), wielded in place of the second plain one.
+            var fields = world.Barter.Prototype(SpelledWeapon)!;
+            Assert.AreNotEqual(ItemSpellTriggerRules.NoSpell, fields.Item!.Spells[0]);
+            var made = session.CreateItemForHero(session.Version, new(SessionItemType.Weapon, SpelledWeapon, fields.Object.Name, fields.Object.Description), _ => SessionInsertVerdict.Accepted).Item!;
+            var worn = session.Equip(session.Version, made, EquipmentSlot.Weapon, world.Inventory.Wearable(session, made, null)!, (_, _) => true, _ => SessionInsertVerdict.Accepted, triggers: world.SpellCaster.ItemTriggers);
+            Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure} {worn.Refusal}");
+            Assert.IsTrue(session.QueryEquipment().Worn.Single(item => item.Entity == made).ItemSpells, "it carries the mark");
+        }
         string? Wielded() => session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon)?.Entity;
         var taken = Wielded()!;
-        var spare = weapons.Single(weapon => weapon != taken);
+        var spare = weapons.First(weapon => weapon != taken);
 
         session.SetCombatMode(session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
         world.Frames(1);

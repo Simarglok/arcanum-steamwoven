@@ -136,6 +136,8 @@ public sealed class QuestScenarioCastRealDataTests
         }
         public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => inner.Withdraw(eventMask, item, holder);
         public SessionItemTriggerResult Remove(string item, string holder) => inner.Remove(item, holder);
+        public SessionItemTriggerResult EndRuns(string item, string holder) => inner.EndRuns(item, holder);
+        public SessionItemTriggerResult Drop(string item, string holder) => inner.Drop(item, holder);
     }
 
     // ARC-UI-031: every item an NPC of the map holds that reads as an item is the cast host's as its NPC's, at the NPC's location with the inventory flag.

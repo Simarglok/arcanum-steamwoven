@@ -1116,7 +1116,9 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     {
         if (_firingItems) return [];
         TellGoneObjects();
+        RunDeferredItemSteps();
         var fired = FireItemLoop();
+        RunDeferredItemSteps();
         // A firing's runs may have destroyed objects (a grenade's item event): their runs hear of it once the firing is over.
         TellGoneObjects();
         // ARC-MAGIC-049: the casts the runs' Cast components asked for start once the run rules are idle (the session refuses a run start from inside them).

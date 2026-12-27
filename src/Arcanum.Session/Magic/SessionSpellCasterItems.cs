@@ -101,6 +101,12 @@ public interface ISessionItemTriggers
     /// as parent.</summary>
     SessionItemTriggerResult Remove(string item, string holder);
 
+    /// <summary>The first step of <see cref="Remove"/> alone (0x457450), for a removal that makes its steps at their places: the runs with <paramref name="item"/> as source end. A host without runs ends none.</summary>
+    SessionItemTriggerResult EndRuns(string item, string holder) => SessionItemTriggerResult.None;
+
+    /// <summary>The last step of <see cref="Remove"/> alone (0x4CC130): the drop's withdrawal of <paramref name="item"/>, which counts as <paramref name="holder"/>'s while it runs.</summary>
+    SessionItemTriggerResult Drop(string item, string holder) => Withdraw(ItemSpellTriggerRules.Drop, item, holder);
+
     /// <summary>ARC-UI-2570: the unwear executor of an item that has just left <paramref name="holder"/>'s wear slot with the move (a worn item sold off the doll); the item counts as the holder's while it runs.</summary>
     SessionItemTriggerResult Unwear(string item, string holder) => Withdraw(ItemSpellTriggerRules.Unwear, item, holder);
 }
@@ -113,7 +119,7 @@ public sealed partial class SessionSpellCaster
     /// on it and, once it spent one, the magical flag (<see cref="GameSessionOwner.QueryItemCharges"/>).</summary>
     public SessionItemSpells? Item(string id)
     {
-        if (_items?.Invoke(id) is not { } item || item.Entity != id) return null;
+        if ((_items?.Invoke(id) ?? (_heldBy is { } kept && kept.Item == id ? kept.Facts : null)) is not { } item || item.Entity != id) return null;
         if (_heldBy is { } held && held.Item == id) item = item with { Holder = held.Holder };
         // ARC-MAGIC-032: the session's identification mark (a barter window's, Divine Magick's) counts as the item flag 0x1 the pane reads (0x464370, 0x5506C0).
         if (SessionValidation.Entity(id) && _owner.QueryItemIdentified(id)) item = item with { Flags = item.Flags | ItemSpellPaneRules.IdentifiedFlag };
@@ -206,28 +212,34 @@ public sealed partial class SessionSpellCaster
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(holder);
-        // The runs 0x457450 ends (by event: an interrupt event, or freed before their BEGIN), as SpellRunSystem.Demaintain picks them.
-        var ended = _owner.QuerySpellRuns().Runs.Where(run => run.Source?.Id == item && Record(run.Spell) is var r && !r.Technology &&
-            (!r.ItemTriggers || r.MaintainPeriod > 0)).Select(run => run.Id).ToList();
         using var held = HeldAs(item, holder);
-        if (Act(new(SessionSpellRunActionKind.Demaintain, Object: item)).Disposition == GameSessionDisposition.Rejected) ended.Clear();
+        var ended = EndItemRuns(item);
         var (stopped, spells) = WithdrawItemSpells(ItemSpellTriggerRules.Drop, item, holder);
         return ([.. ended.Concat(stopped).Distinct()], spells);
     }
 
+    /// <summary>The runs 0x457450 ends (by event: an interrupt event, or freed before their BEGIN), as <see cref="SpellRunSystem.Demaintain"/> picks them; none when the session refused the step.</summary>
+    internal IReadOnlyList<int> EndItemRuns(string item)
+    {
+        var ended = _owner.QuerySpellRuns().Runs.Where(run => run.Source?.Id == item && Record(run.Spell) is var r && !r.Technology &&
+            (!r.ItemTriggers || r.MaintainPeriod > 0)).Select(run => run.Id).ToList();
+        if (Act(new(SessionSpellRunActionKind.Demaintain, Object: item)).Disposition == GameSessionDisposition.Rejected) ended.Clear();
+        return ended;
+    }
+
     /// <summary>ARC-MAGIC-022: until the scope ends, <paramref name="item"/> counts as <paramref name="holder"/>'s for this host (the item
     /// lookup's holder is replaced), as an item the removal withdraws keeps its parent field (IU9). Scopes nest; each restores the one
-    /// before it.</summary>
-    public IDisposable HeldAs(string item, string holder)
+    /// before it. <paramref name="facts"/> answers for an item the lookup no longer knows.</summary>
+    public IDisposable HeldAs(string item, string holder, SessionItemSpells? facts = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(holder);
         var previous = _heldBy;
-        _heldBy = (item, holder);
+        _heldBy = (item, holder, facts ?? (previous is { } outer && outer.Item == item ? outer.Facts : null));
         return new HeldScope(this, previous);
     }
 
-    private sealed class HeldScope(SessionSpellCaster caster, (string Item, string Holder)? previous) : IDisposable
+    private sealed class HeldScope(SessionSpellCaster caster, (string Item, string Holder, SessionItemSpells? Facts)? previous) : IDisposable
     {
         private bool _done;
         public void Dispose()
@@ -239,7 +251,7 @@ public sealed partial class SessionSpellCaster
     }
 
     // ARC-MAGIC-022: an item a removal is withdrawing counts as its former holder's (IU9: the parent field is not rewritten).
-    private (string Item, string Holder)? _heldBy;
+    private (string Item, string Holder, SessionItemSpells? Facts)? _heldBy;
 
     // The record's trigger mask (+0x38) of a slot's whole value (0x4CB760): 0 for a value outside the table, which the original reads
     // past it (no installed slot holds one).
@@ -363,11 +375,11 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
         string? runOther = null) =>
         Played([], _caster.StartItemSpells(eventMask, item, holder, other, tile, runOther));
 
-    public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder)
+    public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => _caster.RunOrDefer(item, holder, () =>
     {
         var (stopped, spells) = _caster.WithdrawItemSpells(eventMask, item, holder);
         return Played(stopped, spells);
-    }
+    });
 
     public SessionItemTriggerResult Unwear(string item, string holder)
     {
@@ -375,12 +387,20 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
         return Withdraw(ItemSpellTriggerRules.Unwear, item, holder);
     }
 
-    public SessionItemTriggerResult Remove(string item, string holder)
+    public SessionItemTriggerResult Remove(string item, string holder) => _caster.RunOrDefer(item, holder, () =>
     {
         // The recast's goal plays while the item still counts as the holder's.
         using var held = _caster.HeldAs(item, holder);
         var (stopped, spells) = _caster.RemoveItemSpells(item, holder);
         return Played(stopped, spells);
+    });
+
+    public SessionItemTriggerResult EndRuns(string item, string holder) => _caster.RunOrDefer(item, holder, () => Played(_caster.EndItemRuns(item), []));
+
+    public SessionItemTriggerResult Drop(string item, string holder)
+    {
+        using var held = _caster.HeldAs(item, holder);
+        return Withdraw(ItemSpellTriggerRules.Drop, item, holder);
     }
 
     /// <summary>
