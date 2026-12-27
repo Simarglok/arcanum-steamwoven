@@ -420,6 +420,7 @@ Session,HdTextFontChoice.cs,Launcher
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
+Session,LockKeySearch.cs,Locks
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.

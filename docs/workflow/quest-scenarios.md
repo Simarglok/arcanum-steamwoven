@@ -181,6 +181,10 @@ another number and stands there with its own light: the light level of its cell,
 
 A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, and the map left and entered again; the home map has no second body of it; raised, it holds what was left. A game day after its second death the body is gone and its items lie on its tile once, through a save, a load and a way home and back (ARC-WORLD-5752). The second test does the same for the one joinable companion that holds keys and picks its visible key up. The drawn body is the last part of the windowed stage `follower-home`.
 
+## Keys of a companion (`QuestScenarioFollowerKeysRealDataTests`, ARC-WORLD-5755)
+
+The one joinable companion that holds keys (dialog 1066) joins the hero in its own window of the main map: its four always locked doors and its locked chest refuse the hero alone, open with it in the party, refuse again after it left, and the chest opens at the hero's click when it is back. The hero's own key list stays empty.
+
 ## Window walk (`QuestScenarioWindowWalkRealDataTests`, ARC-DEV-4445, viewer rules slice S2b-1)
 
 The hero's walk over the main map's windows runs in the kit through the viewer's own decisions. `AreaMapStreamPolicy` (`Arcanum.World`) holds when a window moves (`Decide`: the actor `StreamMargin` = 16 cells beyond the centre sector; a failed sector waits for the centre
