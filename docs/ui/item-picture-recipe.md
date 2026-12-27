@@ -20,7 +20,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
-- **The painter invents letters.** An item with writing has `"text": "blank"` in `words.json`: the painter leaves the place empty. See [Writing](#writing).
+- **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
 
 ## Steps of a group
@@ -86,7 +86,7 @@ The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outl
 
 The owner refused invented letters on 2026-12-27. Writing on a label, letter or paper is real English, spelled correctly, from the game's own texts where it has them, with the maker the game names. The places of the lines, print or handwriting and their strength are those of the original.
 
-The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, and the ink takes the light and the wear of the paper. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, and the ink takes the light of the paper and is worn in places; a line that would be cut off is refused. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
 
 `sheet --notes FILE.json` prints a line under an item, for example the text used.
 
@@ -122,7 +122,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are `final` in `archive/ARC-UI-6181/` and are not installed yet: they go into the HD pack when [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180) is on `main`.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, those of the pilot in the archive of the pilot, and are not installed yet: they go into the HD pack when [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180) is on `main`.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |

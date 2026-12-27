@@ -14,9 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 K = 4                                   # master px a unit
-FINE = 6                                # the letters are drawn at this many times the master's pixels
+FINE = 3                                # the letters are drawn at this many times the master's pixels
+LOST = 0.1                              # a line that loses more of its ink than this past the label or the item is refused
 LUM = (0.299, 0.587, 0.114)
-SOURCE = "https://raw.githubusercontent.com/google/fonts/main/"
+SOURCE = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/"       # one commit: a later update of a font does not break `fetch`
 # name: (file, path at SOURCE, licence, sha256)
 FONTS = {
     "slab": ("AlfaSlabOne-Regular.ttf", "ofl/alfaslabone/", "SIL OFL 1.1", "28664afa698a3393bd5a29eec750230a0645c5301d62200e5f2d3a027fb2299d"),
@@ -68,7 +69,11 @@ def strip(line: Line, folder: Path, px: float):
     probe = ImageFont.truetype(path, 200)
     box = probe.getbbox("H", anchor="ls")
     font = ImageFont.truetype(path, max(4, round(200 * line.cap * px / -box[1])))
-    cmap_gap = [c for c in line.text if c != " " and font.getmask(c).getbbox() is None]
+    if not line.text.strip():
+        raise LetteringError("a line without text")
+    shape = lambda c: (font.getmask(c).size, bytes(font.getmask(c)))  # noqa: E731
+    none = shape("\uffff")                                              # what the font draws for a letter it does not have
+    cmap_gap = [c for c in line.text if c != " " and (font.getmask(c).getbbox() is None or shape(c) == none)]
     if cmap_gap:
         raise LetteringError(f"{path} has no {''.join(cmap_gap)!r}")
     cap, room = line.cap * px, round(line.cap * px * 1.2)
@@ -111,6 +116,8 @@ def flat_page(lines: list[Line], size: tuple[float, float], folder: Path, px: fl
             y0, y1 = max(top, 0), min(top + ink.shape[0], height)
             if y1 > y0:
                 page[y0:y1, x] = np.maximum(page[y0:y1, x], ink[y0 - top:y1 - top, c])
+        if page.sum() < (1 - LOST) * ink.sum():
+            raise LetteringError(f"{line.text!r} is cut off by the edge of its label")
         noise = ndi.gaussian_filter(np.random.default_rng(seed + n).normal(0, 1, page.shape), 0.35 * px)
         out.append(page * (1 - line.wear * np.clip(noise / max(noise.std(), 1e-9), 0, 1)))
     return out
@@ -146,9 +153,9 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     if (quad is None) != (size is None):
         raise LetteringError("a quad needs the size of its flat label, and a size needs a quad")
     size = size or (width / K, height / K)
-    px = K * 3
+    px = K * FINE
     pages = flat_page(lines, size, folder, px, seed)
-    sub = 3
+    sub = FINE
     yy, xx = (np.mgrid[:height * sub, :width * sub] + 0.5) / (K * sub)
     if quad is not None:
         yy, xx = flat_places(yy, xx, quad, size)
@@ -158,10 +165,13 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     paper = ndi.gaussian_filter(lum * solid, 2 * K) / np.maximum(ndi.gaussian_filter(solid, 2 * K), 1e-3)
     for line, page in zip(lines, pages):
         cover = ndi.map_coordinates(page, [yy * px - 0.5, xx * px - 0.5], order=1, mode="constant")
-        cover = cover.reshape(height, sub, width, sub).mean((1, 3)) * line.strength * solid
+        cover = cover.reshape(height, sub, width, sub).mean((1, 3)) * line.strength
+        whole, cover = cover.sum(), cover * solid
         there = cover > 0.05
         if not there.any():
             raise LetteringError(f"{line.text!r} does not lie on the picture")
+        if cover.sum() < (1 - LOST) * whole:
+            raise LetteringError(f"{line.text!r} runs past the item")
         light = np.clip(paper / max(float(np.percentile(paper[there], 90)), 1), 0.15, 1.1)
         out[..., :3] = out[..., :3] * (1 - cover[..., None]) + np.array(line.ink, float) * light[..., None] * cover[..., None]
     return np.clip(out, 0, 255)
@@ -172,8 +182,10 @@ def clear(master, box: tuple[float, float, float, float], drop: float = 8, reach
     paper round them; the paper keeps its grain and light."""
     import numpy as np
     from scipy import ndimage as ndi
+    if (quad is None) != (size is None):
+        raise LetteringError("a quad needs the size of its flat label, and a size needs a quad")
     out = master.astype(float).copy()
-    yy, xx = np.mgrid[:out.shape[0], :out.shape[1]] / K
+    yy, xx = (np.mgrid[:out.shape[0], :out.shape[1]] + 0.5) / K
     if quad is not None:
         yy, xx = flat_places(yy, xx, quad, size)
     x0, y0, x1, y1 = box
@@ -208,9 +220,11 @@ def fetch(folder: Path, say=print) -> None:
                 data = answer.read(4 << 20)
             if hashlib.sha256(data).hexdigest() != digest:
                 raise LetteringError(f"{file}: not the file this tool knows (sha256)")
-            path.write_bytes(data)
+            part = path.with_suffix(".part")
+            part.write_bytes(data)
+            part.replace(path)                                          # never half a font under its name
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            raise LetteringError(f"{path}: not the file this tool knows (sha256)")
+            raise LetteringError(f"{path}: not the file this tool knows (sha256); delete it and fetch again")
         say(f"{name}: {path} ({licence})")
 
 
