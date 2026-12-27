@@ -351,14 +351,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-010: the shown map as a drop reads it now: the step evidence with the doors' runtime passage, the map's
-    /// rows less what the session destroyed or switched off, the dead as the session and the map data know them, and the hero's and
-    /// the companions' live cells. Null without the actor.</summary>
+    /// rows less what the session destroyed or switched off, the dead as the session and the map data know them, and the hero's,
+    /// the companions' and the created critters' live cells. Null without the actor.</summary>
     private protected AreaDropMap? AreaDropMapNow()
     {
         if (_worldActor.Session is not AreaGridSession session || _readyArea is not { } area || _areaSession is not { } owner) return null;
         var occupancy = AreaPcOccupancy() ?? AreaOccupancy.None;
         var map = CurrentAreaMap;
-        return AreaDropMap.Now(session, area.Snapshot.Objects, owner, map, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps());
+        return AreaDropMap.Now(session, area.Snapshot.Objects, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps(), PcOverlay.CreatedTiles());
     }
 
     // Whether a critter row is dead in the session or its map data (a drop's and a line of fire's dead test).

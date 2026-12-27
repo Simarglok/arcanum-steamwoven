@@ -619,7 +619,8 @@ lands on its holder's cell and nothing is drawn (a host without one).
 step tests of the shown map's T0 step evidence (built on the same tile and traversal functions) and the doors' runtime passage;
 critters never block a step (mode 4), and an object with flag 0x400 does not close the target's tile; containers and scenery the session destroyed or switched off no longer block; a trap's
 flags come from its map data (slot 36). PCs and NPCs on a tile are the map's critter records that have not moved, dead or alive,
-plus the hero's and the companions' live cells.
+plus the hero's and the companions' live cells, and the critters the session created on the tile they stand on now
+(`AreaPcOverlay.CreatedTiles`, ARC-WORLD-6443): a dead one is on its tile's list, but does not close the target's tile.
 
 **Not ready.**
 
