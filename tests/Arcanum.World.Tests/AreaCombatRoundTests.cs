@@ -345,6 +345,23 @@ public sealed class AreaCombatRoundTests
         Assert.IsFalse(owner.QueryCombatRound()!.Actor.IsHero, "the hero's turn passed on");
     }
 
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_refused_orders_turn_end_on_a_loaded_round_takes_the_load_rule_first(RuleMode mode)
+    {
+        using var owner = Owner();
+        var world = Fight(owner);
+        owner.StartCombatRound(owner.Version, world);
+        foreach (var actor in new[] { Wolf, SessionCombatant.Hero, Wolf }) Assert.AreEqual(GameSessionDisposition.Changed, owner.EndCombatTurn(owner.Version, actor, world).Disposition);
+        Assert.AreEqual((2, true), (owner.QueryCombatRound()!.Turn, owner.QueryCombatRound()!.Actor.IsHero));
+        using var loaded = Load(owner, mode);
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        new AreaHeroCombatHost(new ReplanLive(loaded, Fight(loaded), grid)).EndTurnOfRefusedOrder();
+        var round = loaded.QueryCombatRound()!;
+        Assert.AreEqual((mode == RuleMode.Original ? 2 : 3, Wolf), (round.Turn, round.Actor), "one turn of the rebuilt round 1, or of the resumed round 2, ended");
+    }
+
     // ARC-COMBAT-5524: a step taken at once has the admission, the charge and the evidence of a timed step, and no time.
     [TestMethod]
     public void A_step_at_once_stands_on_the_cell_facing_it_or_changes_nothing()

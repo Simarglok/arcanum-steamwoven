@@ -287,7 +287,11 @@ public sealed class AreaHeroCombatHost
     /// </summary>
     public void EndTurnOfRefusedOrder()
     {
-        if (!InRound || !_live.HasCombat || _live.Grid is null || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true }) return;
+        if (!InRound || !_live.HasCombat || _live.Grid is null || _live.Session is not { } session) return;
+        // A loaded round takes its load rule first (GR19), through the session as a charge does: the host's own call would interrupt the run whose step this is.
+        var resumed = session.ResumeLoadedCombatRound(session.Version, _live.World());
+        _live.LogRound(resumed.Events);
+        if (resumed.Disposition == GameSessionDisposition.Rejected || session.QueryCombatRound() is not { Actor.IsHero: true }) return;
         var result = session.EndCombatTurn(session.Version, SessionCombatant.Hero, _live.World());
         _live.LogRound(result.Events);
         _live.TurnBasedNotice(result.Disposition == GameSessionDisposition.Rejected ? $"turn end refused: {result.Failure}" : "Shift: out of reach, the hero's turn ended");
