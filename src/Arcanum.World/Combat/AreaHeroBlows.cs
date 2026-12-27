@@ -271,7 +271,7 @@ public static class AreaHeroBlows
     }
 
     /// <summary>The hit on an NPC through the session: <paramref name="struck"/> is the NPC hit (the goal's own target, or the one the
-    /// line of fire struck instead), <paramref name="goal"/> the goal whose count and end it sets, <paramref name="aimed"/> what the attack event calls the aimed target (the goal's when null; the occupant pulled out of a bed, 0x4B3170 puts it into both target slots).</summary>
+    /// line of fire struck instead), <paramref name="goal"/> the goal whose count and end it sets, <paramref name="aimed"/> what the attack event calls the aimed target (the goal's when null; the occupant pulled out of a bed, which the attack record names in both target slots, SC16).</summary>
     public static void Critter(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaHeroAttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false, AreaHeroAttackGoal? aimed = null)
     {
         // ARC-COMBAT-016: with a projectile art the shot flies and strikes on arrival (ledger PF1).
@@ -293,7 +293,7 @@ public static class AreaHeroBlows
             && (result.Shot is null || result.Resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit))
         {
             // ARC-COMBAT-2164 (EX15, 0x4B3170): an attack that does not fly and struck a line-of-fire blocker notifies the aimed critter in the Original setting, the blocker (accidental) in Steamwoven.
-            if (result.Shot is null && !ReferenceEquals(struck, aimed ?? goal)) live.AiBuilt?.HeroBlockerAttacked(AreaHeroAttackEvents.IdOf(live, aimed ?? goal), struck.Entity, noise);
+            if (result.Shot is null && struck.Entity != (aimed ?? goal).Entity) live.AiBuilt?.HeroBlockerAttacked(AreaHeroAttackEvents.IdOf(live, aimed ?? goal), struck.Entity, noise);
             else live.AiBuilt?.HeroAttacked(struck.Entity, noise);
         }
         // A refused attack, or one the resolver refused, ends the goal: repeating it would refuse again.

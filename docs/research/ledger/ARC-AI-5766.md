@@ -29,7 +29,7 @@ object standing, or after ten blows in a row that did no damage (`FollowerRules.
 The hero's own attack (R5766-9, [#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341)): `AreaHeroAttackEvents` raises the event of a blow that does not fly from the dispatcher and of a shot at its strike (0x4B2690). A shot that meets another object on its way has the accidental bit (EX14)
 and tells the followers nothing. A blow of a ranged weapon without a missile that struck an object in the line tells them of the aimed target in Original (EX15), of nothing in Steamwoven (`RangedBlockerHitNotifiesAimedTarget`). The event comes after the damage here, before it
 in the original: a follower told of an object that broke at that blow drops it in its next pass either way. A joined follower has no lock, so an attacker takes its focus. The same switch ends its attack on an object it cannot break; the hero's further blows on that object
-do not call it back, an order does. An item or a trap cannot be the target of the hero's click (OD14), so the followers join on a door, a window, a container and a scenery only.
+do not call it back, an order does (the host remembers one object for each follower and saves none, so blows on another object or a load make it forget). An item or a trap cannot be the target of the hero's click (OD14), so the followers join on a door, a window, a container and a scenery only.
 
 Where a player meets it: any door, chest, wreckage or item, for instance at the Crash Site with Virgil (`QuestScenarioFollowerObjectAttackRealDataTests`: wreckage and an item break; a wooden chest takes five points off each blow, more than his bare hands do).
 
