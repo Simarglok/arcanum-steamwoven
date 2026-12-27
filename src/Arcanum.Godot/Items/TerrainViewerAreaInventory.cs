@@ -765,6 +765,7 @@ public partial class TerrainViewerApp
 
     private void HandleInventoryPulse(IntentFrame intent)
     {
+        if (FocusTook(intent)) return;
         if (intent.Cancel && _inventoryPanel!.Asking) _inventoryPanel.CancelQuantity();
         else if (intent.Cancel) EndInventory();
         else if (intent.MenuPressedDirection != 0) _inventoryPanel!.Navigate(intent.MenuPressedDirection);

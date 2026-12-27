@@ -460,9 +460,7 @@ public partial class TerrainViewerApp
 
     private void HandleConversationPulse(IntentFrame intent)
     {
-        if (intent.Cancel) _conversationPanel!.Cancel();
-        else if (intent.MenuPressedDirection != 0) _conversationPanel!.Navigate(intent.MenuPressedDirection);
-        else if (intent.Confirm) _conversationPanel!.Confirm();
+        if (!FocusTook(intent) && intent.Cancel) _conversationPanel!.Cancel();
     }
 
     private string ConversationStatus()

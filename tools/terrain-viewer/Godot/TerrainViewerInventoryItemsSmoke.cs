@@ -125,6 +125,8 @@ public partial class ViewerToolsApp
             await Frames(3);
             steps.Add("mouse drop of an item on a hotkey slot");
 
+            await RunPadFocusStepsAsync(steps, count => Frames(count), Require);
+
             // B32: a right release on a usable item uses it.
             var usable = Grid().Select(item => (Item: item, Facts: _inventoryHost!.UseFacts(session, item.Entity, _areaKitUse)))
                 .FirstOrDefault(pair => !worn.Contains(pair.Item.Entity) && pair.Facts is { CanUseBox: true, Wearable: false, UseIsThrow: false, Magical: false, Type: AreaItemUseFacts.FoodType });

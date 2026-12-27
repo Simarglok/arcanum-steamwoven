@@ -90,11 +90,21 @@ public partial class TerrainViewerApp
         }
     }
 
+    /// <summary>The window on top that the pad can walk through, or null: none is open, something lies over it, or it draws the developer's list, which keeps its own focus.</summary>
+    private IFocusSurface? FocusSurface => !IsWorld || TransitionFadePending || MovieCovering || HeroDeathCovering || SaveListOpen || MainMenuOpen || PaletteOpen || ReportModalOpen ? null
+        : ConversationOpen ? _conversationPanel
+        : !InventoryOpen || _inventoryPanel is not { ArtMode: true } window ? null
+        : !window.Asking ? window._area : _quantityPaneView is { Visible: true } question ? question : null;
+
+    /// <summary>The pad's input to the window on top; true when it took it. In scheme B the left stick moves the pointer, so only the D-pad steps.</summary>
+    private bool FocusTook(IntentFrame intent) => _focus.Pulse(FocusSurface, intent, ControllerNow, Controllers.Settings.Pad != PadScheme.Pointer);
+
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
     private protected void SyncControllerPrompts()
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        _focus.Sync(FocusSurface, controllers.Device == ActiveDevice.Pad);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = !IsWorld || WorldModal ? PromptContext.Modal : PromptContext.Play;
         var text = controllers.Strip(context);

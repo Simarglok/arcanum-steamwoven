@@ -126,7 +126,7 @@ public sealed class GodotInputAdapter
     private static readonly Key[] MappedKeys = { Key.W, Key.A, Key.S, Key.D, Key.Up, Key.Down, Key.Left, Key.Right,
         Key.Enter, Key.Space, Key.Escape, Key.Backspace, Key.I, Key.Q, Key.E, Key.C, Key.F1 };
     private static readonly JoyButton[] MappedButtons = { JoyButton.A, JoyButton.B, JoyButton.X, JoyButton.Y,
-        JoyButton.LeftShoulder, JoyButton.RightShoulder, JoyButton.Start, JoyButton.DpadUp, JoyButton.DpadDown };
+        JoyButton.LeftShoulder, JoyButton.RightShoulder, JoyButton.Start, JoyButton.DpadUp, JoyButton.DpadDown, JoyButton.DpadLeft, JoyButton.DpadRight };
     private static readonly (JoyButton Button, global::Arcanum.Input.ControllerButtons Flag)[] PhysicalButtons = {
         (JoyButton.A, global::Arcanum.Input.ControllerButtons.A), (JoyButton.B, global::Arcanum.Input.ControllerButtons.B),
         (JoyButton.X, global::Arcanum.Input.ControllerButtons.X), (JoyButton.Y, global::Arcanum.Input.ControllerButtons.Y),

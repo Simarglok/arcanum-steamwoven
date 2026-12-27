@@ -32,6 +32,32 @@ public static partial class TerrainViewerSelfTest
     // ARC-UI-2019: one reply to a closing line, for the digit-key check of the app routing.
     internal const string DigitDialog = "{1}{Hello.}{Hello.}{}{}{}{}{2}{Go on.}{}{1}{}{10}{}{10}{Fine.}{}{}{}{}{}";
 
+    /// <summary>The pad on the reply rows: it starts at the first reply, passes the blocked one by, lights the row it stands on alone, and leaves nothing lit when the mouse comes back.</summary>
+    private static async Task AssertPadFocusOnRepliesAsync(Node host, AreaConversationPanel panel)
+    {
+        CanvasLayer? layer = null;
+        var focus = new ViewerFocus(added => host.AddChild(layer = added));
+        IntentFrame Pulse(int down = 0, bool cancel = false) => new(default, default, false, cancel, false, false, false, false, false, down, 0, InputMethod.Gamepad, true, "self-test") { SourceDeviceId = 64 };
+        async Task Frame() => await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+        string Lit() => string.Join(",", panel.ButtonsForSelfTest().Select(button => button.HasMeta("rowLit") && button.GetMeta("rowLit").AsBool() ? 1 : 0));
+        try
+        {
+            focus.Sync(panel, padInHand: false);
+            Require(!focus.Pulse(panel, Pulse(down: 1), 0, stick: true) && focus.RingForSelfTest is null && layer is null, "with the mouse in hand the replies have no ring and no step");
+            focus.Sync(panel, padInHand: true); await Frame(); await Frame();
+            Require(focus.CurrentForSelfTest?.Id == "Reply1" && focus.RingForSelfTest is not null && Lit() == "1,0,0", $"the pad starts at the first reply, lit: {focus.CurrentForSelfTest?.Id} {Lit()}");
+            focus.Pulse(panel, Pulse(), 1, stick: true);
+            Require(focus.Pulse(panel, Pulse(down: 1), 2, stick: true), "a step is the window's"); await Frame(); await Frame();
+            Require(focus.CurrentForSelfTest?.Id == "Reply2" && Lit() == "0,1,0", $"the second reply is lit alone: {focus.CurrentForSelfTest?.Id} {Lit()}");
+            focus.Pulse(panel, Pulse(), 3, stick: true); focus.Pulse(panel, Pulse(down: 1), 4, stick: true);
+            Require(focus.CurrentForSelfTest?.Id == "Reply2", "the blocked reply is no place");
+            Require(!focus.Pulse(panel, Pulse(cancel: true), 5, stick: true), "B is left to the window");
+            focus.Sync(panel, padInHand: false); await Frame(); await Frame();
+            Require(focus.RingForSelfTest is null && Lit() == "0,0,0", $"the mouse in hand: no ring and no lit row: {Lit()}");
+        }
+        finally { layer?.QueueFree(); }
+    }
+
     /// <summary>Synthetic panel flow: open, answer by number, end, dismiss. Headless and native.</summary>
     private static async Task AssertConversationPanelAsync(Node host)
     {
@@ -82,6 +108,7 @@ public static partial class TerrainViewerSelfTest
             await ScreenshotAsync(host, "original-chrome-hidden");
             Require(panel.ChromeShownForSelfTest() == (false, false, false, false, false) && !panel.LeaveOffered && panel.ButtonsForSelfTest().Count > 0,
                 $"Original shows only the reply rows: {panel.ChromeShownForSelfTest()}");
+            await AssertPadFocusOnRepliesAsync(host, panel);
             // ARC-UI-2791: the Original band draws the blocked reply as any row: its own text, no suffix, no tooltip (it still chooses nothing).
             Require(panel.ButtonsForSelfTest()[2].Disabled && AreaArtTip.Get(panel.ButtonsForSelfTest()[2]).Length == 0 && !panel.ButtonsForSelfTest()[2].Text.Contains("not supported")
                 && !(panel.ButtonsForSelfTest()[2].GetMeta("replyText").AsString().Contains("not supported")), "Original: a blocked reply is a plain row without the diagnostic suffix");

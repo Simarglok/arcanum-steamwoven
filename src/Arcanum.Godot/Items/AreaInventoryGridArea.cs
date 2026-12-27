@@ -365,10 +365,7 @@ public partial class AreaInventoryGridArea : Control
     {
         if (@event is InputEventMouseMotion motion)
         {
-            PointerTo(motion.Position); _movedAt = Time.GetTicksMsec(); _stillReported = false;
-            StatHoverAt(motion.Position / _scale);
-            TrackGamble();
-            if (Held is not null) QueueRedraw();
+            PointerMoved(motion.Position);
             return;
         }
         if (Blocked && @event is InputEventMouseButton) { AcceptEvent(); return; }
@@ -448,6 +445,15 @@ public partial class AreaInventoryGridArea : Control
         var before = ButtonUnderPointer();
         _pointer = position; _pointerOver = true;
         if (before != ButtonUnderPointer()) QueueRedraw();
+    }
+
+    // The pointer moved over the control: the button and the stat lines under it, the bet box and the held item follow, and the rest over an item is counted anew.
+    private void PointerMoved(Vector2 position)
+    {
+        PointerTo(position); _movedAt = Time.GetTicksMsec(); _stillReported = false;
+        StatHoverAt(position / _scale);
+        TrackGamble();
+        if (Held is not null) QueueRedraw();
     }
 
     /// <summary>ARC-UI-3370: a pointer move to a point of the frame (the self-test drives it).</summary>

@@ -262,23 +262,6 @@ public partial class AreaConversationPanel : CanvasLayer
         if (LeaveOffered) Leave();
     }
 
-    public void Navigate(int direction)
-    {
-        _focusLit = true;
-        var enabled = _buttons.Where(button => !button.Disabled).ToList();
-        if (LeaveOffered) enabled.Add(_leave);
-        if (enabled.Count == 0) return;
-        var focus = enabled.FindIndex(button => button.HasFocus());
-        enabled[Math.Clamp(focus < 0 ? 0 : focus + direction, 0, enabled.Count - 1)].GrabFocus();
-    }
-
-    public void Confirm()
-    {
-        var focused = _buttons.Append(_leave).FirstOrDefault(button => button.HasFocus() && !button.Disabled && (button != _leave || LeaveOffered));
-        if (focused is not null) focused.EmitSignal(BaseButton.SignalName.Pressed);
-        else if (_conversation is not { Phase: DialogConversationPhase.AwaitingSelection }) CloseRequested?.Invoke();
-    }
-
     /// <summary>One reply row (a button, in the band's geometry), added to the stack; <paramref name="chosen"/> runs after the pressing signal returns.</summary>
     internal void AddReplyRow(string name, string text, bool blocked, Action chosen, string? reason = null)
     {

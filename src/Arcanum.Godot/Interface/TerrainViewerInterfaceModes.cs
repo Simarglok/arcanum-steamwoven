@@ -32,6 +32,7 @@ public partial class TerrainViewerApp : IFateWindowPort
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
     private protected readonly FateWindow _fate;
+    private protected readonly ViewerFocus _focus;
 
     public TerrainViewerApp()
     {
@@ -43,6 +44,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _fallen = new(_scene, this);
         _fate = new(_scene, this);
         _windows = new(_fate);
+        _focus = new(layer => AddChild(layer));
     }
 
     bool IFateWindowPort.SelfTest => SelfTestBootstrap;

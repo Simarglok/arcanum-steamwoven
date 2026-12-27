@@ -45,6 +45,10 @@ public sealed record IntentFrame(
     public bool CameraActive { get; init; }
     // MenuDirection remains a level for the lab's timed repeat policy.
     public int MenuPressedDirection { get; init; }
+    /// <summary>The D-pad's level to the side: -1 left, 1 right.</summary>
+    public int MenuSide { get; init; }
+    /// <summary>The left stick as it stands, for the steps through a window (a modal window drops <see cref="Movement"/>).</summary>
+    public Vec2 MenuStick { get; init; }
     public double ZoomDrive { get; init; }
     public Arcanum.Input.ControllerButtons ControllerDown { get; init; }
     public Arcanum.Input.ControllerButtons ControllerPressed { get; init; }
@@ -196,6 +200,8 @@ public sealed class InputStateReducer
             raw.MenuUp ? -1 : raw.MenuDown ? 1 : 0, raw.LeftStick.Y, Method, true, provenance)
         {
             MenuPressedDirection = menuUp ? -1 : menuDown ? 1 : 0,
+            MenuSide = raw.ControllerButtons.HasFlag(Arcanum.Input.ControllerButtons.DpadLeft) ? -1 : raw.ControllerButtons.HasFlag(Arcanum.Input.ControllerButtons.DpadRight) ? 1 : 0,
+            MenuStick = raw.LeftStick,
             ActorActive = left.Length > 0 || raw.KeyboardActorHeld || raw.KeyboardActor.Length > 0,
             CameraActive = right.Length > 0 || raw.KeyboardCameraHeld || raw.KeyboardCamera.Length > 0,
             ZoomDrive = context.WorldZoomEnabled && isJoy && context.AdvanceTime

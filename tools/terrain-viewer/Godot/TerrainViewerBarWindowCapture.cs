@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
     private const string BarWindowsVariable = "ARC_AREA_BAR_WINDOWS";
 
     // tools/local_dev/bar_windows.py reads this list, so an unknown name is refused before the run waits for the queue.
-    private static readonly string[] BarWindowNames = ["inventory", "loot", "barter", "sheet", "logbook", "map", "schematics", "reading", "items"];
+    private static readonly string[] BarWindowNames = ["inventory", "loot", "barter", "sheet", "logbook", "map", "schematics", "reading", "items", "focus"];
 
     /// <summary>The windows a capture run names, null for the whole stage; an unknown name fails at once with the known ones.</summary>
     private static IReadOnlyList<string>? ChosenBarWindows()
@@ -55,6 +55,7 @@ public partial class ViewerToolsApp
                 require(panel._plan is { } drawn && drawn.Layout == plan.Layout && panel.KitForSelfTest() is { Top: not null, Bottom: not null }, $"[{tag}] both strips are drawn from the kit by the column plan");
                 if (!ChosenBarWindows()!.SequenceEqual(["items"])) await CheckKitWindowBackgroundsAsync(panel, panel._plan!, tag, frames, require, kit: true);
                 if (BarWindowWanted("items")) await CaptureItemWindowsAsync(tag, frames, require);
+                if (BarWindowWanted("focus")) await CapturePadFocusAsync(tag, frames, require);
                 if (BarWindowWanted("loot")) await CheckKitLootWindowAsync(tag, panel, root, frames, require, size);
                 if (BarWindowWanted("barter")) await CaptureKitBarterAsync(tag, size, panel, frames, require);
                 if (BarWindowWanted("map")) await CheckKitWorldMapAsync(tag, panel._plan!, panel, frames, require, null, () => SteamwovenKitStore.UseRoot(root), size);
