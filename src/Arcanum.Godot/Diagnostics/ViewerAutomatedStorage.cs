@@ -29,7 +29,7 @@ public static class ViewerAutomatedStorage
     public static string Folder() => IsolatedFolder.Value;
 
     /// <summary>
-    /// ARC-DEV-6400: a new folder for the temporary files of a smoke or self-test, inside the isolated folder. A viewer's tests make their folders only here,
+    /// A new folder for the temporary files of a smoke or self-test, inside the isolated folder. A viewer's tests make their folders only here,
     /// never beside it: a viewer that quits or is stopped in the middle runs no `finally`, and what it leaves goes with the isolated folder.
     /// </summary>
     public static string TempFolder(string prefix) =>
