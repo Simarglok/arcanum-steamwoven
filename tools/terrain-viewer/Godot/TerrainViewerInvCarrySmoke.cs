@@ -124,16 +124,17 @@ public partial class ViewerToolsApp
             if (InventoryOpen) EndInventory();
             return "+note";
         }
-        // The Read button in a turn-based round charges the item use's 4 action points once (ledger ARC-COMBAT-5764); no round here: NONE.
+        // The Read button in a turn-based round charges the item use's 4 action points once (ledger ARC-COMBAT-5764).
         string ReadInRound()
         {
             var session = _areaSession!;
             var world = AreaCombatWorldNow();
-            if (session.QueryCombatRound() is not null || session.StartCombatRound(session.Version, world).Disposition != GameSessionDisposition.Changed) return "NONE (no round could start)";
+            Require(session.QueryCombatRound() is null && session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts");
             try
             {
                 for (var i = 0; i < 64 && session.QueryCombatRound() is { Actor.IsHero: false } other; i++) session.EndCombatTurn(session.Version, other.Actor, world);
-                if (session.QueryCombatRound() is not { Actor.IsHero: true } mine) return "NONE (the hero's subturn did not come)";
+                var mine = session.QueryCombatRound()!;
+                Require(mine is { Actor.IsHero: true }, "the hero's subturn came");
                 OpenInventory();
                 Require(InventoryOpen, "the inventory window opens in a round");
                 ReadFromWindow(note);
