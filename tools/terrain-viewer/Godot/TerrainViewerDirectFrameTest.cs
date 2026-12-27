@@ -73,7 +73,7 @@ public static partial class TerrainViewerSelfTest
             var (frames, bytes, _) = InterfaceHd.DirectTotals;
             Require(frames == 1 && bytes == expected.Length, $"the totals count the one frame ({frames}, {bytes})");
 
-            // ARC-RENDER-5636: at 2 and 1 the texture draws the one level of the chain that scale samples, the bytes the chain has there; until it is made the earlier copy draws.
+            // At 2 and 1 the texture draws the one level of the chain that scale samples, the bytes the chain has there; until it is made the earlier copy draws. (ARC-RENDER-5636)
             byte[] Level(int level, bool greyed)
             {
                 using var image = Image.CreateFromData(W * 4, H * 4, false, Image.Format.Rgba8, hdRgba);

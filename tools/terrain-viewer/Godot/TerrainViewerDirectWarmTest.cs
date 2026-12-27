@@ -76,7 +76,7 @@ public static partial class TerrainViewerSelfTest
             foreach (var texture in textures) Draw(texture);
             Require(Since() == (0, 0) && late.AreaScale == 2.4 && textures.All(texture => texture.AreaScale == 2.4), $"AC2: after the warm-up every frame draws the new scale's copy ({Since()})");
 
-            // ARC-RENDER-5636: the same at a whole scale of the chain (2 and 1): the earlier copy meanwhile, then the level, no decode on the main thread, the bytes counted against the budget.
+            // The same at a whole scale of the chain (2 and 1): the earlier copy meanwhile, then the level, no decode on the main thread, the bytes counted against the budget. (ARC-RENDER-5636)
             foreach (var whole in new[] { 2, 1 })
             {
                 device = whole;

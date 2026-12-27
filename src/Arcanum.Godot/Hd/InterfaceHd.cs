@@ -500,8 +500,8 @@ public static class InterfaceHd
 /// at a zoom below 4× (200 % of 800 × 600 is 2×) is filtered down instead of sampled nearest, whatever the parent node's filter. The Legacy
 /// texture, the tile case and the bitmap fonts keep the parent's Nearest. The mip chain costs about a third more memory per decoded HD frame, and
 /// a magnification above 4× would now be soft rather than nearest.</para>
-/// <para>ARC-RENDER-5636: at a whole scale that is a level of the chain (1 and 2 of a 4× pack) a worker makes that one level the same way and it draws alone, byte for byte what the chain
-/// showed; a texture drawn at another size than its own keeps the chain (<see cref="KeepsChain"/>).</para>
+/// <para>At a whole scale that is a level of the chain (1 and 2 of a 4× pack) a worker makes that one level the same way and it draws alone, byte for byte what the chain
+/// showed; a texture drawn at another size than its own keeps the chain (<see cref="KeepsChain"/>). (ARC-RENDER-5636)</para>
 /// <para>ARC-RENDER-3002: at a fractional device scale below the pack's (a view's claimed scale source) a plain frame is resampled once per
 /// scale with the area filter on a worker (<see cref="InterfaceHd.DirectFor"/>) and drawn 1:1 from that copy; the mip chain it replaces is freed. Other whole scales, scales
 /// from the pack's up, art-font canvases and textures with no claimed scale keep the trilinear draw.</para>
