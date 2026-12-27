@@ -25,6 +25,8 @@ from this machine's stored build. Without it, or with another build in the packa
 
 ARC-DEV-5808: the macOS packages are Apple Silicon only, and the player's one also comes as a compressed disk image (mac_image.py), installed
 beside its .app by the same run. An image that cannot be made, checked or unmounted installs nothing.
+
+ARC-DEV-6398: every package holds the licence texts that publishing it needs (licences.py); without one of them nothing is installed.
 """
 from __future__ import annotations
 
@@ -46,10 +48,11 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, mac_image, sdk as sdk_folder
+    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
+    import licences  # type: ignore[no-redef]
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
 
@@ -498,6 +501,17 @@ def disk_image(platform: Platform, product: Path, text: str, work: Path, source:
     return image
 
 
+def add_licences(platform: Platform, product: Path, source: Path, work: Path, environment: dict[str, str], logs: Path, runner: Runner) -> None:
+    """ARC-DEV-6398: the licence texts inside the product, before it is signed or zipped."""
+    data = next(path for path in product.rglob(f"data_*_{DATA_FOLDERS[platform.key][0]}") if path.is_dir())  # check_runtime found exactly one
+    fonts = tuple((path, name) for path, name in text_font_files() if name.endswith("-OFL.txt"))
+    try:
+        licences.write(product, platform.key, data, source, GODOT, work, environment, fonts,
+                       lambda name, command: step(name, command, source, environment, logs, runner, IMAGE_MINUTES))
+    except licences.LicenceError as error:
+        raise PackageError(str(error)) from error
+
+
 def zip_folder(folder: Path, archive: Path) -> None:
     """The folder as one zip (its name the zip's top folder), the file a player copies to the Windows PC."""
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as handle:
@@ -660,6 +674,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         runtime = check_runtime(platform, product, version)
         say(runtime)
         shutil.copytree(programs, product / MOVIE_FOLDERS[platform.key])
+        add_licences(platform, product, source, work, environment, logs, runner)
         if platform.key == "mac":
             # The added folder is sealed as Godot sealed the .NET folder beside it: the same ad-hoc signature, name and entitlements.
             step("codesign-app", ["/usr/bin/codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", str(product)],
