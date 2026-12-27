@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -99,6 +100,14 @@ class ListAndWords(Case):
         with self.assertRaisesRegex(ValueError, "named before it is drawn"):
             item_batch.subject(data, nameless)
 
+    def test_the_painter_leaves_the_place_of_writing_empty(self):
+        data = item_batch.words()
+        Row = lambda file: SimpleNamespace(set="inventory", file=file)  # noqa: E731
+        wine, plain = Row("i_bottle_of_wine.ART"), Row("no_such_item.ART")
+        self.assertEqual(item_batch.text_rule(data, [plain]), data["no_text"])
+        self.assertEqual(item_batch.text_rule(data, [wine]), data["blank"])
+        self.assertEqual(item_batch.text_rule(data, [plain, wine]), f"CELL 1: {data['no_text']}\nCELL 2: {data['blank']}")
+
     def test_mail_is_named_item_by_item_and_gets_its_sample(self):
         data = item_batch.words()
         row = lambda number, kind: item_source.Row("inventory", number, "x.art", kind, name="Thing")
@@ -135,8 +144,8 @@ class Batch(Case):
             text, references = codex_batch.item_inputs(made, item)
             self.assertEqual(references[0].name, "original.png")
             self.assertEqual(list(codex_batch.png_size(references[0])), item.size)
-        self.assertEqual(sorted(p.name for p in (made / "refs/inventory-3").iterdir()), ["original.png", "worn.png"])
-        self.assertEqual([p.name for p in (made / "refs/sheet-inventory-1-x2").iterdir()], ["original.png"])      # the ground picture serves two items
+        self.assertEqual(sorted(p.name for p in (made / "refs/inventory-3").iterdir()), ["original.png", "soft.png", "worn.png"])
+        self.assertEqual(sorted(p.name for p in (made / "refs/sheet-inventory-1-x2").iterdir()), ["original.png", "soft.png"])      # the ground picture serves two items
         with self.assertRaisesRegex(codex_batch.BatchError, "on hold"):
             codex_batch.run_batch(self.root, "ARC-UI-1-a", codex="no-such-program", out=self.said.append)
         self.said.clear()
@@ -152,7 +161,7 @@ class Batch(Case):
         Image.new("RGBA", (112, 224), (9, 9, 9, 255)).save(masters / "inventory-3.png")
         made = self.inbox(only="paper:3", accepted=masters)
         rows = json.loads((made / "batch.json").read_text())["items"][0]["references"]
-        self.assertEqual([r["slot"] for r in rows], ["ORIGINAL", "ACCEPTED", "INVENTORY"])
+        self.assertEqual([r["slot"] for r in rows], ["ORIGINAL", "SOFT", "ACCEPTED", "INVENTORY"])
         self.assertIn("ACCEPTED =", (made / "prompts/paper-3.txt").read_text())
 
     def test_a_workshop_drawing_is_a_reference_unless_it_shows_another_item(self):

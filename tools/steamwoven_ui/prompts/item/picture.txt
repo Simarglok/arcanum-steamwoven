@@ -19,6 +19,6 @@ Neutral grey and black parts stay neutral, without a cast of the ground's colour
 
 Ground: everything that is not an item, including every gap and hole, is one flat {ground}, real flat colour, no alpha, no gradient, no checkerboard. {ground_rule} Every item has a clean edge with no halo.
 
-No text, letters, numbers, labels, frames, grid lines or watermarks.
+{text_rule}
 
 Output: one PNG, {aspect}, as large as you can.
