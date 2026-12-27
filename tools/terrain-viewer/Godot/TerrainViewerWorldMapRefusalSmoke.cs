@@ -4,8 +4,8 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-6312: a refusal of the world map puts the player's own text of mes/WorldMap.mes into the message window, as a type 6 text. The stages that make a refusal ask
-// this one check; it prints the number and the text's length only. ARC_WORLD_MAP_REFUSAL_CAPTURE=PREFIX (needs a window) saves PREFIX-NUMBER.png.
+// A refusal of the world map puts the player's own text of mes/WorldMap.mes into the message window, as a type 6 text. The stages that make a refusal ask
+// this one check; it prints the number and the text's length only (ARC-UI-6312). ARC_WORLD_MAP_REFUSAL_CAPTURE=PREFIX (needs a window) saves PREFIX-NUMBER.png.
 public partial class ViewerToolsApp
 {
     /// <summary>Runs <paramref name="refuse"/> with the message window quiet and requires message <paramref name="number"/> in it, not stored.</summary>
