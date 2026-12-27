@@ -77,8 +77,6 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-4289, ARC-UI-5614 (IW46, IW48): the left press over the window, wherever it began, and whether the mouse is asked for its repeats (a press of the device's own button).
     internal readonly AreaHeldPress<PressButton> _press = new(button => button.Kind);
     private bool _polled;
-    // Whether the press began on a button: its release elsewhere does nothing in the window (PROJECT: the original's window gets that release, so over the round view it closes).
-    private bool _pressedOnButton;
     // ARC-UI-072 (B30): the other party's doll view is on (the original's toggle 0x681514; clear at every open).
     private bool _bodyDoll;
     // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open).
@@ -684,7 +682,6 @@ public partial class AreaInventoryGridArea : Control
         if (_view is null) return;
         // The button system takes the press before the window's handler, in every window mode, under a target cursor and with an item in hand (0x52BDA0, 0x538220).
         var at = PressButtonAt(frame);
-        _pressedOnButton = at is not null;
         if (_press.Press(at, (long)Time.GetTicksMsec()) is { } pressed) PressOn(pressed);
         if (at is not null || Held is not null) return;
         // ARC-RES-1327 (ledger XR16): the See Contents window (mode 4) is not served by the left press of modes 0 to 3 (0x573850 skips it for modes 4, 5 and 6): nothing is picked, not even by a
@@ -801,10 +798,8 @@ public partial class AreaInventoryGridArea : Control
         // ARC-UI-3370: the released button shows its state under the pointer again.
         PointerTo(frame * _scale);
         QueueRedraw();
-        // Over the held push button the button system takes the release; elsewhere it lets the button go (0x538220).
-        var onButton = _press.Down && _pressedOnButton;
+        // Over the held push button the button system takes the release; elsewhere it lets the button go and the window gets the release, wherever the press began (0x538220).
         if (_press.Release(PressButtonAt(frame)) is { } released) { ReleaseOn(released); return; }
-        if (onButton && Held is null) return;
         // ARC-UI-054: a release in the round view closes the window (0x574559, IW34); ARC-UI-060: by the window's mode, a held item goes
         // back first outside the own window. ARC-UI-063: in the own window a held item released there is the map drop of IW18: the app
         // lifts it onto the game cursor and closes the window, or puts it back.

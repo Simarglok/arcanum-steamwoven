@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// ARC-UI-5614 (IW48, IW49, CHW29) over the synthetic art set, a window of its own with no app behind it: the arrange, Take all and cycle buttons (340, 808, 757, 758) play the press sound at the press and at each due
     /// repeat over them and act once, on the release over them; a press begun on an empty place or on an item presses the button dragged onto at the next due repeat under the Original rules, and never in
-    /// Steamwoven (ARC-UI-5667); the item goes back to its place before the action and is lifted again by the next press; a press begun on a button lifts no item. Returns a line for the log.
+    /// Steamwoven (ARC-UI-5667); the item goes back to its place before the action and is lifted again by the next press; a press begun on a button lifts no item, and released over the round view it closes the window as any release there does (IW34, ARC-UI-5650). Returns a line for the log.
     /// </summary>
     private async Task<string> HeldWindowButtonsForSelfTestAsync(AreaBarterFrame barter)
     {
@@ -31,6 +31,8 @@ public partial class ViewerToolsApp
             area.TakeAllRequested += () => acts.Add("TakeAll");
             area.CycleRequested += direction => acts.Add(direction == 0 ? "CycleLeft" : "CycleRight");
             area.DropRequested += drops.Add;
+            var closes = 0;
+            area.HoleReleased += () => closes++;
             // The app's side of an action sees an empty hand: the item is back in its place already.
             var handAtAction = 0;
             void Hand() { if (area.Held is not null) handAtAction++; }
@@ -61,7 +63,36 @@ public partial class ViewerToolsApp
                 if (sounds.Count != (button == AreaWindowButton.Arrange ? 3 : 0) || !acts.SequenceEqual([button.ToString()]))
                     throw new InvalidOperationException($"ARC-UI-5614 Original rules, {button}: sounds [{string.Join(',', sounds)}] acts [{string.Join(',', acts)}]");
             }
+            // The other buttons of the window: a pair changes on the press, a stat hot spot acts on it.
+            area.SetBarter(null); area.ResetLoot(); area.Render(other);
+            // The doll button's left edge and the bag button's right end: the synthetic buttons overlap.
+            var bagWidth = area.Look!.Art[AreaLootArtLayout.BagButtonArt].GetWidth();
+            foreach (var (doll, point) in new[] { (true, new Vector2(AreaHeroDollToggle.DollButton.X + 2, AreaHeroDollToggle.DollButton.Y + 2)), (false, new Vector2(AreaHeroDollToggle.BagButton.X + bagWidth - 2, AreaHeroDollToggle.BagButton.Y + 2)) })
+            {
+                if (area.HeroToggleAt(point) != doll) throw new InvalidOperationException("ARC-UI-5650: the point lies on the pair's button");
+                await CloseOverView("loot", doll ? "doll" : "bag", point, LootCell(EmptySlot));
+            }
+            area.Render(own);
+            var (statX, statY, statWidth, statHeight) = AreaStatHotSpots.HeroSpot(area.LookMode, weapon: true);
+            var stat = new Vector2(statX + statWidth / 2f, statY + statHeight / 2f);
+            if (area.StatAt(stat) is null) throw new InvalidOperationException("ARC-UI-5650: the point lies on the hero's weapon hot spot");
+            await CloseOverView("own", "stat hot spot", stat, OwnCell(EmptySlot));
             return "PASS own, loot, barter in both rule modes, silent cycle";
+
+            // A press begun on the button at `from`: released on an empty place it does nothing, released over the round view it closes the window once; the button does not act.
+            async Task CloseOverView(string window, string button, Vector2 from, Vector2 empty)
+            {
+                var (x, y) = AreaInventoryHole.Corner(area.LookMode);
+                foreach (var (to, expected) in new[] { (empty, 0), (new Vector2(x + AreaInventoryHole.Side / 2f, y + AreaInventoryHole.Side / 2f), 1) })
+                {
+                    closes = 0;
+                    acts.Clear(); drops.Clear();
+                    area.PressAt(from); area.MoveAt(to); area.ReleaseAt(to);
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    if (closes != expected || acts.Count != 0 || drops.Count != 0 || area._press.Down)
+                        throw new InvalidOperationException($"ARC-UI-5650 ({window}, {button}): released at {to} the window closed {closes} times, expected {expected}; acts [{string.Join(',', acts)}] drops {drops.Count}");
+                }
+            }
 
             async Task Run(string window, bool strays, AreaInventoryView view, AreaBarterFrame? frame, Func<int, Vector2> cell, params AreaWindowButton[] buttons)
             {
@@ -104,6 +135,8 @@ public partial class ViewerToolsApp
                     area.ReleaseAt(onItem);
                     await Flush();
                     Require(sounds.SequenceEqual([press]) && acts.Count == 0 && drops.Count == 0, "a release elsewhere does nothing");
+
+                    await CloseOverView(window, button.ToString(), centre, empty);
 
                     // Begun on an empty place.
                     Clear();
