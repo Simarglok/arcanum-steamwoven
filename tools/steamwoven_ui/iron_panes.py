@@ -254,11 +254,11 @@ def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np
     return picture
 
 
-def drawn_crisp(image: np.ndarray, cover: np.ndarray, share: float, soft: float = 1.5) -> np.ndarray:
+def drawn_crisp(image: np.ndarray, cover: np.ndarray, share: float | np.ndarray, soft: float = 1.5) -> np.ndarray:
     """The picture with its fine detail stronger by `share`: the viewer lays a pane between device pixels, and the linear reading takes about that much of it away."""
     weight = ndi.gaussian_filter(cover, soft) + 1e-6
     slow = np.dstack([ndi.gaussian_filter(image[..., c] * cover, soft) for c in range(3)]) / weight[..., None]
-    return np.clip(image + share * (image - slow) * cover[..., None], 0, 255)
+    return np.clip(image + (share * cover)[..., None] * (image - slow), 0, 255)
 
 
 def worked_ring(art: np.ndarray, at: Round, radius: np.ndarray, angle: np.ndarray, cover: np.ndarray, corner: tuple[int, int], k: float, wear: float, dark: float, bright: float, crisp: float) -> np.ndarray:
