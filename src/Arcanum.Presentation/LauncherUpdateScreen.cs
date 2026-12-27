@@ -84,7 +84,9 @@ public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdate
         if (!build.NewerThan(running.Commit, running.Time)) { State = LauncherUpdateState.UpToDate; return; }
         (State, Build) = (place.Status == LauncherUpdatePlaceStatus.Ready ? LauncherUpdateState.Offered : LauncherUpdateState.Blocked, build);
         if (State == LauncherUpdateState.Blocked)
-            Say("macOS runs this app from a hidden read-only copy, so it cannot update itself there. Quit, move Arcanum Steamwoven to the Applications folder and start it from there.", problem: true);
+            Say(place.Status == LauncherUpdatePlaceStatus.Renamed
+                ? $"The program was renamed to {place.Program}, so it cannot update itself. Give it its name {LauncherUpdateExchange.Product}.exe back (and the .pck file beside it), or install the new build by hand."
+                : "macOS runs this app from a hidden read-only copy, so it cannot update itself there. Quit, move Arcanum Steamwoven to the Applications folder and start it from there.", problem: true);
     }
 
     /// <summary>The look was turned off: the line goes, unless the player is already updating.</summary>

@@ -16,6 +16,7 @@ public partial class LauncherPanel
     internal Label _updateMessage = null!;
     internal const int UpdateLineGap = 8;
     private LauncherUpdateScreen? _update;
+    private bool _canPlay;
 
     public event Action<bool>? LookForUpdatesRequested;
     /// <summary>The update's one button was pressed; what it means follows the state of <see cref="Update"/>.</summary>
@@ -103,6 +104,8 @@ public partial class LauncherPanel
         _updatePage.Visible = _update is { OffersPage: true };
         _updateAction.Visible = _update?.Action is not null;
         _updateAction.Text = _update?.Action ?? "";
+        // A game started now would be closed, or its files exchanged under it.
+        _play.Disabled = !_canPlay || _update is { State: LauncherUpdateState.Restarting };
         // An installation under way would be cut off by the restart.
         _updateAction.Disabled = _busy && _update is { State: LauncherUpdateState.Ready };
         _updateMessage.Text = _update?.Message ?? "";

@@ -371,7 +371,7 @@ public partial class LauncherPanel : CanvasLayer
             _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = _monitor.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
-            _play.Disabled = !screen.CanPlay;
+            _canPlay = screen.CanPlay;
             _choose.Disabled = _install.Disabled = _reset.Disabled = screen.Busy;
             _cancelInstall.Visible = screen.Busy;
             _cancelInstall.Text = screen.CancelText;

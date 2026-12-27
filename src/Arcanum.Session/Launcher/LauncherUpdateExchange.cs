@@ -11,6 +11,8 @@ public enum LauncherUpdatePlaceStatus
     NoPackage,
     /// <summary>macOS runs the app from a hidden read-only copy (App Translocation).</summary>
     Translocated,
+    /// <summary>The player renamed the Windows program, so a package has nothing of its name to put in its place.</summary>
+    Renamed,
 }
 
 /// <summary>Where the running build lies. <see cref="Folder"/> is the folder whose entries are exchanged: on macOS the one holding the app
@@ -43,7 +45,7 @@ public static class LauncherUpdateExchange
     public const string ResultName = "update-result.txt";
     /// <summary>The argument that opens the launcher screen after the restart, so the player sees how it went.</summary>
     internal const string LauncherArgument = "--launcher";
-    private const string PackageName = "package", NewName = "new", ListName = "entries.txt", PreviousListName = "previous.txt", BeganName = "began";
+    private const string PackageName = "package", NewName = "new", ListName = "entries.txt", PreviousListName = "previous.txt", AttemptName = "attempt", BeganName = "began-";
     private const int MaxResultBytes = 4096;
     // Never moved, whatever a package holds.
     private static readonly string[] PlayersOwn = ["reports", "saves", "hd-pack", StagingName, PreviousName];
@@ -68,6 +70,7 @@ public static class LauncherUpdateExchange
         }
         if (Path.GetDirectoryName(program) is not { } folder) return none;
         var place = new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, system, folder, Path.GetFileName(program));
+        if (system == LauncherUpdateSystem.WindowsX64 && !place.Program.Equals(Product + ".exe", StringComparison.OrdinalIgnoreCase)) return place with { Status = LauncherUpdatePlaceStatus.Renamed };
         return program.Contains("/AppTranslocation/", StringComparison.Ordinal) ? place with { Status = LauncherUpdatePlaceStatus.Translocated } : place;
     }
 
@@ -149,12 +152,15 @@ public static class LauncherUpdateExchange
         ArgumentNullException.ThrowIfNull(place);
         ArgumentException.ThrowIfNullOrEmpty(userFolder);
         var staging = Path.Combine(place.Folder, StagingName);
-        var began = Path.Combine(staging, BeganName);
+        var attempt = Guid.NewGuid().ToString("N");
+        var mark = Path.Combine(staging, AttemptName);
+        var began = Path.Combine(staging, BeganName + attempt);
         var windows = OperatingSystem.IsWindows();
         var script = Path.Combine(staging, windows ? "exchange.ps1" : "exchange.sh");
         try
         {
-            File.Delete(began);
+            if (!File.Exists(Path.Combine(staging, ListName)) || !File.Exists(Path.Combine(staging, PreviousListName))) return false;
+            await File.WriteAllTextAsync(mark, attempt).ConfigureAwait(false);
             // Windows PowerShell reads a script without a mark in the old code page.
             await File.WriteAllTextAsync(script, windows ? LauncherUpdateScripts.Windows : LauncherUpdateScripts.Unix, new UTF8Encoding(windows)).ConfigureAwait(false);
             var start = new ProcessStartInfo
@@ -165,15 +171,15 @@ public static class LauncherUpdateExchange
                 UseShellExecute = windows, WindowStyle = ProcessWindowStyle.Hidden, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath(),
             };
             string[] arguments = [script, staging, place.Folder, place.Program, Path.Combine(place.Folder, PreviousName), Path.Combine(userFolder, ResultName),
-                process.ToString(System.Globalization.CultureInfo.InvariantCulture), waitSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+                process.ToString(System.Globalization.CultureInfo.InvariantCulture), waitSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), attempt];
             if (windows) foreach (var option in (string[])["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]) start.ArgumentList.Add(option);
             foreach (var argument in arguments) start.ArgumentList.Add(argument);
             using var helper = Process.Start(start);
             for (var clock = Stopwatch.StartNew(); clock.Elapsed < begin; await Task.Delay(50).ConfigureAwait(false))
                 if (File.Exists(began)) return true;
-            // It may still begin later, when nobody would expect it: it ends itself once this list is gone.
-            File.Delete(Path.Combine(staging, ListName));
-            return File.Exists(began);
+            // It may still begin later, when nobody would expect it: it ends itself without its mark.
+            File.Delete(mark);
+            return false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { return false; }
     }

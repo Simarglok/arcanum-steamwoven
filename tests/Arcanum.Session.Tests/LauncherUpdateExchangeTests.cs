@@ -23,7 +23,7 @@ public sealed class LauncherUpdateExchangeTests
     {
         // A name with what a shell could trip over; the folder is the player's to name.
         _root = Path.Combine(Path.GetTempPath(), "arc-update-" + Guid.NewGuid().ToString("N"));
-        _game = Path.Combine(_root, "Игры & $HOME's %TEMP% (1)", "Arcanum Steamwoven");
+        _game = Path.Combine(_root, "Игры & $HOME's %TEMP% [1]", "Arcanum Steamwoven");
         _user = Path.Combine(_root, "user folder");
         Directory.CreateDirectory(_game);
         Directory.CreateDirectory(_user);
@@ -104,6 +104,7 @@ public sealed class LauncherUpdateExchangeTests
         if (OperatingSystem.IsWindows())
         {
             Assert.AreEqual(Windows(@"C:\Games\A S"), LauncherUpdateExchange.Locate(true, @"C:\Games\A S\" + Exe, LauncherUpdateSystem.WindowsX64));
+            Assert.AreEqual(LauncherUpdatePlaceStatus.Renamed, LauncherUpdateExchange.Locate(true, @"C:\Games\A S\Arcanum.exe", LauncherUpdateSystem.WindowsX64).Status);
             return;
         }
         var app = "/Applications/Arcanum Steamwoven.app/Contents/MacOS/Arcanum Steamwoven";
@@ -318,6 +319,21 @@ public sealed class LauncherUpdateExchangeTests
             CollectionAssert.AreEquivalent(before, Snapshot());
         }
         finally { launcher.Kill(); }
+    }
+
+    [TestMethod]
+    public async Task Helper_AnEarlierAttemptGivesWay()
+    {
+        WriteProgram(_game, "old");
+        await WriteStaged();
+        using var launcher = Launcher();
+        Assert.IsTrue(await StartHelper(launcher));
+        File.WriteAllText(Path.Combine(Staging, "attempt"), "another"); // the launcher tried again
+        launcher.Kill();
+        await Task.Delay(3000, TestContext.CancellationToken);
+        Assert.AreEqual("old", Pack(_game));
+        Assert.AreEqual("new", Pack(Path.Combine(Staging, "new")));
+        Assert.IsNull(LauncherUpdateExchange.TakeResult(_user));
     }
 
     [TestMethod]

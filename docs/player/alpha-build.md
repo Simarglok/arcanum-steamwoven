@@ -211,9 +211,10 @@ start** and press **Play**; on a handheld without a keyboard tick that box.
   not moved.
 - **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
   To return to it, close the game, take the new files away and move the old ones back. Do not keep anything of your own there. If a step of the update fails, the game puts the old build back
-  by itself and says so.
+  by itself and says so. Only a computer that goes off in the very seconds of the exchange can leave the game without its program: then move the
+  content of that folder back by hand.
 - **Where it cannot work:** a folder the game may not write into (`C:\Program Files`, another user's Applications folder), and on a Mac an app that was never moved out of the
-  folder it was downloaded to (macOS then runs a hidden read-only copy). The launcher says what to do. macOS may ask once whether Arcanum Steamwoven may
+  folder it was downloaded to (macOS then runs a hidden read-only copy). On Windows also a program that you renamed. The launcher says what to do. macOS may ask once whether Arcanum Steamwoven may
   change apps (**System Settings > Privacy & Security > App Management**).
 - **What the check means:** the builds are **not signed** by a known publisher. The game takes them only from this project's page on GitHub, over a
   secure connection, and the check sum finds a file that was damaged on the way. It does not protect you if somebody takes over the project's

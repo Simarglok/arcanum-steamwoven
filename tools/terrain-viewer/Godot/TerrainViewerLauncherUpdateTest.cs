@@ -45,6 +45,8 @@ public partial class ViewerToolsApp
             await UpdateShot(name, require);
         }
         panel.UpdateActionRequested -= Count;
+        panel.Update = Screen(build, Begin, screen => screen.Ended(LauncherUpdateStatus.Done), screen => screen.Restarting());
+        require(!panel.PlayEnabledForSelfTest && !panel._updateAction.Visible, "nothing can be played while the launcher hands over");
         panel.HdForSelfTest(false);
         panel.Update = Screen(build);
         await UpdateShot("6-offered-hd-off", require);

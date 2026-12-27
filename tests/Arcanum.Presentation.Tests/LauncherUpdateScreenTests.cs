@@ -52,6 +52,9 @@ public sealed class LauncherUpdateScreenTests
         Assert.AreEqual((LauncherUpdateState.Blocked, null, true, true), (screen.State, screen.Action, screen.OffersPage, screen.MessageIsProblem));
         StringAssert.Contains(screen.Message, "Applications");
         Assert.IsFalse(screen.Begin());
+        var renamed = Looked(place: Place with { Status = LauncherUpdatePlaceStatus.Renamed, Program = "Game.exe" });
+        Assert.AreEqual((LauncherUpdateState.Blocked, null), (renamed.State, renamed.Action));
+        StringAssert.Contains(renamed.Message, "Game.exe");
     }
 
     [TestMethod]

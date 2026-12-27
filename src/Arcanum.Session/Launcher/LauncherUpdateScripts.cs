@@ -2,8 +2,8 @@ namespace Arcanum.Session.Launcher;
 
 /// <summary>
 /// The helper that exchanges the builds after the launcher has ended, once for each shell; both do the same steps with the same arguments: the work
-/// folder, the folder of the build, the program's name, the folder of the previous build, the file for the answer, the launcher's process number and
-/// how many seconds it may take to end. The answer is <c>updated</c> or <c>failed:</c> with the step. Whatever fails, the moves made so far are undone
+/// folder, the folder of the build, the program's name, the folder of the previous build, the file for the answer, the launcher's process number,
+/// how many seconds it may take to end, and the mark of this attempt: a helper whose mark is no longer the one in the work folder does nothing. The answer is <c>updated</c> or <c>failed:</c> with the step. Whatever fails, the moves made so far are undone
 /// in reverse order and the old build is started again. (ARC-DEV-6399)
 /// </summary>
 internal static class LauncherUpdateScripts
@@ -12,7 +12,7 @@ internal static class LauncherUpdateScripts
         #!/bin/sh
         # Exchanges a build of Arcanum Steamwoven for a downloaded one; written and started by the game's launcher.
         trap '' HUP
-        staging=$1 folder=$2 program=$3 previous=$4 answer=$5 parent=$6 seconds=$7
+        staging=$1 folder=$2 program=$3 previous=$4 answer=$5 parent=$6 seconds=$7 attempt=$8
         fresh=$staging/new older=$staging/older list=$staging/entries.txt before=$staging/previous.txt
         olds=
 
@@ -52,15 +52,18 @@ internal static class LauncherUpdateScripts
             exit 1
         }
 
-        [ -f "$list" ] && [ -f "$before" ] || exit 1
-        : > "$staging/began"
+        # A launcher that gave up waiting for this helper, or tried again with another one, has taken the mark away.
+        current() { [ "$(cat "$staging/attempt" 2>/dev/null)" = "$attempt" ]; }
+
+        current || exit 1
+        : > "$staging/began-$attempt"
         tries=$((seconds * 5))
         while ps -p "$parent" >/dev/null 2>&1; do
             tries=$((tries - 1))
             if [ "$tries" -le 0 ]; then echo "failed:the launcher did not end" > "$answer"; exit 1; fi
             sleep 0.2
         done
-        [ -f "$list" ] || exit 1
+        current || exit 1
 
         rm -rf "$older" "$fresh.moved"
         mkdir "$fresh.moved" "$older" || fail "work folder"
@@ -88,7 +91,7 @@ internal static class LauncherUpdateScripts
 
     public const string Windows = """
         # Exchanges a build of Arcanum Steamwoven for a downloaded one; written and started by the game's launcher.
-        param([string]$Staging, [string]$Folder, [string]$Program, [string]$Previous, [string]$Answer, [int]$Parent, [int]$Seconds)
+        param([string]$Staging, [string]$Folder, [string]$Program, [string]$Previous, [string]$Answer, [int]$Parent, [int]$Seconds, [string]$Attempt)
         $ErrorActionPreference = 'Stop'
         $fresh = [IO.Path]::Combine($Staging, 'new')
         $older = [IO.Path]::Combine($Staging, 'older')
@@ -108,16 +111,29 @@ internal static class LauncherUpdateScripts
             [void]$moves.Add(@($From, $To))
         }
         function Write-Answer([string]$Text) { [IO.File]::WriteAllText($Answer, $Text) }
-        function Start-Build { Start-Process -FilePath ([IO.Path]::Combine($Folder, $Program)) -ArgumentList '--', '--launcher' -WorkingDirectory $Folder }
+        # Not Start-Process: it reads brackets in a folder's name as a pattern.
+        function Start-Build {
+            $start = New-Object System.Diagnostics.ProcessStartInfo
+            $start.FileName = [IO.Path]::Combine($Folder, $Program)
+            $start.Arguments = '-- --launcher'
+            $start.WorkingDirectory = $Folder
+            $start.UseShellExecute = $true
+            [void][System.Diagnostics.Process]::Start($start)
+        }
 
-        if (-not ([IO.File]::Exists($list) -and [IO.File]::Exists($before))) { exit 1 }
-        [IO.File]::WriteAllText([IO.Path]::Combine($Staging, 'began'), '')
+        # A launcher that gave up waiting for this helper, or tried again with another one, has taken the mark away.
+        function Test-Current {
+            try { return [IO.File]::ReadAllText([IO.Path]::Combine($Staging, 'attempt')) -eq $Attempt } catch { return $false }
+        }
+
+        if (-not (Test-Current)) { exit 1 }
+        [IO.File]::WriteAllText([IO.Path]::Combine($Staging, "began-$Attempt"), '')
         $end = [DateTime]::UtcNow.AddSeconds($Seconds)
         while (Get-Process -Id $Parent -ErrorAction SilentlyContinue) {
             if ([DateTime]::UtcNow -ge $end) { Write-Answer 'failed:the launcher did not end'; exit 1 }
             Start-Sleep -Milliseconds 200
         }
-        if (-not [IO.File]::Exists($list)) { exit 1 }
+        if (-not (Test-Current)) { exit 1 }
 
         $step = 'work folder'
         try {
