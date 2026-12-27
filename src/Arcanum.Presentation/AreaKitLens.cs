@@ -6,8 +6,8 @@ namespace Arcanum.Presentation;
 /// ARC-UI-3101, ARC-UI-3296: the lens of the kit windows. The window surfaces carry wood and the open circle only; the ring is one kit part, <see cref="RingPart"/> (<see cref="FilledRingPart"/> for the dark-filled lens of art 367),
 /// which the viewer lays once over the game view, centred on the lens circle (the circle inscribed in the original's 89-unit square, <see cref="AreaLensPlace.Side"/>). A set without the part keeps the old lens art's ring.
 /// <see cref="CornerOf"/> is where the circle of a window with a composed surface stands: the specs <c>tools/steamwoven_ui/zone_specs/ctx-*.json</c> (<c>lens_holes</c>) open the surface (and, in the surfaces not yet rebuilt without it, cast the older soft shadow of the ring; the ring part draws its own shadow now, ARC-UI-4388)
-/// (the inventory family's loot and barter backgrounds share the inventory's opening, ARC-UI-2928; master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). The corners follow the brass ring the original paints in its window arts (PDoll, char_maint, LogBooks_Side, Schematic_Base), which is
-/// centred about 1 unit above the game view's 89-unit square; one concentric ring cannot match both, so the ring stands where the original's ring is and the view is 1 unit above the original's. Godot-free.
+/// (the inventory family's loot and barter backgrounds share the inventory's opening, ARC-UI-2928; master px = 3.6 per unit, the window zone's piece starts at master row <see cref="SurfaceTop"/>). The corners are the original's: its arts 138, 263, 264 and 494 open their lens hole at (25, 24), art 365 at (50, 26), and
+/// the ring part is made of the original's own pixels round that hole's centre, so ring and view stand together at the original's height; the loot and barter windows keep the inventory's place. (ARC-UI-5982) Godot-free.
 /// </summary>
 public static class AreaKitLens
 {
@@ -29,17 +29,17 @@ public static class AreaKitLens
 
     private static readonly Dictionary<SteamwovenKitWindow, (int X, int Y)> Corners = new()
     {
-        [SteamwovenKitWindow.Inventory] = (11, 8),
+        [SteamwovenKitWindow.Inventory] = (11, 9),
         // ARC-UI-2928: the loot, barter and barter-with-follower backgrounds are the same bare wood as the inventory's left half (family_backdrop.py), with the same opening.
-        [SteamwovenKitWindow.Loot] = (11, 8),
-        [SteamwovenKitWindow.Barter] = (11, 8),
-        [SteamwovenKitWindow.BarterFollower] = (11, 8),
-        [SteamwovenKitWindow.Character] = (12, 9),
-        [SteamwovenKitWindow.Logbook] = (25, 23),
-        [SteamwovenKitWindow.Reading] = (25, 23),
-        [SteamwovenKitWindow.Schematic] = (50, 25),
-        // ARC-UI-2932: the world map's frame (its map, continent and town views), on the ring art 138 paints; the frame is plain wood there.
-        [SteamwovenKitWindow.WorldMap] = (25, 23),
+        [SteamwovenKitWindow.Loot] = (11, 9),
+        [SteamwovenKitWindow.Barter] = (11, 9),
+        [SteamwovenKitWindow.BarterFollower] = (11, 9),
+        [SteamwovenKitWindow.Character] = (12, 10),
+        [SteamwovenKitWindow.Logbook] = (25, 24),
+        [SteamwovenKitWindow.Reading] = (25, 24),
+        [SteamwovenKitWindow.Schematic] = (50, 26),
+        // ARC-UI-2932: the world map's frame (its map, continent and town views), on the hole of art 138; the frame is plain wood there.
+        [SteamwovenKitWindow.WorldMap] = (25, 24),
     };
 
     /// <summary>The corner of the lens square of the surface of <paramref name="window"/>, or null (no kit background).</summary>
