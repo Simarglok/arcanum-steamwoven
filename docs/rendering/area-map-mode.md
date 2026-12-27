@@ -1091,7 +1091,7 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   - A click on the picture adds a waypoint at that pixel's sector. A known area within 320 tiles takes its place.
   - Only in debug mode a list holds every area by its data name; a double-click there adds a waypoint at that area (a
     diagnostic shortcut for clicking it) and Teleport moves the PC there at once. Without debug mode there is no list.
-  - A refused segment shows "no route there (the original's message 601)". Clear drops the waypoints.
+  - A refused segment posts message 601 of `mes/WorldMap.mes` to the message window (ARC-UI-6312). Clear drops the waypoints.
 - **Original look (ARC-UI-073).** Without debug mode, with the game's art and all 64 map tiles read (in the background, beside the data), the
   panel is the original's window ([world map](../ui/original-windows.md#world-map), ledger WM1–WM125): art 138 behind the 501 × 365 view of the
   2000 × 2000 tile picture, opened centred on the party, scrolled by the arrow keys, the compass and Home, with the buttons at their places;

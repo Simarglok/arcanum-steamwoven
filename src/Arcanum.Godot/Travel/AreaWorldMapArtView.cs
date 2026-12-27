@@ -865,9 +865,7 @@ public partial class AreaWorldMapArtView : Control
         if (refusal == AreaTownWaypointRefusal.None) _townArmed = false;
         else if (refusal != AreaTownWaypointRefusal.SharedCap)
         {
-            // WM87, WM105: message 611 (the sixth waypoint is full) or 610 of WorldMap.mes; the text is the player's own file's, the fallback wording is the project's.
-            _message = refusal == AreaTownWaypointRefusal.TownCap ? _look?.Content.Text(611, "No more waypoints can be set here.") ?? ""
-                : _look?.Content.Text(610, "No path leads there. Try a point nearer the previous waypoint.") ?? "";
+            // WM87, WM105: message 611 (the sixth waypoint is full) or 610 goes to the message window, nothing is written on the map.
             TownWaypointRefused?.Invoke(refusal);
             Redraw();
         }

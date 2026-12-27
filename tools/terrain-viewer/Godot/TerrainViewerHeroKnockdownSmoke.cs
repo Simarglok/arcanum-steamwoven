@@ -98,6 +98,8 @@ public partial class ViewerToolsApp
             RefreshAreaStatus();
             Require(GetSelfTestSnapshot().Hud.Contains("hero: unconscious", StringComparison.Ordinal), "the status line names the unconscious hero");
 
+            RequireNoWorldMapWordForDownedHero();
+
             // Lying, the hero takes no press and does not walk on the stick.
             var cell = grid.State.CommittedCell;
             var dropsBefore = _worldClickDrops;

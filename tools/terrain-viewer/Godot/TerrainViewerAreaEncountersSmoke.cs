@@ -105,7 +105,7 @@ public partial class ViewerToolsApp
             Require(_createdInventoryPending.Count == 0, "the made critters' goods were taken (the restock host is ready)");
             // The made critters are gone before the wait (they would fight the hero, and a downed hero's window opener refuses).
             await DestroyMade();
-            InventoryKey(Key.W);
+            await WorldMapRefusalAsync(602, () => InventoryKey(Key.W));
             Require(!WorldMapOpen && (_worldMapStatus ?? "").Contains("602", StringComparison.Ordinal), "W was refused with message 602: " + _worldMapStatus);
             GD.Print($"{Tag} encounters map made={third.Made.Count} lock-ms={WorldMapEncounterLockMs}");
 
