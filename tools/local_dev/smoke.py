@@ -28,7 +28,7 @@ import tempfile
 import threading
 from typing import Callable, Mapping, Sequence
 
-from . import config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
+from . import bar_windows, config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
@@ -808,9 +808,10 @@ def map_step(name: str, inputs: dict, prefs_root: Path, environ: Mapping[str, st
                                                           debug_mode=any(stage in DEBUG_STAGES for stage in stages),
                                                           module=dict(extra).get(MODULE_ENV))]
         shown_stages, expect = stages, start_line(map_name, main_menu)
+    windows = bar_windows.chosen(extra)  # a capture of chosen windows asks for its own line and for no stage
     return Step(name, "window", godot_command(godot, prefs_root / name, viewer, environ, stages=shown_stages, extra=extra),
                 expect, settings=name, timeout=soak_timeout(stages, extra) if stages else BATTERY_MINUTES,
-                requires=tuple(stages) or BATTERY_STAGES,
+                requires=() if windows else tuple(stages) or BATTERY_STAGES, proofs=(bar_windows.DONE,) if windows else (),
                 estimate=soak_estimate(stages, extra, estimate(stages, full=any(name == ALL_ENV for name, _ in extra))))
 
 
@@ -964,12 +965,19 @@ def map_runs(base: str, stages: Sequence[str], pins: Pins, hero: str | None, say
     return runs
 
 
+def installed_pack(environ: Mapping[str, str]) -> Path | None:
+    """The player's installed HD pack, None without one."""
+    home = environ.get("HOME")
+    pack = Path(home, *HD_PACK) if home else None
+    return pack if pack is not None and (pack / "manifest.json").is_file() else None
+
+
 def pinned_run(args: argparse.Namespace) -> bool:
     """ARC-DEV-2223: whether the request fixes what the default run chooses (a map, hero, sector, main menu, extra variables,
     no configuration check, or a `map NAME` / crash-site run): such a run is not the run of the stage the floor asks for."""
     return bool(getattr(args, "map", None) or getattr(args, "hero", None) or getattr(args, "sector", None)
                 or getattr(args, "main_menu", False) or getattr(args, "env", None) or getattr(args, "no_config_check", False)
-                or getattr(args, "name", None))
+                or getattr(args, "name", None) or getattr(args, "windows", None))
 
 
 def plan(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: Mapping[str, str], imported: bool,
@@ -985,7 +993,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
     environ = focus_guard.carry(dict(environ), focus_lib)
     godot = environ.get("GODOT") or DEFAULT_GODOT
     inputs = conf.get("inputs", {})
-    extra = parse_env(getattr(args, "env", None) or ())
+    extra = bar_windows.variables(getattr(args, "windows", None), parse_env(getattr(args, "env", None) or ()), getattr(args, "stages", None),
+                                  bool(getattr(args, "zones", None) or getattr(args, "auto", False)), installed_pack(environ))
     checked = not getattr(args, "no_config_check", False)
     wants_all = getattr(args, "all", False)
     steps = build_steps(environ, godot, build=not args.no_build, imported=imported)
@@ -1019,9 +1028,8 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
 
     def hd_readbacks() -> None:
         nonlocal skipped
-        home = environ.get("HOME")
-        pack = Path(home, *HD_PACK) if home else None
-        if pack is None or not (pack / "manifest.json").is_file():
+        pack = installed_pack(environ)
+        if pack is None:
             skipped = f"{HD_SKIPPED}: no HD pack (no manifest.json in ~/{'/'.join(HD_PACK)})"
             say(skipped)
             return
@@ -1636,6 +1644,8 @@ def configure(command: argparse.ArgumentParser) -> None:
     pr = targets.add_parser("pr", help="the per-PR scope: only the map smoke stages the change touches or is directly "
                            "related to (--stages), and the Crash Site smoke only when related (--crash-site)")
     pr.add_argument("--stages", help=stages)
+    pr.add_argument("--windows", metavar="NAME,...", help="with --stages bar: only the pictures of these windows of the Steamwoven look (inventory, loot, "
+                    "barter ...; an unknown name lists them all), not the stage: it needs --env ARC_AREA_BAR_CAPTURE=PREFIX and never counts for verify-pr")
     pr.add_argument("--zones", help="comma list of smoke zones to run (" + ", ".join(smoke_zones.CHOICES) + "; "
                     "docs/workflow/toolchain.md#smoke-zones-arc-dev-396), with or without --stages")
     pr.add_argument("--auto", action="store_true", help="pick the zones from the diff against the merge base with --base: "

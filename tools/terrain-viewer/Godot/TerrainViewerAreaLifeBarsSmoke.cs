@@ -39,6 +39,9 @@ public partial class ViewerToolsApp
         }
         var map = new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
+        // The stage looks at bodies at zoom 1. In the Steamwoven look the camera keeps the player's zoom setting each frame and goes back to the hero with it, so the setting is 1 meanwhile. (ARC-DEV-5972)
+        var worldZoom = _gameSettings.WorldZoomStep;
+        _gameSettings = _gameSettings with { WorldZoomStep = 1 };
         _worldFocusSimulationForSelfTest = true; _lifeBarsForSelfTest = true; _heroGaugeStamp = null;
         try
         {
@@ -234,8 +237,7 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 120 && _gameBarPanel is not { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_gameBarPanel is { Visible: true }, "the interface bars are drawn: " + _gameBarNotice);
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var view = GetViewport().GetVisibleRect().Size; var factor = _gameBarPanel!.Factor;
-            var origin = new Vector2(MathF.Round((view.X - AreaGameBarLayout.ScreenWidth * factor) / 2), view.Y - AreaGameBarLayout.ScreenHeight * factor);
+            var (origin, factor) = OriginalScreenForSmoke(_gameBarPanel!.Visible);
             RefreshFollowerPortraits();
             var placed = _heroGauges!.PlacementForSelfTest();
             Require(placed.InBars && _heroGauges!.ShownForSelfTest(), "the gauges moved into the bars");
@@ -389,6 +391,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            _gameSettings = _gameSettings with { WorldZoomStep = worldZoom };
             _lifeBarsForSelfTest = false; _gameBarForSelfTest = false; _heroGaugeStamp = null;
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
