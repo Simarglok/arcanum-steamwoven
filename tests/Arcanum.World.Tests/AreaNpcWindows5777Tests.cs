@@ -249,7 +249,7 @@ public sealed class AreaNpcWindows5777Tests
         var mover = scene.Host.Movers.Of(scene.Npc)!;
         Assert.AreEqual((At(at), false, false), (mover.Cell, mover.Jumping, mover.Stepping(0)));
         Assert.IsNull(scene.Host.RunOf(scene.Npc), "the run is over");
-        Assert.AreEqual(At(at), session.QueryNpcPlaces().Single(p => p.Entity == scene.Npc).World, "the session knows the tile");
+        Assert.AreEqual(At(at), session.QueryNpcPlaces(new(AreaAiRouteTests.Map)).Single(p => p.Entity == scene.Npc).World, "the session knows the tile");
         for (var i = 0; i < 300; i++) frames.AdvanceHost(10);
         Assert.AreEqual(At(at), scene.Host.Tile(scene.Npc));
     }
