@@ -621,6 +621,7 @@ critters never block a step (mode 4), and an object with flag 0x400 does not clo
 flags come from its map data (slot 36). PCs and NPCs on a tile are the map's critter records that have not moved, dead or alive,
 plus the hero's and the companions' live cells, and the critters the session created on the tile they stand on now
 (`AreaPcOverlay.CreatedTiles`, ARC-WORLD-6443): a dead one is on its tile's list, but does not close the target's tile.
+A created critter's walked place (`npc.pos`) is written with its companion cell, so it stays where it left the party or fell.
 
 **Not ready.**
 

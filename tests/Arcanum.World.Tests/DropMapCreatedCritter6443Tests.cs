@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -134,5 +135,54 @@ public sealed class DropMapCreatedCritter6443Tests
         Holds(world, overlay, "after it walked", living: Next);
         world.Kill(made);
         Holds(world, overlay, "dead", body: Next);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void One_that_leaves_the_party_or_dies_in_it_stays_on_the_tile_it_walked_to_there(bool dies, bool walkedBefore)
+    {
+        using var world = new CreatedCritterLine5547Tests.World();
+        var live = new Live(world);
+        var overlay = new AreaPcOverlay(live);
+        var made = world.Make(Spot);
+        if (walkedBefore)
+        {
+            world.Step(made, Beside);
+            world.Host.Movers.Settle(1000);
+            Assert.AreEqual(GameSessionDisposition.Changed, world.Session.RecordNpcPlace(world.Session.Version, new(Map), made, Beside, NeighborDirection.XPlus).Disposition);
+        }
+        var npc = world.Host.Scene.Npcs.Single(n => n.Entity == made);
+        var alone = world.Host.Scene;
+        var chart = world.Grid.Chart;
+        var (other, _) = AreaAiHostLookupTests.Group(npc.Row.Key, world.Session);
+        var template = other.Companions.Single().Template with { Created = true, HomeWorld = Spot, HomeOrigin = chart.ToChart(new(Spot.X, Spot.Y)) };
+        var group = AreaCompanionGroup.Create([template], AreaAiHostRebindTests.Sector(0, 0), chart, world.Session, new(Map), SimulationTime.At(0));
+        world.Host.Regroup(alone with { Shared = alone.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } });
+        world.Sync();
+        live.Companions = group;
+        Assert.IsTrue(group.Companions.Single().Grid.Relocate(chart.ToChart(new(Next.X, Next.Y))), "it follows to the next tile");
+
+        if (dies) { world.Kill(made); Assert.AreEqual(GameSessionFailure.None, group.RecordFallen(world.Session, _ => true)); }
+        else Assert.AreEqual(GameSessionFailure.None, group.Record(world.Session));
+        live.Companions = null;
+        world.Host.Regroup(alone);
+        world.Sync();
+        Assert.AreEqual(Next, world.Host.Tile(made), "the AI host");
+        Holds(world, overlay, "out of the party", living: dies ? null : Next, body: dies ? Next : null);
+        Assert.IsFalse(Drop(world, overlay).HasCritter(Beside), "nor where it was before it joined");
+    }
+
+    [TestMethod]
+    public void One_switched_off_before_the_hosts_sync_is_on_no_tile()
+    {
+        using var world = new CreatedCritterLine5547Tests.World();
+        var overlay = new AreaPcOverlay(new Live(world));
+        var made = world.Session.CreateObject(world.Session.Version, SessionCreatedKind.Critter, 28359, new(Map), Spot).Object!.Entity;
+        Holds(world, overlay, "on", living: Spot);
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, world.Session.WriteObjectFlag(world.Session.Version, made, SessionObjectFlagField.Object, Off, true, false).Disposition);
+        Holds(world, overlay, "off");
     }
 }

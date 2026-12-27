@@ -230,7 +230,7 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     }
 
     /// <summary>
-    /// Ledger DC7 (0x4407C0): the world tiles the critters the session created on the shown map stand on now, for the drop map: where the AI host walked it, else its recorded place, else its creation tile. The dead are
+    /// Ledger DC7: the world tiles the critters the session created on the shown map stand on now, for the drop map: where the AI host walked it, else its recorded place, else its creation tile. The dead are
     /// told apart, because a tile's list holds them and the path's gate (DC2) lets them pass. One switched off or destroyed is on no tile; one of the companion group is the group's, whose tiles the overlay holds. The session names
     /// them, so one the host has not synced yet is among them.
     /// </summary>
@@ -242,7 +242,8 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
         foreach (var made in session.QueryCreatedObjects(map))
         {
             if (made.Kind != SessionCreatedKind.Critter || group?.Companions.Any(c => c.Entity == made.Entity) == true) continue;
-            if (ai?.Gone(made.Entity) ?? AreaCreatedCritters.Gone(session, live.Map, made.Entity, 0)) continue;
+            // The host knows the flags of its row; one it has not synced has only the session's.
+            if (AreaCreatedCritters.Gone(session, live.Map, made.Entity, 0) || ai?.Gone(made.Entity) == true) continue;
             var cell = ai?.Movers.Of(made.Entity)?.Cell ?? (session.QueryNpcPlace(made.Entity) is { } place && place.Map == map ? place.World : made.Cell);
             (ai?.MoverDead(made.Entity) ?? session.QueryNpcDead(made.Entity) ? bodies : living).Add(cell);
         }
