@@ -120,6 +120,7 @@ public partial class ViewerToolsApp
                 + "; visible with its key " + string.Join(",", _canvas.AreaVisibleCommands.Where(c => c.Identity == companion.Key).Select(c => $"{c.MapX},{c.MapY}"))
                 + $"; companions map {_areaCompanions?.Map.RuntimeMap} shown {_readyArea?.Snapshot.RuntimeMap}");
             RecordAreaCompanions("smoke");
+            RequireFollowerPicture(template.Entity, Require);
             RequireCompanionAttackClick(companion, Require);
             RequireCompanionOnLineOfFire(companion, Require);
             _smokeCompanion = template.Entity;
@@ -266,6 +267,7 @@ public partial class ViewerToolsApp
         var close = FollowDistanceRules.Distance(cell, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
         Require(close <= FollowDistanceRules.Range, $"it followed within {FollowDistanceRules.Range} of the PC in {frames} frames: {close}");
         RecordAreaCompanions("led-follow smoke");
+        RequireFollowerPicture(led, Require);
         _smokeLedNpc = led;
         GD.Print("ARC-AI-1695 native-smoke led-follow PASS " + System.Text.Json.JsonSerializer.Serialize(new {
             Map = _readyMapName, Entity = led, Prototype = candidate.Row.PrototypeNumber, From = $"{candidate.Row.WorldX},{candidate.Row.WorldY}", Distance = close, Frames = frames }));

@@ -258,6 +258,9 @@ steps, minus the card) that runs `steamwoven-hd`
   `kit_install.py --masters ... --out ...` from a copy of the accepted `masters/`
   plus the task's candidates; candidates never reach the shared `masters/` and
   `baked/`. The start-up `ARC-DEV-3475 kit:` line confirms the folder.
+- **Pictures of one window.** Capture the inventory, loot, barter and the other windows in the game with
+  `./arcanum smoke pr --stages bar --windows NAME,...`, not with the whole `bar` stage
+  ([command](../workflow/toolchain.md#steamwoven-in-game-centring-of-kit-parts-arc-dev-4216), ARC-DEV-5929).
 - **Foreground.** Run `steamwoven-hd` with `run_in_background: false`, so the
   worker does not sit idle with an open dispatch; continue it with `SendMessage`.
 - **Executable readings.** When it returns needing one, run `arc-exe-reader`
@@ -325,6 +328,8 @@ steps, minus the card) that runs `steamwoven-hd`
     of a shared master of another task, then it passes by itself while that task's archive holds it as `final` or `rejected`
     and this task never archived it; when no archive does, leave the shared one alone and add the old copy as `rejected`, with
     `--note "replaced by <THAT TASK>"`.
+    An accepted item picture (`inventory-N*.png`, `paper-N*.png`) passes by itself while the task's archive holds it as `final`
+    with the kind `master`: its place is the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180), which takes it from there.
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to

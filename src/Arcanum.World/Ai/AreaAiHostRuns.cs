@@ -107,6 +107,7 @@ public sealed partial class AreaAiHost
         GoalStepClosed();
         ObserveHeroMode();
         ObserveInserts();
+        RestoreCastClips();
     }
 
     // ARC-RENDER-5144: whether the NPC's walk goes on past the cell it stands on (asked only for one that carries a pixel offset): a live run whose path holds that cell before its end.
@@ -399,8 +400,8 @@ public sealed partial class AreaAiHost
     // still waits for its BEGIN is freed, unpaid.
     private void EndDroppedRun(GoalRun run, bool killed = false)
     {
-        // ARC-RENDER-038: a dropped run's attack animation is not drawn on.
-        _attackPlays.Remove(run.Owner);
+        // ARC-RENDER-038: a dropped run's attack animation or action clip is not drawn on.
+        _attackPlays.Remove(run.Owner); _actionPlays.Remove(run.Owner);
         AiExecutorRules.EndRun(run, this, killed || (run.Flags & GoalRunFlags.Killed) != 0);
         FreeUnbegunCasts(run, queuedOnly: false);
     }

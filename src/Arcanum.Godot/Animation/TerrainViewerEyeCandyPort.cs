@@ -36,7 +36,6 @@ public partial class TerrainViewerApp : IEyeCandyPort
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> IEyeCandyPort.AreaFrames() => AreaFrames();
     IReadOnlyList<AreaDrawCommand>? IEyeCandyPort.AreaMovingCommands() => AreaMovingCommands();
 
-    private protected List<ViewerEyeCandy.ShownEyeCandy> _eyeCandies => _eyeCandy._eyeCandies;
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies => _eyeCandy._eyeCandyBodies;
     private protected HashSet<int> _eyeCandyDrawnForSelfTest => _eyeCandy._eyeCandyDrawnForSelfTest;
     private protected AreaEyeCandyHost? _eyeCandyHost => _eyeCandy._eyeCandyHost;
@@ -49,9 +48,7 @@ public partial class TerrainViewerApp : IEyeCandyPort
     private protected static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) => ViewerEyeCandy.PartsOf(flags);
     private protected int WeaponFlightSteps(int? weaponPrototype) => _eyeCandy.WeaponFlightSteps(weaponPrototype);
 
-    private CastEyeCandyAnimation StartCastEyeCandy(int run, int spell, long now, out CastEyeCandyAnimation probe) => _eyeCandy.StartCastEyeCandy(run, spell, now, out probe);
-    private void EndCastEyeCandy(int run) => _eyeCandy.EndCastEyeCandy(run);
-    private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell) => _eyeCandy.NpcCastEyeCandy(npc, spell);
+    private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell) => _eyeCandy.CastEyeCandyOn(npc, spell);
     private void PlayEyeCandy(string obj, int index, int run, uint play = 0, int limit = -1) => _eyeCandy.PlayEyeCandy(obj, index, run, play, limit);
     private bool WeaponEyeCandyAddNow(string owner, int entry, int limit, int rotation) => _eyeCandy.WeaponEyeCandyAddNow(owner, entry, limit, rotation);
     private void TakeEyeCandyEvent(SpellCastEvent entry) => _eyeCandy.TakeEyeCandyEvent(entry);

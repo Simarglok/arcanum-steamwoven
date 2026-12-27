@@ -37,6 +37,8 @@ public interface IHeroLive
     bool NoticesTrap(CellCoord cell) => false;
     /// <summary>ARC-COMBAT-5524: the round's next participant decides now (<see cref="AreaHeroCombatHost.StepNextTurn"/>).</summary>
     void NextTurnDecides() { }
+    /// <summary>The hero's turn of a round ends now (<see cref="AreaHeroCombatHost.EndTurnOfRefusedOrder"/>).</summary>
+    void EndHeroTurn() { }
     /// <summary>ARC-COMBAT-5524: the hero's body for the one relocation of a jump (<see cref="IAreaHeroPush.Jump"/>); null without one.</summary>
     IAreaHeroPush? Push => null;
     /// <summary>The step timings of the hero's body (null: the grid's live duration).</summary>
@@ -173,6 +175,7 @@ public interface IHeroPorts
     void HeroCastInterrupted(int run, string why) { }
     bool HeroFaceSkill(string target) => true;
     void HeroPickPocket(string target, string item, bool plant) { }
+    int? HeroPickPocketClip(string target) => 0;
     void HeroPickLock(string target, string item) { }
     CellCoord? ItemTileApproach(CellCoord tile, int range) => null;
     void HeroUseItem(string item, string target) { }
@@ -586,6 +589,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool EnteredTileWaits => _live.EnteredTileWaits;
     public bool NoticesTrap(CellCoord next) => Grid is { } grid && _live.NoticesTrap(Chart(grid, next));
     public void NextTurnDecides() => _live.NextTurnDecides();
+    public void EndHeroTurn() => _live.EndHeroTurn();
     public bool JumpTo(CellCoord before, CellCoord to) => Grid is { } grid && _live.Push?.Jump(to, RoutePlanner.Toward(Chart(grid, before), Chart(grid, to))) == true;
     public bool StepOpen(CellCoord from, CellCoord next) => Grid is { } grid && grid.StepOpen(Chart(grid, from), Chart(grid, next));
 
@@ -664,6 +668,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void HeroCastInterrupted(int run, string why) => Ports.HeroCastInterrupted(run, why);
     public bool HeroFaceSkill(string target) => Ports.HeroFaceSkill(target);
     public void HeroPickPocket(string target, string item, bool plant) => Ports.HeroPickPocket(target, item, plant);
+    public int? HeroPickPocketClip(string target) => Ports.HeroPickPocketClip(target);
     public void HeroPickLock(string target, string item) => Ports.HeroPickLock(target, item);
     public CellCoord? ItemTileApproach(CellCoord tile, int range) => Ports.ItemTileApproach(tile, range);
     public void HeroUseItem(string item, string target) => Ports.HeroUseItem(item, target);

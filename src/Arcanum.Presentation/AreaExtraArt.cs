@@ -42,6 +42,8 @@ public sealed class AreaExtraArt : IDisposable
     private readonly AreaExtraArtLimits _limits;
     private readonly Dictionary<AreaMappingRole, IReadOnlyDictionary<int, string>?> _tables = [];
     private readonly Dictionary<uint, AreaExtraArtLoad> _loads = [];
+    // The art ids whose file is missing, drawn from art/badart.art; apart from _loads, which Exists reads.
+    private readonly Dictionary<uint, AreaExtraArtLoad> _badArts = [];
     private long _rgbaBytes;
 
     /// <param name="stack">The game's content stack; this object owns it and disposes it.</param>
@@ -69,6 +71,20 @@ public sealed class AreaExtraArt : IDisposable
     }
 
     /// <summary>
+    /// As <see cref="Load"/>, but an art id whose name resolves and whose file no resource holds is drawn from <c>art/badart.art</c> (one frame of 1 x 2 pixels), as the original's art cache does (0x51AA90, ledger MA5): the
+    /// installed data has no busted picture for most grilles. <see cref="Exists"/> still answers no for the id.
+    /// </summary>
+    public AreaExtraArtLoad LoadOrBadArt(uint aid)
+    {
+        var load = Load(aid);
+        if (load.Status != AreaExtraArtStatus.MissingFile) return load;
+        if (_badArts.TryGetValue(aid, out var known)) return known;
+        var bad = Read(aid, badArt: true);
+        if (bad.Frame is { } frame) _rgbaBytes += frame.Frame.Rgba.Length;
+        return _badArts[aid] = bad;
+    }
+
+    /// <summary>
     /// ARC-SCRIPT-1735 (ledger NS5, the original's ART file test): whether the art id names an ART file of the content stack: the id resolves to a path (a portal, scenery, container, item or eye-candy class with a numbered entry) and a file of that path is found.
     /// The file is not read; an id of another class (tile, wall, critter, monster) names none in this project's reading (ARC-SCRIPT-1778: a door or window's id, class 3, names its portal ART).
     /// </summary>
@@ -79,10 +95,11 @@ public sealed class AreaExtraArt : IDisposable
         return resolved.Path is { } selection && _stack.Resolve(selection.Path).Winner is not null;
     }
 
-    private AreaExtraArtLoad Read(uint aid)
+    private AreaExtraArtLoad Read(uint aid, bool badArt = false)
     {
         var resolved = AreaObjectArt.Resolve(aid, (role, key) => Table(role) is { } table && table.TryGetValue(key, out var name) ? name : null);
         if (resolved.Path is not { } selection) return new(AreaExtraArtStatus.Unresolved, null, $"{resolved.Status} {resolved.Detail}");
+        if (badArt) selection = selection with { Path = AreaDataOwner.BadArtPath, Group = 0, Frame = 0 };
         var found = _stack.Resolve(selection.Path);
         if (found.Winner is not { } winner) return new(AreaExtraArtStatus.MissingFile, null, selection.Path);
         if (winner.Length > _limits.MaxFileBytes) return new(AreaExtraArtStatus.LimitExceeded, null, $"{selection.Path} {winner.Length} bytes");
@@ -104,7 +121,7 @@ public sealed class AreaExtraArt : IDisposable
             var entry = new AreaEntryIdentity(new(AreaSourceRole.Loose, -1), 0, 0, 0, 0, 0, Digest(System.Text.Encoding.ASCII.GetBytes(found.Key)));
             var visual = new AreaVisualRecord(VisualKey(aid), aid, selection.Lookup, entry, payload, view, selection.Nominal, selection.Group, group, selection.Frame,
                 selection.Palette, decoded.EffectivePaletteSlot, aid >> 28 == 3 && (aid & 1) != 0, decoded.Width, decoded.Height, decoded.Frame.HotX, decoded.Frame.HotY,
-                decoded.Frame.OffsetX, decoded.Frame.OffsetY, 0, 0, 100, decoded.Frame.EncodedPayloadLength, rgba.Length, pixels, Policy);
+                decoded.Frame.OffsetX, decoded.Frame.OffsetY, 0, 0, 100, decoded.Frame.EncodedPayloadLength, rgba.Length, pixels, badArt ? AreaDataOwner.BadArtPolicy : Policy);
             return new(AreaExtraArtStatus.Ready, new(visual, AreaFrameKey.From(visual), new(decoded.Width, decoded.Height, rgba))
                 { FramesPerGroup = metadata.Header.FramesPerGroup, FramesPerSecond = metadata.Header.FramesPerSecond, ActionFrame = metadata.Header.ActionFrame },
                 $"{selection.Path} frame {selection.Frame}");
@@ -121,9 +138,16 @@ public sealed class AreaExtraArt : IDisposable
     private AreaCritterArtFiles? _critterFiles;
 
     /// <summary>ARC-RENDER-5131: whether the file a critter, monster or unique NPC art id names is in the content (<see cref="AreaCritterArtFiles"/>); yes for a monster or unique NPC while its name table does not read (nothing is known then).</summary>
-    public bool CritterArtExists(uint aid) =>
-        (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is null
-        || (_critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null)).Exists(aid);
+    public bool CritterArtExists(uint aid) => !CritterNamesRead(aid) || CritterFiles.Exists(aid);
+
+    /// <summary>The ART that times an attack, a skill or a throw of the body <paramref name="aid"/> (<see cref="AreaCritterArtFiles.Armed"/>); null also while the name table of a monster or unique NPC does not read.</summary>
+    public AreaAiAttackArt? CritterArmedArt(uint aid, AreaAiAttackArtRequest wanted) => CritterNamesRead(aid) ? CritterFiles.Armed(aid, wanted) : null;
+
+    private AreaCritterArtFiles CritterFiles => _critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null,
+        path => _stack.Resolve(path).Winner is { } winner && _stack.ReadStart(winner, ArtDecoder.HeaderBytes) is { Status: ContentReadStatus.Read } read ? read.Bytes : null);
+
+    private bool CritterNamesRead(uint aid) =>
+        (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is not null;
 
     private static readonly IReadOnlyDictionary<int, string> _noTable = new Dictionary<int, string>();
 

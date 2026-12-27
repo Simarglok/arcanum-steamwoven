@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.Simulation.Technology;
 using Arcanum.World;
 using Godot;
@@ -81,6 +82,9 @@ public partial class AreaSchematicWindowView : Control
 
     // ARC-UI-4230: the sheet's layers, bottom to top, each a child drawn behind the window's own draw: the kit's paper (mix), the record's ink (multiply) and the ruling (subtract); the arrows, slots and texts lie over all three.
     internal readonly AreaKitBlendLayer _paper = new("SheetPaper", CanvasItemMaterial.BlendModeEnum.Mix), _recordInk = new("RecordInk", CanvasItemMaterial.BlendModeEnum.Mul), _ruling = new("SheetRuling", CanvasItemMaterial.BlendModeEnum.Sub);
+    // The ink taken from the own picture of a record the kit has none of, and what the picture showed when it was made. (ARC-UI-5953)
+    internal readonly AreaKitBlendLayer _ownInk = new("OwnRecordInk", CanvasItemMaterial.BlendModeEnum.Mul);
+    private (object From, CanvasTexture Texture)? _ownInkMade;
     internal readonly AreaKitFaceLayer _kitFaces = new();
     // ARC-UI-3352: the kit's list tabs and assemble dome (cut and shadow of the round parts), and the wells whose cells are point-sampled; true while the last draw took these controls from the kit.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -113,7 +117,7 @@ public partial class AreaSchematicWindowView : Control
         Visible = false;
         SetProcess(false);
         AreaArtTextDraw.Prepare(this);
-        AddChild(_paper); AddChild(_recordInk); AddChild(_ruling);
+        AddChild(_paper); AddChild(_recordInk); AddChild(_ownInk); AddChild(_ruling);
         AddChild(_kitFaces);
         AddChild(_rings); AddChild(_kitCells);
         AddChild(_lensRing);
@@ -271,11 +275,8 @@ public partial class AreaSchematicWindowView : Control
         }
     }
 
-    /// <summary>
-    /// ARC-UI-3352: the kit's dome is drawn this many units larger than the art on every side (2 %, about its own centre): the hole of `fixture.schem_channel` has the stepped outline of the original art and reaches past the dome's circle (up to
-    /// 25.9 units against 25.36), so without it black dashes show round the dome.
-    /// </summary>
-    internal const float DomeOverlap = 0.6f;
+    /// <summary>How far the kit's face of a list tab reaches beyond the art's rectangle on every side, units: the original's ring runs over the edge of its art (<see cref="AreaKitRoundParts"/>, <c>TAB</c> of <c>schem_rounds.py</c>). (ARC-UI-5956)</summary>
+    internal const float TabReach = 1f;
 
     /// <summary>ARC-UI-3352: a list tab or the assemble dome: the kit's face of its state through the round-part layer (the arts have no hover frame), else the art's own frame.</summary>
     private void DrawRound(Hit hit, AreaKitSchematicFaces? controls, List<AreaKitRoundPartsLayer.Item> rings)
@@ -284,7 +285,7 @@ public partial class AreaSchematicWindowView : Control
         var frame = Frame(art, hit);
         if (controls is not null && AreaKitRoundPartsLayer.KitItem(art, controls.Buttons[(art, frame == 1 ? 1 : 0)], place) is { } ring)
         {
-            rings.Add(hit.Kind == Kind.Assemble ? ring with { Rect = ring.Rect.Grow(DomeOverlap) } : ring);
+            rings.Add(hit.Kind == Kind.ListTab ? ring with { Rect = ring.Rect with { Position = ring.Rect.Position - new Vector2(TabReach, TabReach) } } : ring);
             return;
         }
         DrawArt(art, place, frame);
@@ -321,7 +322,7 @@ public partial class AreaSchematicWindowView : Control
         if (NextShown) DrawPageArrow(AreaSchematicWindowLayout.NextArt, AreaSchematicWindowLayout.Next, new(Kind.Next, 0), faces);
 
         // The record: its art at its natural size, the discipline glyph of its product, the name and the wrapped description.
-        // ARC-UI-4230: a record with a constructor layer is the ink layer under the ruling (see ShowSheetLayers); any other is its original art, opaque with its own paper and ruling, as before.
+        // ARC-UI-4230: a record is an ink layer under the ruling (see ShowSheetLayers); without the kit's sheet it is its own art, opaque with its own paper and ruling.
         if (view.RecordArt > 0 && !layered) DrawArt(view.RecordArt, AreaSchematicWindowLayout.RecordArtAt);
         if (view.Product is { Discipline: >= 0 } product)
             DrawText(fonts.Glyph, ((char)('0' + product.Discipline)).ToString(), AreaSchematicWindowLayout.GlyphAt.X, AreaSchematicWindowLayout.GlyphAt.Y);
@@ -352,12 +353,12 @@ public partial class AreaSchematicWindowView : Control
     /// <summary>
     /// ARC-UI-4230 (TRD "Schematic record constructor"): lays the sheet from the kit's layers while the kit's schematic background shows and the set holds both the paper and the ruling: layer 1 the paper at its place, layer 2 the record's ink (the
     /// kit part of the record on show, <see cref="SteamwovenKitTable.SchematicRecords"/>) at the record's place, multiplied over the paper (<c>result = paper * ink</c>, the master opaque, white for no darkening), layer 3 the ruling over both,
-    /// subtracted (<c>result = max(0, below - drop * coverage)</c>); the window's own draw (tabs, arrows, slots, texts) follows. Returns true when the record is the ink layer; a record without a part in the set is drawn from its original art over the
-    /// paper and ruling (opaque, with its own ruling), and without the paper or the ruling in the set the window draws its stand-in sheet and every record from its art.
+    /// subtracted (<c>result = max(0, below - drop * coverage)</c>); the window's own draw (tabs, arrows, slots, texts) follows. A record without a part in the set lays the ink of its own picture
+    /// (<see cref="OwnInk"/>) there. Returns true when the record is an ink layer; without the paper or the ruling in the set the window draws its stand-in sheet and every record from its art.
     /// </summary>
     private bool ShowSheetLayers(AreaSchematicsView view)
     {
-        List<AreaKitBlendLayer.Piece> paper = [], ink = [], ruling = [];
+        List<AreaKitBlendLayer.Piece> paper = [], ink = [], own = [], ruling = [];
         var layered = false;
         if (KitBackgroundShown && AreaKitFixtures.Layer(SteamwovenKitTable.SchematicPaper) is { } sheet && AreaKitFixtures.Layer(SteamwovenKitTable.SchematicGrid) is { } grid)
         {
@@ -374,9 +375,34 @@ public partial class AreaSchematicWindowView : Control
                 AreaKitFixtures.MarkDrawn(record.Part);
                 layered = true;
             }
+            else if (view.RecordArt > 0 && Art(view.RecordArt) is HdInterfaceTexture { FrameForBoard: { } original } picture && Art(SchematicRecordInk.BareSheetArt) is HdInterfaceTexture { FrameForBoard: { } bare }
+                && (original.Width, original.Height) == SteamwovenKitTable.SchematicRecordUnits && (bare.Width, bare.Height) == SteamwovenKitTable.SchematicRecordUnits)
+            {
+                var place = new Rect2(AreaSchematicWindowLayout.RecordArtAt.X, AreaSchematicWindowLayout.RecordArtAt.Y, picture.GetWidth(), picture.GetHeight());
+                if (OwnInk(picture, original, bare) is { } drawn) own.Add(new(string.Empty, drawn, place));
+                if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, place, picture);
+                layered = true;
+            }
         }
-        _paper.Show(paper); _recordInk.Show(ink); _ruling.Show(ruling);
+        _paper.Show(paper); _recordInk.Show(ink); _ownInk.Show(own); _ruling.Show(ruling);
+        if (own.Count == 0) _ownInkMade = null;
         return layered;
+    }
+
+    /// <summary>The ink of a record's own picture (<see cref="SchematicRecordInk"/>), made once for the picture it shows; null while a worker still makes them for this scale (the window then draws again). (ARC-UI-5953)</summary>
+    private CanvasTexture? OwnInk(HdInterfaceTexture picture, AreaInterfaceFrame original, AreaInterfaceFrame bare)
+    {
+        if (picture.DrawnSource() is not { } source) return null;
+        if (_ownInkMade is { } made && ReferenceEquals(made.From, source)) return made.Texture;
+        if (picture.DrawnPixels() is not var (rgba, width, height)) return null;
+        if (SchematicRecordInk.Of(rgba, width, height, original.Rgba, bare.Rgba) is not { } ink) return null;
+        using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, ink);
+        // Drawn as its picture was: a redraw through its mip chain, for it is larger than the screen shows it, and the original's own pixels as pixels.
+        var redraw = width > picture.GetWidth();
+        if (redraw) image.Value.GenerateMipmaps();
+        var texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = redraw ? TextureFilterEnum.LinearWithMipmaps : TextureFilterEnum.Nearest };
+        _ownInkMade = (source, texture);
+        return texture;
     }
 
     // The window art; with the round view under it the lens's square is left out.
@@ -415,6 +441,7 @@ public partial class AreaSchematicWindowView : Control
         if (SlotPicture?.Invoke(component) is { } picture)
         {
             var (x, y, width, height) = AreaSchematicWindowLayout.FitPicture(rect, picture.GetWidth(), picture.GetHeight());
+            ItemPictures.DrawnBy(this, picture, (float)width / picture.GetWidth());
             DrawTextureRect(picture, new Rect2(x, y, width, height), false, component.ExpertiseOk ? Colors.White : ShadeColour);
             if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, new Rect2(x, y, width, height), picture);
         }

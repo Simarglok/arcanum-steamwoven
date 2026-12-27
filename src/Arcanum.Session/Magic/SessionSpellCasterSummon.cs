@@ -106,6 +106,11 @@ public sealed partial class SessionSpellCaster
         return list;
     }
 
+    /// <summary>the object the hover of maintain slot <paramref name="slot"/> marks on the map (<see cref="MaintainBarRules.MarkedObject"/>); null for a slot that shows no run.</summary>
+    public string? MaintainedObject(int slot) =>
+        MaintainBarRules.Hovered(_owner.QueryMaintainBar(), slot) is { } id && _owner.QuerySpellRuns()[id] is { } run
+            ? MaintainBarRules.MarkedObject(run, SummonedOf(run).FirstOrDefault()?.Id) : null;
+
     private SpellTargetObject? LastSummoned => _lastSummoned is { } entity ? _map.Object(entity) : null;
 
     /// <summary>

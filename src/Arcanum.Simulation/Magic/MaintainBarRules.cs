@@ -123,6 +123,15 @@ public static class MaintainBarRules
         return slot is >= 0 and < Slots && bar[slot] is { State: MaintainSlotState.Shown, Run: >= 0 } shown ? shown.Run : null;
     }
 
+    /// <summary>The object the hover of a slot marks on the map (0x57C3F0, MB6): the run's target (+0xA0), else its newest summoned object (the head of the list at +0x134), else its parent (+0x58);
+    /// null when the run names none, which leaves the mark as it was. The text never names this object.</summary>
+    /// <param name="summoned">The run's newest summoned object, or null.</param>
+    public static string? MarkedObject(SpellRun run, string? summoned)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        return run.Target?.Id ?? summoned ?? run.Parent?.Id;
+    }
+
     /// <summary>
     /// The bar after the run rules' notes, in order (the host's side of 0x4604A0 and 0x4604C0): a
     /// <see cref="SpellRunNoteKind.MaintainBarAdd"/> adds its run with its spell from <paramref name="runs"/> (the run still there),

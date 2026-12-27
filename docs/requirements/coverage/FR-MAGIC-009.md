@@ -16,11 +16,11 @@ tile scripts run before the placement (ARC-MAGIC-036: the target tile, spell 3, 
 
 ARC-MAGIC-1147 (MT16; [TP6–TP9](../../research/ledger/spell-runs.md#teleport-types-and-the-anti-teleport-test-arc-magic-038)): the original's teleport mode has no town map and no route points (the town map is unreachable, a click only picks, the Travel button is hidden), and the viewer matches it; the party goes with the hero through the world map's change of place (smoke stage `teleport-follow`).
 
+A pick of an area in a banned region is refused with the game's own message 640 of `mes\WorldMap.mes` in the message window (ARC-MAGIC-5761).
+
 Evidence: smoke stages `teleport-follow` and `talk-teleport`.
 
 ## Left
-
-A refused teleport shows an English text of the project instead of the game's message 640 (no issue).
 
 An object that is no creature is no portal target (no issue).
 

@@ -40,8 +40,8 @@ Read in the redraw 0x576520 and the open 0x572340; rows [IW20–IW25](../researc
 | Lines | font 0x682C74 | (145, 29), (145, 44), (145, 59), 185 × 15 | `inven_ui.mes` 9 + 6, 10 + `critter.mes` 18 + level, 11 + speed |
 | Counts | font 0x68345C | (729, 70 + 23 × i), 58 × 20 | gold, arrows, bullets, charges, fuel |
 
-Done in the viewer: backgrounds, covers, item arts (inventory art everywhere, scaled down when larger than the
-item's place), boxes with their hover art, lines, counts, names, quotes and ratings in the original's art fonts (ARC-UI-2795), the window at its place
+Done in the viewer: backgrounds, covers, item arts (a worn weapon's or armour's paper-doll art since ARC-UI-6179, else the inventory art; an inventory art larger than its
+place is scaled down), boxes with their hover art, lines, counts, names, quotes and ratings in the original's art fonts (ARC-UI-2795), the window at its place
 between the bars, the debug mode's Ctrl+Shift+J switch to the diagnostic view (ARC-UI-2764: none in play; ARC-UI-2615: nothing of it in or around the window). Barter and the other modes keep the diagnostic window;
 the loot window is done by ARC-UI-052 and the steal window by ARC-UI-065 (below).
 

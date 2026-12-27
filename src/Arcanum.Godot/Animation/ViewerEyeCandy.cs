@@ -64,37 +64,21 @@ internal interface IEyeCandyPort
 
 // Playing and drawing the eye candy of the area view (ledger EC rows); its light is in ViewerEyeCandyLight.cs. Nothing else in the game writes the state of this class (smoke stages do). It reads what runs now from the scene and asks the client
 // through its port; the client's old names for it stand in TerrainViewerEyeCandyPort.cs.
-// The casting goal plays the cast entry (6·spell) on the hero and is timed by it (CastEyeCandyAnimation: the release at the timing part's action frame, the end one pace after the step that finds its last frame);
+// A casting goal plays the cast entry (6·spell) on its caster and is timed by it (CastEyeCandyAnimation: the release at the timing part's action frame, the end one pace after the step that finds its last frame);
 // the release plays the secondary cast entry (6·spell + 4) on the hero and the EyeCandy components of the run play or remove their entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59,
 // 75, 76, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it (the
 // object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate)
-// also keeps a live light on its object while its run is shown. The sounds are in ViewerSoundEyeCandy.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the object's scale, the
+// also keeps a live light on its object while its run is shown. The sounds are in ViewerSoundEyeCandy.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the
 // AGoal hover's raised body (the host keeps its offset).
 internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort client)
 {
     private readonly ViewerScene _scene = scene;
     private readonly IEyeCandyPort _client = client;
 
-    /// <summary>One cast eye candy shown on an object (the casting goal's own animation): the entry (table index), its art id (frame 0), its parts and its timing. The eye candy of a goal run of its own is
-    /// <see cref="ShownOverlay"/> (ARC-DEV-143).</summary>
-    internal sealed class ShownEyeCandy
-    {
-        public required int Sequence { get; init; }
-        public required string Object { get; init; }
-        public required int Index { get; init; }
-        public required int Run { get; init; }
-        public required uint Art { get; init; }
-        public required EyeCandyParts Parts { get; init; }
-        public required CastEyeCandyAnimation Cast { get; init; }
-        public bool Shown => !Cast.Ended;
-    }
-
-    /// <summary>One part set the draw places: where it came from (a cast's sequence or a run's handle), its owner, entry, art, parts and frames.</summary>
+    /// <summary>One part set the draw places: the run it came from, its owner, entry, art, parts and frames.</summary>
     private readonly record struct EyeCandyDraw(string Label, string Object, int Index, uint Art, EyeCandyParts Parts, int Frame, int BackgroundFrame);
 
-    internal readonly List<ShownEyeCandy> _eyeCandies = [];
     internal Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
-    private int _eyeCandySequence;
     // Smoke seam: the entries drawn.
     internal readonly HashSet<int> _eyeCandyDrawnForSelfTest = [];
 
@@ -119,15 +103,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     internal int WeaponFlightSteps(int? weaponPrototype) =>
         AreaProjectileFlights.FlightSteps(weaponPrototype, _client.SpellData?.WeaponEyeCandy);
 
-    private const int ForegroundSlots = 7, BackgroundSlots = 7, UnderlaySlots = 4;
-
-    /// <summary>Whether the object has a free slot in every list the parts go to (0x4CCF70: a full list places nothing): the cast eye candies and the overlay runs it shows count.</summary>
-    private bool EyeCandySlotsFree(string obj, EyeCandyParts parts)
-    {
-        int Count(Func<EyeCandyParts, bool> part) => _eyeCandies.Count(e => e.Object == obj && e.Shown && part(e.Parts)) + (ShownEyeCandyHost?.Shown().Count(e => e.Owner == obj && part(e.Parts)) ?? 0);
-        return (!parts.Foreground || Count(p => p.Foreground) < ForegroundSlots) && (!parts.Background || Count(p => p.Background) < BackgroundSlots)
-            && (!parts.Underlay || Count(p => p.Underlay) < UnderlaySlots);
-    }
+    private bool CastFits(string caster, int spell) => EyeCandyHostNow()?.CastFits(caster, spell) ?? true;
 
     internal static EyeCandyParts PartsOf(SpellEyeCandyFlags flags) => AreaCastEyeCandy.Parts(flags);
 
@@ -148,35 +124,15 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     // ARC-DEV-4420: the choice of the clips is the shared AreaCastEyeCandy, the headless quest kit's too.
     private (EyeCandyClip? Timing, EyeCandyClip? Background, EyeCandyClip? Pace) EyeCandyClips(uint art, EyeCandyParts parts) => AreaCastEyeCandy.Clips(art, parts, EyeCandyClipOf);
 
-    /// <summary>The casting goal's eye candy (goal 27, 0x429F00): the cast entry on the hero, which times the release and the end. A spell without one (no art, no part, an ART that does not read, no table) releases at once.</summary>
-    internal CastEyeCandyAnimation StartCastEyeCandy(int run, int spell, long now, out CastEyeCandyAnimation probe)
+    /// <summary>A casting goal's eye candy (goal 27, 0x429F00; the hero's, an NPC's, a companion's): the cast entry on its caster, started at 0 ms for the goal's timing (the release and the end); null when none plays (no table, art, part or free place, or an ART that does not
+    /// read), and the spell then releases at once. The goal's frame holds the entry and the overlay host shows it from there.</summary>
+    internal CastEyeCandyAnimation? CastEyeCandyOn(string caster, int spell)
     {
         var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
         var parts = PartsOf(entry.Flags);
-        EyeCandyClip? timing = null, background = null, pace = null;
-        if (entry.Art is { } art && parts.Any && EyeCandySlotsFree(SessionSpellCaster.Hero, parts)) (timing, background, pace) = EyeCandyClips(art, parts);
-        var animation = new CastEyeCandyAnimation(timing, background, parts.TimesRelease, now, pace);
-        // ARC-DEV-183: a second animation of the same clips from 0 ms, for the dry run that gives the table its waits.
-        probe = new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
-        if (!animation.Immediate && entry.Art is { } shown)
-            _eyeCandies.Add(new() { Sequence = ++_eyeCandySequence, Object = SessionSpellCaster.Hero, Index = SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast),
-                Run = run, Art = shown, Parts = parts, Cast = animation });
-        GD.Print($"ARC-MAGIC-017 cast-eye-candy run={run} spell={spell} entry={SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast)}"
-            + $" art={(entry.Art is { } a ? $"0x{a:X8}" : "none")} flags={entry.Flags} timing={timing?.ToString() ?? "none"} immediate={animation.Immediate}");
-        return animation;
-    }
-
-    /// <summary>The casting goal of <paramref name="run"/> is over: its own eye candy goes at once.</summary>
-    internal void EndCastEyeCandy(int run) => _eyeCandies.RemoveAll(e => e.Run == run);
-
-    /// <summary>ARC-WORLD-102: an NPC's casting goal's eye candy (the cast entry on the NPC, its own slots), started at 0 ms for the AI host's timing of the goal; null when none plays (no table, art, part or free slot). It is not drawn on the NPC yet.</summary>
-    internal CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
-    {
-        var entry = EyeCandyTable?.Entry(spell, SpellEyeCandyTable.Cast) ?? SpellEyeCandyEntry.Empty;
-        var parts = PartsOf(entry.Flags);
-        if (entry.Art is not { } art || !parts.Any || !EyeCandySlotsFree(npc, parts)) return null;
+        if (entry.Art is not { } art || !parts.Any || !CastFits(caster, spell)) return null;
         var (timing, background, pace) = EyeCandyClips(art, parts);
-        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace);
+        return new CastEyeCandyAnimation(timing, background, parts.TimesRelease, 0, pace) { Art = art };
     }
 
     // ARC-DEV-143: the log entries already taken (by reference); a replaced cast host's entries can be flushed twice and an add must not start two runs from one entry.
@@ -197,7 +153,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         if (_eyeCandyHosts.Of(session) is { } host) return host;
         _eyeCandyHost?.LoseAll();
         _eyeCandyFacts.Clear();
-        var made = _eyeCandyHosts.Set(session, new(session, EyeCandyEntryOf, EyeCandyFactsOf, null, owner => _eyeCandies.Where(e => e.Object == owner && e.Shown).Select(e => e.Parts), _client.FireBurnerFor(session), SavedOverlayLightSlots));
+        var made = _eyeCandyHosts.Set(session, new(session, EyeCandyEntryOf, EyeCandyFactsOf, null, _client.FireBurnerFor(session), SavedOverlayLightSlots));
         made.SoundKnown = _client.EyeCandySoundKnown;
         // ARC-MAGIC-1280: the overlay runs a load restored (a maintained Illuminate) are the new host's own from its first step: their lights take their slots again.
         made.AdoptRestored();
@@ -263,15 +219,15 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     }
 
     /// <summary>
-    /// The casting goal's own eye candies go, and the drawn parts until the next step draws them again. ARC-MAGIC-5467 (ledger ES10): the overlay runs belong to the session, not to the window or the cast host: they go on across a window move and a
+    /// The drawn parts go until the next step draws them again. ARC-MAGIC-5467 (ledger ES10): a casting goal's eye candy leaves with its goal, and the overlay runs belong to the session, not to the window or the cast host: they go on across a window move and a
     /// door change, and at a map change the session keeps the travellers' and ends the others; only a replaced session's are given up here.
     /// </summary>
     internal void ClearEyeCandy(string why)
     {
         if (ShownEyeCandyHost is null) _eyeCandyHost?.LoseAll();
-        if (_eyeCandies.Count == 0 && _eyeCandyBodies.Count == 0) return;
-        GD.Print($"ARC-MAGIC-017 eye-candy-clear count={_eyeCandies.Count} why={why}");
-        _eyeCandies.Clear(); _eyeCandyBodies = [];
+        if (_eyeCandyBodies.Count == 0) return;
+        GD.Print($"ARC-MAGIC-017 eye-candy-clear parts={_eyeCandyBodies.Count} why={why}");
+        _eyeCandyBodies = [];
         _client.Canvas?.SetAreaMovingBodies(_client.AreaMovingCommands());
     }
 
@@ -295,41 +251,43 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     /// <summary>The cast log posts <paramref name="entry"/>: whether <see cref="TakeUnpostedEyeCandy"/> took its eye candy before. The answer is given once: asking takes the mark off.</summary>
     internal bool PostsEyeCandyTakenEarly(SpellCastEvent entry) => _eyeCandyTakenEarly.Remove(entry);
 
-    /// <summary>Per frame: the cast eye candies' own timing steps with their goal; the overlay runs step on the animation clock inside the frame step. Here the ended cast ones go and the parts of both are drawn.</summary>
+    /// <summary>Per frame: the parts of the casting goals and of the overlay runs are drawn; both step on the animation clock inside the frame step.</summary>
     internal void ProcessAreaEyeCandy()
     {
-        var overlays = ShownEyeCandyHost?.Shown().Any() ?? false;
-        if (_eyeCandies.Count == 0 && !overlays) { if (_eyeCandyBodies.Count > 0) { _eyeCandyBodies = []; _client.Canvas?.SetAreaMovingBodies(_client.AreaMovingCommands()); } return; }
+        // A loaded casting goal shows its eye candy before anything asked for the overlay host.
+        var overlays = (ShownEyeCandyHost ?? (_scene.Session is { } loaded && AreaEyeCandyHost.ShowsCast(loaded) ? EyeCandyHostNow() : null))?.Shown().Any() ?? false;
+        if (!overlays) { if (_eyeCandyBodies.Count > 0) { _eyeCandyBodies = []; _client.Canvas?.SetAreaMovingBodies(_client.AreaMovingCommands()); } return; }
         if (!_client.SpellMapActive) { ClearEyeCandy("the map changed"); return; }
         // A quick load replaced the session: its eye candy goes with it.
         // ARC-MAGIC-1280: the overlay runs a load restored are drawn and ended through the loaded session's cast host: it is built now, when none of its own runs would have built it (the first build keeps them, SpellCasterNow).
-        if (overlays && (_client.SpellCaster is null || !ReferenceEquals(_client.SpellCaster.Owner, _scene.Session)) && _client.SpellCasterNow() is null) return;
+        if ((_client.SpellCaster is null || !ReferenceEquals(_client.SpellCaster.Owner, _scene.Session)) && _client.SpellCasterNow() is null) return;
         if (_client.SpellCaster is null || !ReferenceEquals(_client.SpellCaster.Owner, _scene.Session)) { ClearEyeCandy("the session changed"); return; }
-        _eyeCandies.RemoveAll(e => !e.Shown);
         // ARC-MAGIC-1280: the cast host is the loaded session's now: the restored lit runs take their overlay slots, in table order.
         if (ShownEyeCandyHost is { } adopting && !ReferenceEquals(_eyeCandyAdopted, ObjectMark.Of(adopting))) { adopting.AdoptRestored(); _eyeCandyAdopted = ObjectMark.Of(adopting); }
         SyncEyeCandyBodies();
     }
 
     /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the background and the underlay ordered right before the object and the foreground right after it
-    /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the art id's draw scale
-    /// (0x5A548C; the object's own scale is taken as 100 %), the underlay unscaled; all of a shrunk object at half size (<see cref="AreaBodyStyleRules.ShrinkPart"/>); translucent parts additive and unlit.</summary>
+    /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the object's own scale times the art id's draw scale
+    /// (0x5A548C), the underlay unscaled; all of a shrunk object at half size and of a wading one lower (<see cref="AreaOverlayPartRules.PlacePart"/>); translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         if (_scene.Area is { } area && _scene.Session is { } owner && _client.ExtraArt() is { } extra)
         {
             var frames = (AreaFrameOverlay)_client.AreaFrames();
-            var draws = _eyeCandies.Select(c => new EyeCandyDraw($"c{c.Sequence}", c.Object, c.Index, c.Art, c.Parts, c.Cast.Frame, c.Cast.BackgroundFrame))
-                .Concat((ShownEyeCandyHost?.Shown() ?? []).Select(o => new EyeCandyDraw($"r{o.Handle.Slot}.{o.Handle.RunId}", o.Owner, o.Eye.Entry, o.Eye.Art, o.Parts, o.Eye.Frame, o.Eye.BackgroundFrame)));
+            var draws = (ShownEyeCandyHost?.Shown() ?? []).Select(o => new EyeCandyDraw($"r{o.Handle.Slot}.{o.Handle.RunId}", o.Owner, o.Eye.Entry, o.Eye.Art, o.Parts, o.Eye.Frame, o.Eye.BackgroundFrame));
             foreach (var shown in draws)
             {
                 if (EyeCandyCell(owner, shown.Object) is not { } cell) continue;
                 // ARC-RENDER-5382: the parts stand at the body's own anchor (its cell and pixel offsets), so they slide with it and are ordered at its cell.
                 var (stand, offsetX, offsetY, rest) = EyeCandyStand(owner, shown.Object, cell);
                 var order = EyeCandyOrder(area, shown.Object, stand, rest);
-                // The draw reads the object's flags anew for all its parts (0x43B582), so data and spell shrink alike (ARC-RENDER-5832).
-                var shrunk = AreaObjectFlags.IsShrunk(_client.SpellCastMap?.Row(shown.Object) is { } row ? AreaObjectFlags.Of(owner, shown.Object, row) : AreaObjectFlags.Of(owner, shown.Object, 0u));
+                // The draw reads the object's flags anew for all its parts (0x43B582), so data and spell shrink it alike, and a wading object is known by them too.
+                var row = _client.SpellCastMap?.Row(shown.Object);
+                var flags = row is null ? AreaObjectFlags.Of(owner, shown.Object, 0u) : AreaObjectFlags.Of(owner, shown.Object, row);
+                // The hero has no row; its body is drawn at 100 % too.
+                var scale = row is null ? 100 : AreaScenePlan.ScaleOf(row);
                 foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
                 {
@@ -353,14 +311,9 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var percent = variant == EyeCandyVariant.Underlay ? 100 : EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
-                    at = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height);
-                    var anchorX = at.X + art.Visual.HotX; var anchorY = at.Y + art.Visual.HotY;
-                    var hot = (X: art.Visual.HotX * percent / 100, Y: art.Visual.HotY * percent / 100);
-                    var destination = percent == 100 ? at : new Arcanum.Data.Terrain.TerrainRect(anchorX - hot.X, anchorY - hot.Y,
-                        Math.Max(1, art.Visual.Width * percent / 100), Math.Max(1, art.Visual.Height * percent / 100));
-                    var part = command with { Destination = destination, Hot = hot, MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
+                    var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
                         FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
-                    bodies[key] = shrunk ? AreaBodyStyleRules.ShrinkPart(part, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped) : part;
+                    bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }
             }
@@ -377,7 +330,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     /// frame that steps (none in an unfocused window).</summary>
     internal void FollowEyeCandyBodies()
     {
-        if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && _client.SpellCaster is null) { _eyeCandies.Clear(); _eyeCandyBodies = []; return; }
+        if (_eyeCandyBodies.Count > 0 && ShownEyeCandyHost is null && _client.SpellCaster is null) { _eyeCandyBodies = []; return; }
         if (_eyeCandyBodies.Count > 0 && _client.CastHostMap is { } cast && ReferenceEquals(cast, _client.ShownCastMapNow())) SyncEyeCandyBodies(publish: false);
     }
 

@@ -243,7 +243,16 @@ public sealed partial class GameSessionOwner
         var written = _writtenFlags.Flags.GetValueOrDefault(entity);
         if (written.IsEmpty) return facts;
         facts = WithWrittenMonstrous(entity, facts);
-        var traits = facts.Traits;
+        var traits = WithWrittenTraits(entity, facts.Traits);
+        return traits == facts.Traits ? facts : facts with { Traits = traits };
+    }
+
+    // The one place that says whether a critter is held (stoned, paralysed), undead or invulnerable now: the flags the session wrote over the traits its data gives. The life facts above and the
+    // combat build (WithNpcEffects) both ask it.
+    private LifeTraits WithWrittenTraits(string entity, LifeTraits traits)
+    {
+        var written = _writtenFlags.Flags.GetValueOrDefault(entity);
+        if (written.IsEmpty) return traits;
         static LifeTraits Trait(LifeTraits traits, LifeTraits trait, int set, int cleared, int bit) =>
             (set & bit) != 0 ? traits | trait : (cleared & bit) != 0 ? traits & ~trait : traits;
         traits = Trait(traits, LifeTraits.Stoned, written.SpellSet, written.SpellCleared, SessionSpellCaster.StonedSpellFlag);
@@ -252,7 +261,7 @@ public sealed partial class GameSessionOwner
         traits = Trait(traits, LifeTraits.Paralyzed, written.CritterSet, written.CritterCleared, SessionSpellCaster.ParalysedCritterFlag);
         // ARC-COMBAT-1832: the object flag 0x400000 (invulnerable, field 0x13) a script's toggle wrote lies over the data's, so the damage step (0x4B4390) and the life's damage read it.
         traits = Trait(traits, LifeTraits.Invulnerable, written.ObjectSet, written.ObjectCleared, InvulnerableObjectFlag);
-        return traits == facts.Traits ? facts : facts with { Traits = traits };
+        return traits;
     }
 
     private const int InvulnerableObjectFlag = 0x400000;

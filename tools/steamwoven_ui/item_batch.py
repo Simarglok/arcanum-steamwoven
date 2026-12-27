@@ -52,6 +52,32 @@ def item_words(data: dict, row) -> dict:
     return data["items"].get(f"{row.set}:{row.file}".lower(), {})
 
 
+def ring_sample(side: int = 768) -> "Image.Image":
+    """A piece of mail drawn by rule, whole round rings that pass through their neighbours: words alone gave the painter's knitted loops (#6219)."""
+    import numpy as np
+    from PIL import Image
+    radius, wire, across, down = 28.0, 6.0, 63, 31.5
+    yy, xx = np.mgrid[0:side, 0:side].astype(float)
+    rng = np.random.default_rng(3)
+    out, top = np.full((side, side, 3), 14.0), np.full((side, side), -np.inf)
+    for row in range(-2, int(side / down) + 3):
+        for column in range(-2, side // across + 3):
+            x, y = xx - column * across - row % 2 * across / 2 - rng.normal(0, 1), yy - row * down - rng.normal(0, 1)
+            away = np.hypot(x, y)
+            u = (away - radius) / wire
+            thick = np.sqrt(np.clip(1 - u * u, 0, 1))
+            height = thick * wire + (0.42 if row % 2 else -0.42) * x                         # neighbouring rows lean to opposite sides
+            light = np.clip(-(0.55 * x + 0.65 * y) * u / np.maximum(away, 1) + 0.55 * thick, 0, 1)
+            seen = (np.abs(u) < 1) & (height > top)
+            out[seen], top[seen] = (30 + 150 * light + 75 * light ** 8)[seen][:, None], height[seen]
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+
+
+def is_mail(data: dict, row) -> bool:
+    """Whether the item shows mail: the list `mail` of words.json, by the table's number. The census kind says too much (nets and a jacket of straps) and too little (gloves)."""
+    return row.number in data["mail"]
+
+
 def subject(data: dict, row) -> str:
     own = item_words(data, row).get("subject")
     if own:
@@ -71,7 +97,7 @@ def compose(data: dict, rows: list, key: str, canvas: tuple[int, int], grid: tup
     for n, row in enumerate(rows, 1):
         details = item_words(data, row).get("details")
         lines.append(f"{'ITEM' if len(rows) == 1 else f'CELL {n}'}: {subject(data, row)}." + (f" Keep: {details}" if details else "")
-                     + f" Surface: {data['surfaces'][kind_words(data, row.kind)['surface']]}")
+                     + f" Surface: {data['surfaces']['mail' if is_mail(data, row) else kind_words(data, row.kind)['surface']]}")
     references = [data["roles"]["original"]] + [(f"For {cell(n)}: " if len(rows) > 1 else "") + data["roles"][role] + f" (file {file})" for n, role, file in roles]
     names = {(1448, 1086): "4:3", (1254, 1254): "1:1", (1536, 1024): "3:2", (1086, 1448): "3:4", (1024, 1536): "2:3"}
     text = (folder / "picture.txt").read_text(encoding="utf-8").format(
@@ -137,6 +163,10 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
                     file = f"cell{n}-{role}.png" if len(members) > 1 else f"{role}.png"
                     references.append((f"{role.upper()} {n}" if len(members) > 1 else role.upper(), file, schematic_batch.fitted(picture)))
                     roles.append((n, role, file))
+                if is_mail(data, row):
+                    file = f"cell{n}-rings.png" if len(members) > 1 else "rings.png"
+                    references.append((f"RINGS {n}" if len(members) > 1 else "RINGS", file, ring_sample()))
+                    roles.append((n, "rings", file))
             title = "; ".join(f"{r.ident} {r.name or r.file}" for r in members)
             items.append(batch_folder.write_item(root, batch, name, title, compose(data, members, sheet["key"], sheet["canvas"], sheet["grid"], roles, folder), references, sheet["canvas"]))
             for entry, at in zip(entries, sheet["places"]):
@@ -145,7 +175,7 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
                 if entry["clash"] > core.KEY_CLASH:
                     say(f"WARNING {row.ident} {row.file}: {entry['clash']:.0%} of it leans to the {sheet['key']} ground, and more to the other: look at its edges")
             layout.append({"id": name, "canvas": list(sheet["canvas"]), "key": sheet["key"], "grid": list(sheet["grid"]), "pictures": [
-                {"set": r.set, "number": r.number, "file": r.file, "palette": r.palettes[0], "kind": r.kind, "name": r.name, "size": list(e["size"]), **at,
+                {"set": r.set, "number": r.number, "file": r.file, "palette": r.palettes[0], "kind": r.kind, "mail": is_mail(data, r), "name": r.name, "size": list(e["size"]), **at,
                  "original": f"originals/{r.stem}.png", "sha256": prompt_library.sha256_file(root / "originals" / f"{r.stem}.png")} for r, e, at in zip(members, entries, sheet["places"])]})
             say(f"{name}: {len(members)} item(s), {sheet['canvas'][0]}x{sheet['canvas'][1]}, {sheet['key']}, {min(p['scale'] for p in sheet['places'])} px a unit, {len(references)} references")
         (root / "layout.json").write_text(json.dumps({"batch": batch, "sheets": layout}, indent=1) + "\n", encoding="utf-8")
@@ -239,7 +269,7 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
             metrics[stem] = {"file": at["file"], "palette": at["palette"], "made": "drawn", "batch": batch, "sheet": sheet["id"], "source_sha256": prompt_library.sha256_file(result), **report}
             failed += bool(report["failures"])
             say(f"{stem} {at['file']}: " + ("ok" if not report["failures"] else "FAILED: " + "; ".join(report["failures"]))
-                + f" (overlap {report['overlap']}, outline {report['outline_p95']}, colour {report['colour']}, detail {report['detail_ratio']})")
+                + f" (overlap {report['overlap']}, outline {report['outline_p95']}, colour {report['colour']}, detail {report['detail_ratio']}{', cast taken off ' + format(report['cast'], '.0%') if report['cast'] else ''})")
     write_metrics(out, metrics)
     return failed
 
@@ -285,8 +315,8 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
         numbers = {k: v for k, v in entry.items() if k not in ("failures", "file", "palette", "made")}
         say(f"{stem} {row.file} ({how}): " + ("ok" if not entry["failures"] else "FAILED: " + "; ".join(entry["failures"])) + f" {numbers}")
 
-    def by_palette(base, small, own):
-        picture = core.recolour(base, small, own)
+    def by_palette(base, small, own, others=()):
+        picture = core.recolour(base, small, own, others)
         return picture, core.check_recolour(picture, own, base, small)
 
     def by_size(base, small, own):
@@ -299,11 +329,12 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
             continue
         if row.make in ("size", "recolour"):
             make(row.stem, row, row.palettes[0], known.get(row.master), f"{row.make} of {row.master.replace(':', '-')}", by_size if row.make == "size" else by_palette)
+        others = tuple(core.rgba(pictures.picture(row.file, p)) for p in row.palettes[1:])
         for palette in row.palettes[1:]:
             if pictures.picture(row.file, palette).tobytes() == pictures.picture(row.file, row.palettes[0]).tobytes():
                 say(f"{row.stem} palette {palette}: the same picture, nothing to make")
             else:
-                make(f"{row.stem}-p{palette}", row, palette, row, f"palette of {row.stem}", by_palette)
+                make(f"{row.stem}-p{palette}", row, palette, row, f"palette of {row.stem}", lambda *a, others=others: by_palette(*a, others))
     if new:
         write_metrics(masters, new)
     same = sum(row.make == "same" for row in chosen)

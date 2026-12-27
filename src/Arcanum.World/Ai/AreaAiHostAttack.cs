@@ -1,8 +1,12 @@
 // smoke zones: as src/Arcanum.World/Ai/AreaAiHost.cs
+using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Party;
 
 namespace Arcanum.World;
 
@@ -20,7 +24,7 @@ public sealed partial class AreaAiHost
 
     public AiAttackFacts AttackFacts(string id, string target)
     {
-        var line = Line(id, target, out var targetRow);
+        var line = AttackLine(id, target, out var targetRow);
         var foreign = line?.Blocker is { } blocker && !ReferenceEquals(blocker, targetRow);
         return new(AttackerInactive: !Active(id), TargetGone: Gone(target), TargetDead: DeadCritter(target), ForeignBlocker: foreign,
             // ARC-AI-3997: the attack-possible test's path (0x4294F0 through 0x426560) asks the flag builder for the flag 0x10, unlike the approach.
@@ -31,9 +35,31 @@ public sealed partial class AreaAiHost
     {
         var distance = Tile(id) is { } a && Tile(target) is { } b ? AiExecutorRules.Distance(a, b) : -1;
         var values = Values(id);
-        var line = Line(id, target, out var targetRow);
+        var line = AttackLine(id, target, out var targetRow);
         var clear = line is null || LineOfFireRules.ClearShot(line, targetRow!);
         return new(distance, values?.Weapon.Kind == WeaponKind.Weapon ? values.Range : 0, values?.Weapon.Kind == WeaponKind.Weapon, clear);
+    }
+
+    // The line of an attack: as the hero's own, a target beside the attacker is read as the original reads it in both rule modes, past what stands on the side tiles of the corner (LineOfFireRules.ReachTrace).
+    private LineOfFireTrace<AreaObjectRecord>? AttackLine(string id, string target, out AreaObjectRecord? targetRow)
+    {
+        targetRow = TryNpc(target, out var npc) ? npc.Row : null;
+        if (Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return null;
+        var (offsetX, offsetY) = ObserverOffset(id);
+        return LineOfFireRules.ReachTrace(from, offsetX, offsetY, to, map, _session.Rules.Combat);
+    }
+
+    // The walk of an attack: the original's way into the target's tile, one step short. In Steamwoven, when that ends where the target cannot be struck (or there is none), the way to the nearest cell beside it that can strike;
+    // without one the original's stays (CombatAnomalyProfile.BlockedAttackerStandsStill). A follower told to wait makes no such way round.
+    private RoutePlan AttackRoute(string id, string? target, AreaRouteSource source, CellCoord from, CellCoord to)
+    {
+        var plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to));
+        if (_session.Rules.Combat.BlockedAttackerStandsStill || target is null || _scene.LineOfFire() is not { } map || _session.QueryCompanion(id) is { Standing: CompanionStanding.Waiting } or { WaitFlag: true }) return plan;
+        var row = TryNpc(target, out var npc) ? npc.Row : null;
+        bool Strikes(CellCoord cell) => LineOfFireRules.ClearShot(LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat), row!);
+        if (plan.Outcome == RouteOutcome.Found && Strikes(ToWorld(plan.Target))) return plan;
+        var way = RoutePlanner.PlanStrike(source, ToChart(from), ToChart(to), cell => Strikes(ToWorld(cell)));
+        return way.Outcome == RouteOutcome.Found ? way : plan;
     }
 
     public int AttackCost(string id) => id == Pc

@@ -6,7 +6,7 @@ using Arcanum.Simulation.Magic;
 namespace Arcanum.World;
 
 /// <summary>A casting goal playing or queued: its run, spell and target (ARC-MAGIC-018: the object, null for a tile, and the tile its missile flies to), when it started (on the frames'
-/// clock), its eye candy (ARC-MAGIC-017: it times the release frame and the end) and whether its release frame fired.</summary>
+/// clock) and whether its release frame fired. The cast eye candy that times it is held by the goal's frame in the table (<see cref="GoalFrame.EyeCandy"/>), as any caster's.</summary>
 public sealed class HeroCastGoal(SessionSpellCaster caster, int run, int spell, string? targetObject, SpellLocation targetTile)
 {
     public SessionSpellCaster Caster { get; } = caster;
@@ -16,7 +16,6 @@ public sealed class HeroCastGoal(SessionSpellCaster caster, int run, int spell, 
     public SpellLocation TargetTile { get; } = targetTile;
     public string Target => TargetObject ?? $"tile {TargetTile.X},{TargetTile.Y}";
     public long? StartMs { get; set; }
-    public CastEyeCandyAnimation? Animation { get; set; }
     public bool Released { get; set; }
     public long? ReleasedMs { get; set; }
     // ARC-MAGIC-019: the target failed the re-check before the cast eye candy was added (0x429F00): the goal ends through the end step.
@@ -52,14 +51,13 @@ public interface IHeroCastLive
     long NowMs { get; }
     /// <summary>The spell's missile art (0x458B70), null when it has none: the cast then releases.</summary>
     uint? MissileArt(int spell);
-    /// <summary>The cast eye candy added on the hero at <paramref name="now"/> and a second animation of the same clips from 0 ms for the dry run that gives the table its waits.</summary>
-    (CastEyeCandyAnimation Shown, CastEyeCandyAnimation Probe) StartEyeCandy(int run, int spell, long now);
+    /// <summary>The hero's cast eye candy of the spell from 0 ms, which gives the table its waits and the goal's frame what it shows; null when none plays (no table, art, part or free place).</summary>
+    CastEyeCandyAnimation? CastEyeCandy(int spell);
     /// <summary>ARC-MAGIC-5457 (0x429F00, ledger ES1): the play's start asks for the cast eye candy's sound on the hero (not a restored goal's).</summary>
     void PlayCastSound(int spell);
     /// <summary>The missile launch from the hero's tile (false: not launched, the run not taken).</summary>
     bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now);
     void PlaySecondaryEyeCandy(int spell, int run);
-    void RemoveCastEyeCandy(int run);
     /// <summary>The casting goal 26 asked for on the table (the hero request boundary).</summary>
     bool StartGoalRun(int run, string? target);
     /// <summary>Before a new casting goal starts: a loaded round's rule, the walk and the attack it replaces.</summary>
@@ -168,12 +166,11 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     public void Cancel(string why)
     {
         if (Playing is { } goal && ReferenceEquals(goal.Caster.Owner, live.Session)) Stop(why);
-        else if (Playing is { } dropped) live.RemoveCastEyeCandy(dropped.Run);
         Playing = null;
         DropQueue(_queue.Count > 0 ? _queue[0].Caster : null, why);
     }
 
-    /// <summary>Per frame: the goal's guards and the cast eye candy's frames (ARC-DEV-183: the release and the end are the table's).</summary>
+    /// <summary>Per frame: the goal's guards (ARC-DEV-183: the release and the end are the table's).</summary>
     public void Tick()
     {
         // ARC-DEV-318: a restored session's casting run gets its holder back.
@@ -181,9 +178,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         if (Playing is not { } goal || live.Session is not { } owner) return;
         if (!goal.Released && owner.QueryHeroLife() is not { Status.IsActive: true }) { Stop("the hero cannot act"); return; }
         // The run is gone (a round's start sweep, an interrupt, the goal's own end): the cast host ends the goal.
-        if (live.Runs is { CastRun: null }) { End(goal, "the cast was interrupted"); return; }
-        // The overlay's frames follow the clock.
-        if (goal.Animation is { Immediate: false } play) play.Advance(live.NowMs, () => true);
+        if (live.Runs is { CastRun: null }) End(goal, "the cast was interrupted");
     }
 
     // ---- the casting goals' ports (ARC-DEV-183) ----
@@ -198,7 +193,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
 
     /// <summary>
     /// ARC-DEV-318 (MIG14 S9c): a restored session's hero casting run gets its holder back once: the playing goal from the run's top (its spell and tile from the spell run, its target from the frame) and the queue from the
-    /// goals 26 beneath it, first cast first. A goal 27 between its play's start and its action frame replays the cast eye candy from its first frame (the overlay is not saved) and asks it again whether the play releases;
+    /// goals 26 beneath it, first cast first. A goal 27 between its play's start and its action frame asks its cast eye candy again whether the play releases (what it shows goes on from the restored frame);
     /// one after its action frame is released (its run freed or begun meanwhile ends nothing more). Null when there is nothing to adopt or no cast host can be built.
     /// </summary>
     private HeroCastGoal? Adopt(int? run = null)
@@ -224,11 +219,8 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
             goal.Played = held.Top.Node >= 2;
             if (held.Top.Node == 2 && goal.Spell >= 0)
             {
-                var (animation, probe) = live.StartEyeCandy(top, goal.Spell, now);
-                goal.Animation = animation;
-                animation.PaceAfterRelease = probe.PaceAfterRelease = live.MissileArt(goal.Spell) is not null;
                 // A play whose art the body lacks now is not asked: the action frame releases, as a play with a release frame does.
-                if (!probe.Immediate) goal.NoRelease = !probe.Advance(long.MaxValue, () => true).Any(step => step.Kind == EyeCandyStepKind.Release);
+                if (live.CastEyeCandy(goal.Spell) is { Immediate: false } play) goal.NoRelease = !play.PlayThrough(live.MissileArt(goal.Spell) is not null).Releases;
             }
             // After the action frame the run was released or launched (or freed by its re-check, MG41): the goal's end frees nothing, whoever holds the slot now.
             else if (held.Top.Node >= 3) { goal.Released = true; goal.ReleasedMs = now; goal.FreedAtRelease = true; }
@@ -261,7 +253,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         return AiCastGoalStart.Started;
     }
 
-    /// <summary>The play's start (0x429F00): the target re-check, then the hero's cast eye candy, whose release frame and last frame time the goal (a dry run of the same animation gives the table its waits).</summary>
+    /// <summary>The play's start (0x429F00): the target re-check, then the hero's cast eye candy, whose release frame and last frame time the goal and which the goal's frame then holds: the overlay host shows and lights it from there.</summary>
     public AiCastSwing BeginCast(int run)
     {
         if (GoalOf(run) is not { } goal || live.Session is not { } owner) return new(false);
@@ -270,25 +262,14 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         // ARC-MAGIC-019: before the cast eye candy is added the target is checked again (0x429F00 → 0x456A90); a failure releases at once (nothing begins, MG41) and the goal ends through the end step.
         if (owner.QuerySpellRuns()[run] is { } awaiting && !goal.Caster.TargetStillValid(awaiting)) { goal.TargetFailedAtStart = true; TargetFailedAtStart++; return new(false); }
         live.PlayCastSound(goal.Spell);
-        var (animation, probe) = live.StartEyeCandy(run, goal.Spell, now);
-        goal.Animation = animation;
-        if (animation.Immediate) return new(false);
+        if (live.CastEyeCandy(goal.Spell) is not { Immediate: false } play) return new(false);
         // ARC-MAGIC-018: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1).
-        animation.PaceAfterRelease = probe.PaceAfterRelease = live.MissileArt(goal.Spell) is not null;
-        long? release = null;
-        long end = probe.StartMs;
-        foreach (var step in probe.Advance(long.MaxValue, () => true))
-        {
-            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
-            end = Math.Max(end, step.AtMs);
-        }
-        if (release is null) goal.NoRelease = true;
+        var (swing, releases) = play.PlayThrough(live.MissileArt(goal.Spell) is not null);
+        if (!releases) goal.NoRelease = true;
         goal.Played = true;
-        var swing = release is { } at
-            ? new AiCastSwing(true, (int)Math.Clamp(at - probe.StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue))
-            : new AiCastSwing(true, (int)Math.Clamp(end - probe.StartMs, 1, int.MaxValue));
         goal.PlannedReleaseMs = swing.ActionFrameMs; goal.PlannedEndMs = swing.ActionFrameMs + swing.RestMs;
-        return swing;
+        // 0x456D20 → 0x4CCF70: the goal holds what it shows, as an NPC's does (AreaAiHost.BeginCast); it leaves with the goal, whatever ends it (0x431A40, 0x429CD0).
+        return swing with { EyeCandy = play.Art is { } art ? new(art, SpellEyeCandyRules.EntryIndex(goal.Spell, SpellEyeCandyRules.Cast), -1) : null };
     }
 
     /// <summary>The play's action frame (0x42CAA0 → 0x429C40): the missile launches or the run is released; a play that never reaches its action frame releases nothing.</summary>
@@ -310,7 +291,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
                 DropQueue(goal.Caster, "a cast was refused at its start");
                 live.Refresh();
                 return;
-            case HeroCastEnd.Popped when goal is { Restored: false, Animation: { Immediate: false } }:
+            case HeroCastEnd.Popped when goal is { Restored: false, Played: true }:
                 live.Popped(goal);
                 break;
         }
@@ -333,10 +314,7 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
         goal.Released = true; goal.ReleasedMs = now;
         if (fromGate && live.MissileArt(goal.Spell) is { } missile)
         {
-            var launched = live.LaunchMissile(caster, goal, missile, now);
-            // The launch's true step restarts goal 27 one pace later (0x4246E0, delay −2).
-            if (launched && goal.Animation is { } playing) playing.PaceAfterRelease = true;
-            return launched;
+            return live.LaunchMissile(caster, goal, missile, now);
         }
         var released = caster.Release(goal.Run);
         live.Trace($"ARC-MAGIC-015 cast-release run={goal.Run} spell={goal.Spell} begun={released?.Disposition.ToString() ?? "re-check failed"}"
@@ -353,8 +331,6 @@ public sealed class AreaHeroCastGoals(IHeroCastLive live)
     {
         var caster = goal.Caster;
         Playing = null;
-        // The end node removes the cast eye candy (0x429CD0, 0x431A40).
-        live.RemoveCastEyeCandy(goal.Run);
         var ended = goal.FreedAtRelease ? null : caster.EndGoal(goal.Run, refused: !goal.Started);
         live.Trace($"ARC-MAGIC-015 cast-end run={goal.Run} spell={goal.Spell} released={goal.Released} freed={ended?.Disposition.ToString() ?? "nothing"}"
             + (why is null ? "" : " why=" + why));

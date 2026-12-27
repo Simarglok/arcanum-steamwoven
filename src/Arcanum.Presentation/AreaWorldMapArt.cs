@@ -58,7 +58,7 @@ public static class AreaWorldMapArtLayout
     /// <summary>ARC-UI-133 (WM36, WM140): the PC lens in the window's top left, the rectangle the view-window mode registers (0x550DA0, the struct built at
     /// 0x561376: the screen rectangle (25, 65, 89, 89) at 0x5C9AB8, y 24 in the window once the init (0x55F8D0) has taken the window's 41 rows off, the
     /// hole of the background art that ARC-UI-126 measured, x 25 up to 114 and y 24 up to 113, the far ends out). A left release inside it closes the window.</summary>
-    public static (int X, int Y, int Side) Lens => (AreaLensPlace.Corner((25, 24)).X, AreaLensPlace.Corner((25, 24)).Y, AreaLensPlace.Side); // ARC-UI-2714, ARC-UI-2932: over a kit frame the place of AreaKitLens (25, 23)
+    public static (int X, int Y, int Side) Lens => (AreaLensPlace.Corner((25, 24)).X, AreaLensPlace.Corner((25, 24)).Y, AreaLensPlace.Side); // ARC-UI-2714, ARC-UI-2932: over a kit frame the place of AreaKitLens, the same
 
     /// <summary>The lens's point test (0x551000 over the window's point): left and top edges in, right and bottom out; a square test, the round art is not
     /// consulted.</summary>
@@ -337,12 +337,16 @@ public sealed record AreaWorldMapArtContent(IReadOnlyDictionary<int, AreaInterfa
     public (int Longitude, int Latitude) Offsets { get; init; }
     public const string TextPath = "mes/worldmap.mes";
     public const int OffsetsEntry = 20;
-    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61) and the area colour 655 (WM45).</summary>
-    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, 655];
-    public const int ActionText = 499, MapViewText = 501, ContinentViewText = 502, ScrollText = 510, ToggleText = 512, AreaColourText = 655;
+    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61), the refused teleport 640 (WM28) and the area colour 655 (WM45).</summary>
+    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, 640, 655];
+    public const int ActionText = 499, MapViewText = 501, ContinentViewText = 502, ScrollText = 510, ToggleText = 512, TeleportRefusedText = 640, AreaColourText = 655;
 
     /// <summary>A message of <see cref="TextPath"/>, or <paramref name="fallback"/>.</summary>
     public string Text(int number, string fallback = "") => Texts.TryGetValue(number, out var text) ? text : fallback;
+
+    /// <summary>What the message window shows when a pick of the teleport mode is refused: message 640 alone, posted as type 4 (WM28, TP4; 0x460610: icon, sound 3004, stored). Null when the
+    /// player's file has no such text; the project adds no words of its own.</summary>
+    public AreaMessageEntry? TeleportRefused => Text(TeleportRefusedText) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Message, text) : null;
 
     /// <summary>The colour of an area's label: <c>WorldMap.mes</c> 655 "r, g, b" (WM45), else <see cref="AreaWorldMapArtLayout.DefaultAreaColour"/>.</summary>
     public (byte R, byte G, byte B) AreaColour => ParseColour(Text(AreaColourText)) ?? AreaWorldMapArtLayout.DefaultAreaColour;

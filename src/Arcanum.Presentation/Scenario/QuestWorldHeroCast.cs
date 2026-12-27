@@ -10,7 +10,7 @@ namespace Arcanum.Presentation.Scenario;
 public sealed record QuestCastGoalEnd(int Run, int Spell, long PlannedReleaseMs, long PlannedEndMs, long? ReleasedAfterMs, long? EndedAfterMs);
 
 /// <summary>
-/// ARC-DEV-4421: the hero's casting goal of the scenario kit, the viewer's own <see cref="AreaHeroCastGoals"/> over the kit's live side: the cast entry's eye candy times it (its art, no overlay is added and no slot is taken),
+/// ARC-DEV-4421: the hero's casting goal of the scenario kit, the viewer's own <see cref="AreaHeroCastGoals"/> over the kit's live side: the cast entry's eye candy times it (its art; the goal's frame holds it, as in the viewer),
 /// a missile leaves the hero's tile, the turn is written to the hero's body. The cast log is not posted (no object break steps or guard witnesses of a hero's spell damage).
 /// </summary>
 public sealed partial class QuestWorld
@@ -63,11 +63,7 @@ public sealed partial class QuestWorld
         public long NowMs => world._hostMs;
         public uint? MissileArt(int spell) => world.MissileArt(spell);
 
-        public (CastEyeCandyAnimation Shown, CastEyeCandyAnimation Probe) StartEyeCandy(int run, int spell, long now)
-        {
-            var (timing, background, release, pace) = world.CastClips(spell);
-            return (new(timing, background, release, now, pace), new(timing, background, release, 0, pace));
-        }
+        public CastEyeCandyAnimation? CastEyeCandy(int spell) => world.CastEyeCandyOf(spell);
 
         public bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now)
         {
@@ -78,7 +74,6 @@ public sealed partial class QuestWorld
 
         public void PlayCastSound(int spell) => world.CastSounds.Add(spell);
         public void PlaySecondaryEyeCandy(int spell, int run) { }
-        public void RemoveCastEyeCandy(int run) { }
         public bool StartGoalRun(int run, string? target) => world.Actions.Requests.Apply(new CastRequest(run, target)).Outcome == HeroRequestOutcome.Done;
         public void BeforeCastGoal() => world.Actions.StopRoute("ROUTE_REPLACED_BY_CAST");
 

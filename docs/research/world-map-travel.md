@@ -95,7 +95,7 @@ travel step.
   interrupt that companion orders also use, [OL5](ledger/social.md#companion-orders-and-loyalty-arc-res-064))
   and then 0x457450 (demaintain, [magic](magic-core-evidence.md)); both are read in [UE6](ledger/spell-runs.md#spell-run-endings-of-a-critter-arc-dev-301) and implemented (ARC-MAGIC-059).
   It hides the PC and its followers and starts the travel music: every sound stops and
-  `sound\music\arcanum.mp3` loops, with fade 25 ([SN30](audio-evidence.md#dialogue-voice-event-sounds-scripts-and-interface)). It then schedules the
+  `sound\music\arcanum.mp3` loops, with fade 25 ([ledger](ledger/ARC-UI-5757.md), [SN30](audio-evidence.md#dialogue-voice-event-sounds-scripts-and-interface)). It then schedules the
   first WorldMap event: real time, 62 ms, kind 14, [event queue](game-event-queue.md#3-event-kinds-and-consumers-s).
 - **Each event.**
   1. The PC's map position moves one direction step to the next sector centre. The segment's

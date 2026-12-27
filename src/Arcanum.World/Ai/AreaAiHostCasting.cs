@@ -2,6 +2,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Animation;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Goals;
 
@@ -66,48 +67,88 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>The facing turn (0x42C850, <see cref="SpellFacingRules.Turn"/>) the start computed: a stoned, stunned or paralysed caster
-    /// cannot turn; a turn faces the NPC toward its run's target object (its body's facing; NPC ART is not read).</summary>
+    /// cannot turn; a turn faces the NPC toward its run's target object (its body's facing). In the Original setting a caster with a casting animation
+    /// ends the turn in the next step with the art it had before (<see cref="MagicAnomalyProfile.CastAnimationUndoesTurn"/>), so it is not turned at all.</summary>
     public bool FaceCast(string id, int run)
     {
         _castFacing.Remove(run, out var facing);
         if (facing?.Kind == SpellFacingKind.Refused) return false;
-        if (facing?.Kind == SpellFacingKind.Turned && _session.QuerySpellRuns()[run]?.Target?.Id is { } target) Face(id, target);
+        if (facing?.Kind == SpellFacingKind.Turned && _session.QuerySpellRuns()[run] is { Target.Id: { } target } r
+            && !(_session.Rules.Magic.CastAnimationUndoesTurn && CastAnimationOf(r.Spell) is not null)) Face(id, target);
         return true;
     }
 
     /// <summary>
     /// The play's start (0x429F00, AG4): the target re-check (0x456A90, <see cref="SessionSpellCaster.TargetStillValid"/>), then the
     /// caster's cast eye candy (6 · spell, <see cref="AreaAiScene.CastEyeCandy"/>), whose release frame and last frame time the action
-    /// frame and the rest (<see cref="CastEyeCandyAnimation"/>, played through with a passing release). A failed re-check, goal 83's
-    /// casting animation (NPC ART is not read) or no eye candy: no play, so the release runs at once. A play whose action frame is never
+    /// frame and the rest (<see cref="CastEyeCandyAnimation"/>, played through with a passing release). A failed re-check
+    /// or no eye candy: no play, so the release runs at once. Goal 83 plays the casting animation instead (<see cref="BeginCastAnimation"/>). A play whose action frame is never
     /// reached (EC7) answers its whole length, and its action frame then releases nothing.
     /// </summary>
     [OriginalFunction(0x429F00, OriginalFunctionScope.Partial)]
     public AiCastSwing BeginCast(string id, int run, bool castAnimation)
     {
         if (_scene.Spells() is not { } caster || _session.QuerySpellRuns()[run] is not { } r) return new(false);
+        if (castAnimation) return BeginCastAnimation(id, r);
         var valid = caster.TargetStillValid(r);
-        if (!valid || castAnimation || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play)
+        if (!valid || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play)
         {
             _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = new(false), CastSounds = valid });
             return new(false);
         }
         // ARC-WORLD-105: a release that launches a missile restarts the goal one pace later (0x4246E0, SM1), as the hero's does.
-        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
-        long? release = null;
-        var end = play.StartMs;
-        foreach (var step in play.Advance(long.MaxValue, () => true))
-        {
-            if (step.Kind == EyeCandyStepKind.Release) release ??= step.AtMs;
-            end = Math.Max(end, step.AtMs);
-        }
-        var swing = release is { } at
-            ? new AiCastSwing(true, (int)Math.Clamp(at - play.StartMs, 1, int.MaxValue), (int)Math.Clamp(end - at, 0, int.MaxValue))
-            : new AiCastSwing(true, (int)Math.Clamp(end - play.StartMs, 1, int.MaxValue));
-        if (release is null) _noRelease.Add(run);
+        var (planned, releases) = play.PlayThrough(_scene.MissileArt(r.Spell));
+        // The goal holds the eye candy it shows on the caster, whoever that is; it leaves with the goal, whatever ends it (0x431A40, 0x429CD0).
+        // The spell run is the frame's own field, so the eye candy carries no tag.
+        var swing = planned with { EyeCandy = play.Art is { } art ? new(art, SpellEyeCandyRules.EntryIndex(r.Spell, SpellEyeCandyRules.Cast), -1) : null };
+        if (!releases) _noRelease.Add(run);
         _playedCasts.Add(run);
         _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = run, CastSwing = swing, CastSounds = true });
         return swing;
+    }
+
+    // The casting animation of a spell's record, or null: only two installed records have one (207 and 208, animation 14), Kerghan's.
+    private int? CastAnimationOf(int spell) => _scene.Spells()?.SpellRecord(spell)?.Run.CastAnimation is { } animation and not -1 ? animation : null;
+
+    // The clip of a casting animation on the NPC's body: the frame after the release comes at once, unless a missile flies. Null: the body has no such ART.
+    private (AreaAiAttackArt? Art, ActionClip Clip)? CastClip(string id, int animation, int spell) =>
+        TryNpc(id, out var npc) && ActionArt(npc, animation) is var (art, clip) ? (art, clip with { GoesOnAtOnce = !_scene.MissileArt(spell) }) : null;
+
+    /// <summary>
+    /// The casting animation's start (0x42A010, the steps 0x42CC80): the clip of the caster's own ART, whose action frame releases the spell. No target re-check comes before it (the release makes one). A stoned, stunned or
+    /// paralysed caster starts no clip and releases at once. So does one whose body has no such ART: the original shows its stand-in picture and loses the spell, a fault of a missing file no installed caster has. A clip that
+    /// never comes to its action frame releases nothing, as such an eye candy. The cast's sound is the overlay's (<see cref="AreaAiNoticeKind.CastOverlay"/>).
+    /// </summary>
+    [OriginalFunction(0x42A010, OriginalFunctionScope.Partial)]
+    private AiCastSwing BeginCastAnimation(string id, SpellRun r)
+    {
+        var swing = new AiCastSwing(false);
+        if (CastAnimationOf(r.Spell) is { } animation && CanAct(id) && CastClip(id, animation, r.Spell) is var (art, clip))
+        {
+            swing = clip.ReachesActionFrame ? new(true, clip.ActionMs, clip.WholeMs - clip.ActionMs) { Animation = animation } : new(true, clip.WholeMs) { Animation = animation };
+            if (!clip.ReachesActionFrame) _noRelease.Add(r.Id);
+            _playedCasts.Add(r.Id);
+            if (art is not null && RunOf(id) is { } run) _actionPlays[id] = new(run.Handle, _nowMs, art, clip);
+        }
+        _notices.Add(new(AreaAiNoticeKind.Cast, id, r.Target?.Id) { Spell = r.Spell, Run = r.Id, CastSwing = swing });
+        return swing;
+    }
+
+    // Set when the host takes over the table's runs: a clip one of them plays is the host's own picture, made again at the next frame, when the scene can read the bodies.
+    private bool _castClipsDue;
+
+    private void RestoreCastClips()
+    {
+        if (!_castClipsDue) return;
+        _castClipsDue = false;
+        foreach (var run in LiveRuns())
+        {
+            if (run.Top is not { Goal: GoalType.AttemptSpellWithAnimation, Node: > 1, Animation: > 0, SpellRun: { } cast } top || _actionPlays.ContainsKey(run.Owner)
+                || _session.QuerySpellRuns()[cast] is not { } r || CastClip(run.Owner, top.Animation, r.Spell) is not ({ } art, var clip)) continue;
+            var left = Math.Max(0, (run.DueMs - _session.QueryFrameClocks().AnimationMs) / GameSessionOwner.GoalStepClockRate);
+            var next = top.Node > 2 || !clip.ReachesActionFrame ? clip.WholeMs : clip.ActionMs;
+            _actionPlays[run.Owner] = new(run.Handle, _nowMs - (next - left), art, clip);
+        }
     }
 
     /// <summary>The play's action frame (0x429C40): a play that never reaches it releases nothing; a spell whose projectile eye candy has
@@ -115,6 +156,8 @@ public sealed partial class AreaAiHost
     public bool CastActionFrame(string id, int run)
     {
         if (_noRelease.Remove(run)) return false;
+        // A caster stoned, stunned or paralysed since its clip began steps no further in it (0x42CC80), so the spell is not released.
+        if (_session.QuerySpellRuns()[run] is { } animated && CastAnimationOf(animated.Spell) is not null && !CanAct(id)) return false;
         // ARC-DEV-289: a goal a load restored between its play's start and its action frame: the play is asked again.
         if (!_playedCasts.Remove(run) && !CastPlayReleases(id, run)) return false;
         return _session.QuerySpellRuns()[run] is { } r && _scene.MissileArt(r.Spell) ? LaunchCast(id, run, r) : ReleaseCast(id, run);
@@ -123,9 +166,10 @@ public sealed partial class AreaAiHost
     // ARC-DEV-289: whether the play BeginCast would start for the run reaches its release frame (EC7): a play that does not start releases at once, as BeginCast's.
     private bool CastPlayReleases(string id, int run)
     {
-        if (_session.QuerySpellRuns()[run] is not { } r || _scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play) return true;
-        play.PaceAfterRelease = _scene.MissileArt(r.Spell);
-        return play.Advance(long.MaxValue, () => true).Any(step => step.Kind == EyeCandyStepKind.Release);
+        if (_session.QuerySpellRuns()[run] is not { } r) return true;
+        if (CastAnimationOf(r.Spell) is { } animation) return CastClip(id, animation, r.Spell) is not var (_, clip) || clip.ReachesActionFrame;
+        if (_scene.CastEyeCandy(id, r.Spell) is not { Immediate: false } play) return true;
+        return play.PlayThrough(_scene.MissileArt(r.Spell)).Releases;
     }
 
     /// <summary>ARC-WORLD-105: the launch (0x429C40, AC8, <see cref="SessionSpellCaster.LaunchMissile"/>): the release gate marks the
@@ -194,8 +238,8 @@ public sealed partial class AreaAiHost
     /// so the queued goals play in the order they were cast, each when the goals above it have popped. A depth of 4 or more or a
     /// turn-based round refuses, freeing the run. Either way no run starts and perform keeps the current one.
     /// ARC-WORLD-108: a choice with an item casts the item's spell with the item as source (a scroll or food item spent, MG47 for the
-    /// others' run sources). NOT READY: a cast while goal 82 or 83 is at the run's bottom, which the original starts as a second run
-    /// beside it (AC5; the host holds one run per NPC): it starts no run.
+    /// others' run sources). A cast while goal 83 is at the run's bottom starts nothing, as in the original, and
+    /// no AI pass comes to it: the gate stops above priority 2 (ledger R6284-6). NOT READY: a script's cast over goal 82, which has priority 3, replaces it in the original; here it starts nothing (#6310).
     /// </summary>
     public AiCastStart Cast(string npc, AiPassChoice choice)
     {
@@ -203,7 +247,7 @@ public sealed partial class AreaAiHost
         if (_scene.Spells() is not { } caster) return new(null);
         if (RunOf(npc)?.Bottom.Goal is GoalType.CastSpellWithAnimation or GoalType.AttemptSpellWithAnimation)
         {
-            Trace(npc).Cast = $"cast {choice.Spell} not started (goal 82 or 83 plays: a second run)";
+            Trace(npc).Cast = $"cast {choice.Spell} not started (goal 82 or 83 plays)";
             return new(null);
         }
         // ARC-DEV-241: a script's cast (ScriptCast) runs the same body with the script entry point (no cost, no line of fire, the free and unresistable flags).
@@ -215,7 +259,12 @@ public sealed partial class AreaAiHost
         if (attempt.RunId is not { } run) return new(null);
         var castAnimation = (caster.SpellRecord(choice.Spell)?.Run.CastAnimation ?? -1) != -1;
         if (RunOf(npc) is not { } held || held.Bottom.Goal is not (GoalType.CastSpell or GoalType.AttemptSpell))
+        {
+            // Beside goal 82 the start plays the cast entry once as an overlay run of its own; goal 83 shows none, and a cast queued below starts none.
+            if (castAnimation && _session.QuerySpellRuns()[run] is { } started && caster.TargetStillValid(started))
+                _notices.Add(new(AreaAiNoticeKind.CastOverlay, npc, started.Target?.Id) { Spell = choice.Spell, Run = run });
             return new(run, CastAnimation: castAnimation);
+        }
         var depth = held.Frames.Length - 1;
         var queued = caster.Queue(run, depth);
         Trace(npc).Cast += $" queue depth={depth} {queued}";

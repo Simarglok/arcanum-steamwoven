@@ -14,11 +14,11 @@ With a game folder the world map is a window in the original's form (ARC-UI-073:
 
 on another map `W` opens only in debug mode or when the hero stands in a sector with a town map.
 
-Random encounters stop a journey (ARC-WORLD-1159, FR-TRAVEL-003).
+Random encounters stop a journey (ARC-WORLD-1159, FR-TRAVEL-003). It plays the original's travel music, and no NPC acts while it runs, as with the original's hidden party (ARC-UI-5757).
 
 ## Left
 
-The journey plays no travel music (no issue) and the hero's party is not hidden from the world while it lasts (no issue).
+The followers do not stop their attacks when a journey starts ([#6313](https://github.com/Simarglok/arcanum-steamwoven/issues/6313)).
 
 A journey under way is not saved, as in the original.
 

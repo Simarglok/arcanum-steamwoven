@@ -123,7 +123,8 @@ public sealed class AreaAiFollowerTests
         PartyConsentFacts? joinFacts = null, Func<string, PartyConsentFacts?>? followFacts = null, AiParameterTable? table = null, CellCoord? enemyAt = null, bool enemyLed = false, int companionAlignment = 0, bool spells = false, int companionCharisma = 20, int companionConstitution = 20,
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
-        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human)
+        uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human,
+        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -180,7 +181,8 @@ public sealed class AreaAiFollowerTests
         if (corner is { } c) objects[new(c.X, c.Y)] = [new(Key(9), new(c.X, c.Y), 5, CardinalTraversalCoverage.Supported,
             CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST")];
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain,
-            objects, new Dictionary<AreaStepCell, AreaStepWallEdge[]>());
+            objects, wall is not { } w ? new Dictionary<AreaStepCell, AreaStepWallEdge[]>()
+                : new() { [new(w.Tile.X, w.Tile.Y)] = [new(Key(9), new(w.Tile.X, w.Tile.Y), w.Edge, false, AreaStepEdgeRule.Block, "TEST", RawRotation: 0)] });
         var walks = new Walks(new(Entity(1), Npc(1, start, healer ? 5 : 0, alignment: companionAlignment), start));
         // ARC-SCRIPT-1996: a cast host over the same rows (the healer talk's spell of a companion), as the viewer builds it: an invented healing spell, the host forward-referenced for the movers.
         AreaAiHost? built = null;
@@ -194,7 +196,7 @@ public sealed class AreaAiFollowerTests
         var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], combat, () => HeroCell);
         var scene = empty with
         {
-            LineOfFire = openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
+            LineOfFire = line is not null ? () => line : openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
             ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
             AttackArt = attackArt ?? empty.AttackArt,
             Shared = empty.Shared with
@@ -204,7 +206,8 @@ public sealed class AreaAiFollowerTests
                 FollowFacts = followFacts ?? empty.Shared.FollowFacts, Parameters = table,
             },
         };
-        var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
+        if (mode != RuleMode.Steamwoven) session.SelectRules(mode);
+        var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), round ?? new AreaCombatWorld(1, () => [], _ => null));
         built = host;
         return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
     }
@@ -235,7 +238,7 @@ public sealed class AreaAiFollowerTests
     [TestMethod]
     public void Out_of_danger_a_companion_heals_the_hurt_hero_with_its_healing_item_through_the_heal_skill()
     {
-        var (session, host, _, _, companion) = Open(healer: true);
+        var (session, host, _, _, companion) = Open(healer: true, attackArt: (_, wanted) => new(wanted.Animation, 0, 0, 9, 8, 7));
         var item = Entity(2);
         Assert.AreEqual(item, host.HealingItem(companion));
         Assert.IsFalse(host.Heal(companion), "nobody is hurt");
@@ -249,6 +252,9 @@ public sealed class AreaAiFollowerTests
         host.Perform(companion);
         Assert.AreEqual(GoalType.UseSkill, host.RunOf(companion)?.Bottom.Goal, $"perform starts goal 33: {host.TraceOf(companion)?.Perform}");
         Assert.IsTrue(host.Holds(companion), "the skill run holds the companion's own walk");
+        for (var frame = 0; frame < 40 && host.ActionPose(companion, host.NowMs) is null; frame++) host.Frames().AdvanceHost(50);
+        Assert.AreEqual(12, host.ActionPose(companion, host.NowMs)?.Play.Art.Animation, "the companion's body plays its skill clip");
+        Assert.AreEqual(hurt, session.QueryHeroLife()!.Status.HitPoints, "and has not healed yet: the heal comes with the action frame");
         var heal = Run(host, companion).Single(n => n.Kind == AreaAiNoticeKind.Skill).Heal
             ?? throw new AssertFailedException(host.TraceOf(companion)?.Skill ?? "no heal");
         Assert.AreEqual(GameSessionDisposition.Changed, heal.Disposition, $"{heal.Failure}");
@@ -1218,6 +1224,98 @@ public sealed class AreaAiFollowerTests
         Assert.IsTrue(outcome.Pass?.Pass is { Gate.Passed: true }, $"the stop's interrupt came first: the pass's gate finds it idle ({outcome.Pass?.Pass?.Gate?.Stop})");
         Assert.IsNull(host.RunOf(companion), "the attack run ended");
         Assert.IsFalse(host.Holds(companion), "its own walk follows the hero again");
+    }
+
+    // A line-of-fire map with one wall piece or one crate on it.
+    private sealed class CornerLine((CellCoord Tile, int Edge)? wall, CellCoord? crate) : ILineOfFireMap<AreaObjectRecord>
+    {
+        private readonly ClearLine _open = new();
+        public bool Contains(CellCoord tile) => _open.Contains(tile);
+        public CellCoord? Step(CellCoord from, int rotation) => _open.Step(from, rotation);
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) =>
+            wall == (tile, edge) ? [new LineOfFirePiece<AreaObjectRecord>(Npc(9, tile), LineOfFirePieceKind.Solid, 0)] : [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) =>
+            crate == tile ? [new LineOfFireObject<AreaObjectRecord>(Npc(9, tile), false, 0)] : [];
+    }
+
+    // The attacker stands at (x + 1, y + 1) of its target; the wall on the edge between the target's tile and (x, y + 1) stops the diagonal line, the tile (x + 1, y) is open.
+    [TestMethod]
+    public void An_attacker_at_a_wall_corner_steps_to_a_free_cell_and_strikes_in_Steamwoven_and_stands_in_Original()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+            foreach (var hostile in new[] { false, true })
+            {
+                var struck = hostile ? HeroCell : EnemyCell;
+                var start = new CellCoord(struck.X + 1, struck.Y + 1);
+                var wall = (new CellCoord(struck.X, struck.Y + 1), 7);
+                var (session, host, walks, enemy, companion) = Open(companionAt: hostile ? null : start, enemyAt: hostile ? start : null, line: new CornerLine(wall, null), wall: wall, mode: mode);
+                var (attacker, target) = hostile ? (enemy, Pc) : (companion, enemy);
+                var name = $"{mode} {(hostile ? "an enemy of the hero" : "a companion")}";
+                Assert.IsTrue(host.AttackFacts(attacker, target).ForeignBlocker, name + ": the wall is in the line");
+                host.PerformAttack(attacker, target);
+                var hit = Run(host, attacker).Any(n => n.Kind == AreaAiNoticeKind.Hit && n.Npc == attacker && n.Target == target);
+                Assert.AreEqual((mode == RuleMode.Steamwoven, mode == RuleMode.Steamwoven ? new CellCoord(struck.X + 1, struck.Y) : start), (hit, host.Tile(attacker)!.Value), $"{name}: {host.TraceOf(attacker)?.Step}");
+                if (hit) continue;
+                // The next attack runs the same way.
+                host.PerformAttack(attacker, target);
+                Run(host, attacker);
+                Assert.AreEqual(start, host.Tile(attacker), name);
+            }
+    }
+
+    [TestMethod]
+    public void In_a_round_the_step_round_the_corner_is_paid_and_Original_ends_the_subturn()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+            var wall = (new CellCoord(EnemyCell.X, EnemyCell.Y + 1), 7);
+            var critter = SessionCombatant.Critter(Entity(1));
+            var world = new AreaCombatWorld(1, () => [new(SessionCombatant.Hero, HeroCell, 0, null), new(critter, start, 0, null), new(SessionCombatant.Critter(Entity(0)), EnemyCell, 0, null)],
+                entity => new SessionCombatantFacts { Speed = entity == Entity(1) ? 20 : 7, Life = new LifeFacts() });
+            var (session, host, walks, enemy, companion) = Open(companionAt: start, line: new CornerLine(wall, null), wall: wall, mode: mode, round: world);
+            Assert.AreEqual(GameSessionFailure.None, session.StartCombatRound(session.Version, world).Failure);
+            for (var i = 0; i < 3 && session.QueryCombatRound()!.Actor != critter; i++) session.EndCombatTurn(session.Version, session.QueryCombatRound()!.Actor, world);
+            Assert.AreEqual(critter, session.QueryCombatRound()!.Actor, "the companion's subturn");
+            var points = session.QueryCombatRound()!.ActionPoints;
+            host.ObserveRound(); // the round's start ends the runs of its participants
+            host.PerformAttack(companion, enemy);
+            var swung = false;
+            for (var frame = 0; frame < 100 && !swung && ActsOn(host, companion); frame++)
+            {
+                host.Frames().AdvanceGame(400);
+                swung = host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Swing && n.Npc == companion);
+            }
+            var left = session.QueryCombatRound() is { } round && round.Actor == critter ? round.ActionPoints : 0;
+            Assert.AreEqual((mode == RuleMode.Steamwoven, mode == RuleMode.Steamwoven ? 1 : 0), (swung, walks.Steps), $"{mode}: {host.TraceOf(companion)?.Perform} {host.TraceOf(companion)?.Step}");
+            Assert.AreEqual(mode == RuleMode.Steamwoven ? points - TurnBasedRules.StepCost(true, 20) - host.AttackCost(companion) : 0, left, $"{mode}: {points} points before");
+        }
+    }
+
+    [TestMethod]
+    public void A_companion_told_to_wait_makes_no_way_round_a_corner()
+    {
+        var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+        var wall = (new CellCoord(EnemyCell.X, EnemyCell.Y + 1), 7);
+        var (_, host, _, enemy, companion) = Open(companionWaits: true, companionAt: start, line: new CornerLine(wall, null), wall: wall);
+        host.PerformAttack(companion, enemy);
+        Run(host, companion);
+        Assert.AreEqual(start, host.Tile(companion));
+    }
+
+    // The Crash Site's case: a thing on a side tile of the corner stops no blow at a target beside the attacker (0x43FE00, the last step), in both rule modes.
+    [TestMethod]
+    public void A_thing_beside_the_corner_does_not_keep_a_companion_from_striking()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+            var crate = new CellCoord(EnemyCell.X, EnemyCell.Y + 1);
+            var (_, host, walks, enemy, companion) = Open(companionAt: start, corner: crate, line: new CornerLine(null, crate), mode: mode);
+            host.PerformAttack(companion, enemy);
+            Assert.IsTrue(Run(host, companion).Any(n => n.Kind == AreaAiNoticeKind.Hit && n.Npc == companion && n.Target == enemy), $"{mode}: {host.TraceOf(companion)?.Step}");
+            Assert.AreEqual(0, walks.Steps, $"{mode}: from where it stood");
+        }
     }
 
     [TestMethod]
@@ -2501,6 +2599,33 @@ public sealed class AreaAiFollowerTests
         scene.Host.HitFollower(scene.Companion, deliberate: false);
         AssertLeft(scene, left: true);
         CollectionAssert.AreEqual(new[] { (before, new LoyaltyLines(1800, 1899), before + 1) }, calls, "no roll: the pick is the first draw");
+    }
+
+    // The reasons of the AI host for which a follower's pass does not come to the loyalty step (0x4AC380 after the gate 0x4A8570 and the goal test 0x423300, ledger OL18, OL19).
+    [TestMethod]
+    public void A_followers_pass_misses_the_loyalty_step_while_it_fights_runs_a_goal_talks_or_cannot_act_but_not_while_it_is_paralysed()
+    {
+        var (session, host, _, enemy, companion) = Open();
+        Assert.IsFalse(host.PassMissesLoyalty(companion), "it stands by the hero");
+        foreach (var goal in new[] { GoalType.Fidget, GoalType.AttemptSpell })
+        {
+            Leftover(host, companion, goal);
+            Assert.IsTrue(host.PassMissesLoyalty(companion), $"{goal} is a goal of the action class");
+            host.Session.KillGoals(companion);
+            Assert.IsFalse(host.PassMissesLoyalty(companion), $"{goal} is gone");
+        }
+        void Flag(SessionObjectFlagField field, int flag, bool on) => session.WriteObjectFlag(session.Version, companion, field, flag, on);
+        Flag(SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
+        Assert.IsFalse(host.PassMissesLoyalty(companion), "the gate lets a paralysed one pass");
+        Flag(SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true);
+        Assert.IsTrue(host.PassMissesLoyalty(companion), "stoned");
+        Flag(SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, false);
+        Assert.IsFalse(host.PassMissesLoyalty(companion));
+        session.SetDangerState(session.Version, new SessionDangerRequest { Entity = companion, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(enemy) });
+        Assert.IsTrue(host.PassMissesLoyalty(companion), "in danger");
+
+        var talking = Open(dialogPartner: Entity(1));
+        Assert.IsTrue(talking.Host.PassMissesLoyalty(talking.Companion), "the hero talks with it");
     }
 
     // ARC-AI-1677 (AC3, 0x4AC380): the loyalty step's own leave (not the hero's hit) says the refusal line of its reason after JILTED is set, when the follower is active.

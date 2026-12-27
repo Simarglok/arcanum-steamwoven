@@ -10,9 +10,11 @@ Related: the teleportation spell cast rule refuses (`SpellInvocationRefusal.Anti
 
 The teleport mode has no town map, route points or Travel button, as in the original (ARC-MAGIC-1147), and the party lands with the hero (stage `teleport-follow`).
 
+A refused pick posts the game's own message 640 of `mes\WorldMap.mes` to the message window (type 4, [WM28](../../research/ledger/ui-audio.md), ARC-MAGIC-5761); the map stays open and nothing is paid (stage `teleport-follow`).
+
 ## Left
 
-The refusal is shown with an English caption instead of the game's message 640 (no issue).
+The other refusals of the world map show the project's English text ([#6312](https://github.com/Simarglok/arcanum-steamwoven/issues/6312)).
 
 The network host branch is deferred.
 

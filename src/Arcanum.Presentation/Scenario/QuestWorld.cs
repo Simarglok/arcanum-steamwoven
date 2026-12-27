@@ -221,6 +221,7 @@ public sealed partial class QuestWorld : IDisposable
             CreatedRow = entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
             // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
             Critter = number => ScriptCritterRow(number) is not null,
+            Item = number => (_scriptItems ??= new AreaPrototypeItems(_stack)).ScriptItem(number), DropMap = DropMap, // the items a script makes, as the viewer gives them
             CritterMade = entity => QueuedInventories.Add(entity),
             TransformMade = _ => SyncCreatedCritters(),
             CritterCell = critter => CellOf(critter.Code), SectorEntries = SectorEntriesNow,
@@ -345,6 +346,7 @@ public sealed partial class QuestWorld : IDisposable
         public Func<int, SessionSummonPrototype?>? CreatedPrototypes => world._summonPrototypeOf ??= world.SummonPrototype;
     }
     private Func<int, SessionSummonPrototype?>? _summonPrototypeOf;
+    private AreaPrototypeItems? _scriptItems;
     internal AreaPortals Portals => _portals;
     internal AreaDoorHost Doors => _doors;
 
@@ -480,7 +482,7 @@ public sealed partial class QuestWorld : IDisposable
 
     private void RecordCast(AreaAiNotice notice)
     {
-        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse) CastNotices.Add(notice);
+        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse or AreaAiNoticeKind.CastOverlay) CastNotices.Add(notice);
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.

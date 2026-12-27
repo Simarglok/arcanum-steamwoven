@@ -397,6 +397,7 @@ public partial class TerrainViewerApp
     /// with the loaded one, and comes back with the shown map when it is not.</summary>
     private void QuickLoadOtherMap(GameSessionOwner loaded, AreaMapDestination map, string status, AreaLoadMessageRoute messages = AreaLoadMessageRoute.None)
     {
+        if (messages == AreaLoadMessageRoute.Result) CarryMenuSurfacesAcrossLoad(); // the load window or the menu ends once the map is there, or comes back with the failure (ARC-UI-6272)
         StopWorldRoute("QUICK_LOAD");
         CancelAreaUseApproach("quick load"); CancelTalkApproach("quick load"); CancelInventoryApproach("quick load"); CancelAreaAttack("quick load");
         ClearAreaProjectiles("quick load");
@@ -436,7 +437,7 @@ public partial class TerrainViewerApp
         StopWorldRoute("QUICK_LOAD");
         CancelAreaUseApproach(reason); CancelTalkApproach(reason); CancelInventoryApproach(reason); CancelAreaAttack(reason);
         // ARC-COMBAT-016: the flights of the replaced session are given up.
-        ClearAreaProjectiles(reason);
+        ClearAreaProjectiles(reason); _maintainMark.Clear();
         if (_areaTransitions?.Cancel() is { } dropped) GD.Print($"ARC-WORLD-011 {reason} dropped the queued transfer to=" + dropped.ToMap);
         if (_mapTransfers?.Clear() is { } queued) GD.Print($"ARC-WORLD-038 {reason} dropped the queued transfer to=" + queued.To.Name);
         var actor = loaded.QueryActor();

@@ -114,7 +114,7 @@ public partial class TerrainViewerApp
         {
             var (frame, detail) = icons.PaperFrame(id);
             GD.Print($"ARC-UI-1884 quantity icon aid=0x{id:X8} {(frame is null ? "not read" : $"{frame.Width}x{frame.Height}")} {detail}");
-            if (frame is not null) _quantityIcon = HotkeyTexture(frame);
+            if (frame is not null) _quantityIcon = ItemPictures.Texture(frame);
         }
         return _quantityIcon;
     }

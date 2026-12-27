@@ -232,10 +232,9 @@ public sealed class AreaCompanion
     public CompanionStanding Standing { get; internal set; }
     public CompanionFollowUpdate LastUpdate { get; internal set; }
     public int Jumps { get; internal set; }
-    /// <summary>ARC-WORLD-045: whether the companion's follow goal lives (the original's goal starts when the leader is beyond the
-    /// start distance and is never ended by the goal itself, OL19); it ends when the companion stops following, a conversation
-    /// with it starts, or the group is rebuilt (a map change or a load). The loyalty step runs only without it (decision D5).</summary>
-    public bool FollowGoal { get; internal set; }
+    /// <summary>Whether a run of the companion's own walk lives: after its leader, to an ordered tile or off a shared cell, up to the end of its last step. An arrival, a refused step or an interrupt ends the
+    /// whole run and nothing is left of it (ledger OL19, R5879). The loyalty step runs only without one (decision D5).</summary>
+    public bool FollowGoal => Follow.Route.Status == RouteFollowStatus.Following || Grid.State.Phase != MovementPhase.Settled;
     /// <summary>ARC-WORLD-045: when the companion's next AI tick (and loyalty step) is due, or null before its first.</summary>
     public SimulationTime? NextAiTick { get; internal set; }
     /// <summary>ARC-WORLD-075: whether the companion's walk passes living critters, set from the session at each
@@ -257,6 +256,17 @@ public sealed class AreaCompanion
     public bool RunRefused { get; internal set; }
     /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
     internal bool FollowRunning { get; set; }
+    // The leader's step last compared, and the answer: a Speed is read once a step.
+    private (ActiveSegment Step, bool Outpaced)? _leaderStep;
+    /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
+    internal bool? OutpacedBy(MovementState leader)
+    {
+        if (leader.Segment is not { } step) return null;
+        if (_leaderStep is { } known && ReferenceEquals(known.Step, step)) return known.Outpaced;
+        var outpaced = Grid.StepTime(MovementGait.Walk, step.Direction) is { } own && own.Value.CompareTo(step.Duration.Value * ExactScalar.Create(5, 4)) > 0;
+        _leaderStep = (step, outpaced);
+        return outpaced;
+    }
     /// <summary>ARC-RENDER-5384: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset => _mapOffset ??= new AreaAiNpc(Entity, Speaker.Row, default).MapOffset;
     private (int X, int Y)? _mapOffset;
@@ -470,6 +480,9 @@ public sealed class AreaCompanionGroup
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
 
+    /// <summary>Whether a spell or a state keeps the companion from walking after its leader (<see cref="AreaAiHost.FollowHoldOf"/>).</summary>
+    public Func<string, FollowHold>? HoldOf { get; set; }
+
     /// <summary>ARC-RENDER-5384: whether the walk the AI host gives a companion has steps left: its body rests between them, but the walk is not over. Null: none.</summary>
     public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
@@ -504,7 +517,7 @@ public sealed class AreaCompanionGroup
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
-    /// and the follow goal plans again from there. False for a companion not here or one with no goal running.</summary>
+    /// and only the start distance begins another run. False for a companion not here or one with no goal running.</summary>
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
@@ -591,16 +604,16 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions) companion.Standing = session.QueryCompanion(companion.Entity).Standing;
     }
 
-    /// <summary>ARC-WORLD-045: a conversation with the companion interrupts its goals, the follow goal too (OL19).</summary>
+    /// <summary>ARC-WORLD-045: a conversation with the companion interrupts its goals (0x424070 at level 2, which a walk yields to): its own walk ends with the step under way.</summary>
     public void InterruptGoals(AreaObjectKey key)
     {
-        foreach (var companion in _companions.Where(c => c.Key == key)) companion.FollowGoal = false;
+        foreach (var companion in _companions.Where(c => c.Key == key)) companion.Follow.Interrupt(companion.Grid.State.Time);
     }
 
     /// <summary>
     /// ARC-WORLD-045: the AI ticks due at <paramref name="now"/> (the PC stands as <paramref name="pc"/>). A following companion's
     /// tick runs the session's loyalty step (<see cref="GameSessionOwner.RunLoyaltyStep"/>) with the facts the host gives (none:
-    /// no step) and whether its follow goal lives, then schedules its next tick by its distance to the PC
+    /// no step) and whether a run of its walk lives or its pass starts one, then schedules its next tick by its distance to the PC
     /// (<see cref="AreaCompanionLoyalty.AiTickDelayMs"/>); a waiting or free companion has no tick. Returns each step's result.
     /// </summary>
     public IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> Loyalty(GameSessionOwner session, MovementState pc, SimulationTime now,
@@ -610,20 +623,32 @@ public sealed class AreaCompanionGroup
         var results = new List<(AreaCompanion, SessionLoyaltyResult)>();
         foreach (var companion in _companions)
         {
-            companion.Standing = session.QueryCompanion(companion.Entity).Standing;
-            if (companion.Standing != CompanionStanding.Following) { companion.FollowGoal = false; companion.NextAiTick = null; continue; }
-            // A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
-            if (companion.NextAiTick is { } due && now.Value < due.Value &&
-                due.Value <= now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000)) continue;
-            var delay = AreaCompanionLoyalty.AiTickDelayMs(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell));
+            var record = session.QueryCompanion(companion.Entity);
+            companion.Standing = record.Standing;
+            var following = companion.Standing == CompanionStanding.Following;
+            // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
+            if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
+            if (!AiPassDue(companion, now)) continue;
+            var distance = FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell);
+            var delay = AreaCompanionLoyalty.AiTickDelayMs(distance);
             companion.NextAiTick = new SimulationTime(now.Value + ExactScalar.Create(delay, 1000));
-            if (facts(companion) is not { } stepFacts) continue;
-            var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, companion.FollowGoal);
-            if (result.Step is { Kind: LoyaltyStepKind.Left }) { companion.Standing = CompanionStanding.Free; companion.FollowGoal = false; }
+            if (!following || facts(companion) is not { } stepFacts) continue;
+            // Beyond the start distance the pass has just started a run (0x4346A0 comes before the test, OL19), also one that finds no way and ends at once here; only a follower that cannot act starts none (0x4348E0).
+            var runs = companion.FollowGoal || distance > FollowDistanceRules.StartOf(record.SpreadOut) && HoldOf?.Invoke(companion.Entity) != FollowHold.Held;
+            var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, runs);
+            if (result.Step is { Kind: LoyaltyStepKind.Left }) companion.Standing = CompanionStanding.Free;
             results.Add((companion, result));
         }
         return results;
     }
+
+    // Whether the companion's AI pass is due (none scheduled: yes). A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
+    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
+        || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
+
+    // What the follow decision asks of this companion at the frame, with its leader's movement.
+    private FollowFacts FactsOf(GameSessionOwner session, AreaCompanion companion, MovementState leader, SimulationTime frontier) =>
+        new(session.Rules.Navigation, AiPassDue(companion, frontier), () => companion.OutpacedBy(leader), () => HoldOf?.Invoke(companion.Entity) ?? FollowHold.None);
 
     /// <summary>
     /// One frame: the PC stands as <paramref name="pc"/> after its advance to <paramref name="frontier"/>; each
@@ -650,7 +675,7 @@ public sealed class AreaCompanionGroup
             var held = HeldByAi?.Invoke(companion.Entity) == true;
             if (heldOnly && !held) continue;
             var update = held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
-                : FollowDecision(session, companion, record, pc.CommittedCell, frontier);
+                : FollowDecision(session, companion, record, pc, frontier);
             // ARC-COMBAT-5726: whether the companion ran up to this frame by its own follow decision (a run under way, for the Original setting).
             var ran = companion.FollowRunning;
             companion.LastUpdate = update;
@@ -665,10 +690,6 @@ public sealed class AreaCompanionGroup
                 companion.RunRefused = !AiExecutorRules.KeepsRunning(facts, ran && session.Rules.Navigation.OverloadedRunnerRunsOn);
                 companion.FollowRunning = update.Action == FollowAction.Run && !companion.RunRefused;
             }
-            // ARC-WORLD-045: an approach starts the follow goal, which then lives until something interrupts it.
-            // ARC-SCRIPT-1136 (CF9): a follower that carries the wait bit is waiting for the AI (the non-combat perform returns "waiting"), so it follows nobody.
-            if (record.Standing != CompanionStanding.Following || record.WaitFlag || held) companion.FollowGoal = false;
-            else if (update.Action is FollowAction.Walk or FollowAction.Run or FollowAction.Jump) companion.FollowGoal = true;
             if (update.JumpTo is { } jump)
             {
                 if (!Admitted(_steps, _chart, jump)) continue;
@@ -696,16 +717,17 @@ public sealed class AreaCompanionGroup
     /// its leader a companion of this group) follows that leader's committed cell, as the original's non-combat perform makes no leader-type test (docs/world/party-runtime.md); one whose leader this group does not hold,
     /// or that waits, holds.
     /// </summary>
-    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, CellCoord pc, SimulationTime frontier)
+    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, MovementState pc, SimulationTime frontier)
     {
         if (session.QueryNpcLink(companion.Entity) is { } link)
         {
             var leader = _companions.FirstOrDefault(c => c.Entity == link.Leader);
-            return leader is null || record.WaitFlag
-                ? companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, false, frontier)
-                : companion.Follow.Update(companion.Grid.State, leader.Grid.State.CommittedCell, record.SpreadOut, true, frontier);
+            return Decide(leader?.Grid.State ?? pc, leader is not null && !record.WaitFlag);
         }
-        return companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, record.Standing == CompanionStanding.Following && !record.WaitFlag, frontier);
+        return Decide(pc, record.Standing == CompanionStanding.Following && !record.WaitFlag);
+
+        CompanionFollowUpdate Decide(MovementState leader, bool following) =>
+            companion.Follow.Update(companion.Grid.State, leader.CommittedCell, record.SpreadOut, following, frontier, FactsOf(session, companion, leader, frontier));
     }
 
     /// <summary>

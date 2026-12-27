@@ -208,7 +208,7 @@ public sealed class CreatedPieces5460Tests
         for (var t = 1; t <= 40; t++)
         {
             if (grid.State.CommittedCell == East(1) && session.QueryCreatedObjects(Map).Count == 0) foreach (var dy in new[] { -1, 0, 1 }) Put(session, Wall, new(Start.X + 4, Start.Y + dy));
-            follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(t));
+            follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(t), new(Arcanum.Simulation.Navigation.NavigationRuleProfile.Steamwoven));
             Assert.IsTrue(follow.Drive(grid.State, SimulationTime.At(t), (until, batches) => grid.Advance(until, batches.ToArray()).Movement).Completed);
             seen.Add(grid.State.CommittedCell);
         }
@@ -231,7 +231,7 @@ public sealed class CreatedPieces5460Tests
         {
             for (var i = 0; i < count; i++)
             {
-                follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(++t));
+                follow.Update(grid.State, East(14), spreadOut: false, following: true, SimulationTime.At(++t), new(Arcanum.Simulation.Navigation.NavigationRuleProfile.Steamwoven, Pass: false));
                 follow.Drive(grid.State, SimulationTime.At(t), (until, batches) => grid.Advance(until, batches.ToArray()).Movement);
             }
         }

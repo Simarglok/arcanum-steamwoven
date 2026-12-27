@@ -13,7 +13,7 @@ namespace Arcanum.TerrainViewer;
 // spell's request, flags 0x120), as the debug teleport lands (LandWorldMap, the start map loads around the landing). An NPC is not carried by this host (NOT READY: the destination map is not opened for a
 // mover with no player character, and the shown group holds companions only).
 // Type 2 (Teleportation, spell 4, 0x4608B0 → 0x560790): the cast host logs TeleportMap; the world map opens in its teleport mode (from any map, 0x5607E0 with the mode flag set): a click picks the nearest
-// KNOWN area within 320 tiles (0x4CB2A0), a click that finds none does nothing; the area's location is measured by the anti-teleport test (a refusal shows message 640 and keeps the map open);
+// KNOWN area within 320 tiles (0x4CB2A0), a click that finds none does nothing; the area's location is measured by the anti-teleport test (a refusal posts message 640 of mes/worldmap.mes to the message window and keeps the map open);
 // otherwise the spell is paid (the run's cost, 0x4507D0, only when the source is the local player), the area leaves the last-discovered slot when it was in it (0x4CB160) and the PC lands there
 // (0x561860, the world map's landing: flags 0x20) and the window closes. The window closed any other way pays nothing and moves nothing. The waypoint journey is not offered in this mode.
 public partial class TerrainViewerApp
@@ -68,17 +68,17 @@ public partial class TerrainViewerApp
         // ARC-DEV-4527: the pick is Arcanum.World's AreaSpellTeleport.Pick (the quest kit picks by the same).
         var caster = _spellCaster;
         var pick = AreaSpellTeleport.Pick(owner, data, click, mode.Spell, NewSpellTeleportHost(), caster is null ? null : () => caster.PayTeleportCost(mode.Source, mode.Spell));
-        var area = pick.Area;
+        var (area, location) = (pick.Area, pick.Landing);
         if (pick.Outcome == AreaTeleportPickOutcome.Ignored) return true;
         if (pick.Outcome == AreaTeleportPickOutcome.Refused)
         {
             GD.Print($"ARC-MAGIC-038 teleport to area {area} refused by the anti-teleport test");
             _teleportsForSelfTest.Add($"area {area} refused");
-            RenderWorldMap("teleportation is not allowed there (the original's message 640)");
+            if (_worldMapArtTask is { IsCompletedSuccessfully: true } read && read.Result.TeleportRefused is { } message) PostMessage(message, "teleport refused"); else GD.Print("ARC-MAGIC-5761 message 640 not read: the refusal is silent");
+            RenderWorldMap(null);
             return true;
         }
         if (!pick.Paid) GD.Print("ARC-MAGIC-038 teleport not paid (the original lands anyway)");
-        var location = pick.Landing;
         GD.Print($"ARC-MAGIC-038 teleport to area {area} at ({location.X},{location.Y}) spell={mode.Spell}");
         _teleportsForSelfTest.Add($"area {area} landing {location.X},{location.Y}");
         // Pixels name sector centres; the area's own location is the landing (0x561860 with the area's location).

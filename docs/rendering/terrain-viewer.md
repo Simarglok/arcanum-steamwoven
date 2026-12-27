@@ -1092,7 +1092,8 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   follower's portrait at 4, 4 scaled to 32 × 32, the health bar (505, 616 while poisoned) at 3, 39 and the fatigue bar
   (504) at 3, 44, cropped to the percent (under the HD option, with a pack, the three bars are fills by value in the Legacy frames' row colours, every edge on a whole device pixel, ARC-UI-3060), and pure red added over the portrait below 20 % health. A follower's portrait
   is its stored field 0xE7 (critter slot 49 of its map record), its image the portrait catalogue's small `.bmp`
-  (ARC-DATA-045), read when a follower first needs it. A press on a frame opens the order menu as before; the name is
+  (ARC-DATA-045), read when a follower first needs it. A follower without one shows the interface icon of its critter flags or race at half its
+  size in the same square ([R5768-1](../research/ledger/ARC-UI-5768.md)). A press on a frame opens the order menu as before; the name is
   the frame's tooltip. The diagnostic HUD starts right of the frames while any is shown. Without the art (no game
   folder) a frame is a dark rectangle with the name's first letters and plain bars.
 - **Hovered portrait** (PA6). The original has no fixed PC portrait or name area in its bars: its hovered-object panel
@@ -1108,8 +1109,7 @@ of a critter record; with `DAT_ROOT` the installed frame and vial art and a port
 `life` (map mode, `bates mansion lev 2` with `--hero`): without the bars the compact panel's columns, numbers and place,
 the frame's art, place and portrait, with the bars the vials' art numbers (17 while poisoned) and the hovered follower's
 portrait and name in the message window when it has one (since ARC-UI-057 also the window's bars and another NPC's
-window). NOT READY: frames past six (the original scrolls them with its arrow buttons), the 50 % draw of the critter art
-the window shows for a follower without a portrait (the art by race or flags is drawn since ARC-UI-057), the PC's
+window). NOT READY: frames past six (the original scrolls them with its arrow buttons), the PC's
 portrait (it is not session state, and the PC is not a hover target), the hovered panel's art for anyone else, and the original's hide
 toggle. Original visual parity NOT VERIFIED.
 
@@ -1389,8 +1389,8 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   18 + level) and the gold and ammunition counts in the original's fonts (ARC-UI-2795). Every action of the diagnostic window stays: the doll, the
   grid, the boxes and a right click act as before, and (ARC-UI-2764) in the debug mode Ctrl+Shift+J shows the diagnostic panel (its
   buttons) and back (ARC-UI-2615: nothing of the debug mode is on the original look; the diagnostic view's block off the window, `AreaDebugBlock`, holds the message and, in a test run, the key's note; the diagnostic quantity row stands on the bottom strip's message window); in play there is no switch and no message line (`DiagnosticSwitch`, off unless the debug mode or a self-test turns it on). The synthetic self-tests have no game folder and keep the diagnostic look. Grid items take their art's cells
-  (ARC-UI-055, `ARC-UI-055 native-smoke item sizes PASS` in the same stage). NOT READY: the paper-doll art of worn weapons and armour (fields 0x71, 0x97), the other modes' art and the doll
-  toggle (plan). The native smoke checks it in the inventory stage (`ARC-UI-051 native-smoke inventory-art PASS`: every window
+  (ARC-UI-055, `ARC-UI-055 native-smoke item sizes PASS` in the same stage). A worn weapon or piece of armour is drawn with its paper-doll art (fields 0x71, 0x97) on every doll, at its own size on the hero's and at two thirds
+  on the other party's (ARC-UI-6179, [ledger](../research/ledger/ARC-UI-6179.md)). The native smoke checks it in the inventory stage (`ARC-UI-051 native-smoke inventory-art PASS`: every window
   art read, every grid and worn item's art read, three lines).
 - **Loot window art (ARC-UI-052,** [plan](../ui/original-windows.md#loot-window-done-arc-ui-052),
   [ledger IW26–IW32](../research/ledger/ui-audio.md#loot-window-art-arc-ui-052); `AreaLootArtLayout`): with the game's art a dead
@@ -1408,7 +1408,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   critter (not a container) show the toggle buttons 338 (doll) and 339 (bag) at (23, 108) and (74, 108), which act on the press (ARC-UI-3370);
   the doll view draws art 349 at (0, 134) and the body's worn items (`AreaInventoryView.BodyDoll`, by the worn item's inventory location) in the nine slot
   rectangles of table 0x5CAE08, a cover (0x5CAF58) on each empty slot, and hides the grid; a worn item pressed on its slot and released on the hero's grid
-  is taken through the loot path (PROJECT: its inventory art, and a cover, stretched into the rectangle; the wheel does not scroll the hidden grid). **Doll values (ARC-UI-1121,** [ledger IW41–IW43](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)**):** the doll view prints the body's displayed damage rating (right-aligned in the box at (105, 354)) and armour rating (from the left of the box at (227, 354)), read by `AreaCombatHost.DollRatings` into `AreaInventoryView.BodyRatings`, and fills the weapon's slot dark red when the weapon needs more strength than the body has (the numbers use the project's font). The hero's own window prints the same two numbers (ARC-UI-1267, ledger IW25: the damage rating at the right edge of the box at (80, 358), the armour rating from the left edge of the box at (261, 358), read by `AreaCombatHost.HeroDollRatings` into `AreaInventoryView.HeroRatings`) and fills the hero's weapon slot dark red when the weapon needs more strength than the hero has. NOT READY: the
+  is taken through the loot path (its worn picture at two thirds, ARC-UI-6179; PROJECT: a cover stretched into the rectangle; the wheel does not scroll the hidden grid). **Doll values (ARC-UI-1121,** [ledger IW41–IW43](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)**):** the doll view prints the body's displayed damage rating (right-aligned in the box at (105, 354)) and armour rating (from the left of the box at (227, 354)), read by `AreaCombatHost.DollRatings` into `AreaInventoryView.BodyRatings`, and fills the weapon's slot dark red when the weapon needs more strength than the body has (the numbers use the project's font). The hero's own window prints the same two numbers (ARC-UI-1267, ledger IW25: the damage rating at the right edge of the box at (80, 358), the armour rating from the left edge of the box at (261, 358), read by `AreaCombatHost.HeroDollRatings` into `AreaInventoryView.HeroRatings`) and fills the hero's weapon slot dark red when the weapon needs more strength than the hero has. NOT READY: the
   the hero's own doll toggle, the scroll bar's art, a hero's item moved into the body, a follower's portrait. The native smoke checks every Crash Site body's window
   (`ARC-UI-052 native-smoke loot-art PASS`: loot arts and the image read, every grid item's art, one item taken by a drag). The `loot-worn` stage
   (ARC-DEV-202, ARC-UI-072) drives the doll view: toggle, the worn item on its slot, the drag to the hero's grid, back to the bag view
@@ -2413,7 +2413,8 @@ and layout (below), the other windows the project's.
   holds every choice that needs it (ARC-DEV-381); a smoke takes the player's route (Single Player, New Game) itself to start the load, as its
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
-  held choices as above, then loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  held choices as above, then loads of another map that fail over a scene (`failed-load-over-scene`, ARC-UI-6272: the load window in play and in the main menu, Last Save, the
+  running game whole with a follower, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
   no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):
@@ -2479,8 +2480,9 @@ and layout (below), the other windows the project's.
   and closes the menu; with no save the window stays (the original says nothing; here the window says "no save to
   continue from"); a load refused before anything changes keeps the menu, which says `MainMenu.mes` 5001 with sound 3004 (the
   original stays on its loading screen until Escape, ledger MM4), and the log names the reason. A save of another map
-  (map mode) loads that map: the menu ends as the scene is taken down, and if that map's load then fails the shown map
-  comes back without the menu (and keeps the loaded hero's tables and name in its arguments, so a reload starts as that hero).
+  (map mode) loads that map: the menu ends once that map is there, and if its load fails the shown map comes back with the game that
+  was running and the menu over it, which says 5001 with the sound (ARC-UI-6272; the shown map keeps the loaded hero's tables and name in
+  its arguments, so a reload starts as that hero). The load window does the same, in play too: it comes back with its row.
 - **Hero tables of a load.** The placeholder session has no hero, so a hero save loaded from the menu (Last Save or
   Load Game) takes the game-wide experience and auto-level data from the pre-made heroes' tables, and the loaded
   pre-made hero's effect rules and kit facts are adopted with it (the scene's arguments name that hero). F8 and the

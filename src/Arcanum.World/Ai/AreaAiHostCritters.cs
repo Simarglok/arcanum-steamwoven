@@ -5,6 +5,7 @@ using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Party;
 
 namespace Arcanum.World;
 
@@ -25,7 +26,7 @@ public sealed partial class AreaAiHost
     private uint NpcFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Npc(unchecked((int)stored)));
 
     private uint CritterFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Critter(unchecked((int)stored)));
-    public bool PcHidden => false;
+    public bool PcHidden => _scene.HeroSwitchedOff();
     public AiConversation Conversation(string npc) => _scene.ConversationPartner() == npc ? AiConversation.Pc : AiConversation.None;
     // The dialog end callback 0x5F848C is stored once by the dialog UI's init (0x567377 → 0x4A84D0) and never cleared: it is always set (ARC-DEV-177, the S11e read GT138).
     public bool ConversationCallback => true;
@@ -93,18 +94,25 @@ public sealed partial class AreaAiHost
 
     // ---- perform's world (IAiPerformWorld) ----
 
-    /// <summary>Active (0x45D790): not dead, unconscious, stunned, paralysed or stoned.</summary>
-    public bool Active(string id)
-    {
-        if (Status(id) is not { } status || status.IsDead || status.IsUnconscious) return false;
-        if (id == Pc) return status.IsActive;
-        return Build(id) is { } build && !build.Facts.Traits.HasFlag(LifeTraits.Stoned) && !build.Facts.Traits.HasFlag(LifeTraits.Paralyzed)
-            && !Stoned(id) && !Paralysed(id) && !(LifeState(id)?.Conditions.HasFlag(LifeConditions.Stunned) ?? false);
-    }
+    /// <summary>Active (0x45D790): not dead, unconscious, stunned, paralysed or stoned, as the session's life answers it: its holds are the map data's with the session's writes over them
+    /// (a stone guardian its script frees acts from then on, <c>docs/research/ledger/ARC-AI-6279.md</c>).</summary>
+    public bool Active(string id) => Status(id) is { IsActive: true };
 
     /// <summary>ARC-DEV-302 (GT145): the spell flag entangled (0x1000000) the spells wrote over the critter's data.</summary>
     public bool Entangled(string id) => (_session.QueryObjectFlags(id).Spell(id == Pc ? 0 : unchecked((int)(Fields(id)?.Object.SpellFlags ?? 0))) & EntangledSpell) != 0
         && (id == Pc || Fields(id) is not null);
+
+    /// <summary>What keeps a follower from walking after its leader: it cannot act (<see cref="Active"/>, and the stunned flag), or it is entangled and finds no way. Nothing for one without a life here.
+    /// Asked before each step of a follower, so its combat values are read once. The flags are the data's with the session's writes over them.</summary>
+    public FollowHold FollowHoldOf(string id)
+    {
+        if (RawBuild(id) is not { } build || _session.QueryLife(build.Target).View is not { } life || Fields(id) is not { } fields) return FollowHold.None;
+        var written = _session.QueryObjectFlags(id);
+        var spell = (uint)written.Spell(unchecked((int)fields.Object.SpellFlags));
+        var critter = (uint)written.Critter(unchecked((int)(fields.Critter?.Flags ?? 0)));
+        if (!life.Status.IsActive || (critter & StunnedCritter) != 0) return FollowHold.Held;
+        return (spell & EntangledSpell) != 0 ? FollowHold.Entangled : FollowHold.None;
+    }
 
     /// <summary>ARC-WORLD-2144 (0x459040, mask OSF_MIND_CONTROLLED): the controller of a mind-controlled NPC, the parent of the spell run that holds it (see <see cref="SessionSpellCaster.AiMindController"/>); null when the NPC is not mind controlled or no cast host is built.</summary>
     public string? MindController(string npc) => _scene.Spells() is { } spells && Fields(npc)?.Object is { } o

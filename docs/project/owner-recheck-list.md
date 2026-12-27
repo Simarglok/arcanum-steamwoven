@@ -207,7 +207,7 @@ rule modes** use the real radius of the grenade's spell and the original game wi
 Known differences (documented, not bugs):
 
 - Only the first generic item with the grenade flag in the NPC's list is thrown, as in the original; an NPC does not pick the strongest grenade.
-- The NPC's throw animation and the grenade's flight use the viewer's stand-ins; the NPC's own art is not read yet.
+- The grenade's flight uses the viewer's stand-in.
 
 ## ARC-RES-117 — Executable triage of 0x40-0x41 (2026-11-11)
 
@@ -603,8 +603,7 @@ path request the item drop uses and walks **at most eight tiles** of the route, 
 
 Read in the original executable (ledger [TP1–TP5](../research/ledger/spell-runs.md#teleport-types-and-the-anti-teleport-test-arc-magic-038), contract [teleport types](../world/spell-cast-host.md#teleport-types-and-the-anti-teleport-test-arc-magic-038)): in a single-player game Teleportation (spell 4,
 Conveyance college) moves nothing by itself. It opens the **world map in a teleport mode**; you click a known area, and the hero lands there. Places where teleporting is refused come from the data file `Rules\AntiTeleport.mes` (2 round regions and 5 whole maps in the installed game). Both rule modes behave the same.
-Use a hero who knows Teleportation, with enough fatigue (the spell's fatigue cost is charged only when an area is picked). Known differences, not to be re-reported: the original's teleport mode offers no town map and no route points either (ARC-MAGIC-1147, ledger TP6–TP7; see the added steps below); the refusal message (the original's message 640) is shown as an
-English label, not the game's text; the view is not re-centred; an NPC cast of the area portal (technology 218) or of a random move does not carry the creature; a multiplayer host is not built.
+Use a hero who knows Teleportation, with enough fatigue (the spell's fatigue cost is charged only when an area is picked). Known differences, not to be re-reported: the original's teleport mode offers no town map and no route points either (ARC-MAGIC-1147, ledger TP6–TP7; see the added steps below); the view is not re-centred; an NPC cast of the area portal (technology 218) or of a random move does not carry the creature; a multiplayer host is not built.
 
 | # | Step | Expected (from the original executable and data) | Status |
 | --- | --- | --- | --- |
@@ -2437,10 +2436,10 @@ The cover itself shows in the game since [#5916](https://github.com/Simarglok/ar
 
 ## ARC-UI-5865 — a trap's shot is heard (2026-12-27)
 
-A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). Save the game first, turn the music down.
+A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). The original strikes with the sound of a fist; ours is an arrow's in both rule modes by your decision of 2026-12-27 (issue #6295), so the sound of the strike differs from the original on purpose. Save the game first, turn the music down.
 
-| # | Step | Expected, as in the original | Status |
+| # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one dull blow when the arrow arrives. The blow comes from the place the arrow came from, not from the hero. | open |
-| 2 | Load, put on metal body armour and do the same. | The blow is a knock on metal. | open |
+| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one knock of wood on the body when the arrow arrives, not a punch. It is the same in Original and Steamwoven. The knock comes from the place the arrow came from, not from the hero. | open |
+| 2 | Load, put on metal body armour and do the same. | The arrow knocks as wood on metal. | open |
 | 3 | Load, step onto the trap and run on out of the arrow's line. | The bow is heard. If the arrow hits nothing, there is no second sound. | open |

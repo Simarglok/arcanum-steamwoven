@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Simulation.Animation;
 using Godot;
 
@@ -30,7 +31,10 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-DEV-203 native-smoke fire-order SKIP (no session)");
                 return new { FireOrder = "skip" };
             }
-            var loops = animation.Loops.Where(l => SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null)
+            // Night scenery on an outdoor tile runs its loop unseen by day (ARC-RENDER-5759), so it is not observed then. The rule is asked, not the canvas's hidden set: a stage run alone comes here before the first
+            // frame that fills the set (ARC-DEV-6315), and any other fire the set hides must fail the stage.
+            var unseen = _areaSession is { NightSceneryDay: true } ? NightScenery.OutdoorOf(area.Snapshot) : null;
+            var loops = animation.Loops.Where(l => l.Frames.Count > 1 && SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null && unseen?.Contains(l.Key) != true)
                 .OrderBy(l => Math.Max(Math.Abs(l.Loop.X - pc.X), Math.Abs(l.Loop.Y - pc.Y))).Take(FireOrderLoops).ToArray();
             if (loops.Length == 0)
             {

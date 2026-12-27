@@ -117,20 +117,26 @@ public partial class ViewerToolsApp
             var overlay = session.QueryGoals().RunsOf(entity).SingleOrDefault(r => r.Bottom.Goal == GoalType.DestroyObject);
             Require(overlay is { Top.Goal: GoalType.EyeCandyCallback }, "the eye candy plays with goal 32 under it");
 
-            var frames = 0; var during = false; var poolAt = -1;
+            var frames = 0; var during = false; var poolAt = -1; var hiddenFrames = 0;
             // frames: the effect's length counted in the stage's own steps of 50 ms
             for (; frames < 120 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity); frames++)
             {
                 Frame();
+                if ((session.QueryObjectFlags(entity).Object(0) & AreaBodyStyleRules.DontDraw) != 0 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity)) hiddenFrames++;
                 if (poolAt < 0 && Pool() is not null) poolAt = frames;
                 if (frames != 16) continue;
                 Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Tag == run) == true, "the effect shows on the target");
                 Require(Drawn(), "the body lies there while the effect plays");
-                var saved = session.Capture().Goals.Runs.SingleOrDefault(r => r.Owner == entity && r.Bottom.Goal == GoalType.DestroyObject);
-                Require(saved is { Top.EyeCandy.Tag: -1 }, "a save in the middle keeps the destroy, without the tag of the waiting spell run");
+                // The death leaves the run that killed alone (0x459740), so its CALLBACK hides the body at the action frame, the effect's last (ARC-MAGIC-6274).
+                Require(hiddenFrames == 0 && session.QuerySpellRuns()[run] is not null, $"the run waits for the action frame: hidden for {hiddenFrames} frames, run {session.QuerySpellRuns()[run]?.Action}");
+                var snapshot = session.Capture();
+                var saved = snapshot.Goals.Runs.SingleOrDefault(r => r.Owner == entity && r.Bottom.Goal == GoalType.DestroyObject);
+                Require(saved?.Top.EyeCandy?.Tag == run && snapshot.Spells.Runs.Any(r => r.Id == run), "a save in the middle keeps the destroy and the spell run that waits for the action frame");
                 await Picture("during");
                 during = true;
             }
+            Require(hiddenFrames <= 1, $"the body is hidden with the effect's last frame, not before it: {hiddenFrames} of {frames} frames");
+            Require(session.QuerySpellRuns()[run] is null && caster.Log.Any(e => e.Run == run && e.Object == entity && e.Kind == SpellCastEventKind.ObjectFlagWritten), "the action frame ran the CALLBACK, which hid the body and ended the run");
             Require(during, $"the effect lasted past its middle ({frames} frames)");
             Require(AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity), $"the target was destroyed within {frames} frames of 50 ms");
             for (var f = 0; f < 6; f++) Frame();
@@ -140,7 +146,7 @@ public partial class ViewerToolsApp
             var expected = things.Where(item => inventory.Seed.Items.Any(i => i.Entity == item && i.Facts is { Invulnerable: true })).ToArray();
             Require(lying.ToHashSet().SetEquals(expected), $"only invulnerable things lie on the ground: {string.Join(",", lying)} of {things.Length}");
             await Picture("after");
-            GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
+            GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50, HiddenFrames = hiddenFrames,
                 PoolAfterMs = poolAt < 0 ? (int?)null : poolAt * 50, PoolStays = Pool() is not null, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally

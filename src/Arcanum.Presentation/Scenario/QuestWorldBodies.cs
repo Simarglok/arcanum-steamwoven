@@ -59,4 +59,17 @@ public sealed partial class QuestWorld
         // ARC-COMBAT-5673: a companion of another window that died here, which the group dropped, keeps its home map's body (the viewer's BodyVisualOf).
         return _homes.Reads.Select(read => read.Template(entity)).FirstOrDefault(t => t is not null) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
     }
+
+    // The viewer's NpcAttackArt for the clips of the action goals (a skill, a throw, a casting animation), so they are timed by the caster's own ART; an attack keeps the kit's fixed timing, but for a thrown weapon that shows none in the hand, which plays the same animation 14. A created critter's body is its row's art.
+    private AreaAiAttackArt? ActionArt(AreaAiNpc npc, AreaAiAttackArtRequest wanted)
+    {
+        if (wanted.Animation is not (Arcanum.Simulation.Animation.ActionClip.SkillAnimation or Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation) || wanted.Weapon != 0) return null;
+        if ((BodyVisualOf(npc.Entity) ?? CreatedBody(npc.Row)) is not { } visual) return null;
+        var load = AreaBodyMoveArt.LoadArmed(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), wanted.Animation, wanted.Weapon, wanted.Shield, _bodyArchives);
+        if (load.Status == AreaBodyMoveStatus.ArtMissing) return AreaAiAttackArt.NoFile(wanted);
+        return load.Art is { } art ? new(load.Animation, load.Weapon, load.Shield, art.FramesPerGroup, art.ActionFrame, art.FramesPerSecond) : null;
+    }
+
+    private AreaVisualRecord? CreatedBody(AreaObjectRecord row) => row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is not { } art ? null
+        : AreaCreatedCritterArt.Load(unchecked((uint)art), Area.ArtSources, (_extraArt ??= new(_stack)).MappedName, _bodyArchives).Visual;
 }

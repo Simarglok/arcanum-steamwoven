@@ -84,11 +84,13 @@ public partial class ViewerToolsApp
                         if (image.SavePng($"{capture}-loop-{i}.png") != Error.Ok) throw new InvalidOperationException("AREA_OBJECT_ART_CAPTURE_FAILED");
                     }
 
-            // 2. The animated scenery takes the one-frame art: its run is killed, its loop gone, its body stays on that frame.
+            // 2. The animated scenery takes the one-frame art: its run is killed and its loop gone unless it sounds, its body stays on that frame.
             Require(host.GoalOf(donor.Entity) is not null, "the donor runs before the change");
             Write(donor.Entity, still, donorBase);
             await Settle();
-            Require(host.LoopOf(donor.Entity) is null && host.GoalOf(donor.Entity) is null && !animation.Loops.Any(l => l.Entity == donor.Entity), "the old art's loop stops: no loop, no run");
+            // A donor with a sound base keeps its run for the sound, on the one frame (ledger R5771-1).
+            if (donor.Sound.SoundEffect != 0) Require(host.LoopOf(donor.Entity) is { Frames.Count: 1 } && host.GoalOf(donor.Entity) is not null, "the sounding donor's loop goes on with one frame");
+            else Require(host.LoopOf(donor.Entity) is null && host.GoalOf(donor.Entity) is null && !animation.Loops.Any(l => l.Entity == donor.Entity), "the old art's loop stops: no loop, no run");
             var haveStill = _sceneryArt.TryGetValue(donor.Entity, out var stilled);
             var haveHeld = _sceneryBodies.TryGetValue(donor.Key, out var held);
             Require(haveStill && haveHeld && stilled!.Frames.Count == 1 && held!.Frame == AreaFrameKey.From(stilled.Frames[0]), "the donor's body is the one-frame art");

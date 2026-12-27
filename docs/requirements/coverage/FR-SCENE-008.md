@@ -10,8 +10,6 @@ The hero's keys (ARC-WORLD-123, `heroKeys`) and its followers' (ARC-WORLD-5755) 
 
 ## Left
 
-A window broken by an attack keeps its whole picture: its busted art is not drawn (no issue).
-
 The key ring is no item ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
 
 ## Documents

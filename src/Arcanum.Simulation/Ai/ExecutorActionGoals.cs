@@ -268,7 +268,7 @@ public static partial class AiExecutorRules
                 var swing = world.BeginCast(owner, run, goal.Goal == GoalType.AttemptSpellWithAnimation);
                 if (!swing.Plays)
                     return End(world.ReleaseCast(owner, run) ? AiExecutorReason.CastReleased : AiExecutorReason.CastNotReleased);
-                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };
+                return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0), EyeCandy = swing.EyeCandy, Animation = swing.Animation } };
             case 2:
                 if (!world.CastActionFrame(owner, run)) return new(Move.Pop, Reason: AiExecutorReason.CastNotReleased);
                 return new(Move.Next, 3, Delay: Math.Max(goal.RestMs, 1), Reason: AiExecutorReason.CastReleased);
@@ -284,7 +284,7 @@ public static partial class AiExecutorRules
         if (!killed && CentresAtEnd(frame.Goal)) world.CentreOnTile(owner);
         if (frame.Goal is GoalType.AttemptSpell or GoalType.AttemptSpellWithAnimation && frame.SpellRun is { } run)
             world.EndCast(owner, run, refused: false);
-        else CritterEndNode(owner, frame, world);
+        else if (!killed || frame.Goal != GoalType.Dying) CritterEndNode(owner, frame, world);
     }
 
     // ---- the skill goals (33, 34, 86, 67) ----
@@ -423,15 +423,13 @@ public static partial class AiExecutorRules
 
     // Goal 37: the art (0x42BD40, animation 14), the turn to the tile (0x42C390) and the start (0x42CB10); at the action frame the throw
     // (0x42AB90); every path ends with 2 action points (0x433270) and the end step, so a round's pending cost is charged again (EX6).
-    // The world's BeginAction tests the art with the start, so the turn comes first: without the throw art the thrower still turns,
-    // where the original does not (the charges and the end are the same).
     private static Transition ThrowItemNode(string owner, GoalFrame goal, IAiGoalWorld world)
     {
         if (goal.Item is not { } item || goal.Tile is not { } tile) return ChargedEnd(owner, world, AiExecutorReason.ObjectGone);
         switch (goal.Node)
         {
             case 1:
-                if (!world.FaceForAction(owner, null, tile)) return ChargedEnd(owner, world, AiExecutorReason.ActionRefused);
+                if (!world.HasActionArt(owner, AiActionAnimation.Throw) || !world.FaceForAction(owner, null, tile)) return ChargedEnd(owner, world, AiExecutorReason.ActionRefused);
                 var swing = world.BeginAction(owner, AiActionAnimation.Throw);
                 if (swing.Start != AiActionStart.Started) return ChargedEnd(owner, world, AiExecutorReason.ActionRefused);
                 return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };

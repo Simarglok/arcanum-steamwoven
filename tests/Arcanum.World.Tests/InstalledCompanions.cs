@@ -23,6 +23,8 @@ internal sealed class InstalledCompanions
     {
         /// <summary>ARC-COMBAT-5649: what it holds as placed (every item whose parent it is), for the weight of its list.</summary>
         public IReadOnlyList<SessionSeedItem> Load { get; init; } = [];
+        /// <summary>Its row, own fields over its prototype's.</summary>
+        public AreaObjectRecord? Row { get; init; }
     }
 
     private const int DialogPoint = 9, ParentSlot = 37;
@@ -32,6 +34,8 @@ internal sealed class InstalledCompanions
     /// <summary>The weapon prototypes' fields by number, to build a companion that wields one.</summary>
     internal required IReadOnlyDictionary<int, CombatFields> WeaponFields { get; init; }
     internal required IReadOnlyList<Companion> All { get; init; }
+    /// <summary>The row of a critter made from each installed prototype, by its file number.</summary>
+    internal required Func<int, AreaObjectRecord?> Made { get; init; }
 
     internal static GameSessionOwner Session(string root, AreaHeroLoad hero)
     {
@@ -82,7 +86,7 @@ internal sealed class InstalledCompanions
                 if (names.Length == 0) continue;
                 var who = $"{string.Join('+', names)}:{p}";
                 if (!seen.Add(who)) continue;
-                if (AreaAdvancement.Npc(who, fields, hero.Effects!) is not { } input || SessionCritterCombat.From(who, fields).Combat is not { } build) { companions.Add(new(who, null, null, default, [])); continue; }
+                if (AreaAdvancement.Npc(who, fields, hero.Effects!) is not { } input || SessionCritterCombat.From(who, fields).Combat is not { } build) { companions.Add(new(who, null, null, default, []) { Row = Effective(o, prototype, i) }); continue; }
 
                 var own = held[o.OwnIdSha256].Where(item => item.PrototypeNumber is not null).Select(item => item.PrototypeNumber!.Value)
                     .Concat(critter.InventorySource == 0 ? [] : (Arcanum.Data.Characters.InventorySourceRules.Read(barter.Sources, barter.Buy, critter.InventorySource, barter.Existing.Contains).Set?.Items ?? []).Select(item => item.BasicPrototype + 20))
@@ -90,10 +94,10 @@ internal sealed class InstalledCompanions
                 var load = mobiles.Select((item, at) => (Item: item, At: at)).Where(held => Enum.IsDefined((SessionItemType)held.Item.Type) && held.Item.PrototypeNumber is { } number && prototypes.ContainsKey(number)
                         && held.Item.Fields.GetValueOrDefault(ParentSlot)?.Fingerprint is { } parent && parent == o.OwnIdSha256)
                     .Select(held => LoadItem($"oid:load:{companions.Count}:{held.At}", held.Item, prototypes[held.Item.PrototypeNumber!.Value], held.At)).ToArray();
-                companions.Add(new(who, build, fields, input, own) { Load = load });
+                companions.Add(new(who, build, fields, input, own) { Load = load, Row = Effective(o, prototype, i) });
             }
         }
-        return new() { Hero = hero, Weapons = all, WeaponFields = weaponFields, All = companions };
+        return new() { Hero = hero, Weapons = all, WeaponFields = weaponFields, All = companions, Made = number => prototypes.TryGetValue(number, out var made) ? Effective(made, made, 0) : null };
     }
 
     // The weight facts of a held item, by the slots of the inventory view (AreaInventoryReader: weight 38, magic adjustment 39, complexity 45, the count of gold and ammunition 60).

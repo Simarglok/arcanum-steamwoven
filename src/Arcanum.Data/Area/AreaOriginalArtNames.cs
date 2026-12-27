@@ -11,8 +11,8 @@ namespace Arcanum.Data.Area;
 /// is drawn from <c>art/badart.art</c>.</summary>
 public sealed partial class AreaDataOwner
 {
-    internal const string BadArtPath = "art/badart.art";
-    internal const string BadArtPolicy = "original-badart-v1";
+    public const string BadArtPath = "art/badart.art";
+    public const string BadArtPolicy = "original-badart-v1";
     private const int CritterMasks = 10;
     // The original's 19 checked (animation, weapon) pairs and the animation each one is
     // replaced by when its file is missing (MA1). Animation numbers: 0 stand, 1 walk,

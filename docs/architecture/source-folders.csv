@@ -46,6 +46,7 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaOverlayPartRules.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party
@@ -98,6 +99,7 @@ World,AreaLootArt.cs,Items
 World,AreaLootMoves.cs,Items
 World,AreaMadeItems.cs,Items
 World,AreaMainMenuTexts.cs,Menus
+World,AreaMaintainMark.cs,Interface
 World,AreaMapChange.cs,ChangeOfPlace
 World,AreaMapGoalHandOff.cs,ChangeOfPlace
 World,AreaMapLoad*.cs,Maps
@@ -124,6 +126,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
+World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
 World,AreaPortals.cs,Locks
 World,AreaPrintedLine.cs,Scripts
@@ -437,6 +440,7 @@ Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
+Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
@@ -513,6 +517,8 @@ Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
+Godot,InventoryItemPictures.cs,Items
+Godot,ItemPictures.cs,Hd
 Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
@@ -700,6 +706,7 @@ Godot,ViewerSoundEyeCandy.cs,Sound
 Godot,ViewerSoundInterface.cs,Sound
 Godot,ViewerSoundMenuMusic.cs,Sound
 Godot,ViewerSoundScripts.cs,Sound
+Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher

@@ -10,7 +10,7 @@ covers the follow part of [FR-SOCIAL-003](../requirements/story-social-ai.md#fr-
 through the cave entrance and exit with the PC ([map change](#map-change-arc-world-017)), the bounded
 [FR-WORLD-010](../requirements/world.md#fr-world-010) A→B→A case for one follower.
 
-**Critters (ARC-WORLD-075):** outside combat mode a companion walks through living critters, as the original's follower does (its move-near and run-near legs plan with the request's flag 0x10, ledger LR10, and the PC's walk does too since ARC-WORLD-074): `AreaCompanion.PassesCritters` is read from the session at each drive (the companion's own combat mode), and while it holds the companion's plan (`AreaRouteSource` `crittersPass`) and its steps (`AreaGridSession.CrittersPass`) pass T0 PCs and NPCs, the PC and the other companions; other objects still block, and a living critter on the goal still refuses it (DC2). In combat mode they block it as before; nothing in the viewer puts a companion in combat mode yet (only the hero's R key sets combat mode), so Virgil passes critters also while the hero is in combat mode, where the PC is blocked by him. Under the Original rule mode (`SegmentEndCritterEndsWalk`, LR11) a critter before a segment's last step stops the goal and the next update goes on approaching from where the companion stands (beyond the range it plans again, even within the start distance), so it pauses one frame and walks on (the original's 2 action points and random 0..300 ms wait are not modelled); Steamwoven walks on at once. An ordered goal stopped there ends, as the walk-here order's goal 4 does (LR5); the spread-out step would plan again in the original (goal 69). NOT READY: a companion may end its approach on a T0 NPC's or another companion's cell and stay there, since it separates only from the leader's cell (distance 0); the original's shared-cell step-away (C10) is not ported. No walk cycle or turning for Virgil (his T0 body frame moves with him), running uses the human gait timing
+**Critters (ARC-WORLD-075):** outside combat mode a companion walks through living critters, as the original's follower does (its move-near and run-near legs plan with the request's flag 0x10, ledger LR10, and the PC's walk does too since ARC-WORLD-074): `AreaCompanion.PassesCritters` is read from the session at each drive (the companion's own combat mode), and while it holds the companion's plan (`AreaRouteSource` `crittersPass`) and its steps (`AreaGridSession.CrittersPass`) pass T0 PCs and NPCs, the PC and the other companions; other objects still block, and a living critter on the goal still refuses it (DC2). In combat mode they block it as before; nothing in the viewer puts a companion in combat mode yet (only the hero's R key sets combat mode), so Virgil passes critters also while the hero is in combat mode, where the PC is blocked by him. Under the Original rule mode (`SegmentEndCritterEndsWalk`, LR11) a critter before a segment's last step ends the whole run, and the next AI pass starts another one when the leader is beyond the start distance (ARC-AI-5879); Steamwoven walks on at once. An ordered goal stopped there ends, as the walk-here order's goal 4 does (LR5); the spread-out step would plan again in the original (goal 69). NOT READY: a companion may end its approach on a T0 NPC's or another companion's cell and stay there, since it separates only from the leader's cell (distance 0); the original's shared-cell step-away (C10) is not ported. No walk cycle or turning for Virgil (his T0 body frame moves with him), running uses the human gait timing
 (ARC-WORLD-020, [gait runtime](gait-runtime.md); his own ART stride is not read), only the two cave endpoints carry him (no other map, no
 follower of a follower, no unconscious-follower rule, no carried inventory payload), no combat orders, combat or turn-based cost, no
 refusal or warning line text (the loyalty step and the wait timer of ARC-WORLD-045 name their line ranges, [below](#loyalty-and-the-wait-timer-arc-world-045)). Since ARC-WORLD-067 the PC side of the follow check, the orders, the loyalty step and the wait timer is the
@@ -21,34 +21,32 @@ original executable parity is **NOT_VERIFIED**.
 
 ## Follow rules (`Arcanum.Simulation.Party`)
 
-`FollowDistanceRules.Decide(follower, leader, spreadOut, approaching)` is a pure decision over Chebyshev cell
-distances ([C7–C10](../research/companion-follow-evidence.md#findings)):
+The run follows the original's goals 24, 56 and 5 (goal table [GT231](../architecture/goal-table.md), ledger [R5879](../research/ledger/ARC-AI-5879.md), ARC-AI-5879).
+`FollowDistanceRules.Decide(follower, leader, spreadOut)` is the decision of a follower without a run, over Chebyshev cell distances:
 
-| Distance d to the leader | No follow goal | Follow goal alive |
-| --- | --- | --- |
-| d > 30 | `Jump` | `Jump` |
-| d = 0 (shared cell) | `Separate` | `Separate` |
-| d ≤ 4 (7 spread out) / ≤ 2 (5) | `Hold` | `Hold` when d ≤ 2 (5) |
-| otherwise | `Walk` within range + 2, else `Run` | same |
+| Distance d to the leader | Decision |
+| --- | --- |
+| d > 30 | `Jump` |
+| d = 0 (shared cell) | `Separate` |
+| d ≤ 4 (7 spread out) | `Hold` |
+| otherwise | a run starts |
 
-`CompanionFollower` turns a decision into a [`RouteFollower`](click-route-runtime.md#follower-routefollower) goal on
-the leader's committed cell with the follow range (`SetTarget(target, at, range)`, new in this task: the goal is reached
-when the actor settles within `range` of it; a click route uses 0). Its route follower has no corridor limits, so a
+`CompanionFollower` turns it into a [`RouteFollower`](click-route-runtime.md#follower-routefollower) goal on the leader's committed cell. Its route follower has no corridor limits, so a
 leader beyond the local planner's reach is not followed along a corridor as a click goal is (ARC-WORLD-042,
 [corridors](click-route-runtime.md#corridors-beyond-the-local-reach-arc-world-042)), and no straight-line retry (the PC's,
-ARC-WORLD-073). So the follower walks through the same planner (since ARC-WORLD-073 the original's path request with the
-walk's budget), exact movement and step evidence as a click route, re-plans at each step end toward the leader's current
-cell, and never cancels a started step. The host calls `Update(state, leader, spreadOut, following, frontier)` once
-per frame and then `Drive` to the same frontier:
+ARC-WORLD-073). The host calls `Update(state, leader, spreadOut, following, frontier, facts)` once
+per frame and then `Drive` to the same frontier; a started step is never cancelled:
 
-- **Following** (session standing `Following`): beyond the start distance a goal starts; while it is alive it follows
-  the leader's new cell and stops within range. Decisions use the leader cell of that frame, not the source's 100 ms
-  re-check.
+- **A run** walks each planned segment to its end without a look at the leader and plans the next one to the tile the leader stands on then (`RouteFollower.Lead`), until it is near him. Its gait is chosen
+  once: Original runs; Steamwoven walks after a leader its walk keeps up with, and a walk becomes a run (never back) when he runs or is more than 3 tiles beyond the start distance.
+- **Its end:** Original's segments end one step before the leader's tile and the range (2, spread out 5) is asked only between two of them; Steamwoven stops at the range. A refused step, a trap on the way and, in
+  Original, a living critter on a segment's last step end the whole run; only the start distance begins another one.
+- **The start**, the jump and the step apart wait in Original for the follower's AI pass (`AreaCompanion.NextAiTick`, the loyalty step's); in Steamwoven they come at once.
+- **Held** (paralysed, stoned, stunned, unconscious; `AreaAiHost.FollowHoldOf`): the run ends with the step under way and none starts before the hold ends. An entangled follower plans no way: in Original it ends its segment, in
+  Steamwoven its step.
 - **Not following** (waiting or free): the goal stops (`FOLLOW_NOT_FOLLOWING`); a started step ends at its cell centre.
 - **Unreachable:** a goal that ends without arriving (`ROUTE_NOT_FOUND`, a denied step) is not planned again until
-  the follower or the leader stands on another cell, so a closed-off leader costs one plan, not one per frame. An
-  approach stopped before a living critter at a segment's end (`ROUTE_SEGMENT_END_CRITTER`, Original, ARC-WORLD-075) is
-  not unreachable: it goes on approaching at the next update.
+  the follower or the leader stands on another cell, so a closed-off leader costs one plan, not one per frame; at each AI pass he is asked again all the same (ARC-AI-5879). A stop before a critter or on a trap is not remembered so.
 - **Jump:** beyond 30 cells the update returns the leader's cell; the host stands the follower settled there. On
   the shared cell the next decision steps it to the first Open neighbour in direction order that holds no living
   critter (a project rule; the original's shared-cell step-away C10 is not ported). That choice is planned without the
@@ -225,11 +223,11 @@ viewer (exterior, cave and map mode):
 - **Facts.** `AreaCompanionLoyalty.Facts`: the companion's follow facts against the PC side (the session hero, ARC-WORLD-067, else
   the diagnostic PC with the shown area's conversation state's alignment), the companion's effective reaction under its facts, and
   its level now.
-- **Follow-goal gate (decision D5, both settings as the original).** `AreaCompanion.FollowGoal` stands for the original's follow
-  goal: an approach (walk, run or jump) starts it, and it lives after the companion arrives, as the original's goal does not end
-  by itself (OL19); it ends when the companion stops following, when a conversation with it starts (`InterruptGoals`) and when
-  the group is rebuilt (a map change, a quick load, a reset). While it lives the step is `GoalRunning`: in practice the step runs
-  before the companion first moves after the PC, and after a talk with it.
+- **Run gate (decision D5, both settings as the original).** No step runs while a run of the companion's own walk lives (`AreaCompanion.FollowGoal`: after the hero, to an ordered tile, off a shared cell, up to the
+  end of its last step). The arrival, a refused step or a talk with it (`InterruptGoals`) ends the run, so the step comes at the next pass after the companion has come up to the hero (OL19, ARC-AI-6275).
+  Beyond the start distance no step runs either, also when the companion finds no way: the original has just started a run there. Only one that cannot act starts none, so its step runs at any distance.
+- **Passes that do not come to it.** `AreaAiHost.PassMissesLoyalty`: the companion runs a goal of the AI host (a fidget too), is in a danger state, is the partner of the open dialog, or is dead, hidden, stoned, stunned
+  or unconscious. A paralysed one comes to it and may leave without a word, as in the original.
 - **Alignment.** The conversation state's `AL` arms the followers through `RecordPcAlignmentChange` before it changes the
   diagnostic alignment (a refusal leaves both).
 - **Wait timer.** `AreaEventWorld` gives a wait timeout the shown area's conversation state's facts. Since ARC-WORLD-046 the wait
