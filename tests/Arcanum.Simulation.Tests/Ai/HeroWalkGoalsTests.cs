@@ -59,6 +59,11 @@ public sealed class HeroWalkGoalsTests
         bool IAiHeroWalkWorld.Down => Down;
         bool IAiHeroWalkWorld.HeldOnly => HeldOnly;
         bool IAiHeroWalkWorld.InRound => InRound;
+        bool IAiHeroWalkWorld.HeroSettled => Settled;
+        public int RouteStops;
+        public void StopRoute(CellCoord destination) { RouteStops++; Following = false; }
+        public CellCoord? Reach;
+        public bool AttackWalkInReach(string target) => Reach == At;
 
         // ARC-WORLD-5698: the forced first step met a critter; the own walks' plans and the centrings (with their count at each own plan).
         public bool StepRefused;
@@ -641,6 +646,43 @@ public sealed class HeroWalkGoalsTests
         var step = AiExecutorRules.StepHeroWalk(Run(Start), there);
         Assert.AreEqual(AiRunEnd.Finished, step.End, "the exact arrival test pops the bottom goal");
         Assert.AreEqual(0, there.Plans.Count);
+    }
+
+    // GT148 under Steamwoven: a Shift click on a far walk stops the route; the tile under way is walked to its centre, then the run ends as a near walk's refused step ends it.
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 1)]
+    public void TheNoWalkFlagStopsAFarWalkAtTheEndOfItsTile(bool attack, int guard)
+    {
+        var w = new World { Far = true, Settled = false };
+        var run = attack ? new GoalRun("pc", default, new GoalFrame(GoalType.MoveToTile, "npc:1", new(70, 10))) : Run(new(70, 10));
+        run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        w.At = new(11, 10); // the tile the step under way enters
+        run = run with { Flags = run.Flags | GoalRunFlags.NoWalk };
+        for (var i = 0; i < 3; i++)
+        {
+            var waiting = AiExecutorRules.StepHeroWalk(run, w);
+            Assert.AreEqual((AiRunEnd.Running, AiExecutorRules.HeroRoutePollMs), (waiting.End, waiting.DelayMs), "the tile under way ends first");
+            run = waiting.Run!;
+        }
+        Assert.AreEqual((1, false, 0), (w.RouteStops, w.Following, w.GuardEnds), "the route stopped once");
+        w.Settled = true;
+        var last = AiExecutorRules.StepHeroWalk(run, w);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.NoWalkStep, guard), (last.End, last.Reason, w.GuardEnds), "as a near walk ends");
+        Assert.AreEqual(1, w.Plans.Count, "no new plan");
+    }
+
+    // Ledger R6263-3: an attack's walk ends its tile and tests the range again; a walk whose last tile is under way arrives.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AFarWalkWithTheNoWalkFlagThatEndsInReachOrOnItsDestinationIsNotRefused(bool attack)
+    {
+        var w = new World { Far = true };
+        var run = AiExecutorRules.StepHeroWalk(attack ? new GoalRun("pc", default, new GoalFrame(GoalType.MoveToTile, "npc:1", new(70, 10))) : Run(new(70, 10)), w).Run!;
+        w.At = attack ? new(12, 10) : new(70, 10); w.Reach = attack ? w.At : null;
+        var last = AiExecutorRules.StepHeroWalk(run with { Flags = run.Flags | GoalRunFlags.NoWalk }, w);
+        Assert.AreEqual((AiRunEnd.Finished, 0), (last.End, w.GuardEnds));
     }
 
     [TestMethod]

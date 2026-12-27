@@ -462,6 +462,12 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         if (Walking(destination) || _live.FollowedRoute is { Given: true, Status: RouteFollowStatus.Following }) _live.StopRouteOnly(why);
     }
 
+    public void StopFarWalk(CellCoord destination, string why)
+    {
+        StopWalking(destination, why);
+        _live.FarGoal = null;
+    }
+
     // The cell the hero stands on, or the cell its step under way enters (the follower's step is never cancelled, so the table plans from where the body will be).
     public CellCoord? HeroTile
     {

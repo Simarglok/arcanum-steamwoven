@@ -1,4 +1,5 @@
 using Arcanum.Data.Magic;
+using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
@@ -70,6 +71,50 @@ public sealed class QuestScenarioTurnBasedRealDataTests
                 if (open == steps) return cell;
             }
             throw new AssertFailedException($"no open row of {steps} cells from {Cell}");
+        }
+
+        /// <summary>The nearest cell the walk's planner hands to the route follower, with a way there.</summary>
+        public CellCoord FarGoal()
+        {
+            var route = World.Actions.RouteOf(Grid)!;
+            for (var distance = 6; distance <= 60; distance++)
+                foreach (var direction in Enum.GetValues<NeighborDirection>())
+                {
+                    var cell = Cell;
+                    for (var i = 0; i < distance; i++) cell = RoutePlanner.Neighbor(cell, direction);
+                    if (route.PlanWalk(Cell, cell, false).Far && Reached(cell)) return cell;
+                }
+            throw new AssertFailedException($"no far goal from {Cell}");
+        }
+
+        /// <summary>A cell for the hero and one for its target with a way around something: the attack's planner reaches the target, the walk's (a smaller budget, to the cell before it) does not.</summary>
+        public (CellCoord Hero, CellCoord Target) FarApproach()
+        {
+            var (route, home) = (World.Actions.RouteOf(Grid)!, Cell);
+            var source = World.Actions.RouteSource(Grid);
+            for (var i = 0; i < 41 * 41; i++)
+            {
+                var hero = new CellCoord(home.X + i % 41 - 20, home.Y + i / 41 - 20);
+                if (!Grid.Snapshot.IsAdmitted(World.Chart.ToWorld(hero))) continue;
+                for (var j = 0; j < 17 * 17; j++)
+                {
+                    var target = new CellCoord(hero.X + j % 17 - 8, hero.Y + j / 17 - 8);
+                    if (target != hero && Grid.Snapshot.IsAdmitted(World.Chart.ToWorld(target)) && RoutePlanner.PlanApproach(source, hero, target) is { Outcome: RouteOutcome.Found, Target: var cell } && route.PlanWalk(hero, cell, false).Far)
+                        return (hero, target);
+                }
+            }
+            throw new AssertFailedException($"no far approach near {home}");
+        }
+
+        // A corridor to the cell exists: the follower's first advance plans it.
+        private bool Reached(CellCoord cell)
+        {
+            var route = World.Actions.RouteOf(Grid)!;
+            route.SetTarget(cell, World.Actions.Now);
+            _ = route.Next(Grid.State, World.Actions.Now);
+            var found = route.RemainingSegment.Count > 3;
+            route.Stop(World.Actions.Now, "TEST_PROBE");
+            return found;
         }
 
         /// <summary>The end of the longest open straight line of up to <paramref name="steps"/> cells from the hero (at least two, never the NPC's cell).</summary>
@@ -277,6 +322,49 @@ public sealed class QuestScenarioTurnBasedRealDataTests
             }
             Assert.IsTrue(refused, $"{mode}: a container out of reach in {things.Length}");
         }
+    }
+
+    // GT148, ledger R6263: a Shift click on a walk of the route follower in the hero's own turn of a real round, and outside a round, where the click's own goal takes the walk's place.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public void A_shift_click_stops_a_far_walk_at_the_end_of_its_tile(bool inRound, bool attack)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        if (inRound)
+        {
+            combat.ToggleTurnBased();
+            combat.ToggleCombatMode();
+            scene.Subturn("the hero's subturn");
+        }
+        var npc = world.Combat.Target(scene.Session, scene.Npc)!;
+        if (attack)
+        {
+            var (stand, target) = scene.FarApproach();
+            Assert.IsTrue(world.Actions.Place(scene.WorldOf(stand)), "the hero's cell");
+            StringAssert.Contains(world.Ai.PlaceTeleported(scene.Npc, scene.WorldOf(target)), "->", "the NPC moved");
+            world.Frames(2);
+            npc = world.Combat.Target(scene.Session, scene.Npc)!;
+            Assert.IsNotNull(world.AttackCritter(npc), "the attack started");
+        }
+        else Assert.AreEqual(HeroRequestOutcome.Done, world.PressCell(scene.WorldOf(scene.FarGoal())));
+        var from = scene.Cell;
+        scene.Until(() => scene.Cell != from && scene.Grid.State.Segment is not null, 200, "the far walk is on its way");
+        var frames = world.Session.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero)!.Frames;
+        Assert.IsTrue(frames.Any(f => (f.Flags & Arcanum.Simulation.Goals.GoalFrameFlags.RouteFollow) != 0), "the route follower walks it");
+        var entered = scene.Grid.State.Segment!.To;
+        var points = inRound ? scene.Round.ActionPoints : 0;
+        var walked = new AreaStepCell(world.HeroCell.X, world.HeroCell.Y);
+        world.Actions.FarGoal = (walked, walked); // as after a window move: the next one would hand the goal on
+        world.AttackCritter(npc, shift: true);
+        scene.Until(() => scene.Grid.State.Phase == MovementPhase.Settled && !scene.Walking && world.Actions.Runs.AttackRun is null, 200, "the walk ended");
+        world.Frames(30);
+        Assert.AreEqual(entered, scene.Cell, $"the hero stands on the tile it was entering: {scene.Why}");
+        Assert.IsNull(world.Actions.FarGoal, "no window move hands the goal on");
+        if (inRound) Assert.AreEqual((true, points), (scene.HeroTurn, scene.Round.ActionPoints), "the turn stays and no further tile is paid");
     }
 
     [TestMethod, TestCategory("RealData")]
