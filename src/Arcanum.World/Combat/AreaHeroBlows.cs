@@ -141,8 +141,8 @@ public static class AreaHeroBlows
         // or covers. A blocker strikes in place of the occupant, who keeps the -30 of being pulled out.
         var (pulledOut, occupantGoal) = BedOccupant(live, owner, goal);
         var trace = RangedPath(owner.QueryHeroAttack()) ? LoggedLine(live, owner, hero, goal.Row) : null;
-        if (AreaHeroStrikes.Interceptor(trace, goal.Row) is { } blocker) StrikeBlocker(live, owner, goal, blocker, hero, pulledOut);
-        else if (occupantGoal is not null) Critter(live, owner, goal, occupantGoal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row), inBed: true);
+        if (AreaHeroStrikes.Interceptor(trace, goal.Row) is { } blocker) StrikeBlocker(live, owner, goal, blocker, hero, pulledOut, occupantGoal);
+        else if (occupantGoal is not null) Critter(live, owner, goal, occupantGoal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row), inBed: true, aimed: occupantGoal);
         else if (goal.Object is { } struck) Object(live, owner, goal, struck, (int)distance);
         else if (goal.Wall) Wall(live, owner, goal, goal.Row, (int)distance, false);
         else Critter(live, owner, goal, goal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row));
@@ -170,8 +170,8 @@ public static class AreaHeroBlows
     /// <summary>ARC-COMBAT-012: the shot strikes the object that stopped the line of fire: an NPC through the critter attack (its own
     /// rolls), a door, window, container, scenery or trap through the object attack, and since ARC-COMBAT-015 a wall, which takes the
     /// shot and nothing else (ledger RH5); striking an NPC without combat values is not ready, and the goal ends without
-    /// a hit. A companion on the line is struck like any critter (ARC-COMBAT-2568, RH6). The goal's reach test (RH1) admits only a clear line, so a blocker shows up here only when the line changed after it.</summary>
-    public static void StrikeBlocker(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord blocker, CellCoord hero, bool inBed = false)
+    /// a hit. <paramref name="aimed"/>: what the attack event calls the aimed target, when it is not the goal's own (the occupant pulled out of the bed). A companion on the line is struck like any critter (ARC-COMBAT-2568, RH6). The goal's reach test (RH1) admits only a clear line, so a blocker shows up here only when the line changed after it.</summary>
+    public static void StrikeBlocker(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord blocker, CellCoord hero, bool inBed = false, AreaHeroAttackGoal? aimed = null)
     {
         var distance = (int)Distance(live, blocker, hero);
         var hit = AreaHeroStrikes.Blocker(live, owner, blocker);
@@ -180,25 +180,25 @@ public static class AreaHeroBlows
             live.Log($"ARC-COMBAT-012 line-of-fire strikes npc={npc.Entity} instead of {goal.Entity}");
             live.LineStruck(npc.Entity);
             // ARC-COMBAT-015: the shared check traces its own line, to the struck NPC (SC8).
-            Critter(live, owner, goal, new AreaHeroAttackGoal(npc, npc.Build.Combat!, goal.Aim), distance, AreaHeroStrikes.ShotLine(LoggedLine(live, owner, hero, blocker), blocker), inBed);
+            Critter(live, owner, goal, new AreaHeroAttackGoal(npc, npc.Build.Combat!, goal.Aim), distance, AreaHeroStrikes.ShotLine(LoggedLine(live, owner, hero, blocker), blocker), inBed, aimed);
             return;
         }
         if (hit.Object is { } struck)
         {
             live.Log($"ARC-COMBAT-012 line-of-fire strikes object={struck.Entity} instead of {goal.Entity}");
             live.LineStruck(struck.Entity);
-            Object(live, owner, goal, struck, distance);
+            Object(live, owner, goal, struck, distance, aimed ?? goal);
             return;
         }
-        if (hit.Kind == AreaHeroBlockerKind.Wall) { Wall(live, owner, goal, blocker, distance, true); return; }
+        if (hit.Kind == AreaHeroBlockerKind.Wall) { Wall(live, owner, goal, blocker, distance, true, aimed); return; }
         goal.Stop = true;
         live.Notice = $"the line of fire stops at {(live.IsCompanion(blocker.Key) ? "a companion without combat values" : $"an object of type {blocker.Type}")}: striking it is not ready";
         live.Log($"ARC-COMBAT-012 line-of-fire stopped type={blocker.Type} (not ready)");
         live.RefreshStatus();
     }
 
-    /// <summary>ARC-COMBAT-008: the hit on an object at the action frame, through the session.</summary>
-    public static void Object(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectAttackTarget target, int distance)
+    /// <summary>ARC-COMBAT-008: the hit on an object at the action frame, through the session. <paramref name="blocked"/>: the aimed target, when the object struck stopped the line of fire to it.</summary>
+    public static void Object(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectAttackTarget target, int distance, AreaHeroAttackGoal? blocked = null)
     {
         // ARC-COMBAT-011: the object as it is now, its use script's trap included (a use may have changed the script).
         if (live.ObjectTargets?.Target(owner, target.Row.Key, live.Trapped) is { Refusal: null } now) target = now;
@@ -207,6 +207,7 @@ public static class AreaHeroBlows
         var struckEntity = target.Entity;
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
+        var noise = live.WeaponNoise(owner);
         var result = owner.AttackObject(owner.Version, target.Attack(distance, goal.Aim, live.Combat?.HeroWornNow(owner, live.KitDurability)) with
         {
             // ARC-DEV-261 (GT198): the struck object's taking-damage script, with the hero as the attacker.
@@ -217,6 +218,7 @@ public static class AreaHeroBlows
             Throw = flight is null ? null : live.HeroThrow(goal),
         });
         Settle(live, goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
+        AreaHeroAttackEvents.ObjectBlow(live, result, AreaHeroAttackEvents.ObjectId(live, target.Row.Key, target.Entity), blocked, noise);
         if (result.Shot is { } shot)
         {
             // ARC-COMBAT-018: a bow at expert shoots two projectiles on the same line.
@@ -236,13 +238,14 @@ public static class AreaHeroBlows
     /// ARC-COMBAT-015, ARC-COMBAT-1941: the hit on a wall, the one the line of fire struck instead of the target (<paramref name="byLine"/>) or the one the click's goal targets: the session's wall attack, which takes nothing from the wall (OD1)
     /// and spends the weapon's ammunition, the throw and the wear as any attack does. The weapon's hit scripts and the wall's taking-damage script run as for any struck object (ARC-COMBAT-1973, RH5).
     /// </summary>
-    public static void Wall(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord wall, int distance, bool byLine)
+    public static void Wall(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord wall, int distance, bool byLine, AreaHeroAttackGoal? aimed = null)
     {
         live.Log(byLine ? $"ARC-COMBAT-015 line-of-fire strikes wall={wall.Key.Kind}:{wall.Key.SourceIndex} instead of {goal.Entity}" : $"ARC-COMBAT-1941 wall-attack target={goal.Entity}");
         if (byLine) live.LineStruck(AreaHeroAttackGoal.WallFloaterId(wall));
         var flight = live.ShotFlight(owner.QueryHeroAttack());
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
+        var noise = live.WeaponNoise(owner);
         var result = owner.AttackObject(owner.Version, new SessionObjectAttack
         {
             Wall = true, Aim = goal.Aim, Distance = distance, HeroWorn = live.Combat?.HeroWornNow(owner, live.KitDurability), DropMap = live.DropMap(),
@@ -253,6 +256,8 @@ public static class AreaHeroBlows
             HitScripts = live.HeroHitScripts(AreaUseScriptHost.EntityId(wall)), ArmourScripts = live.HeroArmourScripts(AreaUseScriptHost.EntityId(wall)),
         });
         Settle(live, goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
+        // The event of the wall itself ends at once (0x4A9650 leaves for a wall); only the target it stood before can be told of.
+        if (byLine) AreaHeroAttackEvents.ObjectBlow(live, result, AreaUseScriptHost.EntityId(wall), aimed ?? goal, noise);
         // ARC-COMBAT-1738: a wall takes the same re-wields (a worn-out weapon, no ammunition) as any struck object.
         live.WallRewield(wall, result);
         if (result.Shot is { } shot)
@@ -266,8 +271,8 @@ public static class AreaHeroBlows
     }
 
     /// <summary>The hit on an NPC through the session: <paramref name="struck"/> is the NPC hit (the goal's own target, or the one the
-    /// line of fire struck instead), <paramref name="goal"/> the goal whose count and end it sets.</summary>
-    public static void Critter(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaHeroAttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false)
+    /// line of fire struck instead), <paramref name="goal"/> the goal whose count and end it sets, <paramref name="aimed"/> what the attack event calls the aimed target (the goal's when null; the occupant pulled out of a bed, 0x4B3170 puts it into both target slots).</summary>
+    public static void Critter(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaHeroAttackGoal struck, int distance, SessionLineOfFire? line, bool inBed = false, AreaHeroAttackGoal? aimed = null)
     {
         // ARC-COMBAT-016: with a projectile art the shot flies and strikes on arrival (ledger PF1).
         var flight = live.ShotFlight(owner.QueryHeroAttack());
@@ -288,7 +293,7 @@ public static class AreaHeroBlows
             && (result.Shot is null || result.Resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit))
         {
             // ARC-COMBAT-2164 (EX15, 0x4B3170): an attack that does not fly and struck a line-of-fire blocker notifies the aimed critter in the Original setting, the blocker (accidental) in Steamwoven.
-            if (result.Shot is null && !ReferenceEquals(struck, goal)) live.AiBuilt?.HeroBlockerAttacked(goal.Combat is null ? null : goal.Entity, struck.Entity, noise);
+            if (result.Shot is null && !ReferenceEquals(struck, aimed ?? goal)) live.AiBuilt?.HeroBlockerAttacked(AreaHeroAttackEvents.IdOf(live, aimed ?? goal), struck.Entity, noise);
             else live.AiBuilt?.HeroAttacked(struck.Entity, noise);
         }
         // A refused attack, or one the resolver refused, ends the goal: repeating it would refuse again.

@@ -125,4 +125,56 @@ public sealed class QuestScenarioFollowerObjectAttackRealDataTests
         Assert.IsTrue(Order().Locked, "a new order begins afresh");
         Assert.IsTrue(Frames(world, 1000, () => Strikes() > FollowerRules.FutileBlows), "and it strikes again");
     }
+
+    // Ledger R5766-9: the hero's own Alt attack on an object is his follower's too, by a blow and by a shot, which tells him where it strikes.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(false, RuleMode.Steamwoven)]
+    [DataRow(false, RuleMode.Original)]
+    [DataRow(true, RuleMode.Steamwoven)]
+    public void A_follower_joins_the_heros_attack_on_an_object_without_the_lock(bool shot, RuleMode mode)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, CrashSite, premade: "dwarf-male");
+        world.UseRules(mode);
+        world.UseSpells();
+        var follower = world.JoinSpeaker(Virgil);
+        world.SpendOpeningHeartbeat(follower);
+        world.StartAi();
+        world.Frames(3);
+        if (shot)
+        {
+            QuestScenarioHeroShotRealDataTests.LendBow(world);
+            world.LentMissileArt = QuestScenarioHeroShotRealDataTests.MissileArt;
+        }
+        var (host, session, targets) = (world.Ai, world.Session, world.ObjectTargetsNow()!);
+        var tried = new List<string>();
+        foreach (var (row, cell, target) in world.Area.Snapshot.Objects.Where(o => o is { Type: SceneryType, WorldX: not null, WorldY: not null })
+            .Select(o => (Row: o, Cell: new CellCoord(checked((int)o.WorldX!.Value), checked((int)o.WorldY!.Value)), Target: targets.Target(session, o.Key)))
+            .Where(o => o.Target is { Refusal: null, Object.Baseline: { Points: > 0 and <= 400, Invulnerable: false } } && !targets.IsBusted(session, o.Row.Key))
+            .OrderBy(o => Distance(o.Cell, world.HeroCell)).ThenBy(o => o.Target!.Entity, StringComparer.Ordinal).Take(6).ToArray())
+        {
+            if (!PlaceBeside(world, cell) || !world.HeroReaches(row, world.HeroCell) || !Frames(world, 600, () => Distance(host.Tile(follower)!.Value, world.HeroCell) <= 4)) { tried.Add($"{target!.Entity}: not reached"); continue; }
+            var id = world.OrderTarget(row.Key)!.Entity;
+            // A beast that attacked on the way is not what this is about: it dies and he is at peace first.
+            for (var beast = 0; beast < 5 && session.QueryDanger(follower).Focus?.Entity is { } foe; beast++)
+            {
+                session.Kill(session.Version, world.Combat.Build(session, world.MapNumber, foe).Combat!.Target);
+                Frames(world, 600, () => session.QueryDanger(follower).Focus?.Entity != foe);
+            }
+            if (session.QueryDanger(follower).State != DangerState.None || !world.HeroReaches(row, world.HeroCell)) { tried.Add($"{id}: he fights {session.QueryDanger(follower).Focus?.Entity}"); continue; }
+            Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(row.Key).Kind);
+            var joined = Frames(world, 400, () => session.QueryDanger(follower).Focus?.Entity == id);
+            var launched = world.Flights.HeroShotLaunches.Count;
+            var danger = session.QueryDanger(follower);
+            tried.Add($"{id}: joined={joined} launched={launched} attacks={world.HeroAttack?.Attacks} event={host.TraceOf(follower)?.Event}");
+            Assert.IsTrue(joined, tried[^1]);
+            Assert.AreEqual((DangerState.CombatFocus, false), (danger.State, (danger.Flags & DangerFlags.TargetLocked) != 0), tried[^1]);
+            Assert.AreEqual(shot, launched > 0, tried[^1]);
+            // The hero's own next blows would break it alone: the follower's blow is what is looked for.
+            world.CancelAttack();
+            Assert.IsTrue(Frames(world, 1500, () => world.NpcObjectStrikes.Any(s => s.Shooter == follower && s.Struck == target!.Entity)), $"{tried[^1]} step={host.TraceOf(follower)?.Step} hit={host.TraceOf(follower)?.Hit}");
+            return;
+        }
+        Assert.Fail(string.Join("\n", tried));
+    }
 }

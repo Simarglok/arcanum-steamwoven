@@ -17,6 +17,8 @@ public sealed class FollowerRulesTests
         public readonly Dictionary<string, HostilityCritter> Critters = [];
         public readonly HashSet<(string, string)> Factions = [];
         public readonly Dictionary<string, string> Controllers = [];
+        public readonly HashSet<(string, string)> GivenUp = [];
+        public bool GaveUpOn(string npc, string target) => GivenUp.Contains((npc, target));
 
         public World()
         {
@@ -128,6 +130,19 @@ public sealed class FollowerRulesTests
         Assert.IsNull(FollowerRules.UpsetLines(UpsetReason.None));
 
         static (UpsetReason, LoyaltyLines?) Pair(FollowerRuleOutcome o) => (o.Upset, o.Line);
+    }
+
+    [TestMethod]
+    public void A_follower_takes_an_object_as_its_focus_unless_the_hit_was_a_stray_or_it_has_given_the_object_up()
+    {
+        var world = new World();
+        world.Add("door", HostilityKind.Object);
+        Assert.AreEqual(FollowerRuleStep.Focus, Rule(world, "door").Step);
+        Assert.AreEqual(FollowerRuleStep.AccidentalObject, Rule(world, "door", accidental: true).Step);
+        world.GivenUp.Add(("f", "door"));
+        Assert.AreEqual(FollowerRuleStep.GaveUp, Rule(world, "door").Step);
+        Assert.AreEqual(FollowerRuleStep.Focus, Rule(world, "door", follower: "g").Step, "another follower still joins");
+        Assert.AreEqual(FollowerRuleStep.Lock, Rule(world, "door", ordered: true).Step, "an order goes past it");
     }
 
     [TestMethod]
