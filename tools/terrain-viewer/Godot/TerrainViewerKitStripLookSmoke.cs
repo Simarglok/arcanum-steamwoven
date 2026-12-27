@@ -39,6 +39,11 @@ public partial class ViewerToolsApp
                 bind();
                 await frames(3);
                 await CaptureBigButtonStatesAsync(tag, size, panel, Target(name, name == "spells" ? 0 : art, strip, () => { bind(); Slots(); _barCountersView!.Bind(StripCounter(BarCounterRules.GoldIcon)); }), frames, require, ["idle"]);
+                // Known colleges beside empty sockets.
+                if (view is AreaSpellBarView spells)
+                    await CaptureBigButtonStatesAsync(tag, size, panel, Target("spells-mixed", 0, strip, () => { bind(); spells.Bind(spells._look! with { Colleges = [.. spells._look.Colleges.Where(college => college.Number % 3 != 2)] }); }) with
+                        { OtherArts = [.. Enumerable.Range(0, SpellPaneRules.Colleges).Select(college => SpellPaneRules.CollegeButtonArt(college)!.Value)] }, frames, require, ["idle"]);
+                bind();
                 foreach (var (button, rect, number) in buttons())
                     await CaptureBigButtonStatesAsync(tag, size, panel, Target($"{name}-{button}", number, rect.GetRect(), bind, (hover, held) => PoseStripButton(rect, hover, held)), frames, require);
             }
