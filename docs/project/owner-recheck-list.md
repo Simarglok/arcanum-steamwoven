@@ -1964,7 +1964,7 @@ Known difference: the shadow is the Steamwoven look's own; with HD off the origi
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With HD on, open the world map on a walkable map and look at the Travel button and the compass, then the Back and Next buttons of the new character screen. | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
+| 1 | With HD on, look at the Back and Next buttons of the new character screen (the map's Travel button and compass: ARC-UI-5924). | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
 | 2 | With HD on, open the character sheet's skill, technology and spell pages. | The skill and technology buttons have a slightly wider shadow; the spell college tabs look as before. | open |
 | 3 | Look at the plus and minus of the sheet, the arrows of the new character screen, the note markers, Take all in a loot window and the magick weapon button. | None of them has a soft shadow, as before. | open |
 

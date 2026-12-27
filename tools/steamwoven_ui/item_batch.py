@@ -88,6 +88,15 @@ def subject(data: dict, row) -> str:
     return f"{row.name} ({row.kind.replace('-', ' ')}), {view}"
 
 
+def text_rule(data: dict, rows: list) -> str:
+    """The rule about writing: none at all, or, for items whose original shows some, their own line ('blank' = its place stays empty, item_lettering.py sets the words)."""
+    own = [(n, item_words(data, row).get("text")) for n, row in enumerate(rows, 1)]
+    if not any(line for _, line in own):
+        return data["no_text"]
+    lines = [(n, data["blank"] if line == "blank" else line or data["no_text"]) for n, line in own]
+    return lines[0][1] if len(rows) == 1 else "\n".join(f"CELL {n}: {line}" for n, line in lines)
+
+
 def compose(data: dict, rows: list, key: str, canvas: tuple[int, int], grid: tuple[int, int], roles: list[tuple[int, str, str]], folder: Path = PROMPTS) -> str:
     """The prompt of a sheet. `roles`: (cell from 1, role, file name) of the detail references in their order."""
     cell = lambda n: f"CELL {n}" if len(rows) > 1 else "the item"
@@ -97,13 +106,13 @@ def compose(data: dict, rows: list, key: str, canvas: tuple[int, int], grid: tup
     for n, row in enumerate(rows, 1):
         details = item_words(data, row).get("details")
         lines.append(f"{'ITEM' if len(rows) == 1 else f'CELL {n}'}: {subject(data, row)}." + (f" Keep: {details}" if details else "")
-                     + f" Surface: {data['surfaces']['mail' if is_mail(data, row) else kind_words(data, row.kind)['surface']]}")
-    references = [data["roles"]["original"]] + [(f"For {cell(n)}: " if len(rows) > 1 else "") + data["roles"][role] + f" (file {file})" for n, role, file in roles]
+                     + f" Surface: {data['surfaces']['mail' if is_mail(data, row) else item_words(data, row).get('surface') or kind_words(data, row.kind)['surface']]}")
+    references = [data["roles"]["original"], data["roles"]["soft"]] + [(f"For {cell(n)}: " if len(rows) > 1 else "") + data["roles"][role] + f" (file {file})" for n, role, file in roles]
     names = {(1448, 1086): "4:3", (1254, 1254): "1:1", (1536, 1024): "3:2", (1086, 1448): "3:4", (1024, 1536): "2:3"}
     text = (folder / "picture.txt").read_text(encoding="utf-8").format(
         what=what, references="\n".join(references), items="\n\n".join(lines), aspect=names[canvas],
         grid_rule="" if len(rows) == 1 else " Each item stays in the middle of its own cell; wide empty ground lies between the items and no item, strap or cord reaches into another cell. Draw no lines between the cells.",
-        **data["grounds"][key])
+        text_rule=text_rule(data, rows), **data["grounds"][key])
     if not text.isascii():
         raise ValueError(f"{', '.join(r.ident for r in rows)}: the prompt is not plain ASCII")
     return text
@@ -118,7 +127,7 @@ def plan(rows: list, originals: dict, data: dict) -> list[dict]:
         size = (original.shape[1], original.shape[0])
         key = item_words(data, row).get("ground") or core.choose_ground(original)[0]
         entry = {"row": row, "size": size, "key": key, "clash": core.key_clash(original)[key]}
-        grid = None if kind_words(data, row.kind).get("alone") else core.grid_for(size)
+        grid = None if kind_words(data, row.kind).get("alone") or item_words(data, row).get("alone") else core.grid_for(size)
         if grid is None:
             sheets.append({"key": key, "entries": [entry]})
         else:
@@ -157,7 +166,8 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
             members = [e["row"] for e in entries]
             name = members[0].stem if len(members) == 1 else f"sheet-{members[0].stem}-x{len(members)}"
             shape = core.compose_sheet([originals[r.ident] for r in members], sheet["places"], sheet["key"], sheet["canvas"])
-            references, roles = [("ORIGINAL", "original.png", shape)], []
+            soft = core.compose_sheet([originals[r.ident] for r in members], sheet["places"], sheet["key"], sheet["canvas"], soft=True)
+            references, roles = [("ORIGINAL", "original.png", shape), ("SOFT", "soft.png", soft)], []
             for n, row in enumerate(members, 1):
                 for role, picture in pictures.details(row, accepted)[:DETAILS_ALONE if len(members) == 1 else DETAILS_SHARED]:
                     file = f"cell{n}-{role}.png" if len(members) > 1 else f"{role}.png"
@@ -384,7 +394,7 @@ def with_palettes(rows: list, only: str) -> list[tuple]:
     return out
 
 
-def owner_sheet(rows: list, pictures, masters: Path, local_root: Path, out: Path, decide: str) -> None:
+def owner_sheet(rows: list, pictures, masters: Path, local_root: Path, out: Path, decide: str, notes: dict | None = None) -> None:
     from PIL import Image
     import item_core as core
     import item_sheet
@@ -398,7 +408,7 @@ def owner_sheet(rows: list, pictures, masters: Path, local_root: Path, out: Path
         with Image.open(path) as image:
             master = core.rgba(image)
         label = f"{row.name or row.file} ({'worn' if row.set == 'paper' else 'inventory'} {row.number}{'' if palette == row.palettes[0] else f', palette {palette}'})"
-        items.append({"name": label, "original": core.rgba(pictures.picture(row.file, palette)), "master": master, "failures": metrics.get(stem, {}).get("failures", ["no numbers"])})
+        items.append({"name": label, "original": core.rgba(pictures.picture(row.file, palette)), "master": master, "note": (notes or {}).get(stem, ""), "failures": metrics.get(stem, {}).get("failures", ["no numbers"])})
     out.parent.mkdir(parents=True, exist_ok=True)
     item_sheet.owner_sheet(items, local_root, decide).save(out)
 
@@ -461,6 +471,7 @@ def parser() -> argparse.ArgumentParser:
         add[name].add_argument("--masters", required=True)
     add["sheet"].add_argument("--out", required=True)
     add["sheet"].add_argument("--decide", default="DECIDE: is each NEW picture the same item as the ORIGINAL, crisp and painted, with no part added or lost?")
+    add["sheet"].add_argument("--notes", help="a JSON file {\"inventory-4001\": \"one line under the item: how the new picture differs\"}")
     for name in ("sizes", "study"):
         add[name].add_argument("--part", default="1/1", help="N/M: every M-th case from the N-th")
     for name in ("inbox", "build", "variants", "sizes", "sheet", "refused"):
@@ -490,7 +501,8 @@ def run(args: argparse.Namespace) -> int:
     rows = item_source.read_list(Path(args.list).expanduser())
     masters = schematic.checked_out_dir(Path(args.masters)) if hasattr(args, "masters") else None
     if args.command == "sheet":
-        owner_sheet(with_palettes(rows, args.only), pictures, masters, root, schematic.checked_out_dir(Path(args.out)), args.decide)
+        owner_sheet(with_palettes(rows, args.only), pictures, masters, root, schematic.checked_out_dir(Path(args.out)), args.decide,
+                    json.loads(Path(args.notes).read_text(encoding="utf-8")) if args.notes else None)
         print(f"item sheet: wrote {args.out}")
         return 0
     chosen = item_source.choose(rows, args.only, getattr(args, "group", None))

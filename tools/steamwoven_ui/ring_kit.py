@@ -933,7 +933,7 @@ SHADOWLESS = frozenset({299})   # bare domes in a ring that belongs to the pictu
 
 def sheet_shadow(ring: Ring) -> school_kit.Shadow | None:
     """The shadow a sheet draws under a new face: none for a part in a socket, as in the game: a socket dome (`AreaKitRoundParts.IsSocketDome`, #3347) or the character sheet's plus and minus (not in that table, #3321), nor for an art of `SHADOWLESS`."""
-    return None if ring.in_socket or ring.art in SHADOWLESS else school_kit.shadow_of(ring.circle)
+    return None if ring.in_socket or ring.art in SHADOWLESS else school_kit.shadow_of(ring.circle, ring.art)
 
 
 def idents(ring: Ring) -> list[tuple[str, str | None]]:
