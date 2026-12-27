@@ -1058,7 +1058,6 @@ Arcanum.World,LoopSounds,,exempt,reference
 Arcanum.World,LooseItems,,exempt,host
 Arcanum.World,LowerThiefAlignment,,exempt,host
 Arcanum.World,LoyaltyCheck,,exempt,host
-Arcanum.World,LoyaltyGoalRuns,,exempt,host
 Arcanum.World,MagickCancelPercent,,exempt,host
 Arcanum.World,Make,,pending,
 Arcanum.World,MakeFollowRefusal,,exempt,host
