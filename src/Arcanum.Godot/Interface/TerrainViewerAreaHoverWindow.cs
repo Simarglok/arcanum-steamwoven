@@ -101,8 +101,7 @@ public partial class TerrainViewerApp
             var facts = HoverCritterFacts(hit, row, critterLife);
             portrait = facts is { ViewerDetectsAlignment: true } ? null : HoverPortrait(hit);
             // The race of the image is the stat getter's (stat 27, 0x553D10).
-            var image = portrait is not null ? null : CombatFieldReader.Read(row).Fields is { Critter: { } critter } fields && AreaHoverWindow.CritterStats(_areaSession, row) is { } shown
-                ? AreaLootArtLayout.HolderImage(fields.Object.Type, critter.Flags, shown.Race, 0) : null;
+            var image = portrait is not null ? null : AreaHoverWindow.CritterIcon(_areaSession, row);
             entry = facts is { } critterFacts ? AreaHoverWindow.CritterWindow(name, image, critterFacts, _gameBarContent?.Texts) : AreaHoverWindow.Window(kind, name, image);
             _hoverWindowDead = facts is { Dead: true };
             // ARC-UI-124 (OH7, OH11, OH19): with the hero in combat mode the combat panel takes the image's place on a living critter's window.

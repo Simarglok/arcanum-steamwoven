@@ -31,6 +31,9 @@ internal static class AreaFollowerPortraitsProbes
                 entry.Button.GetGlobalRect(), entry.Portrait.GetGlobalRect())
             : null;
 
+    /// <summary>Whether a follower's frame shows the letters that stand in without the frame's art.</summary>
+    internal static bool InitialsShownForSelfTest(this AreaFollowerPortraits self, string entity) => self._entries.TryGetValue(entity, out var entry) && entry.Initials.Visible;
+
     internal static Vector2? MenuItemCentreForSelfTest(this AreaFollowerPortraits self, FollowerMenuItem item) =>
         self._menuRows.Where(row => row.Item == item).Select(row => (Vector2?)AreaFollowerPortraits.CentreOf(row.Row)).FirstOrDefault();
 
