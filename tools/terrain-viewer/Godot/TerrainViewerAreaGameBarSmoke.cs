@@ -87,9 +87,8 @@ public partial class ViewerToolsApp
     // press, away at any frame (the window's pointer leaving, or a motion the engine itself places at the real pointer). So no press is left
     // held in the window's GUI across a frame. Presses and releases go through the GUI with no frame between them; a held step that outlives
     // frames parks the engine's pointer off the bars and emits the button's own enter, exit and gui_input signals, so a pointer exit finds no
-    // hover of the button to take. This narrows the exposure, it does not close it: a real pointer moving onto the button during such a step
-    // and off again still exits it. Every failure of such a step prints the button's state and the trail.
-    // The real mouse is refused by the run's pointer gate (AutomatedPointerGate). The trail names whose event reached the button: the release that ends GuiDragOut is the test's own, at the middle of the view
+    // hover of the button to take. Every failure of such a step prints the button's state and the trail.
+    // The real mouse's events are refused by the run's pointer gate (AutomatedPointerGate); only its crossing of the window's edge still reaches the window. The trail names whose event reached the button: the release that ends GuiDragOut is the test's own, at the middle of the view
     // (285 units right of the Inventory button at every window size). (ARC-DEV-5820)
     private sealed class BarSmokePointer : IDisposable
     {
@@ -166,8 +165,12 @@ public partial class ViewerToolsApp
                     Device = (int)InputEvent.DeviceIdMouse, ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
                 });
             Godot.Input.FlushBufferedEvents();
-            if (AutomatedPointerGate.Dropped < dropped + 4 || _app._gameBar.Held != held || _app._gameBar.Hovered != hovered)
-                throw new InvalidOperationException($"ARC-DEV-5820: an event of the real mouse reached the bar ({AutomatedPointerGate.Dropped - dropped} of 4 refused): {State()}");
+            var (refused, heldNow, hoveredNow) = (AutomatedPointerGate.Dropped - dropped, _app._gameBar.Held, _app._gameBar.Hovered);
+            // The engine's own button state follows a parsed event the gate refuses, so the press is let go for the steps that ask it.
+            Godot.Input.ParseInputEvent(new InputEventMouseButton { Device = (int)InputEvent.DeviceIdMouse, ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at });
+            Godot.Input.FlushBufferedEvents();
+            if (refused < 4 || heldNow != held || hoveredNow != hovered || _app._gameBar.Held != held || _app._gameBar.Hovered != hovered)
+                throw new InvalidOperationException($"ARC-DEV-5820: an event of the real mouse reached the bar ({refused} of 4 refused): {State()}");
         }
 
         public void Dispose()

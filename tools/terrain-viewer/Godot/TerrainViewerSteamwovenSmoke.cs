@@ -679,7 +679,7 @@ public partial class ViewerToolsApp
             new("newcharacter", () => SteamwovenOpenMenuWindow(421, require), () => _mainMenu is { Window: AreaMenuWindow.NewCharacter }, () => EndMainMenu("steamwoven smoke"),
                 () => _mainMenuPanel is { NewCharacterArtMode: true } m ? (m._newCharacterArt.Position, m._newCharacterArt.Scale.X) : null, ZoneScreen),
         ];
-        foreach (var window in windows.Where(window => BarWindowWanted(window.Name)))
+        foreach (var window in windows.Where(window => BarWindowWanted(window.Name.StartsWith("reading", StringComparison.Ordinal) ? "reading" : window.Name)))
         {
             var name = window.Name;
             if (window.IsOpen()) window.Close();
