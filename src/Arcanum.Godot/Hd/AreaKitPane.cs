@@ -74,6 +74,17 @@ internal sealed partial class AreaKitPane : Control
         return true;
     }
 
+    /// <summary>Lays the flat kit faces of <paramref name="buttons"/> (each button's rect, art and frame) in the arts' own places, over the kit's panel or the pane's own art; false (nothing laid, each draws itself) unless the set holds all of them in every state. (ARC-UI-5986)</summary>
+    internal bool LayFlat(IReadOnlyList<(TextureRect Rect, int Art, int Frame)> buttons)
+    {
+        if (!IsInsideTree()) return false;
+        var items = buttons.Where(button => button.Rect.Visible).Select(button => AreaKitFlatFaces.Item(button.Art, button.Frame, button.Rect.GetRect(), this)).ToArray();
+        if (items.Length < buttons.Count || items.Any(item => item is null)) return false;
+        _faces.AddRange(items.Select(item => item!.Value));
+        foreach (var button in buttons) button.Rect.SelfModulate = new Color(1, 1, 1, 0);
+        return true;
+    }
+
     /// <summary>Shows the faces laid since <see cref="Show"/>.</summary>
     internal void ShowFaces() => Faces.Show(_faces);
 
