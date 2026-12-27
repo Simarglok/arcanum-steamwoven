@@ -131,6 +131,9 @@ public partial class ViewerToolsApp
             WalksOnWater(SessionSpellCaster.Hero, false); SyncAreaBodyStyles();
             await Anchored(true, "in-water-again");
 
+            var items = await WithAreaSmokeCameraHeld(() => ItemWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, Require, Picture));
+            GD.Print("ARC-WORLD-6356 native-smoke wading items " + items);
+
             // An NPC the AI host holds, stood on the shore and in the water by its mover. The host runs only from here: the creatures of the sewers kill a hero who walks.
             _aiForSmoke = true;
             for (long until = 0; (host = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

@@ -305,6 +305,10 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool WindowJumpEndsOrder { get; init; }
 
+    /// <summary>Doubtful behaviour (ledger R6356-4): a projectile gets the wading flag of each tile it flies over (0x43E770, 0x444270), so an arrow, a thrown item or a spell missile
+    /// drops 15 pixels with see-through lowest rows where its line crosses water and rises again behind it. Steamwoven: what flies does not wade.</summary>
+    public bool ProjectileWades { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -357,6 +361,7 @@ public sealed record CombatAnomalyProfile
         RefusedApproachEndsTurn = true,
         OrderedAttackOnUnbreakableNeverEnds = true,
         WindowJumpEndsOrder = true,
+        ProjectileWades = true,
     };
 
     /// <summary>Both settings, default first.</summary>

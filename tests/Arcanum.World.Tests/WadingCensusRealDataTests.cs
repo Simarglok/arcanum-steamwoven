@@ -72,6 +72,21 @@ public sealed class WadingCensusRealDataTests
         Assert.AreEqual((0, 0, 298, 0), (disallowed, walksOnWater, wrong, protos.Length));
     }
 
+    /// <summary>Every item prototype lies flat (object flag 0x4), so an item no map data describes does too; the junk pile's prototype is upright (ledger R6356-2, R6356-3).</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Every_item_prototype_lies_flat()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        var read = catalog.PrototypeNumbers.Select(n => (N: n, P: catalog.ReadPrototype(n).Prototype)).Where(p => p.P is not null)
+            .Select(p => (p.N, p.P!.Type, F: unchecked((uint)(p.P.Fields.GetValueOrDefault(18)?.Number ?? 0)))).ToArray();
+        var items = read.Where(p => p.Type is >= 5 and <= 14).ToArray();
+        Assert.AreEqual((798, 798), (items.Length, items.Count(p => (p.F & 4) != 0)));
+        Assert.AreEqual(0u, read.Single(p => p.N == Arcanum.Simulation.Items.JunkPileRules.Prototype).F & 4, "a pile a drop makes is upright: nothing but its prototype gives it flags");
+    }
+
     /// <summary>The steps from dry ground onto a sinkable tile and back that nothing blocks, on the maps a player wades on and in the window of Shrouded Hills.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow("tarant sewers-01", null, true), DataRow("tarant sewers-02", null, true), DataRow("caladons sewers", null, true), DataRow("Arcanum1-024-fixed", "1409,1314", true),
