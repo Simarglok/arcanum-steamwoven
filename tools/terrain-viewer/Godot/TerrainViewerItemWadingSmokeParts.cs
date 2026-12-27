@@ -42,17 +42,8 @@ public partial class ViewerToolsApp
             require(found > 0, $"{entity} is picked where it is drawn ({at})");
         }
 
-        async Task Look(CellCoord cell)
-        {
-            var chart = _readyArea!.Plan.Chart;
-            var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(cell.X - chart.OriginX)), checked((int)(cell.Y - chart.OriginY)));
-            _camera!.ResetWorld(new Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 3);
-            for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        }
-        // Water away from the hero, whose body would hide what lies there.
-        var names = CueContent().Tiles!;
-        var open = _readyArea!.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => new CellCoord(checked((int)t.WorldX), checked((int)t.WorldY)))
-            .Where(c => Math.Max(Math.Abs(c.X - water.X), Math.Abs(c.Y - water.Y)) >= 3).DefaultIfEmpty(water).MinBy(c => Math.Abs(c.X - water.X) + Math.Abs(c.Y - water.Y));
+        Task Look(CellCoord cell) => LookAtCellAsync(cell);
+        var open = OpenWaterFrom(water);
 
         // A made weapon, pushed from the shore into the water and back again.
         var kind = PrototypeItems()?.Item(WadingWeapon)?.Kind;
@@ -121,5 +112,22 @@ public partial class ViewerToolsApp
         }
         finally { session.SelectRules(rules); SyncAreaProjectileBodies(); }
         return $"item={item} dropped={one} pile={pile.Entity} flown={flown}";
+    }
+
+    /// <summary>The camera at three times the size on a cell of the shown map.</summary>
+    private async Task LookAtCellAsync(CellCoord cell)
+    {
+        var chart = _readyArea!.Plan.Chart;
+        var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(cell.X - chart.OriginX)), checked((int)(cell.Y - chart.OriginY)));
+        _camera!.ResetWorld(new Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 3);
+        for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>Water near <paramref name="water"/> but away from the hero in it, whose body would hide what lies there.</summary>
+    private CellCoord OpenWaterFrom(CellCoord water)
+    {
+        var names = CueContent().Tiles!;
+        return _readyArea!.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => new CellCoord(checked((int)t.WorldX), checked((int)t.WorldY)))
+            .Where(c => Math.Max(Math.Abs(c.X - water.X), Math.Abs(c.Y - water.Y)) >= 3).DefaultIfEmpty(water).MinBy(c => Math.Abs(c.X - water.X) + Math.Abs(c.Y - water.Y));
     }
 }

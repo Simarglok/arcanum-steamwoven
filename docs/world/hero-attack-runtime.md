@@ -551,7 +551,7 @@ A critter that dies leaves a pool of blood, as the original does (read in the ex
   its fall; the hero's dying is its fall, ARC-COMBAT-021), it leaves the pool: an NPC at the cell its body is drawn on (a companion's or AI walker's cell with no offset, else its
   map cell and offsets) with its map data's flags, the hero at its committed cell; the session lays the flags it wrote on the critter (stoned, undead, elemental, ARC-COMBAT-1928) over them, hero included. The tile blocks when the step evidence settles it
   as not open. Each pool is drawn flat from prototype 4048's art (`art\scenery\blood.ART`, 4 frames at 8 a second), offset by
-  its critter's pixels, never hovered or picked; a pool this view left plays its frames, any other shows its last frame. The
+  its critter's pixels, lower and see-through on a water tile ([ARC-WORLD-6434](../research/ledger/ARC-WORLD-6434.md)), never hovered or picked; a pool this view left plays its frames, any other shows its last frame. The
   log says `ARC-RENDER-041 blood-pool critter=… disposition=… refusal=…` for each death and `blood-pool-art 0x…` once.
   The deaths come from the session (`QueryCritterDeaths`), so a companion killed on a map it was carried to and a created critter leave a pool as an NPC of the map does (ARC-RENDER-5824, [entity lookup](entity-lookup.md));
   a death on another map leaves none.
