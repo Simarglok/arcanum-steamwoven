@@ -188,7 +188,7 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   the break (and a trap that goes off, ARC-COMBAT-011), and the log prints `ARC-COMBAT-008 object-attack-hit`.
 - **Wear in play.** The hero's attack on an NPC (`AttackCritter`) now passes both sides' worn items with their durability
   values, so armour and weapon wear happen in play:
-  - the hero's kit, from `AreaHeroLoad.KitDurability`;
+  - the hero's, from `AreaCombatHost.HeroWornNow`: a kit item's from `AreaHeroLoad.KitDurability`, a taken one's from its row, a made one's from its prototype;
   - the NPC's items in wear slots, from `AreaCombatHost.WornItems`. An item the session broke counts as taken off, as the
     original takes it off at its first break.
 - **Headless scenario (ARC-DEV-4761).** `QuestScenarioHeroAttackRealDataTests` (`DAT_ROOT`): in the town sector the hero
