@@ -88,6 +88,7 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **An NPC's best-items choice.** The AI gate's re-wield, the regeneration's wield and the one after a Trait ends (`RewieldNpc`, `WieldNpcBest`) move items with item spells too, over a host that gives
   the NPC's script context: the standing executors run with the NPC as the holder, the unwear before the wield off 25 and the wear before the wield on 24 (`NpcWieldSpells`, [R6362-1](../research/ledger/ARC-MAGIC-6362.md)).
   Without executors, or for a chosen item they do not know as the NPC's, the step names it (`ItemEffectUnsupported`) and it stays in the pack; a worn one then stays on.
+  NOT READY ([#6414](https://github.com/Simarglok/arcanum-steamwoven/issues/6414)): the hero who takes such a worn item off a companion's doll in the barter window (`BarterBuy`) fires no unwear and ends none of its runs, so its wear spell stays on the companion.
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks
