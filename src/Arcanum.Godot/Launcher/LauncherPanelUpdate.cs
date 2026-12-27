@@ -14,6 +14,7 @@ public partial class LauncherPanel
     internal Button _updateAction = null!;
     internal Button _updatePage = null!;
     internal Label _updateMessage = null!;
+    internal const int UpdateLineGap = 8;
     private LauncherUpdateScreen? _update;
 
     public event Action<bool>? LookForUpdatesRequested;
@@ -23,6 +24,17 @@ public partial class LauncherPanel
 
     /// <summary>The update to show; set again after every change of it.</summary>
     public LauncherUpdateScreen? Update { get => _update; set { _update = value; RenderUpdate(); } }
+
+    /// <summary>A dark frame inside the control that has the focus: the engine's pale one is lost on this paper and at the edge of the lines.</summary>
+    private static Theme FocusTheme()
+    {
+        var theme = new Theme();
+        var frame = new StyleBoxFlat { DrawCenter = false, BorderColor = new Color(.45f, .1f, .05f) };
+        frame.SetBorderWidthAll(2);
+        frame.SetCornerRadiusAll(3);
+        foreach (var type in new[] { nameof(Button), nameof(CheckBox), nameof(OptionButton) }) theme.SetStylebox("focus", type, frame);
+        return theme;
+    }
 
     /// <summary>The row of the quit choice and the look for updates.</summary>
     private HBoxContainer MakeQuitRow(Color dark)
@@ -42,7 +54,9 @@ public partial class LauncherPanel
             Name = "UpdateLine", Modulate = dark, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(0, 30), ClipText = true,
         };
+        _updateLine.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginRight = UpdateLineGap });
         _updateProgress = new ProgressBar { Name = "UpdateProgress", MaxValue = 1, Step = .001, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 12), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _updateProgress.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.3f, .26f, .18f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 });
         _updatePage = MakeButton("UpdatePage", "Open its page", () => UpdatePageRequested?.Invoke());
         _updateAction = MakeButton("UpdateAction", "", () => UpdateActionRequested?.Invoke());
         foreach (var control in new Control[] { _updateLine, _updateProgress, _updatePage, _updateAction }) actions.AddChild(control);
@@ -53,6 +67,17 @@ public partial class LauncherPanel
     private void FocusFirst()
     {
         if (_scroll.IsVisibleInTree() && GetViewport().GuiGetFocusOwner() is null) (_play.Disabled ? _choose : _play).GrabFocus();
+    }
+
+    /// <summary>Left and right go along the row of Play from button to button; the engine's own search would leave it for a wider line above.</summary>
+    private void LinkActions()
+    {
+        var row = _updateAction.GetParent().GetChildren().OfType<Button>().Where(button => button.Visible).ToArray();
+        for (var at = 0; at < row.Length; at++)
+        {
+            row[at].FocusNeighborLeft = row[at].GetPathTo(row[Math.Max(at - 1, 0)]);
+            row[at].FocusNeighborRight = row[at].GetPathTo(row[Math.Min(at + 1, row.Length - 1)]);
+        }
     }
 
     private void RenderUpdate()
@@ -70,6 +95,7 @@ public partial class LauncherPanel
         _updateMessage.Text = _update?.Message ?? "";
         _updateMessage.Visible = _updateMessage.Text.Length > 0;
         _updateMessage.Modulate = _update is { MessageIsProblem: true } ? SteamRefused : SteamMarked;
+        LinkActions();
         if (focused && !_updateAction.Visible && !_updatePage.Visible) _play.GrabFocus();
         ResizePanel();
     }

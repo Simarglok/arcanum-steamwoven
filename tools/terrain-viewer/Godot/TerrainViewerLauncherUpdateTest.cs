@@ -83,9 +83,11 @@ public partial class ViewerToolsApp
         window.Size = new(1280, 800);
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var (_, content, view) = _launcherPanel!.LayoutForSelfTest();
-        require(content.X <= view.X + 1 && content.Y <= view.Y + 1, $"the screen with the update line ({state}) fits 1280x800: lines {content}, shown {view}");
-        var line = _launcherPanel!._updateLine;
-        require(line.GetThemeFont("font").GetStringSize(line.Text, fontSize: line.GetThemeFontSize("font_size")).X <= line.Size.X, $"the update line is not cut ({state}): {line.Size.X} wide");
+        // A long explanation may push the end of the help text out of the window; it is never pushed out itself.
+        var message = _launcherPanel._updateMessage;
+        require(content.X <= view.X + 1 && (content.Y <= view.Y + 1 || message.Visible && message.GetGlobalRect().End.Y <= _launcherPanel._scroll.GetGlobalRect().End.Y), $"the screen with the update line ({state}) fits 1280x800: lines {content}, shown {view}");
+        var line = _launcherPanel._updateLine;
+        require(line.GetThemeFont("font").GetStringSize(line.Text, fontSize: line.GetThemeFontSize("font_size")).X <= line.Size.X - LauncherPanel.UpdateLineGap, $"the update line is not cut ({state}): {line.Size.X} wide");
         window.Size = was;
     }
 

@@ -131,7 +131,7 @@ public partial class LauncherPanel : CanvasLayer
         // Both directions scroll (the default modes), so a row wider than a narrow viewport does not push the panel out of it.
         // Every control takes the focus (the engine's default), so Tab, the arrows and a gamepad's cross reach it and Enter, Space or the pad's lower
         // button presses it; the lines scroll along.
-        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true };
+        _scroll = new ScrollContainer { Name = "Scroll", FollowFocus = true, Theme = FocusTheme() };
         _panel.AddChild(_scroll);
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);

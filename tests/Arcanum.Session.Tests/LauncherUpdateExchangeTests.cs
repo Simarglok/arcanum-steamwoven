@@ -356,7 +356,7 @@ public sealed class LauncherUpdateExchangeTests
         if (Directory.Exists(content)) Directory.Delete(content, recursive: true);
         WriteApp(Path.Combine(content, LauncherUpdatePackage.MacProduct), "new", id);
         spoil?.Invoke(Path.Combine(content, LauncherUpdatePackage.MacProduct));
-        var image = Path.Combine(_root, "package.dmg");
+        var image = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".dmg"); // the system may hold an unmounted one for a moment
         Run("/usr/bin/hdiutil", "create", "-ov", "-quiet", "-format", "UDZO", "-volname", "Update test", "-srcfolder", content, image);
         var bytes = File.ReadAllBytes(image);
         return (new(LauncherUpdateSystem.MacArm64, "x.dmg", bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes))), image);
