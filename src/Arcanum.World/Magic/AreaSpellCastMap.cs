@@ -117,7 +117,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
-            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : $"row:{row.Key.Kind}:{row.Key.SourceIndex}");
+            ?? (row.Key.Kind == AreaSourceKind.Static && row.Key.Sector is not null ? AreaUseScriptHost.EntityId(row) : $"{MapLocalNames.RowPrefix}{row.Key.Kind}:{row.Key.SourceIndex}");
     }
 
     // ARC-DEV-076 (MIG3), ARC-MAGIC-4644: the companions the rows do not hold join them by their entity (never the cell index: their row's
@@ -262,6 +262,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
     }
+
+    /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
+    public AreaObjectAttackTarget? LyingTarget(string id) =>
+        !InPile(id) && Ground(id) is not null && ItemTarget(id) is { OnGround: true } item && LyingRow(id) is { } row ? new(id, row, DamageableObjectKind.Item, null, item.Wear, item.Facts, null) : null;
 
     // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
     private int ItemFlags(string id) => Ground(id) is not { } lying ? 0

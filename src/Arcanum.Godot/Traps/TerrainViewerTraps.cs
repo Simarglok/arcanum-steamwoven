@@ -54,10 +54,10 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-DEV-260 (ledger OD4, OD15): what the host owes after a hit that brought a door, window, container, scenery, trap or item to 0 hit points:
     /// the object's trap, then its BUST script (<see cref="AreaObjectBreakHost"/>). <paramref name="byHero"/> says the hero's attack broke it,
-    /// <paramref name="ranged"/> that the attack was ranged (no trap triggerer); <paramref name="breaker"/> (ARC-TECHNOLOGY-1760, ARC-SCRIPT-4265) the script entity of the attacker of other damage, the BUST breaker (a spell's caster; a trap's shot: the shooter object). A trap's effect can damage objects in turn; those hits are handled by
+    /// <paramref name="ranged"/> that the attack was ranged (no trap triggerer); <paramref name="breaker"/> (ARC-TECHNOLOGY-1760, ARC-SCRIPT-4265) the script entity of the attacker of other damage, the BUST breaker (a spell's caster; a trap's shot: the shooter object); <paramref name="struck"/> that it is the NPC whose own attack broke it, the trap's triggerer in melee. A trap's effect can damage objects in turn; those hits are handled by
     /// <see cref="LogObjectHits"/>, which the caller runs after.
     /// </summary>
-    private void RunObjectBreakSteps(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null)
+    private void RunObjectBreakSteps(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null, bool struck = false)
     {
         // ARC-SCRIPT-2644: the destroy point the break's gate ran has its awards, floats and creations taken here (the trap and BUST runs below take their own).
         // ARC-SCRIPT-2686: and its printed lines go to the message window (IS2, PW1) and its dialog action is queued as a heartbeat's is (opened once the pump that broke the object returned).
@@ -66,7 +66,7 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-2646 (OD7, 0x43F1C0 → 0x424070): the break first interrupts the object's goal runs at level 5, after the trap and before the BUST script.
         var interrupted = false;
         void Interrupt() { if (interrupted) return; interrupted = true; InterruptBrokenObjectRuns(row); }
-        RunObjectBreakScripts(row, steps, byHero, ranged, breaker, Interrupt);
+        RunObjectBreakScripts(row, steps, byHero, ranged, breaker, Interrupt, struck);
         if (AreaObjectBreakHost.Interrupts(steps)) Interrupt();
         // ARC-SCRIPT-2670 (0x43EB30 → 0x43F710): a scenery the break busted has the busted art written and its restart decided at once (the next frame's art scan).
         if (row.Type == SceneryType && AreaObjectBreakHost.Interrupts(steps)) ScanSceneryArtNow();
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
         _sound.PlayObjectBreakSounds(row, steps);
     }
 
-    private void RunObjectBreakScripts(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null, Action? interrupt = null)
+    private void RunObjectBreakScripts(AreaObjectRecord row, SessionObjectHostSteps steps, bool byHero, bool ranged, string? breaker = null, Action? interrupt = null, bool struck = false)
     {
         // ARC-TECHNOLOGY-5471: a destroyed object goes through the break host too: a laid marker's created object ends there, its script a trap or not.
         if ((steps & (SessionObjectHostSteps.TrapFires | SessionObjectHostSteps.BustScript | SessionObjectHostSteps.ObjectDestroyed)) == 0) return;
@@ -86,7 +86,7 @@ public partial class TerrainViewerApp
         var outer = _objectBreakRunning;
         _objectBreakRunning = true;
         AreaObjectBreakRun ran;
-        try { ran = AreaObjectBreakHost.Run(host, AreaTrapsNow(), row, steps, byHero, ranged, owner.Rules.Scripts, breaker, interrupt); }
+        try { ran = AreaObjectBreakHost.Run(host, AreaTrapsNow(), row, steps, byHero, ranged, owner.Rules.Scripts, breaker, interrupt, struck); }
         finally { _objectBreakRunning = outer; }
         // ARC-SCRIPT-2723: both runs of the break (the ordinary trap script, then the BUST script; a window's trap and its BUST script both run) hand over their awards, floats, creations, printed lines and dialog action.
         if (ran.TrapScript is { } trapRun) TakeBreakRunOutput(host, AreaUseScriptHost.EntityId(row), trapRun, "trap script");

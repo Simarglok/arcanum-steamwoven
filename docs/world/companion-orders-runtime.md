@@ -11,7 +11,7 @@ the order part of [FR-SOCIAL-004](../requirements/story-social-ai.md#fr-social-0
 The combat orders (attack, back off/stop, curse) are the NPC AI's slice I9 (ARC-WORLD-091, [AI followers](ai-followers.md)) through
 the same entry.
 
-**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; an attack order on a container or a ground item is ignored by the host's attack event, and on an object without a session entity (a door, scenery) it has no target (ARC-WORLD-117); the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)) without the sleeping transform and the no-name fallback (#2310); the move order's "please move" goal
+**NOT READY:** without the AI host (the AI off) the attack order is sent without a target (it does nothing) and no AI pass runs after an order; the typed order text is the bottom strip's order line ([ARC-UI-2305](#typed-order-line-arc-ui-2305)) without the sleeping transform and the no-name fallback (#2310); the move order's "please move" goal
 is not run by the viewer; lines are named by their message range, no line text or speech
 is loaded; the spread-out step is a project approximation (below). Owner decisions D1–D4 (2026-10-21): the Steamwoven setting fixes each
 bug, the Original setting keeps it. Parity of the viewer's goals NOT_VERIFIED.

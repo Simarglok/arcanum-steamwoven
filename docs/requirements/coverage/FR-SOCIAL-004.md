@@ -42,7 +42,7 @@ Evidence: smoke stages `companion-click`, `please-move`, `follower-far`, `AreaFo
 
 ## Left
 
-An attack order on a door, a container or a ground item does nothing (no issue).
+Nothing known of the attack order; the hero's own blow on an object does not call the followers to it ([#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341)).
 
 ## Documents
 
