@@ -227,6 +227,7 @@ public sealed class AreaBodyStrideTests
         public bool HumanTiming => true;
         public IReadOnlySet<AreaObjectKey> Removed() => new HashSet<AreaObjectKey>();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => null;
+        public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => null;
         public bool CritterDead(AreaObjectKey key) => false;
         public bool HeldByAi(string entity) => false;
         public Arcanum.Simulation.Party.FollowHold HoldOf(string entity) => Arcanum.Simulation.Party.FollowHold.None;

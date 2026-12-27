@@ -157,7 +157,8 @@ public static class RoutePlanner
     {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.Contains(from)) return null;
-        using var map = new SourceMap(source, target);
+        // The back-off's request does not ask for fire (ledger R5779-14).
+        using var map = new SourceMap(source, target, fire: false);
         try { return OriginalPathRequest.Away(map, from, target, range); }
         catch (OverflowException) { return null; }
     }
@@ -178,12 +179,12 @@ public static class RoutePlanner
     /// <summary>
     /// The caller's step evidence as the request's map: a step leaves the area outside it; no tile is blocked by itself (the step's
     /// verdict decides); an Open step passes, across a window piece when it has extra cost; a refused cardinal step the source says an
-    /// object refused drops its tile; every step costs 10, or 90 onto a trap the walker knows (ARC-WORLD-5470, ledger DC8); the goal's gate is an admitted neighbour entering it by an Open step. Each
+    /// object refused drops its tile; every step costs 10, or 90 onto a trap the walker knows (ARC-WORLD-5470, ledger DC8), and 80 more onto a fire it keeps out of (R5779-5); the goal's gate is an admitted neighbour entering it by an Open step. Each
     /// directed step is asked at most once per plan. ARC-AI-4687: the steps asked are one table (verdict and extra cost) the thread lends
     /// to one plan at a time and gets back empty when the map is disposed; a plan that starts while another holds it (a source that plans
     /// again inside a step) gets a table of its own.
     /// </summary>
-    internal sealed class SourceMap(IRouteStepSource source, CellCoord target, IReadOnlySet<CellCoord>? avoid = null) : IOriginalPathMap, IDisposable
+    internal sealed class SourceMap(IRouteStepSource source, CellCoord target, IReadOnlySet<CellCoord>? avoid = null, bool fire = true) : IOriginalPathMap, IDisposable
     {
         // A table grown past this many steps is not kept for the next plan (a 64 × 64 window has 32 768 directed steps).
         internal const int KeptSteps = 1 << 16;
@@ -236,7 +237,10 @@ public static class RoutePlanner
         // Read once: the walker's knowledge does not change within a plan.
         private readonly IReadOnlySet<CellCoord>? _traps = source.KnownTraps is { Count: > 0 } traps ? traps : null;
 
-        public int EnterCost(CellCoord to) => _traps?.Contains(to) == true ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost;
+        private readonly IReadOnlySet<CellCoord>? _fires = fire && source.Fires is { Count: > 0 } fires ? fires : null;
+
+        public int EnterCost(CellCoord to) => (_traps?.Contains(to) == true ? OriginalPathRequest.TrapCost : OriginalPathRequest.BaseCost)
+            + (_fires?.Contains(to) == true ? OriginalPathRequest.FireCost : 0);
 
         public bool DestinationOpen(CellCoord to)
         {

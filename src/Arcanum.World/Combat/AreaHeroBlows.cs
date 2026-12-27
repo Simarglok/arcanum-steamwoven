@@ -376,7 +376,7 @@ public static class AreaHeroAttackSteps
     /// </summary>
     public static CellCoord? ApproachCell(AreaGridSession session, long worldX, long worldY)
     {
-        var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke(), knownTraps: session.KnownTraps);
+        var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke(), knownTraps: session.KnownTraps, fires: session.Fires);
         var target = session.Chart.ToChart(new(worldX, worldY));
         return RoutePlanner.PlanApproach(routes, session.State.CommittedCell, target) is { Outcome: RouteOutcome.Found } plan ? plan.Target : null;
     }
