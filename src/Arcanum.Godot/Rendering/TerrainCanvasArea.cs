@@ -529,11 +529,12 @@ public partial class TerrainCanvas
             (int)Math.Floor(world.Position.X) - LightReach, (int)Math.Floor(world.Position.Y) - LightReach,
             (int)Math.Ceiling(world.Size.X) + 2 * LightReach, (int)Math.Ceiling(world.Size.Y) + 2 * LightReach));
         _areaCarriedBinding = _areaAmbient is { } shown && _areaCarriedNow?.CarriedLattice(shown.Pair) is { } carriedLattice ? AreaCarried(carriedLattice) : null;
-        // A body its style lowers into the water shows at the upper edge while its dry rectangle is still above the view.
-        bool Intersects(AreaDrawCommand command) => new Rect2(command.Destination.X, command.Destination.Y, command.Destination.Width,
-            command.Destination.Height + (BodyStyleOf(command) is { Wades: true } && !command.Sunk ? AreaOverlayPartRules.WadingShift : 0)).Intersects(world);
+        // A body its style lowers into the water (or lifts out of it) shows at the upper (lower) edge while its rectangle is still outside the view.
+        int Shift(AreaDrawCommand command) => BodyStyleOf(command) is { } style && style.Wades != command.Sunk ? AreaOverlayPartRules.WadingShift : 0;
+        bool Intersects(AreaDrawCommand command) => new Rect2(command.Destination.X, command.Destination.Y - (command.Sunk ? Shift(command) : 0), command.Destination.Width,
+            command.Destination.Height + Shift(command)).Intersects(world);
         var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaMoving,
-            _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - AreaOverlayPartRules.WadingShift, world.End.X, world.End.Y));
+            _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - AreaOverlayPartRules.WadingShift, world.End.X, world.End.Y + AreaOverlayPartRules.WadingShift));
         var flat = _areaIndex!.Candidates(world.Position.X, world.Position.Y, world.End.X, world.End.Y);
         // ARC-RENDER-033: flat moved bodies (an item lying where no T0 body stood) join the flat commands in plan order.
         var flatCommands = flat.Select(index => _areaFlat[index]);

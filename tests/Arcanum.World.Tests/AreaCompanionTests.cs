@@ -1506,4 +1506,23 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(0, group.Absent.Count);
         // (The map it left builds no template of it: the viewer lists the created critters of the shown map, and the session holds this one on the destination.)
     }
+
+    // A created follower's row cell is where the session put it (its arrival), not a place of map data: the tile is asked there at once.
+    [TestMethod]
+    public void A_created_companion_wades_at_once_on_its_row_cell_and_a_map_one_from_its_first_step()
+    {
+        var f = Load();
+        var plain = Templates(f).Single();
+        var made = AreaCompanionTemplate.ForCreated(7, f.Speaker.Row, _ => AreaCompanionRoster.Virgil with { ScriptId = 0 }, new(1), AreaChart.Exterior, plain.Commands[0], plain.Visuals.Values.Single())!;
+        foreach (var template in new[] { made, plain })
+        {
+            using var session = ConversationSessionFixture.Create();
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            var group = AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+            var it = AreaWading.Of(session, 1, null, group, null, 0).Single();
+            Assert.AreEqual(new CellCoord(checked((int)f.Speaker.WorldX), checked((int)f.Speaker.WorldY)), it.Cell);
+            Assert.AreEqual(template.Created, new AreaWading().Follow(session, 1, [it], _ => 0, cell => cell == it.Cell), $"created={template.Created}");
+            Assert.AreEqual(template.Created, AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, template.Entity, 0)));
+        }
+    }
 }
