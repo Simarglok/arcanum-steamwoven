@@ -65,7 +65,9 @@ as the original adds it only for a held item), `Critter` (with the ground tile's
 (a critter's body armour), `LocalPc` (absent or off), `AttackStart` (the use sound) and `Result`, which turns a resolved attack
 (`AttackResolution`) of any attacker on any target into its ordered result cues (SN41): none while its
 projectile flies, and a critical miss's on the attacker. `TrapShotHit` is the strike of a trap's shot (SN42):
-a bare-handed hit on what was struck, heard from the shooter object. The bow of the shot is the fired trap's own
+an arrow's hit on what was struck (7080 + 3 × its class + 0 or 1, the material sound of a wooden bow), heard from the shooter object. The original
+plays a bare-handed hit there; the owner chose the arrow for both rule modes on 2026-12-27 (ARC-UI-6295). A bow's own hit ids are empty records, silent in the Original setting (SN23),
+so the cue is the material sound itself and does not depend on the mode. The bow of the shot is the fired trap's own
 eye candy entry, which `AreaEyeCandyHost.PlayTrapFired` sounds at the triggerer.
 
 ## Installed data

@@ -84,17 +84,22 @@ public sealed class SoundCueTests
         }
     }
 
-    // SN42 (0x4BCDC0, 0x4B2F60): a trap's shot has no weapon, so it sounds as a bare hand on what it struck.
+    // SN42: the original has no weapon there and plays a bare hand (7000..7013); the owner chose the arrow for both rule modes (2026-12-27).
     [TestMethod]
-    public void A_traps_shot_sounds_as_a_bare_hand_on_what_it_struck()
+    public void A_traps_shot_sounds_as_an_arrow_on_what_it_struck_in_both_modes()
     {
         static (int, int, SoundCueSource) Heard(ObjectSoundFields target, ObjectSoundFields? armor = null) =>
             SessionSoundCues.TrapShotHit(target, armor) is { } cue ? (cue.Cue.Id, cue.Cue.Variants, cue.Source) : default;
-        Assert.AreEqual((7000, 2, SoundCueSource.Attacker), Heard(Object(16, 4500, 4)), "flesh, and no bark");
-        Assert.AreEqual((7006, 2, SoundCueSource.Attacker), Heard(Object(15, 10, 4), Object(7, 0, 5)), "the worn armour's metal");
-        Assert.AreEqual((7012, 2, SoundCueSource.Attacker), Heard(Object(2, 3100, 2)), "a wooden chest");
-        Assert.AreEqual((7009, 2, SoundCueSource.Attacker), Heard(Object(0, 0, 0), Object(7, 0, 5)), "a stone wall wears nothing");
+        Assert.AreEqual((7080, 2, SoundCueSource.Attacker), Heard(Object(16, 4500, 4)), "flesh, and no bark");
+        Assert.AreEqual((7086, 2, SoundCueSource.Attacker), Heard(Object(15, 10, 4), Object(7, 0, 5)), "the worn armour's metal");
+        Assert.AreEqual((7092, 2, SoundCueSource.Attacker), Heard(Object(2, 3100, 2)), "a wooden chest");
+        Assert.AreEqual((7089, 2, SoundCueSource.Attacker), Heard(Object(0, 0, 0), Object(7, 0, 5)), "a stone wall wears nothing");
         Assert.IsNull(SessionSoundCues.TrapShotHit(null, null), "unread fields");
+        // The one part of the choice a rule mode changes is an empty record's fall back: nothing for it to change here, even were every record empty.
+        var cue = SessionSoundCues.TrapShotHit(Object(16, 4500, 4), null)!.Cue;
+        Assert.IsNull(cue.Unresolved);
+        foreach (var mode in new[] { GameRules.Original, GameRules.Steamwoven })
+            Assert.AreEqual(7081, SoundCueRules.Choose(cue, _ => SoundIdState.EmptyRecord, (_, last) => last, !mode.Sound.EmptyHitRecordSilent));
     }
 
     [TestMethod]
