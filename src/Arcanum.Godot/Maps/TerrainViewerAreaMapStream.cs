@@ -191,7 +191,7 @@ public partial class TerrainViewerApp
         {
             // The shown scene is gone: the failure is published as for any load (the session ends with the scene).
             EndMapStream(moved);
-            GD.Print("ARC-RENDER-024 stream publication failed " + FailureDetail(refused));
+            GD.Print("ARC-RENDER-024 stream publication failed " + Frontier(refused) + " | " + PublicationFault.Describe(refused));
             PublishFailure(TerrainViewerMode.Area, new(TerrainViewerErrorCode.RenderFailure, Stage: TerrainViewerFailureStage.Upload));
             if (_nativeSmoke) { GD.Print("ARC-RENDER-007 frontier=AREA_STREAM_PUBLICATION"); GetTree().Quit(1); }
             return;
@@ -250,13 +250,6 @@ public partial class TerrainViewerApp
         : exception.Message.StartsWith("AREA_", StringComparison.Ordinal) && exception.Message.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? exception.Message
         : exception.GetType().Name;
 
-    /// <summary>ARC-RENDER-1355: a failed publication's log line: the frontier, the exception's type and message, and its first stack
-    /// frames (a bare type name hid which lookup failed).</summary>
-    internal static string FailureDetail(Exception exception, int frames = 6)
-    {
-        var top = (exception.StackTrace ?? string.Empty).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(frames);
-        return Frontier(exception) + " | " + exception.GetType().Name + ": " + exception.Message.ReplaceLineEndings(" ") + " | at " + string.Join(" <- ", top.Select(f => f.StartsWith("at ", StringComparison.Ordinal) ? f[3..] : f));
-    }
     // Every window publication of this run (smoke report): the centres, the actor's cell, the walk and the session.
     private protected readonly List<(AreaSectorCoordinate From, AreaSectorCoordinate To, AreaStepCell Actor, bool Walking, GameSessionOwner? Session, long LoadMs)> _mapStreamLog = [];
 

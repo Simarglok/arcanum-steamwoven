@@ -24,8 +24,8 @@ public static partial class TerrainViewerSelfTest
             try { new Dictionary<string, int>()["missing-key"] = new Dictionary<string, int>()["missing-key"]; }
             catch (KeyNotFoundException lookup)
             {
-                var detail = ViewerToolsApp.FailureDetail(lookup, 3);
-                if (!detail.StartsWith("KeyNotFoundException | KeyNotFoundException: ", StringComparison.Ordinal) || !detail.Contains("missing-key", StringComparison.Ordinal)
+                var detail = PublicationFault.Describe(lookup, 3);
+                if (!detail.StartsWith("KeyNotFoundException: ", StringComparison.Ordinal) || !detail.Contains("missing-key", StringComparison.Ordinal)
                     || !detail.Contains(" | at ", StringComparison.Ordinal) || detail.Split(" <- ").Length > 3)
                     throw new InvalidOperationException("STREAM_FAILURE_DETAIL " + detail);
                 GD.Print("ARC-RENDER-1355 self-test PASS failure detail names the exception and its stack");

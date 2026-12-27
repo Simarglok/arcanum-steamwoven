@@ -243,7 +243,7 @@ history held about 500 runs of such copies of one template).
   or the session has already seen when it lags by at most 5 s (`SelfTestFrameClock.Frame`), so a wait loop that moved the test time on or any
   other small skew between a helper and a stage's frames no longer fails a run (each lift prints `ARC-DEV-2005 frame-lifted`, the first five); a lag over 5 s (a wrong scale) stays refused. A smoke fault now
   prints `ARC-DEV-2005 clock-state` (the stamp, test, session and newest times and the last eight observations) and
-  `ARC-DEV-2005 frontier-fault` (the message when it is an `AREA_`/`GRID_` code of letters, digits and a few marks, and the methods; smoke launches only), so the next failure names itself. A failed Crash Site smoke whose
+  `ARC-DEV-2005 frontier-fault` (the type, the message without the folders of a path, and the methods: `PublicationFault`; in the player's build too since ARC-WORLD-6380), so the next failure names itself. A failed Crash Site smoke whose
   log holds neither line and no GRID_ code is a different failure: read its first `FAIL` line, do not rerun it blind.
   The same Crash Site run failed a second way under load, in the wall-fade check after the change of place into the cave
   (`AREA_WALL_FADE_NOT_OBSERVED ... unstable=7200 unstable-box=490,770-789,793`): the 300x24 block was the controller prompt strip, an
@@ -263,8 +263,8 @@ history held about 500 runs of such copies of one template).
   with the prompt strip. ARC-DEV-2005 removed that cause and ARC-DEV-2294 made each capture wait for two identical frames; ten Crash Site runs in a
   row passed on 2026-12-02/03. ARC-DEV-2005's `GRID_OBSERVATION_NONMONOTONIC` ends in the same pair and is told apart by its `observation-fault`
   line. The frontier line now prints a message's leading `AREA_` code when the message ends there or goes on after a space or a colon
-  (`SmokeFrontier.Of`, also in a map census's load failure). A smoke's `ARC-DEV-2005 frontier-fault` line keeps the methods, and the whole message
-  only when it is short and plain (else `(withheld)`).
+  (`SmokeFrontier.Of`, also in a map census's load failure). The `ARC-DEV-2005 frontier-fault` line keeps the methods and the message, cut at
+  400 characters and without the folders of a path (ARC-WORLD-6380).
 - **Stage boundary reset (ARC-DEV-408, ARC-DEV-1187).** A stage that passes alone and fails after others had a second cause besides the test
   time: what the earlier stages left in the shared session. `TerrainViewerSmokeStageSet` calls `SmokeStageBoundary`
   (`TerrainViewerSmokeStageReset.cs`) at every change of stage in the viewer. The first call with a hero and a session saves a baseline into a
@@ -307,7 +307,7 @@ history held about 500 runs of such copies of one template).
   the viewer's sources by the tests), the whole map battery (`full`, `map` without `--stages`) that of `map` and
   `resources`; a stage the viewer skipped (silently, as the AI stages without a hero, or with a `NONE`/`SKIP` line)
   makes the step `FAIL exit=3` with `FAIL exit=3 stages not run: ...` and up to three of the log's `NONE`/`SKIP`
-  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it. The battery's other stages may report `NONE` where the map lacks what they
+  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it (ARC-WORLD-6380: and that of the companion whose cast began just before an exit, a window move and a landing). The battery's other stages may report `NONE` where the map lacks what they
   need (a whole map has no window to stream), so it vouches only for those two. Before
   anything runs: a stage that needs a hero (`map` and the whole battery, `cast`, `turn-based`, `knockdown`, `ranged`,
   `container`, `junk`, `hover`, `barter`, `life`, `floaters`, `ai`, `ai-turn-based`, `ai-follower`, `premade`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `transfer`, `follower-home` and the rest of `HERO_STAGES` in `tools/local_dev/smoke.py`) gets
