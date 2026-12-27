@@ -1,7 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
-using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Godot;
@@ -508,9 +507,6 @@ public partial class ViewerToolsApp
             InventoryKey(Key.Enter);
             Require(map.Travelling && session.QueryRealStep(SessionRealStep.WorldMapStep) is not null, "Enter started the journey and scheduled its first step");
             var travelSong = RequireTravelMusicForSmoke("Enter");
-            // The start stops every follower's attacks (0x4AA4A0); the end lifts it (0x4AA580).
-            var stoppedFollowers = session.QueryFollowerTree(SessionEventKinds.PlayerEntity);
-            Require(stoppedFollowers.All(npc => session.QueryDanger(npc) is { Focus: null } danger && danger.Flags.HasFlag(DangerFlags.NoAttack)), "Enter stopped the followers' attacks: " + string.Join(",", stoppedFollowers));
             if (heroSpell is { } spell)
             {
                 // The ending is told when the cast host is next idle; the frame step's pass (the same TickAreaClock the journey's frames use) carries it.
@@ -572,7 +568,6 @@ public partial class ViewerToolsApp
             Require(!WorldMapOpen && _mapHandoff is null, "the journey ended and the start map loaded");
             Require(ReferenceEquals(_areaSession, session), "the session is carried");
             RequireLandingSoundForSmoke("arrival");
-            Require(stoppedFollowers.All(npc => !session.QueryDanger(npc).Flags.HasFlag(DangerFlags.NoAttack)), "the landing lets the followers attack again");
             Require(session.IsAreaKnown(target) && session.QueryLastDiscoveredArea() == 0, "the target is known, the last record cleared");
             // The jumps are the journey's hours; the game clock also flows at 8x real time behind the open map (it is no pause) except for the time the
             // menu held it (the 8x share of a real millisecond is the frame step's carry, so a few milliseconds of rounding are allowed).
@@ -593,7 +588,7 @@ public partial class ViewerToolsApp
             Require(_mapWindowCentre is { } centre && centre.X == landing.X >> 6 && centre.Y == landing.Y >> 6, "the window opened around the landing");
             GD.Print("ARC-UI-048 native-smoke worldmap PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 Target = target, Far = far, Steps = steps, Hours = hours, ElapsedMs = elapsed, RealMs = realGained, BehindPause = behindPause, WasKnown = wasKnown,
-                Known = session.QueryKnownAreas().Count, Followers = stoppedFollowers.Count, ActorOff = off, Rules = session.Rules.Travel.Name }));
+                Known = session.QueryKnownAreas().Count, ActorOff = off, Rules = session.Rules.Travel.Name }));
             await RunTravelCancelSmokeAsync();
         }
         finally

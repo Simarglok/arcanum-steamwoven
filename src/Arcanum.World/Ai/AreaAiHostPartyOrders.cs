@@ -92,11 +92,19 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// The start of a journey over the world map (0x5615D0 calls 0x4AA4A0 for the PC, ledger FO5): every NPC of the hero's follower tree makes peace with its focus, leaves combat mode and gets NO_ATTACK
     /// (<see cref="GameSessionOwner.StopAttacking"/> with this host's <see cref="OrderFacts"/>), then its run is interrupted (<see cref="ApplyStop"/>). The end of the journey lifts NO_ATTACK (<see cref="AreaWorldMap"/>).
+    /// The session takes the call whole or not at all: when it refuses (an NPC whose combat facts do not read), each NPC is stopped by itself in the same order, so that only that one is left out; the result keeps
+    /// the refusal and holds the steps of the others.
     /// </summary>
     public SessionPeaceResult StopPartyAttacks()
     {
-        var facts = _session.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToDictionary(npc => npc, OrderFacts, StringComparer.Ordinal);
+        var tree = _session.QueryFollowerTree(SessionEventKinds.PlayerEntity);
+        var facts = tree.ToDictionary(npc => npc, OrderFacts, StringComparer.Ordinal);
         var stop = _session.StopAttacking(_session.Version, new SessionStopAttackingRequest { Combatant = SessionCombatant.Hero, Facts = facts });
+        if (stop.Disposition == GameSessionDisposition.Rejected)
+            stop = stop with
+            {
+                Steps = tree.SelectMany(npc => _session.StopAttacking(_session.Version, new SessionStopAttackingRequest { Combatant = SessionCombatant.Critter(npc), Facts = facts }).Steps).ToArray(),
+            };
         foreach (var step in stop.Steps) ApplyStop(step);
         return stop;
     }

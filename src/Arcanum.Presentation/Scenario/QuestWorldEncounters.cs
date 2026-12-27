@@ -43,6 +43,7 @@ public sealed partial class QuestWorld
     /// <summary>W: the world map opens at the hero's place (the viewer's opener without its panel).</summary>
     public AreaWorldMap OpenWorldMap()
     {
+        CloseWorldMap();
         var data = WorldData;
         var onStart = MapNumber == data.StartRuntime;
         TravelLocation? start = onStart ? new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)) : null;

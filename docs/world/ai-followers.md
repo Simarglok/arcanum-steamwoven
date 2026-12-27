@@ -79,8 +79,8 @@ FO7, FO8 and FO14, the stage's switches, are read where the leave, the danger up
   setting is on the options window's Video page (default on, the settings file's `combat taunts` line). The line texts are the
   player's and are never stored; a line from the speaker's own override dialog starts that record's voice with the float (ARC-AI-1640: the listener's gender picks the file, a female voice first; generated lines have none). NOT READY: the taunt of a hit on a door or scenery, the strike-time self-hit of a shot
   ([#1683](https://github.com/Simarglok/arcanum-steamwoven/issues/1683)), the race-line selection. The near-death line is asked for every critter damage as the original's damage function does (ARC-AI-1638): the attack path, a script's answer and the spell, trap and burn damage steps (asked as each step lands, ARC-AI-1680: `SessionSpellCaster.DamageStepApplied` calls the viewer's `AskNearDeathOfCastStep`, so the can-speak gate reads the state after that step, not after a later step of the same frame; a script's step is marked `FromScript` so it asks once).
-- **World-map travel.** Its window's stop attacking for the hero on opening and allow attacking on return (FO5, FO6) are the
-  travel host's calls of `StopAttacking` and `AllowAttacking` with the hero; the W panel does not make them yet.
+- **World-map travel.** The start of a journey stops the attacks of the hero's whole follower tree (FO5, `AreaAiHost.StopPartyAttacks`)
+  and every end of it allows them again before the landing (FO6, `AreaWorldMap`); opening the window alone does neither.
 - **Mind control.** The order reads `CompanionOrderFacts.MindControlled` and the curse's leave the same fact; a controlling spell
   that is not the PC's (0x459040) is the host's answer.
 

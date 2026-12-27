@@ -98,7 +98,11 @@ public partial class ViewerToolsApp
             Require(!WorldMapOpen && !WorldModal, "the world map closed with the roll");
             Require(WorldMapLockedUntilForSelfTest > 0, "the opener is locked");
             Require(third.Made.All(m => m.Prototype == prototype), "the roll made the resolved prototype");
-            made.AddRange(third.Made);
+            // One of them follows the hero from here on, for the journey below.
+            var follower = third.Made[0].Entity;
+            Require(session.ForceJoinParty(session.Version, follower).Disposition == GameSessionDisposition.Changed, "a made critter follows the hero");
+            bool StoppedAttacks() => session.QueryDanger(follower).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.NoAttack);
+            made.AddRange(third.Made.Skip(1));
             // RK16: the made critters' goods are generated from the frame once the restock host is ready (the viewer's own queue; the headless twin records it only).
             await Settle();
             for (long until = 0; _createdInventoryPending.Count > 0 && SmokeWaiting(ref until);) await Settle(1);
@@ -128,8 +132,10 @@ public partial class ViewerToolsApp
             Require(steps >= 2, $"the journey has at least two steps: {steps}");
             // The deadline falls inside the first step's hour.
             JumpToDeadline(WorldJourney.MsPerSector / 2);
+            Require(!StoppedAttacks(), "the follower may attack before the journey");
             InventoryKey(Key.Enter);
             Require(worldMap.Travelling, "Enter started the journey");
+            Require(StoppedAttacks(), "the start of the journey stopped the follower's attacks (0x4AA4A0)");
             RequireTravelMusicForSmoke("a journey an encounter will cut");
             var firedJourney = EncountersFiredForSelfTest;
             for (long until = 0; EncountersFiredForSelfTest == firedJourney && WorldMapOpen && SmokeWaiting(ref until);) await Pass();
@@ -142,6 +148,7 @@ public partial class ViewerToolsApp
             for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!WorldMapOpen && _mapHandoff is null && ReferenceEquals(_areaSession, session), "the journey ended in a landing and the session is carried");
             RequireLandingSoundForSmoke("encounter");
+            Require(!StoppedAttacks(), "the encounter's end of the journey lets the follower attack again (0x4AA580)");
             Require(session.QueryRealStep(SessionRealStep.WorldMapStep) is null, "no travel step is left pending");
             var actor = session.QueryActor();
             var off = Math.Max(Math.Abs(actor.Cell.X - marker.X), Math.Abs(actor.Cell.Y - marker.Y));

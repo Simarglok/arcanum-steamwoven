@@ -1249,6 +1249,25 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    public void The_start_of_a_journey_stops_the_other_followers_when_ones_combat_facts_do_not_read()
+    {
+        const string ghost = "oid:unread";
+        var scene = Open();
+        var (session, host, _, enemy, companion) = scene;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, ghost).Disposition);
+        var living = new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(ghost), true, living).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetDangerState(session.Version, new SessionDangerRequest { Entity = ghost, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(enemy), CombatMode = living }).Disposition);
+        Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
+
+        var stop = host.StopPartyAttacks();
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InvalidDangerFacts), (stop.Disposition, stop.Failure), "the host has no record of it");
+        Assert.AreEqual(companion, stop.Steps.Single().Entity);
+        Assert.IsTrue(session.QueryDanger(companion) is { Focus: null } danger && danger.Flags.HasFlag(DangerFlags.NoAttack));
+        Assert.IsNull(host.RunOf(companion));
+    }
+
+    [TestMethod]
     public void The_start_of_a_journey_without_followers_stops_nobody()
     {
         var scene = Open(free: true);
