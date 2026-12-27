@@ -403,7 +403,7 @@ public sealed class AreaCompanionGroup
                 // ARC-WORLD-5458: it steps at its own Speed.
                 Pace = () => group!.PaceOf?.Invoke(template.Entity) ?? GaitPace.Base,
                 // ARC-WORLD-5468: and with its own body's stride; a body that does not answer keeps the group's timing.
-                BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity) ?? timing };
+                BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity, template.Speaker.Row) ?? timing };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
                 knownTraps: () => group!.KnownTraps?.Invoke());
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
@@ -487,8 +487,8 @@ public sealed class AreaCompanionGroup
     public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
     public Func<string, GaitPace>? PaceOf { get; set; }
-    /// <summary>ARC-WORLD-5468: the timing of the body a companion is drawn with now (<see cref="AreaBodyMoves.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
-    public Func<string, GaitTiming?>? TimingOf { get; set; }
+    /// <summary>ARC-WORLD-5468: the timing of the body a companion has now (<see cref="AreaCritterArtFiles.Timing"/>), asked at each of its steps; null (or a null answer) is the group's own.</summary>
+    public Func<string, AreaObjectRecord, GaitTiming?>? TimingOf { get; set; }
 
     /// <summary>ARC-RENDER-2564 (0x42EDC0, 0x4C60C0 with skill 6): the prowling training of a companion's own sheet, read for a concealed companion the AI host does not hold (its follow decision's walk is then the stealth
     /// walk below expert, and never a run below master); no sheet reads as untrained. Null: untrained for every companion.</summary>

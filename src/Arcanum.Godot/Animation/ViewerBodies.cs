@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
@@ -304,18 +305,15 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         return load is { Art: { } art, Animation: AreaBodyMoveArt.Walk } && load.Weapon == weapon ? art : null;
     }
 
-    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion is drawn with now (its polymorph, body armour and shown weapon in it), from the ARTs <see cref="AnimateBody"/> draws its steps with; null
-    /// when the shown map has no body for it.</summary>
-    internal GaitTiming? NpcBodyTiming(string entity)
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC or a companion has now (its polymorph, body armour and shown weapon in it), from the files its art id names (<see cref="AreaNpcWornArt.Now(AreaObjectRecord, string, GameSessionOwner, AreaCombatHost)"/>), so one outside the
+    /// shown map window steps as one inside it; null when no walk reads.</summary>
+    internal GaitTiming? NpcBodyTiming(string entity, AreaObjectRecord row)
     {
-        if (_scene.Area is not { } area) return null;
-        _client.AreaFrames();
-        if (BodyVisualOf(area, entity) is not { } visual) return null;
-        var armed = !_client.WeaponArtOldDrawing && _client.AiHost is { } host && ReferenceEquals(host.Session, _scene.Session) ? ArmedWalkArt(area, host, entity, visual) : null;
-        return BodyMovesOf(area, visual).Timing(visual.RawArt, armed);
+        if (_scene.Session is not { } session || _client.CombatHost is not { } combat || _client.ExtraArt() is not { } extra || AreaNpcWornArt.Now(row, entity, session, combat) is not { } art) return null;
+        return extra.CritterTiming(art, !_client.WeaponArtOldDrawing && _client.AiHost is { } host && ReferenceEquals(host.Session, session) ? host.ShownWeapon(entity) : WeaponArtRules.ShownParts(art));
     }
 
-    // The one lookup of the body an NPC's or companion's ARTs are read from (the step timing, the fidget, and since ARC-COMBAT-5673 the stun, fall, get-up and dying clips). A companion's body is its template's or the
+    // The one lookup of the body an NPC's or companion's ARTs are read from (the fidget, and since ARC-COMBAT-5673 the stun, fall, get-up and dying clips). A companion's body is its template's or the
     // redressed one, as AnimateCompanions draws it; any other NPC's the shown map's; a companion of another home map that died here, which the group no longer holds, keeps its template's or the redressed one (FallenVisitors draws it, ARC-RENDER-5716).
     internal AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity)
     {
@@ -343,7 +341,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
     internal AreaAiAttackArt? NpcAttackArt(AreaAiNpc npc, AreaAiAttackArtRequest wanted)
     {
         if (_scene.Session is not { } session || _client.CombatHost is not { } combat || _client.ExtraArt() is not { } extra) return null;
-        return AreaNpcWornArt.Now(npc.Row, npc.Entity, session, item => combat.HeldItemFields(session, npc.Entity, item)?.Item?.UseArtFragment) is { } art ? extra.CritterArmedArt(art, wanted) : null;
+        return AreaNpcWornArt.Now(npc.Row, npc.Entity, session, combat) is { } art ? extra.CritterArmedArt(art, wanted) : null;
     }
 
     /// <summary>The pose of a fallen body, read from the art archives kept open for the bodies.</summary>

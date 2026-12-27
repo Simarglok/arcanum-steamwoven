@@ -411,7 +411,7 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
-        public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
+        public GaitTiming? BodyTiming(string entity, AreaObjectRecord row) => world.BodyTiming(entity, row);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => world._npcSheet ?? (_ => null);
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }

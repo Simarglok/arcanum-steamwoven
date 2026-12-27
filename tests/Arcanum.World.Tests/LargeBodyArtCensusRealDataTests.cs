@@ -96,7 +96,7 @@ public sealed class LargeBodyArtCensusRealDataTests
                 var poses = Enumerable.Range(0, art.FramesPerGroup).Select(frame => art.Pose(4, frame)).ToArray();
                 var decode = clock.Elapsed.TotalMilliseconds;
                 Assert.IsTrue(length <= AreaArtArchives.MaxArtBytes, key);
-                if (!warm) Console.WriteLine($"ARC-WORLD-5520 cost {key} read={read:F1}ms frames={poses.Length} decode={decode:F1}ms max-frame={poses.Max(p => p.Frame.Width)}x{poses.Max(p => p.Frame.Height)} rgba-facing={poses.Sum(p => (long)p.Frame.Rgba.Length)} stride={art.Stride}");
+                if (!warm) Console.WriteLine($"ARC-WORLD-5520 cost {key} read={read:F1}ms frames={poses.Length} decode={decode:F1}ms max-frame={poses.Max(p => p.Frame.Width)}x{poses.Max(p => p.Frame.Height)} rgba-facing={poses.Sum(p => (long)p.Frame.Rgba.Length)}");
             }
         Assert.AreEqual((81, 0), (maps, refused), "a map, a mobile aggregate or a sector file was not read: the census would be short");
         Assert.AreEqual((15, 7, 2_007_483L, 112), (large.Count, bodies.Count, large.Values.Max(), placed.Values.Sum()), "the installed ARTs over 1 MiB or their users changed: check AreaArtArchives.MaxArtBytes");

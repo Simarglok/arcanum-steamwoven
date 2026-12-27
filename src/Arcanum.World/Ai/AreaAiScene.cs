@@ -199,8 +199,8 @@ public sealed record AreaAiSharedPorts
     public required AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null (the hero's own grid has no timing): <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public required GaitTiming? Timing { get; init; }
-    /// <summary>ARC-WORLD-5468: the timing of the body an NPC is drawn with now, asked at each of its steps; null is <see cref="Timing"/>. Not asked while that is null.</summary>
-    public required Func<string, GaitTiming?> BodyTiming { get; init; }
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC of this map data's row has now, inside the shown map window or outside it, asked at each of its steps; null is <see cref="Timing"/>. Not asked while that is null.</summary>
+    public required Func<string, AreaObjectRecord, GaitTiming?> BodyTiming { get; init; }
     /// <summary>ARC-WORLD-114: runs an NPC's first-heartbeat or heartbeat script (the NPC as attachee and triggerer) and answers whether
     /// the tick goes on ("run default", or no script that runs).</summary>
     public required Func<AiScriptPoint, string, bool> Heartbeat { get; init; }
