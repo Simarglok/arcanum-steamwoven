@@ -141,8 +141,8 @@ public partial class TerrainViewerApp
         return png;
     }
 
-    // ARC-UI-1504, ARC-UI-3512: the window takes no input, closing included, while a fade waits or its load waits for the screen.
-    private bool SaveListInputBlocked => MenuInputBlockedByFade || _pendingLoad is not null;
+    // The window takes no input, closing included, while a fade waits, its load waits for the screen or the map of its save loads (ARC-UI-1504, ARC-UI-3512, ARC-UI-6158).
+    private bool SaveListInputBlocked => MenuInputBlockedByFade || _pendingLoad is not null || _menuLoadingSave;
 
     /// <summary>Runs one step of the window (a selection, a confirm, an answer) and then the command it returns.</summary>
     private protected void SaveListCommand(Func<AreaSaveCommand> step)
@@ -163,12 +163,10 @@ public partial class TerrainViewerApp
             case AreaSaveCommandKind.Load:
                 var slot = SaveLibrary.Slot(command.Name!);
                 // From the main menu the placeholder has no hero tables; from play (ARC-UI-012) the running session's are kept, as F8's.
-                // ARC-DEV-387: no scene yet (the start map is not loaded): the save's own map loads and the save loads into it; the menu comes back under the window, saying so.
+                // ARC-DEV-387: no scene yet (the start map is not loaded): the save's own map loads and the save loads into it; the window stands until then and tells a failure (MW33).
                 if (_menuAwaitsScene && _mainMenu is { Root: AreaMenuWindow.Main })
                 {
-                    if (BeginSaveSceneFlow(command.Name!, "Load ", AreaLoadPicture.FrozenWindow) is { } sceneRefused) { SaveListFailed(AreaSaveMessages.LoadResult(SaveMessageTexts(), false), sceneRefused, posts); return; }
-                    EndSaveList(finished: false);
-                    ShowSaveLoadingMenu();
+                    if (BeginSaveSceneFlow(command.Name!, "Load ", AreaLoadPicture.FrozenWindow) is { } sceneRefused) SaveListFailed(AreaSaveMessages.LoadResult(SaveMessageTexts(), false), sceneRefused, posts);
                     return;
                 }
                 // ARC-UI-1504: the load shows the load screen first; the window closes with a load that began and stays, with the original's message, when it failed. ARC-UI-3503 (LS6): the original's load window stands on screen while its save loads, from the main menu and from play alike.
@@ -260,7 +258,7 @@ public partial class TerrainViewerApp
     {
         if (MenuInputBlockedByFade) return;
         // ARC-UI-3512: only Cancel is checked here (this runs every frame); confirm and movement go through SaveListCommand.
-        if (intent.Cancel) { if (_pendingLoad is not null) return; if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview()); }
+        if (intent.Cancel) { if (SaveListInputBlocked) return; if (!_saveList!.Cancel()) EndSaveList(); else _saveListPanel!.Render(_saveList, SelectedPreview()); }
         else if (intent.Confirm) SaveListCommand(() => _saveList!.Confirm());
         else if (intent.MenuPressedDirection != 0) SaveListCommand(() => { _saveList!.Move(intent.MenuPressedDirection); return AreaSaveCommand.Nothing; });
     }

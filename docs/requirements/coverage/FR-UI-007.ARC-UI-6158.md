@@ -1,0 +1,3 @@
+# [FR-UI-007](FR-UI-007.md), ARC-UI-6158
+
+A save chosen in the load window before any scene stands keeps the window until it is in. When the save does not read or its map does not load, the window stays with its row and says `MainMenu.mes` 5001 with icon 442 and sound 3004; the cause is in the log and a new game can still begin (ledger MW33, LS6). A failed "Last Save", before a scene and over one, gives the menu back with the same text and sound; the original stays on its loading screen until Escape, a technical bug (ledger MM4, LS5). The native smoke holds all of it (`failed-load-before-scene`). The status does not change.

@@ -196,6 +196,30 @@ public sealed class HotkeyBarTests
     }
 
     [TestMethod]
+    public void The_end_of_a_drag_plays_the_drop_sound_of_an_item_and_of_an_item_spells_source()
+    {
+        var (item, itemSpell) = (HotkeyEntry.ForItem("sword"), HotkeyEntry.ForItemSpell("staff", 5));
+        HotkeyDrop[] onEntries = [new(HotkeyDropKind.Move, 2, 7), new(HotkeyDropKind.SameEntry, 2, 2), new(HotkeyDropKind.Put, -1, 4)];
+        HotkeyDrop[] offBar = [new(HotkeyDropKind.Clear, 2), new(HotkeyDropKind.End)];
+        foreach (var drop in onEntries)
+        {
+            Assert.AreEqual("sword", HotkeyBarRules.DropSoundItem(drop, item));
+            Assert.AreEqual("staff", HotkeyBarRules.DropSoundItem(drop, itemSpell));
+        }
+        foreach (var drop in offBar)
+        {
+            Assert.IsNull(HotkeyBarRules.DropSoundItem(drop, item), "the item goes on the cursor, silently");
+            Assert.AreEqual("staff", HotkeyBarRules.DropSoundItem(drop, itemSpell));
+        }
+        foreach (var drop in onEntries.Concat(offBar))
+        {
+            Assert.IsNull(HotkeyBarRules.DropSoundItem(drop, HotkeyEntry.ForSpell(3)));
+            Assert.IsNull(HotkeyBarRules.DropSoundItem(drop, HotkeyEntry.ForSkill(SkillBarButton.Repair)));
+        }
+        Assert.IsNull(HotkeyBarRules.DropSoundItem(new(HotkeyDropKind.Continue), itemSpell), "the drag goes on");
+    }
+
+    [TestMethod]
     public void A_left_click_on_an_entry_activates_it_or_drops_the_held_item()
     {
         Assert.AreEqual(HotkeyClickKind.Activate, HotkeyBarRules.ClickEntry(false, false, false));

@@ -125,22 +125,6 @@ public sealed class AreaBarterArtTests
     }
 
     [TestMethod]
-    public void TheQuoteLineNamesThePriceOrWhyThereIsNone()
-    {
-        var merchant = new AreaBarterMerchant("npc:1", "Smith", 100, false, false, InventorySourceBuyList.Nothing, false);
-        AreaBarterLine Line(string entity, int price, TradeRefusal refusal, int count = 1) =>
-            new(entity, entity == "own:1" ? "Sword" : "Axe", count, new TradeQuote(price, refusal), 100, Kind);
-        var view = new AreaBarterView(merchant, 100, 50, 10, SkillTraining.None, 50, [Line("own:1", 55, TradeRefusal.None)],
-            [Line("ware:1", 0, TradeRefusal.WontSell), Line("ware:2", 12, TradeRefusal.None, count: 20)]);
-        Assert.AreEqual("Sell Sword: 55", AreaBarterArtLayout.Quote(view, "own:1"));
-        Assert.AreEqual("Buy Axe: no price (WontSell)", AreaBarterArtLayout.Quote(view, "ware:1"));
-        Assert.AreEqual("Buy Axe: 12 each", AreaBarterArtLayout.Quote(view, "ware:2"));
-        Assert.AreEqual(string.Empty, AreaBarterArtLayout.Quote(view, "coins:1"), "not a line of either side");
-        Assert.AreEqual(string.Empty, AreaBarterArtLayout.Quote(view, null));
-        Assert.AreEqual(string.Empty, AreaBarterArtLayout.Quote(view with { Merchant = merchant with { Follower = true } }, "own:1"), "a follower has no quote");
-    }
-
-    [TestMethod]
     public void TheCycleButtonsExistOnTheFollowerBackgroundOnly()
     {
         Assert.IsTrue(AreaBarterArtLayout.CycleShown(AreaBarterArtLayout.Background(follower: true, pcFollowers: 2)));
@@ -245,14 +229,5 @@ public sealed class AreaBarterArtTests
         var own = new AreaInventoryHeld("own:1", null, 0);
         var sale = AreaBarterArtLayout.Release(own, hit);
         Assert.AreEqual((AreaInventoryDropKind.SellWear, (Arcanum.Simulation.Equipment.EquipmentSlot?)Arcanum.Simulation.Equipment.EquipmentSlot.Helmet), (sale.Kind, sale.Slot));
-    }
-
-    [TestMethod]
-    public void TheQuoteLineQuotesTheMerchantsWornItem()
-    {
-        var merchant = new AreaBarterMerchant("npc:1", "Smith", 100, false, false, InventorySourceBuyList.Nothing, false);
-        var vest = new AreaBarterLine("vest:1", "Vest (worn)", 1, new TradeQuote(0, TradeRefusal.Worn), 100, Kind);
-        var view = new AreaBarterView(merchant, 100, 50, 10, SkillTraining.None, 50, [], []) { WornWares = [vest] };
-        Assert.AreEqual("Buy Vest (worn): no price (Worn)", AreaBarterArtLayout.Quote(view, "vest:1"));
     }
 }

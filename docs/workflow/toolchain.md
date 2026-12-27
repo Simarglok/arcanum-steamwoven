@@ -1159,7 +1159,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 96 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 97 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1170,7 +1170,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
 | `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
-| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
+| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
 | `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |
@@ -1192,7 +1192,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
-  `teleport-follow`, `talk-teleport`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
+  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
 - **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
@@ -3123,7 +3123,7 @@ the exact semantics.
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
 | `ARC_IMAGE_ARCHIVE_QUIET` | `1` | `tools/steamwoven_ui/image_archive.py` | silences the temp-folder warning of the image archive (tests that compare stderr) |
 
-The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
+The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BARTER_TRADE,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
 `ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE` (read with `OS.GetEnvironment`), `ARC_SAVE_QUESTION_CAPTURE`,
 `ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by one smoke or test file (usually
 named after them; grep the name) (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the

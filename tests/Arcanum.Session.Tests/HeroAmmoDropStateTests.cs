@@ -36,15 +36,15 @@ public sealed class HeroAmmoDropStateTests
         CollectionAssert.AreEqual(new[] { "made:2" }, owner.QueryHeroAmmo().Select(stack => stack.Entity).ToArray(), "the rest stays in the hero's list");
         Assert.AreEqual("made:3", owner.QueryItemDecays().Single().Entity, "the drop's placement schedules the decay (ID4)");
 
-        // The rest: the stack goes (a deletion) and a second new stack joins the first on the tile in a junk pile (JP1).
+        // The rest: the stack goes (a deletion) and the second new stack joins the first one in a junk pile (JP1, R5774-1).
         Assert.AreEqual("made:4", owner.DropHeroAmmo(owner.Version, "made:2", 18, Bullets).Item);
         Assert.IsTrue(owner.IsItemDestroyed("made:2"));
         Assert.AreEqual(0, owner.QueryHeroAmmo().Count);
-        CollectionAssert.AreEquivalent(new[] { "made:3", "made:4" }, owner.QueryJunkPiles().Single().Items.Select(item => item.Entity).ToArray());
+        CollectionAssert.AreEqual(new[] { "made:3" }, owner.QueryJunkPiles().Single().Items.Select(item => item.Entity).ToArray());
 
-        // Taking one back merges nothing (the hero has no stack now) and returns it to the made items with its units.
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.LootItem(owner.Version, owner.QueryJunkPiles().Single().Entity, "made:4", Accept).Disposition);
-        Assert.AreEqual(18, owner.QueryHeroAmmo().Single(stack => stack.Entity == "made:4").Units);
+        // Taking it back merges nothing (the hero has no stack now) and returns it to the made items with its units.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.LootItem(owner.Version, owner.QueryJunkPiles().Single().Entity, "made:3", Accept).Disposition);
+        Assert.AreEqual(30, owner.QueryHeroAmmo().Single(stack => stack.Entity == "made:3").Units);
     }
 
     [TestMethod]
