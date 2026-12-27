@@ -21,29 +21,43 @@ public static class AreaOverlayPartRules
     public static int WadingDrop(bool wades) => wades ? WadingShift : 0;
 
     /// <summary>
-    /// One part, given as <paramref name="full"/> at its art's own size about the object's anchor, drawn for an object whose flags now are <paramref name="objectFlags"/>, in the original's order: <paramref name="percent"/> of the size about the
-    /// anchor, the shrunk half (<see cref="Shrink"/>), the wading drop, which is not halved. The drop moves the rectangle and leaves <see cref="AreaDrawCommand.Hot"/> as it is.
+    /// One part, given as <paramref name="full"/> at its art's own size about the object's anchor, drawn for an object whose flags now are <paramref name="objectFlags"/>, in the original's order: the percent (<see cref="Percent"/>) of the size
+    /// about the anchor, the shrunk half (<see cref="Shrink"/>), the wading drop, which is not halved. The drop moves the rectangle and leaves <see cref="AreaDrawCommand.Hot"/> as it is.
     /// </summary>
+    /// <param name="objectScale">The object's own scale in percent (<see cref="AreaScenePlan.ScaleOf"/>).</param>
+    /// <param name="artPercent">The percent of the part's art id (its scale index).</param>
     /// <param name="underlay">Whether the part is an underlay (object field 8).</param>
     /// <param name="cropsUnderlay">Whether the underlay of a shrunk object is cut instead of scaled (the rule switch <c>ShrunkUnderlayIsCropped</c>).</param>
-    public static AreaDrawCommand PlacePart(AreaDrawCommand full, int percent, uint objectFlags, bool underlay, bool cropsUnderlay)
+    public static AreaDrawCommand PlacePart(AreaDrawCommand full, int objectScale, int artPercent, uint objectFlags, bool underlay, bool cropsUnderlay)
     {
         ArgumentNullException.ThrowIfNull(full);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(percent);
-        var part = Scale(full, percent);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(objectScale);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(artPercent);
+        var part = Scale(full, Percent(objectScale, artPercent, underlay));
         if (AreaObjectFlags.IsShrunk(objectFlags)) part = Shrink(part, underlay, cropsUnderlay);
         var at = part.Destination;
         return part with { Destination = new TerrainRect(at.X, checked(at.Y + WadingDrop(Wades(objectFlags))), at.Width, at.Height) };
+    }
+
+    /// <summary>The percent a part is drawn at: the object's scale times the art's, a fraction of a percent dropped (0x44366E). An underlay does not take the object's scale: the object draw gives 100 for it (0x43B6A1, ledger EC12).</summary>
+    public static int Percent(int objectScale, int artPercent, bool underlay) => underlay ? artPercent : checked(objectScale * artPercent) / 100;
+
+    /// <summary>A width, height or hotspot coordinate at <paramref name="percent"/>, rounded to the nearest whole pixel and from the middle to the even one, in single precision like the original (0x4436AE).</summary>
+    public static int Scaled(int value, int percent)
+    {
+        if (percent == 100) return value;
+        var factor = (float)(percent * 0.01f);
+        return (int)MathF.Round((float)(value * factor), MidpointRounding.ToEven);
     }
 
     private static AreaDrawCommand Scale(AreaDrawCommand full, int percent)
     {
         if (percent == 100 || full.Hot is not { } hot) return full;
         var at = full.Destination;
-        var scaled = (X: hot.X * percent / 100, Y: hot.Y * percent / 100);
+        var scaled = (X: Scaled(hot.X, percent), Y: Scaled(hot.Y, percent));
         return full with
         {
-            Destination = new TerrainRect(checked(at.X + hot.X - scaled.X), checked(at.Y + hot.Y - scaled.Y), Math.Max(1, at.Width * percent / 100), Math.Max(1, at.Height * percent / 100)),
+            Destination = new TerrainRect(checked(at.X + hot.X - scaled.X), checked(at.Y + hot.Y - scaled.Y), Math.Max(1, Scaled(at.Width, percent)), Math.Max(1, Scaled(at.Height, percent))),
             Hot = scaled,
         };
     }

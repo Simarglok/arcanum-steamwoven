@@ -588,7 +588,7 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | An eye candy with a light art keeps a live light on its object in a free overlay light slot while its run lasts; with all four slots in use the add refuses (IW2–IW4). | Built (ARC-MAGIC-1229): `AreaEyeCandyHost.Lights` answers the light from the shown runs, `Play` refuses a lit add without a free slot, the viewer stands the light as a carried light where its object stands (`AreaEyeCandyLights`); the light is not an object light of the map and not saved itself: the overlay run is saved (ARC-MAGIC-1280) and the loaded session's host takes it again (`AdoptRestored`). | both (not ready: the object's own offsets) |
 | An eye-candy entry with no art but the translucent or tint flag is "played" (0x43EF10, SUM13): a callback-flagged add waits. | Such an entry is "not played" and calls back at once (no installed record is known to have one). | — (not ready) |
 | A callback play flag makes the run's CALLBACK action wait for the eye candy's animation (EC11). | Since ARC-DEV-352 the same ([summon](#summon-for-objects-arc-dev-352)); an add the overlay host refuses after the cast host was told it plays (no free place, a duplicate, a full goal table) calls back on the next frame, not in the same pass. | — (one frame later) |
-| A foreground or background part is scaled by the object's scale too (EC12). | Every object is taken at 100 %. | — (not ready) |
+| A foreground or background part is scaled by the object's scale too, an underlay is not (EC12). | The same, rounded as the original rounds ([R6238-1](../research/ledger/ARC-RENDER-6238.md)). The hero, whose body is drawn at 100 %, has its parts at 100 %. | — |
 | An eye-candy ART with a frame rate of 0 divides by zero (EC8). | Treated as no eye candy: the release runs at once. | — (no installed ART has one) |
 | A spell missile whose goal ends before it arrives (its next leg's line refused, the goal stopped) frees nothing: its run keeps its slot, never begun (MG44). | The run is freed unpaid. | — (owner decision 2026-10-28: fix in both modes, no switch) |
 | A missile's point off the map stops the game with an error (0x42F390). | The missile is lost (MG44's path). | — |
@@ -943,7 +943,7 @@ The session keeps the NPC flags (`obj_f_npc_flags`, field 0x118) a spell or the 
   the recent actions' starting skill-bar buttons (pick pocket and prowling; the session starts them empty), the skill bar as a drag source,
   the compact interface's bar, and the count's font.
 - The missile's light (an NPC caster's missile flies since ARC-WORLD-105, its facing turn is the AI host's since ARC-WORLD-102).
-- Eye-candy tinting, rotation, `can_autoscale`, the object's scale and offsets
+- Eye-candy tinting, rotation, `can_autoscale`, the object's offsets
   (EC9, EC12).
 - Other goals while a cast plays: the viewer ignores world presses and the stick until the goal and its queue end, and refuses F7
   meanwhile (the session saves no goal or queue).
