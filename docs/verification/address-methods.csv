@@ -616,6 +616,7 @@ Arcanum.Simulation,StepOverlay,,pending,
 Arcanum.Simulation,StepPlanned,,exempt,host
 Arcanum.Simulation,StepProjectile,,pending,
 Arcanum.Simulation,StepScenery,,pending,
+Arcanum.Simulation,StepTowardClear,IAiHeroWalkWorld,exempt,host
 Arcanum.Simulation,StoredRange,,exempt,reference
 Arcanum.Simulation,StunFrame,,pending,
 Arcanum.Simulation,SummonedListHolds,,pending,

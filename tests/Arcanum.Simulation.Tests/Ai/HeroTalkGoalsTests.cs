@@ -41,7 +41,14 @@ public sealed class HeroTalkGoalsTests
         public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment) => Block;
         public bool Refuses, Unpaid;
         bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
-        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); if (Refuses) return 100; At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
+        public CellCoord? RefusedCell;
+        public bool Walled;
+        public bool StepTowardClear(string target) => !Walled;
+        public HashSet<CellCoord> Windows = [];
+        public bool WindowOn(CellCoord from, CellCoord next) => Windows.Contains(next);
+        public bool WindowJumpEndsOrder { get; set; }
+        public List<int> ApproachRanges = [];
+        public int BeginStep(CellCoord from, CellCoord next, bool running) { Log.Add("step " + next.X + "," + next.Y); if (Refuses || next == RefusedCell) return 100; At = next; if (DiesAfterSteps > 0 && ++_steps == DiesAfterSteps) Dead = true; return 100; }
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public int Untested;
         public int BeginCritterUntestedStep(CellCoord from, CellCoord next, bool running) { Untested++; return BeginStep(from, next, running); }
@@ -63,7 +70,9 @@ public sealed class HeroTalkGoalsTests
         public bool Settled = true;
         IAiDoorWorld? IAiHeroWalkWorld.Doors => DoorFake;
         bool IAiHeroWalkWorld.HeroSettled => Settled;
-        public CellCoord? ApproachTile(string target, int range) => NoApproach ? null : Approach ?? new(Npc.X - 1, Npc.Y);
+        public CellCoord? ApproachTile(string target, int range) { ApproachRanges.Add(range); return NoApproach || range == NoApproachWithin ? null : Approach ?? new(Npc.X - (ApproachesAtRange ? Math.Max(range, 1) : 1), Npc.Y); }
+        public int? NoApproachWithin;
+        public bool ApproachesAtRange;
         public void OpenDialog(string target) => Log.Add("dialog " + target);
         public int Range = 2;
         public void UseObject(string target) => Log.Add("use " + target);
@@ -741,5 +750,93 @@ public sealed class HeroTalkGoalsTests
     {
         foreach (var goal in new[] { GoalType.OpenDoor, GoalType.AttemptOpenDoor, GoalType.CloseDoor, GoalType.AttemptCloseDoor })
             Assert.IsTrue(AiExecutorRules.IsHeroWalkGoal(goal), goal.ToString());
+    }
+
+    // Ledger R6303: a Shift use whose first step is a window. The hero starts on 10,10; the window is the step to 11,10.
+    private static (AiGoalStepResult Last, World World) UseThroughWindow(World w, GoalType goal = GoalType.UseObject)
+    {
+        w.Windows.Add(new(11, 10));
+        w.ApproachesAtRange = true;
+        return (Drive(new GoalRun("pc", default, new GoalFrame(goal, Npc)) { Flags = GoalRunFlags.NoWalk }, w).Last, w);
+    }
+
+    [TestMethod]
+    [DataRow(14, 2, "step 11,10|step 12,10|use npc:1", 0, DisplayName = "in reach with a step left: the refusal tests the range")]
+    [DataRow(13, 1, "step 11,10|step 12,10|use npc:1", 0, DisplayName = "the way ends on the armed tile: an arrival")]
+    [DataRow(16, 2, "step 11,10|step 12,10", 1, DisplayName = "out of reach: refused as on any step")]
+    public void AShiftUseThatJumpsAWindowTestsItsReachBehindTheArmedTile(int target, int range, string log, int guard)
+    {
+        foreach (var goal in new[] { GoalType.UseObject, GoalType.UseContainer })
+        {
+            var (last, w) = UseThroughWindow(new World { Npc = new(target, 10), Range = range, WindowJumpEndsOrder = true }, goal);
+            Assert.AreEqual(log, string.Join("|", w.Log), $"{goal}");
+            Assert.AreEqual((AiRunEnd.EndStep, guard), (last.End, w.GuardEnds), $"{goal}");
+            Assert.AreEqual(guard > 0, last.Reason == AiExecutorReason.NoWalkStep, $"{goal}");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AWindowThatEndsTheWayEndsTheOrderUnderOriginalOnly(bool original)
+    {
+        var (last, w) = UseThroughWindow(new World { Npc = new(12, 10), Range = 1, WindowJumpEndsOrder = original });
+        CollectionAssert.AreEqual(original ? new[] { "step 11,10" } : ["step 11,10", "use " + Npc], w.Log);
+        Assert.AreEqual((AiRunEnd.EndStep, 0, original), (last.End, w.GuardEnds, last.Reason == AiExecutorReason.NoWalkStep), "the turn stays");
+    }
+
+    [TestMethod]
+    public void AShiftUseWithAReachOfTwoTilesPlansItsWayNextToTheTarget()
+    {
+        // The window is two tiles from the target, so a way that ended in reach would end on it; the original's goes on to the tile beside the target.
+        var (_, w) = UseThroughWindow(new World { Npc = new(13, 10), Range = 2, WindowJumpEndsOrder = true });
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "use " + Npc }, w.Log);
+        var (_, none) = UseThroughWindow(new World { Npc = new(14, 10), Range = 2, NoApproachWithin = 1, WindowJumpEndsOrder = true });
+        CollectionAssert.AreEqual(new[] { 1, 2 }, none.ApproachRanges, "no tile beside it: one within the reach");
+        var plain = new World { Npc = new(14, 10), Range = 2 };
+        _ = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.UseObject, Npc)), plain);
+        CollectionAssert.AreEqual(new[] { 2 }, plain.ApproachRanges, "without Shift nothing changes");
+    }
+
+    [TestMethod]
+    public void ATargetBehindAWallIsNotInReachOfTheArmedTile()
+    {
+        var (last, w) = UseThroughWindow(new World { Npc = new(14, 10), Range = 2, Walled = true, WindowJumpEndsOrder = true });
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10" }, w.Log);
+        Assert.AreEqual((AiExecutorReason.NoWalkStep, 1), (last.Reason, w.GuardEnds));
+    }
+
+    [TestMethod]
+    public void ASecondWindowBehindTheArmedTileIsJumpedToo()
+    {
+        var w = new World { Npc = new(15, 10), Range = 1 };
+        w.Windows.Add(new(13, 10));
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "step 13,10", "step 14,10", "use " + Npc }, UseThroughWindow(w).World.Log);
+    }
+
+    [TestMethod]
+    [DataRow(13, false, true)]
+    [DataRow(15, false, false)]
+    [DataRow(13, true, false)]
+    public void AnArmedTileThatIsRefusedTestsTheReachFromTheFarSideOfTheWindow(int target, bool unpaid, bool acts)
+    {
+        var (last, w) = UseThroughWindow(new World { Npc = new(target, 10), Range = 2, RefusedCell = new(12, 10), Unpaid = unpaid, WindowJumpEndsOrder = true });
+        Assert.AreEqual((new CellCoord(11, 10), acts), (w.At, w.Log.Contains("use " + Npc)));
+        Assert.AreEqual((AiRunEnd.EndStep, acts || unpaid ? 0 : 1), (last.End, w.GuardEnds), "an unpaid tile ends the run without a test");
+    }
+
+    [TestMethod]
+    public void TheOrderBehindAWindowWaitsForTheEndOfTheTile()
+    {
+        var w = new World { Npc = new(13, 10), Range = 1 };
+        w.Windows.Add(new(11, 10));
+        var run = new GoalRun("pc", default, new GoalFrame(GoalType.UseObject, Npc)) { Flags = GoalRunFlags.NoWalk };
+        while (w.At != new CellCoord(12, 10)) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        w.Settled = false;
+        for (var i = 0; i < 3; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        Assert.IsFalse(w.Log.Contains("use " + Npc));
+        w.Settled = true;
+        _ = Drive(run, w);
+        Assert.IsTrue(w.Log.Contains("use " + Npc));
     }
 }

@@ -2051,4 +2051,11 @@ public sealed class AreaHeroRunsHostTests
             Assert.IsFalse(AreaHeroRunsHost.IsHeroUse(new GoalRun("npc:1", default, new GoalFrame(goal, "door"))), "an NPC opener's run is not the hero's");
         }
     }
+
+    [TestMethod]
+    [DataRow(0, 2, DisplayName = "a map exit whose target is the cell to stand on")]
+    [DataRow(1, 1, DisplayName = "a Shift use: next to the object")]
+    [DataRow(2, 2)]
+    [DataRow(5, 2)]
+    public void AUsesApproachLooksInTheRangeTheGoalAsksFor(int asked, int range) => Assert.AreEqual(range, AreaUseRule.ApproachRange(asked));
 }

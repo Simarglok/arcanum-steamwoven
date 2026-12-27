@@ -298,6 +298,13 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool OrderedAttackOnUnbreakableNeverEnds { get; init; }
 
+    /// <summary>
+    /// An order given with Shift that jumps a window is carried out one tile behind it when its target is in reach there, but when the window was the last step of the way the original ends the order inside the jump,
+    /// without testing the reach (ledger R6303-4, 0x42F140): the hero jumps in and stands beside the target. Original keeps it; Steamwoven carries the order out, for the same order works from one tile farther away.
+    /// The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool WindowJumpEndsOrder { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -349,6 +356,7 @@ public sealed record CombatAnomalyProfile
         BlockedAttackerStandsStill = true,
         RefusedApproachEndsTurn = true,
         OrderedAttackOnUnbreakableNeverEnds = true,
+        WindowJumpEndsOrder = true,
     };
 
     /// <summary>Both settings, default first.</summary>

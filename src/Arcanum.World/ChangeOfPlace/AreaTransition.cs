@@ -38,6 +38,9 @@ public static class AreaUseRule
 {
     public const int UseRange = 2;
 
+    /// <summary>The range in which a use's approach looks for its cell: the one the goal asks for, and the use range for a goal whose target is the very cell to stand on (range 0, a map exit behind a blocked step).</summary>
+    public static int ApproachRange(int asked) => asked <= 0 ? UseRange : Math.Min(asked, UseRange);
+
     /// <summary><see cref="AreaUseOutcome.Accepted"/> with the distance when the use may run, else the refusal.</summary>
     public static (AreaUseOutcome Outcome, int Distance, string Reason) Check(AreaMapRuntime map, AreaObjectKey trigger, AreaStepCell objectCell, AreaStepCell actor)
     {

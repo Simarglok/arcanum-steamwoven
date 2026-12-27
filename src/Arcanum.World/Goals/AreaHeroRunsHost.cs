@@ -124,6 +124,8 @@ public interface IAreaHeroRunsViewer
     void PickUpObject(string target) { }
     /// <summary>ARC-DEV-176: the door ports the opener goals 11, 12, 49 and 50 of the hero's use of a door run over; null without a door host.</summary>
     IAiDoorWorld? Doors => null;
+    /// <summary><see cref="IAiHeroWalkWorld.StepTowardClear"/>.</summary>
+    bool StepTowardClear(string target) => true;
     /// <summary>ARC-COMBAT-5060: the closed, idle door the hero's step crosses (<see cref="IAiHeroWalkWorld.ClosedDoorOn"/>).</summary>
     string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
@@ -998,6 +1000,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool AttackRanged(string target) => host._session.QueryHeroAttack()?.RangedPath == true;
         public bool NoticesTrap(CellCoord next) => host._viewer.NoticesTrap(next);
         public void NextTurnDecides() => host._viewer.NextTurnDecides();
+        public bool StepTowardClear(string target) => host._viewer.StepTowardClear(target);
+        public bool WindowJumpEndsOrder => host._session.Rules.Combat.WindowJumpEndsOrder;
         public void NoWalkApproachRefused() { if (host._session.Rules.Combat.RefusedApproachEndsTurn) host._viewer.EndHeroTurn(); }
         public void JumpTo(CellCoord before, CellCoord to) { if (host._viewer.JumpTo(before, to)) host.Jumps++; }
 
