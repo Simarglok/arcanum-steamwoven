@@ -3,10 +3,20 @@ using Arcanum.Data.Terrain;
 namespace Arcanum.World;
 
 /// <summary>
-/// How a flat body in water is drawn (ledger R6282-5): a thing lying in a river, a dead critter. The plan holds it whole and see-through; the original draws less of it.
+/// The flat bodies (object flag 0x4): a dead critter becomes one, and one in water, a corpse or a thing lying there, is held whole and see-through by the plan, while the original draws less of it (ledger R6355-1 to R6355-7).
 /// </summary>
-public static class AreaFlatWading
+public static class AreaFlatBodies
 {
+    /// <summary>
+    /// The body of a critter that lies dead: under everybody upright, over all that lies on its tile, its own pool of blood too. The original's setter of the flat flag (0x4430B0) takes the object out of the tile's list and puts it in again behind the flat
+    /// ones already there, without a look at the ranks (0x4F20A0). What came to lie there later is drawn under it here, over it in the original.
+    /// </summary>
+    public static AreaDrawCommand LieFlat(AreaDrawCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command with { Phase = 3, SecondRank = int.MaxValue };
+    }
+
     /// <summary>Whether the command is a flat body (not terrain, not upright) that stands in water.</summary>
     public static bool Is(AreaDrawCommand command)
     {
@@ -16,7 +26,7 @@ public static class AreaFlatWading
 
     /// <summary>
     /// The command as the original draws it (0x43B390 with the clipping of its blitters 0x505EB0 and 0x521000): row d of the rectangle shows the picture's row d + height - 15, both counted as drawn, and what lies outside the picture is
-    /// not drawn. So the lowest 15 rows stand at the top of the rectangle; a body lower than 15 rows loses its own upper ones, and one of 7 or fewer is not drawn (null). Any other command comes back as it is.
+    /// not drawn. So the lowest 15 rows stand at the top of the rectangle; a body lower than 15 rows loses as many of its lowest rows as it has fewer, and one of 7 or fewer is not drawn (null). Any other command comes back as it is.
     /// The picture's rows are counted by the ratio of the drawn size to the picture's, where the original rounds the scale and the shrunk half one after the other: up to one row of the picture apart.
     /// </summary>
     public static AreaDrawCommand? LowestRows(AreaDrawCommand command)

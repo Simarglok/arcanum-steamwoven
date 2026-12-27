@@ -428,7 +428,7 @@ public sealed class AreaScenePlanTests
     {
         var whole = AreaScenePlan.Create([], [Body(0, flags: flags, scale: scale)], [BodyVisual(Body(0), height: height)]).Commands.Single();
         Assert.AreEqual((whole.Destination.Height, height), (whole.WadeRows, whole.Source.Height), "the plan, and Steamwoven, hold it whole and see-through");
-        var cut = AreaFlatWading.LowestRows(whole);
+        var cut = AreaFlatBodies.LowestRows(whole);
         if (rows == 0) { Assert.IsNull(cut); return; }
         Assert.AreEqual(new TerrainRect(0, from, whole.Source.Width, rows), cut!.Source);
         Assert.AreEqual(new TerrainRect(whole.Destination.X, whole.Destination.Y + top, whole.Destination.Width, drawn), cut.Destination);
@@ -442,14 +442,29 @@ public sealed class AreaScenePlanTests
         foreach (var flags in new[] { 0u, 0x4u, 0x20000u, 0x60004u })
         {
             var command = Drawn(Body(0, flags: flags));
-            Assert.IsFalse(AreaFlatWading.Is(command)); Assert.AreSame(command, AreaFlatWading.LowestRows(command), $"{flags:X}");
+            Assert.IsFalse(AreaFlatBodies.Is(command)); Assert.AreSame(command, AreaFlatBodies.LowestRows(command), $"{flags:X}");
         }
-        var additive = AreaFlatWading.LowestRows(Drawn(With(Body(0, flags: 0x20004), (8, 0x10))))!;
+        var additive = AreaFlatBodies.LowestRows(Drawn(With(Body(0, flags: 0x20004), (8, 0x10))))!;
         Assert.AreEqual((15, 0, true), (additive.Destination.Height, additive.WadeRows, additive.Additive));
         // A dead critter's upright body lies flat from the end of its dying on: its new pose is see-through as a whole.
         var body = Body(0, flags: 0x20000); var visual = BodyVisual(body);
-        var lying = AreaScenePlan.Repose(Drawn(body) with { Phase = 3 }, body, visual, Drawn(body).Frame, 90, 40, 45, 30);
-        Assert.IsTrue(AreaFlatWading.Is(lying)); Assert.AreEqual(40, lying.WadeRows);
+        var lying = AreaScenePlan.Repose(AreaFlatBodies.LieFlat(Drawn(body)), body, visual, Drawn(body).Frame, 90, 40, 45, 30);
+        Assert.IsTrue(AreaFlatBodies.Is(lying)); Assert.AreEqual(40, lying.WadeRows);
+    }
+
+    [TestMethod]
+    public void A_corpse_lies_over_its_pool_of_blood_and_the_things_on_its_tile_and_under_everybody_upright_ARC_RENDER_6355()
+    {
+        var body = Body(0); var standing = Drawn(body);
+        // The corpse of a created critter and the pool have keys that differ by nothing the order reads but the art; an NPC may stand off its tile's centre, which ranks it lower than the pool.
+        var pool = standing with { Phase = 3, Identity = body.Key with { ObjectIdSha256 = "pool" }, Visual = standing.Visual with { SourceIndex = int.MaxValue } };
+        foreach (var (first, second) in new[] { (0, 0), (-9, -30), (9, 30) })
+        {
+            var corpse = AreaFlatBodies.LieFlat(standing with { FirstRank = first, SecondRank = second });
+            foreach (var moving in new[] { new[] { corpse, pool }, [pool, corpse] })
+                CollectionAssert.AreEqual(new[] { pool, corpse }, AreaScenePlan.WithMovingFlat([], moving, new HashSet<AreaObjectKey?>()).ToArray(), $"{first},{second}");
+            Assert.IsTrue(corpse.Phase < standing.Phase, "everybody upright is drawn after it");
+        }
     }
 
     [TestMethod]

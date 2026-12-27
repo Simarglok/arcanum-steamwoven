@@ -5,3 +5,5 @@ A dead NPC or companion lies flat from the end of its dying on, so everybody upr
 ## Left
 
 The hero's own corpse is drawn upright ([#6430](https://github.com/Simarglok/arcanum-steamwoven/issues/6430)).
+
+The underlay and the foreground eye candy of an upright body are ordered beside it, not under and over all bodies ([#6433](https://github.com/Simarglok/arcanum-steamwoven/issues/6433)).

@@ -16,6 +16,8 @@ internal interface IEyeCandyPort
 {
     /// <summary>Whether a map is shown on which spells work.</summary>
     bool SpellMapActive { get; }
+    /// <summary>The bodies drawn fallen: a corpse among them lies flat.</summary>
+    IReadOnlyDictionary<AreaObjectKey, AreaDrawCommand> FallenBodies { get; }
     /// <summary>The tables of the spells and of the eye candy; null until they are read.</summary>
     AreaSpellDataLoad? SpellData { get; }
     /// <summary>The cast host of the running game; null while none is built.</summary>
@@ -317,6 +319,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
                         FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
+                    // An underlay has the lowest sort key of the draw (0x43B7AD), so it lies under its corpse; the other parts are over every flat body.
+                    if (variant == EyeCandyVariant.Underlay && row is not null && _client.FallenBodies.TryGetValue(row.Key, out var corpse) && corpse.Phase < 4) full = full with { Phase = 2 };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }

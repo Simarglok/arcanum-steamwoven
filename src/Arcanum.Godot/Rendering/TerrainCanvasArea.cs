@@ -245,7 +245,7 @@ public partial class TerrainCanvas
     internal IReadOnlyDictionary<AreaObjectKey, AreaBodyStyle>? AreaBodyStyles => _areaBodyStyles;
 
     private bool _flatWadingLowestRows;
-    /// <summary>Whether of a flat body in water only the lowest rows are drawn (<see cref="AreaFlatWading"/>, the rule switch <c>FlatWadingShowsLowestRowsOnly</c>).</summary>
+    /// <summary>Whether of a flat body in water only the lowest rows are drawn (<see cref="AreaFlatBodies"/>, the rule switch <c>FlatWadingShowsLowestRowsOnly</c>).</summary>
     internal bool FlatWadingLowestRows
     {
         get => _flatWadingLowestRows;
@@ -553,7 +553,7 @@ public partial class TerrainCanvas
             visible = visible.Where(command => BodyStyleOf(command) is not { Drawn: false }).Select(command => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Apply(command, style) : command).ToArray();
         // The hovered object's second draw takes the whole body also where the body itself is cut (0x43C690 has no such cut).
         var whole = visible;
-        if (_flatWadingLowestRows && visible.Any(AreaFlatWading.Is)) visible = visible.Select(AreaFlatWading.LowestRows).OfType<AreaDrawCommand>().ToArray();
+        if (_flatWadingLowestRows && visible.Any(AreaFlatBodies.Is)) visible = visible.Select(AreaFlatBodies.LowestRows).OfType<AreaDrawCommand>().ToArray();
         if (visible.Length > _area.Commands.Count + 1 + (_areaMoving?.Count ?? 0)) throw new InvalidOperationException("AREA_SUBMISSION_BUDGET");
         // Index rows used by this submission stay resident; rows from earlier views are
         // reused across pans or evicted under the shared 16 MiB cap. The original ART

@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
             var chart = area.Plan.Chart;
             await WithAreaSmokeCameraHeld(async () =>
             {
-                foreach (var thing in area.Plan.Commands.Where(AreaFlatWading.Is).Take(4))
+                foreach (var thing in area.Plan.Commands.Where(AreaFlatBodies.Is).Take(4))
                 {
                     if (_canvas!.AreaHiddenOf(thing) || _canvas.AreaRoofCovers(thing.Identity!.Value)) continue;
                     await Look(thing.Identity!.Value, chart.ToChart(new(thing.MapX, thing.MapY)), $"thing-{things++}");
@@ -62,6 +62,10 @@ public partial class ViewerToolsApp
                 corpse = $"{it.Npc.Row.PrototypeNumber}(upright {upright} of {steps})";
                 require(upright > 0, "it stays upright while it falls");
                 await Look(it.Npc.Row.Key, it.Cell, "corpse");
+                var order = _canvas!.AreaVisibleCommands.Select(c => c.Identity).ToList();
+                var pools = _bloodPoolKeys.Select(key => order.IndexOf(key)).Where(at => at >= 0).ToArray();
+                require(pools.All(at => at < order.IndexOf(it.Npc.Row.Key)), "the pool of blood lies under the corpse");
+                corpse += $" over {pools.Length} pools";
                 require(session.Heal(session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition != GameSessionDisposition.Rejected, "the NPC is brought back");
                 PublishWorldSelection();
                 require(!_fallenBodies.ContainsKey(it.Npc.Row.Key), "it stands again");

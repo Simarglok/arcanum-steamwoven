@@ -292,7 +292,7 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
             var pose = show.Load.Frames[art is { } at && at.Animation == anim ? Math.Clamp(at.Frame, 0, show.Frames - 1) : show.FrameAt(now)];
             frames.Add(pose.Key, pose.Frame);
             if (visitor is not null) _fallenVisitorVisuals[visual.Key] = visual;
-            fallen[row.Key] = AreaScenePlan.Repose(LiesFlat((runtimeMap, entity), show, now) ? command with { Phase = 3 } : command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
+            fallen[row.Key] = AreaScenePlan.Repose(LiesFlat((runtimeMap, entity), show, now) ? AreaFlatBodies.LieFlat(command) : command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
         }
         foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
         // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.
