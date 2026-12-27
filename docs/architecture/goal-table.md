@@ -311,6 +311,8 @@ The script goes on whatever happened (GT154). Limits kept honest: the host's gat
   ([ES10](../research/ledger/spell-runs.md#lasting-eye-candy-across-a-window-a-door-and-a-map-change-arc-magic-5467)).
   Since ARC-WORLD-6380 the viewer's clear of a scene ends the NPCs' runs before it lets go of the hero's walker, so an interrupted cast still finds the cast host that ends its magic run; a window move lets a playing
   cast go on. The drawn parts of every eye candy go when another scene's frames are taken; the next step draws those whose run goes on. A frame between two scenes no longer ends the runs of a carried session's hero.
+  Since ARC-WORLD-6395 the AI host's own ends (`Retire` at a landing on the same map, `ReleaseCasts` at a window move) leave the overlay runs of a busy NPC or companion going, as an idle one's always were
+  ([ES11](../research/ledger/spell-runs.md#lasting-eye-candy-across-a-window-a-door-and-a-map-change-arc-magic-5467)); its other runs end.
 - **Saving.** MIG13 saves nothing new: a save keeps no run, no goal stack, no projectile and no missile, a load starts with none, as before (MIG14, GQ4 A, saves the table, the spell runs and the objects in flight in
   the next schema). The frame values are plain so MIG14 needs no redesign. If a slice must raise the schema above 70 it adds the upgrade step in `GameSessionSnapshotUpgrade.cs` in the same PR.
 - **Presentation clocks** (zoom, panel slide, the art's frame loops that decide nothing, light shimmer if `Light` stays on the viewer) stay on the host as MIG12 §3.7 says. The door's frames are the exception:
