@@ -480,7 +480,7 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
    hint, or its name in a pane's text area). The text never names the spell's object; that object is marked on the map as if the pointer were on it
    (`AreaMaintainMark`, 0x43C270): the target, else the newest summoned object, else the caster. A critter gets the hover's rings, the hero white ones; an
    item, door, container or scenery its second draw. The mark stays after the pointer leaves the slot, until it meets the world, a follower's portrait
-   is entered or a dialog starts. An open dialog refuses the hover.
+   is entered, a dialog or the game menu starts, or a game is loaded. An open dialog refuses the hover.
 6. **Look** (MB8). A slot holding a run (showing or stopping) draws the spell's icon (`HotkeyBarRules.SpellIcon`, idle frame, the down
    frame while held); an open empty slot its art 188 + i; a closed slot art 188 + i with SP_Plugged 628 + i one pixel up and left, and
    takes no pointer. The arts load with the bars' art, the icons with the hotkey bar's.

@@ -172,6 +172,7 @@ public partial class TerrainViewerApp
             return;
         }
         AdoptHoverNames();
+        if (MainMenuOpen) _maintainMark.Clear(); // the menu's start leaves no hovered object (0x541180)
         var index = HoverIndex()!;
         var screen = _hoverPointerForSelfTest ?? GetViewport().GetMousePosition();
         // ARC-UI-3912: over the visible message popup nothing of the hover changes.

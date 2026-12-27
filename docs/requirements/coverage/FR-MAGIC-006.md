@@ -20,7 +20,7 @@ Evidence: `SessionSpellRunEndTests`, `SessionSpellRunListTests`, `QuestScenarioS
 
 ## Left
 
-None.
+The hover of a maintain slot ignores whose turn it is, and the object it marks is no target of a follower's attack order ([#6319](https://github.com/Simarglok/arcanum-steamwoven/issues/6319)).
 
 ## Documents
 

@@ -1,6 +1,7 @@
 using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.World;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
@@ -134,6 +135,15 @@ public partial class ViewerToolsApp
         GetViewport().PushInput(new InputEventMouseMotion { Position = bare, GlobalPosition = bare });
         await Frame();
         require(_canvas.AreaRing?.Target == key, "leaving the slot keeps the mark");
+        // The Esc menu's start takes the mark away with the pointer still on the bar; back on the slot it is made again.
+        OpenMainMenu(AreaMainMenuTexts.Project("smoke"), AreaMenuWindow.InPlay);
+        await Frame();
+        require(MainMenuOpen && _maintainMark.Key is null && _canvas.AreaRing is null, "the menu's start takes the mark away");
+        EndMainMenu("maintain mark smoke");
+        await Frame();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
+        await Frame();
+        require(_canvas.AreaRing?.Target == key, "the slot marks again");
         // The world view (the self-test's pointer, over a spot that holds no object or another one).
         HoverAtForSelfTest(GetViewport().GetVisibleRect().Size / 2 + new Vector2(180, 90));
         require(_maintainMark.Key is null, "the pointer over the world takes the mark away");
