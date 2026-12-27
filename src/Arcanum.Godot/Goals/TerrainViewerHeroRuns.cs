@@ -36,6 +36,8 @@ public partial class TerrainViewerApp
     /// <summary>The hero host of the shown session (null without one: the synthetic fixtures have none). A new session (a reload, a carried session) gives up the old host's runs first.</summary>
     private protected AreaHeroRunsHost? HeroRunsHost()
     {
+        // A frame between two scenes finds no shown session while a landing, an exit or a window move carries it: its hero's runs (an effect that goes on) are not the frame's to end (ARC-WORLD-6380, ledger ES11).
+        if (_areaSession is null && _mapHandoff?.Session is { } carried && ReferenceEquals(_heroRunsHost.Last?.Session, carried)) return null;
         if (_areaSession is not { } session) { _heroRunsHost.Last?.LoseAll("the session ended"); _heroRunsHost.Clear(); return null; }
         if (_heroRunsHost.Of(session) is { } host) return host;
         _heroRunsHost.Last?.LoseAll("the session changed");

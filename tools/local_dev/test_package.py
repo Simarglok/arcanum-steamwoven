@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import daily, focus_guard, mac_image, own_home, package, run_queue
+from tools.local_dev import daily, focus_guard, licences, mac_image, own_home, package, run_queue
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
@@ -41,7 +41,15 @@ class PackageTests(unittest.TestCase):
         presets.write_text((package.ROOT / package.PROJECT / "export_presets.cfg").read_text())
         (self.repo / "untracked-later.txt").write_text("x")
         (self.repo / "global.json").write_text('{"sdk": {"version": "10.0.405"}}')
-        git("add", str(package.INSTRUCTION), str(package.PROJECT), "global.json"); git("commit", "-qm", "c")
+        for name in ("LICENSE", "THIRD-PARTY-NOTICES.md"):  # ARC-DEV-6398
+            (self.repo / name).write_text(f"{name} of the commit\n")
+        for name in ("osx-arm64", "win-x64"):  # the runtime packs an export restores
+            pack = self.root / ".nuget" / "packages" / f"{package.RUNTIME}.Runtime.{name}".lower() / "10.0.16"
+            pack.mkdir(parents=True)
+            for text in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
+                (pack / text).write_text(f"{name} {text}\n")
+        self.libraries = {"GodotSharp/4.7.2": "package", "SharpZipLib/1.4.2": "package"}
+        git("add", str(package.INSTRUCTION), str(package.PROJECT), "global.json", "LICENSE", "THIRD-PARTY-NOTICES.md"); git("commit", "-qm", "c")
         self.commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         self.base = {"DOTNET_ROOT": "/sdk", "PATH": "/opt/homebrew/bin:/usr/bin", "HOME": str(self.root), "DAT_ROOT": "/d",
                      "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_HD_PACK": "x", "ARCANUM_QUEUE_TICKET": "7",
@@ -117,6 +125,9 @@ class PackageTests(unittest.TestCase):
                 if name in self.runtimes:
                     self.write_runtime(product / "Contents" / "Resources" / f"data_Arcanum.TerrainViewer_{name}", name)
             text = self.export_text
+        elif "--script" in command and command[command.index("--script") + 1].endswith(licences.SCRIPT.name):
+            for path in command[-2:]:
+                Path(path).write_text("Godot text\n")
         elif command[0] == "/usr/bin/lipo":
             text = self.architectures
         elif command[:2] == ["/usr/bin/codesign", "-d"] and "--entitlements" in command:
@@ -131,13 +142,15 @@ class PackageTests(unittest.TestCase):
     def write_runtime(self, data: Path, name: str) -> None:
         """The .NET part of a data folder as a self-contained publish writes it: runtimeconfig.json, deps.json and the listed files."""
         data.mkdir(parents=True, exist_ok=True)
-        version = self.runtimes[name]
+        version, rid = self.runtimes[name], {"macos_arm64": "osx-arm64", "windows_x86_64": "win-x64"}[name]
         pack = {"runtime": {"System.Runtime.dll": {}}, "native": {"coreclr": {}}}
         (data / "Arcanum.TerrainViewer.runtimeconfig.json").write_text(json.dumps(
             {"runtimeOptions": {"includedFrameworks": [{"name": package.RUNTIME, "version": version}]}}))
         (data / "Arcanum.TerrainViewer.deps.json").write_text(json.dumps({"targets": {"net": {}, "net/rid": {
             "Arcanum.TerrainViewer/1.0.0": {"runtime": {"Arcanum.TerrainViewer.dll": {}}},
-            f"runtimepack.{package.RUNTIME}.Runtime.rid/{version}": pack}}}))
+            f"runtimepack.{package.RUNTIME}.Runtime.{rid}/{version}": pack}}, "libraries": {
+                f"runtimepack.{package.RUNTIME}.Runtime.{rid}/{version}": {"type": "runtimepack"}, "Arcanum.Data/1.0.0": {"type": "project"},
+                **{library: {"type": kind} for library, kind in self.libraries.items()}}}))
         for file in ("System.Runtime.dll", "coreclr", "Arcanum.TerrainViewer.dll"):
             if self.lost != (name, file):
                 (data / file).write_bytes(b"x")
@@ -169,10 +182,10 @@ class PackageTests(unittest.TestCase):
     def test_steps_build_from_the_archive_with_the_pinned_toolchain_and_stamp(self) -> None:
         installed = self.run_package()
         names = [Path(command[0]).name for command, _ in self.calls]
-        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "lipo"])
+        self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "Godot", "codesign", "codesign", "codesign", "lipo"])
         export = self.calls[3][0]
         self.assertIn("macOS package", export)
-        self.assertEqual(self.source_files, ["alpha-build.md", "export_presets.cfg", "global.json"])  # the commit's tracked files only
+        self.assertEqual(self.source_files, ["LICENSE", "THIRD-PARTY-NOTICES.md", "alpha-build.md", "export_presets.cfg", "global.json"])  # the commit's tracked files only
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
         self.assertEqual(environment["ArcanumPackageDate"], "2026-10-28")
@@ -202,6 +215,28 @@ class PackageTests(unittest.TestCase):
             build = (self.root / "out" / folder / "BUILD.txt").read_text()
             for line in ("ffmpeg 9 (LGPL) in ", "ffmpeg configure arm64: --x\n", "ffmpeg sha256 ffmpeg aa\n", "ffmpeg sha256 s.tar.xz bb\n"):
                 self.assertIn(line, build)
+
+    def test_both_packages_carry_every_licence_text(self) -> None:  # ARC-DEV-6398
+        folder = self.run_package() / licences.FOLDERS["mac"]
+        self.assertEqual(licences.absent(folder), [])
+        self.assertEqual((folder / licences.OWN).read_text(), "LICENSE of the commit\n")
+        self.assertEqual((folder / licences.DOTNET_NOTICES).read_text(), "osx-arm64 THIRD-PARTY-NOTICES.TXT\n")
+        names = [Path(command[0]).name for command, _ in self.calls]
+        self.assertLess(names.index("Godot", 4), names.index("codesign"))  # inside before the signature
+        with zipfile.ZipFile(self.run_package(platform="win")) as archive:
+            for name in licences.NEEDED:
+                self.assertTrue(archive.read(f"Arcanum Steamwoven/licences/{name}").strip(), name)
+            self.assertEqual(archive.read(f"Arcanum Steamwoven/licences/{licences.DOTNET}"), b"win-x64 LICENSE.TXT\n")
+
+    def test_a_library_or_a_runtime_without_its_licence_makes_no_package(self) -> None:  # ARC-DEV-6398
+        self.libraries["Unknown.Library/1.0.0"] = "package"
+        with self.assertRaisesRegex(package.PackageError, "no licence text for the NuGet libraries Unknown.Library"):
+            self.run_package()
+        del self.libraries["Unknown.Library/1.0.0"]
+        (self.root / ".nuget" / "packages" / f"{package.RUNTIME}.Runtime.win-x64".lower() / "10.0.16" / "LICENSE.TXT").unlink()
+        with self.assertRaisesRegex(package.PackageError, "a licence text is missing"):
+            self.run_package(platform="win")
+        self.assertFalse((self.root / "out" / "macos").exists() or (self.root / "out" / "windows").exists())
 
     def test_a_package_without_the_pinned_ffmpeg_is_not_made(self) -> None:  # ARC-DEV-5788
         for platform in ("mac", "win"):
@@ -571,7 +606,7 @@ class PackageTests(unittest.TestCase):
         self.assertIn('config/name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertIn('config/custom_user_dir_name.steamwoven_package="Arcanum Steamwoven Profiling"\n', self.project_text)
         self.assertEqual([Path(command[0]).name for command, _ in self.calls],
-                         ["dotnet", "dotnet", "Godot", "Godot", "codesign", "codesign", "codesign", "codesign", "lipo"])
+                         ["dotnet", "dotnet", "Godot", "Godot", "Godot", "codesign", "codesign", "codesign", "codesign", "lipo"])
         self.assertEqual(installed, self.root / "out" / "macos-profiling" / "Arcanum Steamwoven Profiling.app")
         self.assertTrue((installed / "Contents/MacOS/Arcanum Steamwoven Profiling").is_file())
         build = (self.root / "out" / "macos-profiling" / "BUILD.txt").read_text()
@@ -755,7 +790,7 @@ class PackageTests(unittest.TestCase):
 
     def test_the_windows_build_is_checked_by_its_files_zipped_and_installed(self) -> None:
         installed = self.run_package(smoke_folder=self.root, platform="win")
-        self.assertEqual([Path(command[0]).name for command, _ in self.calls], ["dotnet", "dotnet", "Godot", "Godot"])  # no signing, no smoke
+        self.assertEqual([Path(command[0]).name for command, _ in self.calls], ["dotnet", "dotnet", "Godot", "Godot", "Godot"])  # no signing, no smoke
         export = self.calls[3][0]
         self.assertEqual(export[-2:-1], ["Windows package"])
         self.assertEqual(Path(export[-1]).name, "Arcanum Steamwoven.exe")

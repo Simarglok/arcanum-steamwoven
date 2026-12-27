@@ -975,6 +975,7 @@ public partial class TerrainViewerApp
             overlay = _areaOverlays.Set(area, new(new(area.Frames), lookups.Bodies, lookups.Visuals));
             RetireFallenBodies();
             RetireWornBodies();
+            _eyeCandy.RetireParts();
             // ARC-WORLD-111: the move ARTs drawn into the old overlay go with it.
             ResetBodyMoves();
         }
