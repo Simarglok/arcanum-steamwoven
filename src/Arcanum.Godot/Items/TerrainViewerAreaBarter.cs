@@ -489,7 +489,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-064: the pointer rested on an item of the original look, or on none: the quote line takes what <see cref="AreaBarter.Hover"/> says.
-    /// ARC-UI-1120 (HK25): the still-pointer handler (0x573C74) first describes the item, <see cref="DescribeRestedItem"/>, and then quotes it.</summary>
+    /// ARC-UI-1120 (HK25): the still-pointer handler (0x573C74) first describes the item (0x57CCF0, <see cref="DescribeRestedItem"/>) and then quotes it.</summary>
     private protected void BarterPointerStill(string? item)
     {
         if (!BarterOpen || _barterPanel?.View is null || _barter is null) return;
