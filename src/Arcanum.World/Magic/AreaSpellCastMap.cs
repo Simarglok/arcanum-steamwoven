@@ -68,7 +68,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     /// names it now (null for any other row, or when it is destroyed or off), so spell, script, burn and trap damage reach doors and containers
     /// through <see cref="GameSessionOwner.DamageObject"/> (none when null: such damage is not ready).</param>
     /// <param name="heroKit">ARC-COMBAT-025: the durability values of the hero's starting kit (<see cref="AreaStartingHero.KitDurability"/>), so the items the hero
-    /// wears answer an acid and take its damage (none when null: the hero's items are not reached).</param>
+    /// wears answer an acid and take its damage (none when null: the items are not reached while it wears one of its kit).</param>
     /// <param name="dropMap">ARC-MAGIC-1232 (DW2): the shown map's drop map now (<see cref="AreaDropMap"/>), where a spell's weapon drop (Disarm) places the item as a critical drop does (none when null or when it answers null: the item lands on its holder's cell).</param>
     /// <param name="visitors">ARC-DEV-076 (MIG3): the NPCs standing on this map whose rows are not among <paramref name="rows"/> (the companions carried
     /// from their home map, or from another window of this map: ARC-MAGIC-4644), each with its entity and its row, asked at each query; one whose entity is a row already is not joined twice. They are targets, casters' party and critters like
@@ -476,16 +476,16 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public Arcanum.Simulation.Items.IDropMap? DropMap => _dropMap?.Invoke();
 
     // The items a critter wears now with their durability values and stored facts, in slot order. An NPC's are the session's (ARC-DEV-076, MIG3: by identity,
-    // from the worn items' own fields, so a carried companion's items answer as on its home map). The hero's are its starting kit's (ARC-COMBAT-025:
-    // the prototype's fields): none while it wears anything else, as the attack's wear takes none then (HeroWorn). An item whose facts do not read is left out.
+    // from the worn items' own fields, so a carried companion's items answer as on its home map). The hero's are those the attack's wear
+    // takes too (HeroWornNow), whether it started with them, took them or was given made ones. An item whose facts do not read is left out.
     private WornItem[] Worn(string entity)
     {
         var items = new List<WornItem>();
         if (entity == SessionSpellCaster.Hero)
         {
-            if (AreaCombatHost.HeroWorn(_session, _heroKit?.Invoke()) is { } heroWorn)
+            if (_combat.HeroWornNow(_session, _heroKit?.Invoke()) is { } heroWorn)
                 foreach (var (slot, wear) in heroWorn.OrderBy(p => (int)p.Key))
-                    if (_combat.KitItemFacts(_session, wear.Entity) is { } facts) items.Add(new(slot, wear, facts));
+                    if (_combat.HeroItemFacts(_session, wear.Entity) is { } facts) items.Add(new(slot, wear, facts));
         }
         else if (_combat.Worn(_session, entity) is { } worn)
             foreach (var item in worn.OrderBy(item => (int)item.Slot))
