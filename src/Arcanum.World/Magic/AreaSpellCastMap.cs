@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -647,8 +648,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     private SpellTargetObject RowObject(string id, AreaObjectRecord row, (long X, long Y) cell)
     {
         var location = new SpellLocation(checked((uint)cell.X), checked((uint)cell.Y));
-        // ARC-SCRIPT-1360: an NPC the data stores off and a heartbeat switched on is no longer off; the gone set (the session's change over the data's) names the NPCs that are.
-        var objectFlags = (row.Type == NpcType ? Flags(row, ObjectFlagsSlot) & ~OffFlag : Flags(row, ObjectFlagsSlot)) | (_gone(row.Key) ? DestroyedOrOff : 0);
+        // ARC-SCRIPT-1360: an NPC the data stores off and a heartbeat switched on is no longer off, nor is night scenery stored off while the hour has it on; the gone set (the session's change over the data's) names the NPCs that are.
+        var objectFlags = (row.Type == NpcType || NightScenery.Is(row) ? Flags(row, ObjectFlagsSlot) & ~OffFlag : Flags(row, ObjectFlagsSlot)) | (_gone(row.Key) ? DestroyedOrOff : 0);
         // ARC-TECHNOLOGY-5471 (0x4BC090, 0x4F2D20, ledger LT6): a trap object's spotted mark clears the don't-draw flag its data stores, so a spell or an explosion reaches it like any drawn object.
         if (row.Type == TrapDeviceRules.ObjectTypeTrap && _session.TrapSpotRecorded(AreaUseScriptHost.Trapped(row))) objectFlags &= ~SpellTargetObject.DontDraw;
         if (row.Type == NpcType && Critter(id) is { } npc && _session.QueryLife(npc.Combat.Target).View is { } life)

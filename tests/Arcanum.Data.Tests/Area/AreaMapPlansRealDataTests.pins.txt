@@ -20,7 +20,7 @@ caladon-panarrii temple|map=5058/59 terrain=36864 statics=835 aggregate=68 visua
 caladon-panarrii temple-basement|map=5059/60 terrain=4096 statics=797 aggregate=43 visuals=1323 bodies=857 portal=6 scenery=460 animated=30 beds=0 requests=120 roofs=0
 caladons sewers|map=5008/9 terrain=147456 statics=2804 aggregate=209 visuals=3174 bodies=3034 portal=0 scenery=140 animated=10 beds=0 requests=178 roofs=0
 castle s'nel n'fa|map=5061/62 terrain=36864 statics=1915 aggregate=15 visuals=2580 bodies=1977 portal=126 scenery=477 animated=34 beds=1 requests=164 roofs=0
-cave of the bangellian scourge|map=5014/15 terrain=20480 statics=731 aggregate=90 visuals=1395 bodies=959 portal=0 scenery=436 animated=29 beds=0 requests=295 roofs=0
+cave of the bangellian scourge|map=5014/15 terrain=20480 statics=731 aggregate=90 visuals=1435 bodies=961 portal=0 scenery=474 animated=31 beds=0 requests=335 roofs=0
 crash site cave|map=5078/79 terrain=4096 statics=138 aggregate=39 visuals=251 bodies=194 portal=0 scenery=57 animated=4 beds=1 requests=95 roofs=0
 crematorium-lev 1|map=5033/34 terrain=36864 statics=70 aggregate=8 visuals=101 bodies=92 portal=0 scenery=9 animated=1 beds=0 requests=50 roofs=0
 crematorium-lev 2|map=5034/35 terrain=36864 statics=720 aggregate=29 visuals=1060 bodies=766 portal=0 scenery=294 animated=21 beds=0 requests=135 roofs=0
@@ -33,7 +33,7 @@ elven ruins|map=5016/17 terrain=36864 statics=372 aggregate=34 visuals=765 bodie
 fal'kins maze|map=5069/70 terrain=163840 statics=487 aggregate=9 visuals=550 bodies=510 portal=2 scenery=38 animated=2 beds=0 requests=158 roofs=0
 iron clan - music box|map=5079/80 terrain=36864 statics=442 aggregate=6 visuals=506 bodies=470 portal=0 scenery=36 animated=4 beds=0 requests=126 roofs=0
 iron clan hq|map=5064/65 terrain=32768 statics=70 aggregate=10 visuals=850 bodies=812 portal=0 scenery=38 animated=2 beds=0 requests=782 roofs=0
-k'na tha|map=5067/68 terrain=315392 statics=43048 aggregate=171 visuals=44867 bodies=43484 portal=174 scenery=1209 animated=80 beds=0 requests=618 roofs=0
+k'na tha|map=5067/68 terrain=315392 statics=43048 aggregate=171 visuals=45017 bodies=43494 portal=174 scenery=1349 animated=90 beds=0 requests=618 roofs=0
 mannox's hole|map=5080/81 terrain=36864 statics=40 aggregate=3 visuals=57 bodies=57 portal=0 scenery=0 animated=0 beds=0 requests=47 roofs=0
 pit of fires|map=5060/61 terrain=57344 statics=819 aggregate=37 visuals=1120 bodies=873 portal=0 scenery=247 animated=13 beds=0 requests=125 roofs=0
 pschuylers lev 1-fixed|map=5002/3 terrain=36864 statics=131 aggregate=17 visuals=167 bodies=167 portal=0 scenery=0 animated=0 beds=0 requests=87 roofs=0
@@ -59,7 +59,7 @@ the pit-fixed|map=5010/11 terrain=4096 statics=33 aggregate=13 visuals=525 bodie
 thieves cave|map=5077/78 terrain=4096 statics=49 aggregate=13 visuals=97 bodies=78 portal=0 scenery=19 animated=1 beds=0 requests=74 roofs=0
 tulla interior|map=5031/32 terrain=172032 statics=2171 aggregate=160 visuals=4643 bodies=3650 portal=128 scenery=350 animated=19 beds=0 requests=1731 roofs=515
 tulla interior - battle - air|map=5044/45 terrain=24576 statics=836 aggregate=47 visuals=1352 bodies=900 portal=18 scenery=302 animated=21 beds=0 requests=120 roofs=132
-tulla interior - battle - conveyance|map=5042/43 terrain=4096 statics=80 aggregate=4 visuals=179 bodies=125 portal=0 scenery=54 animated=3 beds=0 requests=67 roofs=0
+tulla interior - battle - conveyance|map=5042/43 terrain=4096 statics=80 aggregate=4 visuals=259 bodies=129 portal=0 scenery=130 animated=7 beds=0 requests=87 roofs=0
 tulla interior - battle - divination|map=5043/44 terrain=36864 statics=471 aggregate=6 visuals=786 bodies=642 portal=36 scenery=108 animated=6 beds=0 requests=218 roofs=0
 tulla interior - battle - earth|map=5045/46 terrain=8192 statics=653 aggregate=71 visuals=1283 bodies=749 portal=30 scenery=320 animated=22 beds=0 requests=127 roofs=184
 tulla interior - battle - fire|map=5046/47 terrain=36864 statics=559 aggregate=6 visuals=1808 bodies=582 portal=12 scenery=1214 animated=64 beds=0 requests=80 roofs=0

@@ -480,7 +480,7 @@ public sealed partial class QuestWorld : IDisposable
 
     private void RecordCast(AreaAiNotice notice)
     {
-        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse) CastNotices.Add(notice);
+        if (notice.Kind is AreaAiNoticeKind.Cast or AreaAiNoticeKind.Release or AreaAiNoticeKind.CastEnd or AreaAiNoticeKind.Missile or AreaAiNoticeKind.ItemUse or AreaAiNoticeKind.CastOverlay) CastNotices.Add(notice);
     }
 
     // The entered-cell notices of the AI host wait in the shared queue and run as the viewer's do (a carried companion named by its home map); they wait while a conversation is open.
