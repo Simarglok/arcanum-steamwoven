@@ -3,7 +3,9 @@
 This is the instruction for a player of the packaged alpha build (ARC-DEV-047, Windows ARC-DEV-048). The build is a test build of an unfinished
 reimplementation: the game can be played, but it is an alpha and not complete
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
-*Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
+*Arcanum: Of Steamworks and Magick Obscura* at run time and never writes into that folder.
+The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
+1.0.7.4; the Steam copy is less tried.
 
 Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
