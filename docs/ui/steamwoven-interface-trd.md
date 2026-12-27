@@ -984,7 +984,7 @@ How a slice starts a record in `prompts/schematic/records.json`:
 - In `details` name the strokes of each surface (scratches along a blade, curved hatching on a ball), the pale parts too; name what the original leaves broken or faded.
 - Judge it by the shape gate, by eye beside the original, and by the fine detail inside the object (deviation from a local mean, at master size and at 2560x1440), which must not lie below the accepted art 537.
 - A record the picture service refuses is set aside at once: no second attempt and no other wording (owner decision 2026-12-26).
-- When a drawing drifts from the original's layout, add the `extra_files` entry `CLEAN ORIGINAL`: the original without its paper and ruled lines, with stronger contrast. The redraws of 695, 700, 702 and 706 (#4242) followed the original far more closely with it.
+- When a drawing drifts from the original's layout, add the `extra_files` entry `CLEAN ORIGINAL`: the original without its paper and ruled lines, with stronger contrast. The redraws of 695, 700, 702 and 706 (#4242) followed the original far more closely with it. The accepted picture of 702 is not the record's drawing alone: a local edit (batch `arc-ui-4242-h`) made the wheel worn metal and gave the winding knob straight grooves, so a new drawing from the record needs that step too.
 
 #### Schematic window layers as built (ARC-UI-2933)
 
