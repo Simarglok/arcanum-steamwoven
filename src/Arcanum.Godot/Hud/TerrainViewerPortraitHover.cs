@@ -19,7 +19,7 @@ public partial class TerrainViewerApp
     private bool? _portraitAllows;
 
     /// <summary>The object the hover shows now: the one under the pointer, else the follower whose portrait the pointer rests on, else the object a maintain slot marked.</summary>
-    private AreaObjectKey? HoveredKeyNow => _hoverKey ?? _portraitHoverKey ?? _maintainMark.Key;
+    private protected AreaObjectKey? HoveredKeyNow => _hoverKey ?? _portraitHoverKey ?? _maintainMark.Key;
 
     /// <summary>HK26: the pointer entered <paramref name="entity"/>'s portrait with no menu open. A dialog that is active (the dialog window is open)
     /// leaves it alone. The follower's examine script runs once and its description follows unless it answered skip default; the script's

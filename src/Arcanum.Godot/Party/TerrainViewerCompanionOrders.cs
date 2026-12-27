@@ -60,9 +60,9 @@ public partial class TerrainViewerApp
             RefreshReadyStatus();
             return true;
         }
-        // ARC-WORLD-117: the attack preset's target is the highlighted object at the release (0x43C570).
+        // ARC-WORLD-117: the attack preset's target is the highlighted object at the release (0x43C570), whatever set it: the pointer, a follower's portrait or a maintain slot.
         IssueAreaOrder(key, new(preset.Type, CompanionOrderAddressing.All, [], Tile: PointerCell())
-            { Target = preset.Type == CompanionOrderType.Attack ? OrderTarget(_hoverKey) : null });
+            { Target = preset.Type == CompanionOrderType.Attack ? OrderTarget(HoveredKeyNow) : null });
         return true;
     }
 
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-WORLD-117: an object of the shown map as the attack order's target, or null.</summary>
     private protected SessionCombatant? OrderTarget(Arcanum.Data.Area.AreaObjectKey? key) =>
-        _combatHost is { } combat && _areaSession is { } session ? AreaCompanionOrders.Target(combat, session, CurrentAreaMap, key, SpellCasterNow() is null ? null : _spellCastMap!.IdOf) : null;
+        _combatHost is { } combat && _areaSession is { } session ? AreaCompanionOrders.Target(combat, session, CurrentAreaMap, key, SpellCasterNow() is null ? null : _spellCastMap!.IdOf, TerrainCanvas.ActorSentinel) : null;
 
     /// <summary>Sends an order (its followers' facts are gathered here) and shows its outcomes. ARC-WORLD-117: through the shown map's
     /// AI host when it runs (the followers' combat facts, the attack event's world, each follower's AI pass).</summary>

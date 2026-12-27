@@ -1171,6 +1171,9 @@ public sealed class AreaAiFollowerTests
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, null), "nothing highlighted: no target (FO3)");
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(7)), "an object without a session entity");
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 2, Key(0)), "another map's");
+        Assert.AreEqual(SessionCombatant.Hero, AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(9), hero: Key(9)), "the hero's body, marked by a maintain slot");
+        Assert.AreEqual(SessionCombatant.Critter(scene.Enemy), AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(0), hero: Key(9)));
+        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, null, hero: Key(9)), "nothing highlighted is not the hero");
     }
 
     [TestMethod]
