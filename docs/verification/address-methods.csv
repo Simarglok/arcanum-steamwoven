@@ -50,6 +50,7 @@ Arcanum.Presentation,ClearPaneName,,pending,
 Arcanum.Presentation,Clip,,pending,
 Arcanum.Presentation,ClosingRuns,,pending,
 Arcanum.Presentation,Colour,,exempt,reference
+Arcanum.Presentation,CritterIcon,AreaHoverWindow,exempt,host
 Arcanum.Presentation,CritterStats,,exempt,host
 Arcanum.Presentation,CritterWindow,,pending,
 Arcanum.Presentation,CycleHit,,exempt,reference
