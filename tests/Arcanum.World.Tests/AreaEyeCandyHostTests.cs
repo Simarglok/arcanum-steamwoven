@@ -232,8 +232,9 @@ public sealed class AreaEyeCandyHostTests
         CollectionAssert.AreEqual(new[] { 0, 1 }, loaded.Shown().Where(s => s.Owner == Hero && s.Parts.Foreground).OrderBy(s => s.Handle.Slot).Select(s => s.Places.Foreground).ToArray());
     }
 
+    // Ledger R6439-3 and R6439-5: the run searches once, so a queued effect begins in the places that were free at its add, even when a lower one is free by then.
     [TestMethod]
-    public void A_queued_eye_candy_takes_a_place_at_its_own_begin()
+    public void A_queued_eye_candy_begins_in_the_place_that_was_free_when_it_was_queued()
     {
         using var f = new Fixture();
         Assert.IsTrue(f.Host.Play(Hero, 11, 0, 1)); f.Run(40);
@@ -242,7 +243,23 @@ public sealed class AreaEyeCandyHostTests
         Assert.AreEqual("1:0,-1,-1 2:1,-1,-1", Places(f.Host));
         Assert.AreEqual(1, f.Host.Remove(Hero, 11, 1, anyTag: false));
         f.Run(500);
-        Assert.AreEqual("3:0,-1,-1", Places(f.Host));
+        Assert.AreEqual("3:1,-1,-1", Places(f.Host));
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 4)); f.Run(40);
+        Assert.AreEqual("3:1,-1,-1 4:0,-1,-1", Places(f.Host), "a later one lies over it");
+    }
+
+    [TestMethod]
+    public void A_queued_eye_candy_whose_place_another_took_goes_to_the_first_free_one()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 1)); f.Run(40);
+        Assert.IsTrue(f.Host.Play(Hero, 10, 0, 2)); f.Run(40);
+        // The effect before it has begun, so the free place is 2; a third effect takes it before the queued one begins.
+        Assert.IsTrue(f.Host.Play(Hero, 10, AiExecutorRules.PlayStack, 3));
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 4)); f.Run(40);
+        Assert.AreEqual("1:0,-1,-1 2:1,-1,-1 4:2,-1,-1", Places(f.Host));
+        f.Run(340);
+        Assert.AreEqual("1:0,-1,-1 3:1,-1,-1 4:2,-1,-1", Places(f.Host), "nothing is lost");
     }
 
     [TestMethod]

@@ -41,7 +41,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     private readonly Func<string, int> _savedLightSlots;
     private readonly Dictionary<GoalHandle, (string Owner, int Slot)> _lightSlots = [];
     private readonly Dictionary<string, int> _hover = new(StringComparer.Ordinal);
-    private readonly AreaEyeCandyPlaces _places = new();
+    private readonly AreaEyeCandyPlaces _places;
     private readonly StartPorts _startPorts = new();
     // The handle of the last eye-candy run started, host-wide like the original's global 0x601700 (GT70): a stack flag queues under it whatever its owner.
     private GoalHandle? _last;
@@ -60,6 +60,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         _fire = fire;
         _savedLightSlots = savedLightSlots ?? (_ => 0);
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _places = new(HoldsPlaces, handle => _session.QueryGoals().TryGet(handle, out var run) && !run.Done);
         _entry = entry ?? throw new ArgumentNullException(nameof(entry));
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _random = random ?? ((low, high) => Random.Shared.Next(low, high + 1));
@@ -126,7 +127,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     private void PlaceShown()
     {
         foreach (var run in _session.QueryGoals().Runs)
-            if (HeldEntry(run) is { } entry && PartsOf(entry) is { } parts && _places.Of(run.Handle, entry) is null) _places.Take(run.Handle, run.Owner, entry, parts, HoldsPlaces);
+            if (HeldEntry(run) is { } entry && PartsOf(entry) is { } parts && _places.Of(run.Handle, entry) is null) _places.Take(run.Handle, run.Owner, entry, parts);
     }
 
     // The entry whose places a run holds: an eye candy goal's from its first begin on (between two rounds of a loop too), a casting goal's while it is shown.
@@ -242,6 +243,8 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             && held.Frames.Length < GoalRun.MaxFrames && _session.ReplaceGoalFrames(previous, held.Frames.Insert(0, frame)) == SessionGoalFailure.None)
         {
             if (entry.Light is not null) ReserveLight(previous, owner);
+            PlaceShown();
+            _places.Queue(previous, owner, entryIndex, parts);
             return true;
         }
         var result = _session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt, frame), _startPorts);
@@ -520,14 +523,14 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     public EyeCandyFacts? EyeCandyFactsOf(string owner, GoalFrame goal) =>
         goal.EyeCandy is { } eye && PartsOf(eye.Entry) is { } parts ? _facts(eye.Art, parts) : null;
 
-    // The first begin (0x4CDC50 → 0x4CD7A0): the first free place in each list; the run itself is not shown yet, so it does not count.
+    // The first begin (0x4CDC50 → 0x4CD7A0): the first free place in each list, or what a queued eye candy got at its add; the run itself is not shown yet, so it does not count.
     public bool EyeCandyPlace(string owner, GoalFrame goal)
     {
         if (goal.EyeCandy is not { } eye || PartsOf(eye.Entry) is not { } parts || !PlacesFree(owner, parts, _session.QueryGoals().SteppingSlot)) return false;
         if (_stepping is not { } run) return true;
         // A cast that started before this begin has its places already in the original.
         PlaceShown();
-        _places.Take(run, owner, eye.Entry, parts, HoldsPlaces);
+        _places.Take(run, owner, eye.Entry, parts);
         return true;
     }
 
