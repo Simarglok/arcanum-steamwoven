@@ -212,6 +212,7 @@ public sealed class ObjectLinkStateTests
         Assert.IsNull(danger.Focus);
         Assert.IsFalse(danger.Flags.HasFlag(DangerFlags.TargetLocked));
         CollectionAssert.AreEqual(new[] { SoggHandle }, danger.Enemies.ToArray(), "a link to an object with an identity stays");
+        Assert.IsTrue(owner.QueryObjectLinks(Virgil).All(link => link.Map == Exterior), "with the map it was written on");
         Moves(owner, AtExterior);
         Assert.IsNull(owner.QueryDanger(Virgil).Focus, "it does not come back");
         Assert.AreEqual(wreck, owner.QueryDanger(Wolf).Focus, "an NPC that stayed on the map keeps its own");

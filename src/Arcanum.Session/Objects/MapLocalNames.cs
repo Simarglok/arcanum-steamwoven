@@ -35,7 +35,8 @@ public static class MapLocalNames
             if (!danger.Records.TryGetValue(entity, out var holder) || !danger.LinkMaps.TryGetValue(entity, out var at) || at == opening) continue;
             var next = holder.Without(Local);
             if (holder.Focus is not null && next.Focus is null) next = next with { Flags = next.Flags & ~DangerFlags.TargetLocked };
-            if (!next.SameAs(holder)) danger.Put(next);
+            // The links that remain were written on the old map: they keep it (ApplyOpenMapLinkRule judges them when that map opens again).
+            if (!next.SameAs(holder)) danger.PutRestored(next, DangerDomain.HasLinks(next) ? at : null);
         }
     }
 }
