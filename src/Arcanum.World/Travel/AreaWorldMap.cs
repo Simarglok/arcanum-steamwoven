@@ -138,6 +138,11 @@ public sealed class AreaWorldMap
     /// waypoints and lands. Unset (no host): the journey is not checked.
     /// </summary>
     public Func<bool>? TravelCheck { get; set; }
+    /// <summary>
+    /// The host's stop of the hero's followers when a journey is entered (0x4AA4A0 for the PC, called by 0x5615D0 after the check and the hiding of the party): each stops its fight and
+    /// gets NO_ATTACK (<see cref="AreaAiHost.StopPartyAttacks"/>). Every end of the journey lifts it here (<see cref="EndTravel"/>). Unset (no host): no fight is stopped.
+    /// </summary>
+    public Action? StopPartyAttacks { get; set; }
     private TravelRuleProfile Rules => _session.Rules.Travel;
 
     /// <summary>
@@ -240,6 +245,7 @@ public sealed class AreaWorldMap
         Selected = -1;
         if (TravelCheck?.Invoke() == false) return AreaWorldMapRefusal.ActionsRefused;
         Travelling = true; Landing = null; Steps = 0; GameMs = 0; Selected = -1;
+        StopPartyAttacks?.Invoke();
         return AreaWorldMapRefusal.None;
     }
 
@@ -262,7 +268,7 @@ public sealed class AreaWorldMap
         var discovered = 0;
         if (step.Discovered > 0 && _session.DiscoverArea(_session.Version, step.Discovered).Disposition == GameSessionDisposition.Changed) discovered = step.Discovered;
         if (_session.QueryLastDiscoveredArea() != 0) _session.ClearLastDiscoveredArea(_session.Version);
-        if (step.Landing is { } landing) { Travelling = false; Landing = landing; }
+        if (step.Landing is { } landing) { EndTravel(); Landing = landing; }
         return new(step, step.GameMs, discovered);
     }
 
@@ -270,8 +276,21 @@ public sealed class AreaWorldMap
     public TravelLocation Cancel()
     {
         var landing = _journey.Cancel(Rules);
-        Travelling = false; Landing = landing; Selected = -1;
+        EndTravel(); Landing = landing; Selected = -1;
         return landing;
+    }
+
+    /// <summary>The window closes (0x560F40): a journey still running, which a teleport out of it leaves without a landing of its own, ends for the followers too. Nothing without a journey.</summary>
+    public void Close()
+    {
+        if (Travelling) EndTravel();
+    }
+
+    // Every end of the travel state (0x5615D0 leaving state 2, 0x560F40) lets the followers attack again (0x4AA580), before the landing: after an encounter they fight at once.
+    private void EndTravel()
+    {
+        Travelling = false;
+        _session.AllowAttacking(_session.Version, SessionCombatant.Hero);
     }
 
     /// <summary>The route still ahead as world-map pixels, from the map position through every waypoint's remaining steps (for

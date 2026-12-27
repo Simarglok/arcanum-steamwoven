@@ -914,7 +914,8 @@ Arcanum.World,CaughtThief,,exempt,host
 Arcanum.World,ChangedArts,,exempt,host
 Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
-Arcanum.World,Close,,pending,
+Arcanum.World,Close,AreaContainerLoot,pending,
+Arcanum.World,Close,AreaWorldMap,exempt,host
 Arcanum.World,CountRunStep,,exempt,host
 Arcanum.World,CreatedLit,,exempt,reference
 Arcanum.World,CrossTile,,pending,
@@ -1266,6 +1267,7 @@ Arcanum.World,StepNextTurn,,exempt,host
 Arcanum.World,StepNpc,,exempt,host
 Arcanum.World,StepOverlay,,pending,
 Arcanum.World,StepTurn,,pending,
+Arcanum.World,StopPartyAttacks,,exempt,host
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
 Arcanum.World,SubstituteContainer,,pending,

@@ -278,7 +278,7 @@ public partial class TerrainViewerApp
         }
         LeaveCombatModeForWorldMap();
         // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0): its view is walkable everywhere, so the picture's clicks reach the pick; StartWorldMapTravel refuses its journey.
-        var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession!, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck };
+        var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession!, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck, StopPartyAttacks = StopPartyForWorldMap };
         if (_worldMapPanel is null) CreateWorldMapPanel();
         _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");
@@ -548,6 +548,12 @@ public partial class TerrainViewerApp
         return true;
     }
 
+    // The followers stop their fights as the journey is entered (0x4AA4A0); the map object lifts it at every end.
+    private void StopPartyForWorldMap()
+    {
+        if (AreaAiHostNow()?.StopPartyAttacks() is { } stop) GD.Print($"world map journey: followers stopped={stop.Steps.Count} result={stop.Disposition} {stop.Failure}");
+    }
+
     private protected void RenderWorldMap(string? message)
     {
         _worldMapMessage = message;
@@ -656,6 +662,7 @@ public partial class TerrainViewerApp
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");
+        if (_worldMap is { } map && ReferenceEquals(map.Session, _areaSession)) map.Close();
         // MIG12 S8: a journey that ended any way (landing, cancel, the panel closed) leaves no travel step behind.
         _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep); _sound.StopTravelMusic();
         CloseWindowMode(InterfaceMode.WorldMap); _worldMap = null; _teleportMode = null;

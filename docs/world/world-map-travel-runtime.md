@@ -104,4 +104,5 @@ or water needs waypoints. Every planned journey lands on its area under both set
 - **Random encounters** are built (ARC-WORLD-1159, [random encounters](random-encounters-runtime.md)): a Random Encounters event rolls during a journey at the marker and ends it in a landing there.
 - **Not modelled.** The script-blocked list's writers, town maps,
   notes and the original's world-map interface. The travel music and the switched-off hero are the host's
-  (ARC-UI-5757, [travel music](../audio/viewer-audio.md#travel-music)).
+  (ARC-UI-5757, [travel music](../audio/viewer-audio.md#travel-music)). The followers' stop of attacks at the start is the AI host's
+  (`AreaAiHost.StopPartyAttacks`, 0x4AA4A0); `AreaWorldMap` lifts it at every end (0x4AA580).
