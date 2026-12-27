@@ -1,4 +1,4 @@
-## ARC-UI-4241 — schematic pictures 562, 569, 589-600, 618-622 and 657-664 in the HD look (2026-12-27)
+## ARC-UI-4241 — schematic pictures 562, 569, 589-600, 618, 619, 621, 622 and 657-664 in the HD look (2026-12-27)
 
 19 schematic pictures are redrawn from the original's drawing. Five stay as they were, because the picture service refused them: 600, 618, 621, 622 and 659. Picture 562 is blank in the original, and 592 is the same picture as 513, which was done before.
 
