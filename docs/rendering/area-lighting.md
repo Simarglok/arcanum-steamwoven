@@ -584,3 +584,12 @@ Check: stage `walked-offset` (ARC-RENDER-5144; on `crematorium-lev 1`, which has
 near it is stood on that cell; the colour the canvas draws must equal the body rule there, be lighter than the cached T0 colour, and carry the
 carried-light-free weight. On main it fails, on this branch it passes. `ARC_WALKED_TINT_CAPTURE` keeps the two frames, `ARC_WALKED_TINT_TIMING=1` the
 timing.
+
+## The light of a door (ARC-RENDER-3180)
+
+The original does not light a door or window like other objects ([ledger R3179-4](../research/ledger/ARC-RENDER-3179.md)): a portal of rotation 3 or 5 (2 and 4 count as
+them) takes the class of the tile in front of it, not of the tile it stands on, and every portal is sampled half a tile towards its open side instead of at its own pixel
+offsets. A door in the outer wall of a house stands on the house's indoor floor, so ours took the dark indoor ambient and was nearly black by day; the original's is as
+light as the wall around it. `AreaLocalLighting.PortalAnchor` gives the tile and the point to `Body` and `AddCarried`; both rule modes, no switch. A tile in front that the
+loaded map does not hold leaves the portal on its own tile. Check: `AreaLocalLightingTests.A_door_is_lit_by_the_tile_in_front_of_it_half_a_tile_towards_the_open_side_ARC_RENDER_3180`
+and the town map of Dernholm against the original's tiles ([measured](hd-world-town-map.md#what-was-left-of-the-light-arc-render-3180)).

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Arcanum.Data.Area;
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
+using Arcanum.Simulation;
 using Arcanum.World;
 
 namespace Arcanum.World;
@@ -267,9 +268,33 @@ public sealed class AreaLocalLighting
         // view sweeps) is lit by nothing here: the plain ambient of its art channel, the same colour as a body drawn without a lighting.
         if (!HasTile(command.MapX, command.MapY)) { var plain = Ambient(artChannel, pair); return new(plain, plain); }
         if (visual.RawArt >> 28 == 1) return Wall(command, visual, pair, lit);
+        if (PortalAnchor(command, visual) is { } door)
+        {
+            var before = TileChannel(door.X, door.Y); var plain = Ambient(before, pair);
+            var portal = lit ? Sample(door.ScreenX, door.ScreenY, plain, pair) : plain;
+            return new(portal, portal);
+        }
         var color = lit ? Point(command.MapX, command.MapY, visual.ObjectOffsetX + command.StepOffsetX, visual.ObjectOffsetY + command.StepOffsetY, pair)
             : Ambient(TileChannel(command.MapX, command.MapY), pair);
         return new(color, color);
+    }
+
+    /// <summary>
+    /// ARC-RENDER-3180: where the original lights a door or window (0x4DC210, the branch of object type 1): not at the object's own offsets but half a tile towards the
+    /// wall's open side, and a portal of rotation 3 or 5 (2 and 4 fold up to them) by the tile in front of it (rotation 3 stands on the tile whose y is one less, 5 on
+    /// the one whose x is one less). So a door in the outer wall of a dark house, which stands on the house's indoor floor, is lit by the street. Null for any other art; a
+    /// tile in front that this lighting does not know leaves the portal on its own tile.
+    /// </summary>
+    [OriginalFunction(0x4DC210, OriginalFunctionScope.Partial)]
+    private (long X, long Y, long ScreenX, long ScreenY)? PortalAnchor(AreaDrawCommand command, AreaVisualRecord visual)
+    {
+        if (visual.RawArt >> 28 != 3) return null;
+        var rotation = (int)((visual.RawArt >> 11) & 7) | 1;
+        long x = command.MapX, y = command.MapY;
+        if (rotation == 3 && HasTile(x, y + 1)) y++;
+        else if (rotation == 5 && HasTile(x + 1, y)) x++;
+        var tile = TileScreen(x, y);
+        return (x, y, checked(tile.X + 40L + (rotation is 1 or 5 ? 20 : -20)), checked(tile.Y + 20L - 10));
     }
 
     /// <summary>
@@ -293,6 +318,11 @@ public sealed class AreaLocalLighting
         if (_carried is null) return basis;
         // ARC-RENDER-1831: a wall whose cell has no core tile in this lighting keeps the colour it has (Wall reads the tile's channel).
         if (visual.RawArt >> 28 == 1) return HasTile(command.MapX, command.MapY) ? Wall(command, visual, pair, true, basis) : basis;
+        if (PortalAnchor(command, visual) is { } door)
+        {
+            var portal = Sample(door.ScreenX, door.ScreenY, basis.Left, pair, null, true);
+            return new(portal, portal);
+        }
         var tile = TileScreen(command.MapX, command.MapY);
         var color = Sample(checked(tile.X + visual.ObjectOffsetX + command.StepOffsetX + 40L), checked(tile.Y + visual.ObjectOffsetY + command.StepOffsetY + 20L), basis.Left, pair, null, true);
         return new(color, color);
