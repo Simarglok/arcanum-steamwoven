@@ -48,5 +48,16 @@ public sealed class QuestScenarioGreeterRealDataTests
         Assert.IsNull(world.Dialog.Open, "no window opened");
         Assert.IsTrue(Reach(world.HeroCell, world.CellOf(entity)!.Value) < Reach(stood!.Value, at), "the hero walked up");
         Assert.IsFalse(string.IsNullOrWhiteSpace(world.Talk.Begin(guard, greetingRefused: _ => false).GreetingLine), "the installed texts give a line");
+
+        // Beside him the click is a walk and nobody speaks.
+        world.Talk.Scripts.TakeFloats();
+        shown = world.Log.Events.Count;
+        var beside = new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2) }.Select(d => new CellCoord(at.X + d.Item1, at.Y + d.Item2)).Where(cell => cell != world.HeroCell);
+        Assert.IsTrue(beside.Any(cell => world.WalkTo(cell, 200)), "the hero walks to a tile beside the guard");
+        Assert.IsFalse(world.Log.Events.Skip(shown).Any(e => e.Event.Kind.StartsWith("dialog-", StringComparison.Ordinal)), "no talk");
+
+        // His body is no talk target.
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.Kill(world.Session.Version, SessionLifeTarget.Critter(entity, new Arcanum.Simulation.Combat.LifeFacts(), Arcanum.Simulation.Combat.LifeState.Unharmed)).Disposition);
+        Assert.AreNotEqual(Arcanum.Simulation.Goals.HeroClickGoal.Talk, world.Actions.Requests.Apply(new ObjectClickRequest(entity)).Click);
     }
 }

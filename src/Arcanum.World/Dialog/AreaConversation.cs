@@ -215,7 +215,7 @@ public sealed class AreaConversationHost
 
     /// <summary>True for a speaker <see cref="AdmitVisitor"/> listed after the map's own: a companion carried here, whose presence is the
     /// viewer's companion group's, not the map's data.</summary>
-    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && _speakers[speaker.Index] == speaker
+    public bool IsCarried(AreaSpeaker speaker) => speaker.Index >= _ownCount && speaker.Index < _speakers.Count && ReferenceEquals(_speakers[speaker.Index], speaker)
         && _visitorFacts.ContainsKey(speaker.Row.Key);
 
     /// <summary>ARC-SCRIPT-4626: true for a speaker <see cref="AdmitCreated"/> listed whose critter the session no longer holds on the shown map

@@ -62,9 +62,20 @@ public sealed class AreaGreeters
     /// <summary>The listed NPC with this entity id, or null.</summary>
     public AreaSpeaker? Named(string entity) => _listed.GetValueOrDefault(entity)?.Speaker;
 
+    /// <summary>
+    /// Whom a talk with one entity is with, when the host lists it as a speaker, as one of these NPCs, or as both: a critter without a dialog script that followed the hero stays listed as the companion it was after it left, and
+    /// is then talked to as any other NPC. With neither present the listed speaker stays the target (a body, which the talk goal does not refuse).
+    /// </summary>
+    public static AreaSpeaker? Talker(AreaSpeaker? listed, Func<AreaSpeaker?> greeter, Func<AreaSpeaker, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(greeter); ArgumentNullException.ThrowIfNull(present);
+        if (listed is not null && present(listed)) return listed;
+        return greeter() is { } other && (listed is null || present(other)) ? other : listed;
+    }
+
     /// <summary>The dialog state of a listed NPC (its index there is the speaker's own, 0); null for a speaker that is not one of these.</summary>
     internal AreaConversationState? StateOf(AreaSpeaker speaker) =>
-        _listed.GetValueOrDefault(AreaConversationState.EntityId(speaker.Row)) is { } known && known.Speaker == speaker ? known.State : null;
+        _listed.GetValueOrDefault(AreaConversationState.EntityId(speaker.Row)) is { } known && ReferenceEquals(known.Speaker, speaker) ? known.State : null;
 
     /// <summary>Whether <paramref name="speaker"/> is one of these NPCs.</summary>
     public bool Holds(AreaSpeaker speaker) => StateOf(speaker) is not null;

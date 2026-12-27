@@ -48,6 +48,7 @@ public sealed class AreaGreeterTests
             Write("tig.dat", AreaOwnerFixture.Dat());
             Write("modules/Syn.dat", AreaOwnerFixture.Dat());
             foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_cls_{file}.mes", Encoding.ASCII.GetBytes($"{{10000}}{{{Hello}}}"));
+            foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes("{3000}{I yield.}"));
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
             Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
             Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));
@@ -107,6 +108,28 @@ public sealed class AreaGreeterTests
     });
 
     [TestMethod]
+    public void A_surrendered_npc_says_its_surrender_line() => On(RuleMode.Steamwoven, (host, session, guard, _) =>
+    {
+        SetDanger(session, AreaConversationState.EntityId(guard), DangerState.Surrender);
+        Assert.AreEqual("I yield.", host.Begin(host.Greeters.Of(guard.Key), greetingRefused: _ => false).GreetingLine);
+    });
+
+    [TestMethod]
+    public void A_critter_that_left_the_party_is_talked_to_as_any_other_npc() => On(RuleMode.Steamwoven, (host, _, guard, talker) =>
+    {
+        var greeter = host.Greeters.Of(guard.Key)!;
+        // The host still lists the companion it was, a speaker equal by value but not the same one.
+        var companion = greeter with { };
+        Assert.AreSame(companion, AreaGreeters.Talker(companion, () => greeter, _ => true), "while it follows");
+        Assert.AreSame(greeter, AreaGreeters.Talker(companion, () => greeter, speaker => ReferenceEquals(speaker, greeter)), "after it left");
+        Assert.AreSame(companion, AreaGreeters.Talker(companion, () => greeter, _ => false), "a body stays the goal's target");
+        Assert.AreSame(greeter, AreaGreeters.Talker(null, () => greeter, _ => false));
+        Assert.IsNull(AreaGreeters.Talker(null, () => null, _ => true));
+        Assert.IsFalse(host.Greeters.Holds(companion));
+        Assert.IsFalse(host.IsCarried(greeter));
+    });
+
+    [TestMethod]
     public void The_dialog_speakers_stay_the_npcs_with_a_dialog_script() => On(RuleMode.Steamwoven, (host, _, guard, talker) =>
     {
         Assert.IsNull(host.Greeters.Of(talker.Key), "an NPC with a dialog script talks as before");
@@ -134,12 +157,7 @@ public sealed class AreaGreeterTests
     public void An_npc_without_a_dialog_script_that_fights_or_flees_is_refused(DangerState state) => CanSpeak(0, (test, speaker, session, entity) =>
     {
         Assert.AreEqual(CanSpeakRules.Free, test.DialogStart(speaker));
-        var danger = session.SetDangerState(session.Version, new SessionDangerRequest
-        {
-            Entity = entity, State = state, Target = SessionCombatant.Hero,
-            Reaction = new(new(60, CharacterRace.Human, false, false), new(CharacterRace.HalfElf, 0, 0, [], [], [], false), 30),
-        });
-        Assert.AreEqual(GameSessionDisposition.Changed, danger.Disposition, danger.Failure.ToString());
+        SetDanger(session, entity, state);
         Assert.AreEqual(CanSpeakRules.Fighting, test.DialogStart(speaker));
     });
 
@@ -149,6 +167,16 @@ public sealed class AreaGreeterTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
         Assert.AreEqual(CanSpeakRules.DeadAnswer, test.DialogStart(speaker));
     });
+
+    private static void SetDanger(GameSessionOwner session, string entity, DangerState state)
+    {
+        var danger = session.SetDangerState(session.Version, new SessionDangerRequest
+        {
+            Entity = entity, State = state, Target = SessionCombatant.Hero,
+            Reaction = new(new(60, CharacterRace.Human, false, false), new(CharacterRace.HalfElf, 0, 0, [], [], [], false), 30),
+        });
+        Assert.AreEqual(GameSessionDisposition.Changed, danger.Disposition, danger.Failure.ToString());
+    }
 
     // A critter the session created (a monster generator's copy) with no dialog script, in the AI host's scene.
     private static void CanSpeak(int critterFlags, Action<AreaCanSpeak, AreaSpeaker, GameSessionOwner, string> check)

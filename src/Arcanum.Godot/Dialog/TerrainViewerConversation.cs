@@ -147,8 +147,9 @@ public partial class TerrainViewerApp
     private protected AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
     {
         AdmitCompanionSpeakers();
-        return _conversationHost!.Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && SpeakerPresent(candidate))
-            ?? (GreeterOf(_conversationHost, identity) is { } greeter && SpeakerPresent(greeter) ? greeter : null);
+        var host = _conversationHost!;
+        return host.Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && SpeakerPresent(candidate))
+            ?? (GreeterOf(host, identity) is { } greeter && SpeakerPresent(greeter) ? greeter : null);
     }
 
     /// <summary>The NPC without a dialog script <paramref name="identity"/> names: one of the shown map's rows, or a critter the session created there.</summary>
@@ -265,8 +266,12 @@ public partial class TerrainViewerApp
         (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? "speaker:" + speaker.Index;
 
     /// <summary>The speaker a talk goal's target string names, or null when it is not one the host lists.</summary>
-    private AreaSpeaker? SpeakerOfTarget(string target) =>
-        _conversationHost?.Speakers.FirstOrDefault(speaker => TalkTargetOf(speaker) == target) ?? _conversationHost?.Greeters.Named(target);
+    private AreaSpeaker? SpeakerOfTarget(string target)
+    {
+        if (_conversationHost is not { } host) return null;
+        var listed = host.Speakers.FirstOrDefault(speaker => TalkTargetOf(speaker) == target);
+        return AreaGreeters.Talker(listed, () => host.Greeters.Named(target) ?? (listed is null ? null : GreeterOf(host, listed.Row.Key)), SpeakerPresent);
+    }
 
     /// <summary>
     /// The old walk-to-talk cancel: the talk goal ends (its walk stops with it) and a dialog still asked for is dropped. The click that replaces the talk with another action interrupts the run
