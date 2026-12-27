@@ -22,8 +22,8 @@ public sealed partial class AreaAiHost
     private bool KeepsFromWindows(string id, AiPathRequest request) => !_session.Rules.Navigation.CalmNpcJumpsWindows && id != Pc && !request.Scripted
         && request.Kind is AiPathKind.ToTile or AiPathKind.Near && !_followers.ContainsKey(id) && Leader(id) is null && !_session.QueryCombatMode(SessionCombatant.Critter(id));
 
-    // What one plan of a walk keeps to: round every window, round every fire the walker minds, and for a walk near an object only the way to the object's own tile (NearRoute's first plan).
-    private readonly record struct WindowPlan(bool RoundWindows = false, bool RoundFires = false, bool OntoTarget = false);
+    // What one plan of a walk keeps to: round every window, round every fire the walker minds, round every living critter with no second plan past them, and for a walk near an object only the way to the object's own tile (NearRoute's first plan).
+    private readonly record struct WindowPlan(bool RoundWindows = false, bool RoundFires = false, bool RoundCritters = false, bool OntoTarget = false);
 
     private bool Burns(string id, CellCoord cell) => _scene.Shared.Fires(id) is { Count: > 0 } fires && fires.Contains(ToChart(cell));
 
@@ -38,14 +38,17 @@ public sealed partial class AreaAiHost
         return path is not null && path.Steps.Any(step => Burns(id, step)) ? plan(new(RoundFires: true)) ?? path : path;
     }
 
-    // The way by a window, or a longer one without fire, to the tile an object stands on, when the way round the windows does not lead there (it ends outside the wall the object stands behind) or leads over a fire; else null. The ways
+    // The way to the tile an object stands on: round the windows when one without fire leads there, else by a window or a longer way without fire. Null when none does, or only one past a critter in a doorway: the walk's own plan stands. The ways
     // are asked whole and with one budget from everywhere, so the next segment decides the same. The object's own tile is not walked onto: a fire there does not count.
     private AiPath? NearThroughWindow(string id, AiPathRequest request, CellCoord to, Func<WindowPlan, AiPath?> plan)
     {
-        var door = plan(new(RoundWindows: true, OntoTarget: true));
-        if (door is not null && !door.Steps.Any(step => step != to && Burns(id, step))) return null;
-        var way = plan(new(RoundFires: true, OntoTarget: true)) ?? (door is null ? plan(new(OntoTarget: true)) : null);
-        return way is null ? null : new([.. NearRoute.Segment(way.Steps, to, request.Range, _session.Rules.Navigation.FollowRunEndsBesideLeader)]);
+        AiPath? Segment(AiPath? way) => way is null ? null : new([.. NearRoute.Segment(way.Steps, to, request.Range, _session.Rules.Navigation.FollowRunEndsBesideLeader)]);
+        bool Unburnt(AiPath way) => !way.Steps.Any(step => step != to && Burns(id, step));
+        var door = plan(new(RoundWindows: true, RoundCritters: true, OntoTarget: true));
+        if (door is not null && Unburnt(door)) return Segment(door);
+        door ??= plan(new(RoundWindows: true, OntoTarget: true));
+        if (door is not null && Unburnt(door)) return null;
+        return Segment(plan(new(RoundFires: true, OntoTarget: true)) ?? (door is null ? plan(new(OntoTarget: true)) : null));
     }
 
     /// <inheritdoc />

@@ -224,27 +224,35 @@ public sealed class AreaNpcWindows5777Tests
         Assert.AreEqual((burns, !burns), (steps.Contains(At(2)), steps.Contains(At(2, 3))));
     }
 
-    // Segment after segment to every target inside: the way is planned anew nearer to the target and still leads in by the window, never outside the wall and never back.
+    // Segment after segment to every target inside: the way is planned anew nearer to the target and still leads in, by the window when the doorway burns and there is no other, never outside the wall and never back.
     [TestMethod]
-    [DataRow(5)]
-    [DataRow(8)]
-    [DataRow(12)]
-    [DataRow(30)]
-    public void A_walk_near_a_target_gets_in_by_the_window_segment_after_segment(int door)
+    [DataRow(5, true, 5)]
+    [DataRow(8, true, 8)]
+    [DataRow(12, true, 12)]
+    [DataRow(30, true, 26)]
+    [DataRow(8, true, 0)]
+    [DataRow(5, false, 0)]
+    [DataRow(8, false, 0)]
+    [DataRow(12, false, 0)]
+    [DataRow(12, false, 3)]
+    [DataRow(30, false, 0)]
+    [DataRow(34, false, 0)]
+    [DataRow(34, false, 3)]
+    public void A_walk_near_a_target_gets_in_segment_after_segment(int door, bool burns, int start)
     {
         const string Target = "object";
         var fire = new HashSet<CellCoord> { At(2, door) };
         foreach (var south in Enumerable.Range(0, Math.Min(door, 26) + 1))
         {
             var cell = At(3, south);
-            var scene = Open(Townsman, RuleMode.Steamwoven, door, fires: _ => fire, target: (Target, cell));
+            var scene = Open(Townsman, RuleMode.Steamwoven, door, fires: _ => burns ? fire : null, target: (Target, cell));
             using var session = scene.Session;
-            var at = At(0, Math.Min(door, 26));
+            var at = At(0, start);
             Place(scene, at);
             for (var segment = 0; segment < 12 && !(at.X >= At(2).X && Math.Max(Math.Abs(cell.X - at.X), Math.Abs(cell.Y - at.Y)) <= 1); segment++)
             {
                 var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.Near, Target, null, 1, false, false) { NearOccupied = true })?.Steps ?? [];
-                Assert.IsFalse(steps.Contains(At(2, door)), $"target {south}, segment {segment}: no step into the fire");
+                Assert.IsFalse(burns && steps.Contains(At(2, door)), $"target {south}, segment {segment}: no step into the fire");
                 foreach (var step in steps.Take(8)) scene.Host.BeginStep(scene.Npc, at = step, false);
             }
             Assert.IsTrue(at.X >= At(2).X && Math.Abs(cell.Y - at.Y) <= 1, $"target {south}: ends at {at.X - Start.X},{at.Y - Start.Y}");
@@ -268,6 +276,39 @@ public sealed class AreaNpcWindows5777Tests
         Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(4)));
         for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
         Assert.AreEqual(At(4), scene.Host.Tile(scene.Npc));
+    }
+
+    // No fire: a critter in the near gap is passed, though a far gap no plan of this walk finds (its search ends nearer) is open.
+    [TestMethod]
+    public void A_gap_the_walk_never_plans_to_is_no_way_round_a_critter()
+    {
+        var scene = Open(Unique, RuleMode.Steamwoven, null, hero: () => At(2), column: 40, wall: cell => cell.X == At(2).X && cell.Y != Start.Y && cell.Y != 62, row: Row(Townsman));
+        using var session = scene.Session;
+        Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(5)));
+        for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(At(5), scene.Host.Tile(scene.Npc));
+    }
+
+    // A walk that may use no corridor goes round the fire only by a way it finds again on every segment; else through the fire, and it arrives.
+    [TestMethod]
+    [DataRow(40, false)]
+    [DataRow(50, false)]
+    [DataRow(62, true)]
+    [DataRow(51, false)]
+    [DataRow(52, true)]
+    public void A_walk_round_a_fire_is_never_stranded_half_way(int gap, bool burnt)
+    {
+        var fire = new HashSet<CellCoord> { At(2) };
+        var scene = Open(Townsman, RuleMode.Steamwoven, null, column: 40, fires: _ => fire, wall: cell => cell.X == At(2).X && cell.Y != Start.Y && cell.Y != gap);
+        using var session = scene.Session;
+        var (at, through) = (Start, false);
+        for (var segment = 0; segment < 20 && at != At(5); segment++)
+            foreach (var step in scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(5), 0, false, false))!.Steps.Take(8))
+            {
+                scene.Host.BeginStep(scene.Npc, at = step, false);
+                through |= fire.Contains(at);
+            }
+        Assert.AreEqual((At(5), burnt), (at, through));
     }
 
     // The way without fire is a corridor longer than the local search: it is found again on both sides of its reach of 32 tiles, not given up for the fire.

@@ -182,7 +182,7 @@ public sealed partial class AreaAiHost
         AiPath? Plan(WindowPlan windows, out bool metWindow)
         {
             var path = PlanRoute(id, request, from, to, passes, windows, out metWindow);
-            if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id))
+            if (path is null && !passes && asksPassing && !windows.RoundCritters && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id))
             {
                 path = PlanRoute(id, request, from, to, passes: true, windows, out var metPast);
                 metWindow |= metPast;
@@ -221,7 +221,7 @@ public sealed partial class AreaAiHost
         }
         // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
         if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
-            && (request.Scripted || windows.RoundFires || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
+            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }
 

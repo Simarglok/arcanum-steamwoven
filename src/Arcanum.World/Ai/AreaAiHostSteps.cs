@@ -60,9 +60,11 @@ public sealed partial class AreaAiHost
             var ahead = path.IndexOf(next);
             var window = WindowBetween(from, next, id) || Enumerable.Range(ahead + 1, path.Length - ahead - 1).Any(i => WindowBetween(path[i - 1], path[i], id));
             var keeps = KeepsFromWindows(id, request);
+            var plan = new WindowPlan(RoundWindows: !window && keeps);
+            if (PlanRoute(id, request, from, end, passes: false, plan, out _) is not { } around) return true;
             // And a path without fire for one without fire: the way through the fire it was planned round is no way.
-            var unburnt = keeps && JumpsWindows(id) && !path.Skip(ahead).Any(cell => Burns(id, cell));
-            return PlanRoute(id, request, from, end, passes: false, new(RoundWindows: !window && keeps, RoundFires: unburnt), out _) is null;
+            return keeps && JumpsWindows(id) && around.Steps.Any(cell => Burns(id, cell)) && !path.Skip(ahead).Any(cell => Burns(id, cell))
+                && PlanRoute(id, request, from, end, passes: false, plan with { RoundFires = true }, out _) is null;
         }
         return false;
     }
