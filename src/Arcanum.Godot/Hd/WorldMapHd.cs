@@ -31,6 +31,16 @@ public static class WorldMapHd
         path is not null && HdMapKey.TryPath(path, out var key) && PortraitBitmap.Decode(bytes) is { } bitmap && HdMapKey.KindOf(bitmap.Width, bitmap.Height) is not null
             ? UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdMapKey.Query(key, bitmap.Width, bitmap.Height, bitmap.Rgba)), System.IO.Path.GetFileName(path)) : null;
 
+    internal static Task<WorldMapFrames> DecodeFramesAsync(AreaWorldMapArtContent content) => Task.Run(() => DecodeFrames(content));
+
+    internal static WorldMapFrames DecodeFrames(AreaWorldMapArtContent content)
+    {
+        if (!content.Ready) return new(content, [], null);
+        var tiles = new AreaInterfaceFrame?[content.Tiles.Count];
+        for (var index = 0; index < tiles.Length; index++) tiles[index] = Frame(content.TilePathOf(index), content.Tiles[index]!);
+        return new(content, tiles, content.Zoomed is { } zoomed ? Frame(content.ZoomedPath, zoomed) : null);
+    }
+
     /// <summary>ARC-UI-3154: true when <paramref name="tiles"/> is not empty and every tile is a world-map texture that <paramref name="pack"/> holds a redraw entry for (same path key and Legacy pixels).
     /// Only then does the map view draw the tiles at the composition's scale; a missing or partial set keeps the 1:1 stopgap of ARC-UI-2993.</summary>
     internal static bool AllTilesHaveEntries(IReadOnlyList<Texture2D> tiles, HdPack pack) => AllHaveEntries([.. tiles.Select(tile => (tile as HdInterfaceTexture)?.FrameForBoard)], pack);
@@ -54,3 +64,6 @@ public static class WorldMapHd
         return hd.IsHd && (hd.HdScale == pack.Scale || hd.IsAreaResampled) ? (true, "HD") : (false, "the pack holds an entry for this bitmap but the texture does not draw HD");
     }
 }
+
+/// <summary>ARC-RENDER-3095: the decoded frames of the tiles and the continent picture (null where a bitmap has no HD question).</summary>
+internal sealed record WorldMapFrames(AreaWorldMapArtContent Content, IReadOnlyList<AreaInterfaceFrame?> Tiles, AreaInterfaceFrame? Zoomed);

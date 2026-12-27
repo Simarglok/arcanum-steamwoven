@@ -527,6 +527,7 @@ public partial class ViewerToolsApp
             }
             if (!DebugMode && _worldMapPanel.ArtMode) Require(!_worldMapPanel.QuillActive, "Enter left the quill on as it started the journey (ARC-UI-110)");
             var behindPause = 0;
+            var followed = new HashSet<(int, int)>();
             // ARC-DEV-126 (MIG12 S7): Escape on the open map opens the in-play menu over it (kind 3), it does not end the journey; the travel steps run
             // behind the menu's pause and their time jumps still land, while ordinary game time stands still. The map itself is no pause.
             var menuState = 0; var pausedReal = 0L; var menuGameAtOpen = 0L; var menuJumpsAtOpen = 0L; var menuGameGained = 0L; var menuJumps = 0L; var menuTravelling = false;
@@ -538,6 +539,16 @@ public partial class ViewerToolsApp
                 var realBeforeTick = session.QueryFrameClocks().RealMs;
                 TickAreaClock((long)Time.GetTicksMsec());
                 if (map.Travelling) RequireNoWorldLoopForSmoke("on the way");
+                if (map.Travelling && _worldMapPanel!.ArtMode && _worldMapPanel.ArtView is { Kind: AreaWorldMapKind.Map } view)
+                {
+                    var middle = AreaWorldMapArtLayout.CentreOn(map.Position.X, map.Position.Y, view.MaxOffset, view.PixelsPerUnit);
+                    Require(view.Offset == middle, $"the map follows the party: step {map.Steps} at {map.Position}, offset {view.Offset}, centred {middle}");
+                    if (followed.Add(view.Offset) && map.Steps == steps / 2 && System.Environment.GetEnvironmentVariable("ARC_WORLDMAP_SMOKE_SHOT") is { Length: > 0 } wayShot)
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.ChangeExtension(wayShot, ".on-the-way.png"));
+                    }
+                }
                 if (MainMenuOpen) pausedReal += session.QueryFrameClocks().RealMs - realBeforeTick;
                 else if (menuState == 0 && map.Travelling) Require(!session.QueryClockSnapshot().PauseDisposition.Paused, "the open map is no pause");
                 if (map.Travelling && session.QueryClockSnapshot().PauseDisposition.Paused) behindPause++;
@@ -587,7 +598,7 @@ public partial class ViewerToolsApp
             Require(off <= 64, $"the actor stands {off} tiles from the landing");
             Require(_mapWindowCentre is { } centre && centre.X == landing.X >> 6 && centre.Y == landing.Y >> 6, "the window opened around the landing");
             GD.Print("ARC-UI-048 native-smoke worldmap PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                Target = target, Far = far, Steps = steps, Hours = hours, ElapsedMs = elapsed, RealMs = realGained, BehindPause = behindPause, WasKnown = wasKnown,
+                Target = target, Far = far, Steps = steps, Followed = followed.Count, Hours = hours, ElapsedMs = elapsed, RealMs = realGained, BehindPause = behindPause, WasKnown = wasKnown,
                 Known = session.QueryKnownAreas().Count, ActorOff = off, Rules = session.Rules.Travel.Name }));
             await RunTravelCancelSmokeAsync();
         }

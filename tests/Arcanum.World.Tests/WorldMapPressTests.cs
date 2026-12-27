@@ -15,7 +15,8 @@ public sealed class WorldMapPressTests
     public void Waits_for_the_read_and_a_settled_hero_then_opens()
     {
         Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, reading: true));
-        Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, settled: false));
+        Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, reading: true, settled: false));
+        Assert.AreEqual(WorldMapPressStep.StopHero, Next(Press, Press, settled: false), "a walking hero does not lose the press: its walk ends first");
         Assert.AreEqual(WorldMapPressStep.Open, Next(Press, Press));
     }
 
@@ -31,6 +32,15 @@ public sealed class WorldMapPressTests
             foreach (var reading in new[] { false, true })
                 Assert.AreEqual(WorldMapPressStep.Drop, Next(Press, now, reading: reading), $"{now} reading={reading}");
         Assert.AreEqual(WorldMapPressStep.Drop, Next(Press, Press, blocked: true, reading: true));
+    }
+
+    [TestMethod]
+    public void Combat_begun_while_the_hero_ends_its_step_leaves_the_answer_to_the_opener()
+    {
+        var press = Press with { ForStep = true };
+        Assert.AreEqual(WorldMapPressStep.StopHero, Next(press, Press with { CombatMode = true }, settled: false));
+        Assert.AreEqual(WorldMapPressStep.Open, Next(press, Press with { CombatMode = true }));
+        Assert.AreEqual(WorldMapPressStep.Drop, Next(press, Press with { Mode = InterfaceMode.Dialog }));
     }
 
     [TestMethod]

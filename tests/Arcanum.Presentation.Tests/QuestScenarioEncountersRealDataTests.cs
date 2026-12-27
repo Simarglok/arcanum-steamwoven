@@ -177,6 +177,10 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsTrue(actor.Map.RuntimeMap == data.StartRuntime && off <= 64, $"the actor stands {off} tiles from the marker (landing where the marker stood)");
         Assert.IsTrue(fourth.Made.All(o => Math.Abs(o.Cell.X - marker.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - marker.Y) <= 2 * EncounterRules.Ring), $"the critters stand round the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}"))}");
         Assert.IsFalse(NoAttack(), "the encounter lifted the stop");
+        // The route is still there at the next open, from the hero's new place.
+        var reopened = landed.OpenWorldMap();
+        Assert.IsTrue(reopened.Waypoints.Count == 1 && !reopened.Travelling && reopened.Waypoints[0].End == worldMap.Waypoints[0].End, $"the encounter kept the route: {reopened.Waypoints.Count}");
+        landed.CloseWorldMap();
         Fight(landed, fourth.Made[0].Entity);
         Assert.AreEqual(SessionCombatant.Critter(fourth.Made[0].Entity), session.QueryDanger(follower).Focus, "the follower fights the encounter's critters at once");
         landed.Frames(12);
