@@ -41,6 +41,7 @@ LUM = np.array([0.299, 0.587, 0.114])
 FOREIGN_SHARE = 0.35                    # of a loose part may lie outside its cell; more is two items that touch, and the sheet is refused
 MIN_PART = 0.25                         # square units: a smaller loose part is a speck
 MAX_SCALE, MAX_STRETCH, MAX_SHIFT = 0.15, 0.06, 0.15    # what the fit may undo: size, difference of the two directions, shift (share of the longer side)
+SEAT_EDGE, SEAT_MOST = 0.2, 6.0                          # units: the gap `seat` leaves at the frame, and the largest overhang it takes back
 STRETCH_COST = 0.6                      # what one direction drawn larger than the other costs the fit: a pixel step of the original is no reason to stretch the drawing
 COLOUR_SIGMA, COLOUR_CAP = 1.5, 80.0    # units the original's colour is taken over at; levels it may move a place
 RIM_WEIGHT = 0.05                       # of the original's one-unit dark rim in its colour
@@ -332,6 +333,22 @@ def register(cut: np.ndarray, work: int, margin: tuple[int, int], original: np.n
     return best.x, {"scale": [round(sx, 4), round(sy, 4)], "drawn_off": [round(v, 2) for v in centre], "gates": failures}
 
 
+def seat(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> np.ndarray:
+    """The four numbers changed so that a drawing which sticks out of the frame a little stands whole inside it: the outline of the game's picture is its dark rim, so the fit
+    lets a painted point or knob run over the edge and the frame would cut it off straight. More than SEAT_MOST units is no such rim and stays as fitted."""
+    box = _extent(cut[..., 3], work)
+    scale, move = [], []
+    for low, high, s, t, length in ((box[0], box[2], params[0], params[2], size[0]), (box[1], box[3], params[1], params[3], size[1])):
+        a, b = low * s + t, high * s + t
+        c, d = max(a, SEAT_EDGE), min(b, length - SEAT_EDGE)
+        if (c, d) != (a, b) and (c - a) + (b - d) <= SEAT_MOST:
+            s = (d - c) / (high - low)
+            t = c - low * s
+        scale.append(s)
+        move.append(t)
+    return np.array([*scale, *move])
+
+
 def warp(cut: np.ndarray, work: int, params, size: tuple[int, int]) -> tuple[np.ndarray, float]:
     """The fitted drawing in the original's frame at `K` px a unit (sampled at twice that, then averaged), and the share of it that lies outside the frame."""
     w, h = size
@@ -574,8 +591,9 @@ def check(master: np.ndarray, original: np.ndarray, clipped: float = 0.0) -> dic
     return {"numbers": numbers, "gates": failures}
 
 
-def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tuple[int, int], key: str = "green") -> tuple[np.ndarray, dict]:
-    """Cut, fit, colour and check one item of a sheet (`picture` from `cut_apart`)."""
+def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tuple[int, int], key: str = "green",
+                inside: bool = False) -> tuple[np.ndarray, dict]:
+    """Cut, fit, colour and check one item of a sheet (`picture` from `cut_apart`); `inside`: see `seat`."""
     size = (original.shape[1], original.shape[0])
     cut, margin, work, report = cut_out(picture, at, size, canvas)
     tint, own = key_tint(cut, key), key_tint(original, key)
@@ -588,6 +606,8 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     if own > KEY_CLASH:                                     # dark mail and steel lean a few levels to green or violet by themselves: judged against the original above
         report["gates"] = [f for f in report["gates"] if SPILL_INSIDE not in f]
     params, placed = register(cut, work, margin, original)
+    if inside:
+        params = seat(cut, work, params, size)
     master, clipped = warp(cut, work, params, size)
     if at.get("mail"):                                             # set by item_batch from the list `mail` of words.json
         master, colour = match_mail(master, original)

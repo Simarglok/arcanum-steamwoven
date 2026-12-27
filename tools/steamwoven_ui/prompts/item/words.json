@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-6177: the words of the item picture prompt (docs/ui/item-picture-recipe.md). Text only. item_batch.py fills picture.txt: the surface sentence of an item from 'surfaces' by its kind, {ground} and {ground_rule} from 'grounds', the reference lines from 'roles'. 'kinds' are the kinds of the census (#6176); another one is refused. 'alone': never on a sheet with others, because moderation refuses a whole picture. 'items' may hold lines by set:file (lower case): 'subject' replaces the item's name from the game, 'details' names what must be kept, 'ground' overrides the ground chosen by rule, 'surface' the surface of its kind, 'text' the rule about writing ('marks' = the line `marks`), 'alone' keeps the item off a shared sheet. 'drawings_of_other_items': arts of workshop drawings that show another item than the one the schematic makes or other details of it (list of differences, #6174; 523 has spikes the grenade's picture lacks); they are no reference.",
+ "note": "ARC-UI-6177: the words of the item picture prompt (docs/ui/item-picture-recipe.md). Text only. item_batch.py fills picture.txt: the surface sentence of an item from 'surfaces' by its kind, {ground} and {ground_rule} from 'grounds', the reference lines from 'roles'. 'kinds' are the kinds of the census (#6176); another one is refused. 'alone': never on a sheet with others, because moderation refuses a whole picture. 'items' may hold lines by set:file (lower case): 'subject' replaces the item's name from the game, 'details' names what must be kept, 'ground' overrides the ground chosen by rule, 'surface' the surface of its kind, 'text' the rule about writing ('marks' = the line `marks`), 'alone' keeps the item off a shared sheet. 'drawings_of_other_items': arts of workshop drawings that show another item than the one the schematic makes or other details of it (list of differences, #6174; 523 has spikes the grenade's picture lacks); they are no reference. 'workshop_pictures_of_other_items': numbers of item pictures whose picture of the workshop window shows another item; it is no reference.",
  "roles": {
   "original": "ORIGINAL = the game's own small picture, enlarged by whole pixels on the flat ground: the truth for position, size, angle, outline, parts, colours, light and dark.",
   "worn": "WORN = the same item as it is worn, another picture of the game: take only the make and the detail of its parts, never its position, size, angle or outline.",
@@ -191,8 +191,33 @@
  },
  "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
  "blank": "No text, letters, numbers or marks that look like writing. Where the ORIGINAL has blurred writing or print, leave the plain material empty there, with its own colour, grain, wear, light and shade, and keep only the printed frames, bands and pictures that are named above: the words are set later. No added labels, frames, grid lines or watermarks.",
- "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
- "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
+ "mail": [
+  2060,
+  2061,
+  2062,
+  2066,
+  2067,
+  2068,
+  2069,
+  2070,
+  2071,
+  2072,
+  2073,
+  2074,
+  2504
+ ],
+ "drawings_of_other_items": [
+  515,
+  523,
+  530,
+  533,
+  553,
+  619,
+  660,
+  689,
+  709,
+  767
+ ],
  "items": {
   "inventory:i_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, point down",
@@ -578,6 +603,76 @@
    "subject": "a broad bottle of deep blue glass with a gold label",
    "details": "the round blue lip with a brighter spot; the short neck with a gold band round its root; the bright cyan light over the whole of the round shoulder; the dark blue body, nearly black at the left; the gold label with a small pale round top and a dark orange edge above; one dark line of blurred print near its top, a small dark sign at its left side, a paler field in the middle with faint print; one thin cyan line of light along the bottom edge.",
    "text": "blank"
+  },
+  "inventory:i_2hsword01.art": {
+   "subject": "a fine long two-edged sword with a black grip, point down",
+   "details": "the round steel pommel with a gilded top and a small gilded button; the black leather grip, a little thicker in the middle, with one dim long light at its left; a dark steel collar below it; a very thin straight steel cross bar with a gilded knob at each end and a gilded ring in the middle; below it, clear of the bar, a second gilded guard like two thin horns that curl down on both sides of the blade, with small engraved scales in its middle and a tongue that runs down into the blade; the blade tapers slowly: pale steel at the left, a narrow warm golden brown band down the middle, dark blue steel at the right, the strongest blue-white light at the right about a sixth of the blade above the point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword01.art": {
+   "subject": "a fine long two-edged sword with a black grip, held at a slant with the point up to the left",
+   "details": "the slim blade: grey steel at the lower left, a narrow golden brown band down the middle, blue steel at the upper right, two strong blue-white lights, one near the guard and one near the point; the gilded guard like two horns that curl round the foot of the blade with small engraved scales; the thin steel cross bar with a gilded knob at each end and a gilded ring in the middle; the black leather grip, thick in the middle, with one thin steel ring near the guard and one small blue light; the pommel, a steel ball parted by a black groove with a gilded lower half and a small button. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_timssword.art": {
+   "subject": "a strange sword whose blade is only a thin glowing blue-white wire, point down",
+   "details": "the straight brown leather grip with coarse grain, a cold blue-green light along its right side, a pale steel ring with a bright blue spot near its top; the small flat brass disc of the guard seen from the side, brown-gold at the left, blue-green at the right; the wire, thin and perfectly straight; on it a round black patch with a soft grey star of light with thin rays round the wire, and at the point a small black patch with a white spark; the black patches are solid black parts of the picture and stay black."
+  },
+  "paper:p_timssword.art": {
+   "subject": "a strange sword whose blade is only a thin glowing white wire, held at a slant with the point up to the left",
+   "details": "the thin perfectly straight wire, white in the upper middle and dim blue-green near the hilt; two round black patches with a strong white star of light with thin rays, one at the point, where the light is a long drop, and one in the lower part of the wire; the black patches are solid black parts of the picture and stay black; the oval brown brass disc of the guard with a bright blue spot at its right; the straight brown leather grip with coarse grain, a blue-green light along its right side and a steel ring at its end."
+  },
+  "inventory:i_chargedsword.art": {
+   "subject": "a long slim two-edged sword of steel and brass, point down",
+   "details": "the small brass pommel with a bright yellow light; the thin steel grip with fine wire winding; the guard: a straight brass cross bar with small knobs, under it a thin brass hook at each side that curls down, the right one dark; the narrow blade with a warm brass-brown core down its middle, grey steel sides with a faint golden light along the edges, the last sixth to the point bright white with a pink core. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_chargedsword.art": {
+   "subject": "a long slim two-edged sword of steel held at a slant with the point up to the left, with yellow lightning round it",
+   "details": "the narrow silver blade with a thin copper-red line down its middle; the whole sword lies in a soft glow of deep yellow that ends in dark olive at the outline of the ORIGINAL; six branches of yellow lightning with thin pale yellow cores grow out of the glow at the places of the ORIGINAL, three to the left and three to the right, forked at their ends; the small steel guard with short curled arms and the short steel grip at the lower right; the tiny loose brown spark at the far right. The glow is part of the picture and is painted with solid colour."
+  },
+  "inventory:i_caleliteguardsword.art": {
+   "subject": "a long two-edged officer's sword with a blue grip and a gilded guard, point down",
+   "details": "the round gilded pommel; the grip tightly wrapped in blue cloth with four thin slanting golden cords; the gilded guard: two smooth arms that bow up and curl down to a round knob at each end, in the middle a small check pattern of gold and dark, and a golden tongue that points down the blade; the blade with a wide shallow grey hollow between two thin pale bevels, a brilliant white light on the right side of the last quarter, the point short. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_caleliteguardsword.art": {
+   "subject": "a long two-edged officer's sword with a blue grip and a gilded guard, held at a slant with the point up to the left",
+   "details": "the broad blade with a wide shallow grey hollow between two pale bevels, the last quarter to the point brilliant white; the gilded guard with two smooth arms that curl to a round knob at each end and a small tongue that points up the blade; the short grip wrapped in deep blue cloth with thin golden cords; the small round gilded pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_sword_of_balance.art": {
+   "subject": "a long slim two-edged sword of steel and old gold, point down",
+   "details": "the flat steel pommel with a white light at its right and a small brown button; the thin grip of old gold and steel wound with wire; the guard: a straight cross bar with a small knob at each end, gold at the left and gold-brown at the right, below it a thin steel hook at each side that curls down; the slim blade: grey steel at the left, a thin copper-brown line down the middle, dark blue-grey steel at the right, the last quarter to the point growing bright white. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_sword_of_balance.art": {
+   "subject": "a long slim two-edged sword of steel and old gold, held at a slant with the point up to the left",
+   "details": "the slim silver blade with a thin copper-gold line down its middle, red-brown near the point and golden near the guard, a strong white light in the middle of the blade; the small guard of old gold and steel: a short cross bar with thin arms that curl up beside the blade; the short steel grip and the dark brown pommel. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_bangellianscurge.art": {
+   "subject": "an old cursed broad sword, hilt and blade bound with strips of dry brown leather, point down",
+   "details": "the pommel, a small carved ivory skull with two dark eye holes that looks to the front, with a deep red light behind its right side; the grip of dull violet metal bound with knotted brown leather whose thin frayed ends stick out to both sides; the short golden cross guard, both ends widened, the right one with a small red light, its middle hidden by knotted leather; below it a band of leather and two crossed leather strips over the top of the blade; the broad blade in two halves: the left one bright steel with long upright streaks and a white light above the point, the right one nearly black brown steel, between them one thin blood red line in the upper half. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_bangellianscurge.art": {
+   "subject": "an old cursed broad sword, hilt and blade bound with strips of dry brown leather, held at a slant with the point up to the left",
+   "details": "the broad blade in two halves: the upper right one bright steel with long streaks and a white light near the point, the lower left one nearly black brown steel, between them one thin blood red line that grows brighter to the guard; two crossed strips of brown leather over the foot of the blade; the short golden cross guard with widened ends, a small red light at its lower left end, knotted leather in its middle; the grip of dull violet metal bound with knotted brown leather with thin frayed ends; the pommel, a small carved ivory skull with dark eye holes, a deep red light at its lower left. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "inventory:i_2hsword06.art": {
+   "subject": "a long two-edged sword with a brown and gold hilt, point down",
+   "details": "the flat pommel of worn bronze cut like a small tree or a leaf with three rounded steps on each side and a bright lower edge; a thin golden neck; the dark red-brown leather grip; a wide golden collar; the guard like a low bow of dark red-brown enamel with small dark flecks, a thin golden border along its upper edge, a point in its middle over the blade, and a golden scroll rolled up at each end; the blade of grey steel with a wide shallow hollow, a white light in the upper third, one bright white spot just above the narrow point. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_2hsword06.art": {
+   "subject": "a long two-edged sword with a brown and gold hilt, held at a slant with the point up to the left",
+   "details": "the blade of grey steel, dark towards the point with one white light close to it, bright in its lower half with a strong white light; the guard like a bow of dark red-brown enamel with a thin golden border and a golden scroll rolled up at each end; a golden collar; the dark red-brown leather grip; a thin golden neck; the flat pommel of worn bronze cut like a leaf with rounded lobes. Both edges of the blade are long even lines without notches or waves; the point is complete, a sharp tip."
+  },
+  "paper:p_envenomedsword.art": {
+   "subject": "a long slim two-edged sword of steel and old gold, held at a slant with the point up to the left, wet with thick green slime",
+   "details": "the slim silver blade with a thin yellow-green line down its middle and a white light in the middle of the blade; thick glossy green slime along its lower left edge that hangs straight down in five long drips with pale round ends, and a lump of slime on the point; the small guard of orange gold and steel: a short cross bar with thin arms that curl up beside the blade; the short steel grip and the dark brown pommel."
   }
- }
+ },
+ "workshop_pictures_of_other_items": [
+  60,
+  61,
+  62,
+  65,
+  68,
+  72,
+  73,
+  140
+ ]
 }

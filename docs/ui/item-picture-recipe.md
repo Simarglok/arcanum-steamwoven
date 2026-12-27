@@ -38,6 +38,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its place on the flat ground, on a canvas of a size the generator really returns. The others show only the make: the accepted new picture of the other view, the accepted HD schematic drawing (or the game's own one), the worn or inventory picture, the picture of the workshop window. Left out are:
 
 - a ground picture that serves several items (most do) or is smaller than the picture itself;
+- the picture of the workshop window where it shows another item (`workshop_pictures_of_other_items` in `words.json`; eight of the 28 swords have the picture of another sword, by the number of the table);
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
@@ -67,6 +68,7 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 
 1. **Cut**: loose parts go to the cell that holds most of them; touching items refuse the sheet. The kit's fit tool takes the ground off and leaves a soft edge ([fit tool](steamwoven-interface-trd.md#asset-kit)).
 2. **Fit**: size, place and a small stretch are found by the outline first and light and dark second; one resampling. More than 15 % of size or shift, or other proportions, fails.
+   `build --inside` (`seat`) draws an item whole that runs over the frame by the width of the original's rim, at most 6 units in one direction: a point, a pommel or a knob is not cut straight. For blades and other long weapons.
 3. **Colour**: one smooth shift to the original's colour over about 1.5 units, never pixel by pixel (3 units left small items flat). The brightest places are lifted to the original's. A cast of the ground on dark steel is taken off before the cut (`cast` is the share of the item it changed; `build` prints it, and such a picture is looked at, because a patch of the ground painted into the item would turn grey and pass), and a fringe of the ground's colour after it; so is a green, cyan or violet tint that the original does not show within two units. Mail goes its own way (`match_mail`): light by a factor over about 2 units, so the holes of the rings stay black, more contrast, and no see-through specks where the original is solid; smooth plates, cloth and straps of such an item go the common way.
 4. **Outline and shadow**: the original's pictures have a dark rim one pixel wide, mixed with black, and no drop shadow. The rim belongs to the shape (the master fills the whole silhouette) but not to the look: it hardly counts in the colour, no line is drawn, and a dark line in the result fails. No shadow is added either.
 5. **Checks**, all in `metrics.json`:

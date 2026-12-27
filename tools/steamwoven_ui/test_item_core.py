@@ -76,6 +76,24 @@ class Master(unittest.TestCase):
             self.assertTrue(soft.any())
             self.assertTrue((core.lean(master[master[..., 3] > 0][:, :3], core.KEYS[key]) < 40).all())
 
+    def test_a_drawing_a_little_over_the_frame_is_seated_inside_it(self):
+        cut = np.zeros((400, 100, 4))
+        cut[20:380, 30:70] = (120, 120, 120, 255)             # at 10 px a unit: 3..7 by 2..38 units
+        size = (10, 36)
+        fitted = (1.0, 1.0, 0.0, -1.5)                        # 0.5 to 36.5: over the lower edge
+        seated = core.seat(cut, 10, fitted, size)
+        master, _ = core.warp(cut, 10, seated, size)
+        self.assertEqual(master[-1, :, 3].max() < 128, True)
+        self.assertAlmostEqual(38 * seated[1] + seated[3], 36 - core.SEAT_EDGE)
+        self.assertAlmostEqual(2 * seated[1] + seated[3], 0.5)   # the end inside stays
+        self.assertEqual(tuple(seated[[0, 2]]), (1.0, 0.0))      # and the direction that fits is untouched
+
+    def test_a_drawing_far_over_the_frame_stays_as_fitted(self):
+        cut = np.zeros((400, 100, 4))
+        cut[20:380, 30:70] = (120, 120, 120, 255)
+        fitted = (1.0, 1.0, 0.0, 0.0)
+        self.assertEqual(tuple(core.seat(cut, 10, fitted, (10, 30))), fitted)
+
     def test_a_smooth_drawing_fails(self):
         self.assertTrue(any(f.startswith("smooth") for f in one(texture=False)[1]["failures"]))
 
