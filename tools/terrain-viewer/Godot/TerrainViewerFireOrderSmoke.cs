@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
                 return new { FireOrder = "skip" };
             }
             // Night scenery runs its loop unseen by day (ARC-RENDER-5759): what the canvas hides is not observed.
-            var loops = animation.Loops.Where(l => SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null && _canvas?.AreaHidden?.Contains(l.Key) != true)
+            var loops = animation.Loops.Where(l => l.Frames.Count > 1 && SceneryAnimationRules.Near(l.Loop.X, l.Loop.Y, pc) && host.GoalOf(l.Entity) is not null && _canvas?.AreaHidden?.Contains(l.Key) != true)
                 .OrderBy(l => Math.Max(Math.Abs(l.Loop.X - pc.X), Math.Abs(l.Loop.Y - pc.Y))).Take(FireOrderLoops).ToArray();
             if (loops.Length == 0)
             {

@@ -811,7 +811,6 @@ Arcanum.TerrainViewer,SpellTargetClick,,pending,
 Arcanum.TerrainViewer,StartCastEyeCandy,,pending,
 Arcanum.TerrainViewer,StartCredits,,exempt,reference
 Arcanum.TerrainViewer,StartHotkeyDrag,,pending,
-Arcanum.TerrainViewer,StopKilledSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopMaintainSlot,,pending,
 Arcanum.TerrainViewer,StopSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host

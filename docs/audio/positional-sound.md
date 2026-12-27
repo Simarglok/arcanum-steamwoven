@@ -49,13 +49,12 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   ([SN41](../research/audio-evidence.md)); a
   kill plays the target's dying sound (type 1, the fall-down death the viewer draws; the original plays
   type 2 for other death animations).
-- **Scenery loops (ARC-RENDER-1126, 0x42DA50)**: the loop's begin node (`AreaSceneryHost.TakeSoundBegins`) decides the object's looping sound with
-  `SceneryLoopSoundRules`: the misc sound of kind 2 (base + 2, nothing for a base of 0), the size class from the scenery flags, the range = the
-  size's maximum radius / 40 tiles (truncating) against the Chebyshev tile distance to the local PC. Within the range and with no voice a looping
-  positional voice starts on the scenery's tile; a voice that exists is stopped when the PC is farther at a begin and never doubled. The original
-  tests this at the begin only, so a loop that began far away is silent until it begins again, and a voice that began near keeps looping (its volume
-  falls to 0 as the listener moves away). The voices stop with their loops, as the loop's end node (0x42DED0) stops the run's sound handle: when the
-  window of the map is restamped or the map is left. The begins wait in the host (each loop once) while there is no backend or catalogue.
+- **Scenery loops (ARC-RENDER-1126, ARC-UI-5771, 0x42DA50, ledger [R5771-1 to R5771-8](../research/ledger/ARC-UI-5771.md))**: every looping scenery with a sound base sounds, also one of a
+  single frame (its loop runs for the sound and draws nothing) and one made in play (the fuse of a laid explosive): the misc sound of kind 2 (base + 2), looping and positional on its tile. `SceneryLoopSoundRules` decides on the range (the size
+  class's maximum radius / 40 tiles, truncating) against the Chebyshev tile distance to the local PC; `SceneryLoopSounds` says when. In the **Original** setting the loop's begin decides once and a voice
+  stays whatever the distance and the off flag; **Steamwoven** decides again when the PC steps or a scenery is switched, so the sound begins within the range, ends beyond it and is silent while the scenery is off
+  (two switches, [rule modes](../world/rule-modes.md#registry)). In both a voice ends with its loop: broken, destroyed, another art, the window restamped, the map left; and a loaded game's loops sound again (the original forgets them).
+  A voice that every sound's stop took (a movie) comes back in Steamwoven with the PC's next step.
 - **Busting (0x43F1C0, ARC-RENDER-1126)**: a hero attack, a spell, burn or trap hit or an item hit that breaks an object plays the object's busting sound
   (`BustSound`) or destroying sound (`DestroySound`) of `SoundCueRules.Misc` on its tile after the break's trap and BUST script (OD15); none for a
   portal (a door or window), none without a sound base, and nothing when the id has no file.

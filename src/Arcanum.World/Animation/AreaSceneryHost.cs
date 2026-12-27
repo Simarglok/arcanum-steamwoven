@@ -16,7 +16,8 @@ namespace Arcanum.World;
 /// character is within 30 tiles, or sleeps 800 ms when it is away. The runs step on the animation clock inside the frame step (<see cref="IGoalStepHost"/>), so the loops stop with the Esc pause and take a round's
 /// time jump; a step that moves a frame marks the host (<see cref="TakeChanged"/>) and the viewer redraws the scenery's body. This host answers the scenery ports (<see cref="IAiSceneryWorld"/>) from the loops.
 /// ARC-DEV-144 (S9c): goal 77's fire damage burns the critters on the scenery's tile through <see cref="AreaFireBurner"/> (3 fire, once per round and doubled in a round).
-/// <b>Not ready:</b> the loop's ambient sound of a one-frame ART and of a created scenery (the begin node's sound of the map's own loops is <see cref="TakeSoundBegins"/>, ARC-RENDER-1126), the restart of a loop after a cleared off flag (the original's restart sites 0x43F710, GT78: the viewer changes none at run time; <see cref="Restart"/> is
+/// The loop sound (ledger R5771-1 to R5771-7) belongs to every loop with a sound base, one of a single frame and one made in play too: <see cref="TakeSoundBegins"/>, <see cref="TakeEndedSounds"/> and <see cref="Sounds"/> tell the sound side what began, ended and runs.
+/// <b>Not ready:</b> the restart of a loop after a cleared off flag (the original's restart sites 0x43F710, GT78: the viewer changes none at run time; <see cref="Restart"/> is
 /// the rule for it; an art change, ARC-RENDER-1781, goes through <see cref="Reframe"/>), and a loop whose object is stoned later (the spell flag is read at the start only). A loop whose run a table-exhaustion sweep ended stays still until its sector is shown again, as in the original (GT98).
 /// ARC-DEV-352 (E1-b, SUM4, GT77): a scenery the session created at run time (a Summon's piece, <see cref="SessionCreatedObject"/>) gets its loop through <see cref="AddCreated"/> when the viewer first shows it (the original starts the
 /// main run when the object enters the object list) and loses it through <see cref="RemoveCreated"/> when it is destroyed. Its burn carries the summoner as the source (the run's bottom frame slot 4, SUM4): the summoner and the NPCs led by a PC
@@ -32,11 +33,11 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     private readonly StartPorts _startPorts;
     private readonly AreaFireBurner? _fire;
     // ARC-DEV-352: the created sceneries' loops, by entity, with whether they burn and the burn's source.
-    private readonly Dictionary<string, (SceneryLoop Loop, bool Burning, string? Source, bool Begun)> _created = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (SceneryLoop Loop, bool Burning, string? Source, bool Begun, AreaScenerySound Sound)> _created = new(StringComparer.Ordinal);
     // ARC-RENDER-1781: the object offset of a scenery whose loop was killed by an art change (the object keeps the offset its frame deltas moved it by, AS6); a loop that takes over later starts from it.
     private readonly Dictionary<string, (int X, int Y)> _resting = new(StringComparer.Ordinal);
     // ARC-RENDER-1781: the entities whose loop an art change killed since the last take (the loop's end node stops the run's sound, 0x42DED0).
-    private readonly List<string> _killedByArt = [];
+    private readonly List<string> _endedSounds = [];
     private bool _changed, _createdChanged;
     // ARC-RENDER-1126: the map's loops whose begin node ran since the last take (the loop sound's decision point).
     private readonly List<string> _soundBegins = [];
@@ -95,14 +96,16 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     /// flags and the art's frames), a run of goal 1, or 77 for scenery flag 0x10 (the starter 0x433580), unless it has a main run already (a restored one), with <paramref name="source"/> as the burn's source. The frames do not
     /// move the object (no deltas). False when the rule refuses or the entity has a loop here already; a start the table refused is counted (<see cref="Refused"/>) or, for a pass in progress, tried again by <see cref="Start"/>.
     /// </summary>
-    public bool AddCreated(string entity, CellCoord cell, int frames, int framesPerSecond, uint objectFlags, uint sceneryFlags, uint spellFlags, string? source)
+    public bool AddCreated(string entity, CellCoord cell, int frames, int framesPerSecond, uint objectFlags, uint sceneryFlags, uint spellFlags, string? source, int soundEffect = 0)
     {
         ArgumentNullException.ThrowIfNull(entity);
         if (_created.ContainsKey(entity) || _byEntity.ContainsKey(entity)) return false;
-        if (!SceneryAnimationRules.Starts(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, spellFlags, frames)) return false;
+        if (!SceneryAnimationRules.Starts(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, spellFlags, frames, soundEffect != 0)) return false;
         var burning = (sceneryFlags & AreaSceneryAnimation.BurningFlag) != 0;
-        _created[entity] = (new SceneryLoop(cell.X, cell.Y, new (int, int)[frames], 0, SceneryAnimationRules.PauseMs(framesPerSecond)), burning, source, false);
-        if (StartOne(entity, burning) || _session.QueryGoals().MainRunOf(entity) is not null) _created[entity] = _created[entity] with { Begun = true };
+        _created[entity] = (new SceneryLoop(cell.X, cell.Y, new (int, int)[frames], 0, SceneryAnimationRules.PauseMs(framesPerSecond)), burning, source, false, new(entity, cell.X, cell.Y, soundEffect, sceneryFlags, null));
+        var restored = _session.QueryGoals().MainRunOf(entity) is not null;
+        if (restored) NoteBegin(entity);
+        if (StartOne(entity, burning) || restored) _created[entity] = _created[entity] with { Begun = true };
         _createdChanged = true;
         return true;
     }
@@ -112,6 +115,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     {
         if (!_created.Remove(entity)) return false;
         foreach (var run in _session.QueryGoals().RunsOf(entity).Where(r => IsLoopRun(r)).ToArray()) _session.InterruptGoal(run.Handle, GoalInterruptRules.MaxLevel);
+        _endedSounds.Add(entity);
         _changed = _createdChanged = true;
         return true;
     }
@@ -119,7 +123,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     /// <summary>
     /// ARC-SCRIPT-2514 (ledger BS3c, 0x43CCA0 → 0x423FF0): the object destroy kills every goal run of the object, with no rule and no interrupt level: the scenery's loop (goal 1 or 77), the eye-candy overlay runs (45–48, 58, 59, 75, 76) and
     /// the hover (44) that belong to it, so a loop or an overlay hidden behind the destroyed flag never steps again. The loop is given up (the scenery keeps the frame and offset it shows; the viewer hides the destroyed object), its looping voice is
-    /// listed for <see cref="TakeKilledByArt"/> (the end node's stop of the run's sound, 0x42DED0). <paramref name="castId"/> is the object's id on the spell side when it differs from <paramref name="entity"/> (its overlay runs are owned by it). A kill the session refuses for a pass in progress is tried again by <see cref="TakeChanged"/>. True when the entity had a loop here or a run of any goal ended.
+    /// listed for <see cref="TakeEndedSounds"/> (the end node's stop of the run's sound, 0x42DED0). <paramref name="castId"/> is the object's id on the spell side when it differs from <paramref name="entity"/> (its overlay runs are owned by it). A kill the session refuses for a pass in progress is tried again by <see cref="TakeChanged"/>. True when the entity had a loop here or a run of any goal ended.
     /// </summary>
     public bool ObjectDestroyed(string entity, string? castId = null)
     {
@@ -130,7 +134,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         if (castId is not null && castId != entity) had |= KillRuns(castId);
         var loop = false;
         if (_byEntity.Remove(entity)) { _animation.Remove(entity); loop = true; }
-        if (loop) { _killedByArt.Add(entity); _changed = true; }
+        if (loop) { _endedSounds.Add(entity); _changed = true; }
         return had || loop;
     }
 
@@ -139,7 +143,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
 
     /// <summary>
     /// ARC-SCRIPT-2646 (ledger OD7, BS3c, 0x43F1C0 → 0x424070, rule 0x44E2C0): every break of a container, scenery or trap that is not already destroyed starts with the interrupt of the object's goal runs at level 5, before the type dispatch (a destroying break's
-    /// kill, <see cref="ObjectDestroyed"/>, follows it). The rule ends the scenery's loop (goal 1 or 77, priority 1) with its end node, which stops the run's looping sound (listed for <see cref="TakeKilledByArt"/>); the loop is kept as the object's but has no run: a respawning
+    /// kill, <see cref="ObjectDestroyed"/>, follows it). The rule ends the scenery's loop (goal 1 or 77, priority 1) with its end node, which stops the run's looping sound (listed for <see cref="TakeEndedSounds"/>); the loop is kept as the object's but has no run: a respawning
     /// scenery gets it back when the object is switched on again (<see cref="RestartBroken"/>, 0x43D280 → 0x43F710), a busted one at once, on its busted ART (ARC-SCRIPT-2670: the break writes the busted art through 0x43EB30, whose restart is <see cref="Reframe"/>: several frames start the loop again, one frame kills the object's runs). The no-interrupt overlays (eye candy, hover, floating) stay
     /// running, and the walk stops at a run that refuses (a priority-5 goal that is not no-interrupt). <paramref name="castId"/> is the object's id on the spell side when it differs from <paramref name="entity"/>. A call the session refuses for a pass in progress is tried again by <see cref="TakeChanged"/>.
     /// True when a loop run of the object ended.
@@ -159,7 +163,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         if (change.Failure == SessionGoalFailure.PassInProgress) { _pendingInterrupt.Add(owner); return false; }
         if (!loopRuns || _session.QueryGoals().RunsOf(owner).Any(r => !r.Done && IsLoopRun(r))) return false;
         // The loop's end node ran: its voice stops, the scenery keeps the frame it shows and waits for a start (a respawn, a sector shown again).
-        if (_byEntity.ContainsKey(owner)) _killedByArt.Add(owner);
+        if (Owns(owner)) _endedSounds.Add(owner);
         _brokenLoops.Add(owner);
         _changed = true;
         return true;
@@ -246,7 +250,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     public GoalType? GoalOf(string entity) => _session.QueryGoals().MainRunOf(entity)?.Top.Goal;
 
     /// <summary>
-    /// ARC-RENDER-1126 (0x42DA50): the map's loops whose begin node ran since the last call, in order, each time its run began (a loop that began again after a
+    /// ARC-RENDER-1126 (0x42DA50): the loops whose begin node ran since the last call, in order, each time its run began (a loop that began again after a
     /// restart is listed again: the caller keeps the voice it started, as the original's begin node tests its sound handle). The begin node is where the original
     /// starts the object's looping misc sound; deciding it needs the sound data and the PC, which the host leaves to the caller.
     /// </summary>
@@ -256,6 +260,21 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         var begins = _soundBegins.ToArray();
         _soundBegins.Clear();
         return begins;
+    }
+
+    private bool _startedOnce;
+
+    private void NoteBegin(string entity)
+    {
+        if (!_soundBegins.Contains(entity)) _soundBegins.Add(entity);
+    }
+
+    /// <summary>The loops with a sound base whose run is in the table now, the map's and those made in play.</summary>
+    public IEnumerable<AreaScenerySound> Sounds()
+    {
+        var goals = _session.QueryGoals();
+        foreach (var sound in _byEntity.Values.Select(loop => loop.Sound).Concat(_created.Values.Select(made => made.Sound)))
+            if (sound.SoundEffect != 0 && goals.MainRunOf(sound.Entity) is { } run && IsLoopRun(run)) yield return sound;
     }
 
     /// <summary>True once after a step moved a frame: the scenery's body must be drawn again.</summary>
@@ -277,6 +296,9 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     {
         var started = 0;
         StartPending = false;
+        // A run a load restored is past its begin node, and the voice was not saved (the original loses the sound there, ledger R5771-6: a technical bug, fixed in both modes).
+        if (!_startedOnce) foreach (var entity in _byEntity.Keys) if (_session.QueryGoals().MainRunOf(entity) is not null) NoteBegin(entity);
+        _startedOnce = true;
         foreach (var loop in _animation.Loops)
             if (!_brokenLoops.Contains(loop.Entity) && StartOne(loop.Entity, loop.Burning)) started++;
         foreach (var (entity, made) in _created.ToArray())
@@ -294,10 +316,10 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     /// <see cref="SceneryAnimationRules.Restart"/> from the object's present flags (the goal too: 77 for flag 0x10, GT77) and this loop's frames (the frames of a changed art are <see cref="Reframe"/>'s): a scenery that must not animate any more has its run killed (the per-object kill, skipped while this host is stepping a run), one that does animate starts
     /// the loop unless it already has a main run (the starter refuses then). The viewer changes neither art nor flags of a shown scenery at run time yet, so no caller exists; a sector shown again goes through <see cref="Start"/>.
     /// </summary>
-    public SceneryRestart Restart(string entity, uint objectFlags, uint sceneryFlags, bool ambientSound = false)
+    public SceneryRestart Restart(string entity, uint objectFlags, uint sceneryFlags)
     {
         if (!_byEntity.TryGetValue(entity, out var loop)) return SceneryRestart.Skip;
-        var decision = SceneryAnimationRules.Restart(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, loop.Frames.Count, ambientSound, _session.QueryGoals().SteppingSlot is not null);
+        var decision = SceneryAnimationRules.Restart(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, loop.Frames.Count, loop.Sound.SoundEffect != 0, _session.QueryGoals().SteppingSlot is not null);
         if (decision == SceneryRestart.Kill) _session.KillGoals(entity);
         else if (decision == SceneryRestart.Start && _session.QueryGoals().MainRunOf(entity) is null && _session.StartGoal(new GoalStartRequest(entity, GoalStarters.GenericStartsAnyway, AiExecutorRules.SceneryFrame((sceneryFlags & AreaSceneryAnimation.BurningFlag) != 0)), _startPorts) is { Started: false } refused)
         {
@@ -309,29 +331,29 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     /// <summary>
     /// ARC-RENDER-1781 (AN1, AN5, AN6, AS1, AS5; exe 0x43EB30, 0x43F710, 0x433580, 0x42DDE0, 0x43F7F0, 0x502BC0, 0x502C40): the scenery <paramref name="row"/> has another art, <paramref name="frames"/> (the new art's frames in frame order, frame 0 shown:
     /// the action sets frame 0 before it writes the id) with the frame rate <paramref name="framesPerSecond"/> of its ART header. The original's step reads the object's <b>current</b> art every time (the frame count from its header, the next frame, the delta), so the
-    /// loop goes on over the new frames from frame 0 and the offset the object has; the art writer then runs the restart 0x43F710 (<see cref="SceneryAnimationRules.Restart"/>): an art of one frame (no ambient sound) kills the loop's run, an art of several frames starts the loop
+    /// loop goes on over the new frames from frame 0 and the offset the object has; the art writer then runs the restart 0x43F710 (<see cref="SceneryAnimationRules.Restart"/>): an art of one frame kills (unless the object has a sound base: the loop then goes on for its sound) the loop's run, an art of several frames starts the loop
     /// unless the object has a main run already (the starter refuses then), so a running loop keeps its run and the frame delay its begin node stored for the old art, and a scenery with no run gets a new one whose delay is the new art's (1000 / its rate).
     /// An object with its own loop or none, a map's or a changed one's, is handled alike; the object's place is the row's. Returns what the restart did.
     /// </summary>
-    public SceneryRestart Reframe(AreaObjectRecord row, IReadOnlyList<AreaVisualRecord> frames, int framesPerSecond, bool ambientSound = false)
+    public SceneryRestart Reframe(AreaObjectRecord row, IReadOnlyList<AreaVisualRecord> frames, int framesPerSecond)
     {
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(frames);
         if (frames.Count == 0 || row.WorldX is not { } x || row.WorldY is not { } y) return SceneryRestart.Skip;
         var entity = AreaUseScriptHost.EntityId(row);
         var objectFlags = AreaSceneryAnimation.ObjectFlags(row);
         var sceneryFlags = AreaSceneryAnimation.SceneryFlags(row);
-        var decision = SceneryAnimationRules.Restart(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, frames.Count, ambientSound, _session.QueryGoals().SteppingSlot is not null);
+        var decision = SceneryAnimationRules.Restart(SceneryAnimationRules.SceneryType, objectFlags, sceneryFlags, frames.Count, AreaSceneryAnimation.SoundEffect(row) != 0, _session.QueryGoals().SteppingSlot is not null);
         var had = _byEntity.TryGetValue(entity, out var old);
         var offset = had ? (old!.Loop.OffsetX, old.Loop.OffsetY) : _resting.GetValueOrDefault(entity);
         if (decision == SceneryRestart.Kill)
         {
             // A kill the session refuses for a pass in progress is tried again by TakeChanged (the overlays of the object must not outlive the art write).
             if (_session.KillGoals(entity).Failure == SessionGoalFailure.PassInProgress) _pendingKill.Add(entity);
-            if (_byEntity.Remove(entity)) { _animation.Remove(entity); _resting[entity] = offset; _killedByArt.Add(entity); }
+            if (_byEntity.Remove(entity)) { _animation.Remove(entity); _resting[entity] = offset; _endedSounds.Add(entity); }
             _changed = true;
         }
         // A stoned scenery's begin node refuses the loop (AS3, spell flag 0x10000): the loop is not started for it, as at the load.
-        else if (decision == SceneryRestart.Start && frames.Count >= 2 && (AreaSceneryAnimation.SpellFlags(row) & SceneryAnimationRules.Stoned) == 0)
+        else if (decision == SceneryRestart.Start && (AreaSceneryAnimation.SpellFlags(row) & SceneryAnimationRules.Stoned) == 0)
         {
             var running = _session.QueryGoals().MainRunOf(entity) is not null;
             // The run that exists keeps its stored delay (the begin node read it from the art the run was started with); a run started now reads the new art.
@@ -347,12 +369,12 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
         return decision;
     }
 
-    /// <summary>ARC-RENDER-1781: the entities whose loop an art change killed since the last call (the viewer stops their looping voice: the end node stops the run's sound).</summary>
-    public IReadOnlyList<string> TakeKilledByArt()
+    /// <summary>The entities whose loop ended since the last call: by an art change (ARC-RENDER-1781), a break, a destroy or the end of a scenery made in play (the viewer stops their looping voice: the end node stops the run's sound).</summary>
+    public IReadOnlyList<string> TakeEndedSounds()
     {
-        if (_killedByArt.Count == 0) return [];
-        var killed = _killedByArt.ToArray();
-        _killedByArt.Clear();
+        if (_endedSounds.Count == 0) return [];
+        var killed = _endedSounds.ToArray();
+        _endedSounds.Clear();
         return killed;
     }
 
@@ -392,7 +414,7 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     {
         if (Loop(scenery) is not { } loop) return null;
         // ARC-RENDER-1126: the begin node starts the object's looping sound (0x42DA50, SceneryLoopSoundRules): the viewer takes the begins and decides it.
-        if (_byEntity.ContainsKey(scenery) && !_soundBegins.Contains(scenery)) _soundBegins.Add(scenery);
+        NoteBegin(scenery);
         return (int)Math.Min(loop.PauseMs, int.MaxValue);
     }
 
@@ -402,6 +424,8 @@ public sealed class AreaSceneryHost : IAiSceneryWorld, IGoalStepHost
     public bool SceneryAdvance(string scenery)
     {
         if (Loop(scenery) is not { } loop) return false;
+        // A loop of one frame runs for its sound: nothing is drawn again.
+        if (loop.FrameCount == 1) return true;
         var frame = loop.Step();
         FramesStepped++;
         _changed = true;
