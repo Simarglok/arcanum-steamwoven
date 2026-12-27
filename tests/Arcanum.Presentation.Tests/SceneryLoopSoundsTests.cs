@@ -43,6 +43,7 @@ public sealed class SceneryLoopSoundsTests
         public Voices Voices { get; } = new();
         public CellCoord Player = Here;
         public IReadOnlySet<AreaObjectKey>? Off;
+        public bool Silent;
         public SoundRuleProfile Rules { get; }
         private readonly SceneryLoopSounds _sounds;
         private readonly FrameStep _step;
@@ -63,8 +64,15 @@ public sealed class SceneryLoopSoundsTests
         /// <summary>The viewer's frame: the loops step, then the sounds are decided.</summary>
         public void Run(long ms = 40)
         {
-            for (long t = 0; t < ms; t += 20) { _step.AdvanceHost(20); Host.TakeChanged(); _sounds.StopEnded(Host); _sounds.Tick(Host, Player, Off, Profile, Rules); }
+            for (long t = 0; t < ms; t += 20) { _step.AdvanceHost(20); Host.TakeChanged(); _sounds.StopEnded(Host); _sounds.Tick(Host, Player, Off, Profile, Rules, Silent); }
         }
+
+        /// <summary>The start of a journey stops every sound (the viewer's StartTravelMusic).</summary>
+        public void Journey() { Silent = true; Voices.Playing.Clear(); }
+        /// <summary>The landing opens the map: the old loops are given up and a new host begins them.</summary>
+        public void Land() { Silent = false; Host.LoseAll(); _sounds.Reset(); Host.Start(); }
+        /// <summary>The session refused the landing: the host stays.</summary>
+        public void RefuseLanding() { Silent = false; _sounds.BeginAgain(); }
 
         public void Dispose() { if (_ownsSession) Session.Dispose(); }
     }
@@ -154,6 +162,51 @@ public sealed class SceneryLoopSoundsTests
         Assert.AreEqual(0, f.Voices.Starts, "a street lamp by day");
         f.Off = new HashSet<AreaObjectKey>(); f.Run();
         Assert.AreEqual(1, f.Voices.Playing.Count, "in the evening");
+    }
+
+    [TestMethod, DynamicData(nameof(BothModes))]
+    public void No_loop_starts_during_a_journey_and_the_loops_come_back_after_it(SoundRuleProfile rules)
+    {
+        foreach (var refused in new[] { false, true })
+        {
+            // A night fire by day: its loop began switched off, and the evening falls during the journey.
+            using var night = new Fixture(rules, frames: 4);
+            night.Off = new HashSet<AreaObjectKey> { night.Row.Key };
+            night.Host.Start(); night.Run();
+            // A fire that sounds before the journey.
+            using var fire = new Fixture(rules, frames: 4);
+            fire.Host.Start(); fire.Run();
+            Assert.AreEqual((0, 1), (night.Voices.Starts, fire.Voices.Starts), "before the journey");
+
+            foreach (var f in new[] { night, fire })
+            {
+                f.Journey(); f.Run();
+                f.Off = new HashSet<AreaObjectKey>(); // 18:00: another set, nothing is off
+                f.Run();
+                Assert.AreEqual(0, f.Voices.Playing.Count, "the journey's song sounds alone");
+                if (refused) f.RefuseLanding(); else f.Land();
+                f.Run();
+                Assert.AreEqual(1, f.Voices.Playing.Count, refused ? "after a refused landing" : "after the landing");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void After_a_movie_the_loops_come_back_in_Steamwoven_and_a_begin_that_waited_is_decided_in_both()
+    {
+        foreach (var (rules, back) in new[] { (SoundRuleProfile.Steamwoven, 1), (SoundRuleProfile.Original, 0) })
+        {
+            using var f = new Fixture(rules);
+            f.Host.Start(); f.Run();
+            f.Journey(); f.Run();
+            f.Silent = false; f.Run();
+            Assert.AreEqual(back, f.Voices.Playing.Count, rules.Name + ": the hero stands still");
+            using var waited = new Fixture(rules) { Silent = true };
+            waited.Host.Start(); waited.Run();
+            Assert.AreEqual(0, waited.Voices.Starts, rules.Name);
+            waited.Silent = false; waited.Run();
+            Assert.AreEqual(1, waited.Voices.Playing.Count, rules.Name + ": the begin waited");
+        }
     }
 
     [TestMethod, DynamicData(nameof(BothModes))]

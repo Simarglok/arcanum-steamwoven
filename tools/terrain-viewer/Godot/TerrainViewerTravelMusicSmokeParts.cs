@@ -19,8 +19,15 @@ public partial class ViewerToolsApp
         if (_audio.Volume(song) is not { } volume || Math.Abs(volume - expected) > 1) throw TravelMusicFail($"{when}: volume {_audio.Volume(song)}, the music channel has {expected}");
         if ((state.Slot0, state.Slot1) != (0, 0) || _schemeVoices.Count != 0) throw TravelMusicFail($"{when}: schemes {state.Slot0}/{state.Slot1}, voices {_schemeVoices.Count} beside the travel music");
         if (AreaAiHostNow() is { PcHidden: false }) throw TravelMusicFail(when + ": the AI sees the hero during the journey");
+        RequireNoWorldLoopForSmoke(when);
         GD.Print($"native-smoke travel-music plays ({when})");
         return song;
+    }
+
+    /// <summary>No scenery and no eye candy of the map the hero left loops beside the journey's song.</summary>
+    private void RequireNoWorldLoopForSmoke(string when)
+    {
+        if (_sound._sceneryVoices.Count + _sound._eyeCandyVoices.Count is > 0 and var loops) throw TravelMusicFail($"{when}: {loops} looping sound(s) of the map beside the travel music");
     }
 
     /// <summary>The song is gone and the slots hold what the opening of the landing's map and its sector ask for (Steamwoven).</summary>

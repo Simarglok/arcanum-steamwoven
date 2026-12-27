@@ -39,10 +39,12 @@ internal sealed partial class ViewerSound
         GD.Print("travel-music stop");
     }
 
-    /// <summary>The session refused the landing, so no map opens: the shown map's schemes are asked for as the landing would have done.</summary>
+    /// <summary>The session refused the landing, so no map opens: the shown map's schemes are asked for and its scenery loops begin again, as the landing would have done.</summary>
     internal void ResumeAfterRefusedLanding()
     {
-        if (_travelFrom is { } from) EnterAreaMapSound(from.Place.Map);
+        if (_travelFrom is not { } from) return;
+        EnterAreaMapSound(from.Place.Map);
+        SceneryLoops.BeginAgain();
     }
 
     /// <summary>Whether the opening of a map is the landing of a journey that began on it. The journey is forgotten.</summary>

@@ -537,6 +537,7 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var realBeforeTick = session.QueryFrameClocks().RealMs;
                 TickAreaClock((long)Time.GetTicksMsec());
+                if (map.Travelling) RequireNoWorldLoopForSmoke("on the way");
                 if (MainMenuOpen) pausedReal += session.QueryFrameClocks().RealMs - realBeforeTick;
                 else if (menuState == 0 && map.Travelling) Require(!session.QueryClockSnapshot().PauseDisposition.Paused, "the open map is no pause");
                 if (map.Travelling && session.QueryClockSnapshot().PauseDisposition.Paused) behindPause++;

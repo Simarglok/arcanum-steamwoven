@@ -16,7 +16,7 @@ namespace Arcanum.TerrainViewer;
 internal sealed partial class ViewerSound
 {
     // The looping voices of the shown map's sceneries, by entity: the begin node starts one only when it has none (0x42DA50 tests its handle).
-    private readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
+    internal readonly Dictionary<string, ViewerAudioHandle> _sceneryVoices = new(StringComparer.Ordinal);
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
     internal readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
@@ -32,8 +32,11 @@ internal sealed partial class ViewerSound
     {
         SceneryLoops.StopEnded(host);
         if (_audio is null || AreaSoundCatalog() is not { } catalog || _client.HeroWorldCell() is not { } pc) return;
-        SceneryLoops.Tick(host, pc, _client.ObjectTargets()?.Gone(host.Session), Positional(catalog.Positional), host.Session.Rules.Sound);
+        SceneryLoops.Tick(host, pc, _client.ObjectTargets()?.Gone(host.Session), Positional(catalog.Positional), host.Session.Rules.Sound, WorldSilent);
     }
+
+    /// <summary>Whether something that stopped every sound of the world still stands over it: the hero's death, a movie, a journey over the world map. No looping sound of the world starts until it is gone.</summary>
+    private bool WorldSilent => _client.HeroDeathCovering || _client.MovieCovering || _travelling;
 
     private SceneryLoopSounds? _sceneryLoops;
     private SceneryLoopSounds SceneryLoops => _sceneryLoops ??= new(new SceneryVoices(this));

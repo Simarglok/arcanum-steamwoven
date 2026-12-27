@@ -30,18 +30,25 @@ public sealed class SceneryLoopSounds(ISceneryLoopVoices voices)
     private readonly HashSet<string> _due = new(StringComparer.Ordinal);
     private (CellCoord Pc, IReadOnlySet<AreaObjectKey>? Off, SoundRuleProfile Rules)? _decided;
 
-    /// <summary>The loops were given up (another map or window): what waited is forgotten.</summary>
-    public void Reset() { _due.Clear(); _decided = null; }
+    private bool _beginAgain;
 
-    /// <summary>Per frame, after the loops stepped. <paramref name="off"/> holds the map objects that are switched off or gone now (a kept set: the same one while nothing changed).</summary>
-    public void Tick(AreaSceneryHost host, CellCoord pc, IReadOnlySet<AreaObjectKey>? off, PositionalProfile profile, SoundRuleProfile rules)
+    /// <summary>The loops were given up (another map or window): what waited is forgotten.</summary>
+    public void Reset() { _due.Clear(); _decided = null; _beginAgain = false; }
+
+    /// <summary>The running loops count as begun now: every sound was stopped for a change of map that did not come, so no new host begins them.</summary>
+    public void BeginAgain() => _beginAgain = true;
+
+    /// <summary>Per frame, after the loops stepped. While the world is <paramref name="silent"/> (a journey, a movie, the hero's death) nothing is decided and the begins wait in the host; afterwards Steamwoven decides every loop again. <paramref name="off"/> holds the map objects that are switched off or gone now (a kept set: the same one while nothing changed).</summary>
+    public void Tick(AreaSceneryHost host, CellCoord pc, IReadOnlySet<AreaObjectKey>? off, PositionalProfile profile, SoundRuleProfile rules, bool silent = false)
     {
         ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(rules);
+        if (silent) { _decided = null; return; }
         var begins = host.TakeSoundBegins();
         _due.UnionWith(begins);
-        if (begins.Count == 0 && _decided is { } last && last.Pc == pc && ReferenceEquals(last.Off, off) && last.Rules == rules) return;
+        if (begins.Count == 0 && !_beginAgain && _decided is { } last && last.Pc == pc && ReferenceEquals(last.Off, off) && last.Rules == rules) return;
         _decided = (pc, off, rules);
         var running = host.Sounds().ToDictionary(sound => sound.Entity, StringComparer.Ordinal);
+        if (_beginAgain) { _due.UnionWith(running.Keys); _beginAgain = false; }
         foreach (var ended in voices.Voiced.Where(entity => !running.ContainsKey(entity)).ToArray()) voices.Stop(ended);
         foreach (var (entity, scenery) in running)
         {

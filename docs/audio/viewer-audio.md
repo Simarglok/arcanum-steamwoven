@@ -92,6 +92,8 @@ and loops `sound/music/arcanum.mp3` at the bare music volume, which the volume s
 the waypoints and under the in-play menu. Whatever ends the journey (arrival, the player, an encounter, a script's teleport) cuts it at once; the
 landing then asks for the schemes ([session](../world/session-sound-runtime.md#the-journey-over-the-world-map-arc-ui-5757)). While the journey
 runs the hero counts as switched off: no critter sounds, and no NPC passes the AI gate (`AreaAiScene.HeroSwitchedOff`).
+The looping sounds of the world (sceneries, eye candies) wait while a journey, a movie or the hero's death has stopped every sound (`ViewerSound.WorldSilent`):
+none starts when night falls on the way, and they begin again after the landing, a refused one included.
 
 Differences: the stop and the start have no fade of 25; a script's scheme request during a journey sounds beside the song, as in the original.
 
