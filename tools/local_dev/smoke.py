@@ -161,6 +161,7 @@ STAGE_PASS = {
     "follower-far": "ARC-DEV-170 native-smoke follower-far PASS",
     "teleport-follow": "ARC-MAGIC-1147 native-smoke teleport-follow PASS",
     "talk-teleport": "ARC-WORLD-2261 native-smoke talk-teleport PASS",
+    "follow-town": "ARC-WORLD-037 native-smoke follow PASS",
     "npc-roof": "ARC-WORLD-2792 native-smoke npc-roof PASS",
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
@@ -226,6 +227,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS",),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
@@ -300,6 +302,7 @@ HERO_STAGES = frozenset({
     "fidget",
     "fire-order",
     "floaters",
+    "follow-town",
     "follower-far",
     "follower-home",
     "guard-witness",
@@ -601,7 +604,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
-    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261); the last of the town group
+    "talk-teleport": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # moves the hero to K'na Tha and back (ARC-WORLD-2261)
+    "follow-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the follow smoke of `transfer` with the town's NPC and view (ARC-DEV-6265); the last of the town group
     "npc-roof": _needs(**_MAIN_ONLY, sector=FARKHUS, only_sector=True, own=True),
     "npc-tile": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),
     "npc-wander": _needs(**_MAIN_ONLY, sector=SHRINE, only_sector=True),

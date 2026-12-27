@@ -10,6 +10,7 @@ public partial class ViewerToolsApp
 {
     // Native observation of ARC-WORLD-5873 (the follow smoke of the transfer and follower-home stages): an NPC with a dialog that the AI host stood off its map data's cell, turned by its greeting, joins while the conversation is open and
     // stands in the companion group, and is drawn, on that cell in that facing (the join 0x45DE90 writes neither). It leaves again, so the follow smoke's own join comes after it as a former companion's: it stands there still.
+    // Each look brings the companion into the view first (ARC-DEV-6265): placing the hero moves no camera, and in the town window it was left more than a thousand pixels away.
     // ARC_JOINER_PLACE_CAPTURE (a path prefix) saves views; they stay local.
     private async Task CheckJoinerPlaceSmokeAsync(AreaMapRuntime map, AreaCompanionTemplate template, Action<bool, string> require)
     {
@@ -18,16 +19,22 @@ public partial class ViewerToolsApp
         CellCoord World(CellCoord cell) { var at = map.Chart.ToWorld(cell); return new(checked((int)at.X), checked((int)at.Y)); }
         (CellCoord Cell, NeighborDirection Facing)? Stands() => _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == entity) is { } companion
             ? (World(companion.Grid.State.CommittedCell), companion.Facing) : null;
+        // For the line of a failed look: where the body is drawn and what the view holds.
+        string Drawn()
+        {
+            var body = AreaMovingCommands()?.FirstOrDefault(c => c.Identity == template.Key);
+            var view = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * GetViewport().GetVisibleRect();
+            return $"body {(body is null ? "none" : $"on {body.MapX},{body.MapY} at {body.Destination}")}, view {view} with {_canvas.AreaVisibleCommands.Count} commands, "
+                + $"the body among them {_canvas.AreaVisibleCommands.Any(c => c.Identity == template.Key)}, hero at {WorldAnchor}, map data {template.HomeWorld}";
+        }
         async Task Show(string name, IReadOnlyList<AreaDrawCommand>? bodies)
         {
-            _canvas!.SetAreaMovingBodies(bodies);
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (capture is not { Length: > 0 }) return;
             var at = template.Commands.Single(c => c.Identity == template.Key).Destination;
             _camera!.ResetWorld(new GamepadLab.Core.Vec2(at.X + at.Width / 2d, at.Y + at.Height / 2d), WorldViewport, 2);
-            if (_hud is not null) _hud.Visible = false;
+            if (capture is { Length: > 0 } && _hud is not null) _hud.Visible = false;
             // The moved view publishes the world's own bodies again; the asked ones are set over them.
-            for (var i = 0; i < 3; i++) { _canvas.SetAreaMovingBodies(bodies); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+            for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(bodies); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+            if (capture is not { Length: > 0 }) return;
             using var image = GetViewport().GetTexture().GetImage();
             if (_hud is not null) _hud.Visible = hudWas;
             require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
@@ -64,7 +71,7 @@ public partial class ViewerToolsApp
             require(session.QueryNpcPlace(entity) is null, "the walked place was used up by the join");
             await Show("before", [.. template.Commands]);
             await Show("after", AreaMovingCommands());
-            require(_canvas!.AreaVisibleCommands.Any(c => c.Identity == template.Key && c.MapX == cell.X && c.MapY == cell.Y) || _canvas.AreaRoofCovers(template.Key), $"it is drawn on {cell}");
+            require(_canvas!.AreaVisibleCommands.Any(c => c.Identity == template.Key && c.MapX == cell.X && c.MapY == cell.Y) || _canvas.AreaRoofCovers(template.Key), $"it is drawn on {cell}: {Drawn()}");
             require(session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed && RecordAreaCompanions("smoke"), "it left again");
             BindAreaCompanions();
             require(Stands() == (cell, facing), "a former companion stands where it left");
