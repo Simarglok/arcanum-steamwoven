@@ -59,5 +59,5 @@ C# lets only the declaring class raise its event, so the press a test needs stay
 
 ## Other seams without the suffix
 
-`TerrainViewerApp.SelfTestBootstrap`, `SmokeOpenNewGameWindow` and `SmokeFaultDetail`, `TerrainCanvas.AreaSmokeOmitted`, and the
+`TerrainViewerApp.SelfTestBootstrap` and `SmokeOpenNewGameWindow`, `TerrainCanvas.AreaSmokeOmitted`, and the
 fields of `TerrainViewerToolSeams.cs` are read by the game code.
