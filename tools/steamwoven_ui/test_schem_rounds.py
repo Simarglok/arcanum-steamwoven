@@ -42,21 +42,21 @@ class SchemRoundsTests(unittest.TestCase):
 
     def test_the_tab_is_a_whole_circle_and_goes_dark_at_the_upper_left_when_pressed(self):
         dome = np.full((rounds.TAB_MASTER[1] * rounds.FINE, rounds.TAB_MASTER[0] * rounds.FINE, 3), (24.0, 24.0, 4.0))
-        with mock.patch.object(rounds, "scene", window), mock.patch.object(rounds, "dome_of", lambda _: dome.copy()):
+        with mock.patch.object(rounds, "scene", window), mock.patch.object(rounds, "dome_of", lambda *_: dome.copy()):
             idle, down = rounds.tab(Path("none"), 0), rounds.tab(Path("none"), 1)
         x, y, radius, off = rounds.rim_of(idle[..., 3], rounds.TAB_UNITS, rounds.TAB.x, rounds.TAB.y, 15.0, 19.5)
         self.assertLess(np.hypot(x - rounds.TAB.x, y - rounds.TAB.y), 0.05)
         self.assertLess(off, 0.08)
-        self.assertLessEqual(radius, 17.95)
+        self.assertAlmostEqual(radius, 18.4, delta=0.05)      # the original's ring (ARC-UI-5956)
         light = (down[..., :3] @ rounds.LUMA) / (idle[..., :3] @ rounds.LUMA + 1e-6)
         def at(dx, dy):
-            return light[int((rounds.TAB.y + dy) * rounds.TAB_MASTER[1] / 36), int((rounds.TAB.x + dx) * rounds.TAB_MASTER[0] / 37)]
+            return light[int((rounds.TAB.y + dy) * rounds.TAB_MASTER[1] / rounds.TAB_UNITS[1]), int((rounds.TAB.x + dx) * rounds.TAB_MASTER[0] / rounds.TAB_UNITS[0])]
         self.assertLess(at(-6, -6), 0.65)
         self.assertGreater(at(5, 5), 0.8)
 
     def test_the_tab_fits_the_viewers_cut(self):
         source = (HERE.parents[1] / "src" / "Arcanum.Presentation" / "AreaKitRoundParts.cs").read_text(encoding="utf-8")
-        x, y, radius = map(float, re.search(r"ListTabArt\] = new\(37, 36, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)", source).groups())
+        x, y, radius = map(float, re.search(r"ListTabArt\] = new\(39, 38, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)", source).groups())
         self.assertEqual((x, y), (rounds.TAB.x, rounds.TAB.y))
         self.assertLessEqual(rounds.TAB.radius, radius + 0.4 + 1e-6)
 

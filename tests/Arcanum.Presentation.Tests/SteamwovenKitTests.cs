@@ -580,8 +580,12 @@ public sealed class SteamwovenKitTests
         var parts = KitManifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets) Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), parts[sheet.Part].GetProperty("source_arts")[0].GetString(), sheet.Part);
         CollectionAssert.AreEqual(new[] { ("backdrop.writensidebar", 474), ("backdrop.readingdesk", 2406) }, SteamwovenKitTable.Windows[SteamwovenKitWindow.Reading].Pieces.ToArray());
-        Assert.AreEqual(AreaReadingArtLayout.Window.Width, AreaReadingArtLayout.BackgroundCorner.X + SteamwovenKitTable.ReadingSheetUnits.Width);
-        Assert.AreEqual(474, AreaReadingArtLayout.BackgroundCorner.X * SteamwovenKitTable.MasterPerUnit, 1.5);
+        // A sheet starts at the desk's own first pixel (ARC-UI-5991), ends at the window's right edge and stands within half a unit of the original's art.
+        var place = SteamwovenKitTable.ReadingSheetPlace;
+        Assert.AreEqual(474, place.X * SteamwovenKitTable.MasterPerUnit, 1e-9);
+        Assert.AreEqual((double)AreaReadingArtLayout.Window.Width, place.X + place.Width, 1e-9);
+        Assert.AreEqual((0.0, 400.0), (place.Y, Math.Round(place.Height, 9)));
+        Assert.AreEqual(AreaReadingArtLayout.BackgroundCorner.X, place.X, 0.5);
         foreach (var step in new[] { SteamwovenStep.One, SteamwovenStep.TwoThirds, SteamwovenStep.Half, SteamwovenStep.Third })
             foreach (var (art, sheet) in SteamwovenKitTable.ReadingSheets)
             {
