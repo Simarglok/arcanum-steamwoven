@@ -45,6 +45,21 @@ public sealed class LauncherUpdateScreenTests
     }
 
     [TestMethod]
+    public void Look_AfterTheRememberedBuildConfirmsReplacesOrLeavesIt()
+    {
+        var screen = Looked();
+        screen.Looked(new(LauncherUpdateStatus.NoAnswer));
+        Assert.AreEqual((LauncherUpdateState.Offered, Build), (screen.State, screen.Build), "without an answer the remembered offer stays");
+        screen.Looked(new(LauncherUpdateStatus.Done, Build with { Date = "2026-12-29" }));
+        StringAssert.Contains(screen.Line, "2026-12-29");
+        screen.Looked(new(LauncherUpdateStatus.Done));
+        Assert.AreEqual((LauncherUpdateState.Hidden, null), (screen.State, screen.Build), "withdrawn");
+        var blocked = Looked(place: Place with { Status = LauncherUpdatePlaceStatus.Renamed, Program = "Game.exe" });
+        blocked.Looked(new(LauncherUpdateStatus.Done, Build with { Time = Build.Time.AddDays(-1) }));
+        Assert.AreEqual((LauncherUpdateState.UpToDate, ""), (blocked.State, blocked.Message), "the explanation goes with the build it spoke of");
+    }
+
+    [TestMethod]
     public void Look_TheHiddenCopyOfMacOSGetsAnExplanationInsteadOfTheButton()
     {
         var mac = Build with { Packages = [Build.Packages[0] with { System = LauncherUpdateSystem.MacArm64 }] };

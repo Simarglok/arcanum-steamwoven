@@ -48,6 +48,9 @@ public partial class TerrainViewerApp
     private Task? _monitorMove;
     /// <summary>The self-test's made-up monitors instead of the attached ones.</summary>
     private protected Func<IReadOnlyList<LauncherScreenInfo>>? _launcherScreensForSelfTest;
+    /// <summary>The newer build of this start (ARC-DEV-6423), and the self-test's build, place and answers instead of a player's package.</summary>
+    private protected LauncherStartUpdate? _startUpdate;
+    private protected LauncherUpdateHost? _launcherUpdatesForSelfTest;
     /// <summary>The self-test's platform (synthetic candidate folders) instead of this machine's.</summary>
     private protected GameFolderPlatform? _launcherPlatformForSelfTest;
 
@@ -96,7 +99,9 @@ public partial class TerrainViewerApp
                          + $"verifiedRelease={folder.Identity.VerifiedRelease} version={folder.Identity.Version ?? "none"} identityChanged={startup.IdentityChanged} "
                          + $"showLauncher={startup.ShowLauncher}");
             else GD.Print("ARC-DEV-046 game folder not found");
-            var reason = RenderThreadRestart.Reason(LauncherScreen.Decide(read.Settings, startup, requested), restarted);
+            _startUpdate = new(_launcherUpdatesForSelfTest ?? LauncherUpdateHost.Player(), LauncherSettingsPath());
+            read = _startUpdate.ForgetInstalled(read);
+            var reason = RenderThreadRestart.Reason(LauncherScreen.Decide(read.Settings, startup, requested, _startUpdate.Running), restarted);
             // ARC-RENDER-3420: the restarted process continues a start the player already let go on, so it does not wait for Shift again.
             if (reason == LauncherShowReason.None && !restarted && !ViewerAutomatedStorage.Automated && await ShiftDuringStart()) reason = LauncherShowReason.Requested;
             GD.Print($"ARC-UI-014 launcher reason={reason}");
@@ -166,10 +171,10 @@ public partial class TerrainViewerApp
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);
             _launcherPanel.CancelInstallRequested += () => { GD.Print("ARC-DEV-074/069 cancel requested (installer unpack, Steam copy or game data)"); _installCancel?.Cancel(); };
             WireSteamInstall(_launcherPanel);
-            LauncherUpdater.Attach(_launcherPanel, LauncherSettingsPath(), screen.Settings.LookForUpdates, on => LauncherChange(launcher => launcher.SetLookForUpdates(on)));
+            LauncherUpdater.Attach(_launcherPanel, LauncherSettingsPath(), screen.Settings, _startUpdate?.Updates, LauncherChange);
             _launcherPanel.PlayRequested += LauncherPlay;
             _launcherPanel.ResetRequested += () => LauncherChange(LauncherReset);
-            _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); GetTree().Quit(); };
+            _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); if (_quitForSelfTest is { } stand) stand("launcher"); else GetTree().Quit(); };
         }
         LauncherHdLoad();
         _launcherPanel.Render(screen);
@@ -376,28 +381,8 @@ public partial class TerrainViewerApp
     private static string[] EngineArgumentsForRestart()
     {
         var reported = OS.GetCmdlineArgs();
-        var real = OperatingSystem.IsMacOS() ? ProcessArgumentsMac() : [];
+        var real = OperatingSystem.IsMacOS() ? LauncherProcessArguments.Mac() : [];
         return reported.Concat(RenderThreadRestart.Consumed(real, reported)).ToArray();
-    }
-
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sysctl", SetLastError = true)]
-    private static extern int SysctlSize(int[] name, uint namelen, IntPtr oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
-
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "sysctl", SetLastError = true)]
-    private static extern int SysctlRead(int[] name, uint namelen, byte[] oldp, ref nuint oldlenp, IntPtr newp, nuint newlen);
-
-    private static string[] ProcessArgumentsMac()
-    {
-        try
-        {
-            int[] mib = [1, 49, System.Environment.ProcessId];
-            nuint size = 0;
-            if (SysctlSize(mib, 3, IntPtr.Zero, ref size, IntPtr.Zero, 0) != 0 || size == 0 || size > 1 << 20) return [];
-            var buffer = new byte[size];
-            if (SysctlRead(mib, 3, buffer, ref size, IntPtr.Zero, 0) != 0) return [];
-            return RenderThreadRestart.ParseProcArgs(buffer[..(int)size]);
-        }
-        catch (Exception) { return []; }
     }
 
     /// <summary>ARC-DEV-069: the folder where the prepared game data lives: beside the launcher settings (an automated run without a test path uses
@@ -457,6 +442,7 @@ public partial class TerrainViewerApp
                 if (launcher is not null) { _launcher = null; _launcherPanel?.CloseView(); }
                 // ARC-RENDER-3420: only now, so a first start's preparation of the game data shows its progress and can be cancelled.
                 if (RestartForRenderThread()) return;
+                if (launcher is null) _startUpdate?.Look(this, _launcherSettings.LookForUpdates); // the launcher screen has a look of its own (ARC-DEV-6423)
                 StartFromLauncher(folder);
                 return;
             }

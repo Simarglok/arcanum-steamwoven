@@ -155,6 +155,8 @@ Not met or not shown:
 
 ## What the prototype has to settle
 
+The [prototype](prototype.md) of [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) answers these on paper and asks the owner about them in its game menu.
+
 - **Path and points before a move.** One source describes them on a pad, the console help of Divinity: Original Sin 2 ([references](references.md)); we read its text and saw no picture. Our game draws no path today, so this is new work in every concept.
 - **Trade.** No source shows it on a pad, and it is not drawn here. Its two bags are the hardest screen of all three concepts.
 - The list of messages is not drawn: concept 2 has it on View, in concepts 1 and 3 it is a part of the logbook page.

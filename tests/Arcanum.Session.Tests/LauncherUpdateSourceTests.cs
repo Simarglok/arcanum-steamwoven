@@ -27,7 +27,7 @@ public sealed class LauncherUpdateSourceTests
     internal static string Build(string tag = Tag, string commit = Commit, string time = "2026-12-28T01:02:03Z", long bytes = 300_000, string? sum = null, string file = Zip, int schema = 1, string system = "windows-x64")
         => $$"""{"schema":{{schema}},"tag":"{{tag}}","commit":"{{commit}}","date":"2026-12-28","time":"{{time}}","later":[1],"packages":[{"system":"amiga"},{"system":"{{system}}","file":"{{file}}","bytes":{{bytes}},"sha256":"{{sum ?? Sum}}"}]}""";
 
-    private static string Release(string tag, string published, bool complete = true, bool draft = false)
+    internal static string Release(string tag, string published, bool complete = true, bool draft = false)
         => $$"""{"tag_name":"{{tag}}","draft":{{(draft ? "true" : "false")}},"published_at":"{{published}}","assets":[{{(complete ? """{"name":"build.json"}""" : "")}}]}""";
 
     private static LauncherUpdateManifest? Parse(string json) => LauncherUpdateManifest.Parse(Encoding.UTF8.GetBytes(json));

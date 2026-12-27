@@ -40,7 +40,7 @@ public partial class LauncherPanel
     /// <summary>The row of the quit choice and the look for updates.</summary>
     private HBoxContainer MakeQuitRow(Color dark)
     {
-        _lookForUpdates = new CheckBox { Name = "LookForUpdates", Text = "Look for a new build when this screen opens", Modulate = dark };
+        _lookForUpdates = new CheckBox { Name = "LookForUpdates", Text = "Look for a new build at every start", Modulate = dark };
         _lookForUpdates.Toggled += on => { if (!_rendering) LookForUpdatesRequested?.Invoke(on); };
         _quitRow = new HBoxContainer { Name = "QuitRow" };
         _quitRow.AddThemeConstantOverride("separation", 32);
