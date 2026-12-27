@@ -45,7 +45,7 @@ public partial class TerrainViewerApp
         var looted = _inventoryHost.Loot(session, holder, item);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
-        PlayTakenItemSound(item);
+        _sound.PlayTakenItemSound(item);
         var (result, message) = WearHeroItem(session, item, slot, name);
         SyncAreaInventory();
         _inventoryStatus = $"took {name}{AreaInventoryHost.Printed(looted)}; {message}";

@@ -281,6 +281,19 @@ public static class HotkeyBarRules
         return new(HotkeyDropKind.Put, -1, entry);
     }
 
+    /// <summary>ARC-UI-5762: the item whose drop sound the end of a drag plays (0x57E8D0, ledger R5762-2): a dragged item's on an entry, its own included (off the bar the item stays on the
+    /// cursor, silent), an item spell's source item wherever the drag ends; a skill and a spell are silent, so null. The session's answer does not matter: a refused item sounds too.</summary>
+    public static string? DropSoundItem(HotkeyDrop drop, HotkeyEntry dragged)
+    {
+        ArgumentNullException.ThrowIfNull(dragged);
+        return dragged.Kind switch
+        {
+            HotkeyKind.Item when drop.Kind is HotkeyDropKind.SameEntry or HotkeyDropKind.Move or HotkeyDropKind.Put => dragged.Item,
+            HotkeyKind.ItemSpell when drop.Kind != HotkeyDropKind.Continue => dragged.Item,
+            _ => null,
+        };
+    }
+
     /// <summary>A left release over an entry's button (0x57DC60): with an item held it drops the item there; while nothing is dragged
     /// it activates the entry; an empty entry does nothing.</summary>
     [OriginalFunction(0x57DC60, OriginalFunctionScope.Partial)]

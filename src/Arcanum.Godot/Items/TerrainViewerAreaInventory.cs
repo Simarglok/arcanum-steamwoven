@@ -283,7 +283,7 @@ public partial class TerrainViewerApp
         var name = _inventoryHost.Name(target.Entity, _hoverNames?.Catalog);
         _inventoryStatus = AreaInventoryHost.Moved(result)
             ? $"picked up {name}{AreaInventoryHost.Printed(result)}" : $"pickup refused: {AreaInventoryHost.NotMoved(result)}";
-        if (AreaInventoryHost.Moved(result)) PlayPickupSound(target.Entity);
+        if (AreaInventoryHost.Moved(result)) _sound.PlayPickupSound(target.Entity);
         GD.Print($"ARC-UI-004 pickup disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         SyncAreaInventory(); RefreshAreaStatus();
     }
@@ -554,6 +554,7 @@ public partial class TerrainViewerApp
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
         if (item == SessionHeroGrid.GoldEntity && drop.Kind != AreaInventoryDropKind.GridMove)
         {
+            _sound.PlayReleasedItemSounds(item);
             _inventoryStatus = $"{name} went back to its place (a sale of coins is NOT READY)";
             _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
             return;
@@ -611,6 +612,7 @@ public partial class TerrainViewerApp
             $"verdict={result?.Verdict?.ToString() ?? "-"} displaced={result?.Displaced ?? "-"} grid={session.QueryHeroGrid().Items.Count} worn={session.QueryEquipment().Worn.Count}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
+        _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         // A wear move's occupant ends up held, in the cell the session gave it (IW3).
         if (drop.Kind == AreaInventoryDropKind.Wear && result is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced })
             _inventoryPanel.Hold(new(displaced, null, 0));
@@ -669,7 +671,7 @@ public partial class TerrainViewerApp
         // ARC-UI-029: a gold pile or an ammunition stack of more than one unit asks how many first.
         if (TakeStackFromBody(holder, item)) return;
         var result = _inventoryHost!.Loot(_areaSession!, holder, item);
-        if (AreaInventoryHost.Moved(result)) PlayTakenItemSound(item);
+        if (AreaInventoryHost.Moved(result)) _sound.PlayTakenItemSound(item);
         var message = AreaInventoryHost.Moved(result)
             ? $"took {_inventoryHost.Name(item, _hoverNames?.Catalog)}{AreaInventoryHost.Printed(result)}" : $"not taken: {AreaInventoryHost.NotMoved(result)}";
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
@@ -726,7 +728,7 @@ public partial class TerrainViewerApp
                 : _inventoryHost!.Loot(_areaSession!, holder, line.Entity);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
             // One pickup sound for the whole take (the first item's), not one voice per item in the same frame.
-            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) PlayTakenItemSound(line.Entity); printed.Append(AreaInventoryHost.Printed(result)); }
+            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayTakenItemSound(line.Entity); printed.Append(AreaInventoryHost.Printed(result)); }
             else refused.Add($"{line.Text}: {AreaInventoryHost.NotMoved(result)}");
         }
         var message = $"took {taken} item(s){printed}" + (refused.Count == 0 ? string.Empty : "; not taken: " + string.Join("; ", refused));

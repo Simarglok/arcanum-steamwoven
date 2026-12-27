@@ -80,7 +80,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected void MoveSoundListener(SoundPoint listener, SoundCatalog catalog) => _sound.MoveSoundListener(listener, catalog);
     private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false) => _sound.PlayCueAt(cue, x, y, size, kind, loop);
     private protected (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid) => _sound.PlayHeroFootstep(grid);
-    private void PlayPickupSound(string item) => _sound.PlayPickupSound(item);
     private void PlayAmmunitionRefusalSound(ObjectSoundFields? weapon, long x, long y) => _sound.PlayAmmunitionRefusalSound(weapon, x, y);
     private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal) => _sound.PlayHeroAmmunitionRefusalSound(refusal);
     private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies) => _sound.PlayStrikeSounds(attacker, weapon, target, targetEntity, resolution, flies);
@@ -104,11 +103,8 @@ public partial class TerrainViewerApp : ISoundPort
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);
     private protected int? AiAlertedSound(string entity) => _sound.AiAlertedSound(entity);
     private protected void PlayNpcFidgetBark(string entity) => _sound.PlayNpcFidgetBark(entity);
-    private void PlayHeroFidgetSound() => _sound.PlayHeroFidgetSound();
     private protected void PlayNpcAttackStartSounds(string entity, bool bark) => _sound.PlayNpcAttackStartSounds(entity, bark);
     private protected void PlayNpcSoundId(string entity, int? id, string kind) => _sound.PlayNpcSoundId(entity, id, kind);
-    private SoundItem? DropSoundFacts(string item) => _sound.DropSoundFacts(item);
-    private void PlayDroppedItemSound(SoundItem? sounding) => _sound.PlayDroppedItemSound(sounding);
 
     // Music and ambient sound of the map and of the main menu.
     private protected SchemePlayer? _schemePlayer => _sound._schemePlayer;
@@ -147,7 +143,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected string? _voiceNotice => _sound._voiceNotice;
     private protected int _voicesPlayed => _sound._voicesPlayed;
     private protected bool PlayInterfaceSound(int id, string what) => _sound.PlayInterfaceSound(id, what);
-    private void PlayTakenItemSound(string item) => _sound.PlayTakenItemSound(item);
     private void TickScriptSounds() => _sound.TickScriptSounds();
     private protected (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) => _sound.PositionInDialog(scripts, target);
     private protected void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where) => _sound.PlayScriptSound(sound, where);

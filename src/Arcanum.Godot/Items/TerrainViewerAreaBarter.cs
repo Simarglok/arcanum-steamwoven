@@ -439,7 +439,7 @@ public partial class TerrainViewerApp
         else if (drop.Kind == AreaInventoryDropKind.Gamble) Gamble(drop.Held.Entity);
         // ARC-UI-1925: the wear moves on the hero's doll (a ring to the other slot, the merchant's item bought and worn).
         else if (drop.Kind is AreaInventoryDropKind.Wear or AreaInventoryDropKind.BuyWear or AreaInventoryDropKind.SellWear) BarterWearDrop(drop);
-        else SyncAreaBarter(force: true);
+        else { _sound.PlayReleasedItemSounds(drop.Held.Entity); SyncAreaBarter(force: true); }
     }
 
     /// <summary>

@@ -116,4 +116,15 @@ public static class AreaInventoryDrag
         if (hit.Slot is { } slot && slot != held.Worn) return new(AreaInventoryDropKind.Wear, held, Slot: slot);
         return new(AreaInventoryDropKind.PutBack, held);
     }
+
+    /// <summary>
+    /// ARC-UI-5762: the item sounds of a release that stays with one holder (ledger R5762-1): the held item's drop sound after the move, on success and on a refusal alike (0x5788C0), and when
+    /// the item only goes back (0x575770); a grid target that is taken or does not fit is silent (the fit test 0x466390 leaves before the sound). A wear move that puts the slot's
+    /// occupant on the cursor adds the occupant's pickup sound (0x5755A0).
+    /// </summary>
+    /// <param name="result">What the session answered; null when nothing was asked of it (the item goes back).</param>
+    [OriginalFunction(0x5788C0, OriginalFunctionScope.Partial)]
+    public static (bool Dropped, string? PickedUp) ReleaseSounds(AreaInventoryDropKind kind, EquipmentMutationResult? result) =>
+        (!(kind is AreaInventoryDropKind.GridMove or AreaInventoryDropKind.TakeOffTo && result?.Failure == GameSessionFailure.GridCellsTaken),
+            kind == AreaInventoryDropKind.Wear && result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant } ? occupant : null);
 }
