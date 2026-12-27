@@ -23,9 +23,12 @@ public partial class AreaSpellBarView : Control
     internal TextureRect _background = null!;
     internal readonly TextureRect[] _colleges = new TextureRect[SpellPaneRules.Colleges];
     internal readonly TextureRect[] _spells = new TextureRect[SpellPaneRules.Ranks];
+    internal readonly AreaKitPane _kit;
     internal AreaSpellBarLook? _look;
     // The button held down with the left button (true a college, its number) and the one under the pointer.
     private (bool College, int Number)? _held, _hovered;
+
+    public AreaSpellBarView() => _kit = new(Render);
 
     /// <summary>A left press on a college's button (its number).</summary>
     public event Action<int>? CollegePressed;
@@ -46,10 +49,12 @@ public partial class AreaSpellBarView : Control
         Size = new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight);
         _background = new TextureRect { Name = "Background", Position = Local(SpellPaneRules.BackgroundX, SpellPaneRules.BackgroundY), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_background);
+        AddChild(_kit);
         for (var c = 0; c < SpellPaneRules.Colleges; c++)
             _colleges[c] = Button("College" + c, Local(SpellPaneRules.CollegeButtonX[c], SpellPaneRules.CollegeButtonY), SpellPaneRules.CollegeButtonSize, college: true, c);
         for (var r = 0; r < SpellPaneRules.Ranks; r++)
             _spells[r] = Button("Spell" + r, Local(SpellPaneRules.SpellButtonX[r], SpellPaneRules.SpellButtonY), SpellPaneRules.SpellButtonSize, college: false, r);
+        AddChild(_kit.Faces);
         Render();
     }
 
@@ -119,10 +124,15 @@ public partial class AreaSpellBarView : Control
         var look = _look;
         _background.Texture = look?.Background;
         _background.Visible = look?.Background is not null;
+        _kit.Show(SpellPaneRules.BackgroundArt, _background);
         for (var c = 0; c < _colleges.Length; c++)
             DrawButton(_colleges[c], look?.Colleges.FirstOrDefault(button => button.Number == c), college: true);
         for (var r = 0; r < _spells.Length; r++)
+        {
             DrawButton(_spells[r], look?.Spells.ElementAtOrDefault(r), college: false);
+            _kit.LayIcon(_spells[r]);
+        }
+        _kit.ShowFaces();
     }
 
     // A button's frame (GB4): down while held with the pointer over it, or the selected college; lit (two steps) under the pointer; else

@@ -19,12 +19,13 @@ public static class AreaKitPanels
     };
 
     /// <summary>
-    /// The panes of the bottom strip's message window and their kit parts: the message window, the skills, the order line, the magick weapon, the quantity and the map note. They lie in the strip's own window, where the original paints a black seam round
+    /// The panes of the bottom strip's message window and their kit parts: the message window, the spells, the skills, the order line, the magick weapon, the quantity and the map note. They lie in the strip's own window, where the original paints a black seam round
     /// them and no shadow, so the shared shadow is not cast. (ARC-UI-5803)
     /// </summary>
     public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> Panes { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
     {
         [AreaMessageLayout.BackgroundArt] = new("hardware.dialoguewindow", 1476, 384),
+        [SpellPaneRules.BackgroundArt] = new("plate.spell_ro", 1476, 384),
         [SkillPaneRules.BackgroundArt] = new("hardware.skill_rot", 1476, 384),
         [OrderLine.BackgroundArt] = new("hardware.broadcast_rot", 1476, 384),
         [MagickWeaponPaneRules.BackgroundArt] = new("hardware.magickweapon_rot", 1476, 384),

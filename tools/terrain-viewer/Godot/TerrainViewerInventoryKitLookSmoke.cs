@@ -61,6 +61,7 @@ public partial class ViewerToolsApp
         OpenInventory(); await frames(6);
         require(InventoryOpen, "the inventory opens");
         await Lens("inventory", _inventoryPanel!._area, () => _inventoryPanel._area._scale, () => AreaInventoryHole.Corner(AreaInventoryMode.Own));
+        await CaptureInventoryFillsAsync(tag, frames, require);
         EndInventory(); await frames(3);
         require(await WithPartnerWindowsAsync(frames, require, async (name, area) =>
         {

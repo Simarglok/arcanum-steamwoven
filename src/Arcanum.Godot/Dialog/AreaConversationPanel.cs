@@ -163,6 +163,7 @@ public partial class AreaConversationPanel : CanvasLayer
         foreach (var control in new Control[] { _header, _headerArt, _options, _outcome, _outcomeArt, _effects, _effectsArt, _leave, _hint, _hintArt })
             contents.AddChild(control);
         GetViewport().SizeChanged += ResizePanel;
+        InterfaceHd.Changed += TextFontChanged;
         ResizePanel(); Hide();
     }
 
@@ -570,5 +571,8 @@ public partial class AreaConversationPanel : CanvasLayer
         if (_originalRows) { if (_hoverStale || _pointer is not null) RefreshHover(); LightRows(); }
         ResizePanel();
     }
-    public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
+    public override void _ExitTree() { GetViewport().SizeChanged -= ResizePanel; InterfaceHd.Changed -= TextFontChanged; }
+
+    // The HD switch changed the text font's widths: the paragraphs lay themselves out again, and the next frame gives the rows and the band the size of theirs. (ARC-UI-4339)
+    private void TextFontChanged() { _bandWidth = DialogReplyBand.MinWidth; _artDirty = true; }
 }

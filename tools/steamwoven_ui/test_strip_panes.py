@@ -26,7 +26,7 @@ def synthetic(name: str) -> np.ndarray:
     for shapes, field in zip(pane.brasses, pane.fields):
         art[sp.depth_of(shapes, x, y) > 0, :3] = BRASS
         art[sp.rim_of(field, x, y) < 0, :3] = 6
-    for at in (*pane.rings, *pane.sockets):
+    for at in (*pane.rings, *pane.sockets, *pane.domes):
         art[np.hypot(x - at.x, y - at.y) < at.outer, :3] = BRASS
     for a, b, c, d in pane.wells:
         art[b:d, a:c, :3] = IRON * 0.8
@@ -38,7 +38,7 @@ class StripPaneTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         random = np.random.default_rng(3)
         forge, fine = random.normal(0, 0.05, (448, 1664)), random.normal(0, 4, sp.SIZE[::-1])
-        cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER)}
+        cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER, sp.SPELL)}
         cls.ring = sp.ring_part(synthetic(sp.NOTE), fine)
         cls.x, cls.y = ip.grid(sp.SIZE, sp.UNITS)
 
@@ -92,6 +92,44 @@ class StripPaneTests(unittest.TestCase):
             for at, (x, y) in zip(middles, corners):
                 self.assertAlmostEqual(x + float(found[1]), at.x, delta=0.005)
                 self.assertAlmostEqual(y + float(found[2]), at.y, delta=0.005)
+
+    def test_a_spells_icon_stands_in_the_middle_of_its_well(self) -> None:
+        source = (Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud/SpellPane.cs").read_text(encoding="utf-8")
+        xs = [int(v) for v in re.search(r"SpellButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
+        left, top, y, side = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "SpellButtonY", "SpellButtonSize"))
+        self.assertEqual([(x - left + side / 2, y - top + side / 2, side) for x in xs],
+                         [((a + c) / 2, (b + d) / 2, c - a - 2 * sp.SUNK) for a, b, c, d in sp.PANES[sp.SPELL].wells])
+
+    def test_a_skills_plate_stands_in_the_middle_of_its_well(self) -> None:
+        root = Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud"
+        source = (root / "SkillPane.cs").read_text(encoding="utf-8")
+        xs = [int(v) for v in re.search(r"ButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
+        left, top, y = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "ButtonY"))
+        # The icon's last 2 units are its own shadow, so its plate is 30 units wide.
+        self.assertEqual([(x - left + 15, y - top + 16) for x in xs], [((a + c) / 2, (b + d) / 2) for a, b, c, d in sp.PANES[sp.SKILL].wells])
+
+    def test_the_iron_under_the_spell_panes_bar_is_the_originals(self) -> None:
+        parts, shades = sp.hidden_by(sp.PANES[sp.SPELL])
+        self.assertTrue((parts | shades)[102, 20:390].all())
+        self.assertFalse((parts | shades)[103:105, 20:390].any())
+
+    def test_the_iron_between_the_college_rings_is_the_originals(self) -> None:
+        parts, shades = sp.hidden_by(sp.PANES[sp.SPELL])
+        gy, gx = np.mgrid[:sp.UNITS[1], :sp.UNITS[0]] + 0.5
+        free = np.minimum.reduce([np.hypot(gx - at.x, gy - at.y) for at in sp.PANES[sp.SPELL].domes]) > 12.5
+        self.assertFalse((parts | shades)[free & (gy < 33) & (gx > 5) & (gx < 405)].any())
+
+    def test_a_college_ring_has_a_worked_surface_of_its_own(self) -> None:
+        # On an even ring of the original the form and the wear are the tool's: dark edges, a bright line, and no two rings alike.
+        picture, rings = self.pictures[sp.SPELL][..., :3] @ ip.ts.LUMA, sp.PANES[sp.SPELL].domes
+        middle, edge, marks = [], [], []
+        for at in rings[4:7]:
+            radius, angle = np.hypot(self.x - at.x, self.y - at.y), np.arctan2(self.y - at.y, self.x - at.x)
+            middle.append(picture[np.abs(radius - 11.2) < 0.2].mean())
+            edge.append(picture[np.abs(radius - 11.85) < 0.12].mean())
+            marks.append([picture[(np.abs(radius - 11.0) < 0.5) & (np.abs(angle - turn) < 0.08)].mean() for turn in np.arange(-3, 3, 0.2)])
+        self.assertGreater(min(middle), 1.2 * max(edge))
+        self.assertLess(np.corrcoef(marks[0], marks[1])[0, 1], 0.95)
 
     def test_a_missing_art_is_named(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
