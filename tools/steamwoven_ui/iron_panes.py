@@ -228,7 +228,7 @@ def shadow(iron: np.ndarray, rounds: tuple[Round, ...], x: np.ndarray, y: np.nda
 
 
 def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np.ndarray, size: tuple[int, int], grain: np.ndarray, worked: tuple | None = None) -> np.ndarray:
-    """Ring, dome and sign laid on the iron. `worked` (the wear of the common brass, how dark the ring's two edges are, how bright the thin line on its back is): a ring with a worked surface, its wear that of its own place, its mean colour the original's."""
+    """Ring, dome and sign laid on the iron. `worked` (the wear of the common brass, how dark the ring's two edges are, how bright the thin line on its back is, the share of `drawn_crisp`): a ring with a worked surface, its wear that of its own place, its mean colour the original's."""
     k = size[0] / art.shape[1]
     radius, angle = np.hypot(x - at.x, y - at.y), np.arctan2(y - at.y, x - at.x)
     near = radius < at.outer + 1
@@ -254,7 +254,14 @@ def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np
     return picture
 
 
-def worked_ring(art: np.ndarray, at: Round, radius: np.ndarray, angle: np.ndarray, cover: np.ndarray, corner: tuple[int, int], k: float, wear: float, dark: float, bright: float) -> np.ndarray:
+def drawn_crisp(image: np.ndarray, cover: np.ndarray, share: float, soft: float = 1.5) -> np.ndarray:
+    """The picture with its fine detail stronger by `share`: the viewer lays a pane between device pixels, and the linear reading takes about that much of it away."""
+    weight = ndi.gaussian_filter(cover, soft) + 1e-6
+    slow = np.dstack([ndi.gaussian_filter(image[..., c] * cover, soft) for c in range(3)]) / weight[..., None]
+    return np.clip(image + share * (image - slow) * cover[..., None], 0, 255)
+
+
+def worked_ring(art: np.ndarray, at: Round, radius: np.ndarray, angle: np.ndarray, cover: np.ndarray, corner: tuple[int, int], k: float, wear: float, dark: float, bright: float, crisp: float) -> np.ndarray:
     """The brass of a narrow ring with its form drawn: both edges fall off dark, a thin crisp line runs on its back, brightest at the upper left, and the common wear lies over it. Its colour is read along the circle only, so no pixel step of the original crosses it."""
     middle = (at.dome + at.outer) / 2
     ring = samples(art, at, at.dome + 0.2, at.outer - 0.4, np.ones(art.shape[:2], bool), 0.6, 0.9, np.full_like(radius, middle), angle)
@@ -262,7 +269,7 @@ def worked_ring(art: np.ndarray, at: Round, radius: np.ndarray, angle: np.ndarra
     lit = 0.5 + 0.5 * np.cos(angle + 0.75 * np.pi)
     form = 1 - dark * np.maximum(np.clip(1 - across / 0.24, 0, 1), np.clip((across - 0.78) / 0.22, 0, 1)) + bright * (0.35 + 0.65 * lit) * np.exp(-0.5 * ((across - 0.62) / 0.11) ** 2)
     on = cover * np.clip((radius - at.dome) * k + 0.5, 0, 1)
-    done = brass.worn(ring * form[..., None], on, at=corner, strength=wear, edge=0.0)
+    done = drawn_crisp(brass.worn(ring * form[..., None], on, at=corner, strength=wear, edge=0.0), on, crisp)
     gy, gx = np.mgrid[:art.shape[0], :art.shape[1]] + 0.5
     band = np.abs(np.hypot(gx - at.x, gy - at.y) - middle) < (at.outer - at.dome) / 2
     return np.clip(done * art[band][:, :3].mean(0) / ((done * on[..., None]).sum((0, 1)) / on.sum()), 0, 255)

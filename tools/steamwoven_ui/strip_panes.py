@@ -72,7 +72,8 @@ CRISP, CRISP_SOFT = 0.9, 0.35                         # the share and the width 
 RING, RING_SIZE = "hardware.pane_ring", 192           # the ring of the panes' round buttons, its middle the canvas's
 RING_IN, RING_FULL = 17.35, 17.75                     # units: where the ring's dim inner bevel begins under the dome and where it is whole
 STAIN_SPECK, STAIN_EDGE, STAIN_FLOW, STAIN_CLEAR = (2.0, 6.0), 0.26, ((9.0, 0.35), (3.2, 0.3), (1.4, 0.22)), 0.6      # of the spell pane's iron: its stains have hard, broken edges, as the original's and no softer than the old pack's
-DOME_RING = 4.0, 0.65, 0.5                            # the wear, the dark edges and the bright line of a college's ring, 2 units wide
+STAIN_CRISP = 0.8                                    # of `iron_panes.drawn_crisp`
+DOME_RING = 4.5, 0.68, 0.55, 1.1                      # the wear, the dark edges and the bright line of a college's ring, 2 units wide
 DOME_SHADE = 0.55, 0.9, 0.6                          # units, units, share: the shadow of a college's ring
 SUNK = 2                                             # units: the edge of a well
 SLOT = (0.5, 2.7)                                   # units: half the width and half the length of a screw's cross
@@ -210,6 +211,8 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
     crisp = {"speck": STAIN_SPECK}, {"soft_edge": STAIN_EDGE, "flow": STAIN_FLOW, "clear": STAIN_CLEAR}
     bare = ip.calm(bare, np.ones_like(known), **(crisp[0] if name == SPELL else {}))
     iron = ip.forged(bare[..., :3], np.ones_like(known), forge, SIZE, ip.FORGE_AT, **(crisp[1] if name == SPELL else {}))
+    if name == SPELL:
+        iron = ip.drawn_crisp(iron, np.ones(x.shape), STAIN_CRISP)
     iron = mf.lips(iron, art, x, y, fine[:SIZE[1], :SIZE[0]] / fine.std())
     for at in pane.wells:
         iron = well(iron, art, at, x, y, rough)
