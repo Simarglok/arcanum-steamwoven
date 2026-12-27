@@ -27,13 +27,13 @@ public sealed class AreaHoverRingTests
         return new(visual, AreaFrameKey.From(visual), new(width, height, rgba), deltaX, deltaY);
     }
 
-    private static AreaDrawCommand Body(int destX, int destY, (int X, int Y)? hot, int wadeRows = 0)
+    private static AreaDrawCommand Body(int destX, int destY, (int X, int Y)? hot)
     {
         var key = new AreaObjectKey(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 1, 100, new string('b', 64), 100);
         var visual = new AreaVisualKey(AreaSourceKind.Mobile, new(new string('a', 64), 1, 1), 1, new string('c', 64));
         var frame = new AreaFrameKey(new(new(AreaSourceRole.Loose, 1), 0, 0, 0, 0, 0, new string('d', 64)), 0, 0, 0, "p", new string('e', 64), 1, new string('f', 64));
         return new AreaDrawCommand(visual, frame, key, new TerrainRect(0, 0, 40, 60), new TerrainRect(destX, destY, 40, 60), false, false, 4, 5, 6, 0, 0, 255, false)
-        { Hot = hot, WadeRows = wadeRows, ArtClass = 2 };
+        { Hot = hot, ArtClass = 2 };
     }
 
     [TestMethod]
@@ -105,7 +105,7 @@ public sealed class AreaHoverRingTests
     {
         var frame = Frame(468, 0, 80, 40, 40, 20);
         var dry = AreaHoverRingRules.Command(Body(100, 200, (18, 52)), frame)!;
-        var wading = AreaHoverRingRules.Command(Body(100, 200, (18, 52), wadeRows: 15), frame)!;
+        var wading = AreaHoverRingRules.Command(AreaBodyStyleRules.Sink(Body(100, 200, (18, 52)), true), frame)!;
         Assert.AreEqual(dry.Destination.X, wading.Destination.X);
         Assert.AreEqual(dry.Destination.Y + 15, wading.Destination.Y);
         Assert.IsNull(AreaHoverRingRules.Command(Body(100, 200, null), frame));

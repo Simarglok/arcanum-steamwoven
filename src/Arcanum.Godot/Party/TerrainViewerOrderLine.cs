@@ -106,7 +106,7 @@ public partial class TerrainViewerApp
         // OL2: the PC's own text is floated over the PC first (callback 0x5FDC88 of 0x4C31A0).
         Bubble(HeroFloater, text);
         IssueAreaOrder("Enter", new(CompanionOrderType.None, CompanionOrderAddressing.Text, [], Tile: PointerCell())
-            { Text = text, Keywords = keywords, Target = OrderTarget(_hoverKey) });
+            { Text = text, Keywords = keywords, Target = OrderTarget(HoveredKeyNow) });
     }
 
     /// <summary>The hero's state for the speech-state table (0x4F6B70): unconscious (0x45D800) or asleep (0x45D870, the session's overlay of the hero's critter flag 0x1000; the hero has no stored flags).</summary>

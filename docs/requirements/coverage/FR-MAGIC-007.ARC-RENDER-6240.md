@@ -4,4 +4,4 @@ The eye candy of a wading object stands 15 pixels lower, at half size too, and n
 
 ## Left
 
-The hero and a creature that walks into water do not begin to wade (#6282).
+Nothing: who walks into water begins to wade since [ARC-WORLD-6282](FR-NAV-002.ARC-WORLD-6282.md).

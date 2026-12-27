@@ -61,8 +61,8 @@ public sealed class AreaAiSkillTests
 
     private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Item);
 
-    // ARC-AI-2663: where the item (Entity 1) lies: the NPC's own list (default), another NPC's list (Entity 2), a junk pile of the map's data (Entity 3, prototype 3043), loose on the ground.
-    public enum Place { Npc, OtherNpc, MapPile, Ground }
+    // ARC-AI-2663: where the item (Entity 1) lies: the NPC's own list (default), another NPC's list (Entity 2), a junk pile of the map's data (Entity 3, prototype 3043), loose on the ground, the NPC's substitute container (Entity 3: field 0x126).
+    public enum Place { Npc, OtherNpc, MapPile, Ground, Substitute, OwnAndSubstitute }
 
     private static AreaObjectRecord PileRow(int index, CellCoord at) => new(Key(index), 0, 2, SessionObjectFacts.JunkPilePrototypeFile, "p", "p", "r", "s", AreaScope.Core, null, at.X, at.Y,
         Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
@@ -71,15 +71,20 @@ public sealed class AreaAiSkillTests
             Array(30), Empty(31), Field(36, 0), Field(38, 0),
         ], true, true, true);
 
-    private static Scene Open(uint critterFlags = 0, bool hero = false, Func<AreaAiScene, AreaAiScene>? tweak = null, long repair = 0, int itemPoints = 10, int itemDamage = 0, uint spellFlags = 0, GameSessionOwner? with = null, Place place = Place.Npc, uint objectFlags = 0)
+    private static Scene Open(uint critterFlags = 0, bool hero = false, Func<AreaAiScene, AreaAiScene>? tweak = null, long repair = 0, int itemPoints = 10, int itemDamage = 0, uint spellFlags = 0, GameSessionOwner? with = null, Place place = Place.Npc, uint objectFlags = 0, CellCoord? boxCell = null)
     {
         var session = with ?? (hero ? ConversationSessionFixture.CreateWithHero() : ConversationSessionFixture.Create());
         var rows = new List<AreaObjectRecord> { Npc(0, critterFlags, repair, spellFlags, objectFlags), Item(1, itemPoints, itemDamage) };
-        var holders = new List<SessionSeedHolder> { new(Entity(0), SessionHolderKind.Npc, false, false, [], place == Place.Npc ? [Entity(1)] : []) };
+        var holders = new List<SessionSeedHolder> { new(Entity(0), SessionHolderKind.Npc, false, false, [], place is Place.Npc or Place.OwnAndSubstitute ? [Entity(1)] : []) };
         if (place == Place.OtherNpc) { rows.Add(Npc(2)); holders.Add(new(Entity(2), SessionHolderKind.Npc, false, false, [], [Entity(1)])); }
         if (place == Place.MapPile) { rows.Add(PileRow(3, new(12, 22))); holders.Add(new(Entity(3), SessionHolderKind.Container, false, false, [], [Entity(1)])); }
+        var both = place == Place.OwnAndSubstitute;
+        var box = both || place == Place.Substitute;
+        if (box) { rows.Add(PileRow(3, boxCell ?? new(12, 22))); holders.Add(new(Entity(3), SessionHolderKind.Container, false, false, [], [Entity(both ? 4 : 1)])); }
+        if (both) rows.Add(Item(4));
+        var substitutes = box ? new Dictionary<string, AreaSubstituteContainer> { [Entity(0)] = new(Entity(3), 0, boxCell ?? new(12, 22)) } : null;
         var seeded = new SessionSeedItem(Entity(1), new(Healing, 1, 0, place == Place.Ground ? -1 : 0, null, []), place == Place.Ground ? new CellCoord(12, 20) : null);
-        var map = new AreaInventoryMap(1, new(holders, [seeded]), rows.ToDictionary(row => Entity(row.Key.SourceIndex)));
+        var map = new AreaInventoryMap(1, new(holders, both ? [seeded, new(Entity(4), new(Healing, 1, 0, 0, null, []), null)] : [seeded]), rows.ToDictionary(row => Entity(row.Key.SourceIndex)), substitutes: substitutes);
         var inventory = new AreaInventoryHost([map]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory);
@@ -231,6 +236,49 @@ public sealed class AreaAiSkillTests
         Assert.IsTrue(heal.ItemDestroyed || heal.UsesLeft is Uses - 1, "the heal spends a use");
         var after = session.QueryLife(host.AiLifeTarget(npc)!).View!.Status.HitPoints;
         Assert.IsTrue(heal.Check!.Success ? after > hurt : after == hurt, $"a success heals, a failure does not: {hurt} -> {after}");
+    }
+
+    [TestMethod]
+    public void A_hurt_npc_without_a_leader_heals_itself_with_the_healing_item_of_its_substitute_container()
+    {
+        var (session, host, npc, item) = Open(place: Place.Substitute);
+        Assert.IsTrue(session.QueryHolderItems(Entity(3))!.Any(held => held.Entity == item), "the item is the container's");
+        Assert.AreEqual(item, host.HealingItem(npc), "the container is searched when the NPC's own list has none (0x4C91F0, 0x45F650)");
+        Assert.IsTrue(host.HealerFacts(npc)!.Value.SkillAllowed, "the talk's healing reply reads the same search");
+        var life = host.AiLifeTarget(npc)!;
+        var blow = session.QueryLife(life).View!.Status.MaxHitPoints / 6;
+        for (var uses = Uses; uses > 0;)
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = blow }).Disposition);
+            var hurt = session.QueryLife(life).View!.Status.HitPoints;
+            Assert.IsTrue(host.Heal(npc), "the heal step chose");
+            host.Perform(npc);
+            var now = 0L;
+            var heal = Run(host, npc, ref now).Single(n => n.Kind == AreaAiNoticeKind.Skill).Heal ?? throw new AssertFailedException(host.TraceOf(npc)?.Skill ?? "no heal");
+            Assert.AreEqual(GameSessionDisposition.Changed, heal.Disposition, $"{heal.Failure}");
+            Assert.AreEqual(heal.Check!.Success, session.QueryLife(life).View!.Status.HitPoints > hurt);
+            Assert.AreEqual(uses <= heal.Heal!.Value.UsesSpent, heal.ItemDestroyed);
+            uses -= heal.Heal.Value.UsesSpent;
+            Assert.AreEqual(uses > 0, session.QueryHolderItems(Entity(3))!.Any(held => held.Entity == item), "the item stays the container's until its last use, then the container has lost it");
+        }
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = blow }).Disposition);
+        Assert.IsNull(host.HealingItem(npc), "none is left");
+        Assert.IsFalse(host.Heal(npc));
+    }
+
+    [TestMethod]
+    public void The_substitute_container_is_not_searched_from_too_far_or_for_a_led_npc_and_the_own_item_comes_first()
+    {
+        Assert.AreEqual(Entity(1), Open(place: Place.Substitute, boxCell: new(30, 20)).Host.HealingItem(Entity(0)), "20 tiles away");
+        Assert.IsNull(Open(place: Place.Substitute, boxCell: new(31, 20)).Host.HealingItem(Entity(0)), "21 tiles away");
+        var walked = Open(place: Place.Substitute, boxCell: new(31, 20));
+        walked.Host.AttemptSkill(walked.Npc, walked.Npc, AiPassChoice.HealSkill, walked.Item);
+        Assert.AreEqual(GameSessionDisposition.Changed, walked.Host.DrainNotices().Single().Heal?.Disposition, "the attempt asks nothing of the item's holder: one chosen before the NPC walked away is still used");
+        Assert.AreEqual(Entity(1), Open(place: Place.OwnAndSubstitute).Host.HealingItem(Entity(0)), "the NPC's own item, not the container's");
+        var (session, host, npc, item) = Open(place: Place.Substitute, hero: true);
+        Assert.AreEqual(item, host.HealingItem(npc));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+        Assert.IsNull(host.HealingItem(npc), "an NPC with a leader has no substitute container (0x45DE00)");
     }
 
     [TestMethod]

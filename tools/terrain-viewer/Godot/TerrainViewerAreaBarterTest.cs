@@ -1374,22 +1374,34 @@ public partial class ViewerToolsApp
         // The doll button's top-left corner and the bag button's right end: the synthetic buttons (80 pixels wide) overlap, and the point on the bag button's free part is right of the doll button's.
         var dollPoint = new Vector2(AreaHeroDollToggle.DollButton.X + 2, AreaHeroDollToggle.DollButton.Y + 2);
         var bagPoint = new Vector2(AreaHeroDollToggle.BagButton.X + area.Look!.Art[AreaLootArtLayout.BagButtonArt].GetWidth() - 2, AreaHeroDollToggle.BagButton.Y + 2);
-        Require(area.HeroToggleAt(dollPoint) == true && area.HeroToggleAt(bagPoint) == false && area.HeroToggleAt(new(100, 100)) is null, "the buttons are hit at their places");
+        // On no button and beside the round view, where a release closes the window (IW34).
+        var away = new Vector2(120, 60);
+        Require(area.HeroToggleAt(dollPoint) == true && area.HeroToggleAt(bagPoint) == false && area.HeroToggleAt(away) is null, "the buttons are hit at their places");
         var sounds = new List<int>();
         void Heard(int sound) => sounds.Add(sound);
         area.SoundRequested += Heard;
+        var inPlay = area.InterfaceRules;
         try
         {
             Require((area.ButtonFrame(AreaWindowButton.HeroDoll), area.ButtonFrame(AreaWindowButton.HeroBag)) == (0, 1), "the bag button is down at the open");
             area.PressAt(dollPoint);
             Require(area.HeroDoll && (area.ButtonFrame(AreaWindowButton.HeroDoll), area.ButtonFrame(AreaWindowButton.HeroBag)) == (1, 0), "the press sets the toggle and swaps the frames");
-            area.ReleaseAt(new(100, 100));
+            area.ReleaseAt(away);
             Require(area.HeroDoll, "a release away from the button changes nothing");
             area.PressAt(dollPoint); area.ReleaseAt(dollPoint);
             Require(area.HeroDoll && area.Held is null, "a press on the chosen button does nothing more");
             Require(sounds.SequenceEqual([AreaGameBarLayout.PressSound]), "ARC-UI-4289 (IW48): only the press that switches is heard; the chosen button's press and the releases are silent: " + string.Join(",", sounds));
-            // ARC-UI-4289 (CHW29): a member of the pair is never held, so the press dragged onto the other one chooses it at the next due repeat.
+            // In Steamwoven a press answers only the button it began on: dragged onto the other one, or from an empty place onto it, it chooses nothing (ARC-UI-5667).
+            area.InterfaceRules = () => InterfaceRuleProfile.Steamwoven;
             var due = (long)Time.GetTicksMsec() + 1000;
+            foreach (var from in new[] { dollPoint, away })
+            {
+                area.PressAt(from); area.MoveAt(bagPoint); area.PollHeld(due); area.PollHeld(due + 251); area.ReleaseAt(bagPoint);
+                Require(area.HeroDoll && sounds.Count == 1, $"a press begun at {from} chooses no other button in Steamwoven");
+            }
+            // ARC-UI-4289 (CHW29): in the original a member of the pair is never held, so the press dragged onto the other one chooses it at the next due repeat.
+            area.InterfaceRules = () => InterfaceRuleProfile.Original;
+            due = (long)Time.GetTicksMsec() + 1000;
             area.PressAt(dollPoint); area.MoveAt(bagPoint);
             Require(area.HeroDoll, "a drag onto the other button chooses nothing by itself");
             area.PollHeld(due);
@@ -1430,6 +1442,6 @@ public partial class ViewerToolsApp
             Require(!area.HeroDoll, "the open clears the toggle");
             return $"hero doll toggle shown, set, slot {(worn is null ? "-" : worn.Slot.ToString())}, cleared";
         }
-        finally { area.SoundRequested -= Heard; }
+        finally { area.InterfaceRules = inPlay; area.SoundRequested -= Heard; }
     }
 }

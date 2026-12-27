@@ -24,7 +24,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="ItemDurabilityRules.SkillRepairAmount"/> (the whole maximum with the fate, else maximum × effectiveness / 100, at
     /// least 1 above an effectiveness of 0) and lowers the adjustment by the training's share
     /// (<see cref="ItemDurabilityRules.SkillRepairAdjustmentPercent"/>); an item without damage, unless broken and the hero a master, is not
-    /// touched (<see cref="ItemRepairStatus.NothingToRepair"/>). No action points, no experience. The check, the fate and the
+    /// touched (<see cref="ItemRepairStatus.NothingToRepair"/>). No action points (ledger R5764-3), no experience. The check, the fate and the
     /// item are one revision. Refused before anything is rolled: no hero, or a dead or unconscious one
     /// (<see cref="GameSessionFailure.RepairUnavailable"/>), an invalid item or baseline (<see cref="GameSessionFailure.InvalidItem"/>),
     /// an item the hero does not hold or the session deleted (<see cref="GameSessionFailure.ItemNotAvailable"/>), the version.

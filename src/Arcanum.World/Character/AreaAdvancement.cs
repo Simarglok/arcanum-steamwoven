@@ -138,6 +138,8 @@ public static class AreaAdvancement
             else if (!rules.WaitingFollowersStepOnlyNearPc
                 && session.DeferFollowerLevel(session.Version, entity, step).Disposition == GameSessionDisposition.Changed) deferred.Add(entity);
         }
+        // The level recalculation 0x4A69C0 ends with the Educator update 0x4C2950, after both loops: a follower is taught at the skill levels its own step gave it.
+        AreaEducator.Teach(session, npc);
         return new(raised.AsReadOnly(), deferred.AsReadOnly(), applied.AsReadOnly());
     }
 

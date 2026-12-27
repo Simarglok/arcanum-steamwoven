@@ -12,7 +12,8 @@ namespace Arcanum.World;
 /// <param name="Shrunk">Whether the body is drawn at half size (the frame and its hotspot halved, 0x443620).</param>
 /// <param name="Alpha">The constant alpha of the body: 255, or <see cref="AreaBodyStyleRules.TranslucentAlpha"/> for a translucent (or seen invisible) body.</param>
 /// <param name="Additive">ARC-RENDER-5610: whether the blit flags ask for the additive draw (0x10, what Body of Air, Fire and Water write, 0x452B00): the body's colours are added to the ground, unlit.</param>
-public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha, bool Additive = false)
+/// <param name="Wades">Whether the body stands in water, 15 pixels lower with its lowest rows see-through: true or false whatever the drawn command says, null as it is drawn.</param>
+public readonly record struct AreaBodyStyle(bool Drawn, bool Shrunk, int Alpha, bool Additive = false, bool? Wades = null)
 {
     /// <summary>The body as the data draws it.</summary>
     public static AreaBodyStyle Plain { get; } = new(true, false, 255);
@@ -41,7 +42,8 @@ public static class AreaBodyStyleRules
     /// can see invisible objects (<see cref="Drawn"/>, <see cref="ConstantAlpha"/>, the shrink flag).
     /// </summary>
     public static AreaBodyStyle Of(int objectFlags, int blitFlags, bool seesInvisible) =>
-        new(Drawn(objectFlags, seesInvisible), (objectFlags & Shrunk) != 0, ConstantAlpha(objectFlags, blitFlags), (blitFlags & AdditiveBlit) != 0);
+        new(Drawn(objectFlags, seesInvisible), (objectFlags & Shrunk) != 0, ConstantAlpha(objectFlags, blitFlags), (blitFlags & AdditiveBlit) != 0,
+            AreaOverlayPartRules.Wades(unchecked((uint)objectFlags)) ? true : null);
 
     /// <summary>The draw-list builder (0x43B390) skips the body of a don't-draw object (0x100) and of an invisible one (0x200) when the local player cannot see invisible; the overlays beside it are drawn either way.</summary>
     [OriginalFunction(0x43B390, OriginalFunctionScope.Partial)]
@@ -54,7 +56,7 @@ public static class AreaBodyStyleRules
 
     /// <summary>(Not built: an un-shrink, a run clearing a 0x80 the data stored, and a run clearing an additive 0x10 the data stored: the body stays as the data draws it.) The style that changes a body drawn as <paramref name="data"/> says (the data's own object flags) into the one <paramref name="now"/> asks for: what is left to apply to the commands the scene plan made.</summary>
     public static AreaBodyStyle Delta(AreaBodyStyle data, AreaBodyStyle now) =>
-        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive);
+        new(now.Drawn, now.Shrunk && !data.Shrunk, now.Alpha, now.Additive && !data.Additive, now.Wades ?? (data.Wades is null ? null : false));
 
     /// <summary>
     /// The command with <paramref name="style"/> applied: the additive draw in place of any other blend, unlit (0x442520, 0x443170), or its constant alpha, lit as before (ARC-RENDER-5619: the object flags 0x40 and 0x200 keep the light's colour, only the blit flags lose it; a body that already blends another way keeps its blend), and the shrink (<see cref="Shrink"/>). The caller drops an undrawn body.
@@ -65,16 +67,46 @@ public static class AreaBodyStyleRules
         ArgumentNullException.ThrowIfNull(command);
         var result = command;
         // The additive bit is the elemental body's: a critter still drawn in its own human or unique body (a companion's, a fallen pose: not built) stays as it is.
-        if (style.Additive && command.ArtClass is not (2 or 13 or 14)) result = result with { Additive = true, Multiply = false, Alpha = 255, Unlit = true };
+        if (style.Additive && command.ArtClass is not (2 or 13 or 14)) result = result with { Additive = true, Multiply = false, Alpha = 255, Unlit = true, WadeRows = 0 };
         else if (style.Alpha != 255 && !command.Additive && !command.Multiply && command.Alpha == 255) result = result with { Alpha = style.Alpha };
-        return style.Shrunk ? Shrink(result) : result;
+        if (style.Shrunk) result = Shrink(result);
+        return style.Wades is { } wades ? Sink(result, wades) : result;
     }
 
     /// <summary>
-    /// ARC-INPUT-5724 (ledger SHP1–SHP3): the command the pick tests for a body drawn with <paramref name="style"/>. The original's screen pick (0x43D9F0) takes the object rectangle (0x43DFD0), halved for a shrunk object like the drawn
-    /// one, and reads the frame's pixel at twice the point's offset in it. It reads neither don't-draw nor invisible, so the rest of the style changes nothing here.
+    /// A frame's width, height or hotspot coordinate in the object rectangle, whose registry row and mark are <see cref="Sink"/>'s (ledger R6290-1): times the object's <paramref name="scale"/> in percent, rounded to the nearest whole pixel as an eye-candy part is
+    /// (<see cref="AreaOverlayPartRules.Scaled"/>), then for a <paramref name="shrunk"/> object shifted right by one.
     /// </summary>
-    public static AreaDrawCommand Picked(AreaDrawCommand command, AreaBodyStyle style) => style.Shrunk ? Shrink(command) : command;
+    public static int Sized(int value, int scale, bool shrunk) => AreaOverlayPartRules.Scaled(value, scale) >> (shrunk ? 1 : 0);
+
+    /// <summary>
+    /// The command of a body that stands in water, or no longer does: the object rectangle (0x43DFD0) lies <see cref="AreaOverlayPartRules.WadingShift"/> pixels lower, neither scaled nor halved, and the lowest
+    /// <see cref="AreaScenePlan.WadingRows"/> rows as drawn (all rows of a flat body) are see-through (0x43B390). Those rows replace only the alpha modes, so an additive or multiply body is lowered and keeps its blend.
+    /// </summary>
+    [OriginalFunction(0x43DFD0, OriginalFunctionScope.Partial)]
+    public static AreaDrawCommand Sink(AreaDrawCommand command, bool wades)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.Sunk == wades) return command;
+        var at = command.Destination;
+        return command with
+        {
+            Destination = new TerrainRect(at.X, checked(at.Y + (wades ? AreaOverlayPartRules.WadingShift : -AreaOverlayPartRules.WadingShift)), at.Width, at.Height),
+            Sunk = wades, WadeRows = !wades || command.Additive || command.Multiply ? 0 : WadingRows(command, at.Height),
+        };
+    }
+
+    private static int WadingRows(AreaDrawCommand command, int height) => command.Phase == 4 ? Math.Min(AreaScenePlan.WadingRows, height) : height;
+
+    /// <summary>
+    /// ARC-INPUT-5724 (ledger SHP1–SHP3): the command the pick tests for a body drawn with <paramref name="style"/>. The original's screen pick (0x43D9F0) takes the object rectangle (0x43DFD0), halved for a shrunk object like the drawn
+    /// one and lowered for a wading one, and reads the frame's pixel at twice the point's offset in it. It reads neither don't-draw nor invisible, so the rest of the style changes nothing here.
+    /// </summary>
+    public static AreaDrawCommand Picked(AreaDrawCommand command, AreaBodyStyle style)
+    {
+        var sized = style.Shrunk ? Shrink(command) : command;
+        return style.Wades is { } wades ? Sink(sized, wades) : sized;
+    }
 
     /// <summary>The frame rectangle of a shrunk body (0x443620): the frame width, height and hotspot are each shifted right by one, so the rectangle halves about the hotspot. A command without a hotspot (<see cref="AreaDrawCommand.Hot"/>) keeps its size.</summary>
     [OriginalFunction(0x443620, OriginalFunctionScope.Partial)]
@@ -88,7 +120,8 @@ public static class AreaBodyStyleRules
         {
             Destination = new TerrainRect(checked(at.X + hot.X - half.Item1), checked(at.Y + hot.Y - half.Item2), Math.Max(1, at.Width >> 1), Math.Max(1, at.Height >> 1)),
             Hot = half,
-            WadeRows = command.WadeRows >> 1,
+            // The rows in the water are counted as drawn: they are not halved (0x43B390).
+            WadeRows = command.WadeRows == 0 ? 0 : WadingRows(command, Math.Max(1, at.Height >> 1)),
         };
     }
 }

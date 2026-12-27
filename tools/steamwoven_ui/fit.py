@@ -103,6 +103,14 @@ KEY_SPREAD_MAX = 40.0            # the 99th percentile of the border's distance 
 KEY_LOW_MIN, KEY_SOFT = 6.0, 36.0
 KEY_EDGE_ZONE = 2                # px at the source: the width of the mixed edge of a keyed part
 WHOLE_IMAGE_PIXELS = 1_500_000   # up to this many pixels the hf check reads the whole image
+THIN_ART_MIN = 0.4               # a pixel of a thin part with a smaller share of art takes the interior colour like any edge: its own is mostly key
+HAIR = 2                         # the mark of a hair-line in `thin_parts`: a line that is all edge
+HAIR_REACH = 6                   # px along a hair-line: its colour is evened over so far to each side ...
+HAIR_ACROSS = 3                  # ... and first read from its own pixels this near (across it)
+HAIR_PIECE = 12                  # px of clear art that make a line of their own; less is a crumb of a pale one
+HAIR_CORE = 0.25                 # the middle of the line: this share of them, the farthest from the key colour
+HAIR_ART_MIN = 0.25              # a hair-line pixel with a smaller share of art says too little of its colour
+HAIR_SHADE = 0.5                 # the colour is that of this share of its art, the darkest: the shaded side of a drawn wire is what shows on paper
 KEY_HUE_MIN = 128                # a key whose channels differ by less has no hue to despill
 KEY_TINT_MAX = 6                 # byte levels: more of the key's channel excess than this is key-coloured
 KEY_LEAN_SHARE = 0.08            # of the brightest channel: how far below zero the tint of a possible faint mix may be
@@ -367,10 +375,14 @@ def _edge_zone(w: int, h: int, background: bytearray, radius: int) -> set[int]:
     return zone
 
 
-def key_background(image: pngio.Image, colour: tuple[int, int, int], spread: float) -> dict:
+def key_background(image: pngio.Image, colour: tuple[int, int, int], spread: float, thin_parts: bytes | None = None) -> dict:
     """Make the alpha of a flat background (in place). Distance up to `low` from the key colour is background (alpha 0). The edge zone, the pixels within `KEY_EDGE_ZONE`
     of the background and those still close to it (distance below `high`), is a mix of the art and the background: its colour becomes the nearest interior colour (the
-    mean of the nearest pixels outside the zone) and its alpha the share of the way from the background to that colour. The rest is opaque art."""
+    mean of the nearest pixels outside the zone) and its alpha the share of the way from the background to that colour. The rest is opaque art.
+
+    `thin_parts` (one byte a pixel, ARC-UI-6133) marks the art that is mostly edge zone: a line of 5 or 6 px keeps one row of interior, and if that row is its highlight the
+    whole line would become highlight. A marked pixel keeps its own colour with the key taken out of it (`key_mix`), unless too little of it is art.
+    The mark `HAIR` (ARC-UI-6365) is a line of under 4 px, all of it edge zone: it takes the colour of its own middle (`_hair_colours`), never that of other art near it."""
     low = max(KEY_LOW_MIN, spread + 2.0)
     high = low + KEY_SOFT
     data, w, h = image.data, image.w, image.h
@@ -384,13 +396,25 @@ def key_background(image: pngio.Image, colour: tuple[int, int, int], spread: flo
     for i in zone:
         alpha[i] = 1
     data[3::4] = alpha
-    refined = 0
+    hair = {} if thin_parts is None else _hair_colours(data, w, h, [i for i, mark in enumerate(thin_parts) if mark == HAIR and not background[i]], colour, dist2, high2)
+    refined = kept = 0
     thin: dict[int, int] = {}  # decided after the loop, so a thin pixel is never taken as interior by the pixels after it
     for i in sorted(zone):
         y, x = divmod(i, w)
         o = i * 4
         d = math.sqrt(dist2[i])
+        if i in hair:
+            continue
         inner = nearest_opaque(data, w, h, x, y, 255, SOURCE_EDGE_RADIUS)
+        if inner is not None and thin_parts is not None and thin_parts[i]:
+            own = tuple(data[o:o + 3])
+            share, residual = key_mix(own, inner, colour)
+            art = 1.0 - max(0.0, share)
+            if residual < math.inf and art >= THIN_ART_MIN:
+                data[o + 3] = max(1, min(254, round(255 * art)))
+                data[o], data[o + 1], data[o + 2] = (max(0, min(255, round((v - (1 - art) * k) / art))) for v, k in zip(own, colour))
+                kept += 1
+                continue
         if inner is None:  # a feature thinner than the zone: opaque unless it is still close to the background colour
             thin[i] = 255 if d >= high else max(1, min(254, round(255 * (d - low) / (high - low))))
             continue
@@ -402,7 +426,95 @@ def key_background(image: pngio.Image, colour: tuple[int, int, int], spread: flo
         refined += 1
     for i, a in thin.items():
         data[i * 4 + 3] = a
-    return {"colour": list(colour), "low": round(low, 2), "high": round(high, 2), "zone_pixels": len(zone), "refined_pixels": refined}
+    for i, (middle, own) in hair.items():
+        data[i * 4 + 3] = max(1, min(255, round(255 * _art_share(data[i * 4:i * 4 + 3], middle, colour))))
+        data[i * 4:i * 4 + 3] = bytes(max(0, min(255, round(v))) for v in own)
+    return {"colour": list(colour), "low": round(low, 2), "high": round(high, 2), "zone_pixels": len(zone), "refined_pixels": refined, **({} if thin_parts is None else {"own_colour_pixels": kept, "hair_pixels": len(hair)})}
+
+
+def _art_share(rgb, art, colour) -> float:
+    """How far a colour lies on the way from the key colour to the art's."""
+    axis = [a - k for a, k in zip(art, colour)]
+    norm2 = sum(v * v for v in axis)
+    return sum((p - k) * a for p, k, a in zip(rgb, colour, axis)) / norm2 if norm2 > 1e-6 else 1.0
+
+
+def _nearest(i: int, w: int, h: int, among, reach: int) -> int:
+    """The pixel of `among` nearest to pixel `i`: within `reach`, else of them all."""
+    y, x = divmod(i, w)
+    near = [j for yy in range(max(0, y - reach), min(h, y + reach + 1)) for j in range(yy * w + max(0, x - reach), yy * w + min(w, x + reach + 1)) if j in among]
+    return min(near or among, key=lambda j: ((j // w - y) ** 2 + (j % w - x) ** 2, j))
+
+
+def _hair_lines(w: int, h: int, marked: set[int], clear: set[int]) -> dict[int, int]:
+    """The number of the hair-line each pixel belongs to: a connected piece of `clear` art of at least `HAIR_PIECE` px is a line, and the soft pixels take the line they touch. A pixel of none (the pale
+    end of a line, broken into crumbs) has no number."""
+    line: dict[int, int] = {}
+    seen: set[int] = set()
+    number = 0
+    for start in sorted(clear):
+        if start in seen:
+            continue
+        piece = [start]
+        seen.add(start)
+        for i in piece:
+            for j in _neighbours(i, w, h):
+                if j in clear and j not in seen:
+                    seen.add(j)
+                    piece.append(j)
+        if len(piece) >= HAIR_PIECE:
+            number += 1
+            line.update((i, number) for i in piece)
+    edge = sorted(line)
+    for _ in range(KEY_EDGE_ZONE):
+        grown = {}
+        for i in edge:
+            for j in _neighbours(i, w, h):
+                if j in marked and j not in line and j not in grown:
+                    grown[j] = line[i]
+        line.update(grown)
+        edge = sorted(grown)
+    return line
+
+
+def _hair_colours(data: bytearray, w: int, h: int, hair: list[int], colour: tuple[int, int, int], dist2: list[int], clear2: float) -> dict[int, tuple[tuple[float, ...], tuple[float, ...]]]:
+    """Of each hair-line pixel, the middle of the line, which counts as opaque (the mean of the pixels farthest from the key colour, `HAIR_CORE`), and the colour of the art: the mean of the
+    line's shaded pixels (`HAIR_SHADE`), each less the key it holds (as much as brings the key's tint to nothing) and weighted by the rest. Both are read across the line first (`HAIR_ACROSS` steps
+    from pixel to pixel) and then evened along it: the mean of the middle third, by tone, of what lies within `HAIR_REACH` steps, so a line that crosses this one colours no more than about 6 px of it beside the crossing. The steps never
+    enter another line (`_hair_lines`). A key without a hue leaves the middle's own colour."""
+    marked = set(hair)
+    line = _hair_lines(w, h, marked, {i for i in hair if dist2[i] >= clear2})
+    beside = {i: [j for j in _neighbours(i, w, h) if j in marked] for i in hair}
+    channels = key_channels(colour) if max(colour) - min(colour) >= KEY_HUE_MIN else None
+    clean: dict[int, tuple[float, list[float]]] = {}
+    for i in hair:
+        rgb = data[i * 4:i * 4 + 3]
+        share = min(1.0, max(0.0, key_tint(rgb, channels) / key_tint(colour, channels))) if channels else 0.0
+        clean[i] = 1 - share, [v - share * k for v, k in zip(rgb, colour)]     # the art's share, and its colour times that share
+
+    def reached(i: int, steps: int) -> list[int]:
+        own, found, ring = line.get(i), {i}, [i]
+        for _ in range(steps):
+            ring = list(dict.fromkeys(j for k in ring for j in beside[k] if j not in found and (own is None or line.get(j, own) == own)))
+            found.update(ring)
+        return sorted(found)
+
+    local = {}
+    for i in hair:
+        near = sorted(reached(i, HAIR_ACROSS), key=lambda j: (-dist2[j], j))
+        core = near[:max(1, round(len(near) * HAIR_CORE))]
+        art = sorted((clean[j] for j in (near if channels else core) if clean[j][0] >= HAIR_ART_MIN), key=lambda one: _luma(one[1]) / one[0])
+        art = art[:math.ceil(len(art) * HAIR_SHADE)] or [max((clean[j] for j in core), key=lambda one: one[0])]     # nothing but the pale end of a line: its purest pixel
+        weight = max(sum(a for a, _ in art), 1e-3)
+        own = [max(0.0, sum(rgb[c] for _, rgb in art) / weight) for c in range(3)]
+        local[i] = _luma(own), [sum(data[j * 4 + c] for j in core) / len(core) for c in range(3)], own
+    own_tone = [i for i in hair if i in line] or hair
+    found: dict[int, tuple[tuple[float, ...], tuple[float, ...]]] = {}
+    for i in own_tone:
+        along = sorted((local[j] for j in reached(i, HAIR_REACH)), key=lambda one: one[0])
+        third = along[len(along) // 3:max(len(along) // 3 + 1, len(along) - len(along) // 3)]
+        found[i] = tuple(tuple(sum(one[k][c] for one in third) / len(third) for c in range(3)) for k in (1, 2))
+    return found | {i: found[_nearest(i, w, h, found, HAIR_REACH)] for i in hair if i not in found}     # soft crumbs beside a line and its pale end: the tone where the line still is one
 
 
 def has_alpha(image: pngio.Image) -> bool:
@@ -411,8 +523,9 @@ def has_alpha(image: pngio.Image) -> bool:
 
 # --- edge decontamination and the halo metric ------------------------------------------------------------------------------------------
 
-def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: float = KEEP_DE) -> int:
-    """Edge pixels (alpha 1..opaque_min-1) farther than `keep_de` from the nearest opaque colour take it; alpha 0 becomes 0 0 0 0. Returns the band pixels changed."""
+def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: float = KEEP_DE, skip: bytes | None = None) -> int:
+    """Edge pixels (alpha 1..opaque_min-1) farther than `keep_de` from the nearest opaque colour take it; alpha 0 becomes 0 0 0 0. Returns the band pixels changed.
+    A pixel marked in `skip` keeps its colour."""
     data, w = image.data, image.w
     changed = 0
     for i, a in enumerate(data[3::4]):
@@ -421,6 +534,8 @@ def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: flo
         o = i * 4
         if a == 0:
             data[o] = data[o + 1] = data[o + 2] = 0
+            continue
+        if skip is not None and skip[i]:
             continue
         y, x = divmod(i, w)
         inner = nearest_opaque(data, w, image.h, x, y, opaque_min, radius)
@@ -432,7 +547,7 @@ def decontaminate(image: pngio.Image, opaque_min: int, radius: int, keep_de: flo
     return changed
 
 
-def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False, matte: tuple[int, int, int] | None = None) -> dict:
+def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool = False, matte: tuple[int, int, int] | None = None, hair: bytes | None = None) -> dict:
     """SWI-VER-3: the colour difference of the semi-transparent edge band to the nearest opaque interior (see the module text).
 
     `soft_shadow` (ARC-UI-2927, `--soft-shadow`): the part carries a designed soft shadow (an end cap, whose art is an opaque bar): every semi-transparent pixel is the
@@ -442,13 +557,15 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
     `matte` (ARC-DEV-3073): the colour of the generator background the cut-out was keyed from. A matte halo is the band pulled to that colour; a bevelled rim or a thin
     light edge is darker or lighter than the interior by design, in any direction. With `matte` a band pixel counts as halo (its whole difference) only when at least
     `MATTE_DIRECTION` of the difference points to the matte (the interior is that much farther from the matte than the pixel is), else as rim shading (`rim_pixels`, counted
-    as 0). `raw_mean_de` / `raw_p95_de` keep the undirected numbers. Without `matte` every difference counts, as before."""
+    as 0). `raw_mean_de` / `raw_p95_de` keep the undirected numbers. Without `matte` every difference counts, as before.
+
+    `hair` (one byte a pixel, ARC-UI-6365): a pixel marked `HAIR` with no opaque pixel in reach is `hair_pixels`, no orphan: the line's colour was read from the line itself."""
     data, w, h = image.data, image.w, image.h
     matte_lab = lab_of(matte) if matte is not None else None
     diffs: list[float] = []
     raw: list[float] = []
     rim = 0
-    orphans = 0
+    orphans = lines = 0
     shadow = 0
     for i, a in enumerate(data[3::4]):
         if a == 0 or a == 255:
@@ -459,7 +576,10 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
         y, x = divmod(i, w)
         inner = nearest_opaque(data, w, h, x, y, 255, radius)
         if inner is None:
-            orphans += 1
+            if hair is not None and hair[i] & HAIR:
+                lines += 1
+            else:
+                orphans += 1
             continue
         o = i * 4
         pixel_lab, inner_lab = lab_of((data[o], data[o + 1], data[o + 2])), lab_of(inner)
@@ -476,7 +596,7 @@ def edge_halo(image: pngio.Image, radius: int = EDGE_RADIUS, soft_shadow: bool =
             else:
                 d = max(d, off)
         diffs.append(d)
-    return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow,
+    return {"band_pixels": len(diffs) + orphans, "measured": len(diffs), "orphans": orphans, "shadow_pixels": shadow, **({"hair_pixels": lines} if lines else {}),
             "mean_de": round(sum(diffs) / len(diffs), 3) if diffs else 0.0, "p95_de": round(percentile(diffs, 0.95), 3),
             "max_de": round(max(diffs), 3) if diffs else 0.0,
             "raw_mean_de": round(sum(raw) / len(raw), 3) if raw else 0.0, "raw_p95_de": round(percentile(raw, 0.95), 3), "rim_pixels": rim}
@@ -982,10 +1102,21 @@ def hf_check(before: dict, after: dict) -> dict:
 
 # --- the fit -----------------------------------------------------------------------------------------------------------------------------
 
+def _at_master(marks: bytes, w: int, h: int, rect: tuple[int, int, int, int], want: tuple[int, int]) -> bytes:
+    """The marked source pixels, and those beside them (the resampling spreads a line by about one), at the master size."""
+    rows = [int.from_bytes(marks[y * w:(y + 1) * w], "big") for y in range(h)]
+    wide = [row | row >> 8 | (row << 8 & (1 << 8 * w) - 1) for row in rows]
+    grown = [(wide[max(y - 1, 0)] | wide[y] | wide[min(y + 1, h - 1)]).to_bytes(w, "big") for y in range(h)]
+    x0, y0, rw, rh = rect
+    columns = [min(w - 1, int(x0 + (x + 0.5) * rw / want[0])) for x in range(want[0])]
+    return b"".join(bytes(row[x] for x in columns) for row in (grown[min(h - 1, int(y0 + (y + 0.5) * rh / want[1]))] for y in range(want[1])))
+
+
 def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, int, int] | None = None, key: str = "none",
               reference: dict | None = None, strength: float = 1.0, force_lock: bool = False, min_speck: int = MIN_SPECK,
-              soft_shadow: bool = False, remove_spill: bool = False, lock_reach: float | None = None) -> tuple[pngio.Image, dict]:
-    """The whole pipeline on pixels; returns the master image and the report (no file is touched). Raises FitError; the gates are checked by `gates`."""
+              soft_shadow: bool = False, remove_spill: bool = False, lock_reach: float | None = None, thin_parts: bytes | None = None) -> tuple[pngio.Image, dict]:
+    """The whole pipeline on pixels; returns the master image and the report (no file is touched). Raises FitError; the gates are checked by `gates`.
+    `thin_parts`: see `key_background`; the two edge decontaminations leave the marked parts alone too."""
     report: dict = {}
     rect = source_rect(source.w, source.h, want, crop)
     report["crop"] = list(rect)
@@ -995,7 +1126,7 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
     elif key != "none":
         colour, spread = parse_key(key, work)
         report["alpha"] = "key"
-        report["key"] = key_background(work, colour, spread)
+        report["key"] = key_background(work, colour, spread, thin_parts)
     else:
         report["alpha"] = "opaque"
     spill_colour = None
@@ -1012,7 +1143,7 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
         key_channels(spill_colour)  # refuse a key without a hue before the work
     if report["alpha"] != "opaque":
         crush_alpha(work)  # alpha 252..254 is opaque to every later step, so it is cleaned as opaque, not left as a contaminated "interior"
-        report["source_decontaminated"] = 0 if soft_shadow else decontaminate(work, 255, SOURCE_EDGE_RADIUS)  # a designed shadow is semi-transparent by intent: its colour is not contamination
+        report["source_decontaminated"] = 0 if soft_shadow else decontaminate(work, 255, SOURCE_EDGE_RADIUS, skip=thin_parts)  # a designed shadow is semi-transparent by intent: its colour is not contamination
     master = resample_image(work, rect, want[0], want[1])
     report["alpha_crushed"] = crush_alpha(master)
     report["specks_removed_px"] = remove_specks(master, min_speck)
@@ -1020,12 +1151,13 @@ def fit_image(source: pngio.Image, want: tuple[int, int], crop: tuple[int, int, 
         before = hf_energy(master)
         report["lock"] = colour_lock(master, reference, strength, force_lock, lock_reach)
         report["hf"] = hf_check(before, hf_energy(master))
+    thin_master = None if thin_parts is None else _at_master(thin_parts, source.w, source.h, rect, want)
     matte = tuple(report["key"]["colour"]) if "key" in report else None  # a keyed source: the background colour tells a matte halo from a rim shading
-    report["halo"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
-    report["master_decontaminated"] = 0 if soft_shadow else decontaminate(master, 255, EDGE_RADIUS)
+    report["halo"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte, hair=thin_master)  # what the pipeline made: the gate (the safety net below can only make the final edge better)
+    report["master_decontaminated"] = 0 if soft_shadow else decontaminate(master, 255, EDGE_RADIUS, skip=thin_master)
     if spill_colour is not None:
         report["despill"] = despill(master, spill_colour)  # last: the safety net takes its colours from opaque art that may still carry the key
-    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte)
+    report["halo_final"] = edge_halo(master, soft_shadow=soft_shadow, matte=matte, hair=thin_master)
     if spill_colour is not None:
         report["spill"] = key_spill(master, spill_colour)  # of the master as written
     report["opaque_share"] = round(sum(1 for a in master.data[3::4] if a == 255) / (master.w * master.h), 5)

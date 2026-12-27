@@ -19,6 +19,8 @@ public static class AreaTextFontLayout
 {
     /// <summary>ARC-UI-124: the number font (art 230 <c>Flare14Font</c>, white, 0x64C4A0) of the combat panel's hit chance.</summary>
     public const int TitleArt = 27, TextArt = 229, NumberArt = 230;
+    /// <summary>How much stronger the HD letters of the title font are drawn in every window, as in the menu (<see cref="AreaMenuArtLayout.LetterStrength"/>): the pack's strokes of art 27 are thinner than the original's. (ARC-UI-6141)</summary>
+    public const float TitleStrength = AreaMenuArtLayout.LetterStrength;
     /// <summary>ARC-UI-1884: the roller font (art 25 <c>rollerfont</c>, 0x56A020) of the quantity pane's count (ledger QW3a); optional like the number font.</summary>
     public const int RollerArt = QuantityPaneRules.FontArt;
     /// <summary>ARC-UI-2368: the bottom strip's bar font (art 171, 0x64C670) of the number slots (ledger BC9); optional like the roller font.</summary>

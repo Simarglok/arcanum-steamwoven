@@ -12,7 +12,7 @@ public readonly record struct OriginalPathTraversal(bool Blocked, bool Window, i
 /// <summary>
 /// The map the original's path request reads (ARC-WORLD-073, ledger DC2–DC8, LR1): the step to a neighbouring tile in rotation
 /// 0..7 (the movement's <see cref="NeighborDirection"/> order, 0x4B8FF0; null off the map), the tile test (0x4D7110), the step's
-/// object traversal in the request's mode (0x43FD70), the cost of entering a tile (10, or 90 onto a trap the mover avoids, DC8)
+/// object traversal in the request's mode (0x43FD70), the cost of entering a tile (10, or 90 onto a trap the mover avoids, DC8, and 80 more onto a fire it keeps out of, R5779-5)
 /// and the destination's gate (0x41F3C0). Implementations are deterministic and side-effect free for the duration of one request.
 /// </summary>
 public interface IOriginalPathMap
@@ -45,7 +45,7 @@ public sealed record OriginalPath(int Result, int Partial, IReadOnlyList<int> Ro
 /// </summary>
 public static class OriginalPathRequest
 {
-    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, TrapCost = 90, WindowCost = 50, TurnCost = 1;
+    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, TrapCost = 90, FireCost = 80, WindowCost = 50, TurnCost = 1;
     private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
 
     /// <summary>The neighbour of a tile in rotation 0..7, any other value the tile itself (0x4B8FF0's table), before the map's bounds.</summary>
@@ -153,7 +153,7 @@ public static class OriginalPathRequest
 /// costs start at 1 on the start tile; each round takes the open tile of the smallest cost + 10 × (larger axis distance to the target),
 /// the first in row-major order on a tie; the target ends it. Its neighbours in rotation order: off the map, outside the area or dropped,
 /// skipped; a blocked tile is dropped; a refused step is skipped, and a cardinal one refused by an object other than a wall or portal (or
-/// an unknown blocker the map names, type ≥ 2) drops the tile; a step costs the map's entry cost (10, 90 onto an avoided trap), + 50 across
+/// an unknown blocker the map names, type ≥ 2) drops the tile; a step costs the map's entry cost (10, 90 onto an avoided trap, 80 more onto an avoided fire), + 50 across
 /// a window piece, + 1 when it turns from the step before; a cheaper cost opens or reopens a tile. With a budget, a tile whose estimate
 /// over 10 exceeds it is dropped when it is opened (the linear scan drops it before any later expansion); with an expansion limit the
 /// search ends when it is reached. A priority queue keyed by (estimate, row, column) takes the tile the original's scan takes.

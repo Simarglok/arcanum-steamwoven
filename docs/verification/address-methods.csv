@@ -150,6 +150,7 @@ Arcanum.Presentation,Write,,exempt,host
 Arcanum.Scripting,Comment,,exempt,host
 Arcanum.Scripting,FinishJoinWithoutNode,,exempt,reference
 Arcanum.Scripting,FormatName,,exempt,reference
+Arcanum.Scripting,Guard,,exempt,host
 Arcanum.Scripting,MissingLine,,pending,
 Arcanum.Scripting,OpenService,,exempt,host
 Arcanum.Scripting,OpensWindow,,pending,
@@ -240,6 +241,7 @@ Arcanum.Session,DestroyUsedItemWithLines,,pending,
 Arcanum.Session,DestroyWornAtLine,,exempt,host
 Arcanum.Session,DissolveJunkPile,,pending,
 Arcanum.Session,DollValues,,exempt,host
+Arcanum.Session,Drop,,exempt,host
 Arcanum.Session,DropQueued,,pending,
 Arcanum.Session,DropWeapon,,exempt,host
 Arcanum.Session,DyingAnimationEnded,,exempt,host
@@ -248,7 +250,9 @@ Arcanum.Session,EmptySummonedAtDeath,,exempt,host
 Arcanum.Session,EndConcealmentForAttackEvent,,exempt,host
 Arcanum.Session,EndFleeGoals,,exempt,host
 Arcanum.Session,EndGoalsOfDestroyed,,exempt,host
+Arcanum.Session,EndItemRuns,,exempt,host
 Arcanum.Session,EndMaintainedSpells,,pending,
+Arcanum.Session,EndRuns,,exempt,host
 Arcanum.Session,EndShot,,pending,
 Arcanum.Session,EndStrike,,pending,
 Arcanum.Session,Facing,,pending,
@@ -256,6 +260,7 @@ Arcanum.Session,FireDamageStepItems,,pending,
 Arcanum.Session,FireEncumbranceDrain,,pending,
 Arcanum.Session,FireItemEvents,,pending,
 Arcanum.Session,FirstFollowerHolding,,exempt,host
+Arcanum.Session,Fold,,exempt,host
 Arcanum.Session,ForceJoinLeader,,exempt,reference
 Arcanum.Session,FullBodyWalk,,exempt,host
 Arcanum.Session,GenerateContainerOnce,,pending,
@@ -611,6 +616,7 @@ Arcanum.Simulation,StepOverlay,,pending,
 Arcanum.Simulation,StepPlanned,,exempt,host
 Arcanum.Simulation,StepProjectile,,pending,
 Arcanum.Simulation,StepScenery,,pending,
+Arcanum.Simulation,StepTowardClear,IAiHeroWalkWorld,exempt,host
 Arcanum.Simulation,StoredRange,,exempt,reference
 Arcanum.Simulation,StunFrame,,pending,
 Arcanum.Simulation,SummonedListHolds,,pending,
@@ -723,7 +729,6 @@ Arcanum.TerrainViewer,HeroSpeechState,,exempt,host
 Arcanum.TerrainViewer,HeroStartsAttackBack,,exempt,host
 Arcanum.TerrainViewer,HeroStepGate,,pending,
 Arcanum.TerrainViewer,HeroThrowItem,,pending,
-Arcanum.TerrainViewer,HeroThrowOutOfAmmunition,,exempt,host
 Arcanum.TerrainViewer,HeroUseItem,,pending,
 Arcanum.TerrainViewer,HeroUseItemOnTile,,pending,
 Arcanum.TerrainViewer,HeroWeaponPrototype,,exempt,reference
@@ -740,6 +745,7 @@ Arcanum.TerrainViewer,ItemAimClick,,pending,
 Arcanum.TerrainViewer,ItemAimInventoryPick,,exempt,host
 Arcanum.TerrainViewer,ItemAimPick,,pending,
 Arcanum.TerrainViewer,ItemUseScript,,pending,
+Arcanum.TerrainViewer,KeepForTeleportWithinMap,,exempt,reference
 Arcanum.TerrainViewer,LeaveBarPane,,exempt,reference
 Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveFollowersCombatMode,,pending,
@@ -850,6 +856,7 @@ Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaSummonUndeadSmokeAsync,,exempt,host
 Arcanum.TerrainViewer.Tools,RunAreaWeaponArtStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaWeaponHitStageAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,RunTeleportMusicSmokeAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,StillPointerForSmoke,,pending,
 Arcanum.World,Accepts,AreaPointerPick,exempt,host
 Arcanum.World,ActionFrame,,exempt,host
@@ -911,7 +918,8 @@ Arcanum.World,CaughtThief,,exempt,host
 Arcanum.World,ChangedArts,,exempt,host
 Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
-Arcanum.World,Close,,pending,
+Arcanum.World,Close,AreaContainerLoot,pending,
+Arcanum.World,Close,AreaWorldMap,exempt,host
 Arcanum.World,CountRunStep,,exempt,host
 Arcanum.World,CreatedLit,,exempt,reference
 Arcanum.World,CrossTile,,pending,
@@ -924,6 +932,7 @@ Arcanum.World,DestroyPointAllows,,exempt,host
 Arcanum.World,DestroyScenery,,exempt,host
 Arcanum.World,Destroyed,,exempt,host
 Arcanum.World,DialogStart,,exempt,host
+Arcanum.World,DiedInFall,,exempt,reference
 Arcanum.World,Direction,,pending,
 Arcanum.World,DisarmByNpc,,exempt,host
 Arcanum.World,Distance,,exempt,reference
@@ -1094,6 +1103,7 @@ Arcanum.World,ObserveRound,,pending,
 Arcanum.World,OccupantInPlaceOf,,exempt,reference
 Arcanum.World,OccupiedFrame,,exempt,host
 Arcanum.World,Of,StrideFrames,exempt,host
+Arcanum.World,OnScreen,,exempt,reference
 Arcanum.World,Open,AreaBarter,pending,
 Arcanum.World,Open,AreaDoorHost,pending,
 Arcanum.World,Open,AreaItemAimHost,exempt,host
@@ -1262,9 +1272,11 @@ Arcanum.World,StepNextTurn,,exempt,host
 Arcanum.World,StepNpc,,exempt,host
 Arcanum.World,StepOverlay,,pending,
 Arcanum.World,StepTurn,,pending,
+Arcanum.World,StopPartyAttacks,,exempt,host
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
 Arcanum.World,SubstituteContainer,,pending,
+Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
 Arcanum.World,Support,,pending,
 Arcanum.World,TakeSoundBegins,,exempt,host
@@ -1309,6 +1321,7 @@ Arcanum.World,WalkCheck,,pending,
 Arcanum.World,WalkCheckNpc,,exempt,host
 Arcanum.World,WalkerKind,,exempt,host
 Arcanum.World,Wearing,,pending,
+Arcanum.World,Wield,,exempt,host
 Arcanum.World,WieldStart,,pending,
 Arcanum.World,Wielder,,pending,
 Arcanum.World,WillKos,,exempt,host

@@ -150,7 +150,8 @@ public partial class TerrainViewerApp
     // away change names and the stored cell it recorded), on any map and after a quick load or a fresh run; the viewer keeps no body of its own.
     private protected (string Module, AreaCompanionData? Data, string Detail)? _companionData;
     // ARC-MAGIC-1551: kept with the entries a TraitIdx spell wrote into the NPC (their signature) and the effect list the session holds for it (ARC-WORLD-5119), read again when one changes.
-    private readonly Dictionary<AreaObjectKey, (string Written, AreaCompanionFacts? Facts)> _companionFacts = new();
+    // ARC-SCRIPT-6309: and with the row they were read from: after a load another creature can stand under a created critter's number, so under its key.
+    private readonly Dictionary<AreaObjectKey, (AreaObjectRecord Row, string Written, AreaCompanionFacts? Facts)> _companionFacts = new();
     // The bodies of the shown map's own speakers (its templates), and the frames of the visitors' bodies this scene adds.
     private IReadOnlyList<AreaCompanionTemplate> _ownCompanionTemplates = [];
     private protected readonly Dictionary<string, IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame>> _visitorFrames = new(StringComparer.Ordinal);
@@ -170,10 +171,10 @@ public partial class TerrainViewerApp
     {
         if (_companionData?.Data is not { } data) return null;
         var written = AreaWrittenCritterFields.Signature(_areaSession, speaker.Row);
-        if (_companionFacts.TryGetValue(speaker.Row.Key, out var known) && known.Written == written) return known.Facts;
+        if (_companionFacts.TryGetValue(speaker.Row.Key, out var known) && ReferenceEquals(known.Row, speaker.Row) && known.Written == written) return known.Facts;
         var facts = data.Facts(speaker, out var refusal, _areaSession);
         if (refusal is not null) GD.Print($"ARC-WORLD-037 companion facts script={speaker.ScriptId} refused: {refusal}");
-        _companionFacts[speaker.Row.Key] = (written, facts);
+        _companionFacts[speaker.Row.Key] = (speaker.Row, written, facts);
         return facts;
     }
 
@@ -305,12 +306,13 @@ public partial class TerrainViewerApp
     {
         public IReadOnlySet<AreaObjectKey> Removed() => app.AreaRemovedObjects();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => app.PcOverlay.KnownTraps(chart).PcSide;
+        public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => app.PcOverlay.Fires(chart, entity);
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
         public FollowHold HoldOf(string entity) => app._aiHost?.FollowHoldOf(entity) ?? FollowHold.None;
         public bool WalkGoesOn(string entity) => app._aiHost?.WalkGoesOn(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);
-        public GaitTiming? TimingOf(string entity) => app.NpcBodyTiming(entity);
+        public GaitTiming? TimingOf(string entity, AreaObjectRecord row) => app.NpcBodyTiming(entity, row);
         public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
             ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
         public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.PcOverlay.ForCompanion(occupancy);

@@ -93,6 +93,16 @@ public partial class ViewerToolsApp
                             && part.Position.DistanceTo(spare * texture / 64) < 0.01f,
                         $"[{tag}] slot {i} shows the top-left 32 x 32 units of the picture (got {faces[i].Part} of {texture} at {faces[i].Rect})");
                 }
+                // The count's letters are made for the exact device scale: at a new one they are drawn again, though the count is the same. (ARC-UI-6141)
+                var (drawn, kept) = (0, view.Scale);
+                void CountDrawn() => drawn++;
+                view._counts[1].Draw += CountDrawn;
+                view.Scale = kept * .75f;
+                await frames(3);
+                view._counts[1].Draw -= CountDrawn;
+                view.Scale = kept;
+                await frames(3);
+                require(drawn > 0, $"[{tag}] the count of slot 1 is drawn again at a new scale of the {(compact ? "hidden bar's window" : "bar")}");
                 if (compact) continue;
                 for (var i = 0; i < HotkeyBarRules.Entries; i++) KitHexedColour(tag, $"slot {i}", view.SlotCentreForSelfTest(i), KitFace, kitFaces, require);
                 await CaptureHudAsync($"steamwoven-{tag}-hexed-slots{variant}", frames);

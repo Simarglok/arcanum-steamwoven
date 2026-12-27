@@ -474,7 +474,7 @@ Registered rows are not repeated. `Size` is in bytes (the census), `B` the basis
 | --- | ---: | --- | --- | --- |
 | 0x4C22D0 | 48 | R | not relevant: module lifecycle | background module exit |
 | 0x4C26F0 | 608 | S | implemented, unmarked | background items and money given at creation (OpeningKitRules, BackgroundTable) |
-| 0x4C2950 | 288 | S | implemented per documents, no address in code | Educator background update after a training change (SkillRules, GameSessionSkills; the oracle model) |
+| 0x4C2950 | 288 | S | registered (ARC-SKILLS-5772) | Educator background update after a training change or a new level of the PC (EducatorRules.Teach) |
 | 0x4C2AA0 | 112 | S | not relevant: multiplayer only | multiplayer money scaling of the background |
 | 0x4C2B10 | 64 | S | implemented, unmarked | background item list read (BackgroundTable block slots) |
 

@@ -148,7 +148,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-DEV-4765: and, as the viewer's CombatPrototype, an item with no object row (one the session made or added to an NPC) reads its prototype's fields.
         var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => current.Value?.PrototypeFieldsOfCombat(prototype));
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
-        var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaKnownTraps = () => current.Value?.PcOverlay.HeroKnownTraps(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
+        var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaKnownTraps = () => current.Value?.PcOverlay.HeroKnownTraps(), AreaFires = () => current.Value?.PcOverlay.HeroFires(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode (a kit hero is never in it).
         hero.AreaCrittersPass = () => true;
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
@@ -251,6 +251,8 @@ public sealed partial class QuestWorld : IDisposable
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,
+            // An item taken on another map runs its use script on the row of its home map, as the viewer's does.
+            OtherMapRow = obj => Inventory.RowOn(obj.Map, obj.Code),
             // ARC-DEV-4734: a script's add blessing and add curse take their effect from the module's tables, as the viewer's does.
             BlessingEffects = (kind, number) => AreaLogbook.BlessingEffect(_logbookTexts ??= AreaLogbook.LoadTexts(Module).Texts, _effects, kind, number),
         };
@@ -289,6 +291,7 @@ public sealed partial class QuestWorld : IDisposable
                 // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
                 _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
             });
+        Actions.Openings = () => _ai is { } ai ? (_doors, ai) : null;
         BindClickFacts();
         WireHeroBody(); // ARC-DEV-4743: a load keeps the hero's knockdown and fidgets, as the viewer's host does
     }
@@ -409,7 +412,7 @@ public sealed partial class QuestWorld : IDisposable
         public AreaPcOverlay Overlay => world.PcOverlay;
         public Arcanum.Data.Characters.AiParameterTable? Parameters => world._companions?.Table;
         public bool HumanTiming => true;
-        public GaitTiming? BodyTiming(string entity) => world.BodyTiming(entity);
+        public GaitTiming? BodyTiming(string entity, AreaObjectRecord row) => world.BodyTiming(entity, row);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => world._npcSheet ?? (_ => null);
         public AreaScriptHooks Hooks => world.ScriptHooks;
     }
@@ -427,6 +430,7 @@ public sealed partial class QuestWorld : IDisposable
             if (_round is null) SectorEntriesNow();
             _round?.Frame(); // the viewer's ProcessTurnBasedRound, before the hero moves
             Actions.Frame(++FrameCount);
+            DropEndedAttack();
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }

@@ -11,7 +11,7 @@ public sealed record ActorDiagnosticResource(ActorDiagnosticAction Action, uint 
     /// <summary>ARC-WORLD-020: the ART stride of a walk or run resource (research ARC-RES-047 L7); the frame offsets it
     /// restates are covered by the original metadata commitment.</summary>
     public GaitStride? Stride { get; init; }
-    /// <summary>ARC-COMBAT-005: the ART's action frame (the attack's hit), restated from the metadata commitment.</summary>
+    /// <summary>ARC-COMBAT-005: the ART's action frame (the attack's hit, the window jump's change of tile), restated from the metadata commitment.</summary>
     public int ActionFrame { get; init; }
 }
 public readonly record struct ActorDiagnosticFacing(int ProjectOctant, int SourceFacing, int PhysicalGroup, bool FlipX);
@@ -61,7 +61,7 @@ public sealed class ActorDiagnosticProfile
     private static readonly ActorDiagnosticResource HumanWalk = new(ActorDiagnosticAction.Walk, 0x20000040, 2668, 0, 8, 10, 17) { Stride = new(10, 17, 42, 22, 60) };
     private static readonly ActorDiagnosticResource HumanRun = new(ActorDiagnosticAction.Run, 0x20000180, 2671, 0, 8, 10, 20) { Stride = new(10, 20, 119, 60, 170) };
     // ARC-WORLD-021: the window vault (animation 13), 9 frames at 8 fps, action frame 2 (research ARC-RES-047 W4/W5).
-    private static readonly ActorDiagnosticResource HumanVault = new(ActorDiagnosticAction.Vault, 0x20000340, 2677, 0, 8, 9, 8);
+    private static readonly ActorDiagnosticResource HumanVault = new(ActorDiagnosticAction.Vault, 0x20000340, 2677, 0, 8, 9, 8) { ActionFrame = 2 };
     // ARC-COMBAT-005: the bare-handed attack (animation 20, weapon slot 1), 9 frames at 15 fps, action frame 6.
     private static readonly ActorDiagnosticResource HumanAttack = new(ActorDiagnosticAction.Attack, 0x20000501, 2683, 0, 8, 9, 15) { ActionFrame = 6 };
     /// <summary>ARC-COMBAT-021: the fixed human's selectors of the fall-down (animation 7) and get-up (animation 8) ARTs, without a

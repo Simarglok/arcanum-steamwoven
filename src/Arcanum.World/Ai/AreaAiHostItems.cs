@@ -1,4 +1,5 @@
 // smoke zones: as src/Arcanum.World/Ai/AreaAiHost.cs
+using Arcanum.Data.Combat;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Magic;
@@ -88,8 +89,7 @@ public sealed partial class AreaAiHost
     public bool Lockable(string target) => _scene.PickLockTarget(target) is not null;
 
     /// <summary>
-    /// ARC-COMBAT-1878 (the starter 0x4352C0, goal 40): the pick-locks skill with the lockpicks <paramref name="item"/> (null: none) on <paramref name="target"/>; the run replaces the user's current one as the other starters' do. NOT READY: the heal skill's attempt (0x428E10's heal branch)
-    /// is not built, so the heal skill with a healing kit starts nothing.
+    /// ARC-COMBAT-1878 (the starter 0x4352C0, goal 40): the pick-locks skill with the lockpicks <paramref name="item"/> (null: none) on <paramref name="target"/>; the run replaces the user's current one as the other starters' do. NOT READY: the heal skill with a healing kit starts nothing; no installed item of an NPC reaches it (ledger R5767-5, #6328).
     /// </summary>
     public void StartSkillWithItem(string user, string? item, string target, int skill)
     {
@@ -154,11 +154,13 @@ public sealed partial class AreaAiHost
         _scene.Spells()?.AiItemFailChance(critter, item, target, spell) ?? 0;
 
     /// <summary>
-    /// ARC-WORLD-116: the heal skill's tool (0x4C91F0 with skill 10 → 0x462760 with flag 0x8, ledger HI1): the first item of the NPC's
-    /// list (fields 0xED/0xEE, listed or worn, <see cref="AreaCombatHost.NpcItems"/>) that is a generic item (type 14) with the healing
-    /// flag (generic flags 0x8); none for the hero. NOT READY: the original then searches the substitute container of an NPC without a
-    /// leader (0x45F650), which the host does not read; it applies only without a leader, so never to a companion.
+    /// The heal skill's tool (0x4C91F0 with skill 10 → 0x462760 with flag 0x8, ledger HI1, R5767-2): the first item of the NPC's list (fields 0xED/0xEE, listed or worn, <see cref="AreaCombatHost.NpcItems"/>)
+    /// that is a generic item (type 14) with the healing flag (generic flags 0x8); without one the first such item of its substitute container (0x45F650, <see cref="AreaCombatHost.SubstituteItems"/>): a
+    /// shopkeeper's goods. None for the hero.
     /// </summary>
     public string? HealingItem(string npc) =>
-        npc == Pc ? null : _scene.Combat.NpcItems(_session, npc).Where(item => HealingTool(item.Fields)).Select(item => item.Entity).FirstOrDefault();
+        npc == Pc ? null : FirstHealingTool(_scene.Combat.NpcItems(_session, npc)) ?? FirstHealingTool(_scene.Combat.SubstituteItems(_session, _scene.RuntimeMap, npc));
+
+    private static string? FirstHealingTool(IReadOnlyList<(string Entity, CombatFields Fields)> items) =>
+        items.Where(item => HealingTool(item.Fields)).Select(item => item.Entity).FirstOrDefault();
 }

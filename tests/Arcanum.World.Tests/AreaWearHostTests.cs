@@ -80,12 +80,13 @@ public sealed class AreaWearHostTests
             AreaGridSession.Cell(AreaGridSession.Spawn), 1, load).Owner!;
         Assert.AreEqual(EquipmentSlot.Shield, session.QueryEquipment().Worn.Single().Slot, "the start wields the kit's torch");
         var kit = new SessionWearItem?[] { new("kit:1", new(10, 0, 0, false)) };
-        Assert.AreEqual("kit:1", AreaCombatHost.HeroWorn(session, kit)![EquipmentSlot.Shield].Entity);
-        Assert.IsNull(AreaCombatHost.HeroWorn(session, null), "no kit values without a hero load");
-        Assert.IsNull(AreaCombatHost.HeroWorn(session, [null]), "a kit item whose prototype did not read");
-        Assert.IsNull(AreaCombatHost.HeroWorn(session, [new SessionWearItem("kit:2", new(10, 0, 0, false))]), "values of another entity");
+        var host = new AreaCombatHost(new AreaInventoryHost([]));
+        Assert.AreEqual("kit:1", host.HeroWornNow(session, kit)![EquipmentSlot.Shield].Entity);
+        Assert.IsNull(host.HeroWornNow(session, null), "no kit values without a hero load");
+        Assert.IsNull(host.HeroWornNow(session, [null]), "a kit item whose prototype did not read");
+        Assert.IsNull(host.HeroWornNow(session, [new SessionWearItem("kit:2", new(10, 0, 0, false))]), "values of another entity");
         using var heroless = ConversationSessionFixture.Create();
-        Assert.AreEqual(0, AreaCombatHost.HeroWorn(heroless, kit)!.Count, "nothing worn");
+        Assert.AreEqual(0, host.HeroWornNow(heroless, kit)!.Count, "nothing worn");
     }
 
     [TestMethod]

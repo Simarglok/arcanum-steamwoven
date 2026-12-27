@@ -8,13 +8,11 @@ Nine derived attributes from effective values; the sheet shows eight (ARC-UI-007
 
 The derived values feed the combat, the party limit, the reaction, the carry weight and the healing rate, and the aptitude adds the sector's adjustment (ARC-MAGIC-028, -031, ARC-WORLD-3975).
 
-Speed sets the pace of the walk, run and stealth walk of the hero, the companions and the NPCs, with haste, slowing, overload and crippled legs in it, as in the original (ARC-WORLD-5458, 0x42EE90 and 0x437990; `ActorGaitTests`, `WalkPacesTests`).
+Speed sets the pace of the walk, run and stealth walk of the hero, the companions and the NPCs, with haste, slowing, overload and crippled legs in it, as in the original (ARC-WORLD-5458, 0x42EE90 and 0x437990; `ActorGaitTests`, `WalkPacesTests`). An NPC, a companion and a created critter take the stride of their own body and a dwarf's faster rate, seen or not (ARC-WORLD-5468, ARC-AI-6307; `AreaBodyStrideTests`).
 
 ## Left
 
 None for the attributes.
-
-The walk of an NPC or a companion does not yet take its own body's stride, nor a dwarf's faster rate ([#5468](https://github.com/Simarglok/arcanum-steamwoven/issues/5468)).
 
 ## Documents
 

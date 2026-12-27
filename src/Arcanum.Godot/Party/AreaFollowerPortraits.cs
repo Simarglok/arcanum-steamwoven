@@ -151,10 +151,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> _followers = [];
     private IReadOnlyDictionary<string, int> _icons = new Dictionary<string, int>();
     internal IReadOnlyDictionary<int, Texture2D> _art = new Dictionary<int, Texture2D>();
+    // The second frame of the arts that have one (the scroll arrows 506 and 508).
+    internal IReadOnlyDictionary<int, Texture2D> _heldArt = new Dictionary<int, Texture2D>();
     internal bool _panelShown = true;
     internal int _offset;
     internal Button? _toggle, _up, _down;
     internal TextureRect? _toggleArt, _upArt, _downArt;
+    private Control? _menuFrame;
+    internal AreaKitPanelLayer? _menuPanel;
     internal readonly List<AreaKitFollowerButton> _kitButtons = [];
     private Vector2 _menuOrigin;
     private int _menuSlot;
@@ -224,6 +228,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         AreaGameBarPanel.TopScreenChanged += ScreenMoved;
         InterfaceHd.Changed += LayFrames;
+        InterfaceHd.Changed += LayMenuPanel;
     }
 
     public override void _Ready()
@@ -267,12 +272,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
             if (root is not null) foreach (var node in root.FindChildren("*", "TextureRect", true, false)) (node as CanvasItem)?.QueueRedraw();
     }
 
-    /// <summary>Gives the frames their interface art (frame 0 of 503, 504, 505 and 616 by number, and the panel's); missing numbers draw the fallback.</summary>
-    public void Bind(IReadOnlyDictionary<int, Texture2D> art)
+    /// <summary>Gives the frames their interface art (frame 0 of 503, 504, 505 and 616 by number, and the panel's); missing numbers draw the fallback. <paramref name="held"/> is frame 1 of the arts that have
+    /// one: what a button shows while it is held.</summary>
+    public void Bind(IReadOnlyDictionary<int, Texture2D> art, IReadOnlyDictionary<int, Texture2D>? held = null)
     {
         _art = art ?? throw new ArgumentNullException(nameof(art));
+        _heldArt = held ?? new Dictionary<int, Texture2D>();
         // ARC-UI-1817: the pack's frames are area-resampled at the panel's own device scale (InterfaceResample).
-        foreach (var (number, texture) in art)
+        foreach (var (number, texture) in art.Concat(_heldArt))
             if (texture is HdInterfaceTexture hd) hd.ScaleSource = AreaFollowerFrameLayout.IconNumbers.Contains(number) ? IconScale : DeviceScale;
         // No list matches it: the next Show rebuilds the frames with the new art, an empty list included.
         _signature = "\0";
@@ -476,6 +483,9 @@ public partial class AreaFollowerPortraits : CanvasLayer
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
         button.AddChild(picture);
+        // Held under the pointer the button shows its art's second frame, an art of one frame (the ends' look 507 and 509, the show/hide button) stays (0x537E20; ledger FP5). The next draw of the button gives the first frame back.
+        if (texture is not null && _heldArt.GetValueOrDefault(art) is { } held)
+            button.Draw += () => picture.Texture = button.GetDrawMode() is BaseButton.DrawMode.Pressed or BaseButton.DrawMode.HoverPressed ? held : texture;
         var kit = new AreaKitFollowerButton(button, picture, art);
         button.AddChild(kit);
         _kitButtons.Add(kit);
@@ -518,9 +528,11 @@ public partial class AreaFollowerPortraits : CanvasLayer
         var art = _art.GetValueOrDefault(AreaFollowerPanelRules.MenuArt);
         var size = art?.GetSize() ?? new Vector2(138, 3 + 18 * Enum.GetValues<FollowerMenuItem>().Length + 3);
         _menu.Size = size;
-        _menu.AddChild(art is null
+        _menuFrame = art is null
             ? new ColorRect { Color = new Color(22 / 255f, 25 / 255f, 34 / 255f, .95f), Size = size, MouseFilter = Control.MouseFilterEnum.Ignore }
-            : new TextureRect { Texture = art, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore });
+            : new TextureRect { Texture = art, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _menu.AddChild(_menuFrame);
+        _menu.AddChild(_menuPanel = new AreaKitPanelLayer());
         var texts = MenuTexts ?? AreaFollowerMenuTexts.Project("no texts read");
         foreach (var item in texts.Rows)
         {
@@ -574,6 +586,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         AreaGameBarPanel.InsetsChanged -= PlaceChrome;
         AreaGameBarPanel.TopScreenChanged -= ScreenMoved;
         InterfaceHd.Changed -= LayFrames;
+        InterfaceHd.Changed -= LayMenuPanel;
     }
 
     private void Place()
@@ -609,5 +622,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
         _menu.TextureFilter = _root.TextureFilter;
         _menu.Position = _root.Position + _menuOrigin * _root.Scale.X;
         if (IsInsideTree() && MathF.Abs(DeviceScale() - _drawnScale) > 0.001f) RedrawTextures();
+        LayMenuPanel();
+    }
+
+    /// <summary>Lays the kit's frame with its soft shadow under the menu's rows, or shows the art's own frame with no shadow: the Original look, a set without the part, no art read. Nothing before the first menu. (ARC-UI-5951)</summary>
+    internal void LayMenuPanel()
+    {
+        if (_menuFrame is not { } frame || _menuPanel is not { } panel || !IsInsideTree()) return;
+        if (_art.ContainsKey(AreaFollowerPanelRules.MenuArt)) frame.Visible = !panel.Show(AreaFollowerPanelRules.MenuArt, _menu.Size);
+        else (frame.Visible, panel.Visible) = (true, false);
     }
 }

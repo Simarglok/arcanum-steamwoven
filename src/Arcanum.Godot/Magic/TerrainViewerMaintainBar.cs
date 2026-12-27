@@ -83,10 +83,10 @@ public partial class TerrainViewerApp
         _maintainBarShown = null;
     }
 
-    /// <summary>The pointer entered maintain slot <paramref name="slot"/> (0x57C3F0): a slot showing a run describes its spell as a hotkey spell entry does (0x5507E0) and its object becomes the hovered one (0x43C270). An open dialog takes the event first (DB2).</summary>
+    /// <summary>The pointer entered maintain slot <paramref name="slot"/> (0x57C3F0): a slot showing a run describes its spell as a hotkey spell entry does (0x5507E0) and its object becomes the hovered one (0x43C270). An open dialog takes the event first (DB2); while another participant has the turn both bar handlers (0x54B5D0, 0x54C8E0) return before the slot, so nothing is described or marked.</summary>
     private void MaintainSlotEntered(int slot)
     {
-        if (ConversationOpen || _areaSession is not { } session || MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not { } run || session.QuerySpellRuns()[run] is not { } spell) return;
+        if (ConversationOpen || AnotherHasTheTurn || _areaSession is not { } session || MaintainBarRules.Hovered(session.QueryMaintainBar(), slot) is not { } run || session.QuerySpellRuns()[run] is not { } spell) return;
         DescribeHotkey(session, new HotkeyEntry(HotkeyKind.Spell, Index: spell.Spell), dragged: false);
         _maintainMark.Mark(SpellCasterNow()?.MaintainedObject(slot), TerrainCanvas.ActorSentinel, _groundOnly.Select(body => (body.Key, body.Value.Entity)), id => _spellCastMap?.Row(id));
     }

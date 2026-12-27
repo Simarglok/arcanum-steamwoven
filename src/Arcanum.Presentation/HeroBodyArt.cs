@@ -108,7 +108,7 @@ public static class HeroBodyArt
                 var descriptor = new ActorDiagnosticResource(action, selector, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                 {
                     Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
-                    ActionFrame = Attacks(action) || action == ActorDiagnosticAction.Skill ? h.ActionFrame : 0,
+                    ActionFrame = Attacks(action) || action is ActorDiagnosticAction.Skill or ActorDiagnosticAction.Vault ? h.ActionFrame : 0,
                 };
                 if (descriptor.Stride is { IsValid: false }) throw Failure(TerrainViewerErrorCode.ActorMetadata, TerrainViewerFailureStage.ActorMetadata);
                 read.Add(action, (descriptor, bytes, entries[0], metadata));
@@ -180,7 +180,7 @@ public static class HeroBodyArt
             }
         }
         var timing = new GaitTiming(profile.Walk.Stride!, profile.Run!.Stride!, GaitTiming.BaseSpeed, profile.Vault!.FramesPerGroup,
-            profile.Vault.RawFramesPerSecond, body.GaitRateBonus, sneak?.Stride);
+            profile.Vault.RawFramesPerSecond, body.GaitRateBonus, sneak?.Stride, profile.Vault.ActionFrame);
         return new(body, profile, timing, frames.AsReadOnly(), textures.AsReadOnly(), rgbaBytes);
     }
 
@@ -256,7 +256,7 @@ public static class HeroBodyArt
                     var descriptor = new ActorDiagnosticResource(action, real ? selector : own | 0xFu, entries[0].Ordinal, palette, 8, h.FramesPerGroup, h.FramesPerSecond)
                     {
                         Stride = action is ActorDiagnosticAction.Walk or ActorDiagnosticAction.Run or ActorDiagnosticAction.Sneak ? GaitStride.Of(metadata) : null,
-                        ActionFrame = (Attacks(action) || action == ActorDiagnosticAction.Skill) && real ? h.ActionFrame : 0,
+                        ActionFrame = (Attacks(action) || action is ActorDiagnosticAction.Skill or ActorDiagnosticAction.Vault) && real ? h.ActionFrame : 0,
                     };
                     if (descriptor.Stride is { IsValid: false }) continue;
                     read.Add(action, (descriptor, bytes, entries[0], metadata));

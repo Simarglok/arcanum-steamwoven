@@ -53,12 +53,12 @@ public partial class ViewerToolsApp
     }
 
     // A panel of the check's own with eight followers, the list scrolled by one, so both arrows are lit.
-    private async Task<AreaFollowerPortraits> StonePanelAsync(IReadOnlyDictionary<int, Texture2D> art, Func<int, Task> frames)
+    private async Task<AreaFollowerPortraits> StonePanelAsync(IReadOnlyDictionary<int, Texture2D> art, IReadOnlyDictionary<int, Texture2D> held, Func<int, Task> frames)
     {
         var portraits = new AreaFollowerPortraits();
         AddChild(portraits);
         await frames(1);
-        portraits.Bind(art);
+        portraits.Bind(art, held);
         ShowStoneFollowers(portraits);
         portraits._offset = 1;
         ShowStoneFollowers(portraits);
@@ -69,19 +69,42 @@ public partial class ViewerToolsApp
     private static void ShowStoneFollowers(AreaFollowerPortraits portraits) =>
         portraits.Show(Enumerable.Range(0, 8).Select(i => ($"stone:{i}", $"F{i}", (AreaLife?)new AreaLife(100, 100, 50, 60, 0), (Texture2D?)null)).ToArray());
 
+    // Holds the panel's two arrows down or lets them go: a toggled button is drawn as a held one.
+    private static void HoldArrows(AreaFollowerPortraits portraits, bool held)
+    {
+        foreach (var arrow in new[] { portraits._up!, portraits._down! }) { arrow.ToggleMode = held; arrow.SetPressedNoSignal(held); arrow.QueueRedraw(); }
+    }
+
     /// <summary>The stone buttons under the portraits are the kit's while the set holds them, the pressed arrow with its pressed face, and the arts without the part or with the HD option off, never both. (ARC-UI-5960)</summary>
     private async Task CheckFollowerButtonLooksAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
     {
         using var image = Image.CreateEmpty(67, 13, false, Image.Format.Rgba8);
         image.Fill(Colors.Gray);
         var picture = ImageTexture.CreateFromImage(image);
-        var portraits = await StonePanelAsync(AreaFollowerPanelRules.ArtNumbers.ToDictionary(art => art, _ => (Texture2D)picture), frames);
+        // The arts' second frame, which only the two lit arrows have.
+        var second = ImageTexture.CreateFromImage(image);
+        var portraits = await StonePanelAsync(AreaFollowerPanelRules.ArtNumbers.ToDictionary(art => art, _ => (Texture2D)picture),
+            new[] { AreaFollowerPanelRules.UpArt, AreaFollowerPanelRules.DownArt }.ToDictionary(art => art, _ => (Texture2D)second), frames);
         var viewport = GetViewport().GetVisibleRect().Size;
         void Look(string when, bool kit, params int[] arts)
         {
             var own = new[] { portraits._toggleArt, portraits._upArt, portraits._downArt }.OfType<TextureRect>().ToArray();
             require(portraits._kitButtons.Count == arts.Length && own.Length == arts.Length && portraits._kitButtons.Select((button, i) => kit ? ReferenceEquals(button.Face, AreaKitFlatFaces.Face(arts[i], 0, viewport)) : button.Face is null).All(right => right)
                 && own.All(shown => shown.Visible != kit), $"[{tag}] {when}: the follower buttons {string.Join(",", arts)} are {(kit ? "the kit's" : "the arts")}");
+        }
+        // With the arts drawn: a held arrow shows the second frame, a released one the first again, an arrow at its end the one frame it has (0x537E20).
+        async Task HeldArts(string when)
+        {
+            foreach (var (offset, up, down) in new[] { (1, true, true), (0, false, true), (2, true, false) })
+            {
+                portraits._offset = offset; ShowStoneFollowers(portraits); await frames(2);
+                HoldArrows(portraits, true); await frames(2);
+                require(portraits._upArt!.Visible && portraits._downArt!.Visible && portraits._upArt.Texture == (up ? second : picture) && portraits._downArt.Texture == (down ? second : picture),
+                    $"[{tag}] {when}: the held arrows at offset {offset} show their arts' pressed frame");
+                HoldArrows(portraits, false); await frames(2);
+                require(portraits._upArt!.Texture == picture && portraits._downArt!.Texture == picture, $"[{tag}] {when}: the released arrows at offset {offset} show their arts' first frame");
+            }
+            portraits._offset = 1; ShowStoneFollowers(portraits); await frames(2);
         }
         var settings = _gameSettings;
         int[] lit = [AreaFollowerPanelRules.ShownArt, AreaFollowerPanelRules.UpArt, AreaFollowerPanelRules.DownArt];
@@ -96,17 +119,19 @@ public partial class ViewerToolsApp
             portraits._panelShown = false; ShowStoneFollowers(portraits); await frames(2);
             Look("hidden", true, AreaFollowerPanelRules.HiddenArt);
             portraits._panelShown = true; portraits._offset = 1; ShowStoneFollowers(portraits); await frames(2);
-            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(lit);
+            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(AreaFollowerPanelRules.ArtNumbers);
             portraits.LayFrames(); await frames(2);
             Look("without the parts", false, lit);
-            AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(lit);
+            await HeldArts("without the parts");
+            AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(AreaFollowerPanelRules.ArtNumbers);
             _gameSettings = settings with { HdInterface = false }; SyncInterfaceHd(); await frames(2);
             Look("with the HD option off", false, lit);
+            await HeldArts("with the HD option off");
             _gameSettings = settings; SyncInterfaceHd(); await frames(3);
             Look("with the HD option on again", true, lit);
             GD.Print($"ARC-UI-5960 follower-button-looks PASS {tag}");
         }
-        finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(lit); _gameSettings = settings; SyncInterfaceHd(); portraits.QueueFree(); }
+        finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(AreaFollowerPanelRules.ArtNumbers); _gameSettings = settings; SyncInterfaceHd(); portraits.QueueFree(); }
         await frames(2);
     }
 
@@ -156,7 +181,9 @@ public partial class ViewerToolsApp
     private async Task CaptureFollowerButtonsAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
         require(HolderPortraitTexture(FollowerLookPortraits[0]) is not null && _portraitContent is not null, "the portraits' content is read");
-        var portraits = await StonePanelAsync(InterfaceTextures(_portraitContent!.Art), frames);
+        var second = InterfaceTextures(_portraitContent!.Art, frame: 1);
+        require(AreaFollowerPanelRules.ArtNumbers.Where(second.ContainsKey).SequenceEqual([AreaFollowerPanelRules.UpArt, AreaFollowerPanelRules.DownArt]), $"[{tag}] only the two lit arrows have a pressed frame");
+        var portraits = await StonePanelAsync(InterfaceTextures(_portraitContent.Art), second, frames);
         try
         {
             async Task Buttons(string name, int offset, bool shown)
@@ -177,12 +204,12 @@ public partial class ViewerToolsApp
             await Buttons("top", 0, true);
             await Buttons("end", 2, true);
             await Buttons("hidden", 1, false);
-            // The two arrows held down: a toggled button is drawn as a held one.
+            // The two arrows held down.
             foreach (var button in new[] { portraits._up, portraits._down }) require(button is null, $"[{tag}] the hidden panel has no arrows");
-            void Held() { portraits._panelShown = true; portraits._offset = 1; ShowStoneFollowers(portraits); foreach (var arrow in new[] { portraits._up!, portraits._down! }) { arrow.ToggleMode = true; arrow.SetPressedNoSignal(true); } portraits.LayFrames(); }
+            void Held() { portraits._panelShown = true; portraits._offset = 1; ShowStoneFollowers(portraits); HoldArrows(portraits, true); portraits.LayFrames(); }
             Held(); await frames(3);
             var place = new Rect2(portraits._up!.Position, new Vector2(67, 26));
-            var held = new BigButtonTarget("followers", "held", AreaFollowerPanelRules.UpArt, place, unit => portraits._root.GetGlobalTransformWithCanvas() * unit, _ => { }, (_, _) => { }, Held) { Looks = ["after"], Margin = 8 };
+            var held = new BigButtonTarget("followers", "held", AreaFollowerPanelRules.UpArt, place, unit => portraits._root.GetGlobalTransformWithCanvas() * unit, _ => { }, (_, _) => { }, Held) { Looks = ["original", "after"], Margin = 8 };
             await CaptureBigButtonStatesAsync(tag, size, panel, held, frames, require, ["idle"]);
             require(portraits._kitButtons.Count == 3 && ReferenceEquals(portraits._kitButtons[1].Face, AreaKitFlatFaces.Face(AreaFollowerPanelRules.UpArt, 1, GetViewport().GetVisibleRect().Size)), $"[{tag}] the held arrow shows the kit's pressed face");
         }

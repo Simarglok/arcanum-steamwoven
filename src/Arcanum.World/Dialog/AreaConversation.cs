@@ -795,7 +795,7 @@ public sealed class AreaConversationHost
             new DialogConversationRequest(new DialogNodeId(dialog.Node), participants, new DialogScriptLine(dialog.Line), Profile.Pc, NamesFor(speaker)),
             new DialogConversationPorts(State, State, _session.Flags, State, party, InventoryPort(), State,
                 // ARC-SKILLS-004: the skill gates read the session hero; the diagnostic PC has no skills, so they stay unadmitted.
-                _session.QueryHero() is null ? null : new SessionDialogSkillPort(_session, AreaConversationState.PcParticipant), State,
+                _session.QueryHero() is null ? null : new SessionDialogSkillPort(_session, AreaConversationState.PcParticipant, () => AreaEducator.Teach(_session, _npcSheet)), State,
                 // ARC-WORLD-054: FP gives the session hero a fate point; without a hero it stays unadmitted.
                 _session.QueryHero() is null ? null : new SessionDialogFatePort(_session, AreaConversationState.PcParticipant),
                 // ARC-WORLD-044: RP reads and changes the session PC's reputations.

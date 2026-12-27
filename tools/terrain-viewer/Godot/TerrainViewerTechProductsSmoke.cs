@@ -156,7 +156,7 @@ public partial class ViewerToolsApp
                 OpenInventory();
                 TechProductsRequire(InventoryOpen, "the inventory window opens for the document");
                 _readingStatus = null;
-                ReadItem(entity);
+                ReadItem(entity, scriptRan: false);
                 TechProductsRequire(_readingStatus is not null || _inventoryStatus is not null, $"document {document.Prototype} was read");
                 TechProductsRequire(session.QueryHeroFoundSchematics()!.Value.Contains(document.Number) && !TechSmokeHeld(session).Contains(entity),
                     $"reading document {document.Prototype} registered schematic {document.Number} and destroyed the document: {_readingStatus}");
@@ -167,7 +167,7 @@ public partial class ViewerToolsApp
             OpenInventory();
             TechProductsRequire(InventoryOpen, "the inventory window opens for the second copy");
             _readingStatus = null;
-            ReadItem(again);
+            ReadItem(again, scriptRan: false);
             TechProductsRequire(_readingStatus is not null && TechSmokeHeld(session).Contains(again) && session.QueryHeroFoundSchematics()!.Value.Length == foundBefore + documents.Length, $"a second copy of a known schematic is kept and registers nothing: {_readingStatus}");
             if (InventoryOpen) EndInventory();
             TechSmokeCraftResult? foundCraft = null; var buttons = new List<string>();

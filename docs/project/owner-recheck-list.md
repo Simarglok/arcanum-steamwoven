@@ -145,7 +145,7 @@ Known differences (documented, not bugs):
 | 2 | With a hero who has the backstab skill trained but no points in it, attack a creature from behind. | The original needs the skill level to be non-zero: no backstab (ours too since ARC-COMBAT-1929, see its section below). | open |
 | 3 | Put the party into a fight and then end it with peace (the peace spell or dialog end of combat) while companions are mid-attack. | The attack goals of the peace head and of its followers are interrupted at level 5 (0x44E050, 0x44E0E0); ours leaves those runs going. | open |
 | 4 | Stand in a place where a script or spell looks for the critters "near" the hero (a vicinity-based script condition or action), once at the edge of the screen and once close. | The vicinity is the game window rectangle centred on the location, converted to tiles; ours uses a fixed square of 10 tiles on both axes (0x440FF0). | open |
-| 5 | Walk a path across a tile with burning scenery (fire from a spell or trap) with a mover that avoids obstacles (a companion following you). | A tile with a running fire goal costs 80 more when the mover carries walk flag 0x400; ours has no such flag, so a path never avoids burning scenery (0x444500). | open |
+| 5 | Walk a path across a tile with burning scenery (fire from a spell or trap) with a mover that avoids obstacles (a companion following you). | A tile with a running fire goal costs 80 more for a mover whose fire resistance is below 45 (0x444500). Built by ARC-AI-5779: check its [own steps](owner-rechecks/ARC-AI-5779.md) instead. | open |
 
 Known differences (reading only, no game step):
 
@@ -1947,7 +1947,7 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In the inventory hold the arrange button, over a body hold Take all, for about a second, then let go over the button. | A click at once and again about four times a second, then the release click; the items move once, only when you let go. | open |
-| 2 | Lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. | open |
+| 2 | Under the Original rules lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. In Steamwoven the button does not answer (ARC-UI-5667 below). | open |
 | 3 | With two followers open a trade with one and use the arrows by the portrait. | The next or previous follower's window opens once; the arrows click in Steamwoven and are silent under the Original rules. | open |
 
 ## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
@@ -1964,7 +1964,7 @@ Known difference: the shadow is the Steamwoven look's own; with HD off the origi
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With HD on, open the world map on a walkable map and look at the Travel button and the compass, then the Back and Next buttons of the new character screen. | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
+| 1 | With HD on, look at the Back and Next buttons of the new character screen (the map's Travel button and compass: ARC-UI-5924). | The shadow at the lower right is wider and softer than before, in proportion to the button; the button itself, its place and its clicks are the same. | open |
 | 2 | With HD on, open the character sheet's skill, technology and spell pages. | The skill and technology buttons have a slightly wider shadow; the spell college tabs look as before. | open |
 | 3 | Look at the plus and minus of the sheet, the arrows of the new character screen, the note markers, Take all in a loot window and the magick weapon button. | None of them has a soft shadow, as before. | open |
 

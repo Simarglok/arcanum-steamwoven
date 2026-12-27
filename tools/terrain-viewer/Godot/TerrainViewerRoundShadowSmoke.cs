@@ -15,8 +15,8 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-UI-3348: every round part drawn under <paramref name="from"/> casts the shadow of the rule: the offset 13/3.6 and the sigma 16/3.6 units of a part 23.5 units across in proportion to its cut's diameter, and none under a socket dome or a part the
-    /// original paints none beside. <paramref name="arts"/> are the arts that must cast one here.
+    /// Every round part drawn under <paramref name="from"/> casts its own shadow (<c>AreaKitRoundParts.OwnShadows</c>) or the shared one: the offset 13/3.6 and the sigma 16/3.6 units of a part 23.5 units across in proportion to its cut's diameter, and none under a socket dome or a part whose table row says so.
+    /// <paramref name="arts"/> are the arts that must cast one here.
     /// </summary>
     private static void RequireRoundPartShadows(string tag, string name, Node from, Action<bool, string> require, params int[] arts)
     {
@@ -27,7 +27,8 @@ public partial class ViewerToolsApp
                 var part = AreaKitRoundParts.Of(art);
                 require(part is { Shadowless: false } && !AreaKitRoundParts.IsSocketDome(art), $"[{tag}] the {name} casts no shadow under art {art}");
                 var diameters = 2f * part!.Value.CutRadius / 23.5f;
-                require(Math.Abs(offset - 13f / 3.6f * diameters) < 1e-3f && Math.Abs(sigma - 16f / 3.6f * diameters) < 1e-3f, $"[{tag}] the {name}'s shadow under art {art} is in proportion to its {2f * part.Value.CutRadius:F2} units (offset {offset:F3}, sigma {sigma:F3})");
+                var (wantedOffset, wantedSigma) = part.Value.Own is { } own ? (own.Offset, own.Sigma) : (13f / 3.6f * diameters, 16f / 3.6f * diameters);
+                require(Math.Abs(offset - wantedOffset) < 1e-3f && Math.Abs(sigma - wantedSigma) < 1e-3f, $"[{tag}] the {name}'s shadow under art {art}, {2f * part.Value.CutRadius:F2} units across, is {wantedOffset:F3}, {wantedSigma:F3} (offset {offset:F3}, sigma {sigma:F3})");
                 cast.Add(art);
             }
         require(arts.All(cast.Contains), $"[{tag}] the {name} casts the round-part shadow under {string.Join(",", arts)} (got {string.Join(",", cast.Order())})");
@@ -46,8 +47,8 @@ public partial class ViewerToolsApp
             Posed = async look =>
             {
                 if (look == "original") return;
-                require(layer.ShadowsForSelfTest().Any(shadow => shadow.Art == art), $"the {window}'s {name} casts the round-part shadow in the look {look}");
-                if (look != "now") return;
+                require(layer.ShadowsForSelfTest().Any(shadow => shadow.Art == art) != part.Shadowless, $"the {window}'s {name} casts {(part.Shadowless ? "no" : "the")} round-part shadow in the look {look}");
+                if (look != "now" || part.Shadowless) return;
                 // A view that redraws in between has the rule's shadows again, so the old one is put back until the picture's frame holds it.
                 bool Held() => layer.ShadowsForSelfTest().All(shadow => shadow.Offset == AreaKitRoundParts.BaseShadowOffset);
                 async Task PutAsync() { layer.UseOneShadowForSelfTest(AreaKitRoundParts.BaseShadowOffset, AreaKitRoundParts.BaseShadowSigma); await frames(2); }

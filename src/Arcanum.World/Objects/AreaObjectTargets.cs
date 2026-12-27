@@ -112,6 +112,21 @@ public sealed class AreaObjectTargets
         return _traps.Where(trap => !IsGone(session, trap.Key)).Select(trap => (trap.Cell, session.TrapFlags(new(_map, trap.Entity), trap.Flags)));
     }
 
+    private Dictionary<string, AreaObjectKey>? _sceneries;
+
+    /// <summary>The cell of the map's scenery whose goal runs <paramref name="owner"/> names (its session entity, or the cast id an eye candy's run has), while the session has not destroyed it or switched it off; null for any other owner.</summary>
+    public CellCoord? StandingScenery(GameSessionOwner session, string owner)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(owner);
+        if (_sceneries is null)
+        {
+            _sceneries = new(StringComparer.Ordinal);
+            foreach (var (key, found) in _objects)
+                if (found.Kind == DamageableObjectKind.Scenery) { _sceneries[found.Entity] = key; if (key.Sector is null) _sceneries[AreaSpellCastMap.RowId(found.Row)] = key; }
+        }
+        return _sceneries.TryGetValue(owner, out var scenery) && !IsGone(session, scenery) ? new(checked((int)_objects[scenery].Row.WorldX!.Value), checked((int)_objects[scenery].Row.WorldY!.Value)) : null;
+    }
+
     /// <summary>ARC-DEV-255: the keys of the shown map's attackable portals, containers, scenery and traps, in row order (a smoke picks one).</summary>
     public IReadOnlyCollection<AreaObjectKey> Keys => _objects.Keys;
 
@@ -149,7 +164,7 @@ public sealed class AreaObjectTargets
                 _ => null,
             };
             return SessionObjectFacts.FromCombatFields(fields, cell, openable, trapped?.Invoke(found.Row) == true) is { } baseline
-                ? new(found.Entity, found.Row, found.Kind, new(_map, found.Entity, baseline), null, null, null)
+                ? new(found.Entity, found.Row, found.Kind, new(_map, found.Entity, baseline with { NightOutdoor = _night.TryGetValue(key, out var outdoor) ? outdoor : null }), null, null, null)
                 : new(found.Entity, found.Row, found.Kind, null, null, null, "values outside the damage rules' bounds");
         }
         // An item on the ground (the seed's, not taken or deleted).
@@ -180,19 +195,23 @@ public sealed class AreaObjectTargets
     /// <summary>
     /// ARC-SCRIPT-2324 (ledger OT8): whether a scenery's off flag (0x2) is set now: the map data's bit, or the record of a script's toggle state (56) over it
     /// (<see cref="GameSessionOwner.QueryObjectOff"/>). Any other static object type is never asked: only a scenery is toggled and read as off.
-    /// Night scenery reads neither: the original's hourly refresh and its sector load write the flag from the hour and the tile over the data's and a script's (ledger R5759-1).
+    /// Night scenery reads neither: the original's hourly refresh and its sector load write the flag from the hour and the tile over the data's and a script's (ledger R5759-1). A broken lamp a sector load switched on again stands at any hour,
+    /// since the hourly refresh passes a broken one by (ledger R6292-2).
     /// </summary>
     private bool SceneryOff(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
         found.Kind == DamageableObjectKind.Scenery && (_night.TryGetValue(found.Row.Key, out var outdoor)
-            ? outdoor && session.NightSceneryDay
+            ? outdoor && session.NightSceneryDay && !StandsBroken(session, found)
             : session.QueryObjectOff(_map, found.Entity, _dataOff.Contains(found.Row.Key)));
+
+    private bool StandsBroken(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
+        session.QueryObjectCondition(_map, found.Entity, found.Kind) == SessionObjectCondition.StandsBroken;
 
     private (SessionObjectStandingStamp Stamp, IReadOnlyDictionary<AreaObjectKey, bool> States)? _sceneryOff;
 
     /// <summary>
     /// ARC-SCRIPT-2585 (ledger OT10): the sceneries of the shown map that a script's toggle state (56) changed, by their key: true for off, false for on over a data that stores it off, and (ledger R6293-1, R6293-3) those a break switched off
     /// until their respawn: true, whatever a toggle says, night scenery among them; and every destroyed object of the map (a scenery, door, container or trap): true. The lights of these objects follow the state
-    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); any other scenery is not listed, so its lights stand as the map data loaded them, nor is standing night scenery, whose lights follow the hour. The same dictionary is returned while the objects' recorded state is unchanged, and
+    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); any other scenery is not listed, so its lights stand as the map data loaded them, nor is standing night scenery, whose lights follow the hour, except a broken lamp a sector load switched on again (false: it burns by day too). The same dictionary is returned while the objects' recorded state is unchanged, and
     /// across revisions that change nothing here.
     /// </summary>
     public IReadOnlyDictionary<AreaObjectKey, bool> SceneryOffStates(GameSessionOwner session)
@@ -204,6 +223,7 @@ public sealed class AreaObjectTargets
         var states = new Dictionary<AreaObjectKey, bool>();
         foreach (var pair in _objects)
             if (BreakTookAway(session, pair.Value)) states[pair.Key] = true;
+            else if (StandsBroken(session, pair.Value)) states[pair.Key] = false;
             else if (pair.Value.Kind == DamageableObjectKind.Scenery && !_night.ContainsKey(pair.Key) && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
         IReadOnlyDictionary<AreaObjectKey, bool> result = _sceneryOff is { } previous && previous.States.Count == states.Count && !states.Except(previous.States).Any() ? previous.States : states;
         _sceneryOff = (stamp, result);

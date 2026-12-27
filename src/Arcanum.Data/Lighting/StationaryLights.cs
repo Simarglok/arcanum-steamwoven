@@ -150,6 +150,19 @@ public sealed class AreaStationaryLightSource
         return changed ? new(CatalogueMap, NamesSha256, lights, new Dictionary<int, StationaryLightFrame>(Frames)) : this;
     }
 
+    /// <summary>This source with the lights of <paramref name="other"/> that belong to <paramref name="owners"/> and are missing here; this source itself when none is.</summary>
+    public AreaStationaryLightSource WithLightsOf(AreaStationaryLightSource other, IReadOnlySet<AreaObjectKey> owners)
+    {
+        ArgumentNullException.ThrowIfNull(other); ArgumentNullException.ThrowIfNull(owners);
+        if (owners.Count == 0) return this;
+        var held = Lights.Where(light => light.Owner is not null).Select(light => light.Owner!.Value).ToHashSet();
+        var missing = other.Lights.Where(light => light.Owner is { } owner && owners.Contains(owner) && !held.Contains(owner)).ToArray();
+        if (missing.Length == 0) return this;
+        var frames = new Dictionary<int, StationaryLightFrame>(Frames);
+        foreach (var light in missing) frames.TryAdd(light.ArtNumber, other.Frames[light.ArtNumber]);
+        return new(CatalogueMap, NamesSha256, [.. Lights, .. missing], frames);
+    }
+
     public int CatalogueMap { get; }
     /// <summary>SHA-256 of <c>art/light/light.mes</c>; null for synthetic sources.</summary>
     public string? NamesSha256 { get; }

@@ -1046,30 +1046,33 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     public SessionSpellRunResult Act(SessionSpellRunAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        var before = _owner.QuerySpellRuns();
-        var result = _owner.ActOnSpellRun(_owner.Version, this, action);
-        Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
-        FirePendingItems();
-        return result;
+        return EndingItemSteps(() =>
+        {
+            var before = _owner.QuerySpellRuns();
+            var result = _owner.ActOnSpellRun(_owner.Version, this, action);
+            Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
+            FirePendingItems();
+            return result;
+        });
     }
 
     /// <summary>ARC-MAGIC-026: a click on maintain-bar slot <paramref name="slot"/> through this host
     /// (<see cref="GameSessionOwner.StopMaintainedSpell"/>), with its notes applied.</summary>
-    public SessionSpellRunResult StopMaintainedSpell(int slot)
+    public SessionSpellRunResult StopMaintainedSpell(int slot) => EndingItemSteps(() =>
     {
         var before = _owner.QuerySpellRuns();
         var result = _owner.StopMaintainedSpell(_owner.Version, this, slot);
         Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
         FirePendingItems();
         return result;
-    }
+    });
 
     /// <summary>
     /// An event pass with this host as the magic world (the magic-tech events run through it) and, when the host's event world is a
     /// script world, that world for deferred SCR calls. The notes of the firings that ran are applied after the pass, so several
     /// ticks of one run in a pass are each checked against the fatigue before the pass.
     /// </summary>
-    public SessionEventPassResult ProcessEvents(int budget = 500)
+    public SessionEventPassResult ProcessEvents(int budget = 500) => EndingItemSteps(() =>
     {
         var before = _owner.QuerySpellRuns();
         ISessionEventWorld world = _events switch
@@ -1087,7 +1090,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         RunTrapDevices(pass);
         FirePendingItems();
         return pass;
-    }
+    });
 
     /// <summary>
     /// ARC-MAGIC-024: fires <paramref name="events"/> (a life step's <see cref="SessionLifeResult.ItemEvents"/> the host made itself:
@@ -1114,17 +1117,18 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         return FireItemEvents(LifeTarget(critter) is { } target ? _owner.QueryDyingEndItemEvents(target) : []);
     }
 
-    private IReadOnlyList<SessionItemTriggerFiring> FirePendingItems()
+    private IReadOnlyList<SessionItemTriggerFiring> FirePendingItems() => _firingItems ? [] : EndingItemSteps(() =>
     {
-        if (_firingItems) return [];
         TellGoneObjects();
+        RunDeferredItemSteps();
         var fired = FireItemLoop();
+        RunDeferredItemSteps();
         // A firing's runs may have destroyed objects (a grenade's item event): their runs hear of it once the firing is over.
         TellGoneObjects();
         // ARC-MAGIC-049: the casts the runs' Cast components asked for start once the run rules are idle (the session refuses a run start from inside them).
         StartNestedCasts();
         return fired;
-    }
+    });
 
     private IReadOnlyList<SessionItemTriggerFiring> FireItemLoop()
     {
@@ -1374,12 +1378,13 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 var maxHitPoints = Life(step.Object)?.Status.MaxHitPoints ?? 1;
                 var source = (run.Other ?? run.Parent)?.Id;
                 var applied = _owner.ApplyDamage(_owner.Version, who, life, new(run.Parent?.Id, source));
+                SessionSpellDamageStep? landed = null;
                 if (applied.Outcome is { } outcome)
                 {
                     _log.Add(new(SpellCastEventKind.Damaged, run.Id, outcome.HitPointDamage, step.Object));
                     // ARC-MAGIC-1232 (DW2, XR15): the damage step's weapon block follows the life step (a dead critter takes no step).
                     var criticals = damage.HitEffects.HasFlag(CriticalHitEffects.DropWeapon) && !outcome.Events.HasFlag(LifeEvents.AlreadyDead) ? DropWeapon(run, step.Object, who) : [];
-                    QueueDamageStep(step.Object, damage, outcome, run.Parent?.Id, criticals);
+                    landed = QueueDamageStep(step.Object, damage, outcome, run.Parent?.Id, criticals);
                     // ARC-DEV-295 (XP9, XP10): the same damage function pays the pool share and the kill award, with the source as the killer.
                     RecordDamageExperience(step.Object, outcome, maxHitPoints, source, run.Id, applied.DeathStopped);
                 }
@@ -1387,6 +1392,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 var chain = ChainOf(run);
                 _itemEvents.AddRange(chain is null ? applied.ItemEvents : applied.ItemEvents.Select(e => e with { Chain = chain }));
                 Struck(step.Object, applied);
+                if (landed is not null) DamageStepEnded?.Invoke(landed);
                 // ARC-MAGIC-1143 (RH1, RH3): the Damage component's tail (0x4518D0, 0x451AE2) runs the damage effect, so an entangled victim that took the damage asks its save again; a dead victim took nothing.
                 if (applied.Outcome is { Changed: true }) SpellDamageHit(step.Object, step.Damage);
             }

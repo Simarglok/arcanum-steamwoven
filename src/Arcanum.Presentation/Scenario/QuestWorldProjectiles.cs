@@ -22,7 +22,7 @@ public sealed partial class QuestWorld
     /// <summary>The projectile rules over this world.</summary>
     public AreaProjectileFlights Flights => _flights ??= new(HeroPorts);
 
-    /// <summary>ARC-DEV-4762: the projectile art a test lends the hero's ranged weapon (the windowed smoke lends the same to its lent bow); null: a shot lands at once.</summary>
+    /// <summary>ARC-DEV-4762: the projectile art a test lends the hero's ranged weapon (the windowed smoke lends the same to its lent bow); null: the wielded weapon's own, without one a shot lands at once.</summary>
     public int? LentMissileArt { get; set; }
 
     /// <summary>ARC-DEV-4762: what the session answered the last attack of the hero on a critter (the viewer's recorded attack).</summary>
@@ -67,6 +67,7 @@ public sealed partial class QuestWorld
     {
         // As the viewer's settings: the auto attack of a returned boomerang's thrower (ARC-DEV-4774).
         HeroAutoAttack = () => AutoAttack,
+        HeroWorn = () => Combat.HeroWornNow(Session, _premade?.KitDurability),
         LineOfFire = LineOfFireNow,
         LaunchThrown = Flights.AiLaunchThrown,
         LaunchShot = Flights.AiLaunchShot,
@@ -184,21 +185,26 @@ public sealed partial class QuestWorld
         public void InterruptForRound() { }
         public void HeroAttacksBack(AreaCombatTarget? critter, AreaObjectAttackTarget? thing) => world.AttackBack(critter, thing);
 
-        // ---- IHeroStrikeLive (ARC-DEV-4761): the kit has missile art only where a test lends it, no weapon effect entries and no break steps of a struck object ----
+        // ---- IHeroStrikeLive (ARC-DEV-4761): the wielded weapon's missile art or the one a test lends, no weapon effect entries and no break steps of a struck object ----
         public AreaProjectileFlights Flights => world.Flights;
-        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(owner: world.Session, lent: world.LentMissileArt, kit: null));
+        public (int Art, int Range)? ShotFlight(SessionHeroAttack? hero) => AreaHeroBlows.ShotFlight(hero, AreaDefaultThrow.MissileArt(world.Session, world.LentMissileArt, world.Inventory, world._premade?.KitDurability));
         public SessionThrow? HeroThrow(AreaHeroAttackGoal goal) => AreaDefaultThrow.OfGoal(world.DefaultThrowWeight, goal, world.Inventory?.SpareScripts(world.Session));
         public Arcanum.Simulation.Ai.Loudness WeaponNoise(GameSessionOwner owner) => world.Inventory?.HeroWeaponNoise(owner, world._premade?.KitDurability) ?? Arcanum.Simulation.Ai.Loudness.Normal;
         public int? WeaponPrototype(GameSessionOwner owner, string? thrownItem) => null;
         public void BeforeCritterStrike(GameSessionOwner owner) { }
         public void Swung(AreaHeroAttackGoal goal, int? weaponPrototype) { }
-        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon) => ObjectHit(target, result, weapon);
-        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) { }
+        public void ObjectStruck(AreaHeroAttackGoal goal, AreaObjectAttackTarget target, SessionObjectAttackResult result, bool ranged, AreaStrikeWeapon? weapon)
+        {
+            world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
+            ObjectHit(target, result, weapon);
+        }
+        public void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result) => world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
         public void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon) => WallHit(wall, result, weapon);
         public void ShotPending(SessionAttackResult? critter) { if (critter is not null) world.HeroAttackResult = critter; }
         public void CritterStruck(AreaHeroAttackGoal struck, SessionAttackResult result, bool selfHitReachesTaunt, AreaStrikeWeapon? weapon)
         {
             world.HeroAttackResult = result;
+            world.WieldAfterOwnMiss(result.Resolution, result.Criticals, result.Wear);
             CritterHit(struck.Target!, result, true, selfHitReachesTaunt, null, weapon);
         }
         public void LineStruck(string entity) => world.Note(new("hero-line-struck", entity));

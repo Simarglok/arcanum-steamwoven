@@ -212,7 +212,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-DEV-206 (B25, GR12, RL6): the location notification of a relocation the host made for an NPC (a step into a cell, a knockback's slide, a route's relocation): the original runs the tile's
     /// scripts for a PC or an NPC after every move, so the viewer is told the cell to run the shown map's tile script for the NPC (<see cref="AreaAiNoticeKind.Entered"/>). A follower is not told:
-    /// the companion drive runs its tile scripts (ARC-SCRIPT-046). The wading test and a new sector's script and point 27 are not part of this slice.
+    /// the companion drive runs its tile scripts (ARC-SCRIPT-046). The wading is <see cref="AreaWading"/>'s; a new sector's script and point 27 are not part of this slice.
     /// </summary>
     private void NoteEntered(string id, CellCoord cell)
     {
@@ -281,7 +281,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ForgetHeldFidgets();
         _droppedByLeave.Clear();
         _traces.Clear();
-        _pickupItems.Clear();
+        _pickupItems.Clear(); _objectOrders.Clear();
         _notices.Clear();
         _roundEvents.Clear();
         _roundSeen = false; _subturnsSeen = -1; _turnSetActor = null; _pendingCost = 0; _pendingAt = -1; HookedSubturn = -1; _fidgetAfterHook = null;

@@ -617,6 +617,24 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(0, scene.Session.QueryGoals().RunsOf(scene.Companion).Length);
     }
 
+    // Ledger R5767-1 (0x4A8940 over the leader's followers, 0x4A8AA0): the healer itself and the hero are unhurt, so the skill goes to the other companion.
+    [TestMethod]
+    public void Out_of_danger_a_companion_heals_another_companion_of_the_hero_and_spends_one_use_of_its_item()
+    {
+        var (session, host, _, other, companion) = Open(healer: true, enemyLed: true);
+        var life = host.FollowerLifeTargets().Single(target => target.Entity == other);
+        Assert.IsFalse(host.Heal(companion), "nobody is hurt");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, life, new LifeDamage { HitPoints = session.QueryLife(life).View!.Status.MaxHitPoints / 3 }).Disposition);
+        var hurt = session.QueryLife(life).View!.Status.HitPoints;
+        Assert.IsTrue(host.Heal(companion), $"the heal step chose: {host.Find(other)?.HealthPercent} %, followers {string.Join(",", host.Followers(Pc))}");
+        StringAssert.Contains(host.TraceOf(companion)!.Item, $"heal {other} {AiHealStep.HealSkill} spell=-1 item={Entity(2)}");
+        host.Perform(companion);
+        var heal = Run(host, companion).Single(n => n.Kind == AreaAiNoticeKind.Skill && n.Npc == companion).Heal ?? throw new AssertFailedException(host.TraceOf(companion)?.Skill ?? "no heal");
+        Assert.AreEqual(GameSessionDisposition.Changed, heal.Disposition, $"{heal.Failure}");
+        Assert.IsTrue(heal.ItemDestroyed || heal.UsesLeft is Uses - 1, "the heal spends one use");
+        Assert.AreEqual(heal.Check!.Success, session.QueryLife(life).View!.Status.HitPoints > hurt);
+    }
+
     // ARC-WORLD-2117 (0x4AABE0 → 0x45DE00 → 0x4B0EE0): the danger setter reads the DIRECT leader's charisma, an NPC leader's too: FLEE under a leader of charisma 20 or more becomes COMBAT_FOCUS, under a lesser one stays FLEE.
     [TestMethod]
     public void An_npc_led_by_a_companion_flees_only_when_the_companions_charisma_is_below_twenty()
@@ -1153,6 +1171,9 @@ public sealed class AreaAiFollowerTests
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, null), "nothing highlighted: no target (FO3)");
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(7)), "an object without a session entity");
         Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 2, Key(0)), "another map's");
+        Assert.AreEqual(SessionCombatant.Hero, AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(9), hero: Key(9)), "the hero's body, marked by a maintain slot");
+        Assert.AreEqual(SessionCombatant.Critter(scene.Enemy), AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, Key(0), hero: Key(9)));
+        Assert.IsNull(AreaCompanionOrders.Target(scene.Combat, scene.Session, 1, null, hero: Key(9)), "nothing highlighted is not the hero");
     }
 
     [TestMethod]
@@ -1224,6 +1245,55 @@ public sealed class AreaAiFollowerTests
         Assert.IsTrue(outcome.Pass?.Pass is { Gate.Passed: true }, $"the stop's interrupt came first: the pass's gate finds it idle ({outcome.Pass?.Pass?.Gate?.Stop})");
         Assert.IsNull(host.RunOf(companion), "the attack run ended");
         Assert.IsFalse(host.Holds(companion), "its own walk follows the hero again");
+    }
+
+    [TestMethod]
+    public void The_start_of_a_journey_ends_the_followers_fight_and_its_end_lets_it_fight_again()
+    {
+        var scene = Open();
+        var (session, host, _, enemy, companion) = scene;
+        Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
+        host.Frames().StepDue();
+        Assert.IsNotNull(host.RunOf(companion), "the follower fights");
+        Assert.AreEqual(SessionCombatant.Critter(enemy), session.QueryDanger(companion).Focus);
+
+        var stop = host.StopPartyAttacks();
+        Assert.IsTrue(stop.Steps.Single() is { Interrupted: true, NoAttack: true } step && step.Entity == companion, $"{stop.Disposition} {stop.Failure}");
+        var danger = session.QueryDanger(companion);
+        Assert.AreEqual((DangerState.None, null, true), (danger.State, danger.Focus, danger.Flags.HasFlag(DangerFlags.NoAttack)));
+        Assert.IsNull(host.RunOf(companion), "the attack run ended");
+
+        SessionDangerResult Fight() => session.SetDangerState(session.Version, new SessionDangerRequest { Entity = companion, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(enemy), Facts = host.OrderFacts(companion).Setter });
+        Assert.AreEqual(DangerState.None, Fight().Transition!.Value.Applied, "NO_ATTACK refuses a new fight on the way");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AllowAttacking(session.Version, SessionCombatant.Hero).Disposition);
+        Assert.AreEqual(DangerState.CombatFocus, Fight().Transition!.Value.Applied, "after the journey it fights");
+    }
+
+    [TestMethod]
+    public void The_start_of_a_journey_stops_the_other_followers_when_ones_combat_facts_do_not_read()
+    {
+        const string ghost = "oid:unread";
+        var scene = Open();
+        var (session, host, _, enemy, companion) = scene;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, ghost).Disposition);
+        var living = new SessionCombatModeContext { Facts = new() { Speed = 7, Life = new LifeFacts() } };
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetCombatMode(session.Version, SessionCombatant.Critter(ghost), true, living).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetDangerState(session.Version, new SessionDangerRequest { Entity = ghost, State = DangerState.CombatFocus, Target = SessionCombatant.Critter(enemy), CombatMode = living }).Disposition);
+        Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
+
+        var stop = host.StopPartyAttacks();
+        Assert.AreEqual((GameSessionDisposition.Rejected, GameSessionFailure.InvalidDangerFacts), (stop.Disposition, stop.Failure), "the host has no record of it");
+        Assert.AreEqual(companion, stop.Steps.Single().Entity);
+        Assert.IsTrue(session.QueryDanger(companion) is { Focus: null } danger && danger.Flags.HasFlag(DangerFlags.NoAttack));
+        Assert.IsNull(host.RunOf(companion));
+    }
+
+    [TestMethod]
+    public void The_start_of_a_journey_without_followers_stops_nobody()
+    {
+        var scene = Open(free: true);
+        var stop = scene.Host.StopPartyAttacks();
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None, 0), (stop.Disposition, stop.Failure, stop.Steps.Count));
     }
 
     // A line-of-fire map with one wall piece or one crate on it.

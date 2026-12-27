@@ -75,6 +75,22 @@ public partial class ViewerToolsApp
             return LastEncounterNoticeForSelfTest!;
         }
         async Task Settle(int frames = 6) => await Pass(frames);
+        // ARC_AREA_ENCOUNTERS_CAPTURE=PREFIX saves the view as the creatures stand after the roll (a windowed run).
+        async Task Shot(string name, SessionEncounterNotice notice)
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_ENCOUNTERS_CAPTURE") is not { Length: > 0 } capture) return;
+            var hudWas = _hud?.Visible;
+            if (_hud is not null) _hud.Visible = false;
+            _camera!.ZoomWorld(0.5, WorldAnchor, WorldViewport);
+            // Frames alone, no pass of the clock or the AI: the creatures stand as the roll left them.
+            for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            _camera.ZoomWorld(2, WorldAnchor, WorldViewport);
+            if (_hud is not null) _hud.Visible = hudWas == true;
+            Require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
+            GD.Print($"{Tag} encounters shot={name} hero=({hero.X},{hero.Y}) critters={string.Join(";", notice.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}:{AreaAiHostNow()?.Tile(o.Entity)}:{AreaAiHostNow()?.FacingOf(o.Entity)}"))}");
+        }
         var made = new List<SessionCreatedObject>();
         async Task DestroyMade()
         {
@@ -98,14 +114,19 @@ public partial class ViewerToolsApp
             Require(!WorldMapOpen && !WorldModal, "the world map closed with the roll");
             Require(WorldMapLockedUntilForSelfTest > 0, "the opener is locked");
             Require(third.Made.All(m => m.Prototype == prototype), "the roll made the resolved prototype");
-            made.AddRange(third.Made);
+            await Shot("faced", third);
+            // One of them follows the hero from here on, for the journey below.
+            var follower = third.Made[0].Entity;
+            Require(session.ForceJoinParty(session.Version, follower).Disposition == GameSessionDisposition.Changed, "a made critter follows the hero");
+            bool StoppedAttacks() => session.QueryDanger(follower).Flags.HasFlag(Arcanum.Simulation.Ai.DangerFlags.NoAttack);
+            made.AddRange(third.Made.Skip(1));
             // RK16: the made critters' goods are generated from the frame once the restock host is ready (the viewer's own queue; the headless twin records it only).
             await Settle();
             for (long until = 0; _createdInventoryPending.Count > 0 && SmokeWaiting(ref until);) await Settle(1);
             Require(_createdInventoryPending.Count == 0, "the made critters' goods were taken (the restock host is ready)");
             // The made critters are gone before the wait (they would fight the hero, and a downed hero's window opener refuses).
             await DestroyMade();
-            InventoryKey(Key.W);
+            await WorldMapRefusalAsync(602, () => InventoryKey(Key.W));
             Require(!WorldMapOpen && (_worldMapStatus ?? "").Contains("602", StringComparison.Ordinal), "W was refused with message 602: " + _worldMapStatus);
             GD.Print($"{Tag} encounters map made={third.Made.Count} lock-ms={WorldMapEncounterLockMs}");
 
@@ -128,8 +149,10 @@ public partial class ViewerToolsApp
             Require(steps >= 2, $"the journey has at least two steps: {steps}");
             // The deadline falls inside the first step's hour.
             JumpToDeadline(WorldJourney.MsPerSector / 2);
+            Require(!StoppedAttacks(), "the follower may attack before the journey");
             InventoryKey(Key.Enter);
             Require(worldMap.Travelling, "Enter started the journey");
+            Require(StoppedAttacks(), "the start of the journey stopped the follower's attacks (0x4AA4A0)");
             RequireTravelMusicForSmoke("a journey an encounter will cut");
             var firedJourney = EncountersFiredForSelfTest;
             for (long until = 0; EncountersFiredForSelfTest == firedJourney && WorldMapOpen && SmokeWaiting(ref until);) await Pass();
@@ -142,6 +165,7 @@ public partial class ViewerToolsApp
             for (long until = 0; (WorldMapOpen || _mapHandoff is not null) && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!WorldMapOpen && _mapHandoff is null && ReferenceEquals(_areaSession, session), "the journey ended in a landing and the session is carried");
             RequireLandingSoundForSmoke("encounter");
+            Require(!StoppedAttacks(), "the encounter's end of the journey lets the follower attack again (0x4AA580)");
             Require(session.QueryRealStep(SessionRealStep.WorldMapStep) is null, "no travel step is left pending");
             var actor = session.QueryActor();
             var off = Math.Max(Math.Abs(actor.Cell.X - marker.X), Math.Abs(actor.Cell.Y - marker.Y));
@@ -155,6 +179,9 @@ public partial class ViewerToolsApp
             Require(landed is not null && fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
             var hosted = fourth.Made.Count(o => landed!.Scene.Npcs.Any(n => n.Entity == o.Entity));
             Require(hosted == fourth.Made.Count, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
+            // The host may have walked one that saw the hero already: only those still on their tile are asked.
+            var faced = fourth.Made.Where(o => landed!.Tile(o.Entity) == o.Cell).ToArray();
+            Require(faced.All(o => (int?)landed!.FacingOf(o.Entity) == Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, new(checked((int)marker.X), checked((int)marker.Y)))), $"the critters face the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y} {landed!.FacingOf(o.Entity)}"))}");
             GD.Print($"{Tag} encounters journey made={fourth.Made.Count} marker=({marker.X},{marker.Y}) actor-off={off} hosted={hosted} target={target} steps={steps}");
 
             GD.Print("ARC-WORLD-1159 native-smoke encounters PASS " + System.Text.Json.JsonSerializer.Serialize(new { Prototype = prototype, Map = third.Made.Count, LockMs = WorldMapEncounterLockMs }));

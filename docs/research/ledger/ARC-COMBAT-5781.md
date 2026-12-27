@@ -11,4 +11,8 @@
 
 **Built** for NPCs in both rule modes: `AiExecutorRules.LeaveLastFrame` (0x42FFE0), the session's fall test at the kill (`GameSessionCritterStates`), the viewer's `ViewerFallenBodies`.
 Before, the body stayed at the frame of its fall the kill came at, and a kill in the same moment as the fall's start kept a fall nobody had seen; a view without the AI host played the kept fall a second time.
-Not built: the destroy of a critter on a blocking tile (0x4D7110), a kill in the 5 ms between a push's start and its first step (the original refuses the dying goal then), and the hero's fall, which goes on to its end ([#6322](https://github.com/Simarglok/arcanum-steamwoven/issues/6322)).
+Not built: the destroy of a critter on a blocking tile (0x4D7110), a kill in the 5 ms between a push's start and its first step (the original refuses the dying goal then).
+
+**Built for the hero** in both rule modes ([#6322](https://github.com/Simarglok/arcanum-steamwoven/issues/6322)): `AreaHeroKnockdownHost.DiedInFall` lays a hero killed in its fall on the last frame at its next step, so the dying goal, the pool of blood and
+the death cover's 5 s begin there; the hero's knock-down run marks its fall as started (`AiExecutorRules.StartedFall`), as an NPC's nodes do. Before, the fall played on to its end. A hero knocked down in the middle of a step still ends the step first and then lies
+(the original cuts the walk at once).

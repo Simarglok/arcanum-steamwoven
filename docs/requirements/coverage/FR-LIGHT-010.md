@@ -10,11 +10,11 @@ Night scenery is switched on in the viewer since ARC-RENDER-030: by day (6..17) 
 
 Night scenery itself follows the hour since ARC-RENDER-5759 ([R5759-1 to R5759-5](../../research/ledger/ARC-RENDER-5759.md)): on an open tile it is drawn, pointed at, met by shots and in the way only in the hours 18..5, whatever the map data store in its off flag, and it changes on the shown map at 6:00 and 18:00.
 
+In the Original setting a load of its sector by night, or on an indoor tile at any hour, brings a broken night lamp and its light back before its respawn, and a load by day takes it away again; in Steamwoven it stays away until the respawn (ARC-RENDER-6292, [R6292-1 to R6292-4](../../research/ledger/ARC-RENDER-6292.md)).
+
 ## Left
 
-In the original a sector load at night brings a broken night lamp back before its respawn ([#6292](https://github.com/Simarglok/arcanum-steamwoven/issues/6292)).
-
-The original's errors A1 and A2 are not reproduced (owner decision 2026-10-21). Scenery flag 0x400 means broken: such a scenery has no light at any hour until its respawn ([R6293-1](../../research/ledger/ARC-RENDER-6293.md)).
+The original's errors A1 and A2 are not reproduced (owner decision 2026-10-21). Scenery flag 0x400 means broken: such a scenery has no light at any hour until its respawn, but for the sector load above ([R6293-1](../../research/ledger/ARC-RENDER-6293.md)).
 
 ## Documents
 

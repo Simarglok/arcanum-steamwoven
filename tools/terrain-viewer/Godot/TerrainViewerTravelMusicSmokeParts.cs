@@ -78,6 +78,73 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>The area portal lands three times within the start map, and each landing loads the window again: in the hero's own sector and in one whose sound record is 0/0 the same songs play on (the same player and
+    /// voices, the slots untouched, the map's default pair not asked for); in a sector with a pair of its own that pair replaces them (0x4D3460 opens no map here, 0x4F2330 asks for the sector's pair alone).</summary>
+    private async Task RunTeleportMusicSmokeAsync()
+    {
+        if (_areaSession is not { } session || session.QueryHero() is null) return;
+        if (_worldMapData?.Data is not { } data || CurrentAreaMap != data.StartRuntime || _worldActor.Session is not AreaGridSession grid || CurrentSoundSector() is not { } began)
+        { GD.Print("native-smoke teleport-music SKIP (not on the start map)"); return; }
+        (int Map, long Sector) Sector(Arcanum.Simulation.Travel.TravelLocation at) => (began.Map, new Arcanum.Data.Maps.WorldSectorCoordinate((int)(at.X / 64), (int)(at.Y / 64)).Id);
+        int Loaded(int id) => id != 0 && AreaSoundCatalog()!.Scheme(id).Status == SoundSchemeStatus.Loaded ? id : 0;
+        int[] Pair(int music, int ambient) => [.. new[] { Loaded(music), Loaded(ambient) }.Where(id => id != 0).Distinct().Order()];
+        int[] Slots() => session.QuerySound().State is var state ? [.. new[] { state.Slot0, state.Slot1 }.Where(id => id != 0).Order()] : [];
+        var places = data.TravelAreas.Skip(1).Where(area => area.Location != default && Sector(area.Location) != began)
+            .Select(area => (area.Location, Record: SectorSound(Sector(area.Location)))).Where(place => place.Record is not null)
+            .Select(place => (place.Location, Pair: (Music: place.Record!.MusicScheme, Ambient: place.Record.AmbientScheme))).ToArray();
+        var silent = places.Where(place => place.Pair == (0, 0)).ToArray();
+        var map = MapSoundDefault(began.Map) is { } pair ? Pair(pair.Music, pair.Ambient) : [];
+        // The songs that play before the first landing are neither the map's default pair nor the last sector's.
+        var own = places.Where(place => Pair(place.Pair.Music, place.Pair.Ambient) is { Length: > 0 } found && !found.Intersect(map).Any()).ToArray();
+        // The first of them with a song at this hour, so that a voice is there to be kept (loops start on the player's 250 ms tick).
+        var start = own.FirstOrDefault();
+        foreach (var place in own.DistinctBy(place => place.Pair))
+        {
+            start = place;
+            session.PlaySoundScheme(session.Version, place.Pair.Music, place.Pair.Ambient);
+            for (var since = System.Diagnostics.Stopwatch.StartNew(); since.ElapsedMilliseconds < 600;) { TickSceneSound(); if (_schemeVoices.Count > 0) break; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            if (_schemeVoices.Count > 0) break;
+        }
+        if (_schemeVoices.Count == 0) throw TeleportMusicFail("no pair of an area has a song at this hour");
+        var playing = Pair(start.Pair.Music, start.Pair.Ambient);
+        var others = own.Where(place => !Pair(place.Pair.Music, place.Pair.Ambient).Intersect(playing).Any()).ToArray();
+        if (silent.Length == 0 || playing.Length == 0 || others.Length == 0)
+            throw TeleportMusicFail($"the start map has no areas to test with: {silent.Length} with 0/0, {own.Length} with a pair of their own, {others.Length} with another");
+        var other = others[0];
+        if (!Slots().SequenceEqual(playing)) throw TeleportMusicFail($"slots {string.Join('/', Slots())}, asked for {start.Pair}");
+        var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
+        var player = _schemePlayer; var voices = _schemeVoices.ToArray();
+        await Land(new(cell.X, cell.Y), "the hero's own sector"); RequireKept("the hero's own sector");
+        await Land(silent[0].Location, "a sector with 0/0"); RequireKept("a sector with 0/0");
+        await Land(other.Location, "a sector with its own pair");
+        if (!Slots().SequenceEqual(Pair(other.Pair.Music, other.Pair.Ambient))) throw TeleportMusicFail($"a sector with its own pair {other.Pair}: slots {string.Join('/', Slots())}");
+        GD.Print($"native-smoke teleport-music PASS songs={voices.Length} kept={string.Join('/', playing)} then={other.Pair}");
+
+        async Task Land(Arcanum.Simulation.Travel.TravelLocation to, string where)
+        {
+            var load = _lastLoad;
+            PortalTeleport(SessionSpellCaster.Hero, new(to.X, to.Y));
+            if (ReferenceEquals(load, _lastLoad)) throw TeleportMusicFail(where + ": the portal loaded no window: " + _worldMapStatus);
+            for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            TickSceneSound();
+            if (_mapHandoff is not null || !ReferenceEquals(session, _areaSession) || CurrentSoundSector() != Sector(to)) throw TeleportMusicFail($"{where}: stands in {CurrentSoundSector()}, asked for {Sector(to)}");
+        }
+
+        void RequireKept(string where)
+        {
+            if (!Slots().SequenceEqual(playing)) throw TeleportMusicFail($"{where}: slots {string.Join('/', Slots())}, {string.Join('/', playing)} played before");
+            if (!ReferenceEquals(player, _schemePlayer)) throw TeleportMusicFail(where + ": the scheme player began anew");
+            if (!voices.All(voice => _schemeVoices.TryGetValue(voice.Key, out var now) && now.Equals(voice.Value) && _audio!.Volume(now) is not null)) throw TeleportMusicFail(where + ": a song of before ended or began anew");
+            GD.Print($"native-smoke teleport-music kept ({where}) slots={string.Join('/', playing)} songs={voices.Length}");
+        }
+    }
+
+    private static InvalidOperationException TeleportMusicFail(string why)
+    {
+        GD.Print("native-smoke teleport-music FAIL " + why);
+        return new InvalidOperationException("teleport music smoke: " + why);
+    }
+
     private static InvalidOperationException TravelMusicFail(string why)
     {
         GD.Print("native-smoke travel-music FAIL " + why);

@@ -85,6 +85,12 @@ public sealed partial class QuestWorld
         _heroAttack = null;
     }
 
+    // The viewer's ProcessAreaAttack: a run that ended without the goal's own end (a blow that knocks the hero down cuts it) leaves nothing of the attack, so the next click starts one.
+    private void DropEndedAttack()
+    {
+        if (_heroAttack is not null && Actions.Runs.AttackRun is null) _heroAttack = null;
+    }
+
     private void PrepareAttack()
     {
         if (!Session.QueryCombatMode(SessionCombatant.Hero)) Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);

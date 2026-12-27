@@ -131,7 +131,7 @@ public sealed partial class QuestWorld
         public string CastIdOf(string victim) =>
             world._spells?.Map is { } map && world.ObjectTargetsNow()?.KeyOfEntity(victim) is { } key && map.IdOf(key) is { } id ? id : victim;
         public IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? Worn(string id) => id == SessionSpellCaster.Hero
-            ? AreaCombatHost.HeroWorn(world.Session, null)
+            ? world.Combat.HeroWornNow(world.Session, world._premade?.KitDurability)
             : WorldAssembly.ScriptNpcWorn(world.Combat, world.Session, world.MapNumber, id, world.IsCompanion(id));
         public AreaAiHost? Ai => world._ai;
         public void Died(string id, Arcanum.Simulation.Combat.DeathAnimation death) => world.Note(new("script-died", world.ScriptOf(id), death.ToString()));

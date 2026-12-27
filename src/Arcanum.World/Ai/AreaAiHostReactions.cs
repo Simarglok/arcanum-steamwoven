@@ -182,6 +182,8 @@ public sealed partial class AreaAiHost
     public bool NoticeKill(string victim, string? killer)
     {
         if (victim == Pc || !TryNpc(victim, out _)) return false;
+        // A fall the kill cut is the death's from now on, so a raise before the next look at the art stands the NPC up.
+        _ = ArtOf(victim);
         ReleaseBed(victim);
         if (Find(victim) is null) return false;
         var plan = MoraleRules.KillNotification(this, victim, killer);

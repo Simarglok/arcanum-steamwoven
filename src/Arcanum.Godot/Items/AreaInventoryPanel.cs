@@ -79,6 +79,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public event Action<AreaStatRequest>? StatRequested;
     /// <summary>ARC-DEV-339: the arrange button's press (3000) and release (3001) sounds.</summary>
     public event Action<int>? SoundRequested;
+    /// <summary>The rules in play for the frame's buttons (<see cref="AreaInventoryGridArea.InterfaceRules"/>).</summary>
+    public Func<InterfaceRuleProfile?>? InterfaceRules { get; set; }
     /// <summary>ARC-SKILLS-010: in steal mode, plants the hero's item on the NPC (one pick-pocket attempt).</summary>
     public event Action<string>? PlantRequested;
     /// <summary>ARC-SKILLS-005: use a healing item of the PC's list on the PC; ARC-UI-025: use any item of the hero's as a right click on
@@ -227,6 +229,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
         _area.ArrangeRequested += () => ArrangeRequested?.Invoke();
         _area.StatRequested += request => StatRequested?.Invoke(request);
         _area.SoundRequested += id => SoundRequested?.Invoke(id);
+        _area.InterfaceRules = () => InterfaceRules?.Invoke();
         _area.HoleReleased += () => CloseRequested?.Invoke();
         _area.MapDropRequested += held => MapDropRequested?.Invoke(held);
         _quantity = new VBoxContainer { Name = "Quantity", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
