@@ -651,7 +651,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   as a workaround, and never force-push. If the merge is refused or its result is
   unclear, read the PR state first instead of retrying. After a merge, read back
   the MERGED state and merge commit, and report the merged PR.
-- GitHub deletes a PR's branch by itself after the merge (repository setting, 2026-12-27); a session does it only for the members of a [group or stack](#groups-and-stacks-of-game-tasks).
+- GitHub deletes a PR's branch by itself after the merge (repository setting, 2026-12-27); a session does it only for the members of a [group or stack](#groups-and-stacks-of-game-tasks), HD groups included.
 - Owner rule 2026-11-11: a change that alters what the player sees (a drawn
   element, an HD art, a layout, a colour) shows the result before it is merged:
   one **composite image** in the thread with every version labelled (before,
