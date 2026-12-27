@@ -22,6 +22,7 @@ public partial class TerrainViewerApp : IFallenBodiesPort
     IReadOnlyList<AreaInventoryMap> IFallenBodiesPort.CreatedCritterMaps() => CreatedCritterMaps();
     AreaDrawCommand? IFallenBodiesPort.NpcT0Body(AreaObjectKey key) => NpcT0Body(key);
     bool IFallenBodiesPort.TryBodyVisual(AreaVisualKey key, out AreaVisualRecord visual) => TryBodyVisual(key, out visual);
+    void IFallenBodiesPort.ShowCreatedCritters(GameSessionOwner session) => ShowCreatedCritters(session);
     AreaVisualRecord? IFallenBodiesPort.BodyVisualOf(AreaLoadResult area, string entity) => BodyVisualOf(area, entity);
     AreaFallenLoad IFallenBodiesPort.ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation) => ReadFallenPose(area, visual, animation);
     void IFallenBodiesPort.SyncWornBodies(AreaLoadResult area, GameSessionOwner session, IEnumerable<(AreaInventoryMap Map, SessionSeedHolder Holder)> holders) => SyncWornBodies(area, session, holders);

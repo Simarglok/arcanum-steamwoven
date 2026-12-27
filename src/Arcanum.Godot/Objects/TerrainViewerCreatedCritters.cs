@@ -19,6 +19,13 @@ public partial class TerrainViewerApp
     private long _createdCrittersRevision = -1;
     private int _createdCrittersMap;
 
+    /// <summary>Hands the created critters of <paramref name="map"/> to the resolver, in place of those it had.</summary>
+    private void GiveCreatedCritters(GameSessionOwner session, int map) =>
+        _inventoryHost?.Resolver.SetCreated(_createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Maps(new SessionMapId(map)) : []);
+
+    /// <summary>ARC-SCRIPT-6309: a map and session are first shown: the created critters that lie dead there are read by their own rows and have the bodies their poses are read from, so they lie at once.</summary>
+    private void ShowCreatedCritters(GameSessionOwner session) { SyncAreaGroundBodies(); GiveCreatedCritters(session, CurrentAreaMap); }
+
     /// <summary>Hands the shown map's created critters to the resolver and the AI host when the session, the host or the map changed since the last call (the session's revision moves with every change, so
     /// an idle frame is one comparison). A critter whose prototype does not read as a critter is said once and left out; it stays in the session.</summary>
     private protected void SyncCreatedCritters(GameSessionOwner session, AreaAiHost host)
