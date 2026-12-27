@@ -82,7 +82,7 @@ public sealed class LauncherSettingsTests
         var badSkip = LauncherSettingsCodec.Deserialize("""{"schema":1,"skipStartupMovies":"yes"}""");
         Assert.IsTrue(!badSkip.Settings.SkipStartupMovies && badSkip.Defaulted.Contains("skipStartupMovies"), "a bad value is off and named");
 
-        // ARC-DEV-6423: the found build; nothing is written without one.
+        // The found build; nothing is written without one. (ARC-DEV-6423)
         Assert.IsFalse(JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!.AsObject().ContainsKey("updateFound"));
         var build = LauncherUpdateManifest.Parse(System.Text.Encoding.UTF8.GetBytes(LauncherUpdateSourceTests.Build()))!;
         foreach (var answered in new[] { false, true })

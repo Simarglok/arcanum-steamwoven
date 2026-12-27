@@ -64,6 +64,11 @@ public partial class ViewerToolsApp
         require(_launcherPanel!._updateAction.Visible && !Stored().FoundUpdate!.Answered, "without a network the offer stays; closing the window is no answer");
         await play();
         require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play goes on to the game and answers the offer");
+        await start(true);
+        _launcherPanel.ResetForSelfTest();
+        require(Stored().FoundUpdate is null, "Reset settings clears the memory");
+        await play();
+        require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play after it answers the offer again");
         await Straight("the build was answered");
         await Answer(new(LauncherUpdateStatus.Done, Build(28)));
         require(Stored().FoundUpdate!.Answered, "the same build found again stays answered");

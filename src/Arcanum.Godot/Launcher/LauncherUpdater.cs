@@ -84,10 +84,11 @@ internal sealed class LauncherUpdater
         }
     }
 
-    /// <summary>The player saw the offer and went on: this build opens the launcher no more.</summary>
+    /// <summary>The player saw the offer and went on: this build opens the launcher no more. Written again when it was answered before, because Reset settings
+    /// may have cleared it.</summary>
     private void Answer()
     {
-        if (_screen.Build is not null && _found is { Answered: false } found) Remember(found with { Answered = true });
+        if (_screen.Build is not null && _found is { } found) Remember(found with { Answered = true });
     }
 
     private void Remember(LauncherFoundUpdate? found) => _remember(_found = found);
