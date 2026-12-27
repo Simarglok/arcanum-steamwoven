@@ -415,6 +415,44 @@ public sealed class AreaScenePlanTests
         Assert.IsTrue(ghost.WadeRows == 15 && ghost.Alpha == 95 && ghost.Blended);
     }
     [TestMethod]
+    [DataRow(0x20004u, 100, 60, 45, 15, 0, 15, DisplayName = "the lowest 15 rows at the top")]
+    [DataRow(0x20004u, 50, 80, 50, 30, 0, 15, DisplayName = "scaled: 15 rows as drawn, 30 of the picture")]
+    [DataRow(0x20004u, 150, 100, 90, 10, 0, 15, DisplayName = "enlarged: 10 of the picture")]
+    [DataRow(0x20084u, 100, 80, 50, 30, 0, 15, DisplayName = "shrunk")]
+    [DataRow(0x20084u, 50, 160, 100, 60, 0, 15, DisplayName = "scaled and shrunk")]
+    [DataRow(0x20004u, 100, 15, 0, 15, 0, 15, DisplayName = "15 rows: whole")]
+    [DataRow(0x20004u, 100, 14, 0, 13, 1, 13, DisplayName = "14 rows: the lowest one is lost")]
+    [DataRow(0x20004u, 100, 8, 0, 1, 7, 1, DisplayName = "8 rows: one row")]
+    [DataRow(0x20004u, 100, 7, 0, 0, 0, 0, DisplayName = "7 rows: nothing")]
+    public void Of_a_flat_body_in_water_the_original_draws_the_lowest_rows_at_the_top_ARC_RENDER_6355(uint flags, int scale, int height, int from, int rows, int top, int drawn)
+    {
+        var whole = AreaScenePlan.Create([], [Body(0, flags: flags, scale: scale)], [BodyVisual(Body(0), height: height)]).Commands.Single();
+        Assert.AreEqual((whole.Destination.Height, height), (whole.WadeRows, whole.Source.Height), "the plan, and Steamwoven, hold it whole and see-through");
+        var cut = AreaFlatWading.LowestRows(whole);
+        if (rows == 0) { Assert.IsNull(cut); return; }
+        Assert.AreEqual(new TerrainRect(0, from, whole.Source.Width, rows), cut!.Source);
+        Assert.AreEqual(new TerrainRect(whole.Destination.X, whole.Destination.Y + top, whole.Destination.Width, drawn), cut.Destination);
+        Assert.AreEqual(drawn, cut.WadeRows, "all of it see-through");
+        Assert.AreEqual(whole.Destination.Y + whole.Hot!.Value.Y, cut.Destination.Y + cut.Hot!.Value.Y, "the anchor stays");
+    }
+
+    [TestMethod]
+    public void Only_a_flat_body_in_water_is_cut_and_an_additive_one_keeps_its_blend_ARC_RENDER_6355()
+    {
+        foreach (var flags in new[] { 0u, 0x4u, 0x20000u, 0x60004u })
+        {
+            var command = Drawn(Body(0, flags: flags));
+            Assert.IsFalse(AreaFlatWading.Is(command)); Assert.AreSame(command, AreaFlatWading.LowestRows(command), $"{flags:X}");
+        }
+        var additive = AreaFlatWading.LowestRows(Drawn(With(Body(0, flags: 0x20004), (8, 0x10))))!;
+        Assert.AreEqual((15, 0, true), (additive.Destination.Height, additive.WadeRows, additive.Additive));
+        // A dead critter's upright body lies flat from the end of its dying on: its new pose is see-through as a whole.
+        var body = Body(0, flags: 0x20000); var visual = BodyVisual(body);
+        var lying = AreaScenePlan.Repose(Drawn(body) with { Phase = 3 }, body, visual, Drawn(body).Frame, 90, 40, 45, 30);
+        Assert.IsTrue(AreaFlatWading.Is(lying)); Assert.AreEqual(40, lying.WadeRows);
+    }
+
+    [TestMethod]
     public void AreaModeRequiresAllRolesAndRejectsCallerActorOverrides()
     {
         var args = new[] { "--mode","crash-site-area","--module","module","--resource","resource2","--actor-resource","resource1","--prototypes","directory","--area-mobile","mobile","--area-effects","resource3","--area-patch","patch","--source-id","synthetic" };

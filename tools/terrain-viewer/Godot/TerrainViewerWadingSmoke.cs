@@ -153,6 +153,7 @@ public partial class ViewerToolsApp
                     await Picture(wet ? "npc-water" : "npc-shore");
                 }
             }
+            var flat = await RequireFlatWadingAsync(session, area, npc is null || host is null ? null : (host, npc, AreaHeroGround.WorldCell(map.Chart, water)!.Value, water), Require, Picture);
             // A creature the map data put into the water stands as low, though nothing asked its tile (the sewers have such, the town has none).
             var stored = host?.Scene.Npcs.Where(n => host.Movers.Of(n.Entity) is null && !session.QueryNpcDead(n.Entity) && NpcT0Body(n.Row.Key) is { ArtClass: 2 or 4 or 12 or 13 }
                 && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).ToArray() ?? [];
@@ -166,7 +167,7 @@ public partial class ViewerToolsApp
                 await Picture("stored");
                 return true;
             });
-            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length}");
+            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length} flat={flat}");
         }
         finally
         {

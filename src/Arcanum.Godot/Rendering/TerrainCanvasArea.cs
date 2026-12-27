@@ -244,6 +244,14 @@ public partial class TerrainCanvas
 
     internal IReadOnlyDictionary<AreaObjectKey, AreaBodyStyle>? AreaBodyStyles => _areaBodyStyles;
 
+    private bool _flatWadingLowestRows;
+    /// <summary>Whether of a flat body in water only the lowest rows are drawn (<see cref="AreaFlatWading"/>, the rule switch <c>FlatWadingShowsLowestRowsOnly</c>).</summary>
+    internal bool FlatWadingLowestRows
+    {
+        get => _flatWadingLowestRows;
+        set { if (_flatWadingLowestRows != value) { _flatWadingLowestRows = value; InvalidateAreaView(); } }
+    }
+
     // The style of a command's body: the actor marker's, or the body's by identity (null: as drawn).
     private AreaBodyStyle? BodyStyleOf(AreaDrawCommand command) =>
         command.Identity is not { } key ? null : key == ActorSentinel ? _actorBodyStyle : _areaBodyStyles is { } styles && styles.TryGetValue(key, out var style) ? style : null;
@@ -543,6 +551,9 @@ public partial class TerrainCanvas
         // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
         if (_areaBodyStyles is not null || _actorBodyStyle is not null)
             visible = visible.Where(command => BodyStyleOf(command) is not { Drawn: false }).Select(command => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Apply(command, style) : command).ToArray();
+        // The hovered object's second draw takes the whole body also where the body itself is cut (0x43C690 has no such cut).
+        var whole = visible;
+        if (_flatWadingLowestRows && visible.Any(AreaFlatWading.Is)) visible = visible.Select(AreaFlatWading.LowestRows).OfType<AreaDrawCommand>().ToArray();
         if (visible.Length > _area.Commands.Count + 1 + (_areaMoving?.Count ?? 0)) throw new InvalidOperationException("AREA_SUBMISSION_BUDGET");
         // Index rows used by this submission stay resident; rows from earlier views are
         // reused across pans or evicted under the shared 16 MiB cap. The original ART
@@ -587,11 +598,11 @@ public partial class TerrainCanvas
         var roofs = (_areaRoofs ?? []).Where(roof => Intersects(roof.Command)).ToArray();
         var terrainCount = draw.TakeWhile(command => command.Identity is null).Count();
         // ARC-UI-057: the hovered object's second draw follows every body (its blit is queued last, 0x43C9DE) and comes before the roofs.
-        var highlight = _areaHighlight is { } lit && visible.LastOrDefault(command => command.Identity == lit) is { } body
+        var highlight = _areaHighlight is { } lit && whole.LastOrDefault(command => command.Identity == lit) is { } body
             ? body with { Additive = true, Alpha = 255, Multiply = false, WadeRows = 0, Unlit = true } : null;
         _areaHighlightDrawn = highlight;
         // ARC-UI-1117 (OH4): the hovered critter's rings, the under one after the terrain (blit order 99,999,999) and the over one after every body (0x7FFFFFFF).
-        var ringBody = _areaRing is { } ring && visible.LastOrDefault(command => command.Identity == ring.Target) is { } target ? target : null;
+        var ringBody = _areaRing is { } ring && whole.LastOrDefault(command => command.Identity == ring.Target) is { } target ? target : null;
         var ringUnder = ringBody is not null && _areaRing!.Under is { } underFrame ? AreaHoverRingRules.Command(ringBody, underFrame) : null;
         var ringOver = ringBody is not null && _areaRing!.Over is { } overFrame ? AreaHoverRingRules.Command(ringBody, overFrame) : null;
         _areaRingDrawn = (ringUnder, ringOver);
