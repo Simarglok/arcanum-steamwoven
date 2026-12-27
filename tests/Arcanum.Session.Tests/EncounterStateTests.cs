@@ -183,6 +183,53 @@ public sealed class EncounterStateTests
         _ = oneBlocked;
     }
 
+    // One fired roll of a group of four; the seed's draw decides whether the ring lies west or north of the place.
+    private static SessionEncounterNotice Fire(GameSessionOwner owner, Host host)
+    {
+        Pass(owner, host);
+        Advance(owner, MaxDelay + 1);
+        Pass(owner, host);
+        return owner.TakeEncounterNotices().Single();
+    }
+
+    [TestMethod]
+    public void Each_creature_faces_the_place_of_the_roll_and_a_save_keeps_it()
+    {
+        using var owner = Create();
+        // A journey: the place of the roll is the marker, not the hero's tile.
+        var marker = new EncounterPlace(new(5000, 4000), 0, 0, false, false);
+        var host = HostWith(Tables("10%, First: 4001, 7"));
+        host.Site = host.Site! with { Place = marker };
+        var notice = Fire(owner, host);
+        Assert.AreEqual(7, notice.Made.Count);
+        foreach (var made in notice.Made)
+        {
+            var place = owner.QueryNpcPlace(made.Entity) ?? throw new AssertFailedException("no recorded place " + made.Entity);
+            Assert.AreEqual((made.Cell, Exterior), (place.World, place.Map));
+            Assert.AreEqual((NeighborDirection)LineOfFireRules.Rotation(made.Cell, new(5000, 4000)), place.Facing, $"{made.Cell}");
+        }
+        // The first creature: six tiles west and one down looks along +x (5), or six up along +y (3).
+        Assert.AreEqual(notice.Made[0].Cell == new CellCoord(4994, 4001) ? 5 : 3, (int)owner.QueryNpcPlace(notice.Made[0].Entity)!.Value.Facing);
+        using var back = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.IsTrue(notice.Made.All(m => back.QueryNpcPlace(m.Entity) == owner.QueryNpcPlace(m.Entity)));
+    }
+
+    [TestMethod]
+    public void A_blocked_creature_of_a_journeys_roll_is_searched_round_the_marker_and_under_Original_round_the_hero()
+    {
+        foreach (var rules in new[] { GameRules.Steamwoven, GameRules.Original })
+        {
+            using var owner = Create();
+            owner.SelectRules(rules);
+            var host = HostWith(Tables("10%, First: 4001, 1"));
+            host.Site = host.Site! with { Place = new(new(5000, 4000), 0, 0, false, false), RollDropMap = new OpenMap(), Blocked = cell => cell == new CellCoord(4994, 4001) || cell == new CellCoord(5000, 3995) };
+            var made = Fire(owner, host).Made.Single();
+            var centre = rules == GameRules.Original ? Hero : new CellCoord(5000, 4000);
+            Assert.IsTrue(Math.Max(Math.Abs(made.Cell.X - centre.X), Math.Abs(made.Cell.Y - centre.Y)) is 0 or EncounterRules.Ring, $"{rules.Name}: {made.Cell}");
+            Assert.AreEqual((NeighborDirection)LineOfFireRules.Rotation(made.Cell, new(5000, 4000)), owner.QueryNpcPlace(made.Entity)!.Value.Facing, rules.Name);
+        }
+    }
+
     [TestMethod]
     public void No_site_means_no_roll_but_the_chain_goes_on()
     {

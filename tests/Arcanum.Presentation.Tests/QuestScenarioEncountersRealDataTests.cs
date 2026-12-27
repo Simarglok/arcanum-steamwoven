@@ -163,6 +163,8 @@ public sealed class QuestScenarioEncountersRealDataTests
         landed.Frames(12);
         Assert.IsTrue(fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
         var hosted = fourth.Made.Count(o => landed.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity));
+        foreach (var made4 in fourth.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(made4.Cell, new(checked((int)marker.X), checked((int)marker.Y))), landed.Ai.FacingOf(made4.Entity), $"{made4.Entity} at {made4.Cell} faces the marker");
         Assert.AreEqual(fourth.Made.Count, hosted, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
     }
 }

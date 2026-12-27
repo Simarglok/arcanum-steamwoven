@@ -75,6 +75,16 @@ public partial class ViewerToolsApp
             return LastEncounterNoticeForSelfTest!;
         }
         async Task Settle(int frames = 6) => await Pass(frames);
+        // ARC_AREA_ENCOUNTERS_CAPTURE=PREFIX saves the view as the creatures stand after the roll (a windowed run).
+        async Task Shot(string name, SessionEncounterNotice notice)
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_ENCOUNTERS_CAPTURE") is not { Length: > 0 } capture) return;
+            await Pass(2);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            Require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
+            GD.Print($"{Tag} encounters shot={name} hero=({hero.X},{hero.Y}) critters={string.Join(";", notice.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}:{AreaAiHostNow()?.FacingOf(o.Entity)}"))}");
+        }
         var made = new List<SessionCreatedObject>();
         async Task DestroyMade()
         {
@@ -99,6 +109,7 @@ public partial class ViewerToolsApp
             Require(WorldMapLockedUntilForSelfTest > 0, "the opener is locked");
             Require(third.Made.All(m => m.Prototype == prototype), "the roll made the resolved prototype");
             made.AddRange(third.Made);
+            await Shot("faced", third);
             // RK16: the made critters' goods are generated from the frame once the restock host is ready (the viewer's own queue; the headless twin records it only).
             await Settle();
             for (long until = 0; _createdInventoryPending.Count > 0 && SmokeWaiting(ref until);) await Settle(1);
@@ -155,6 +166,9 @@ public partial class ViewerToolsApp
             Require(landed is not null && fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
             var hosted = fourth.Made.Count(o => landed!.Scene.Npcs.Any(n => n.Entity == o.Entity));
             Require(hosted == fourth.Made.Count, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
+            // The host may have walked one that saw the hero already: only those still on their tile are asked.
+            var faced = fourth.Made.Where(o => landed!.Tile(o.Entity) == o.Cell).ToArray();
+            Require(faced.All(o => (int?)landed.FacingOf(o.Entity) == Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, new(checked((int)marker.X), checked((int)marker.Y)))), $"the critters face the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y} {landed!.FacingOf(o.Entity)}"))}");
             GD.Print($"{Tag} encounters journey made={fourth.Made.Count} marker=({marker.X},{marker.Y}) actor-off={off} hosted={hosted} target={target} steps={steps}");
 
             GD.Print("ARC-WORLD-1159 native-smoke encounters PASS " + System.Text.Json.JsonSerializer.Serialize(new { Prototype = prototype, Map = third.Made.Count, LockMs = WorldMapEncounterLockMs }));

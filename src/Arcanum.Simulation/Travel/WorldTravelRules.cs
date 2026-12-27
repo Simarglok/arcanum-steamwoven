@@ -39,12 +39,16 @@ public sealed record TravelRuleProfile
     /// included) and only the stop there is dropped. Steamwoven re-plans the following segments from the waypoint before.</summary>
     public bool DeletedWaypointKeepsSteps { get; init; }
 
+    /// <summary>Ledger PO21 (doubtful behaviour): a creature of a random encounter whose tile is blocked is searched a new one round the hero's tile, which
+    /// during a journey is the tile the party left, so the creature stands far from the encounter. Steamwoven searches round the place of the roll.</summary>
+    public bool EncounterSearchStartsAtHero { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
-        DeletedWaypointKeepsSteps = true,
+        DeletedWaypointKeepsSteps = true, EncounterSearchStartsAtHero = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };
