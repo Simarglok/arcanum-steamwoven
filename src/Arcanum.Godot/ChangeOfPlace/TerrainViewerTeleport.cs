@@ -74,7 +74,7 @@ public partial class TerrainViewerApp
         {
             GD.Print($"ARC-MAGIC-038 teleport to area {area} refused by the anti-teleport test");
             _teleportsForSelfTest.Add($"area {area} refused");
-            if (_worldMapArtTask is { IsCompletedSuccessfully: true } read && read.Result.TeleportRefused is { } message) PostMessage(message, "teleport refused");
+            if (_worldMapArtTask is { IsCompletedSuccessfully: true } read && read.Result.TeleportRefused is { } message) PostMessage(message, "teleport refused"); else GD.Print("ARC-MAGIC-5761 message 640 not read: the refusal is silent");
             RenderWorldMap(null);
             return true;
         }
