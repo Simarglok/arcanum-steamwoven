@@ -8,13 +8,15 @@ namespace Arcanum.World.Tests;
 
 /// <summary>
 /// (Ledger R6335; opt-in: <c>DAT_ROOT</c>.) Every installed script of the points that can run with nobody behind the event (dying, taking damage and bust: poison, a script's damage or kill, a
-/// knockback's collision, a PC's overexertion) runs through the real dispatcher with no triggerer, as do the deferred calls these runs ask for, and none stops for a missing object: a stop skips the default, which
-/// cancels the damage or the death. The world's answers are drawn at random from the numbers the scripts compare with, many draws per script, so both sides of its conditions are taken.
+/// knockback's collision, a PC's overexertion) runs through the real dispatcher with no triggerer, as do the scripts these runs call at once or later with none, and none stops for a missing object: a stop skips the default, which
+/// cancels the damage or the death. The world's answers are drawn at random from the numbers the scripts compare with, many draws per script, so both sides of its conditions are taken. It sees a stop only: the reads that answer nobody otherwise than the original without a stop are in the ledger.
 /// </summary>
 [TestClass]
 public sealed class ScriptNullAttackerRealDataTests
 {
     private const int Draws = 400;
+    // The two installed runs that call script ex with the missing attacker, and the dialog-point script of the object each names (ledger TZ74): the callee's slot is the map's, which this host does not read.
+    private static readonly Dictionary<int, int> CallExCallees = new() { [1088] = 1087, [2713] = 1680 };
     private static readonly int[] Points = [ScrPoint.Dying, ScrPoint.TakingDamage, ScrPoint.Bust];
 
     [TestMethod, TestCategory("RealData")]
@@ -25,6 +27,7 @@ public sealed class ScriptNullAttackerRealDataTests
         var stops = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var asked = new SortedSet<string>(StringComparer.Ordinal);
         var scripts = new SortedDictionary<int, int>();
+        var called = new SortedSet<int>();
         foreach (var point in Points)
         {
             var kind = "point " + point.ToString(CultureInfo.InvariantCulture);
@@ -39,13 +42,14 @@ public sealed class ScriptNullAttackerRealDataTests
                     var options = new ScrRunOptions { Admission = AreaUseScriptHost.Admission, Record = new(), Rules = draw % 2 == 0 ? ScrRuleProfile.Steamwoven : ScrRuleProfile.Original };
                     var run = ScrDispatcher.RunObject(new(point, RandomAnswers.Victim, null, null), answers, options);
                     Note(kind, script, run);
-                    var calls = new Queue<ScrCallRequest>(run.Effects.Calls.Where(c => c.Kind == ScrCallKind.Schedule && c.Triggerer is null));
-                    for (var fired = 0; fired < 8 && calls.TryDequeue(out var call); fired++)
+                    var calls = new Queue<(int Script, int Line, ScrObjectRef? Attachee)>(Called(script, run));
+                    for (var ran = 0; ran < 16 && calls.TryDequeue(out var call); ran++)
                     {
                         if (call.Line < 0) continue;
                         var later = ScrDispatcher.RunCall(new(call.Script, call.Line, null, call.Attachee), answers, options with { Admission = AreaScriptHost.CallSet(AreaScriptHost.SkillTalkAdmission) });
+                        called.Add(call.Script);
                         Note($"call of {kind} script {script}", call.Script, later);
-                        foreach (var next in later.Effects.Calls.Where(c => c.Kind == ScrCallKind.Schedule && c.Triggerer is null)) calls.Enqueue(next);
+                        foreach (var next in Called(call.Script, later)) calls.Enqueue(next);
                     }
                 }
         }
@@ -53,6 +57,23 @@ public sealed class ScriptNullAttackerRealDataTests
         foreach (var row in asked) Console.WriteLine($"NULL-READ|{row}");
         Console.WriteLine("NULL-ATTACKER|scripts " + string.Join(", ", scripts.Select(p => $"{p.Key}: {p.Value}")));
         Assert.AreEqual(0, stops.Count, string.Join("; ", stops.Keys));
+        Assert.AreEqual("12: 203, 23: 10, 30: 33", string.Join(", ", scripts.Select(p => $"{p.Key}: {p.Value}")), "the installed scripts of the points");
+        CollectionAssert.IsSubsetOf(CallExCallees.Values.Append(1199).ToArray(), called.ToArray(), "the scripts they call run too: " + string.Join(", ", called));
+
+        // What the run handed on with nobody behind it: its deferred calls, and the scripts a taken line calls at once (a callee's own stop ends only the callee, so the caller's result does not show it).
+        IEnumerable<(int Script, int Line, ScrObjectRef? Attachee)> Called(int script, ScrRunResult run)
+        {
+            foreach (var call in run.Effects.Calls.Where(c => c.Kind == ScrCallKind.Schedule && c.Triggerer is null)) yield return (call.Script, call.Line, call.Attachee);
+            if (census.ProgramOf(script) is not { } program) yield break;
+            foreach (var step in run.Trace)
+            {
+                var action = step.Held ? program.Lines[step.Line].OnTrue : program.Lines[step.Line].OnFalse;
+                if (action.Type == ScrCatalogue.Action.CallScript && (ScrFocusKind)action.Kind(2) == ScrFocusKind.Triggerer && action.Kind(0) == (byte)ScrValueKind.Number && action.Kind(1) == (byte)ScrValueKind.Number)
+                    yield return (action.Value(0), action.Value(1), RandomAnswers.Victim);
+                if (action.Type == ScrCatalogue.Action.CallScriptEx && (ScrFocusKind)action.Kind(3) == ScrFocusKind.Triggerer)
+                    yield return (CallExCallees[script], action.Value(2), RandomAnswers.Victim);
+            }
+        }
 
         void Note(string how, int script, ScrRunResult run)
         {

@@ -58,18 +58,18 @@ The null handle is slot 0 of the object pool, the prototype `001020 - Wall.pro` 
 
 ## Installed scripts that run without an attacker
 
-`ScriptNullAttackerRealDataTests` runs the 203 scripts of dying (12), the 10 of taking damage (23) and the 33 of bust (30) with nobody behind the event, 400 times each with random answers of the world. The lines that ask nobody something:
+`ScriptNullAttackerRealDataTests` runs the 203 scripts of dying (12), the 10 of taking damage (23) and the 33 of bust (30) with nobody behind the event, 400 times each with random answers of the world, and the scripts they call with nobody. The lines that ask nobody something:
 
 | Script | Reached | Original there | Before |
 | --- | --- | --- | --- |
 | 3014, damage, line 0 | always | get stat 0: the chance below 0 never kills it, the damage goes on (0x4B0490) | stopped: no damage |
-| 1037, line 7 and, from its call, lines 8 and 9 | always | no item, line 9 asks quest 1013's state (0x462480, 0x4C4CB0) | stopped: no hit points left, but no fall and no death |
-| 1037, lines 3, 10 and 11 | yes | the call keeps nobody; the quest is set for nobody (0x4C4D20) | the same |
+| 1037, line 7, then line 9 | always; line 8 is not reached | no item, line 9 asks quest 1013's state (0x462480, 0x4C4CB0) | stopped: no hit points left, but no fall and no death |
+| 1037, line 3, line 11 and, from its call, line 10 | yes | the call keeps nobody; the quest is set for nobody (0x4C4D20) | the same |
 | 1480 line 4, 2051 line 12, 2342 line 0 | 1480 and 2342 always, 2051 when the flag of its line 0 is set | not named so (0x4451B0); 2342's run to (74) is not reached | stopped: no hit points left, but no fall and no death |
 | 1637, lines 2 to 4 | always | the state of quest 1111 (0x4C4CB0); setting it for nobody does nothing | stopped: no hit points left, but no fall and no death |
 | 2062, line 3 | always | the state of quest 1058 | stopped: no hit points left, but no fall and no death |
 | 1104 line 0, 1524 line 1 | always | nothing (0x4C57E0, 0x4C4D20) | the same |
-| 1805, line 2; its reputation (72) | yes; the reputation is the player's | type 0 | the same since R6309-2 |
+| 1805, line 2 | always; the reputation (72, lines 4 and 10) is not reached | type 0 (0x406CA0) | the same since R6309-2 |
 | 1088, 1244, 1250, 1257, 1528, 1675, 1950, 2093, 2170, 2192, 2713 | yes | the callee runs with nobody (0x44B030, 0x45B800, 0x441980) | the same |
 | 2827, line 10 | yes | attack by nobody: nothing (0x4A9650) | the same |
 | 13 of the bust scripts: teleport (44), create object (52) | yes | see the actions table | the same |
