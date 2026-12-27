@@ -2,7 +2,7 @@
 
 Which record pictures of the schematics window show another object than the one the schematic makes, for [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174): the owner returns to them after the HD pack (2026-12-26). Until then the HD pictures keep the drawing of the original ([drawing style of the schematic records](steamwoven-interface-trd.md#drawing-style-of-the-schematic-records-arc-ui-4240)).
 
-All 134 schematic pictures and all 126 schematics of the installed game were compared on 2026-12-26: the original picture beside the inventory and paper-doll art of the made item. That was one look, "first look" below. The arts 510 and 532 to 554 (#4240) had a second look ("two looks"); the slices #4241 to #4244 give theirs to their own records and add what they find here. `python3 -B tools/steamwoven_ui/schematic.py items --arts ART` prints a schematic's product and ingredients with their art.
+All 134 schematic pictures and all 126 schematics of the installed game were compared on 2026-12-26: the original picture beside the inventory and paper-doll art of the made item. That was one look, "first look" below. The arts 510 and 532 to 554 (#4240) and 562, 569, 589 to 600, 618, 619, 621, 622, 657 to 664 (#4241) and 689 to 709 (#4242) had a second look ("two looks"); the slices #4243 and #4244 give theirs to their own records and add what they find here. `python3 -B tools/steamwoven_ui/schematic.py items --arts ART` prints a schematic's product and ingredients with their art.
 
 The pictures of the comparison are in the local image archive, not in git: `ARC-UI-6174/composite/` (every picture beside its item; `ARC-UI-6174-mismatch.png` holds the rows below) and the studies `ARC-UI-4240-study-553.png` and `ARC-UI-4240-study-539.png` in `ARC-UI-4240/composite/`.
 
@@ -14,12 +14,14 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 | 530 | Hallucinite | a holder with a hole and three vials pushed through it | three loose vials | partly: the holder | first look |
 | 533 | Healing Jacket | a long coat with sleeves and a high collar, devices fixed inside | the Regenerative Jacket (`i_regenarmor_m`): a short sleeveless leather corset with crossed straps and round buckles | another item | two looks |
 | 553 | Feather-Weight Chainmail | the Mithril Chainmail, drawn from its paper doll `p_mitheralchain_m`: collar, short sleeve, lacing, five straps, belt | the Feather-Weight Chain (`i_featherweightchain_*`): an open net without sleeves and collar, three straps across, a round plate below | another item | two looks; laid over each other, picture and doll fit in every part |
-| 619 | Helmet of Vision | an open helmet with cheek pieces | a closed helmet with a visor | another item | first look |
-| 689 | Wheel Clan Spectacles | clear eight-sided lenses | oval green lenses | partly: the lenses | first look |
-| 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | first look |
+| 597 | Dynamite | three tubes tied with string, no fuse | the same bundle with a long fuse (`i_dynamite`) | partly: the fuse | two looks |
+| 619 | Helmet of Vision | an open helmet of the Greek kind: two eye openings, a nose guard, two long cheek pieces | a closed helmet with a barred visor (`HelmetOfVision`) | another item; no item art of its schematic shows the drawn helmet | two looks |
+| 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | two looks |
 | 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | first look |
 
-Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
+Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded; two machines, not one picture), 595 (Charged Ring: a signet ring with an oval setting, the tiny icon shows a glowing band from the side), 600 (Trap Springer: the pieces lie apart, the item is put together), 689 (Wheel Clan Spectacles: only the view differs, the owner looked at it), 703 (Electro-Armor: the picture is the item mirrored), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
+
+The pictures 657 to 664 are the title pages of the eight disciplines: emblems, whose rows in the table name a stand-in product.
 
 ## Pictures without a schematic
 
@@ -31,6 +33,6 @@ No schematic of the installed game uses these pictures, so the player does not s
 | 539 | a detector lamp lying on its side, as `i_magic_detector02`, which no item uses |
 | 551 | the Feather-Weight Axe upright, as `i_ultralite_axe`; the schematic of that axe uses art 552 |
 | 562 | nothing, it is blank |
-| 692, 699, 727 to 730, 732, 742 | the Eye Gear of picture 598, eight times |
+| 692, 699, 727 to 730, 732, 742 | the Eye Gear of picture 598, eight times (692 and 699 are equal to it pixel by pixel) |
 | 511, 526, 529, 789, 790 | not described here |
 | 513 | the Revitalizer; the table names its twin 592 |

@@ -15,6 +15,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import batch_folder  # noqa: E402
 import pngio  # noqa: E402
 import prompt_library  # noqa: E402
 import schematic  # noqa: E402
@@ -73,6 +74,18 @@ class OriginalShape(unittest.TestCase):
         mask, opened = core.read_shape(darkened({(50, 150, 50, 98): 90, (50, 150, 101, 150): 90}), template())
         self.assertTrue(mask[80:120, 99].all())
         self.assertFalse(opened.any())
+
+    def test_a_title_page_on_its_own_paper_counts_its_ink_only(self):
+        """ARC-UI-4241: the spots of its paper and the haze round the emblem were taken for the emblem."""
+        bars = {(60, 120, 60, 75): 90, (60, 120, 105, 120): 90, (60, 75, 75, 105): 90, (105, 120, 75, 105): 90}      # an emblem with a hole
+        picture = darkened(bars | {(75, 105, 75, 105): 20, (60, 120, 120, 126): 25, (60, 120, 132, 160): 6})        # haze in the hole and beside it, a spot
+        mask, opened = core.read_shape(picture, template(), own_paper=True)
+        self.assertGreater(mask[62:73, 62:118].mean(), 0.97)
+        self.assertFalse(mask[78:102, 78:102].any())
+        self.assertFalse(mask[:, 122:].any())
+        self.assertFalse(opened.any())
+        self.assertTrue(core.read_shape(picture, template())[0][70:110, 140:150].any())
+        self.assertEqual(core.OWN_PAPER, frozenset(range(657, 665)))
 
 
 class KeyPockets(unittest.TestCase):
@@ -398,6 +411,12 @@ class OtherService(unittest.TestCase):
             (root / "outbox" / batch / "art-700.provenance.json").write_text(json.dumps(
                 {"batch": batch, "run": batch, "date": f"2026-12-0{batch[1]}", "outcome": outcome, "refusal_text": answer, "codex_text": "words", "prompt_sha256": prompt_library.sha256_text(text)}))
         return root
+
+    def test_a_refusal_that_names_only_the_category_counts(self):
+        """ARC-UI-4241: art 600 was refused in Russian, with the category alone in English."""
+        for text in ("\u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u043e (violence)", "(illicit)"):
+            self.assertTrue(batch_folder.MODERATION.search(text))
+        self.assertFalse(batch_folder.MODERATION.search("the ground is uneven"))
 
     def test_the_folder_and_the_list(self):
         with tempfile.TemporaryDirectory() as folder:
