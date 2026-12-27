@@ -616,6 +616,7 @@ Arcanum.Simulation,StepOverlay,,pending,
 Arcanum.Simulation,StepPlanned,,exempt,host
 Arcanum.Simulation,StepProjectile,,pending,
 Arcanum.Simulation,StepScenery,,pending,
+Arcanum.Simulation,StepTowardClear,IAiHeroWalkWorld,exempt,host
 Arcanum.Simulation,StoredRange,,exempt,reference
 Arcanum.Simulation,StunFrame,,pending,
 Arcanum.Simulation,SummonedListHolds,,pending,
@@ -1102,6 +1103,7 @@ Arcanum.World,ObserveRound,,pending,
 Arcanum.World,OccupantInPlaceOf,,exempt,reference
 Arcanum.World,OccupiedFrame,,exempt,host
 Arcanum.World,Of,StrideFrames,exempt,host
+Arcanum.World,OnScreen,,exempt,reference
 Arcanum.World,Open,AreaBarter,pending,
 Arcanum.World,Open,AreaDoorHost,pending,
 Arcanum.World,Open,AreaItemAimHost,exempt,host

@@ -602,6 +602,27 @@ public sealed class AreaCompanionTests
     }
 
     [TestMethod]
+    [DataRow(1, true, 0u), DataRow(1, false, AreaOverlayPartRules.Wading), DataRow(2, true, 0u)]
+    public void AFollowerThatComesIntoTheWaterWadesAndOneTheDataPutThereComesOutDry(int shownMap, bool waterAhead, uint stored)
+    {
+        // Water from x = 14 on, or up to it; the group's home map is 1, so on map 2 the follower was brought along and its first tile is asked at once.
+        var (session, group, pc) = OpenGroundFollow(RuleMode.Steamwoven);
+        using var _ = session;
+        var companion = group.Companions.Single(); var wading = new AreaWading(); var start = companion.Grid.Chart.ToWorld(new(14, 40)).X;
+        bool Wet(CellCoord cell) => cell.X >= start == waterAhead;
+        bool Wades() => AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, companion.Entity, stored));
+        var turns = new List<bool>();
+        for (var i = 1; i <= 100; i++)
+        {
+            group.Drive(session, pc.State, SimulationTime.At(i, 20));
+            if (wading.Follow(session, shownMap, AreaWading.Of(session, shownMap, null, group, null, 0), _ => stored, cell => Wet(cell))) turns.Add(Wades());
+            var world = companion.Grid.Chart.ToWorld(companion.Grid.State.CommittedCell);
+            Assert.AreEqual(Wet(new((int)world.X, (int)world.Y)), Wades(), $"at {companion.Grid.State.CommittedCell}");
+        }
+        CollectionAssert.AreEqual(new[] { waterAhead }, turns, "one change on the whole way");
+    }
+
+    [TestMethod]
     [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
     public void AHeldFollowerStandsWhileTheHeroGoesOnAndComesAfterTheHold(RuleMode rules)
     {
@@ -1497,5 +1518,24 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(At(2), new CellCoord(checked((int)AreaChart.Exterior.ToWorld(companion.Grid.State.CommittedCell).X), checked((int)AreaChart.Exterior.ToWorld(companion.Grid.State.CommittedCell).Y)));
         Assert.AreEqual(0, group.Absent.Count);
         // (The map it left builds no template of it: the viewer lists the created critters of the shown map, and the session holds this one on the destination.)
+    }
+
+    // A created follower's row cell is where the session put it (its arrival), not a place of map data: the tile is asked there at once.
+    [TestMethod]
+    public void A_created_companion_wades_at_once_on_its_row_cell_and_a_map_one_from_its_first_step()
+    {
+        var f = Load();
+        var plain = Templates(f).Single();
+        var made = AreaCompanionTemplate.ForCreated(7, f.Speaker.Row, _ => AreaCompanionRoster.Virgil with { ScriptId = 0 }, new(1), AreaChart.Exterior, plain.Commands[0], plain.Visuals.Values.Single())!;
+        foreach (var template in new[] { made, plain })
+        {
+            using var session = ConversationSessionFixture.Create();
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, template.Entity).Disposition);
+            var group = AreaCompanionGroup.Create([template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+            var it = AreaWading.Of(session, 1, null, group, null, 0).Single();
+            Assert.AreEqual(new CellCoord(checked((int)f.Speaker.WorldX), checked((int)f.Speaker.WorldY)), it.Cell);
+            Assert.AreEqual(template.Created, new AreaWading().Follow(session, 1, [it], _ => 0, cell => cell == it.Cell), $"created={template.Created}");
+            Assert.AreEqual(template.Created, AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, template.Entity, 0)));
+        }
     }
 }

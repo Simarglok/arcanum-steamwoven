@@ -87,8 +87,8 @@ facts' `MindControlled`); the host keeps them consistent. No new saved state: no
   loss, another menu choice or a rebuilt group cancels it. A ground press while the world does not own input is ignored as any
   ground press is (the walk stays pending); the press that picks the tile is refused while the hero is dead or unconscious. Attack
   asks for an object the same way (ARC-WORLD-117): the next left press's object is the target (none on an empty spot), and with the
-  AI host the orders run each follower's AI pass ([AI host](ai-host.md#followers-in-combat-arc-world-115)); F2's target is the
-  object under the pointer at the release. The strip is hidden and its menu closed
+  AI host the orders run each follower's AI pass ([AI host](ai-host.md#followers-in-combat-arc-world-115)); F2's target is
+  the hovered one at the release, whatever set it: the pointer, a follower's portrait or a maintain slot, [R6319](../research/ledger/ARC-UI-6319.md). The strip is hidden and its menu closed
   while a modal window is open, and a menu choice is refused unless the world owns input (as for F1–F6). The menu's rows draw the
   words of `mes\follower_ui.mes` (ARC-UI-1786); the label an order sends and the Original name addressing compares is the same message (`AreaCompanionOrders.OrderLabel`,
   ARC-UI-1975; the original joins the follower's name with the file's text, FP10): a row whose message is missing sends no order, and without the file the project's English words stand

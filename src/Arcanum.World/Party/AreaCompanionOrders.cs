@@ -149,11 +149,13 @@ public static class AreaCompanionOrders
 
     /// <summary>ARC-WORLD-117: the attack order's target, the highlighted object <paramref name="key"/> (0x43C570) as its session
     /// entity on the shown map, ARC-WORLD-5877: also of a critter its data does not list (a companion carried here, a created one); null without one (the order then does nothing, FO3).
-    /// <paramref name="objects"/> names any other object of the map by the id the AI host knows it by (<see cref="AreaSpellCastMap.IdOf"/>): a door, window, container, scenery, trap, wall or item on the ground; the original filters no type (ledger R5766).</summary>
+    /// <paramref name="objects"/> names any other object of the map by the id the AI host knows it by (<see cref="AreaSpellCastMap.IdOf"/>): a door, window, container, scenery, trap, wall or item on the ground; the original filters no type (ledger R5766).
+    /// <paramref name="hero"/> is the key the hero's body is drawn under: a maintain slot can mark the hero, who is then the target (FO3 refuses no PC; FO9 only lifts the follower's stop).</summary>
     [OriginalFunction(0x43C570, OriginalFunctionScope.Partial)]
-    public static SessionCombatant? Target(AreaCombatHost combat, GameSessionOwner session, int runtimeMap, AreaObjectKey? key, Func<AreaObjectKey, string?>? objects = null)
+    public static SessionCombatant? Target(AreaCombatHost combat, GameSessionOwner session, int runtimeMap, AreaObjectKey? key, Func<AreaObjectKey, string?>? objects = null, AreaObjectKey? hero = null)
     {
         ArgumentNullException.ThrowIfNull(combat);
+        if (key is not null && key == hero) return SessionCombatant.Hero;
         return key is { } k && (combat.Entity(runtimeMap, k) ?? combat.Known(session, runtimeMap).CritterOf(k) ?? objects?.Invoke(k)) is { } entity ? SessionCombatant.Critter(entity) : null;
     }
 

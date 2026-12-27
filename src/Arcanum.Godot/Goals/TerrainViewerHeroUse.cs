@@ -75,10 +75,10 @@ public partial class TerrainViewerApp
     private int UseRange => _mapTransfers is not null ? AreaUseRule.UseRange : AreaTransitionCoordinator.UseRange;
 
     /// <summary>The cell next to a trigger object the use goal's approach walks to: a cell from which the use rule accepts the use.</summary>
-    private CellCoord? UseApproachCell(AreaGridSession session, AreaObjectKey key)
+    private CellCoord? UseApproachCell(AreaGridSession session, AreaObjectKey key, int range)
     {
         if (UseObjectRow(key) is not { WorldX: { } x, WorldY: { } y }) return null;
-        return _mapTransfers is not null ? ApproachCell(session, x, y, AreaUseRule.UseRange, UsableFrom(key)) : UseApproach(session, key);
+        return _mapTransfers is not null ? ApproachCell(session, x, y, AreaUseRule.ApproachRange(range), UsableFrom(key)) : UseApproach(session, key);
     }
 
     /// <summary>The click on a trigger object that guards and refusals let through: the use goal 38 starts (the hero walks within use range first, as the goal's nodes decide). Returns true: the click was a use.</summary>

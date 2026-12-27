@@ -71,6 +71,7 @@ public partial class ViewerToolsApp
             GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
             Require(_hotkeyDescriptionsForSelfTest == described + 1, "hovering slot 0 described the spell");
             var mark = await MaintainMarkSmokeAsync(session, at!, centre, Require);
+            await MaintainHoverOnAnothersTurnSmokeAsync(session, centre, away, Require);
 
             _gameBarSoundsForSelfTest.Clear();
             var stops = _maintainStopsForSelfTest;
@@ -107,6 +108,43 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>MB6, GB12: while another participant has the turn the pointer entering the slot at <paramref name="centre"/> describes and marks nothing; on the hero's turn it does both again. No frame runs in between, so the others do not act
+    /// (only the picture <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c> asks for draws one).</summary>
+    private async Task MaintainHoverOnAnothersTurnSmokeAsync(GameSessionOwner session, Vector2 centre, Vector2 away, Action<bool, string> require)
+    {
+        void Enter()
+        {
+            GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+            _maintainMark.Clear();
+            GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
+        }
+        var world = AreaCombatWorldNow();
+        require(session.QueryCombatRound() is null && session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts for the slot's hover");
+        try
+        {
+            void PassUntil(bool hero)
+            {
+                for (var i = 0; i < 64 && session.QueryCombatRound() is { } round && round.Actor.IsHero != hero; i++) session.EndCombatTurn(session.Version, round.Actor, world);
+                require(session.QueryCombatRound() is { } now && now.Actor.IsHero == hero, hero ? "the hero's subturn came" : "another's subturn came");
+            }
+            PassUntil(hero: false);
+            var described = _hotkeyDescriptionsForSelfTest;
+            Enter();
+            var seen = (Described: _hotkeyDescriptionsForSelfTest - described, _maintainMark.Key);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_MAINTAIN_MARK_CAPTURE") is { Length: > 0 } capture)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                require(GetViewport().GetTexture().GetImage().SavePng($"{capture}-another-turn.png") == Error.Ok, "turn capture saved");
+            }
+            require(seen is (0, null), $"on another's turn the slot describes and marks nothing: {seen}");
+            PassUntil(hero: true);
+            Enter();
+            require(_hotkeyDescriptionsForSelfTest == described + 1 && _maintainMark.Key is not null, "on the hero's turn it does both");
+        }
+        finally { if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version); }
+    }
+
     /// <summary>with the pointer just moved onto the slot at <paramref name="centre"/>, the spell's object <paramref name="held"/> has the hover's two rings and no text
     /// of its own; they stay when the pointer leaves the slot for the bar (0x54DC80) and go when it meets the world (0x553A70). <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c>: a prefix for pictures with and without the mark.</summary>
     private async Task<string> MaintainMarkSmokeAsync(GameSessionOwner session, string held, Vector2 centre, Action<bool, string> require)
@@ -130,6 +168,8 @@ public partial class ViewerToolsApp
         var arts = HoverRingContent() is { } content && content.Art(_ringArts.Under) is not null && content.Art(_ringArts.Over) is not null;
         require(!arts || _canvas.AreaRingDrawnForSelfTest() is ({ }, { }), $"both rings are drawn at the {name}");
         require(HoverWindowForSelfTest is null, "no text names the object");
+        // FO3 (0x43C570): a follower's attack order takes the marked object as its target.
+        require(HoveredKeyNow == key && OrderTarget(HoveredKeyNow) == (held == SessionSpellCaster.Hero ? SessionCombatant.Hero : SessionCombatant.Critter(held)), $"an attack order takes the marked {name}: {OrderTarget(HoveredKeyNow)}");
         // Off the slot, onto a bare part of the top strip.
         var bare = centre + new Vector2(-60, 0);
         GetViewport().PushInput(new InputEventMouseMotion { Position = bare, GlobalPosition = bare });

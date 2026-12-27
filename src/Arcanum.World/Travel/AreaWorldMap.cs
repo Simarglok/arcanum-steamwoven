@@ -62,6 +62,9 @@ public sealed class AreaWorldMapData
     public int PictureSize { get; }
     public byte[] Picture { get; }
 
+    /// <summary>The blocked tiles of the start map, for a tile the shown window does not hold; null when the data was not read from a game folder.</summary>
+    public AreaStartMapTiles? Tiles { get; init; }
+
     public bool Passes(TravelSector sector) => Sectors.Passes(sector.X, sector.Y);
 }
 
@@ -358,7 +361,7 @@ public sealed class AreaWorldMap
         // A missing file switches the module off; one the grammar does not admit is refused and read as off too (project policy: the detail names it).
         var antiTeleport = AntiTeleportTable.Open(stack).Table is { } zones
             ? new AntiTeleportZones(zones.Regions.Select(r => new AntiTeleportZone(new(r.X, r.Y), r.Radius)).ToArray(), zones.DisabledMaps) : null;
-        return new(AreaWorldMapDataStatus.Ready, new(map.Name, entry.Runtime, area, sectors, width, size, picture, townMaps, antiTeleport, mapAreas, ReadEncounterTables(stack), remoteTowns),
+        return new(AreaWorldMapDataStatus.Ready, new(map.Name, entry.Runtime, area, sectors, width, size, picture, townMaps, antiTeleport, mapAreas, ReadEncounterTables(stack), remoteTowns) { Tiles = AreaStartMapTiles.Over(found.Plan!, map.Name) },
             $"map {map.Name}, {width} sectors, areas {area.Areas.Count}");
     }
 

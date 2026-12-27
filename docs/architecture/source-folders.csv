@@ -47,6 +47,7 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
@@ -178,6 +179,7 @@ World,AreaSpell*.cs,Magic
 World,AreaSpellTeleport.cs,Magic
 World,AreaSpellsPage.cs,Character
 World,AreaStartMapAreas.cs,Maps
+World,AreaStartMapTiles.cs,Travel
 World,AreaStartingHero.cs,Character
 World,AreaStartupPicture.cs,Menus
 World,AreaStatHotSpots.cs,Character
@@ -193,6 +195,7 @@ World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
 World,AreaUseScript*.cs,Scripts
+World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowRouteSteer.cs,Navigation
@@ -257,6 +260,7 @@ Session,CombatDomain.cs,Combat
 Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
+Session,EncounterSpots.cs,Travel
 Session,EquipmentDomain.cs,Equipment
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
@@ -695,6 +699,7 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
+Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher

@@ -43,12 +43,16 @@ public sealed record TravelRuleProfile
     /// location, on the picture's east edge. Steamwoven: the map belongs to no place of the world, so the world map is not available there (message 605).</summary>
     public bool MapWithoutAreaOpensWorldMap { get; init; }
 
+    /// <summary>Ledger R5778-2 (doubtful behaviour): a creature of a random encounter whose tile is blocked is searched a new one round the hero's tile, which
+    /// during a journey is the tile the party left, so the creature stands far from the encounter. Steamwoven searches round the place of the roll.</summary>
+    public bool EncounterSearchStartsAtHero { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
-        DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true,
+        DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };

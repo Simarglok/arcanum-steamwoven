@@ -28,8 +28,8 @@ public interface IEncounterSiteLive
     SessionMapId Map { get; }
     /// <summary>The host's map for the blocked-tile search (0x4F4E40), or null.</summary>
     Arcanum.Simulation.Items.IDropMap? DropMap { get; }
-    /// <summary>Whether a creature cannot stand on a tile (0x4D7110) as far as the shown window's terrain tells; a tile outside it counts as free.</summary>
-    bool Blocked(CellCoord cell);
+    /// <summary>Whether a creature cannot stand on a tile (0x4D7110) by the shown window's terrain; null for a tile the window does not hold.</summary>
+    bool? Blocked(CellCoord cell);
 }
 
 /// <summary>
@@ -50,6 +50,15 @@ public static class AreaEncounterSites
         var word = new TerrainWord(data.Sectors.TerrainWordAt(sector.X, sector.Y));
         var outside = word.Value == TerrainWord.OutsideGrid;
         var place = new EncounterPlace(location, outside ? -1 : word.Base, outside ? -1 : word.Second, AreaStartMapAreas.InTownMapSector(data, live.Sectors, location), live.RestWindowOpen);
-        return new(live.Map, place, heroCell) { DropMap = live.DropMap, Blocked = live.Blocked };
+        // 0x4D7110 locks the sector of any tile: the window answers for its own, the start map's files for the rest (a journey's marker is mostly far outside the window).
+        bool Blocked(CellCoord cell) => live.Blocked(cell) ?? data.Tiles?.Blocked(cell) ?? false;
+        var drops = live.DropMap;
+        // The party lands on the marker, so its tile counts as taken: the search then ends beside it, as it does beside the hero.
+        var rollCell = new CellCoord(checked((int)location.X), checked((int)location.Y));
+        return new(live.Map, place, heroCell)
+        {
+            DropMap = drops, Blocked = Blocked,
+            RollDropMap = live.Marker is null ? null : new AreaOpenGroundMap(Blocked, cell => cell == rollCell || drops?.HasCritter(cell) == true),
+        };
     }
 }

@@ -1495,7 +1495,7 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   art is a weapon's projectile art, else the item's own art as it is (PF14: the original's rotation setter leaves an item art alone, so a
   thrown item shows no rotation), and an item that is not a weapon is drawn on PF11's size arc: `ProjectileRules.ThrownScale` sets
   its size at every tile it leaves (50 % at the ends, 200 % at the middle of its flight), drawn around the art's hotspot
-  (`AreaScenePlan.ScaledAboutHotspot`; PROJECT: the original's renderer was not read for the anchor).
+  (`AreaScenePlan.ScaledAboutHotspot`, rounded as every scaled body: [R6290-1](../research/ledger/ARC-RENDER-6290.md)).
   The item lands where its flight ends. A refused throw empties the cursor with the reason (the item never left).
 - **Put back.** A right release in the game view (0x54E228), a window opening, a map change, or the item no longer held puts it back.
 - **Smoke.** The ranged stage (needs `--hero`) lifts the kit weapon from the round view (straight from the window without the art),

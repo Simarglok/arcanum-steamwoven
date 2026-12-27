@@ -13,7 +13,7 @@ Settled before and not read again: the order (FO1–FO20 of [npc-ai](npc-ai.md#n
 | R5766-6 | dispatcher (0x4B3170), hit (0x4B2F60), damage step (0x4B4390), wear (0x4B5580) | An object is hit without a skill roll and never critically. OD1–OD5 with no test for the PC but the difficulty's factor, which is the PC's alone. The follower's melee weapon wears while the object stays whole; bare hands cost it hit points. | Original |
 | R5766-7 | break (0x43F1C0), trap (0x4BCB00), scripts 23 and 30 | The follower is the triggerer of the taking-damage and the BUST script, also with a ranged weapon. The trap has it as the triggerer after a melee blow and none after a ranged one (range above 1, or throwing). | Original |
 | R5766-8 | witnesses (0x4AEE50) | They hear a follower too (GW2); a reaction change goes to its PC leader, and one that turns hostile attacks the follower. | Original, built before |
-| R5766-9 | tell followers (0x4A9B80) for the PC's own blow on an object | The PC's direct followers take the object as their focus, without the lock. | Original; not built, [#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341) |
+| R5766-9 | tell followers (0x4A9B80) for the PC's own blow on an object | The PC's direct followers take the object as their focus, without the lock. | Original, both modes; built by [#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341) |
 
 Built: `AreaCompanionOrders.Target` names every object of the map by the id the AI host knows it by; `AreaAiObjects` and `AreaSpellCastMap.LyingTarget` add the items on the ground; `GameSessionOwner.AttackObjectByNpc` damages one, also one the session laid there (made or dropped);
 `AreaObjectBreakHost.Run` and `AreaTraps.AttackByNpc` take the NPC as breaker and triggerer (any NPC whose blow breaks an object, not only an ordered follower).
@@ -25,6 +25,11 @@ A map row with no identity of its own (`row:`, `sector:`) is named inside its ma
 
 Doubtful for a player, split by the owner's rule of 2026-12-27 (`CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds`): Original strikes for ever; in Steamwoven the follower ends the order at once after a break that left the
 object standing, or after ten blows in a row that did no damage (`FollowerRules.FutileBlows`, a project value), and follows its leader again. A new order begins afresh. The count is not saved.
+
+The hero's own attack (R5766-9, [#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341)): `AreaHeroAttackEvents` raises the event of a blow that does not fly from the dispatcher and of a shot at its strike (0x4B2690). A shot that meets another object on its way has the accidental bit (EX14)
+and tells the followers nothing. A blow of a ranged weapon without a missile that struck an object in the line tells them of the aimed target in Original (EX15), of nothing in Steamwoven (`RangedBlockerHitNotifiesAimedTarget`). The event comes after the damage here, before it
+in the original: a follower told of an object that broke at that blow drops it in its next pass either way. A joined follower has no lock, so an attacker takes its focus. The same switch ends its attack on an object it cannot break; the hero's further blows on that object
+do not call it back, an order does (the host remembers one object for each follower and saves none, so blows on another object or a load make it forget). An item or a trap cannot be the target of the hero's click (OD14), so the followers join on a door, a window, a container and a scenery only.
 
 Where a player meets it: any door, chest, wreckage or item, for instance at the Crash Site with Virgil (`QuestScenarioFollowerObjectAttackRealDataTests`: wreckage and an item break; a wooden chest takes five points off each blow, more than his bare hands do).
 

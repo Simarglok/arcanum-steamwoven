@@ -114,7 +114,7 @@ public sealed partial class QuestWorld
         public bool RestWindowOpen => world.RestWindowOpen;
         public SessionMapId Map => new(world.MapNumber);
         public Arcanum.Simulation.Items.IDropMap? DropMap => world.DropMap();
-        public bool Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y))?.Disposition == CardinalTraversalDisposition.Blocked;
+        public bool? Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => world._openMap is not null;
         public bool Travelling => world._openMap is { Travelling: true };
         public void QueueCreatedInventory(string entity) => world.QueuedInventories.Add(entity);

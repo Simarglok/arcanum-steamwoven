@@ -100,6 +100,9 @@ public sealed class QuestScenarioEncountersRealDataTests
         Assert.IsTrue(now.Length == first.Made.Count && now.All(o => o.Kind == SessionCreatedKind.Critter && o.Prototype == prototype), "the session holds exactly the made critters of the prototype");
         Assert.IsTrue(first.Made.All(o => Math.Abs(o.Cell.X - hero.X) <= 2 * EncounterRules.Ring && Math.Abs(o.Cell.Y - hero.Y) <= 2 * EncounterRules.Ring), $"each stands near the ring spots: {string.Join(";", first.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}"))}");
         Assert.IsTrue(session.QueryEncounterUses().Any(u => u.Line == EncounterTables.TableBase && u.Count == 1), "the row's use count rose");
+        // Asked in the frame of the roll, before the AI moves one.
+        foreach (var o in first.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, hero), world.Ai.FacingOf(o.Entity), $"{o.Entity} at {o.Cell} faces the hero");
         world.Frames(6);
         Assert.IsTrue(first.Made.All(o => world.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity)), "the AI host holds each made critter");
         Assert.IsTrue(first.Made.All(o => world.QueuedInventories.Contains(o.Entity)), "each made critter's goods were queued (RK16)");
@@ -179,6 +182,8 @@ public sealed class QuestScenarioEncountersRealDataTests
         landed.Frames(12);
         Assert.IsTrue(fourth.Made.All(o => session.QueryCreatedObject(o.Entity) is not null), "the made critters are still the session's");
         var hosted = fourth.Made.Count(o => landed.Ai.Scene.Npcs.Any(n => n.Entity == o.Entity));
+        foreach (var made4 in fourth.Made)
+            Assert.AreEqual((NeighborDirection)Arcanum.Simulation.Combat.LineOfFireRules.Rotation(made4.Cell, new(checked((int)marker.X), checked((int)marker.Y))), landed.Ai.FacingOf(made4.Entity), $"{made4.Entity} at {made4.Cell} faces the marker");
         Assert.AreEqual(fourth.Made.Count, hosted, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
     }
 }

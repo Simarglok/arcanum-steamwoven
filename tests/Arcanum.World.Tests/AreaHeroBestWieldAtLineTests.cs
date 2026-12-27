@@ -180,7 +180,7 @@ public sealed partial class AreaWorldObjectScriptTests
     }
 
     [TestMethod]
-    public void A_chosen_weapon_with_item_spells_is_named_unsupported_and_nothing_moves()
+    public void A_chosen_weapon_with_item_spells_is_named_unsupported_and_nothing_moves_without_their_executors()
     {
         WithContent(content =>
         {
@@ -191,6 +191,78 @@ public sealed partial class AreaWorldObjectScriptTests
             var step = result.Steps.Single();
             Assert.AreEqual((blades.B, GameSessionFailure.ItemEffectUnsupported), (step.Unsupported, step.Failure));
             Assert.AreEqual(HeroAlignmentStart, session.QueryHeroStoredStat(19), "no script ran");
+        });
+    }
+
+    // Writes down what the item spell executors are asked, with the weapon worn at that moment.
+    private sealed class Executors(GameSessionOwner session, List<string> log, bool supports = true) : ISessionItemTriggers
+    {
+        private SessionItemTriggerResult Told(string line) { log.Add($"{line} worn={Weapon(session) ?? "-"}"); return SessionItemTriggerResult.None; }
+        public bool Supports(string item) => supports;
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, Arcanum.Simulation.Magic.SpellLocation tile = default, string? runOther = null) =>
+            Told($"{(eventMask == Arcanum.Simulation.Magic.ItemSpellTriggerRules.Wear ? "wear" : "?")} {item} {holder}");
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => Told($"{(eventMask == Arcanum.Simulation.Magic.ItemSpellTriggerRules.Unwear ? "unwear" : "?")} {item} {holder}");
+        public SessionItemTriggerResult Remove(string item, string holder) => Told($"remove {item} {holder}");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_chosen_weapon_with_item_spells_is_wielded_through_the_standing_executors_with_its_mark(bool scripted)
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [], scripted ? [(SessionScriptPoint.WieldOn, 966)] : []);
+            var spelled = blades.FactsB with { HasItemSpells = true };
+            var log = new List<string>();
+            session.StandingItemTriggers = () => new Executors(session, log);
+            var result = session.WieldBestWeapon(session.Version, entity => entity == blades.A ? blades.FactsA : entity == blades.B ? spelled : null, (_, _, _) => true, AcceptInsert, null, blades.Items);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (result.Disposition, result.Failure));
+            Assert.AreEqual((blades.B, null), (result.Steps.Single().Wielded, result.Steps.Single().Unsupported));
+            Assert.IsTrue(session.QueryEquipment().Worn.Single(worn => worn.Entity == blades.B).ItemSpells, "it carries the mark");
+            CollectionAssert.AreEqual(new[] { $"wear {blades.B} {SessionEventKinds.PlayerEntity} worn={blades.B}" }, log);
+            Assert.AreEqual(HeroAlignmentStart + (scripted ? 10 : 0), session.QueryHeroStoredStat(19), "a wield on beside the spells runs too");
+            // Chosen again it stays on and fires nothing.
+            var again = session.WieldBestWeapon(session.Version, entity => entity == blades.B ? spelled : null, (_, _, _) => true, AcceptInsert, null, blades.Items);
+            Assert.AreEqual((GameSessionDisposition.NoChange, 1), (again.Disposition, log.Count));
+        });
+    }
+
+    [TestMethod]
+    public void A_worn_weapon_with_item_spells_gives_way_to_a_better_one_after_its_unwear()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [], []);
+            var spelled = blades.FactsA with { HasItemSpells = true };
+            var log = new List<string>();
+            var executors = new Executors(session, log);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, blades.A, EquipmentSlot.Weapon, spelled, (_, _) => true, AcceptInsert, blades.Items, executors).Disposition);
+            log.Clear();
+            SessionWearableItem? Lookup(string entity) => entity == blades.A ? spelled : entity == blades.B ? blades.FactsB : null;
+            var refused = session.WieldBestWeapon(session.Version, Lookup, (_, _, _) => true, AcceptInsert, null, blades.Items).Steps.Single();
+            Assert.AreEqual((blades.A, GameSessionFailure.ItemEffectUnsupported, blades.A), (refused.Unsupported, refused.Failure, Weapon(session)), "without the executors it stays");
+            session.StandingItemTriggers = () => executors;
+            var step = session.WieldBestWeapon(session.Version, Lookup, (_, _, _) => true, AcceptInsert, null, blades.Items).Steps.Single();
+            Assert.AreEqual((blades.A, blades.B, null), (step.TakenOff, step.Wielded, step.Unsupported));
+            Assert.AreEqual($"unwear {blades.A} {SessionEventKinds.PlayerEntity} worn={blades.A}", log[0]);
+        });
+    }
+
+    [TestMethod]
+    public void An_item_the_executors_do_not_know_is_still_named_unsupported()
+    {
+        WithContent(content =>
+        {
+            using var session = HeroAt(HeroAlignmentStart);
+            var blades = BladesWith(session, content, [], []);
+            var log = new List<string>();
+            session.StandingItemTriggers = () => new Executors(session, log, supports: false);
+            var step = session.WieldBestWeapon(session.Version, entity => entity == blades.B ? blades.FactsB with { HasItemSpells = true } : null, (_, _, _) => true, AcceptInsert, null, blades.Items).Steps.Single();
+            Assert.AreEqual((blades.B, GameSessionFailure.ItemEffectUnsupported, 0), (step.Unsupported, step.Failure, log.Count));
+            Assert.IsNull(Weapon(session));
         });
     }
 

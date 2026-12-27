@@ -55,8 +55,8 @@ public partial class TerrainViewerApp
         public bool RestWindowOpen => app.SleepOpen;
         public SessionMapId Map => new(app.CurrentAreaMap);
         public Arcanum.Simulation.Items.IDropMap? DropMap => app.AreaDropMapNow();
-        // 0x4D7110, as far as the shown window's terrain tells (a tile outside it cannot be judged and counts as free).
-        public bool Blocked(CellCoord cell) => ((AreaGridSession)app._worldActor.Session!).Snapshot.Terrain(new(cell.X, cell.Y))?.Disposition == CardinalTraversalDisposition.Blocked;
+        // 0x4D7110, as the shown window's terrain tells it; null for a tile outside it, which AreaEncounterSites asks the start map's files for.
+        public bool? Blocked(CellCoord cell) => ((AreaGridSession)app._worldActor.Session!).Snapshot.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => app.WorldMapOpen && app._worldMap is not null;
         public bool Travelling => app._worldMap is { Travelling: true };
         public void QueueCreatedInventory(string entity) => app.QueueCreatedInventory(entity);

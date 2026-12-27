@@ -58,6 +58,15 @@ public partial class ViewerToolsApp
             Fact("... the follower's window shows in the message window", window is not null && ReferenceEquals(_messageLog.Shown, window), window is null ? "none" : "shown");
         }
         else Fact("... the bars are off: the script ran, no window", HoverWindowForSelfTest is null, "bars off");
+        // FO3 (0x43C570): the attack preset takes the object the portrait marked, here the follower himself, whom the order refuses outside combat mode.
+        // An order keeps its target only with the AI host, which an automated run turns off.
+        var aiForSmoke = _aiForSmoke;
+        _aiForSmoke = true;
+        InputWorld(new InputEventKey { Keycode = Key.F2, PhysicalKeycode = Key.F2, Pressed = true });
+        InputWorld(new InputEventKey { Keycode = Key.F2, PhysicalKeycode = Key.F2, Pressed = false });
+        _aiForSmoke = aiForSmoke;
+        AreaAiHostNow();
+        Fact("... an attack order takes him as its target", _companionNotice?.Contains(nameof(CompanionOrderEffect.PartyTarget), StringComparison.Ordinal) == true, _companionNotice ?? "no notice");
         if (!string.IsNullOrWhiteSpace(capture)) { Move(away); Move(at); await SaveAsync("after"); }
 
         // 2. Leaving clears.

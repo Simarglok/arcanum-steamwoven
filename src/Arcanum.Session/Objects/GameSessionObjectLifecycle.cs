@@ -184,9 +184,9 @@ public sealed partial class GameSessionOwner
                 }
                 // ARC-DEV-371: the flags written on it (the encounter flag every script-made critter carries) go with it, so a long run of created critters does not fill the written-flags bound; its other state records stay (E1-c1).
                 DropObjectFlags(entity);
-                // ARC-MAGIC-5751: so does the alignment every critter the hero summons is written (the map-change budget).
-                var alignment = MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment));
-                if (_maps.RecordMap(alignment) is { } written) _maps.Remove(written, alignment);
+                // ARC-MAGIC-5751: so do the alignment every critter the hero summons is written and the place every encounter creature is (the map-change budget).
+                foreach (var key in new[] { MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment)), SessionNpcPlacement.Key(entity) })
+                    if (_maps.RecordMap(key) is { } written) _maps.Remove(written, key);
                 // ARC-MAGIC-040: the monster body a Trait component put on it goes too (the same bound).
                 DropTraitArt(entity);
                 // ARC-WORLD-1157 (PO7): the slot mark goes with the critter; a destroy releases nothing (the count of its slot stays).

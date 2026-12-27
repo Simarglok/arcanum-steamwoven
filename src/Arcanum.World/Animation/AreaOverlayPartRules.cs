@@ -4,7 +4,7 @@ namespace Arcanum.World;
 
 /// <summary>
 /// The rectangle of what is drawn over and under an object (its eye candy: fore and back overlays, underlays), as the original's rectangle builder 0x443620 makes it for them (ledger R5832-2, R5832-3, R6240-1): the scale percent, then the
-/// half of a shrunk object, then the anchor, and last the drop of a wading one. The rectangle of the body itself (0x43DFD0) has no such drop.
+/// half of a shrunk object, then the anchor, and last the drop of a wading one. The rectangle of the body itself (0x43DFD0) has the same drop (<see cref="AreaBodyStyleRules.Sink"/>).
 /// </summary>
 public static class AreaOverlayPartRules
 {

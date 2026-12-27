@@ -20,8 +20,6 @@ The journey starts, holds and ends as in the original (ARC-WORLD-3753); headless
 
 ## Left
 
-The creatures of an encounter do not turn toward the hero and a tile beyond the shown window is not tested for blocking (no issue).
-
 The developer switch `-norandom` is not read.
 
 The event is armed at the first event pass, not at the new game's start (no issue).
