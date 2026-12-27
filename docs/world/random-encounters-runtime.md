@@ -25,7 +25,7 @@ Every rule was read in the retail 1.0.7.4 `Arcanum.exe` ([ledger PO13–PO19](..
 5. The table: the override chart's value when it is not -1, else night + 2 × (power + 3 × terrain value) − 8 (night is the game hour before 6 or from 18). Outside the loaded tables ends the roll.
 6. Eligible rows (hero level in range, global flag set, use count below the cap): none ends the roll. One draw of 1..sum of weights picks a row; its use count rises by one.
 7. Group sizes (a draw only when a group's minimum differs from its maximum); a total of 0 ends the roll.
-8. A draw of 1..100 below 51 puts the groups west of the place, else north of it; each creature stands on its ring spot (the first of a group one tile on, later ones in rings of three). A blocked spot is searched again from the hero's tile with six steps; a creature still blocked or on a critter's tile is destroyed. The first creature of every group after the first stands on the first group's first tile, so it is lost (the original's quirk, kept).
+8. A draw of 1..100 below 51 puts the groups west of the place, else north of it; each creature stands on its ring spot (the first of a group one tile on, later ones in rings of three). A blocked spot is searched again from the hero's tile with six steps (during a journey: [below](#blocked-tiles-and-facing)); a creature still blocked or on a critter's tile is destroyed. Each creature left turns toward the place of the roll. The first creature of every group after the first stands on the first group's first tile, so it is lost (the original's quirk, kept).
 
 **Prototype lookup (ARC-WORLD-4603).** Each group stores a signed 32-bit
 basic number. Zero ends the slots before the size draw. On a fired roll,
@@ -40,6 +40,15 @@ This guard avoids retail's unchecked arithmetic.
 
 The creatures are the session's created critters (`oid:critter:n`) with no encounter flag, hosted by the AI host and given their goods by the viewer's creation path. The AI makes them hostile or not as their prototypes say.
 
+## Blocked tiles and facing
+
+ARC-WORLD-5778, [ledger R5778-1 to R5778-3](../research/ledger/ARC-WORLD-5778.md).
+
+- **Facing.** A made creature is turned from the tile it ends on toward the place of the roll: the hero's tile, or the marker of a journey, where the party lands. The facing is its recorded place (`npc.pos`), so the AI host stands it so and a save keeps it.
+- **Blocked tiles.** The shown window answers for its own tiles; any other tile of the start map is read from its sector (`SectorTileBlocks`, held by `AreaStartMapTiles`): the block mask, the facade bit, the tile name's flags. During a journey the marker is mostly far outside the window, so every tile is read this way. The first read opens the shared content stack (up to about 0.2 s in a roll that ends the journey and loads the landing anyway); a sector then takes about a millisecond.
+- **The search during a journey** (rule-mode switch `EncounterSearchStartsAtHero`). Original starts at the hero's tile, which is the one the party left: the creature stands there and not at the encounter. Steamwoven starts at the marker, over the tiles alone, and ends beside the party.
+- **Where it is met.** The marker stands on sector centres. Of the sectors a journey may cross and a roll may fire in, 17 authored ones have a blocked ring spot of 1,569,032; no terrain template has one (`AreaEncounterTilesTests`).
+
 ## Closing the windows (viewer)
 
 For a fired roll: an open world map closes; during a journey `LandWorldMap` ends it where the marker stood (the critters stand round the marker) and its opener (`W`, the bar button) is refused with message 602 for 4,000 real milliseconds; else an open rest window closes (0x57B450). The tick that ends a journey stops at once, as the landing replaced the map's lighting driver. The original's hook closes the map inside the event; the viewer acts on the notice after its frame, and one long frame (up to 250 ms of real time) holds several travel steps of 62 ms, so while a fired roll waits for the host `AreaWorldMap.Step` moves nothing (ARC-DEV-3736; before it the party could land up to three steps past the marker).
@@ -48,7 +57,7 @@ For a fired roll: an open world map closes; during a journey `LandWorldMap` ends
 
 - The arming is at the first event pass of a host with tables, not at a new game's start; a save from before holds no event and arms at its first pass.
 - The `-norandom` switch is not read.
-- The creatures do not face the roll's place. A tile outside the shown window is not tested for blocking.
+- The critters of the map's data that stand outside the shown window are not seen by the test for another critter on the tile ([#6361](https://github.com/Simarglok/arcanum-steamwoven/issues/6361)).
 - A roll on another map, or with the hero in a named area, only re-arms.
 
 ## Marker town map (ARC-WORLD-4604)

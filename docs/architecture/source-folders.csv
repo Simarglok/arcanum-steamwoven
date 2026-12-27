@@ -46,6 +46,7 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
@@ -177,6 +178,7 @@ World,AreaSpell*.cs,Magic
 World,AreaSpellTeleport.cs,Magic
 World,AreaSpellsPage.cs,Character
 World,AreaStartMapAreas.cs,Maps
+World,AreaStartMapTiles.cs,Travel
 World,AreaStartingHero.cs,Character
 World,AreaStartupPicture.cs,Menus
 World,AreaStatHotSpots.cs,Character
@@ -256,6 +258,7 @@ Session,CombatDomain.cs,Combat
 Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
+Session,EncounterSpots.cs,Travel
 Session,EquipmentDomain.cs,Equipment
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings

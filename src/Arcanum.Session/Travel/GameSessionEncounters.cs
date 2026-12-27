@@ -24,8 +24,10 @@ public sealed record SessionEncounterSite(SessionMapId Map, EncounterPlace Place
 {
     /// <summary>The host's map for the blocked-tile search (0x4F4E40); null: no relocation is possible (a blocked spot loses its creature).</summary>
     public IDropMap? DropMap { get; init; }
-    /// <summary>Whether a creature cannot stand on the tile (0x4D7110); null: no tile is blocked (a spot outside the host's loaded window cannot be judged).</summary>
+    /// <summary>Whether a creature cannot stand on the tile (0x4D7110); null: no tile is blocked.</summary>
     public Func<CellCoord, bool>? Blocked { get; init; }
+    /// <summary>The host's map round the place of the roll when that is not the hero's tile (a journey's marker), for the Steamwoven search (<see cref="TravelRuleProfile.EncounterSearchStartsAtHero"/>); null else.</summary>
+    public IDropMap? RollDropMap { get; init; }
 }
 
 /// <summary>
@@ -110,8 +112,8 @@ public sealed partial class GameSessionOwner
     /// ARC-WORLD-1159 (the hook 0x5595B0, the roll 0x558DE0, the creatures 0x559260; ledger PO13–PO19): the Random Encounters event came due. It re-arms first (0x559640), then asks the host where the hook acts; the
     /// roll (<see cref="EncounterRules.Roll"/>) draws from the session's generator in the original's order and counts the picked row's use (also when its groups came to no monster). A fired roll creates one critter per
     /// rolled creature (<c>oid:critter:n</c>, <see cref="SessionCreatedKind.Critter"/>, no encounter flag: the roll does not set it, ledger PO9) on the ring spots of <see cref="EncounterRules.Spot"/>; a spot the host calls
-    /// blocked is searched again from the hero's tile (0x4F4E40 with six steps) and a creature still blocked, or on the tile of another critter, is destroyed unmade. Limits: the creatures do not face the roll
-    /// location, and a spot outside the host's loaded window is not tested.
+    /// blocked is searched again and a creature still blocked, or on the tile of another critter, is destroyed unmade; each made one faces the place of the roll (<see cref="EncounterSpots"/>). Limit: the critters of the
+    /// map's data that stand outside the host's loaded window are not seen.
     /// </summary>
     [OriginalFunction(0x5595B0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x559260, OriginalFunctionScope.Partial)]
@@ -157,7 +159,6 @@ public sealed partial class GameSessionOwner
         var lost = 0;
         var taken = new HashSet<CellCoord>();
         var rolls = new SessionDropRolls(_random);
-        var drops = site.DropMap;
         for (var group = 0; group < roll.Sizes!.Count; group++)
         {
             var prototype = roll.Prototypes![group];
@@ -167,22 +168,12 @@ public sealed partial class GameSessionOwner
                 if (x is < 0 or >= 1 << 24 || y is < 0 or >= 1 << 24) { lost++; continue; }
                 var spot = new CellCoord((int)x, (int)y);
                 if (CreateObjectRefusal(SessionCreatedKind.Critter, prototype, site.Map, spot, 0, 0) is not null) { lost++; continue; }
-                if (site.Blocked?.Invoke(spot) == true)
-                {
-                    // 0x4F4E40 from the hero with six steps in a drawn direction; the new tile must not be blocked either.
-                    CellCoord? moved = null;
-                    if (drops is not null)
-                    {
-                        try { moved = DropPlacementRules.PlaceOnce(site.HeroCell, EncounterRules.Ring, DropOwner.PcSide, drops, rolls.Roll(DropRoll.Direction, 0, DropPlacementRules.MaxDirection)); }
-                        catch (SessionDropRolls.ExhaustedException) { }
-                    }
-                    if (moved is not { } relocated || site.Blocked(relocated) || !DropCellFits(relocated)) { lost++; continue; }
-                    spot = relocated;
-                }
-                // A creature on a critter's tile is destroyed: the host's critters and the ones this roll made already.
-                if (!taken.Add(spot) || site.DropMap?.HasCritter(spot) == true) { lost++; continue; }
-                if (!DropCellFits(spot) || _revision >= long.MaxValue - 2) { lost++; continue; }
-                made.Add(CreateCreatedObject(SessionCreatedKind.Critter, prototype, site.Map, spot, 0, 0, now));
+                if (EncounterSpots.Settle(site, _rules.Travel, spot, taken, rolls) is not { } tile || !DropCellFits(tile) || _revision >= long.MaxValue - 2) { lost++; continue; }
+                var critter = CreateCreatedObject(SessionCreatedKind.Critter, prototype, site.Map, tile, 0, 0, now);
+                made.Add(critter);
+                // The facing is the creature's recorded place (npc.pos), which the AI host stands it in and a save keeps; a full change budget leaves the prototype's own facing.
+                var place = new MapChangeEdit(site.Map, SessionNpcPlacement.Key(critter.Entity), SessionNpcPlacement.Encode(tile, EncounterSpots.Facing(site, tile)));
+                if (ChangesFit([place])) _maps.Set(place.Map, place.Key, place.Value!.Value);
             }
         }
         Notice(SessionEncounterOutcome.Fired, EncounterOutcome.Fired, site.Place, roll.Table, roll.UsedRow ?? -1, made, lost);
