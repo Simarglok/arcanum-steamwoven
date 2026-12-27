@@ -104,6 +104,7 @@ World,AreaMapStream*.cs,Maps
 World,AreaMapTransfer*.cs,ChangeOfPlace
 World,AreaMapTransitionsStore.cs,ChangeOfPlace
 World,AreaMenu*.cs,Menus
+World,AreaMerchantLines.cs,Items
 World,AreaMessage*.cs,Hud
 World,AreaMissileHost.cs,Magic
 World,AreaMobileCells.cs,Maps
