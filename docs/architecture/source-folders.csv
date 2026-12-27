@@ -499,6 +499,7 @@ Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
+Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuitPanel.cs,Menus
