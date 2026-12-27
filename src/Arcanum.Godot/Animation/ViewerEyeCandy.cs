@@ -272,7 +272,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     }
 
     /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), with the cell and ranks of its place in the upright order (an NPC's T0 body, the hero's placement): the underlay under all
-    /// bodies, the background right before the object, the foreground over all bodies (<see cref="AreaPartOrder"/>); the foreground and background at the object's own scale times the art id's draw scale
+    /// bodies, the background right before the object, the foreground over all bodies (0x43B390, <see cref="AreaPartOrder"/>); the foreground and background at the object's own scale times the art id's draw scale
     /// (0x5A548C), the underlay unscaled; all of a shrunk object at half size and of a wading one lower (<see cref="AreaOverlayPartRules.PlacePart"/>); translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
@@ -316,7 +316,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
-                        FirstRank = order.First, Place = place, PartOwner = row?.Key ?? (shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel : null), Additive = translucent, Unlit = translucent };
+                        FirstRank = order.First, Place = place, PartOwner = row?.Key ?? (shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object)), Additive = translucent, Unlit = translucent };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }
