@@ -202,7 +202,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("npc-wander") == true) await RunAreaNpcWanderSmokeAsync();
                         // ARC-DEV-298 (B20): only when named, the cave tiles of script 2768 (the ghost of Brego) run and cast (AI on, --hero, map crash site cave) (SM16).
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
-                        // ARC-RENDER-3179: only when named, the generated sectors around a whole map are drawn (the Crash Site cave).
+                        // Only when named, the generated sectors around a whole map are drawn (the Crash Site cave).
                         if (only?.Contains("surround") == true) await RunSurroundSmokeAsync(result);
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();

@@ -73,7 +73,7 @@ public static class AreaMapPlans
     /// <summary>Largest map a whole-map plan loads at once (the largest interior has 79 sector
     /// files). The main map is generated and streamed, not loaded whole.</summary>
     public const int MaxSectorFiles = 256;
-    /// <summary>ARC-RENDER-3179: the most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
+    /// <summary>The most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
     public const int MaxDrawnSectors = 2 * MaxSectorFiles;
     /// <summary>Most loose files under <c>art/</c> a plan reads as resources (each is one input).</summary>
     public const int MaxLooseResources = 1024;
@@ -105,7 +105,7 @@ public static class AreaMapPlans
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
     /// retail data (<see cref="Fixes.DataFixProfile.Original"/>).</param>
-    /// <param name="surround">ARC-RENDER-3179: also bind the generated sectors next to the map's own files (<see cref="Surround"/>), for a view that draws them.</param>
+    /// <param name="surround">Also bind the generated sectors next to the map's own files (<see cref="Surround"/>), for a view that draws them.</param>
     public static AreaMapPlanResult Create(ContentStack stack, WorldCatalog catalog, string mapName, Fixes.DataFixProfile? data, bool surround = false)
     {
         ArgumentNullException.ThrowIfNull(stack); ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(mapName);
@@ -115,7 +115,7 @@ public static class AreaMapPlans
         if (map.SectorFiles.Count > MaxSectorFiles) return new(AreaMapPlanStatus.TooLarge, null, $"{map.SectorFiles.Count} sector files");
         try
         {
-            // ARC-RENDER-3179: a template that cannot be read costs the view around the map, not the map.
+            // A template that cannot be read costs the view around the map, not the map.
             if (surround && CreateChecked(stack, catalog, map, data, around: Surround(catalog, map)) is { Status: AreaMapPlanStatus.Ready } drawn) return drawn;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException) { }
@@ -125,7 +125,7 @@ public static class AreaMapPlans
     }
 
     /// <summary>
-    /// ARC-RENDER-3179: the sectors next to a sector file of <paramref name="map"/> (its eight neighbours) that have no file themselves and that the original makes
+    /// The sectors next to a sector file of <paramref name="map"/> (its eight neighbours) that have no file themselves and that the original makes
     /// from a terrain template (ledger R3179-1: the map's own file, else the template its terrain grid names, on every map alike). A view of W x H pixels at scale 1 centred
     /// on a tile of an own sector reaches W/160 + H/80 tiles along an axis, so one ring of 64 holds up to 3840 x 2160 (51). A neighbour outside the map stays empty, as the
     /// original draws nothing there; so does one the original would fill (no installed map has one). A map whose files and neighbours together pass

@@ -93,7 +93,7 @@ public sealed partial class AreaDataOwner
         var prototypes = new Dictionary<int, ObjectWireRecord>();
         var instanceIds = new InstanceIndex(construction);
         _budget.BeginPhase(AreaBudgetPhase.I3);
-        // ARC-RENDER-3179: the generated sectors drawn around a whole map follow the map's own; their records go to their own lists.
+        // The generated sectors drawn around a whole map follow the map's own; their records go to their own lists.
         var surround = _plan.Surround.ToDictionary(s => s.Coordinate.Packed, s => s.Template);
         if (surround.Keys.Any(survey.ContainsKey)) throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Selection);
         var surroundTerrain = new List<AreaTerrainRecord>(); var surroundObjects = new List<AreaObjectRecord>();

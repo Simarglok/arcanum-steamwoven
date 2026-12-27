@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-RENDER-3179 native observation in map mode (ARC_AREA_MAP_SMOKE_ONLY=surround, a map that loads whole and has a neighbour sector without a file): the generated
+// The generated
 // sectors around the map's own are drawn. The camera is stood on the first such tile past the middle of a side of an own sector; the pixels there must be terrain, not the
 // viewer's empty background, while the map's own records (sectors, terrain, objects, step rules) hold nothing of that sector. SKIP on a map whose own files fill it.
 public partial class ViewerToolsApp

@@ -25,7 +25,7 @@ internal static class AreaMapLoadOperation
         try { return Execute(generation, arguments, surround: true, ref bound, token); }
         catch (Exception refused) when (bound && refused is AreaException or AreaIncompleteException or InvalidOperationException && !token.IsCancellationRequested)
         {
-            // ARC-RENDER-3179: what is drawn around the map never keeps the player out of it; a fault of the map itself fails again here.
+            // What is drawn around the map never keeps the player out of it; a fault of the map itself fails again here.
             Console.WriteLine($"ARC-RENDER-3179 load stage=surround refused={(refused as AreaException)?.Issue.Code.ToString() ?? refused.Message}: the map loads without the sectors around it");
             return Execute(generation, arguments, surround: false, ref bound, token);
         }
@@ -152,7 +152,7 @@ internal static class AreaMapLoadOperation
             (arguments.ActorResourcePath!, actorIdentity)], token);
         lap.Step("scene");
 
-        // ARC-RENDER-3179: this plan is of the map's own terrain, inside its bounds; what is drawn around the map is in the area plan alone.
+        // This plan is of the map's own terrain, inside its bounds; what is drawn around the map is in the area plan alone.
         var outside = mapPlan.Plan.Surround.Select(s => (s.Coordinate.X, s.Coordinate.Y)).ToHashSet();
         var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null && !outside.Contains((command.MapX >> 6, command.MapY >> 6)));
         var terrain = TerrainScenePlan.CreateSynthetic(plan.WorldBounds, terrainCommands.Select((command, index) =>

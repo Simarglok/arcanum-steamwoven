@@ -38,7 +38,7 @@ public sealed partial class AreaDataOwner : IDisposable
     private AreaDataOwner(AreaInputSet inputs, AreaSourcePlan plan, AreaLoaderOptions limits, AreaBudget budget)
     { _inputs = inputs; _plan = plan; _limits = limits; _budget = budget; }
 
-    /// <summary>ARC-RENDER-3179: the sectors drawn around a map belong to a whole-map plan alone; they are distinct, each is made from a template input and the
+    /// <summary>The sectors drawn around a map belong to a whole-map plan alone; they are distinct, each is made from a template input and the
     /// plan's template inputs are exactly theirs.</summary>
     private static bool SurroundAdmitted(AreaSourcePlan plan) => plan.Surround.Count == 0 ||
         plan.Selection == AreaSectorSelection.AllSectors && !plan.Original && plan.Window is null &&

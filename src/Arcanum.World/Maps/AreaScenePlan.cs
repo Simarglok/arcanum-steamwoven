@@ -125,7 +125,7 @@ public sealed class AreaScenePlan
         var left = commands.Min(command => command.Destination.X); var top = commands.Min(command => command.Destination.Y);
         var right = commands.Max(command => checked(command.Destination.X + command.Destination.Width));
         var bottom = commands.Max(command => checked(command.Destination.Y + command.Destination.Height));
-        // ARC-RENDER-3179: the generated sectors around a whole map are drawn by the same rules; the coverage counts the map's own records.
+        // The generated sectors around a whole map are drawn by the same rules; the coverage counts the map's own records.
         var counted = coverage.Count;
         foreach (var tile in surroundTerrain ?? []) Tile(tile);
         foreach (var body in surroundObjects ?? []) Body(body);

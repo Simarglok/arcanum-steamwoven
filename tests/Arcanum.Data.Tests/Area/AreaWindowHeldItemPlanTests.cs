@@ -103,7 +103,7 @@ public sealed class AreaWindowHeldItemPlanTests
     [TestMethod]
     public void A_whole_map_binds_the_generated_sectors_around_its_own_only_when_asked_and_keeps_them_apart_from_the_map()
     {
-        // ARC-RENDER-3179: the map's one own sector (1, 1) has three neighbours without a file inside the 2×2 map; the five outside it stay empty.
+        // The map's one own sector (1, 1) has three neighbours without a file inside the 2×2 map; the five outside it stay empty.
         Install([Critter(Holder, Standing)], template: Sector(Record(Id(0), location: 70L | (80L << 32), parent: Id(1, 7003))));
         using var stack = Stack();
         var catalog = WorldCatalog.Open(stack);

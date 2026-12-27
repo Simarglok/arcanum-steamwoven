@@ -108,7 +108,7 @@ public sealed class AreaFrameBatch : IDisposable
     private bool _revoked;
     internal AreaFrameBatch(AreaDataOwner owner, AreaSnapshot snapshot) { _owner = owner; Snapshot = snapshot; }
     internal AreaSnapshot Snapshot { get; }
-    // ARC-RENDER-3179: found by key; a scan of every visual for every frame copied took half the load of a map of 90 000 bodies.
+    // Found by key; a scan of every visual for every frame copied took half the load of a map of 90 000 bodies.
     private Dictionary<AreaVisualKey, AreaVisualRecord>? _visuals;
     internal AreaVisualRecord? Visual(AreaVisualKey key) => (_visuals ??= Snapshot.Visuals.ToDictionary(v => v.Key)).GetValueOrDefault(key);
     public bool IsCompleted { get; private set; }

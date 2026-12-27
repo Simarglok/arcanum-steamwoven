@@ -142,12 +142,12 @@ public sealed class AreaSnapshot
     public IReadOnlyList<AreaSectorRecord> Sectors { get; }
     public IReadOnlyList<AreaTerrainRecord> Terrain { get; }
     public IReadOnlyList<AreaObjectRecord> Objects { get; }
-    /// <summary>ARC-RENDER-3179: the terrain and the bodies of the plan's <see cref="AreaSourcePlan.Surround"/> sectors, kept apart from the map's own records so that
+    /// <summary>The terrain and the bodies of the plan's <see cref="AreaSourcePlan.Surround"/> sectors, kept apart from the map's own records so that
     /// only the scene plan reads them: no rule (steps, inventory, scripts, lights, saves) sees a sector drawn around the map.</summary>
     public IReadOnlyList<AreaTerrainRecord> SurroundTerrain { get; internal init; } = Array.Empty<AreaTerrainRecord>();
     /// <inheritdoc cref="SurroundTerrain"/>
     public IReadOnlyList<AreaObjectRecord> SurroundObjects { get; internal init; } = Array.Empty<AreaObjectRecord>();
-    /// <summary>ARC-RENDER-3179: every terrain record a scene plan of this snapshot draws: the map's own and, after them, those drawn around it.</summary>
+    /// <summary>Every terrain record a scene plan of this snapshot draws: the map's own and, after them, those drawn around it.</summary>
     public IReadOnlyList<AreaTerrainRecord> DrawnTerrain => SurroundTerrain.Count == 0 ? Terrain : [.. Terrain, .. SurroundTerrain];
     public IReadOnlyList<AreaVisualRecord> Visuals { get; }
     public IReadOnlyList<AreaEndpoint> Endpoints { get; }
@@ -289,7 +289,7 @@ public sealed class AreaSourcePlan
     public AreaMapPatchBinding? MapPatch { get; init; }
     /// <summary>ARC-DATA-032: the sectors of a <see cref="AreaSectorSelection.Window"/> plan, required exactly for that selection.</summary>
     public AreaWindow? Window { get; init; }
-    /// <summary>ARC-RENDER-3179: the generated sectors around a whole map that are drawn and nothing else (<see cref="AreaSectorSelection.AllSectors"/>
+    /// <summary>The generated sectors around a whole map that are drawn and nothing else (<see cref="AreaSectorSelection.AllSectors"/>
     /// only): the original makes a sector without a file from its terrain template on every map (ledger SS5). Each names its template; none is a sector of the map.</summary>
     public IReadOnlyList<AreaWindowSector> Surround { get; init; } = Array.Empty<AreaWindowSector>();
     /// <summary>ARC-DATA-036: the use-click transitions the plan expects out of its core sectors (<see cref="AreaEndpoint"/>).
