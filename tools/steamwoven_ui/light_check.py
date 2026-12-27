@@ -85,7 +85,7 @@ KNOWN: dict[str, tuple[frozenset[str], str]] = {
     **{f"hardware.hkslt{n}": (frozenset({"light", "flat", "glint"}), "a sunk slot: only its shade and lip, the wood shows through; the ten original woods differ") for n in range(10)},
     **{f"plate.{name}_tab": (frozenset({"shadow"}), "a page's tab: only its lower edge is free, so its shadow falls below it")
        for name in ("anatomical", "chemistry", "electrical", "explosives", "gunsmithy", "mechanical", "smithy", "theraputics")},
-    **{f"plate.mmb_{name}": (frozenset({"glint"}), "the original's art holds a piece of the socket's ring; the ring is a part of its own") for name in ("ques", "chest", "note", "skull")},
+    "plate.mmb_ques": (frozenset({"glint"}), "the original's art holds a piece of the socket's ring; the ring is a part of its own"),
     "hardware.hud_cylinder_r": NEIGHBOURS, "hardware.hud_dial": NEIGHBOURS, "fixture.gear_scroll": NEIGHBOURS,
     "hardware.menu_plate_left": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
     "hardware.menu_plate_right": (frozenset({"flat", "glint"}), "its dark foot and the wood's bright edge are the board's"),
