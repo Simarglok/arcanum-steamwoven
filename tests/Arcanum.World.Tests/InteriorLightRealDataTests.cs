@@ -88,6 +88,44 @@ public sealed class InteriorLightRealDataTests
         Assert.AreEqual(0, read.Source!.SectorSchemes[new AreaSectorCoordinate(1234, 1651).Packed]);
     }
 
+    /// <summary>ARC-RENDER-6293 (ledger R6293-4): on a bridge of Tarant every lit lamp that respawns loses its light with its break and has it again after the respawn, and no other light changes.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_broken_lamp_of_Tarant_takes_its_light_with_it_until_its_respawn()
+    {
+        using var stack = Stack();
+        var (_, loaded, snapshot) = Lighting(stack, Window(stack, 970, 1025));
+        using var session = ConversationSessionFixture.Create(snapshot.RuntimeMap);
+        var targets = new AreaObjectTargets(snapshot.RuntimeMap, snapshot.Objects, new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null, NightScenery.OutdoorOf(snapshot));
+        void Advance(long ms) => Assert.AreEqual(Arcanum.Simulation.Clock.ClockMutationDisposition.Changed,
+            session.AdvanceGameTime(session.QueryClockSnapshot().Token, ms, Arcanum.Simulation.Clock.ClockAdvanceReason.ExplicitWait).Disposition);
+        HashSet<AreaObjectKey> Burning() => loaded.WithObjectsOff(targets.SceneryOffStates(session)).AtHour(session.QueryClockSnapshot().Hour).Field.Source.Lights
+            .Where(l => l.Owner is not null && (l.Flags & StationaryLightFlags.Off) == 0).Select(l => l.Owner!.Value).ToHashSet();
+        Advance(5 * 3_600_000);
+        var night = Burning();
+        foreach (var prototype in new[] { 4032, 4056 })
+        {
+            var lamp = snapshot.Objects.First(o => o.PrototypeNumber == prototype && night.Contains(o.Key));
+            var target = targets.Target(session, lamp.Key)!.Object!;
+            Assert.IsTrue(target.Baseline is { Respawning: true, Invulnerable: false }, $"{prototype}");
+            Assert.AreEqual(Arcanum.Simulation.Combat.ObjectBreak.SceneryRespawns, session.DamageObject(session.Version, target, target.Baseline.Points).Hit!.Break);
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var broken = Burning();
+            Console.WriteLine($"ARC-RENDER-6293 lamp {prototype} at {lamp.WorldX},{lamp.WorldY}: respawn field {target.Baseline.RespawnDelay}, lights {night.Count}, relight {timer.ElapsedMilliseconds} ms");
+            CollectionAssert.AreEquivalent(night.Except([lamp.Key]).ToArray(), broken.ToArray(), $"{prototype} broken: only its own light is off");
+            var due = session.QueryEvents().Single(e => e.Kind == SessionEventKinds.ObjectRespawn).DeadlineMs - session.QueryClockSnapshot().GameTimestampMs;
+            Console.WriteLine($"ARC-RENDER-6293 lamp {prototype} respawns after {due / 60_000d} game minutes");
+            Advance(due);
+            session.ProcessEvents(new NoWorld());
+            while (session.NightSceneryDay) Advance(3_600_000);
+            CollectionAssert.AreEquivalent(night.ToArray(), Burning().ToArray(), $"{prototype} respawned, at night");
+        }
+    }
+
+    private sealed class NoWorld : ISessionEventWorld
+    {
+        public Arcanum.Simulation.Combat.LifeFacts? CritterFacts(SessionMapId map, string entity) => null;
+    }
+
     private static ContentStack Stack()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");

@@ -136,7 +136,7 @@ public sealed class AreaObjectTargets
         ArgumentNullException.ThrowIfNull(session);
         if (_objects.TryGetValue(key, out var found))
         {
-            if (session.QueryObjectCondition(_map, found.Entity, found.Kind) is SessionObjectCondition.Destroyed or SessionObjectCondition.Off || SceneryOff(session, found)) return null;
+            if (ObjectGone(session, found)) return null;
             // ARC-SCRIPT-2386 (IV13, screen pick 0x43D9F0): a switched-off item (a script's toggle) is not a target.
             if (found.Kind == DamageableObjectKind.Item && session.QueryItemOff(_map, found.Entity, dataOff: false)) return null;
             var read = CombatFieldReader.ReadBreakable(found.Row);
@@ -170,7 +170,7 @@ public sealed class AreaObjectTargets
             ? new(entity, row, baseline.Kind, new(map, entity, baseline), null, null, null) : null;
 
     // ARC-DEV-5515: the four kept answers below stand under the session's standing stamp. What each reads of the records: Gone the condition of the objects, the day of the night scenery (part of the stamp), the off record of the sceneries, and of the NPCs the off record, the written
-    // off bit (object flag 0x2), the destroyed mark and the away map; SceneryOffStates the off record; Undrawn what Gone reads and a trap's spot mark; Busted the condition. The rows' own data does not change. A new read of another
+    // off bit (object flag 0x2), the destroyed mark and the away map; SceneryOffStates the off record and the condition of the sceneries; Undrawn what Gone reads and a trap's spot mark; Busted the condition. The rows' own data does not change. A new read of another
     // recorded property belongs in GameSessionOwner.ObjectStandingProperties, else the answer goes stale.
     private (SessionObjectStandingStamp Stamp, IReadOnlySet<AreaObjectKey> Keys)? _gone;
 
@@ -190,8 +190,9 @@ public sealed class AreaObjectTargets
     private (SessionObjectStandingStamp Stamp, IReadOnlyDictionary<AreaObjectKey, bool> States)? _sceneryOff;
 
     /// <summary>
-    /// ARC-SCRIPT-2585 (ledger OT10): the sceneries of the shown map that a script's toggle state (56) changed, by their key: true for off, false for on over a data that stores it off. The lights of these sceneries follow the state
-    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); a scenery no script toggled is not listed, so its lights stand as the map data loaded them, nor is night scenery, whose lights follow the hour. The same dictionary is returned while the objects' recorded state is unchanged, and
+    /// ARC-SCRIPT-2585 (ledger OT10): the sceneries of the shown map that a script's toggle state (56) changed, by their key: true for off, false for on over a data that stores it off, and (ledger R6293-1, R6293-3) those a break switched off
+    /// until their respawn or that were destroyed: true, whatever a toggle says, night scenery among them. The lights of these sceneries follow the state
+    /// (<see cref="AreaLocalLighting.WithObjectsOff"/>); any other scenery is not listed, so its lights stand as the map data loaded them, nor is standing night scenery, whose lights follow the hour. The same dictionary is returned while the objects' recorded state is unchanged, and
     /// across revisions that change nothing here.
     /// </summary>
     public IReadOnlyDictionary<AreaObjectKey, bool> SceneryOffStates(GameSessionOwner session)
@@ -201,8 +202,9 @@ public sealed class AreaObjectTargets
         if (_sceneryOff is { } known && known.Stamp == stamp) return known.States;
         Walks++;
         var states = new Dictionary<AreaObjectKey, bool>();
-        foreach (var pair in _objects)
-            if (pair.Value.Kind == DamageableObjectKind.Scenery && !_night.ContainsKey(pair.Key) && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
+        foreach (var pair in _objects.Where(pair => pair.Value.Kind == DamageableObjectKind.Scenery))
+            if (BreakTookAway(session, pair.Value)) states[pair.Key] = true;
+            else if (!_night.ContainsKey(pair.Key) && session.QueryObjectOffRecord(_map, pair.Value.Entity) is { } off) states[pair.Key] = off;
         IReadOnlyDictionary<AreaObjectKey, bool> result = _sceneryOff is { } previous && previous.States.Count == states.Count && !states.Except(previous.States).Any() ? previous.States : states;
         _sceneryOff = (stamp, result);
         return result;
@@ -273,8 +275,11 @@ public sealed class AreaObjectTargets
         return session.QueryObjectCondition(_map, found.Entity, found.Kind) == SessionObjectCondition.Destroyed ? AreaProjectileFlights.CritterPresence.Destroyed : AreaProjectileFlights.CritterPresence.Off;
     }
 
-    private bool ObjectGone(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
-        session.QueryObjectCondition(_map, found.Entity, found.Kind) is SessionObjectCondition.Destroyed or SessionObjectCondition.Off || SceneryOff(session, found);
+    private bool ObjectGone(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) => BreakTookAway(session, found) || SceneryOff(session, found);
+
+    // Destroyed, or broken and waiting for its respawn: gone whatever the hour or a script says, and its lights with it.
+    private bool BreakTookAway(GameSessionOwner session, (AreaObjectRecord Row, string Entity, DamageableObjectKind Kind) found) =>
+        session.QueryObjectCondition(_map, found.Entity, found.Kind) is SessionObjectCondition.Destroyed or SessionObjectCondition.Off;
 
     private bool NpcGone(GameSessionOwner session, string entity, long flags) =>
         AreaUseScriptHost.NpcOff(session, _map.RuntimeMap, entity, flags)
