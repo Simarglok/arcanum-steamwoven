@@ -234,7 +234,7 @@ public partial class ViewerToolsApp
         // ARC-UI-1940 (WM3, VC60): the world map's opener asks the same gate: message 600 and no map while the NPC fights the hero, the hero still in combat mode.
         Require(WorldMapActive && WindowCanOpen(InterfaceMode.WorldMap), "the world map can be opened here");
         _worldMapStatus = null;
-        OpenWorldMap();
+        await WorldMapRefusalAsync(600, OpenWorldMap);
         Require(HeroInCombatMode && !WorldMapOpen && _worldMapStatus?.Contains("message 600", StringComparison.Ordinal) == true, $"the world map opener keeps combat mode and shows message 600: open={WorldMapOpen} status={_worldMapStatus}");
         _worldMapStatus = null;
         // The NPC calm: the same key leaves, and the fight is put back for the stage that follows.

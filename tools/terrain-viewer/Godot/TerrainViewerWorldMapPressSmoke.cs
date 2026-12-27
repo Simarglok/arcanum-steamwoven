@@ -65,7 +65,10 @@ public partial class ViewerToolsApp
             await frames(2);
             bad.SetResult(new(AreaWorldMapDataStatus.StackFailed, null, "smoke"));
             await Closed("a read that ended badly opened no map");
-            Require(_worldMapStatus == "world-map data StackFailed", "a read that ended badly refuses with its status: " + _worldMapStatus);
+            Require(_worldMapStatus == "world-map data StackFailed (message 605)", "a read that ended badly refuses with its status: " + _worldMapStatus);
+            await WorldMapRefusalAsync(605, () => InventoryKey(Key.W));
+            _worldMapData = read;
+            await RunBlockedSectorRefusalSmokeAsync();
             GD.Print("ARC-UI-5405 native-smoke map-press PASS (Map button and W kept over the read, one window; dropped by a window, by combat mode and by a failed read)");
         }
         finally { _worldMapData = read; _worldMapDataTask = null; _worldMapStatus = null; }
