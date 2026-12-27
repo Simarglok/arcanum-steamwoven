@@ -84,7 +84,7 @@ public partial class TerrainViewerApp
     // The world map's background and continent picture, then its tiles, those the window opens on first and the others outwards (only a full set of redraws is drawn at the window's scale, ARC-UI-3154).
     private void AddWorldMapFrames(HdPack pack)
     {
-        if (_worldMapFramesTask is null && _worldMapArtTask is { IsCompletedSuccessfully: true } art) _worldMapFramesTask = DecodeWorldMapFramesAsync(art.Result);
+        if (_worldMapFramesTask is null && _worldMapArtTask is { IsCompletedSuccessfully: true } art) _worldMapFramesTask = WorldMapHd.DecodeFramesAsync(art.Result);
         if (_worldMapFramesTask is not { IsCompletedSuccessfully: true } task || !task.Result.Content.Ready || _worldMapData is null || !_directWarmAdded.Add(task.Result)) return;
         var frames = task.Result;
         if (frames.Content.Art.TryGetValue(AreaWorldMapArtLayout.BackgroundArt, out var background) && background.Status == AreaInterfaceArtStatus.Ready) DirectFrameWarm.Add(background.Frames);

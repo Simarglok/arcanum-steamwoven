@@ -184,6 +184,24 @@ public partial class ViewerToolsApp
             Require(faced.All(o => (int?)landed!.FacingOf(o.Entity) == Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, new(checked((int)marker.X), checked((int)marker.Y)))), $"the critters face the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y} {landed!.FacingOf(o.Entity)}"))}");
             GD.Print($"{Tag} encounters journey made={fourth.Made.Count} marker=({marker.X},{marker.Y}) actor-off={off} hosted={hosted} target={target} steps={steps}");
 
+            // The route outlives the encounter: once the lock has run out the map shows it from the hero's new place, and Travel goes on by the player's own press.
+            await DestroyMade();
+            skew += WorldMapEncounterLockMs + 1; await Pass();
+            InventoryKey(Key.W);
+            Require(WorldMapOpen, "W opens after the encounter: " + _worldMapStatus);
+            Require(_worldMap is { Travelling: false } again && again.Waypoints.Select(w => w.End).SequenceEqual(worldMap.Waypoints.Select(w => w.End)) && again.Waypoints.Count == 1,
+                $"the encounter kept the route: {_worldMap!.Waypoints.Count} waypoints");
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_ENCOUNTERS_CAPTURE") is { Length: > 0 } routeShot)
+            {
+                await Pass(3);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                GetViewport().GetTexture().GetImage().SavePng($"{routeShot}-route.png");
+            }
+            InventoryKey(Key.Enter);
+            Require(_worldMap is { Travelling: true }, "Travel goes on with the kept route");
+            GD.Print($"{Tag} encounters route kept waypoints={_worldMap!.Waypoints.Count} steps={_worldMap.Estimate().Steps}");
+            EndWorldMap();
+
             GD.Print("ARC-WORLD-1159 native-smoke encounters PASS " + System.Text.Json.JsonSerializer.Serialize(new { Prototype = prototype, Map = third.Made.Count, LockMs = WorldMapEncounterLockMs }));
         }
         catch (Exception exception) when (exception.Message != "AREA_ENCOUNTERS_SMOKE_FAILED")
@@ -195,6 +213,7 @@ public partial class ViewerToolsApp
         {
             if (WorldMapOpen) EndWorldMap();
             if (SleepOpenForSelfTest) EndSleep();
+            _keptWorldRoute.Clear();
             _encounterHost = encounterHostBefore; _aiForSmoke = aiBefore; _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _encountersForSmoke = false;
         }
     }

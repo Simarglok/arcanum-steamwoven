@@ -28,6 +28,7 @@ public partial class TerrainViewerApp
 {
     private protected AreaWorldMapPanel? _worldMapPanel;
     private protected AreaWorldMap? _worldMap;
+    private protected readonly KeptWorldRoute _keptWorldRoute = new();
     private protected string? _worldMapStatus;
     private string? _worldMapMessage;
     private protected Task<AreaWorldMapDataLoad>? _worldMapDataTask;
@@ -36,20 +37,8 @@ public partial class TerrainViewerApp
     // ARC-UI-073: the original look's art and tiles, read once a module beside the data (null without a game folder or when they did not read).
     private protected Task<AreaWorldMapArtContent>? _worldMapArtTask;
 
-    /// <summary>ARC-RENDER-3095: the decoded frames of the tiles and the continent picture (null where a bitmap has no HD question).</summary>
-    private sealed record WorldMapFrames(AreaWorldMapArtContent Content, IReadOnlyList<AreaInterfaceFrame?> Tiles, AreaInterfaceFrame? Zoomed);
     // Decoded on a worker when copies are made ahead (TickDirectFrameWarm), else by the adoption; the textures and the copies share the frames.
     private Task<WorldMapFrames>? _worldMapFramesTask;
-
-    private static Task<WorldMapFrames> DecodeWorldMapFramesAsync(AreaWorldMapArtContent content) => Task.Run(() => DecodeWorldMapFrames(content));
-
-    private static WorldMapFrames DecodeWorldMapFrames(AreaWorldMapArtContent content)
-    {
-        if (!content.Ready) return new(content, [], null);
-        var tiles = new AreaInterfaceFrame?[content.Tiles.Count];
-        for (var index = 0; index < tiles.Length; index++) tiles[index] = WorldMapHd.Frame(content.TilePathOf(index), content.Tiles[index]!);
-        return new(content, tiles, content.Zoomed is { } zoomed ? WorldMapHd.Frame(content.ZoomedPath, zoomed) : null);
-    }
     private protected AreaWorldMapArtLook? _worldMapArtLook;
     private bool _worldMapArtAdopted;
     // ARC-UI-084: the town-map files, opened beside the data for the same module (null without a game folder or when they did not open).
@@ -99,11 +88,15 @@ public partial class TerrainViewerApp
         AdoptWorldMapData();
         var reading = _worldMapDataTask is not null || _worldMapArtTask is { IsCompleted: false } || PcTownMapNumber() > 0 && _townMapTask is { IsCompleted: false };
         var step = press.Next(WorldMapPressNow(), WorldModal || AreaTransferPending || WindowRefusedForHero(InterfaceMode.WorldMap), reading, HeroSettledForWorldMap);
+        if (step == WorldMapPressStep.StopHero) { StopHeroForWorldMap(); return; }
         if (step == WorldMapPressStep.Wait) return;
         _worldMapPress = null;
         if (step == WorldMapPressStep.Open) OpenWorldMap();
         GD.Print($"ARC-UI-5405 kept map press {step} open={WorldMapOpen} status={_worldMapStatus}");
     }
+
+    // The original ends the hero's actions as the map opens (0x424070 at level 4). The quarantine also holds back a held stick or button, which would start the walk again.
+    private void StopHeroForWorldMap() { if (HeroWalking) { StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP"); QuarantineWorld(); } }
 
     private bool HeroSettledForWorldMap => _worldActor.Session is AreaGridSession { State.Phase: Arcanum.Simulation.Movement.MovementPhase.Settled };
 
@@ -147,7 +140,7 @@ public partial class TerrainViewerApp
         var art = content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0 && load.Number != AreaWorldMapArtLayout.FontArt)
             .ToDictionary(load => load.Number, load => load.Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: load.Number != AreaWorldMapArtLayout.BackgroundArt)).ToArray());
         // ARC-RENDER-3079: a tile or the continent picture is a texture of the bitmap's own size that draws the pack's redraw (HD option on, entry present) into the same rectangle.
-        var decoded = _worldMapFramesTask is { IsCompletedSuccessfully: true } done && ReferenceEquals(done.Result.Content, content) ? done.Result : DecodeWorldMapFrames(content);
+        var decoded = _worldMapFramesTask is { IsCompletedSuccessfully: true } done && ReferenceEquals(done.Result.Content, content) ? done.Result : WorldMapHd.DecodeFrames(content);
         _worldMapFramesTask = Task.FromResult(decoded); // a decode still running is let go: its frames are nobody's
         Texture2D? BitmapTexture(AreaInterfaceFrame? frame, string? path, byte[] bytes) => frame is not null ? InterfaceHd.Texture(frame) : WorldMapHd.Texture(path, bytes);
         var tiles = new List<Texture2D>();
@@ -271,14 +264,16 @@ public partial class TerrainViewerApp
             : (WorldMapOpenRefusal.None, "");
         if (refused != WorldMapOpenRefusal.None)
         {
-            // ARC-UI-5405: the press waits for the files (TakeWorldMapPress); the teleport spell's own open does not.
-            if (!teleport && refused == WorldMapOpenRefusal.Loading) _worldMapPress = WorldMapPressNow();
+            // ARC-UI-5405: the press waits for the files, or for the hero to end its step (TakeWorldMapPress); the teleport spell's own open does not.
+            if (!teleport && refused is WorldMapOpenRefusal.Loading or WorldMapOpenRefusal.HeroMoving) _worldMapPress = WorldMapPressNow();
+            if (!teleport && refused == WorldMapOpenRefusal.HeroMoving) { StopHeroForWorldMap(); return; }
             RefuseWorldMap(refused, why);
             return;
         }
         LeaveCombatModeForWorldMap();
         // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0): its view is walkable everywhere, so the picture's clicks reach the pick; StartWorldMapTravel refuses its journey.
         var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession!, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck, StopPartyAttacks = StopPartyForWorldMap };
+        var routeKept = _keptWorldRoute.TakeUp(worldMap);
         if (_worldMapPanel is null) CreateWorldMapPanel();
         _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");
@@ -295,6 +290,7 @@ public partial class TerrainViewerApp
         _worldMapStatus = null; _worldMapMessage = null;
         GD.Print($"ARC-UI-048 world map open position=({worldMap.Position.X},{worldMap.Position.Y}) walkable={worldMap.Walkable} debugMode={DebugMode} "
                  + $"known={_areaSession!.QueryKnownAreas().Count} rules={_areaSession.Rules.Travel.Name}");
+        if (!routeKept) PostWorldMapRefusal(AreaWorldMapMessages.Of(AreaWorldMapRefusal.NoRoute));
         RefreshReadyStatus();
     }
 
@@ -648,7 +644,7 @@ public partial class TerrainViewerApp
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");
-        if (_worldMap is { } map && ReferenceEquals(map.Session, _areaSession)) map.Close();
+        if (_worldMap is { } map && ReferenceEquals(map.Session, _areaSession)) { map.Close(); _keptWorldRoute.Leave(map); }
         // MIG12 S8: a journey that ended any way (landing, cancel, the panel closed) leaves no travel step behind.
         _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep); _sound.StopTravelMusic();
         CloseWindowMode(InterfaceMode.WorldMap); _worldMap = null; _teleportMode = null;

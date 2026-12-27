@@ -15,7 +15,8 @@ public sealed class WorldMapPressTests
     public void Waits_for_the_read_and_a_settled_hero_then_opens()
     {
         Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, reading: true));
-        Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, settled: false));
+        Assert.AreEqual(WorldMapPressStep.Wait, Next(Press, Press, reading: true, settled: false));
+        Assert.AreEqual(WorldMapPressStep.StopHero, Next(Press, Press, settled: false), "a walking hero does not lose the press: its walk ends first");
         Assert.AreEqual(WorldMapPressStep.Open, Next(Press, Press));
     }
 

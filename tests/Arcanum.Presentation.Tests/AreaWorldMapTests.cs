@@ -379,7 +379,7 @@ public sealed class AreaWorldMapTests
         Assert.IsNotNull(removal.Landing);
         Assert.IsFalse(map.Travelling);
         Assert.AreEqual(removal.Landing, map.Landing);
-        Assert.AreEqual(0, map.Waypoints.Count);
+        Assert.AreEqual(1, map.Waypoints.Count, "the one before stays for the next open (0x564840, 0x5615D0)");
         Assert.AreEqual(-1, map.Selected);
     }
 
@@ -425,6 +425,102 @@ public sealed class AreaWorldMapTests
         }
         Assert.IsFalse(map.Travelling);
         Assert.AreEqual((1, false), (stops, NoAttack()), end);
+    }
+
+    [TestMethod]
+    [DataRow("cancel")]
+    [DataRow("close")]
+    [DataRow("one of two waypoints removed")]
+    public void A_broken_off_route_is_there_at_the_next_open_and_travel_goes_on(string end)
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            using var session = ConversationSessionFixture.Create();
+            session.SelectRules(mode);
+            var kept = new KeptWorldRoute();
+            var map = Travelling(session, kept);
+            if (end == "cancel") map.Cancel(); else if (end == "close") map.Close(); else map.RemoveWaypoint();
+            var ahead = map.Waypoints.Count;
+            Assert.IsTrue(ahead > 0);
+            kept.Leave(map);
+
+            // The hero has moved on before the map opens again.
+            var next = new AreaWorldMap(Data(), session, Sector(8, 14));
+            Assert.IsTrue(kept.TakeUp(next));
+            CollectionAssert.AreEqual(map.Waypoints.Select(w => w.Pixel).ToArray(), next.Waypoints.Select(w => w.Pixel).ToArray(), $"{mode} {end}");
+            Assert.AreEqual((false, -1, WorldTravelGeometry.Pixel(Sector(8, 14), Width)), (next.Travelling, next.Selected, next.Position), "it does not go on by itself");
+            Assert.AreEqual(AreaWorldMapRefusal.None, next.Start());
+            var last = next.Waypoints[^1].End;
+            Assert.AreEqual(mode == RuleMode.Original ? 14L : 13L, WorldTravelGeometry.Sector(next.Step(_ => { }).Step.Location).Y, $"{mode}: the old steps, or the way from here");
+            while (next.Travelling) next.Step(_ => { });
+            Assert.AreEqual(last, next.Landing);
+            kept.Leave(next);
+            Assert.AreEqual(0, Reopened(session, kept).Waypoints.Count, "the arrival clears it");
+        }
+    }
+
+    [TestMethod]
+    [DataRow("next segment refused")]
+    [DataRow("last waypoint removed")]
+    [DataRow("teleport spell")]
+    [DataRow("another session")]
+    public void The_route_is_gone_after_the_cases_that_clear_it(string why)
+    {
+        using var session = ConversationSessionFixture.Create();
+        using var other = ConversationSessionFixture.Create();
+        var kept = new KeptWorldRoute();
+        var map = Travelling(session, kept);
+        switch (why)
+        {
+            case "next segment refused": map.TravelCheck = () => false; while (map.Travelling) map.Step(_ => { }); break;
+            case "last waypoint removed": map.RemoveWaypoint(); map.RemoveWaypoint(); break;
+            default: map.Cancel(); break;
+        }
+        kept.Leave(map);
+        if (why == "teleport spell") kept.Clear();
+        Assert.AreEqual(0, Reopened(why == "another session" ? other : session, kept).Waypoints.Count);
+    }
+
+    [TestMethod]
+    public void A_map_that_only_shows_the_party_keeps_the_route_and_one_without_a_way_drops_it()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var kept = new KeptWorldRoute();
+        var map = Travelling(session, kept);
+        map.Cancel(); kept.Leave(map);
+        var steps = map.Waypoints.ToArray();
+        var elsewhere = new AreaWorldMap(Data(), session, Sector(35, 2), walkable: false);
+        Assert.IsTrue(kept.TakeUp(elsewhere));
+        CollectionAssert.AreEqual(steps, elsewhere.Waypoints.ToArray());
+        Assert.AreEqual(AreaWorldMapRefusal.NotWalkable, elsewhere.Start());
+        kept.Leave(elsewhere);
+        kept.Leave(new AreaWorldMap(Data(), session, null)); // debug mode on a map without an area
+        Assert.AreEqual(2, Reopened(session, kept).Waypoints.Count);
+
+        session.SetSectorBlocked(session.Version, new(1), 10, 10, true);
+        var blocked = new AreaWorldMap(Data(), session, Sector(5, 10));
+        Assert.IsFalse(kept.TakeUp(blocked));
+        Assert.AreEqual(0, blocked.Waypoints.Count);
+        session.SetSectorBlocked(session.Version, new(1), 10, 10, false);
+        Assert.AreEqual(0, Reopened(session, kept).Waypoints.Count);
+    }
+
+    // Two steps into a journey from (5, 10) to area 1 at (10, 10) and on to (17, 17).
+    private static AreaWorldMap Travelling(GameSessionOwner session, KeptWorldRoute kept)
+    {
+        var map = Reopened(session, kept);
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(1));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(17, 17), Width)));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        map.Step(_ => { }); map.Step(_ => { });
+        return map;
+    }
+
+    private static AreaWorldMap Reopened(GameSessionOwner session, KeptWorldRoute kept)
+    {
+        var map = new AreaWorldMap(Data(), session, Sector(5, 10));
+        Assert.IsTrue(kept.TakeUp(map));
+        return map;
     }
 
     [TestMethod]

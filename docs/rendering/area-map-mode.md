@@ -1083,9 +1083,10 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   window open, not under UI focus. The panel is modal for the hero's input: the gate closes and a walk stops, but the clock runs behind it (ARC-DEV-126, MIG12 S7: the original's world map is no pause).
   Off the start map it opens around the location of the map's own area, without waypoints and Travel (ARC-UI-6348, `WorldMapStand`; stage
   `worldmap-interior`). It refuses on a map without an area (in [debug mode](#debug-mode-arc-dev-050) it opens there too), in
-  combat mode, while the actor is between cells, and until the module's world-map data have loaded (in the background,
+  combat mode, and until the module's world-map data have loaded (in the background,
   once per module). A press of W or the Map button during that read is kept, one at a time, and opens the map when the read
-  has ended and the hero stands (a walk under way or begun meanwhile ends first; ARC-UI-5405, `WorldMapPress`); another window, a dialog, the menu, a target mode, combat mode or a change of session
+  has ended (ARC-UI-5405, `WorldMapPress`). A press while the hero walks ends the walk and opens the map as soon as the hero has ended its step (ARC-WORLD-6388; the original
+  opens at once and puts the hero on its tile); another window, a dialog, the menu, a target mode, combat mode or a change of session
   or map forgets it, and a read that ended badly refuses as before.
 - **What it shows.** It shows the project's own 500 × 500 picture of the start map. The picture is drawn from its terrain:
   one pixel for 4 × 4 sectors, coloured by terrain type, darker where travel is blocked, and brighter where a blocked type
@@ -1098,7 +1099,7 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   panel is the original's window ([world map](../ui/original-windows.md#world-map), ledger WM1–WM125): art 138 behind the 501 × 365 view of the
   2000 × 2000 tile picture, opened centred on the party, scrolled by the arrow keys, the compass and Home, with the buttons at their places;
   a press adds a waypoint at the picture pixel under the pointer, or selects the waypoint under it (since ARC-UI-085), Travel (the button or Enter) starts the journey, a right release
-  or Delete removes the selected waypoint or the last. The party, the known areas, the waypoints and the route are drawn over the picture. The window sits between the bars at the largest whole factor
+  or Delete removes the selected waypoint or the last. The party, the known areas, the waypoints and the route are drawn over the picture. During a journey the map view is centred on the party at every step and ends at the picture's edges (ARC-WORLD-6388). The window sits between the bars at the largest whole factor
   that fits. Debug mode and a run without a game folder keep the diagnostic panel described above. Since ARC-UI-083 the known areas carry their names in the
   original's font, the two boxes read the sector under the pointer, a marker under it writes its description into the message window, the zoom and
   whole-map buttons and Z switch to the continent view (`Map_Zoomed` with a dot for every marker; a click in it zooms in), and art 217 covers the view's
@@ -1153,7 +1154,7 @@ launcher settings store it (`debugMode` in the `launcher` line of `arcanum.cfg`,
 turned off there or by Reset settings). `ViewerDebugMode` holds the rules; the [player instruction](../player/alpha-build.md#7-debug-mode)
 says how to turn it on.
 
-- **World map.** W opens on any map in map mode, under the same guards as above (not in combat mode, not between cells). The
+- **World map.** W opens on any map in map mode, under the same guards as above (not in combat mode). The
   header says "DEBUG MODE". The area list and Teleport are shown; every area is open to Teleport, known or not (the session's
   known areas are not changed, so the yellow marks stay the true ones). Off the start map the party stands at the
   map's own area (nowhere on a map without one): no waypoint, no journey, teleport only.
