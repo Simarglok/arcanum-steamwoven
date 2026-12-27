@@ -139,6 +139,7 @@ exterior and cave keep their stationary lights only.
 - **The scenery itself** (the glow of a street lamp) goes and comes with its light (ARC-RENDER-5759, [ledger R5759-1 to R5759-5](../research/ledger/ARC-RENDER-5759.md)):
   `NightScenery` names it and `AreaObjectTargets.Gone` holds it while it is off, so it is then neither drawn, pointed at, met by a shot nor in the way. The area data keep the body of one stored off.
   The state is derived from the clock and never saved; the sets are read again when the day begins or ends (`GameSessionOwner.ObjectStandingStamp`), not per frame. A broken one stays away until its respawn.
+  Limit: on a map without combat targets (its inventory seed refused) a night scenery that is off is not drawn or picked, but the few that block a step still do.
 - **Drawing** is the stationary lights' composition: OFF gives nothing, DARK (the shade under trees and buildings, most
   object lights) subtracts. An object light shows its saved ART frame. Object lights that cannot be read, or whose
   frames or lattice exceed the caps, leave the map lit by its stationary lights alone (`objects=` on the load line,

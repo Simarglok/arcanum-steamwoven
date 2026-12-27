@@ -219,7 +219,8 @@ public partial class TerrainViewerApp
         if (!ReferenceEquals(_canvas.AreaHidden, _goneOnlyHidden)) _canvas.SetAreaHidden(_goneOnlyHidden);
     }
 
-    private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _inventoryHidden?.Contains(key) == true;
+    // What the canvas does not draw is not picked, on a map without an inventory host too.
+    private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _canvas?.AreaHidden?.Contains(key) == true;
 
     /// <summary>The pickup or loot target that is the frontmost pickable object under the screen point, if any.</summary>
     private AreaInventoryTarget? InventoryTargetAt(Vector2 screen)
