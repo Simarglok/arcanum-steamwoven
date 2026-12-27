@@ -8,7 +8,7 @@ Source: [#6434](https://github.com/Simarglok/arcanum-steamwoven/issues/6434). It
 | R6434-2 | summon effect 0x450C40, tile trap 0x4BC480 | A summoned scenery (a wall's piece, the strike of Fireflash) and a trap's marker come from the same creation 0x43CBA0 and are asked in the same way. | Original (kept) |
 | R6434-3 | object draw 0x43B390 | The drawing is the one of any wading object: 15 pixels lower, a flat one (the pool) at alpha 92, an upright one with its lowest 15 rows so, an additive one (the wall of fire's piece, the script trap markers 26020 to 26027, blit 0x10) only lower. How much of a flat one the original shows is [R6282-5](ARC-WORLD-6282.md). | Original (kept) |
 
-**What the game takes.** The drawing is the only reader of the flag (R6282-6), so the session keeps none: `AreaWading.Lying` gives the pool and the created scenery or eye-candy object the wading of its tile whenever the ground bodies are built. A save needs nothing new. Both rule settings draw it alike.
+**What the game takes.** The drawing is the only reader of the flag (R6282-6), so the session keeps none: `AreaWading.Lying` gives the pool and the created scenery or eye-candy object the wading of its tile whenever the ground bodies are built. A save needs nothing new. Both rule settings lower it alike; of the flat pool the Original rules show the lowest 15 rows ([R6355-1](ARC-RENDER-6355.md)).
 
 **Checked.** The smoke stage `wading` leaves a pool and creates an upright scenery, a piece of a wall of fire and a trap's marker on the shore and in the water, and compares the anchor and the see-through rows.
 
