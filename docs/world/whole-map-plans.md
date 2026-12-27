@@ -369,7 +369,8 @@ neighbours; a neighbour outside the map stays empty) in `AreaSourcePlan.Surround
   `AreaScenePlan` reads them. Steps, scripts, inventory, lights, AI, the sector cache, the saves, the chart and the camera's bounds are those of the map's own
   files, as before.
 - **Who asks.** The viewer's map load alone (`AreaMapLoadOperation`). Home maps, the quest kit and the data checks read a map's own data and ask for none.
-- **One ring** is what a view from inside the map's own sectors reaches at the original's scale.
+- **One ring** (64 tiles) is what a view centred on one of the map's own tiles reaches at scale 1: a view of W x H pixels reaches W/160 + H/80 tiles along an axis, 51 at 3840 x 2160.
+- **Never the reason a map does not open.** A template that cannot be read or built leaves the map without its surroundings (log line `load stage=surround refused=`), and so does a map whose files and neighbours pass `MaxDrawnSectors` (512) together.
 - **Not drawn or run:** roofs, lights and the animation of a surrounding sector (the installed templates of these neighbours hold no light), and the player cannot
   walk into it ([#6436](https://github.com/Simarglok/arcanum-steamwoven/issues/6436)).
 - **Check:** smoke stage `surround` (the Crash Site cave: one own sector, eight of water around it) and

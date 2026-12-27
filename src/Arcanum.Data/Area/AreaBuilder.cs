@@ -172,6 +172,7 @@ public sealed partial class AreaDataOwner
                 using var wire = new AreaOwnership(_budget);
                 var record = ReadWire(bytes.AsSpan(start, end - start), AreaStage.Sector, start, ordinal, ownership: wire);
                 instanceIds.Register(record, sourceKey, packed, start, AreaStage.Sector, ordinal, allowNull: true);
+                if (around && objects.Count + surroundObjects.Count >= _limits.MaxObjects) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Appearance, start, ordinal);
                 AddObject(record, sourceKey, packed, ordinal, start, scope, coordinate, definitions, prototypes, around ? surroundObjects : objects, visuals, mappings, issues, token, output, around: around);
                 start = checked(start + record.Length);
             }

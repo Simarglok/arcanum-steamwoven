@@ -15,4 +15,5 @@ What R3179-4 changes to the eye: a door in the outer wall of a house that stands
 tile under it, it took the dark indoor ambient and was drawn nearly black by day (Dernholm).
 
 Installed data (a count over every map with at most 256 sector files, 2026-12-27): of the 80 such maps 55 have a neighbour of an own sector that is generated (water on
-51 of them, forest on K'na Tha, T'sen-Ang and Drog's cave, mountains round the Wheel Clan). None of these neighbours is a fill.
+51 of them, forest on K'na Tha, T'sen-Ang and Drog's cave, mountains round the Wheel Clan). None of these neighbours is a fill. All 80 load strictly with their
+neighbours; the largest (K'na Tha) then holds 166 sectors.

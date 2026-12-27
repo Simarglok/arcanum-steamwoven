@@ -79,7 +79,7 @@ public sealed class AreaPublishCoverage
     public static AreaPublishCoverage For(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        return For(area.Snapshot, area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
+        return For(area.Snapshot, area.Snapshot.DrawnTerrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
     }
 
     /// <summary>The verdict of the load held by <paramref name="key"/>: the prepared one while the plan's lists are the ones it was made for, or one made now.</summary>

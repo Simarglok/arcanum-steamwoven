@@ -127,6 +127,17 @@ public sealed class AreaWindowHeldItemPlanTests
         Assert.IsNull(snapshot.Window);
     }
 
+    [TestMethod]
+    public void A_template_that_cannot_be_read_costs_a_whole_map_its_surroundings_and_not_the_map()
+    {
+        Install([Critter(Holder, Standing)], template: [1, 2, 3]);
+        using var stack = Stack();
+        var plan = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", null, surround: true);
+        Assert.AreEqual(AreaMapPlanStatus.Ready, plan.Status);
+        Assert.AreEqual(0, plan.Plan!.Plan.Surround.Count);
+        Assert.AreEqual(4096, Load(plan.Plan).DrawnTerrain.Count);
+    }
+
     private AreaMapPlan Plan()
     {
         using var stack = Stack();

@@ -73,6 +73,8 @@ public static class AreaMapPlans
     /// <summary>Largest map a whole-map plan loads at once (the largest interior has 79 sector
     /// files). The main map is generated and streamed, not loaded whole.</summary>
     public const int MaxSectorFiles = 256;
+    /// <summary>ARC-RENDER-3179: the most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
+    public const int MaxDrawnSectors = 2 * MaxSectorFiles;
     /// <summary>Most loose files under <c>art/</c> a plan reads as resources (each is one input).</summary>
     public const int MaxLooseResources = 1024;
     /// <summary>The scale factor of the limits never exceeds this, so a big or malformed map
@@ -111,23 +113,31 @@ public static class AreaMapPlans
         if (map is null) return new(AreaMapPlanStatus.UnknownMap, null);
         if (map.SectorFiles.Count == 0) return new(AreaMapPlanStatus.NoSectors, null);
         if (map.SectorFiles.Count > MaxSectorFiles) return new(AreaMapPlanStatus.TooLarge, null, $"{map.SectorFiles.Count} sector files");
-        try { return CreateChecked(stack, catalog, map, data, around: surround ? Surround(catalog, map) : null); }
+        try
+        {
+            // ARC-RENDER-3179: a template that cannot be read costs the view around the map, not the map.
+            if (surround && CreateChecked(stack, catalog, map, data, around: Surround(catalog, map)) is { Status: AreaMapPlanStatus.Ready } drawn) return drawn;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException) { }
+        try { return CreateChecked(stack, catalog, map, data); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException)
         { return new(AreaMapPlanStatus.Unreadable, null, error.GetType().Name); }
     }
 
     /// <summary>
     /// ARC-RENDER-3179: the sectors next to a sector file of <paramref name="map"/> (its eight neighbours) that have no file themselves and that the original makes
-    /// from a terrain template (ledger R3179-1: the map's own file, else the template its terrain grid names, on every map alike). One ring is what a view from inside the
-    /// map's own sectors can reach at the original's scale. A neighbour outside the map stays empty, as the original draws nothing there; so does one the original would
-    /// fill (no installed map has one).
+    /// from a terrain template (ledger R3179-1: the map's own file, else the template its terrain grid names, on every map alike). A view of W x H pixels at scale 1 centred
+    /// on a tile of an own sector reaches W/160 + H/80 tiles along an axis, so one ring of 64 holds up to 3840 x 2160 (51). A neighbour outside the map stays empty, as the
+    /// original draws nothing there; so does one the original would fill (no installed map has one). A map whose files and neighbours together pass
+    /// <see cref="MaxDrawnSectors"/> gets none.
     /// </summary>
     internal static IReadOnlyList<WorldSectorSource> Surround(WorldCatalog catalog, WorldMap map)
     {
         if (catalog.TerrainTypes.Table is null || catalog.ReadTerrain(map).Grid is not { } grid) return [];
-        return map.SectorFiles.SelectMany(own => Enumerable.Range(0, 9).Select(i => new WorldSectorCoordinate(own.X + i % 3 - 1, own.Y + i / 3 - 1)))
+        var around = map.SectorFiles.SelectMany(own => Enumerable.Range(0, 9).Select(i => new WorldSectorCoordinate(own.X + i % 3 - 1, own.Y + i / 3 - 1)))
             .Distinct().Select(next => catalog.ResolveSector(map, next, grid)).Where(source => source.Kind == WorldSectorSourceKind.Template)
             .OrderBy(source => source.Coordinate.Id).ToArray();
+        return map.SectorFiles.Count + around.Length <= MaxDrawnSectors ? around : [];
     }
 
     /// <summary>Most rings of core sectors around a window's centre (a radius of 2 loads 5×5 core sectors and a 7×7 window).</summary>
