@@ -41,7 +41,7 @@ public partial class ViewerToolsApp
             var saved = false;
             if (_areaSession is not null)
             {
-                quickDirectory = System.IO.Directory.CreateTempSubdirectory("arc-world-038-").FullName;
+                quickDirectory = ViewerAutomatedStorage.TempFolder("arc-world-038-");
                 _saveLibraryForSelfTest = new(quickDirectory);
                 QuickKey(Key.F7);
                 if (_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) != true) throw new InvalidOperationException("AREA_MAP_QUICK_SAVE " + _quickSaveStatus);

@@ -24,11 +24,10 @@ from pathlib import Path
 import re
 import shutil
 import sys
-import tempfile
 import threading
 from typing import Callable, Mapping, Sequence
 
-from . import bar_windows, config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check
+from . import bar_windows, config, focus_guard, launch, log_watchdog, red_flag, run_log, run_queue, smoke_history, smoke_pair, smoke_zones, start_check, temp_folders
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWER = Path("tools/terrain-viewer/Godot")
@@ -748,6 +747,10 @@ def start_line(map_name: str | None, main_menu: bool = False) -> str:
 JIT_SETTING = "DOTNET_TieredPGO=0"
 
 
+# ARC-DEV-6400: where a smoke's viewer makes its temporary files (ViewerAutomatedStorage.cs): the run removes them, also after a viewer it killed.
+VIEWER_TEMP_ENV, VIEWER_TEMP = "ARCANUM_VIEWER_TEMP", "viewer-temp"
+
+
 def godot_command(godot: str, prefs: Path, viewer: Sequence[str], environ: Mapping[str, str], *,
                   stages: Sequence[str] = (), extra: Sequence[tuple[str, str]] = (), headless: bool = False) -> tuple[str, ...]:
     """`env` that drops the owner's variables and sets the smoke's own, then Godot on the source project
@@ -759,7 +762,7 @@ def godot_command(godot: str, prefs: Path, viewer: Sequence[str], environ: Mappi
     settings = [f"{name}_TEST_PATH={prefs / settings_file(name)}" for name in SETTINGS]
     return ("env", *(part for key in dropped for part in ("-u", key)), "__GODOT_SHELL_ENV_SET=1", f"DOTNET_ROOT={sdk}",
             f"PATH={sdk}:/usr/bin:/bin:/usr/sbin:/sbin", JIT_SETTING, *(() if headless else focus_guard.insert_arguments(focus_guard.reads(environ))),
-            *settings, *([f"{STAGES_ENV}={','.join(stages)}"] if stages else []), *(f"{name}={value}" for name, value in extra),
+            *settings, f"{VIEWER_TEMP_ENV}={prefs.parent / VIEWER_TEMP}", *([f"{STAGES_ENV}={','.join(stages)}"] if stages else []), *(f"{name}={value}" for name, value in extra),
             godot, *(["--headless"] if headless else []), "--path", str(VIEWER), "--", *viewer)
 
 
@@ -1577,56 +1580,68 @@ def run(args: argparse.Namespace) -> int:
     return code
 
 
+KEPT_SETTINGS = "arcanum-smoke-kept"  # --keep-settings; its user removes it
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     environ = dict(os.environ)
     if environ.get(run_queue.TICKET_ENV):
         raise ValueError("run ./arcanum smoke on its own, not inside ./arcanum run: each smoke takes its own place in "
                          "the queue and checks its own start")
-    prefs_root = Path(tempfile.mkdtemp(prefix="arcanum-smoke-"))
-    keep = False
-    try:
-        target = focus_guard_target(args, prefs_root)
-        if getattr(args, "take_focus", False):
-            os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: the queue adds no guard to these windows either
-        conf, imported = config.load_config(), (ROOT / VIEWER / ".godot").is_dir()
-        steps = plan(args, conf, prefs_root, environ, imported=imported, focus_lib=target)
-        if not steps and args.target == HD_STEP:
-            return 0  # the plan said why: no HD pack (HD_SKIPPED)
-        if not steps:
-            print("SMOKE PASS nothing to run: no smoke zone covers this diff", flush=True)
-            return 0
-        zones = getattr(args, "zones_chosen", ())
-        if args.dry_run:
-            for step in steps:
-                print(f"{step.name} [{step.kind}] {shown(step.command)}")
-                if step.expect:
-                    print(f"  start line: {step.expect}")
-            return 0
-        godot = environ.get("GODOT") or DEFAULT_GODOT
-        if not os.access(godot, os.X_OK):
-            raise ValueError(f"no Godot at {godot} (set GODOT)")
-        if target is not None and focus_guard_library(steps, target) is None:
-            # not built (no window step, or it failed with a note): plan again without the guard
-            steps = plan(args, conf, prefs_root, environ, imported=imported, say=lambda line: None, focus_lib=None)
-        os.chdir(ROOT)  # the steps name the viewer project and solution relative to the checkout
-        for step in steps:
-            if step.settings:
-                (prefs_root / step.settings).mkdir()
-        print(f"SMOKE settings folder {prefs_root}", flush=True)
-        how: dict = {}
-        if getattr(args, "low_priority", False):
-            how["runner"] = functools.partial(run_queue.run, priority=run_queue.LOW)
-        elif steps_at_once(args) == 2:
-            how["pair"] = smoke_pair.Pair(lambda line: print(line, flush=True))
-        code = execute(steps, **how)
-        if zones:
-            print(f"SMOKE zones: {', '.join(zones)}", flush=True)  # the PR report names them
-        keep = args.keep_settings or code != 0
-        print(f"SMOKE settings folder {'kept' if keep else 'removed'}: {prefs_root}", flush=True)
-        return code
-    finally:
-        if not keep:
+    with temp_folders.stoppable():  # ARC-DEV-6400: a stopped run removes its folder too
+        prefs_root = temp_folders.make(temp_folders.SMOKE)
+        try:
+            return _run_smoke(args, environ, prefs_root)
+        finally:
             shutil.rmtree(prefs_root, ignore_errors=True)
+
+
+def _run_smoke(args: argparse.Namespace, environ: dict[str, str], prefs_root: Path) -> int:
+    target = focus_guard_target(args, prefs_root)
+    if getattr(args, "take_focus", False):
+        os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: the queue adds no guard to these windows either
+    conf, imported = config.load_config(), (ROOT / VIEWER / ".godot").is_dir()
+    steps = plan(args, conf, prefs_root, environ, imported=imported, focus_lib=target)
+    if not steps and args.target == HD_STEP:
+        return 0  # the plan said why: no HD pack (HD_SKIPPED)
+    if not steps:
+        print("SMOKE PASS nothing to run: no smoke zone covers this diff", flush=True)
+        return 0
+    zones = getattr(args, "zones_chosen", ())
+    if args.dry_run:
+        for step in steps:
+            print(f"{step.name} [{step.kind}] {shown(step.command)}")
+            if step.expect:
+                print(f"  start line: {step.expect}")
+        return 0
+    godot = environ.get("GODOT") or DEFAULT_GODOT
+    if not os.access(godot, os.X_OK):
+        raise ValueError(f"no Godot at {godot} (set GODOT)")
+    if target is not None and focus_guard_library(steps, target) is None:
+        # not built (no window step, or it failed with a note): plan again without the guard
+        steps = plan(args, conf, prefs_root, environ, imported=imported, say=lambda line: None, focus_lib=None)
+    os.chdir(ROOT)  # the steps name the viewer project and solution relative to the checkout
+    for step in steps:
+        if step.settings:
+            (prefs_root / step.settings).mkdir()
+    (prefs_root / VIEWER_TEMP).mkdir()
+    print(f"SMOKE settings folder {prefs_root}", flush=True)
+    how: dict = {}
+    if getattr(args, "low_priority", False):
+        how["runner"] = functools.partial(run_queue.run, priority=run_queue.LOW)
+    elif steps_at_once(args) == 2:
+        how["pair"] = smoke_pair.Pair(lambda line: print(line, flush=True))
+    code = execute(steps, **how)
+    if zones:
+        print(f"SMOKE zones: {', '.join(zones)}", flush=True)  # the PR report names them
+    if args.keep_settings:
+        shutil.rmtree(prefs_root / VIEWER_TEMP, ignore_errors=True)
+        kept = prefs_root.with_name(prefs_root.name.replace(temp_folders.SMOKE, KEPT_SETTINGS, 1))
+        prefs_root.rename(kept)  # a name no clean-up takes
+        print(f"SMOKE settings folder kept: {kept}", flush=True)
+    else:
+        print(f"SMOKE settings folder removed: {prefs_root}", flush=True)
+    return code
 
 
 def configure(command: argparse.ArgumentParser) -> None:
@@ -1636,8 +1651,8 @@ def configure(command: argparse.ArgumentParser) -> None:
     def common(parser: argparse.ArgumentParser) -> None:
         parser.add_argument("--no-build", action="store_true", help="skip the viewer build (dotnet restore and build of "
                             "the viewer solution); only when this checkout's viewer is already built from its sources")
-        parser.add_argument("--keep-settings", action="store_true", help="keep the smokes' settings folders (kept "
-                            "anyway when a step failed)")
+        parser.add_argument("--keep-settings", action="store_true", help="keep the smokes' settings folders (removed "
+                            "otherwise, also after a failure)")
         parser.add_argument("--dry-run", action="store_true", help="print each step's command and start line; run nothing")
         parser.add_argument("--no-config-check", action="store_true", help="do not refuse a stage given a map or sector it "
                             "does not pass in (STAGE_NEEDS); the stages are still grouped by configuration")

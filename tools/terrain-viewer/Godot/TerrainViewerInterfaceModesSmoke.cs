@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true;
         // Saves go to a folder of their own, never the player's.
-        _saveLibraryForSelfTest = new(System.IO.Directory.CreateTempSubdirectory("arc-dev-111-").FullName);
+        _saveLibraryForSelfTest = new(ViewerAutomatedStorage.TempFolder("arc-dev-111-"));
         var steps = new List<string>();
         try
         {

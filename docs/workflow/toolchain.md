@@ -133,7 +133,7 @@ history held about 500 runs of such copies of one template).
   owner on every smoke, and every lane's smoke does it again. Window flags do not stop that (Godot's `no_focus` and
   `unfocusable` act after the application is already active; a minimized window stops drawing). So on macOS each
   `./arcanum smoke` builds one small native library from `tools/local_dev/focus_guard_native/arcanum_nofocus.m` (clang,
-  about a second, into the run's settings folder, ad-hoc signed) and loads it into the Godot process of each window
+  about a second, into the run's settings folder, ad-hoc signed; clang's own temporary folders go with the build, ARC-DEV-6400) and loads it into the Godot process of each window
   smoke with `DYLD_INSERT_LIBRARIES` (the Godot app's entitlements allow it; a headless run does not need it). The library
   turns those calls into a background-only process: it is never the active application, shows no Dock icon and no window
   on the screen, and keeps drawing, so the viewer's own frame readbacks (viewport textures) work as before; the smokes
@@ -461,7 +461,8 @@ history held about 500 runs of such copies of one template).
 - **Own settings and environment.** Each smoke gets its own folder in a fresh `arcanum-smoke-*` folder under the system
   temporary folder, with every settings file pointed into it (`ALWAYS_RUN`, `AUDIO_VOLUMES`, `GAME_SETTINGS`,
   `LAUNCHER_SETTINGS`, `VISUAL_PROFILE`, `WORLD_DIAGNOSTIC_SETTINGS`, `WORLD_DIAGNOSTIC_ZOOM` `_TEST_PATH`); the
-  folder is removed after a passing run and kept after a failure or with `--keep-settings`. The owner's variables
+  folder is removed after every run, also a failed or stopped one ([ARC-DEV-6400](local-data.md#our-entries-in-the-temporary-folder-arc-dev-6400)), and kept only with `--keep-settings`
+  (as `arcanum-smoke-kept-*`; its user removes it); the viewer's own temporary files lie in it too (`ARCANUM_VIEWER_TEMP`). The owner's variables
   (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` except the queue's own, the settings paths) are dropped from the viewer's
   environment, and Godot starts as `godot_canonical` does (the sentinel, the pinned SDK, a plain `PATH`). `--env
   NAME=VALUE` adds one variable (a capture or probe switch) to the stages' smoke (not `PATH`, `DOTNET_ROOT`, `HOME`,
@@ -2039,7 +2040,7 @@ checkout, never git.
 
 ```sh
 python3 -B tools/steamwoven_ui/bake.py bake --dry-run          # plan: what would be baked, nothing written
-python3 -B tools/steamwoven_ui/bake.py bake [--steps x1-2,x1-3] [--only ID,...] [--prune]
+python3 -B tools/steamwoven_ui/bake.py bake --out WORK/baked [--masters WORK/masters] [--steps x1-2,x1-3] [--only ID,...] [--prune]   # the shared kit only through kit_install.py (ARC-DEV-6405)
 python3 -B tools/steamwoven_ui/bake.py verify                   # files, hashes and sizes of the sets against the manifests and masters
 python3 -B tools/steamwoven_ui/bake.py self-test                # task check: synthetic master, no file
 python3 -B -m unittest tools.steamwoven_ui.test_bake            # task check (also in the batched run_tests.py set)
