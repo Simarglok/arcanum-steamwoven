@@ -74,10 +74,9 @@ public static class AreaBodyStyleRules
     }
 
     /// <summary>
-    /// A frame's width, height or hotspot coordinate in the object rectangle (0x43DFD0, ledger R6290-1): times the object's <paramref name="scale"/> in percent, rounded to the nearest whole pixel as an eye-candy part is
+    /// A frame's width, height or hotspot coordinate in the object rectangle, whose registry row and mark are <see cref="Sink"/>'s (ledger R6290-1): times the object's <paramref name="scale"/> in percent, rounded to the nearest whole pixel as an eye-candy part is
     /// (<see cref="AreaOverlayPartRules.Scaled"/>), then for a <paramref name="shrunk"/> object shifted right by one.
     /// </summary>
-    [OriginalFunction(0x43DFD0, OriginalFunctionScope.Partial)]
     public static int Sized(int value, int scale, bool shrunk) => AreaOverlayPartRules.Scaled(value, scale) >> (shrunk ? 1 : 0);
 
     /// <summary>
