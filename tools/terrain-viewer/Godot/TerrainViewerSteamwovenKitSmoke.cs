@@ -851,6 +851,7 @@ public partial class ViewerToolsApp
                 require(AreaGameBarPanel.KitBackgroundWindow is null && !plain.KitBackgroundShown && plainBackgrounds.SequenceEqual([234, 221]) && plainCovers.Count == 0,
                     $"[{tag}] with no kit the loot window draws its own arts 234 and 221 and no kit cover (drew {string.Join(",", plainBackgrounds)}, kit covers {string.Join(",", plainCovers)})");
                 require(plain.RingsShownForSelfTest().Count == 0, $"[{tag}] with no kit the loot window draws its own buttons (from the kit {string.Join(",", plain.RingsShownForSelfTest())})");
+                await WaitFramesResampledAsync(frames); // else the picture may hold the pack's art before it is sharp
                 await CaptureHudAsync("steamwoven-" + tag + "-loot-before", frames);
             }
             EndInventory();
@@ -1041,7 +1042,7 @@ public partial class ViewerToolsApp
             ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, SteamwovenKitWindow.Logbook, sheetComplete ? [KitLogSide, KitLogBook, KitLogFrame] : [KitLogSide, KitLogBook]),
             ("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, SteamwovenKitWindow.Schematic, [KitSchematic]),
         ];
-        foreach (var (name, open, isOpen, close, window, colours) in windows)
+        foreach (var (name, open, isOpen, close, window, colours) in windows.Where(window => BarWindowWanted(window.Name)))
         {
             if (isOpen()) close();
             await frames(3);

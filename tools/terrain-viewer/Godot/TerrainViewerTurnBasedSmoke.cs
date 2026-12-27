@@ -129,22 +129,22 @@ public partial class ViewerToolsApp
             if (plain) { Require(!_combatHud!.ArtShownForSelfTest() && !_combatHud!.EndTurnShownForSelfTest(), "ARC-UI-1888: no art, no art panel"); await HudShot("hero-preview-plain"); }
             else {
             Require(_combatHud!.ArtShownForSelfTest() && _combatHud!.EndTurnShownForSelfTest(), "ARC-UI-1888: the art panel is drawn");
-            // A control's global rectangle holds its own (unscaled) size and its position in window pixels: the bars' whole factor scales the positions, not the sizes.
-            var factor = AreaGameBarPanel.ScreenFactor(GetViewport().GetVisibleRect().Size);
+            // A control's global rectangle holds its place and its drawn size in window pixels, so both take the scale of the original's screen: the strips' in the Steamwoven look, else the whole factor.
+            var (_, scale) = OriginalScreenForSmoke(_gameBarPanel is { Visible: true });
             var origin = _combatHud!.PanelArtRectForSelfTest().Position;
-            Require(_combatHud!.PanelArtRectForSelfTest().Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.PanelWidth, AreaCombatLampLayout.PanelHeight)), $"ARC-UI-1888: the panel keeps the original's size: {_combatHud!.PanelArtRectForSelfTest()}");
+            Require(_combatHud!.PanelArtRectForSelfTest().Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.PanelWidth, AreaCombatLampLayout.PanelHeight) * scale), $"ARC-UI-1888: the panel keeps the original's size at the scale {scale}: {_combatHud!.PanelArtRectForSelfTest()}");
             var shareArt = _combatHud!.LampsForSelfTest()!.Select(l => AreaCombatLampLayout.LampArt(l) ?? -1).ToArray();
             for (var i = 0; i < ActionPointRules.LampCount; i++)
             {
                 Require(_combatHud!.LampArtNumberForSelfTest(i) == shareArt[i], $"ARC-UI-1888: lamp {i} draws art {shareArt[i]}, drew {_combatHud!.LampArtNumberForSelfTest(i)}");
                 if (shareArt[i] < 0) continue;
                 var rect = _combatHud!.LampArtRectForSelfTest(i);
-                Require(rect.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.LampX[i], AreaCombatLampLayout.LampY) * factor)
-                    && rect.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.LampWidth, AreaCombatLampLayout.LampHeight)), $"ARC-UI-1888: lamp {i} at the table's place: {rect}");
+                Require(rect.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.LampX[i], AreaCombatLampLayout.LampY) * scale)
+                    && rect.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.LampWidth, AreaCombatLampLayout.LampHeight) * scale), $"ARC-UI-1888: lamp {i} at the table's place: {rect}");
             }
             var button = _combatHud!.EndTurnRectForSelfTest();
-            Require(button.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.EndTurnX, AreaCombatLampLayout.EndTurnY) * factor)
-                && button.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.EndTurnWidth, AreaCombatLampLayout.EndTurnHeight)) && _combatHud!.EndTurnFrameForSelfTest() == 0, $"ARC-UI-1888: the end-turn button at its place: {button}");
+            Require(button.Position.IsEqualApprox(origin + new Vector2(AreaCombatLampLayout.EndTurnX, AreaCombatLampLayout.EndTurnY) * scale)
+                && button.Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.EndTurnWidth, AreaCombatLampLayout.EndTurnHeight) * scale) && _combatHud!.EndTurnFrameForSelfTest() == 0, $"ARC-UI-1888: the end-turn button at its place: {button}");
             await HudShot("hero-preview-art");
             // ARC-UI-1888, ARC-UI-1821: with ARC_AREA_WINDOW_ART=legacy|hd (and ARC_HD_PACK for hd; the `generated` mode is retired, ARC-UI-3143) the panel's arts are checked in that interface mode: in legacy and hd all five are
             // plain frames; the generated mode is retired (ARC-UI-3143), so all five stay the pack's or the Legacy frames (again in a 1600 x 1200 window).
