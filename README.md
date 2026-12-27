@@ -9,9 +9,10 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 **What you need**
 
 - Your own copy of Arcanum. The one we work with is the GOG release, version 1.0.7.4.
-- A Mac with Apple Silicon (M1 or later) and macOS 13 or later. There is a Windows 11 build too, but nobody has tried it on a
-  Windows PC yet.
-- Some patience: there is no ready download. You [build it yourself](#get-it-running), and for now that takes a Mac.
+- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a 64-bit PC with Windows 11. Nobody has tried the Windows
+  build on a real PC yet.
+- A build of the game from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases).
+  [How to start it](#get-it-running) is below.
 
 This is an unofficial fan project. It is not affiliated with the owners of the game, and none of the game's files are here:
 without your own copy there is nothing to play.
@@ -70,7 +71,18 @@ art, so it stays on the player's device and is never shared here, and the tools 
 
 ## Get it running
 
-The project publishes no builds, so you make one from this repository. Both the macOS and the Windows build are made on a Mac.
+1. Take the newest build from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases): the `.dmg` for a Mac
+   with Apple Silicon, the `.zip` for Windows 11. These are nightly test builds, not finished versions.
+2. Install and start it. The builds are not signed by a known publisher, so macOS or Windows stops the first start;
+   the [player's instruction](docs/player/alpha-build.md) shows how to allow it.
+3. Show it the folder of your Arcanum, choose the rules and press **Play**. Your Arcanum folder is only read, never changed.
+
+No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy and the place of your saves are in the
+same instruction.
+
+### Build it yourself
+
+You can also build it from this repository. Both the macOS and the Windows build are made on a Mac.
 
 1. Install Godot **4.7.2 .NET** as `/Applications/Godot_mono.app`, with its export templates, and Xcode's command line tools.
    The build also needs .NET SDK **10.0.405**; if it is missing, the command below stops and prints how to install it.
@@ -82,11 +94,7 @@ The project publishes no builds, so you make one from this repository. Both the 
    ./arcanum package mac      # or: ./arcanum package win
    ```
 
-3. The build is in `artifacts/packages/macos` or `artifacts/packages/windows`. Start it, show it the folder of your Arcanum, choose
-   the rules and press **Play**. Your Arcanum folder is only read, never changed.
-
-No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy, the first start on each system and the
-place of your saves are in the [player's instruction](docs/player/alpha-build.md); all about building is in
+The build is then in `artifacts/packages/macos` or `artifacts/packages/windows`. The rest is in
 [packaged builds](docs/workflow/packaging.md).
 
 ## For developers

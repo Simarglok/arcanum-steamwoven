@@ -17,7 +17,10 @@ beside the build). The sections below name only the keys of their own steps.
 
 ## 1. Get the build
 
-Both builds are made on the developer's Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
+Take the newest build from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases): the disk image (`.dmg`)
+for a Mac with Apple Silicon, the zip for Windows 11 x64. They are nightly test builds.
+
+You can also make both builds yourself on a Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
 a chosen commit. How to build them, where they land and which commit they come from is in the repository:
 [Packaged builds](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/workflow/packaging.md)
 (a web link, as this instruction is also copied beside the build as its `README.md`, next to `BUILD.txt`).
@@ -193,7 +196,7 @@ the game as on its first run. The game folder of Arcanum is only read.
 
 ## 6. Updating
 
-The build does not update itself. A newer build is made on the developer's Mac as section 1 says. On macOS
+The build does not update itself. Take a newer one from the releases page (section 1). On macOS
 drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
 the old build may stay). Settings and saves stay in the folder above. A newer build loads the saves of older builds (from the first packaged
 build on); an older build refuses a save made by a newer one.
