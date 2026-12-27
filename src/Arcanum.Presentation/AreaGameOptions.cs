@@ -214,9 +214,11 @@ public sealed record AreaGameSettings
     public PadScheme Pad { get; init; }
     public TouchScheme Touch { get; init; }
     public PromptStyle Prompts { get; init; }
+    /// <summary>The pause, hold and stick switches of the pad schemes; lines of the settings file only, the options window has no room for them.</summary>
+    public PadPreferences PadPreferences { get; init; } = PadPreferences.Default;
 
     /// <summary>The three as the foundation core's record (a value outside its enum reads as its default there; a file with both a pad and the touch scheme on is C alone, as the Controls line shows it).</summary>
-    public ControlSchemeSettings Controls { get { var raw = new ControlSchemeSettings(ControlSchemeSettings.CurrentVersion, Pad, Touch, Prompts).Validated(); return raw.WithChoice(raw.Choice); } }
+    public ControlSchemeSettings Controls { get { var raw = new ControlSchemeSettings(ControlSchemeSettings.CurrentVersion, Pad, Touch, Prompts) { Preferences = PadPreferences }.Validated(); return raw.WithChoice(raw.Choice); } }
 
     /// <summary>The "text floaters" level (<see cref="FloaterRules.Never"/>, messages, numbers).</summary>
     public int Floats

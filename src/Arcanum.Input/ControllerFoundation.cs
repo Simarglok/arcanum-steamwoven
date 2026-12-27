@@ -30,6 +30,12 @@ public sealed class ControllerFoundation
     public ActiveDeviceTracker Tracker { get; }
     public ControlSchemeSettings Settings { get; private set; }
 
+    /// <summary>The pad rows of the chosen scheme, remapped: the table for <see cref="PadActions"/>.</summary>
+    public PromptBindings PadBindings => _pad;
+
+    /// <summary>The held and pressed actions of the pad in hand; the scheme's host feeds it.</summary>
+    public PadActions Actions { get; } = new();
+
     /// <summary>The device whose prompts show (after the tracker's hysteresis).</summary>
     public ActiveDevice Device => Tracker.Active;
 
@@ -61,16 +67,24 @@ public sealed class ControllerFoundation
         Settings = next;
         _pad = PromptBindings.ForPad(next.Pad).Remapped(_remap);
         _touch = PromptBindings.ForTouch(next.Touch).Remapped(_remap);
+        Actions.Reset();
         Changed?.Invoke();
     }
 
-    /// <summary>The user's remaps of pad buttons by prompt id (none yet is the default); the prompts name the remapped button. Test seam: no remap
-    /// setting is wired yet (#1375).</summary>
+    /// <summary>Whether the pause rules of the scheme stop real time now (<see cref="PadPauseRules"/>).</summary>
+    public bool HoldsPause(PadPauseSurface open, bool inRound) => PadPauseRules.Holds(Settings, Device, RadialOpen ? open | PadPauseSurface.Radial : open, inRound);
+
+    /// <summary>Set by the radial's host while a radial is on screen.</summary>
+    public bool RadialOpen { get; set; }
+
+    /// <summary>The user's remaps of pad buttons by prompt id (none yet is the default); the prompts and <see cref="PadBindings"/> follow. Test seam: a remap
+    /// setting needs rows to remap, which the first scheme brings.</summary>
     internal void SetRemap(IReadOnlyDictionary<string, ControllerButtons>? remap)
     {
         _remap = remap;
         _pad = PromptBindings.ForPad(Settings.Pad).Remapped(_remap);
         _touch = PromptBindings.ForTouch(Settings.Touch).Remapped(_remap);
+        Actions.Reset();
         Changed?.Invoke();
     }
 
@@ -79,7 +93,7 @@ public sealed class ControllerFoundation
     {
         var before = Tracker.Active;
         Tracker.Observe(signal);
-        if (Tracker.Active != before) Changed?.Invoke();
+        if (Tracker.Active != before) DeviceChanged();
     }
 
     /// <summary>Applies a device change that has stood for the hysteresis; call with the frame time when no signal arrives.</summary>
@@ -87,8 +101,10 @@ public sealed class ControllerFoundation
     {
         var before = Tracker.Active;
         Tracker.Update(now);
-        if (Tracker.Active != before) Changed?.Invoke();
+        if (Tracker.Active != before) DeviceChanged();
     }
+
+    private void DeviceChanged() { Actions.Reset(); Changed?.Invoke(); }
 
     /// <summary>The prompt line for <paramref name="context"/>; empty while the mouse or keyboard is active.</summary>
     public string Strip(PromptContext context) => PromptStrip.Compose(Device, Family, Settings, context, _pad, _touch);
