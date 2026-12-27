@@ -224,7 +224,7 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
     }
 
     /// <summary>The bodies of these objects changed (a monster body came or went, ARC-RENDER-6353): the poses read from the old ones go, and the shows of those that lie take the new art's frames at the same times.
-    /// The animation is the one the kill asked for: a death ends the spell first (0x459740 in 0x45DA20), so a substitute the monster's art had in its place is not the own body's.</summary>
+    /// The animation is the one the kill asked for: a death ends the spell first (ledger UE2), so a substitute the monster's art had in its place is not the own body's.</summary>
     internal void RedrawFallen(IReadOnlySet<AreaObjectKey> bodies)
     {
         _fallenStamp = null;
