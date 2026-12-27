@@ -26,7 +26,12 @@ public partial class ViewerToolsApp
                 _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
                 var same = AreaHeroGround.WorldCell(map.Chart, cell)!.Value;
                 host.Movers.Restore(npc.Entity, npc.Row.Key, npc.Origin, same, NeighborDirection.XPlus);
-                PublishWorldSelection(); frame();
+                PublishWorldSelection();
+                // The creatures of the sewers may have killed him before, while the stage looked at something else.
+                if (session.QueryHeroLife()?.Status.IsDead == true)
+                    require(session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition == GameSessionDisposition.Changed, $"{where}: the hero killed before is brought back");
+                frame();
+                require(_heroKnockdown.Stage == AreaKnockdownStage.Standing, $"{where}: he stands before he dies ({_heroKnockdown.Stage})");
                 var killed = session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 5000 });
                 require(killed.Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the hero dies: " + killed.Failure);
                 var upright = 0;

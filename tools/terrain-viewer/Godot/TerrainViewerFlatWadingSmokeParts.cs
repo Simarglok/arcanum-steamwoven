@@ -62,10 +62,11 @@ public partial class ViewerToolsApp
                 corpse = $"{it.Npc.Row.PrototypeNumber}(upright {upright} of {steps})";
                 require(upright > 0, "it stays upright while it falls");
                 await Look(it.Npc.Row.Key, it.Cell, "corpse");
-                var order = _canvas!.AreaVisibleCommands.Select(c => c.Identity).ToList();
-                var pools = _bloodPoolKeys.Select(key => order.IndexOf(key)).Where(at => at >= 0).ToArray();
-                require(pools.All(at => at < order.IndexOf(it.Npc.Row.Key)), "the pool of blood lies under the corpse");
-                corpse += $" over {pools.Length} pools";
+                // The pools on its tile only: one the stage left on a tile further down the screen is drawn after it.
+                var order = _canvas!.AreaVisibleCommands.ToList(); var body = order.FindIndex(c => c.Identity == it.Npc.Row.Key);
+                var pools = Enumerable.Range(0, order.Count).Where(at => _bloodPoolKeys.Any(key => order[at].Identity == key) && (order[at].MapX, order[at].MapY) == (order[body].MapX, order[body].MapY)).ToArray();
+                require(pools.All(at => at < body), "the pool of blood lies under the corpse");
+                corpse += $" over {pools.Length} pools of its tile";
                 require(session.Heal(session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition != GameSessionDisposition.Rejected, "the NPC is brought back");
                 PublishWorldSelection();
                 require(!_fallenBodies.ContainsKey(it.Npc.Row.Key), "it stands again");
