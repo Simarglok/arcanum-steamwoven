@@ -18,6 +18,9 @@ public partial class AreaArtTextBlock : Control
     public bool FitContent { get; set; }
     public IReadOnlyList<AreaArtTextItem> Items => _items;
 
+    /// <summary>False when the owner sets the texts again itself on an HD switch, with the fit width and the places the kept lines do not know (the message window). (ARC-UI-4339)</summary>
+    public bool RelaysItself { get; init; } = true;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
@@ -31,7 +34,7 @@ public partial class AreaArtTextBlock : Control
     /// <summary>Lays the kept lines out again after the HD switch changed: the HD text font has advances of its own. The lines stay the same ones, because a text breaks at the original's widths in both looks. (ARC-UI-4339)</summary>
     internal virtual void Relay()
     {
-        if (_items.Count > 0) Set([.. _items.Select(item => item with { Lines = [.. item.Lines.Select(line => line with { Glyphs = item.Face.Font.Layout(AreaArtGlyphs.TextOf(line.Glyphs)) })] })]);
+        if (RelaysItself && _items.Count > 0) Set([.. _items.Select(item => item with { Lines = [.. item.Lines.Select(line => line with { Glyphs = item.Face.Font.Layout(AreaArtGlyphs.TextOf(line.Glyphs)) })] })]);
     }
 
     public void Set(IReadOnlyList<AreaArtTextItem> items)
