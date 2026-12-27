@@ -9,7 +9,7 @@ invented names; they hold no text and no art of the original, and they are not a
 | 2. Bar | All slots lie in one bar at the bottom that the D-pad walks; screens are panels at the side of the world | [concept-2-bar.html](concepts/concept-2-bar.html) |
 | 3. Buttons and layers | Four slots lie straight on buttons, LT brings the other six; almost nothing is drawn over the world; everything larger is a full page | [concept-3-buttons.html](concepts/concept-3-buttons.html) |
 
-**Recommended: concept 3** ([why](#recommendation)). **Decision: open.**
+**Chosen: concept 3, buttons and layers**, with six changes ([decision](#decision)). Concepts 1 and 2 stay here, since the owner may still choose otherwise.
 
 ## How to look at them
 
@@ -112,7 +112,23 @@ Concept 3. The reasons are our conclusions:
 3. **The world stays in sight** on seven inches, in calm play and in a fight.
 4. **It has the fewest new parts**, and tables that only the D-pad crosses are the simplest focus to test.
 
-Its price is learning. The prototype should therefore test first whether the button display is enough in the first hour, and if not, let it stay in view all the time as a setting.
+Its price is learning. The [decision](#decision) answers it with the near slots always in view; the prototype should test first whether that is enough in the first hour.
+
+## Decision
+
+Concept 3, 2026-12-27: the coordinator's own decision, under the owner's word of the same day that leaves the choice for the gamepad to the coordinator. **The owner looks at the pictures on 2026-12-28 and may change it.** The reasons: one hero with exactly
+ten slots, the shortest way to each of them, the least of the world covered, one focus at a time.
+
+Six changes mend its weak sides. They are part of the decision, but **the layouts do not show them**; the prototype carries them.
+
+1. The four near slots stand in view with their names all the time. A setting hides them outside a fight, as they are drawn now.
+2. The companions' portraits with their health stand small at the left edge above the hero's bars, as in concept 1, whenever somebody is hurt or a fight goes on.
+3. The menu of the target opens in two ways, neither of them the only one: D-pad up and X, or A held on the target (within the [0.5 s of the rules](rules.md#holds-chords-and-sticks)).
+4. The tab "Worn" of the inventory shows the body with its nine places, as in concept 1, in place of the list.
+5. A second tap on LT closes the layer that a tap has opened. B is a slot while the layer is open, so the display says how to close it.
+6. The list of nearby things of concept 1 stands beside the names when more than six are in reach or their names would cover each other.
+
+The world covered by concept 3 grows with the first two changes; the numbers above are those of the layouts as drawn.
 
 ## Measured
 
@@ -125,14 +141,14 @@ Counted by the script inside each file (key M) on 2026-12-27, all 39 screens at 
 | Descriptions | 24.1 to 27.4 px | 24.1 to 27.4 px | 24.1 to 27.4 px | 24 at least, 26 wanted |
 | Lines and answers in dialogue | 27.4 and 26.1 px | 27.4 and 26.1 px | 27.4 and 26.1 px | 26 |
 | Titles | 34.7 px | 34.7 px | 34.7 px | 34 |
-| Smallest touch target | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 by the task |
+| Smallest touch target | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 px, 3.9 mm | 48 |
 | Touch targets measured | 247 | 374 | 284 | |
 | Lowest contrast (names of what is not learned yet) | 5.2 : 1 | 5.2 : 1 | 5.2 : 1 | 4.5 : 1 |
 | Text outside 96 px at the sides and 54 px above and below, cut, or on the bare world; targets over each other | 0 | 0 | 0 | 0 |
 
 Not met or not shown:
 
-- The [15 mm for the finger](rules.md#touch) (186 px) is met by none of the lists, answers and tabs in height. Five answers of 186 px need 930 of the 1080 px. Touch stays an addition.
+- The [88 px wanted](rules.md#touch) for answers, tabs and the buttons of a box are not reached: most answers are 56 to 60 px high, tabs 50 to 56, the buttons of a box 60. The 48 px that hold for everything are.
 - Lines stand 1.1 to 1.4 of the letter size apart, not 1.5. Text at 125 and 150 % was not drawn.
 - A real pad and the handheld itself were not tried here. Keys, touch and a simulated pad were, in Chrome.
 
