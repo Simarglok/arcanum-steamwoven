@@ -138,7 +138,7 @@ public partial class TerrainViewerApp
                 var destination = new Arcanum.Data.Terrain.TerrainRect(anchorX - frame.Visual.HotX * percent / 100, anchorY - frame.Visual.HotY * percent / 100,
                     Math.Max(1, frame.Visual.Width * percent / 100), Math.Max(1, frame.Visual.Height * percent / 100));
                 var translucent = EyeCandyArt.Translucent(aid);
-                bodies[key] = command with { Destination = destination, Additive = translucent, Unlit = true };
+                bodies[key] = InFlight(command with { Destination = destination, Additive = translucent, Unlit = true }, tile);
                 _spellMissilesDrawnForSelfTest.Add(missile.Art);
             }
         }

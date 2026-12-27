@@ -82,7 +82,7 @@ FR-AI ([001](../requirements/story-social-ai.md#fr-ai-001),
   [script trigger audit](../research/script-trigger-audit.md#6-fix-slices-prioritised), not started;
   point 27 (new sector) for followers is its slice 9 (Virgil's 1568), not started. Wading
   (OF_WADING) follows the tile at every change of place of the hero, companions, NPCs and created critters since
-  ARC-WORLD-6282 ([ledger](../research/ledger/ARC-WORLD-6282.md)); an item that comes to lie in water stays dry (#6356).
+  ARC-WORLD-6282 ([ledger](../research/ledger/ARC-WORLD-6282.md)); an item that comes to lie in water is drawn in it ([ARC-WORLD-6356](../research/ledger/ARC-WORLD-6356.md)).
 - **Original:** every relocation in modes 1 and 2 runs the wading test (which loads an absent
   sector), a PC or NPC runs the tile's scripts, the local PC's sector change runs the sector script
   and point 27 for each follower (RL5, RL6, RL18).
