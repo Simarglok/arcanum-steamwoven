@@ -873,7 +873,7 @@ public sealed class SteamwovenKitTests
         // ARC-UI-3364: the NPC sheet's follower arrows.
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleleft", 42, 66), SteamwovenKitTable.WindowFaces[827]);
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.followercycleright", 42, 66), SteamwovenKitTable.WindowFaces[828]);
-        // ARC-UI-5984: the scroll arrows of the schemes page.
+        // The scroll arrows of the schemes page (ARC-UI-5984).
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54), SteamwovenKitTable.WindowFaces[317]);
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48), SteamwovenKitTable.WindowFaces[318]);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);
