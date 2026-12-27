@@ -18,7 +18,7 @@ public sealed class HeroSkillClip
     /// <summary>A clip is on the body.</summary>
     public bool Playing => _playing is not null;
 
-    /// <summary>The attempt that <paramref name="run"/> asked for was made. <paramref name="success"/> is the check's; null when there was no check (a refused attempt), which plays nothing.
+    /// <summary>The attempt that <paramref name="run"/> asked for was made. <paramref name="success"/> is the attempt's (<see cref="Arcanum.Session.SessionPickPocketResult.Succeeded"/>); null when there was no check, which plays nothing.
     /// A run that is gone by now (a round the caught thief started ended it) plays nothing either.</summary>
     public void AttemptMade(object game, GoalRun? run, bool? success) => _failed = success == false && run is not null ? (ObjectMark.Of(game), run.Handle) : null;
 
@@ -43,12 +43,17 @@ public sealed class HeroSkillClip
         var before = actor.AttackPose;
         if (canAct && run?.Handle == playing.Run && ReferenceEquals(ObjectMark.Of(game), playing.Game))
             actor.AttackPose = (ActorDiagnosticAction.Skill, playing.Octant, playing.Clip.FrameAt(nowMs - playing.StartMs));
-        else
-        {
-            _playing = null;
-            // An attack or a throw that replaced the run may have its own pose on the body already.
-            if (before is { Action: ActorDiagnosticAction.Skill }) actor.AttackPose = null;
-        }
+        else Stop(actor);
         return actor.AttackPose != before;
+    }
+
+    /// <summary>The clip ends now (its run is gone, or the scene is: the next one chooses the hero's body before the first frame follows).</summary>
+    public void Stop(DiagnosticGridActor actor)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        if (_playing is null) return;
+        _playing = null;
+        // An attack or a throw that replaced the run may have its own pose on the body already.
+        if (actor.AttackPose is { Action: ActorDiagnosticAction.Skill }) actor.AttackPose = null;
     }
 }

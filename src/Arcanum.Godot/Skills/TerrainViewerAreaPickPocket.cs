@@ -241,7 +241,7 @@ public partial class TerrainViewerApp
             }
         }
         _lastPickPocket = (result, caught);
-        _heroSkillClip.AttemptMade(session, HeroRunsHost()?.SkillRun, result.Disposition == GameSessionDisposition.Changed ? result.Check?.Success : null);
+        _heroSkillClip.AttemptMade(session, HeroRunsHost()?.SkillRun, result.Succeeded);
         GD.Print($"ARC-SKILLS-010 pick-pocket attempt direction={direction} item={item} disposition={result.Disposition} failure={result.Failure} " +
             $"success={result.Check?.Success} critical={result.Check?.Critical} moved={result.Moved} noticed={result.Noticed} die={result.PerceptionRoll?.ToString() ?? "-"} " +
             $"fate={result.FateUsed} caught={caught?.Detail ?? "-"}");

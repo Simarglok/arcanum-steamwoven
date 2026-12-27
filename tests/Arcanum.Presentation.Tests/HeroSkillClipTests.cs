@@ -92,6 +92,7 @@ public sealed class HeroSkillClipTests
         Cut("a map change or a round's start ended the run", () => _clip.Follow(actor, _game, null, true, 250));
         Cut("the hero cannot act", () => _clip.Follow(actor, _game, Run(), false, 250));
         Cut("a loaded game with an equal run", () => _clip.Follow(actor, new object(), Run(), true, 250));
+        Cut("the scene closed", () => { _clip.Stop(actor); return true; });
         Cut("no game", () => _clip.Follow(actor, null, Run(), true, 250));
     }
 
