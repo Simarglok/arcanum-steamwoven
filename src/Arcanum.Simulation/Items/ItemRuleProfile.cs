@@ -77,12 +77,19 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool MergedStackKeepsOldDecay { get; init; }
 
+    /// <summary>
+    /// Ledger R5773-2: gold or ammunition the hero gives to a junk pile in the loot window becomes a new object that no one schedules a decay for (0x464970 and 0x465A40 → 0x4617F0; only
+    /// 0x461CA0 and the drop 0x466E50 call 0x468090), so it lies there for good while an ordinary item given beside it vanishes after two days, as the retail executable does. Steamwoven
+    /// lets the stack decay as everything else in the pile (doubtful behaviour, owner rule 2026-12-27).
+    /// </summary>
+    public bool StackGivenToPileStays { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };

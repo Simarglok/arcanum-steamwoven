@@ -34,7 +34,7 @@ public sealed class MerchantStockStateTests
             new("amulet", Facts(SessionItemType.Armor, 2805, complexity: 20), null),
             new("axe", Facts(SessionItemType.Weapon, 2002), null),
             new("gold-b", Facts(SessionItemType.Gold, 3200, quantity: 12), null),
-            new("bullets", Ammo(20), null),
+            new("bullets", Ammo(20) with { Kind = Bullets }, null),
         ]), smithPile);
 
     private static SessionMapInventorySeed WithoutPurse(SessionMapInventorySeed seed, bool keep) =>
@@ -173,17 +173,15 @@ public sealed class MerchantStockStateTests
     }
 
     [TestMethod]
-    public void In_original_mode_units_sold_into_a_container_make_a_new_stack()
+    public void In_original_mode_units_sold_into_a_container_join_its_stack_too()
     {
-        // AMA5: the container's stack lookup by type never finds one, so the units enter as a new stack.
+        // The lookup by type finds no stack in a container (AMA5), so the original makes a new object, and its insertion merges it by prototype (R5773-2).
         using var owner = Hero(mode: RuleMode.Original);
         Changed(owner.BarterBuy(owner.Version, "smith", "bullets", 15, 0, Bullets, GoldPile, Accept, Accept, container: "chest"));
         var mine = owner.QueryHeroAmmo().Single().Entity;
+        var listed = List(owner, "chest").Length;
         Changed(owner.BarterSell(owner.Version, "smith", mine, 10, 0, Bullets, Accept, container: "chest"));
-        Assert.AreEqual(5, owner.QueryAmmo("bullets")!.Value.Units);
-        var added = List(owner, "chest").Last();
-        Assert.AreEqual((10, Bullets.Prototype), (owner.QueryAmmo(added)!.Value.Units, owner.QueryMapInventory(Exterior)!.Holders.Single(h => h.Entity == "chest")
-            .Items.Single(item => item.Entity == added).Facts.Kind.Prototype));
+        Assert.AreEqual((15, listed), (owner.QueryAmmo("bullets")!.Value.Units, List(owner, "chest").Length));
     }
 
     [TestMethod]
@@ -307,12 +305,12 @@ public sealed class MerchantStockStateTests
     [TestMethod]
     public void An_ammunition_stack_sold_into_a_container_lies_on_the_ground_with_its_units()
     {
-        // The Original setting makes the sold units a new stack of the container's list (AMA5).
+        // Units of another prototype than the container's stack are a new stack of its list.
         var empty = Seed() with { Holders = [.. Seed().Holders.Select(h => h.Entity == "chest" ? h with { Items = ["bullets"] } : h)], Items = [.. Seed().Items.Where(item => item.Entity is "purse" or "hammer" or "bullets")] };
         using var owner = Hero(empty, RuleMode.Original);
         Changed(owner.BarterBuy(owner.Version, "smith", "bullets", 15, 0, Bullets, GoldPile, Accept, Accept, container: "chest"));
         var mine = owner.QueryHeroAmmo().Single().Entity;
-        Changed(owner.BarterSell(owner.Version, "smith", mine, 10, 0, Bullets, Accept, container: "chest"));
+        Changed(owner.BarterSell(owner.Version, "smith", mine, 10, 0, Bullets with { Prototype = 7060 }, Accept, container: "chest"));
         var sold = List(owner, "chest").Last();
         Break(owner);
         Assert.AreEqual(10, owner.QueryAmmo(sold)!.Value.Units, "the units stay with the stack");

@@ -12,11 +12,14 @@ namespace Arcanum.TerrainViewer;
 // TakeAmmoFromJunkPile and DropHeroAmmo. No action points (IW8).
 public partial class TerrainViewerApp
 {
-    /// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>) or a drop on the hero's tile.</summary>
+    /// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
     private protected sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
     {
         /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>
         public bool ToCursor { get; init; }
+
+        /// <summary>The holder of the loot window the hero gives the stack to; null for every other question.</summary>
+        public string? GiveTo { get; init; }
 
         /// <summary>ARC-UI-3343: the question is a barter's (QW1: both directions ask): true the hero sells the stack to the merchant, false it buys it; null for every other question.</summary>
         public bool? BarterSell { get; init; }
@@ -38,7 +41,7 @@ public partial class TerrainViewerApp
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
         var move = new AreaQuantityMove(item, _inventoryHost!.Name(item, _hoverNames?.Catalog), holder, kind, line.Units);
         // One unit moves at once by the same stack path (0x4658E0 or 0x464830 with count 1, QW1, QW5).
-        if (QuantityBar.Ask((int)kind.Type, line.Units, intoLootedHolder: false, takeAll: false) is { } count) MoveQuantity(move, count);
+        if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count);
         else AskQuantity(move);
         return true;
     }
@@ -54,7 +57,7 @@ public partial class TerrainViewerApp
             return;
         }
         var move = new AreaQuantityMove(item, name, null, kind, line.Units);
-        if (QuantityBar.Ask((int)kind.Type, line.Units, intoLootedHolder: false, takeAll: false) is { } count) MoveQuantity(move, count);
+        if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count);
         else AskQuantity(move);
     }
 
@@ -77,7 +80,7 @@ public partial class TerrainViewerApp
             _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
             return;
         }
-        if (QuantityBar.Ask((int)SessionItemType.Gold, coins, intoLootedHolder: false, takeAll: false) is { } count) MoveQuantity(move, count);
+        if (QuantityBar.Ask((int)SessionItemType.Gold, coins, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count);
         else AskQuantity(move);
     }
 
@@ -135,18 +138,15 @@ public partial class TerrainViewerApp
         if (move.Holder is { } npc)
         {
             // ARC-UI-1328: a junk pile is the same move out of its own list (the pile stays while the window shows it, the rest stays in it).
-            var pile = SessionJunkPile.Number(npc) is not null;
-            result = move.Kind.Type == SessionItemType.Gold
-                ? pile ? session.TakeGoldFromJunkPile(session.Version, npc, move.Item, count, _inventoryHost!.ItemScripts(session)) : session.TakeGoldFromNpc(session.Version, npc, count, move.Item, _inventoryHost!.ItemScripts(session))
-                : pile ? session.TakeAmmoFromJunkPile(session.Version, npc, move.Item, count, move.Kind, _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session))
-                : session.TakeAmmoFromNpc(session.Version, npc, move.Item, count, move.Kind, _inventoryHost!.InsertCheck, _inventoryHost.ItemScripts(session));
-            message = result.Value.Disposition switch
-            {
-                GameSessionDisposition.Changed => $"took {count} of {move.Name}{AreaInventoryHost.OnTileNote(result.Value)}{AreaInventoryHost.Printed(result.Value)}",
-                GameSessionDisposition.NoChange => $"took nothing: 0 of {move.Name}",
-                _ => $"not taken: {AreaInventoryHost.Refusal(result.Value.Failure, result.Value.Verdict)}",
-            };
+            result = AreaLootMoves.TakeStack(session, _inventoryHost!, npc, move.Item, move.Kind, count);
+            message = AreaLootMoves.TakenText(result.Value, move.Name, count);
             if (result.Value.Disposition == GameSessionDisposition.Changed) PlayTakenItemSound(move.Item);
+        }
+        else if (move.GiveTo is { } receiver)
+        {
+            result = AreaLootMoves.GiveStack(session, _inventoryHost!, receiver, move.Item, move.Kind, count);
+            message = AreaLootMoves.GivenText(result.Value, move.Name, count);
+            if (result.Value.Disposition == GameSessionDisposition.Changed) PlayBarterTradeSound(); // the transfer sound 8158 (0x57950E)
         }
         else if (!HeroLocationKnown()) message = "not dropped: the hero's tile is not known here";
         else
