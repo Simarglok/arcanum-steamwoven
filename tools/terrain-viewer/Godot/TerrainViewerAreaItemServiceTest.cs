@@ -168,6 +168,9 @@ public partial class ViewerToolsApp
                 panel.Confirm();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(area.ServiceFrame.Selected == panel.View!.Items[0].Entity && area.ServiceFrame.Quote.Length > 0 && owner.QueryGold() == gold, "confirm with no item remembered only quotes the first");
+                area.StillAt(new(1, AreaInventoryDrag.FrameHeight - 1));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(area.ServiceFrame is { Selected: null, Quote: "" }, "an empty place clears what the pad quoted: " + area.ServiceFrame.Quote);
                 area.StillAt(AreaInventoryGridArea.CellCentre(sword.Slot));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 area.PressAt(AreaInventoryGridArea.CellCentre(sword.Slot));
@@ -227,6 +230,9 @@ public partial class ViewerToolsApp
                         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                         Require(ItemServiceOpen && ReplyReleaseTargetForSelfTest == "item-service" && area.ServiceFrame!.Selected == other && area.ServiceFrame.Quote.Length > 0 && owner.QueryGold() == before,
                             $"The release quoted the item under it ({kept} -> {area.ServiceFrame.Selected}, {ReplyReleaseTargetForSelfTest})");
+                        area.StillAt(new(1, AreaInventoryDrag.FrameHeight - 1));
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        Require(area.ServiceFrame is { Selected: null, Quote: "" }, "an empty place clears what the reply's release quoted: " + area.ServiceFrame.Quote);
                         await ReplyClick(onRound, true);
                         Require(!ItemServiceOpen && ReplyReleaseTargetForSelfTest == "item-service", "The release on the round view closed the window");
                         // The window is not there yet at the release: the release waits for it (the viewer opens it a frame later) and is dropped when none opens.
@@ -266,5 +272,37 @@ public partial class ViewerToolsApp
             if (ItemServiceOpen) EndItemService();
             _worldFocusSimulationForSelfTest = simulatedFocus;
         }
+    }
+
+    private bool _serviceRestChecked;
+
+    /// <summary>
+    /// AC1 and AC2 of #6387 on the installed game, once a run, over the open identify window with the bars drawn: the hero gets an unidentified ring; the pointer resting on it describes it in the
+    /// message window and quotes the price, and one release identifies it and pays. The pictures of the three states go where <see cref="CaptureHudAsync"/> puts the window's own.
+    /// </summary>
+    private async Task CheckServiceRestAndClickAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
+    {
+        const int UnidentifiedRing = 8164; // The number a script gives: the item kind holds it plus 20.
+        if (_serviceRestChecked || _areaSession is not { } session || session.QueryHero() is null || session.QueryGold() < ItemServiceRules.IdentifyPrice || _readyArea?.Snapshot is not { } snapshot) return;
+        _serviceRestChecked = true;
+        var made = UseScriptHost(snapshot)?.GiveHeroPrototypeItem(UnidentifiedRing, _inventoryHost!.InsertCheck);
+        var ring = made is { Disposition: GameSessionDisposition.Changed, Item: { } item } ? item : "";
+        require(ring.Length > 0 && !session.QueryItemIdentified(ring), $"item service: the hero holds an unidentified ring ({made?.Failure})");
+        SyncAreaItemService(force: true);
+        await frames(2);
+        var area = _servicePanel!._area;
+        var cell = AreaInventoryGridArea.CellCentre(_servicePanel.ArtView!.Grid.Single(entry => entry.Entity == ring).Slot);
+        var (gold, described) = (session.QueryGold(), _hotkeyDescriptionsForSelfTest);
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-ring", frames);
+        area.StillAt(cell);
+        await frames(2);
+        require(area.ServiceFrame!.Selected == ring && area.ServiceFrame.Quote.Contains("100", StringComparison.Ordinal) && _hotkeyDescriptionsForSelfTest == described + 1 && session.QueryGold() == gold,
+            $"item service: the resting pointer described and quoted the ring without paying ({area.ServiceFrame.Quote}, described {_hotkeyDescriptionsForSelfTest - described})");
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-rested", frames);
+        area.PressAt(cell); area.ReleaseAt(cell);
+        await frames(2);
+        require(session.QueryItemIdentified(ring) && session.QueryGold() == gold - ItemServiceRules.IdentifyPrice && area.ServiceFrame!.Quote.Length == 0, $"item service: one click identified the ring and paid ({gold} -> {session.QueryGold()})");
+        await CaptureHudAsync("steamwoven-" + tag + "-identify-clicked", frames);
+        GD.Print($"ARC-UI-6387 native-smoke service-rest-click PASS [{tag}] gold {gold} -> {session.QueryGold()}");
     }
 }

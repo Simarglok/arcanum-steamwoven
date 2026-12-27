@@ -911,9 +911,8 @@ public partial class ViewerToolsApp
             Require(panel.RoundViewShown, "the round view shows the game view around the PC");
             var view = panel.ArtView!;
             var quote = "-";
-            // The window's items are the hero's items the model lists (the coins in the grid are not one); a repair without the speaker's skills quotes none.
-            var listed = panel.View!.Items.Select(line => line.Entity).ToHashSet();
-            if (view.Grid.FirstOrDefault(entry => listed.Contains(entry.Entity)) is { } item)
+            // Any item of the grid is quoted, the coins too (IS12): the hero of this stage may carry nothing else.
+            if (view.Grid.FirstOrDefault() is { } item)
             {
                 if (System.Environment.GetEnvironmentVariable("ARC_AREA_SERVICE_CAPTURE") is { Length: > 0 } before)
                 {

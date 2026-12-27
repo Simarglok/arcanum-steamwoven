@@ -137,9 +137,6 @@ public partial class AreaInventoryGridArea : Control
     /// click that opened the window (R6387-4).</summary>
     public event Action<string, bool>? ServiceItemReleased;
 
-    // The press picked an item as a target: its release is no click of the service window.
-    private bool _pressPicked;
-
     /// <summary>ARC-UI-1908: the stored portrait's small image by portrait number (the viewer reads and decodes it on first use; null: it did not read). The windows draw it where
     /// the original's image function 0x553D10 answers a portrait (<see cref="AreaInventoryView.HolderPortrait"/>).</summary>
     public Func<int, Texture2D?>? PortraitTextures { get; set; }
@@ -419,7 +416,8 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not null || Blocked || _view is null) return;
         var item = (BarterLook ? AreaBarterArtLayout.Press(_view, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Press(_view, LootHit(frame))
             : AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)))?.Entity;
-        if (item == _stillItem) return;
+        // The service window remembers an item a pad step, a click or the reply's release left there too (0x681458): a rest elsewhere is then new, also on the item, or the empty place, rested on last.
+        if (item == _stillItem && (!ServiceLook || item == _service!.Selected)) return;
         _stillItem = item;
         PointerStill?.Invoke(item);
     }
@@ -680,7 +678,7 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>A left press at a point of the frame (the self-test drives it too).</summary>
     internal void PressAt(Vector2 frame)
     {
-        _press.Drop(); _pressPicked = false;
+        _press.Drop();
         PointerTo(frame * _scale);
         QueueRedraw();
         if (_view is null) return;
@@ -693,7 +691,6 @@ public partial class AreaInventoryGridArea : Control
         if (Mode == AreaInventoryMode.Contents) return;
         if (TargetPicking)
         {
-            _pressPicked = true;
             // ARC-MAGIC-1336 (0x573850, IW44): the loot window (and the steal window, which the activation closes first) names the item under the pointer by its own layout, the holder's grid and doll
             // and the hero's. The barter window is closed by the activation, so it has no target.
             if (LootLook)
@@ -814,7 +811,7 @@ public partial class AreaInventoryGridArea : Control
             return;
         }
         // The left release of modes 5 and 6 (0x574605): with nothing held, the item under it is quoted and paid for, wherever the press began.
-        if (Held is null && ServiceLook && !_pressPicked && _view is { } service && AreaServiceArtLayout.ItemAt(service, frame.X, frame.Y) is { } entity)
+        if (Held is null && ServiceLook && _view is { } service && AreaServiceArtLayout.ItemAt(service, frame.X, frame.Y) is { } entity)
             Callable.From(() => ServiceItemReleased?.Invoke(entity, false)).CallDeferred();
         if (Held is not { } held) return;
         Held = null;
