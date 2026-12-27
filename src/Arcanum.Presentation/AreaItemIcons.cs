@@ -100,7 +100,7 @@ public sealed class AreaItemIcons : IDisposable
         return InventoryArt(item.InventoryArt);
     }
 
-    /// <summary>The frame a worn item has on the doll (redraw 0x576520, ledger IW22): a weapon's or a piece of armour's paper-doll art, any other item's inventory art. A paper-doll art that does not read
+    /// <summary>The frame a worn item has on the doll (ledger IW22, R6179-1): a weapon's or a piece of armour's paper-doll art, any other item's inventory art. A paper-doll art that does not read
     /// falls back to the inventory art, and <c>Failure</c> says why (PROJECT: the original leaves the slot's cover). (ARC-UI-6179)</summary>
     public (AreaInterfaceFrame? Frame, string Detail, string? Failure) WornFrame(SessionItemKind kind, CombatFields? rowFields)
     {

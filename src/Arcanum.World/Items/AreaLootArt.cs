@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
 using Arcanum.Session;
 using Arcanum.Data.Combat;
+using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
@@ -85,6 +86,7 @@ public static class AreaLootArtLayout
     /// The place of a worn item's picture in a slot of the other party's doll: two thirds of the picture, whatever its size, with the centre the original gives it (redraw 0x576520: size × 2 / 3 and
     /// (slot − size) / 2 in whole pixels, toward zero). PROJECT: the size keeps its thirds of a pixel, so both sides have one scale. (ARC-UI-6179)
     /// </summary>
+    [OriginalFunction(0x576520, OriginalFunctionScope.Partial)]
     public static (float X, float Y, float Width, float Height) WornPlace((int X, int Y, int Width, int Height) slot, int artWidth, int artHeight)
     {
         if (artWidth <= 0 || artHeight <= 0) throw new ArgumentOutOfRangeException(nameof(artWidth));
