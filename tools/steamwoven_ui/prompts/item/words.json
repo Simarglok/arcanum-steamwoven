@@ -26,6 +26,7 @@
   "paper": "paper is plain old paper, cream and matt, nearly even, with soft faint fibres that run along the sheet and one or two shallow creases, bright where the light falls; no flakes, scales, bark, cracks or crumpling; a ribbon or wax seal keeps its own surface.",
   "nature": "the natural surface is irregular: fine veins, pores, fibres and broken lights, with only the spots the ORIGINAL shows.",
   "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections.",
+  "newsprint": "newsprint is thin, limp, matt grey paper with short fibres and small darker flecks, a dry uneven tone and no shine at all; the light on it is soft and flat; the fold is a sharp crease, the edges of the sheets are thin and a little ragged.",
   "clay": "fired clay is matt and rough, with throwing rings, small pits, chips and dark stains; paper, stone and leaves keep their own surface.",
   "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
   "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood."
@@ -430,7 +431,8 @@
   },
   "inventory:i_newspaper.art": {
    "subject": "a folded newspaper, lying at a slant",
-   "details": "the grey-white front page with a large dark grey printed picture of a woman's head with a wide hat in its middle; plain empty paper along the upper right and the lower left edge, where the print is set later; the thick rounded fold along the lower right side, white with two grey patches; the grey shade along the upper left edge.",
+   "details": "a real newspaper of several thin sheets folded once, thin and limp: matt grey newsprint with fibres and a faint uneven tone, no gloss, no satin, no leather or book cover; along the lower right side the fold, sharp and pressed flat, white with two grey patches; along the lower left side the loose edges of four or five thin sheets one behind the other, a little uneven; the corners slightly ragged and soft; on the front page a large dark grey printed picture of a woman's head with a wide hat in its middle, printed in ink, flat in the paper; the paper along the upper right and the lower left edge empty, where the print is set later; the grey shade along the upper left edge.",
+   "surface": "newsprint",
    "text": "blank"
   },
   "inventory:i_schematic_drawing.art": {
