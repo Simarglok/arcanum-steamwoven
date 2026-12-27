@@ -39,6 +39,8 @@ public interface IAreaHeroRunsViewer
     bool HeroStandsUp { get; }
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);
+    /// <summary><see cref="StopWalking"/> for a far walk stopped under way (<see cref="IAiHeroWalkWorld.StopRoute"/>): no window move hands the far goal on afterwards.</summary>
+    void StopFarWalk(CellCoord destination, string why) => StopWalking(destination, why);
     /// <summary>ARC-DEV-272: the idle restart (0x4B4320) after a run of the hero the stepper freed: <paramref name="ending"/> is the run being freed, still in the table.</summary>
     void IdleRestart(GoalHandle ending) { }
     /// <summary>ARC-DEV-149: the world tile the hero stands on or its step under way enters; null when it has none on the map.</summary>
@@ -396,8 +398,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public int HighestPriority => _session.QueryGoals().RunsOf(Hero).Where(Doing).Select(r => GoalDescriptors.Of(r.Top.Goal)?.Priority ?? 0).DefaultIfEmpty(0).Max();
 
     // A walk run the table steps counts while it is on the table; one that hands its goal to the route follower (a far goal) counts while the route follows it (ARC-DEV-149).
+    // A far walk a Shift click stopped (run flag 0x100) has no route any more and counts until its last tile ends, as a near walk does.
     // ARC-DEV-311: a town route holds several walk goals; the goal the route follower holds is the one that carries the flag, whichever frame it is.
-    private bool Doing(GoalRun run) => !IsHeroWalk(run) || run.Frames.FirstOrDefault(f => (f.Flags & GoalFrameFlags.RouteFollow) != 0) is not { } far || far.Tile is { } destination && _viewer.Walking(destination);
+    private bool Doing(GoalRun run) => !IsHeroWalk(run) || run.Frames.FirstOrDefault(f => (f.Flags & GoalFrameFlags.RouteFollow) != 0) is not { } far || (run.Flags & GoalRunFlags.NoWalk) != 0 || far.Tile is { } destination && _viewer.Walking(destination);
 
     /// <summary>
     /// The walk starter for a tile click (0x433640, or the run starter 0x433C80 when the always-run rule makes the hero a runner), GT14: the movement gate first; then a run of the hero that walks
@@ -1033,6 +1036,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public bool StepPending(CellCoord from, CellCoord to) => host._viewer.StepPending(from, to);
         public bool FollowRoute(CellCoord destination) => host._viewer.FollowRoute(destination);
         public bool RouteFollowing(CellCoord destination) => host._viewer.Walking(destination);
+        public void StopRoute(CellCoord destination) => host._viewer.StopFarWalk(destination, "ROUTE_STOPPED_BY_NO_WALK");
         public AiHeroTarget? ObjectTarget(string target) => host._viewer.ObjectTarget(target);
         public CellCoord? ApproachTile(string target, int range) => host._viewer.ApproachTile(target, range);
         public void OpenDialog(string target) => host._viewer.OpenDialog(target);

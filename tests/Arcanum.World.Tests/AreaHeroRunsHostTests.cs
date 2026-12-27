@@ -1615,6 +1615,29 @@ public sealed class AreaHeroRunsHostTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AShiftClickThatJoinsAFarWalkStopsTheRouteAndEndsTheRunAtTheEndOfTheTile(bool attack)
+    {
+        // GT148, R6263: the route follower's walk, an attack's or the hero's own, ends as a near one does.
+        using var f = new Fixture();
+        f.Feet.Far = true; f.Feet.Npc = new(180, 100);
+        if (attack) Assert.IsTrue(f.Host.Attack("atk:npc:1", run: false)); else f.Host.Walk(new CellCoord(179, 100), false);
+        f.Run(100);
+        Assert.AreEqual(new CellCoord(179, 100), f.Feet.Following);
+        f.Feet.Settled = false;
+        f.Host.ApplyClickFlags(shift: true, nearOccupied: false);
+        f.Run(200);
+        Assert.IsNull(f.Feet.Following, "the route stopped");
+        Assert.AreEqual((1, 1), (f.Session.QueryGoals().InUseCount, f.Feet.Stops.Count), "the tile under way is walked to its end");
+        Assert.IsTrue(f.Host.HighestPriority >= 2, "until then the run counts: a second click starts nothing beside it");
+        f.Feet.Settled = true;
+        f.Run(100);
+        Assert.AreEqual((0, 0), (f.Session.QueryGoals().InUseCount, f.Feet.TurnEnds));
+        CollectionAssert.AreEqual(attack ? new[] { "ends NoWalkStep" } : Array.Empty<string>(), f.Feet.Attacks);
+    }
+
+    [TestMethod]
     public void AnAttemptAttackFromOutOfReachWalksNowhereAndEndsBlocked()
     {
         using var f = new Fixture();

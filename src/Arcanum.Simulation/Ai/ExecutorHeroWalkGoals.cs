@@ -81,6 +81,8 @@ public interface IAiHeroWalkWorld
     bool FollowRoute(CellCoord destination);
     /// <summary>The route follower still follows <paramref name="destination"/> (or the far goal handed on across a window move).</summary>
     bool RouteFollowing(CellCoord destination);
+    /// <summary>Takes the walk to <paramref name="destination"/> back from the route follower: the step under way still ends at its tile's centre.</summary>
+    void StopRoute(CellCoord destination) { }
     /// <summary>The hero has to turn to <paramref name="rotation"/> before the walk's first step (it stands settled and faces another way).</summary>
     bool NeedsTurn(int rotation);
     /// <summary>One step of goal 53 pushed by the walk toward <paramref name="rotation"/> (node 0x42C440): the milliseconds until the next step, or 0 when the turn is over (done, or the hero no longer stands).</summary>
@@ -422,6 +424,7 @@ public static partial class AiExecutorRules
                 var handed = (state.PathFlags & GoalPathFlags.LoadReplan) == 0 ? world.RunSteps : goal.RunSteps;
                 return new(Move.Next, 1, Top: goal with { Flags = goal.Flags & ~GoalFrameFlags.RouteFollow, RunSteps = handed });
             }
+            if ((state.Flags & GoalRunFlags.NoWalk) != 0) return FarWalkRefused(goal, tile, state, world);
             StepRunning(state, world); // the follower's steps take the run's gait too (ARC-WORLD-5393)
             if (at == tile || !world.RouteFollowing(tile)) return new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile);
             return new(Move.Restart, Delay: HeroRoutePollMs);
@@ -458,8 +461,8 @@ public static partial class AiExecutorRules
                         var steps = plan.Steps.Length > SegmentSteps ? plan.Steps[..SegmentSteps] : plan.Steps;
                         return new(Move.Next, goal.Goal == GoalType.RunToTile ? 7 : 6, Top: goal with { Path = steps, PathIndex = 0 });
                     // ARC-COMBAT-2736 (0x427990, 0x42E9B0): the original's planner runs before the no-walk test and has no far outcome (it plans or fails), and the step start then refuses at once, so a run with run flag 0x100 (a Shift click)
-                    // never walks; Steamwoven's route follower is a walk too, so an approach (not the hero's own walk goals) is not handed the far goal: the run ends as a refused step does.
-                    case AiHeroPlanOutcome.Far when state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0:
+                    // never walks; Steamwoven's route follower is a walk too, so no far goal is handed to it (ARC-COMBAT-6305: the hero's own walk and an attack's included): the run ends as a refused step does.
+                    case AiHeroPlanOutcome.Far when (state.Flags & GoalRunFlags.NoWalk) != 0:
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
                         return NoWalkRefused(goal, state, world);
                     case AiHeroPlanOutcome.Far when world.FollowRoute(tile):
@@ -482,6 +485,17 @@ public static partial class AiExecutorRules
                     return new(Move.Push, Frame: new GoalFrame(GoalType.Rotate) { Rotation = rotation });
                 return Next(goal.Goal == GoalType.RunToTile ? 5 : 4);
         }
+    }
+
+    // Run flag 0x100 (a Shift click in a round) on a walk the route follower walks (Steamwoven; Original has no far walk). As on a near walk (GT148, ledger R6263-3) the tile under way is walked to its end; there an attack tests its
+    // range again, a walk on its destination arrives, and any other ends as a refused step does. The follower's next step is not known here, so a closed door or a window on it is left alone.
+    private static Transition FarWalkRefused(GoalFrame goal, CellCoord destination, HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (world.RouteFollowing(destination)) world.StopRoute(destination);
+        if (!world.HeroSettled && !world.Down) return new(Move.Restart, Delay: HeroRoutePollMs);
+        return world.Tile() == destination || goal.Target is { } target && world.AttackWalkInReach(target)
+            ? new(Move.RouteStopped, Reason: AiExecutorReason.RunToTile)
+            : NoWalkRefused(goal, state, world);
     }
 
     // ARC-WORLD-5698 (ledger WO4): the run stopped for want of action points runs its end nodes, which write the pixel offset 0, 0.
