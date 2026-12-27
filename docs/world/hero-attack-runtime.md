@@ -234,7 +234,7 @@ projectile art is field 127 (`CombatWeaponFields.MissileArt`, slot 74, [combat f
 | Crossing (PF5–PF7, PF9) | `ProjectileRules.Cross` (0x4B2870): a hit strikes its target where the target stands on the tile left; leaving the destination turns the shot into a free miss; a miss meets, flying free, the object stopping its next step, else each living critter on the tile left other than its target and the hero, struck when the session's `combat.StrayStrike` roll of 1..3 is 1; with nothing struck beyond the range from the start the flight ends. The obstruction is the line of fire's step cost (flags 0x0C): the original's flags 0x0D stop at a closed door or window before its cover test (PF7), which is not ready. |
 | Facing (PF13, PF14) | `ProjectileRules.Direction` (32 screen directions, 0 up, clockwise) and `FacedArt` (a scenery art: rotation direction mod 8, number + direction / 8). |
 
-Viewer (AREA): with the wielded kit weapon's projectile art (`AreaStartingHero.KitMissileArt`) the action frame's hit, the line of
+Viewer (AREA): with the wielded weapon's projectile art, whatever the weapon came from (`AreaDefaultThrow.MissileArt`: the starting kit's, a taken item's row, a made item's prototype), the action frame's hit, the line of
 fire's NPC or object blocker and the wall shot fly (`ARC-COMBAT-016 projectile-launch`); each frame the projectile takes the steps
 its ticks owe (`ProcessAreaProjectiles`), the tiles it leaves are crossed over the shown map (the struck target where it stands, the
 hero, the companions on their live cells and the map's living NPCs in row order, the line-of-fire view's step for an obstruction),

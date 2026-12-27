@@ -68,10 +68,6 @@ public sealed record AreaHeroLoad(AreaHeroStatus Status, AreaPremadeHero Hero, S
     /// read or an item outside the durability bounds), from the same prototype fields (<see cref="SessionWearItem.FromCombatFields"/>).</summary>
     public IReadOnlyList<SessionWearItem?>? KitDurability { get; init; }
 
-    /// <summary>ARC-COMBAT-016: each kit weapon's projectile art (field 127, -1 for none), by kit index; null for a prototype that does
-    /// not read or is no weapon. A shot on the ranged path with an art flies as a projectile.</summary>
-    public IReadOnlyList<int?>? KitMissileArt { get; init; }
-
     /// <summary>ARC-COMBAT-017: the stored weight of each kit weapon that "default throws" (weapon flag 0x200, the throwing dagger), by
     /// kit index; null for any other item or a prototype that does not read. An attack with it throws it (ledger RH2).</summary>
     public IReadOnlyList<int?>? KitThrowWeight { get; init; }
@@ -217,7 +213,6 @@ public static class AreaStartingHero
             KitLockpicks = KitLockpicks(prototypes.Read, definition),
             KitDurability = KitDurability(prototypes.Read, definition),
             KitArt = KitArt(prototypes.Read, definition),
-            KitMissileArt = KitMissileArt(prototypes.Read, definition),
             KitThrowWeight = KitThrowWeight(prototypes.Read, definition),
             KitItemSpells = KitItemSpells(prototypes.Read, definition),
             KitGridMove = KitGridMove(prototypes.Read, definition),
@@ -311,7 +306,7 @@ public static class AreaStartingHero
         return tables with
         {
             KitWear = Held(tables.KitWear), KitHealing = Held(tables.KitHealing), KitLockpicks = Held(tables.KitLockpicks),
-            KitDurability = Held(tables.KitDurability), KitArt = Held(tables.KitArt), KitMissileArt = Held(tables.KitMissileArt),
+            KitDurability = Held(tables.KitDurability), KitArt = Held(tables.KitArt),
             KitThrowWeight = Held(tables.KitThrowWeight), KitItemSpells = Held(tables.KitItemSpells), KitGridMove = Held(tables.KitGridMove),
             KitUse = Held(tables.KitUse),
         };
@@ -330,7 +325,6 @@ public static class AreaStartingHero
             KitLockpicks = KitLockpicks(prototypes, definition),
             KitDurability = KitDurability(prototypes, definition),
             KitArt = KitArt(prototypes, definition),
-            KitMissileArt = KitMissileArt(prototypes, definition),
             KitThrowWeight = KitThrowWeight(prototypes, definition),
             KitItemSpells = KitItemSpells(prototypes, definition),
             KitGridMove = KitGridMove(prototypes, definition),
@@ -468,16 +462,6 @@ public static class AreaStartingHero
         ArgumentNullException.ThrowIfNull(definition);
         return definition.Kit.Select(item => CombatFieldReader.ReadPrototype(prototypes, item.Kind.Prototype).Fields is { } fields
             ? (uint?)fields.Object.CurrentArt : null).ToArray();
-    }
-
-    /// <summary>ARC-COMBAT-016: each kit weapon's projectile art from its prototype's combat fields, null where it does not read or is
-    /// no weapon.</summary>
-    public static IReadOnlyList<int?> KitMissileArt(Func<int, PrototypeFile> prototypes, SessionHeroDefinition definition)
-    {
-        ArgumentNullException.ThrowIfNull(prototypes);
-        ArgumentNullException.ThrowIfNull(definition);
-        return definition.Kit.Select(item => CombatFieldReader.ReadPrototype(prototypes, item.Kind.Prototype).Fields?.Weapon is { } weapon
-            ? (int?)weapon.MissileArt : null).ToArray();
     }
 
     /// <summary>ARC-COMBAT-017: each kit weapon's stored weight when it carries the "default throws" flag, null otherwise (the magic weight

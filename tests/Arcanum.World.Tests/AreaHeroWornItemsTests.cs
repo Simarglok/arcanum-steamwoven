@@ -42,9 +42,12 @@ public sealed class AreaHeroWornItemsTests
     private static AreaObjectRecord Held(int hitPoints) => Row(HeroItem, 14, Prototype, Beside, [.. ItemBlock(hitPoints, 0), Field(59, 0x1), Field(60, 0), Field(61, 0)]);
 
     // The NPC's weapon, which damages armour at every hit (weapon flag 0x100).
-    private static AreaObjectRecord ArmourBreaker() => Row(NpcWeapon, 5, 6100, null,
-        [.. ItemBlock(Sturdy, 1004), Field(59, (long)CombatWeaponFlags.DamageArmor), Field(61, 100), Field(62, 0), Array(63, 1, 0, 0, 0, 0), Array(64, 2, 0, 0, 0, 0), Array(65, 0, 0, 0, 0, 0),
-            Field(66, 10), Field(67, 0), Field(68, 1), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 0), Field(74, -1),
+    private static AreaObjectRecord ArmourBreaker() => WeaponRow(6100, null, CombatWeaponFlags.DamageArmor, CombatWeaponFields.NoMissileArt);
+
+    /// <summary>A weapon object of <paramref name="prototype"/> with its flags and projectile art (field 127), lying at <paramref name="at"/> or held.</summary>
+    internal static AreaObjectRecord WeaponRow(int prototype, CellCoord? at, CombatWeaponFlags flags, int missileArt) => Row(NpcWeapon, 5, prototype, at,
+        [.. ItemBlock(Sturdy, 1004), Field(59, (long)flags), Field(61, 100), Field(62, 0), Array(63, 1, 0, 0, 0, 0), Array(64, 2, 0, 0, 0, 0), Array(65, 0, 0, 0, 0, 0),
+            Field(66, 10), Field(67, 0), Field(68, 1), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 0), Field(74, missileArt),
             Field(76, 0), Field(77, 0), Field(78, 0), Field(79, 0), Field(80, 0), Field(81, 0)]);
 
     private static AreaObjectRecord Npc() => Row(0, 16, 28359, Beside,

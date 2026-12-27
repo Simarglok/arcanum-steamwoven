@@ -4,8 +4,6 @@ The hero's worn items count in every attack by the hero and on it, in a throw, i
 
 ## Left
 
-The shot of a taken, bought or made bow or gun has no projectile and strikes at once (#6330).
-
 The hero's worn weapon that carries item spells stays in the hand when a critical drops it (#6327).
 
 ## Documents

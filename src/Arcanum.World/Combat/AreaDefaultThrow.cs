@@ -28,9 +28,11 @@ public sealed class AreaDefaultThrow
     public static int? KitWeight(GameSessionOwner? owner, IReadOnlyList<int?>? kit) =>
         WieldedKitNumber(owner) is { } number && kit is not null && number <= kit.Count ? kit[number - 1] : null;
 
-    /// <summary>ARC-DEV-4747: the wielded weapon's projectile art (field 127): a smoke's or test's <paramref name="lent"/> art, else the wielded kit item's (<see cref="AreaStartingHero.KitMissileArt"/>); null for none (-1).</summary>
-    public static int? MissileArt(GameSessionOwner? owner, int? lent, IReadOnlyList<int?>? kit) =>
-        lent ?? (WieldedKitNumber(owner) is { } number && kit is not null && number <= kit.Count && kit[number - 1] is { } art && art != CombatWeaponFields.NoMissileArt ? art : null);
+    /// <summary>The wielded weapon's projectile art (field 127, ledger PF2: read from the weapon itself, whatever it came from): a smoke's or test's <paramref name="lent"/> art, else the one of the wielded item's stored
+    /// values (<see cref="AreaInventoryHost.HeldItemWear"/>); null for none (-1), bare hands and a weapon that does not read.</summary>
+    public static int? MissileArt(GameSessionOwner? owner, int? lent, AreaInventoryHost? inventory, IReadOnlyList<SessionWearItem?>? kit) =>
+        lent ?? (owner?.QueryEquipment().Worn.FirstOrDefault(w => w.Slot == EquipmentSlot.Weapon) is { Entity: { } wielded }
+            && inventory?.HeldItemWear(owner, wielded, kit)?.MissileArt is { } art ? unchecked((int)art) : null);
 
     /// <summary>ARC-COMBAT-017, ARC-COMBAT-018 (ledger TW1, RH2): the throw of a shot of a weapon that "default throws", with its stored weight (<paramref name="weight"/>) and the goal target's tile, from which a
     /// missed throw scatters; null for a weapon that stays in the hand.</summary>
