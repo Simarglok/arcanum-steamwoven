@@ -11,7 +11,8 @@ namespace Arcanum.TerrainViewer;
 // ARC-WORLD-046: follower orders in crash-site-area (exterior, cave and map mode). F1–F6 send the original's presets with the tile
 // under the pointer (F6 per the active rules, D2); the follower portrait strip opens each follower's order menu (walk asks for a
 // tile with the next left click). Orders go through the session; the HUD and the log name the outcomes and their line ranges.
-// ARC-WORLD-117: the attack order's target is the highlighted object (F2: the one under the pointer at the release; the portrait's
+// ARC-WORLD-117: the attack order's target is the highlighted object (F2: the hovered one at the release, set by the pointer,
+// a follower's portrait or a maintain slot; the portrait's
 // attack: the object of the next left press, its target cursor), and with the AI host each reached follower gets its AI pass.
 public partial class TerrainViewerApp
 {
