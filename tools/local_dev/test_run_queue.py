@@ -1328,8 +1328,10 @@ class OwnTemporaryTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.base), [])
 
     def test_a_dotnet_run_inside_another_run_has_its_own_folder_too(self) -> None:
-        with patch.dict(os.environ, {run_queue.TICKET_ENV: "7", run_queue.KIND_ENV: "window"}):
-            self.assertEqual(self.run_it("dotnet", self.LEAVE), 0)
+        inner = f"import subprocess, sys; sys.exit(subprocess.call([sys.executable, '-B', '-c', {self.WRAP!r}, 'dotnet', '-c', {self.LEAVE!r}, sys.argv[1]]))"
+        done = subprocess.run([sys.executable, "-B", "-c", self.WRAP, "headless", "-c", inner, str(self.note)], cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("nested ticket=", done.stdout + done.stderr)
         self.assertNotEqual(self.note.read_text().split("|")[0], str(self.base))
         self.assertEqual(os.listdir(self.base), [])
 

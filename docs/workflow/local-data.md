@@ -332,7 +332,7 @@ On 2026-12-27 `$TMPDIR` held 252,000 entries, most of them ours. Who makes them,
 | `arcanum-smoke-*` (576) | `./arcanum smoke`: the settings folder of each failed or stopped run | removed after every run, also a failed or stopped one; `--keep-settings` keeps it as `arcanum-smoke-kept-*`, which its user removes |
 | `arcanum-test-home-*` (73) | `run_tests.py` and the test modules, when stopped | the runner ends its test processes and removes their homes |
 
-A stop is SIGHUP, SIGINT or SIGTERM. After a SIGKILL nothing can clean up: the maker's process id is in the name, and the next run of the same kind removes the folder of a dead process.
+A stop is SIGHUP, SIGINT or SIGTERM. After a SIGKILL nothing can clean up: the maker's process id is in the name, and the next run of the same kind removes the folder of a dead process (an `arcanum-run-*` only after a day without a change: the command of a killed run lives on).
 
 `./arcanum tidy --temp` (dry run; `--apply` removes) clears what older runs left, directly in `$TMPDIR`: only folders whose whole name fits one of the patterns in
 [`temp_folders.py`](../../tools/local_dev/temp_folders.py), only of this user, with no change below them for 24 hours, no open file (`lsof`), no running command that names them and no

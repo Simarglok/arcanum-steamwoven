@@ -10,7 +10,7 @@ Who made what lay there on 2026-12-27 (252,000 entries):
   (ARC-DEV-6415). `isolate` gives such a command a folder of its run.
 
 A folder made by `make` carries the process id of its maker. Python removes it at the end, also after SIGHUP, SIGINT and SIGTERM (`stoppable`);
-after a SIGKILL the next `make` of the same kind removes it, since its maker is dead. `sweep` (`./arcanum tidy --temp`) clears the rest by exact
+after a SIGKILL the next `make` of the same kind removes it, since its maker is dead (RUN only after a day: its command may live on). `sweep` (`./arcanum tidy --temp`) clears the rest by exact
 names (docs/workflow/local-data.md#our-entries-in-the-temporary-folder-arc-dev-6400).
 """
 from __future__ import annotations
