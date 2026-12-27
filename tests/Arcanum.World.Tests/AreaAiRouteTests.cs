@@ -65,8 +65,8 @@ public sealed class AreaAiRouteTests
     {
         public readonly Dictionary<string, CellCoord> Cells = new() { [companion.Entity] = companion.Origin };
         public IReadOnlyList<AreaAiNpc> Npcs { get; } = [companion];
-        public bool LastPassed;
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { Cells[entity] = next; LastPassed = passesCritters; return true; }
+        public bool LastPassed, Refuses;
+        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { if (Refuses) return false; Cells[entity] = next; LastPassed = passesCritters; return true; }
         public void Face(string entity, CellCoord toward) { }
         public bool Jump(string entity, CellCoord cell) { Cells[entity] = cell; return true; }
         public ((int X, int Y) Offset, NeighborDirection Facing)? Stood;
