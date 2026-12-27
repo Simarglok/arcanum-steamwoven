@@ -617,8 +617,8 @@ Anomalies: none. Implemented by ARC-RENDER-040 in both rule modes (`DyingAnimati
 knockdown fall and leaves the pool of blood when the dying goal ends. A body lying when the map and session are first shown holds
 its last frame (the kill's own last-frame path for a loaded game, BP1). R5781-1 is built for NPCs by ARC-COMBAT-5781 and for the hero by ARC-COMBAT-6322, in both rule modes. Not modelled: the dying sounds (DA3), the action-frame flag,
 the missing-art choice of slot 5 (the viewer's pose read keeps the fall for a missing bloody death, MA1), the finish's tile test
-(DA6), a kill between a push's start and its first step (refused in the original, R5781-1's 5 ms), and the delay's queue unit (0x423C80, not read; the delay is taken in milliseconds, as BP5). The hero still falls (7) instead
-of playing the kill's dying animation (ARC-COMBAT-021).
+(DA6), a kill between a push's start and its first step (refused in the original, R5781-1's 5 ms), and the delay's queue unit (0x423C80, not read; the delay is taken in milliseconds, as BP5). The hero plays the kill's dying
+animation too (ARC-COMBAT-1793).
 
 ## Poison sources (ARC-RES-1329)
 
