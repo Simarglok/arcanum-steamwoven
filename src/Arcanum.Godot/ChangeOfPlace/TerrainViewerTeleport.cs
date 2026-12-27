@@ -54,6 +54,7 @@ public partial class TerrainViewerApp
     private void OpenTeleportWorldMap(string source, int spell)
     {
         _teleportMode = (source, spell);
+        _keptWorldRoute.Clear(); // before the open's own refusals, as in 0x560790
         _teleportsForSelfTest.Add($"map open spell {spell}");
         OpenWorldMap();
         if (!WorldMapOpen) { _teleportMode = null; GD.Print($"ARC-MAGIC-038 teleport world map refused: {_worldMapStatus}"); }

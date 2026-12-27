@@ -255,7 +255,54 @@ public sealed class WorldTravelTests
         Assert.AreEqual(here, new WorldJourney(new WorldRoute(), areas, Width, journey.Pixel).Cancel(Original));
         Assert.AreEqual(areas[1].Location, journey.Cancel(Steamwoven));
         Assert.AreEqual(Pixel(areas[1].Location, Width), journey.Pixel);
-        Assert.AreEqual(0, journey.Waypoints.Count);
+        Assert.AreEqual((1, 2), (journey.Waypoints.Count, journey.CurrentStep), "the route ahead stays (0x5615D0)");
+    }
+
+    [TestMethod]
+    public void A_route_taken_up_elsewhere_keeps_its_steps_or_is_planned_anew()
+    {
+        // Left at (12, 10) after two of ten steps east; the hero then walked to (13, 14).
+        var left = new WorldJourney(new WorldRoute(), [new(new(0, 0), 0)], Width, Pixel(Tile(10, 10), Width));
+        left.AddWaypoint(Pixel(Tile(20, 10), Width), a => false, Open, Original);
+        left.AddWaypoint(Pixel(Tile(20, 15), Width), a => false, Open, Original);
+        left.Step(a => false, Original); left.Step(a => false, Original);
+        List<TravelSector> Walk(WorldJourney journey)
+        {
+            var sectors = new List<TravelSector>();
+            for (TravelLocation? landing = null; landing is null; landing = journey.Step(a => false, Original).Landing) sectors.Add(Sector(Location(journey.Pixel, Width)));
+            return sectors;
+        }
+        var kept = left.TakenUpAt(Pixel(Tile(13, 14), Width), planAnew: false, Open, Original)!;
+        Assert.AreEqual((2, 2), (kept.Waypoints.Count, kept.CurrentStep));
+        var old = Walk(kept);
+        CollectionAssert.AreEqual(Enumerable.Range(13, 8).Select(x => new TravelSector(x, 14)).ToArray(), old.Take(8).ToArray(), "the remaining steps from the new place, beside the line");
+        Assert.AreEqual(new TravelSector(20, 10), old[8], "the segment's last step jumps onto its waypoint");
+
+        var planned = left.TakenUpAt(Pixel(Tile(13, 14), Width), planAnew: true, Open, Steamwoven)!;
+        Assert.AreEqual((2, 0), (planned.Waypoints.Count, planned.CurrentStep));
+        Assert.AreEqual((0, 7, 7), (planned.Waypoints[0].Start, planned.Waypoints[0].Steps, planned.Waypoints[1].Start));
+        var way = Walk(planned);
+        for (var i = 1; i < way.Count; i++) Assert.IsTrue(Math.Abs(way[i].X - way[i - 1].X) <= 1 && Math.Abs(way[i].Y - way[i - 1].Y) <= 1, $"no jump: {way[i - 1]} {way[i]}");
+        Assert.AreEqual((2, 2), (left.Waypoints.Count, left.CurrentStep), "the route left is not changed");
+
+        // A waypoint the hero already stands at is behind him; one without a way refuses the route.
+        Assert.AreEqual(1, left.TakenUpAt(Pixel(Tile(20, 10), Width), planAnew: true, Open, Steamwoven)!.Waypoints.Count);
+        Assert.IsNull(left.TakenUpAt(Pixel(Tile(13, 14), Width), planAnew: true, s => s != new TravelSector(20, 10), Steamwoven));
+    }
+
+    [TestMethod]
+    public void Kept_steps_do_not_leave_the_map()
+    {
+        var left = new WorldJourney(new WorldRoute(), [new(new(0, 0), 0)], Width, Pixel(Tile(10, 10), Width));
+        left.AddWaypoint(Pixel(Tile(4, 10), Width), a => false, Open, Original);
+        var kept = left.TakenUpAt(Pixel(Tile(1, 10), Width), planAnew: false, Open, Original)!;
+        long[] x = [0, 0, 0, 0, 0, 4];
+        foreach (var expected in x)
+        {
+            var step = kept.Step(a => false, Original);
+            Assert.AreEqual(expected, Sector(step.Location).X);
+        }
+        Assert.AreEqual(0, kept.Waypoints.Count);
     }
 
     // ARC-DEV-178 (ledger GA3): the nearest area (0x4CB220) and the area at a location (0x4CB630). Areas, sectors and town maps are invented.
