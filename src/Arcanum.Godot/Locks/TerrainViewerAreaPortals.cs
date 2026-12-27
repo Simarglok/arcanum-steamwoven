@@ -330,12 +330,12 @@ public partial class TerrainViewerApp
         AreaFrames();
         var overlay = _areaOverlay ?? throw new InvalidOperationException("AREA_OVERLAY_REQUIRED");
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
-        // ARC-SCRIPT-1778: the portals a script gave another art take its frames first.
+        // ARC-SCRIPT-1778: the portals a script or a break gave another art take its frames first.
         SyncPortalArt();
         foreach (var portal in portals.All)
         {
             var frame = DrawnFrame(portal, session);
-            // A portal with the art a script wrote is drawn from that art whatever its frame (its T0 body is the old art's).
+            // A portal with the art a script wrote or a break left is drawn from that art whatever its frame (its T0 body is the old art's).
             if (portal.ArtId is not null)
             {
                 if ((portal.Visual(frame) ?? portal.Visual(0)) is not { } newArt || !overlay.Bodies.TryGetValue(portal.Key, out var changed) || !overlay.Visuals.TryGetValue(changed.Visual, out var old)) continue;

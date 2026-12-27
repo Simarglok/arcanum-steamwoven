@@ -19,3 +19,4 @@ Of the whole ones 959 have their own busted picture, always of one frame, and 63
 
 `AreaPortals.ChangedArts` derives the art id from the session's busted flag, so there is no new save field. It sets the bit on an art a script's change art number wrote too, since that action leaves the bit as it is ([AD1](scripts.md)).
 Not reached: a wall break (0x4E1490) also busts the windows on its edge, but no attack breaks a wall ([OD1](combat.md#object-damage-arc-combat-008)).
+Also not reached: change art number on a window that is already broken tests the file of the busted id in the original and of the whole id here ([#6291](https://github.com/Simarglok/arcanum-steamwoven/issues/6291)); no installed script names a door or window ([AN7, AN14](scripts.md)).
