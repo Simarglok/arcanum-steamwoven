@@ -95,6 +95,13 @@ public static partial class TerrainViewerSelfTest
                 Require(Since() == (0, 0) && textures.Append(late).Append(opened).All(texture => texture.AreaScale == whole) && DirectFrameWarm.AheadBytes == 0, $"scale {whole}: every draw takes its level ({Since()})");
             }
 
+            // The bound holds for the levels too (frames of their own, which have no copy yet).
+            DirectFrameWarm.BudgetForSelfTest(2L * 4 * W * 2 * H * 2);
+            DirectFrameWarm.Target(pack, 2);
+            DirectFrameWarm.Add([.. frames.Take(3).Select(frame => frame with { })]);
+            await Settle();
+            Require(DirectFrameWarm.Warmed == 2 && DirectFrameWarm.OverBudget == 1 && DirectFrameWarm.AheadBytes == 2L * 4 * W * 2 * H * 2, $"scale 2: the budget is kept ({DirectFrameWarm.Warmed}, {DirectFrameWarm.OverBudget}, {DirectFrameWarm.AheadBytes})");
+
             // AC4: the budget holds two copies of three; a frame left out is made at its draw as before.
             (width, height) = InterfaceResample.PixelSize(W, H, 1.333);
             DirectFrameWarm.BudgetForSelfTest(2L * 4 * width * height);

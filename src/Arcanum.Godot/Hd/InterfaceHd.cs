@@ -550,8 +550,8 @@ public partial class HdInterfaceTexture : Texture2D
     /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
     internal Func<Transform2D?>? DeviceSource { get; set; }
 
-    /// <summary>Set on a texture that needs the whole mip chain where one level of it would do for a draw at its own size (scales 1 and 2 of a 4× pack): it is also drawn at another size, or its pack
-    /// frame is read at full size (the ink of a schematic record). (ARC-RENDER-5636)</summary>
+    /// <summary>Set on a texture that needs the whole mip chain where one level of it would do for a draw at its own size (scales 1 and 2 of a 4× pack): it is also drawn at another
+    /// size. (ARC-RENDER-5636)</summary>
     internal bool KeepsChain { get; set; }
 
     /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>

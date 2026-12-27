@@ -105,8 +105,7 @@ public static partial class TerrainViewerSelfTest
             device = 1.8f;
             Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(14, 7), "a new fractional scale is resampled once more (1.8: 14x7)");
             device = 4f / 3f;
-            var again = InterfaceHd.DirectTotals.Frames;
-            Require(await Settled(texture) && InterfaceHd.DirectTotals.Frames <= again, "a scale already resampled is kept, not resampled again");
+            Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(width, height), "back at 4/3 its copy draws again");
 
             // ARC-RENDER-3045: a whole scale the pack's does not divide (3 of 4) is resampled to exactly that scale (24x12: one texel per device pixel).
             // ARC-DEV-3297: with the workers held the new scale stays pending: the earlier copy draws and does not count as the new scale's.

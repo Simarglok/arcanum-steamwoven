@@ -45,10 +45,11 @@ public partial class ViewerToolsApp
             Require(off || chains == 0 && decodes == 0, $"{name}: {chains} draws of a mip chain and {decodes} main-thread decodes in place of ready copies");
         }
         // The size changes while a window is open: the earlier copies draw until those of the new scale are made.
-        async Task Resized(string name, Action open, Vector2I target, Action close)
+        async Task Resized(string name, Action open, Func<bool> isOpen, Vector2I target, Action close)
         {
             open();
             await Frames(5);
+            Require(isOpen(), name + " opens before the size changes");
             await InterfaceHdSmokeWaits.WaitDirectDrawnAsync(Frames);
             var (chains, decodes) = (InterfaceHd.DirectChainDraws, InterfaceHd.DirectMainDecodes);
             await SetSmokeWindowSizeAsync(target);
@@ -91,10 +92,13 @@ public partial class ViewerToolsApp
             Vector2I[] targets = asked is [var w, var h] ? [new(int.Parse(w), int.Parse(h))] : [new(1280, 800), new(800, 600), new(1440, 810), new(1600, 1200)];
             foreach (var target in targets)
             {
-                if (target == new Vector2I(800, 600)) await Resized("worldmap", OpenWorldMap, target, CloseWorldMapByPlayer);
-                else if (target == new Vector2I(1600, 1200)) await Resized("inventory", () => OpenInventory(), target, () => EndInventory());
+                if (target == new Vector2I(800, 600)) await Resized("worldmap", OpenWorldMap, () => WorldMapOpen, target, CloseWorldMapByPlayer);
+                else if (target == new Vector2I(1600, 1200)) await Resized("inventory", () => OpenInventory(), () => InventoryOpen, target, () => EndInventory());
                 await SetSmokeWindowSizeAsync(target);
                 await Frames(3);
+                // A screen the size does not fit would leave a fractional scale, whose counts say nothing of the whole ones.
+                if (target == new Vector2I(800, 600) || target == new Vector2I(1600, 1200))
+                    Require(off || DirectWarmScale(InterfaceHd.Pack) == target.X / 800, $"{target.X}x{target.Y} is drawn at scale {target.X / 800}, not {DirectWarmScale(InterfaceHd.Pack)}");
                 await Warmed($"{target.X}x{target.Y}");
                 await Step($"inventory {target.X}x{target.Y}", () => OpenInventory(), () => InventoryOpen, () => EndInventory());
                 await Step($"worldmap {target.X}x{target.Y}", OpenWorldMap, () => WorldMapOpen, CloseWorldMapByPlayer);
