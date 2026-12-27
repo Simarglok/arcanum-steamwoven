@@ -664,7 +664,6 @@ Arcanum.TerrainViewer,ApplyBedUse,,exempt,host
 Arcanum.TerrainViewer,AreaBodyRect,,pending,
 Arcanum.TerrainViewer,ArmLockpick,,pending,
 Arcanum.TerrainViewer,ArmPickPocketFromBar,,exempt,host
-Arcanum.TerrainViewer,ArmedWalk,,exempt,host
 Arcanum.TerrainViewer,ArrowFrame,AreaCharacterSheetSchemesView,exempt,reference
 Arcanum.TerrainViewer,ArrowFrame,AreaSaveListArtView,exempt,reference
 Arcanum.TerrainViewer,AttachAreaItemArtSizes,,pending,
@@ -810,6 +809,7 @@ Arcanum.TerrainViewer,ScrollLimitDistance,,pending,
 Arcanum.TerrainViewer,SetNoteText,,exempt,host
 Arcanum.TerrainViewer,SheetCycle,,exempt,reference
 Arcanum.TerrainViewer,SheetHoverEntry,,pending,
+Arcanum.TerrainViewer,ShownMoves,,exempt,host
 Arcanum.TerrainViewer,ShownPortrait,,exempt,host
 Arcanum.TerrainViewer,SkillBarDrag,,exempt,host
 Arcanum.TerrainViewer,SkillBarEntered,,exempt,host
@@ -852,6 +852,7 @@ Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,MaintainMarkSmokeAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,ObserveSneakingFollowerArt,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionAttackClick,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionOnLineOfFire,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference
@@ -1228,6 +1229,7 @@ Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
 Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
+Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
 Arcanum.World,SlotInsertCheck,,exempt,host
