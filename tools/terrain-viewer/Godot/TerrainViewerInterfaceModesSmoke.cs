@@ -117,7 +117,19 @@ public partial class ViewerToolsApp
             }
             if (_inventoryPanel is { ArtMode: true } fillPanel && fillPanel._area is { Look: not null, _view.Grid.Count: > 0 } fillArea)
             {
-                GD.Print("ARC-UI-6259 inv-ui fills " + await CheckInventoryFillsAsync(fillArea, Frames, Require));
+                // With HD off too: then no kit part is on show, and the held item must still go over the fill.
+                var hd = _gameSettings.HdInterface;
+                try
+                {
+                    foreach (var on in new[] { false, true })
+                    {
+                        _gameSettings = _gameSettings with { HdInterface = on };
+                        SyncInterfaceHd();
+                        await Frames(6);
+                        GD.Print($"ARC-UI-6259 inv-ui fills hd={on} " + await CheckInventoryFillsAsync(fillArea, Frames, Require));
+                    }
+                }
+                finally { _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await Frames(4); }
                 steps.Add("the dark red fills are added to the window");
             }
             // ARC-UI-1924 (IW46): the hot spots over the damage and armour numbers show the weapon and armour stat lines in the message window.

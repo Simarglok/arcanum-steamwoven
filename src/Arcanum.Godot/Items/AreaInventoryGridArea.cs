@@ -28,7 +28,7 @@ public partial class AreaInventoryGridArea : Control
     internal AreaInventoryView? _view;
     internal float _scale = 1;
     private Func<float>? _deviceScale;
-    private Vector2 _pointer;
+    internal Vector2 _pointer;
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
     private bool _overGamble, _gambleGate;
     public event Action<AreaInventoryDrop>? DropRequested;
@@ -972,11 +972,11 @@ public partial class AreaInventoryGridArea : Control
 
     private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
 
-    // A draw of the frame, or of an item on its fill, or of the held item over the ringed buttons while any of them is the kit's.
+    // A draw of the frame, or of an item on its fill, or of the held item over the child layers while any of them shows something: the ringed buttons that are the kit's, or a fill with its item.
     private void Paint(Action<CanvasItem> paint)
     {
         if (_onFill) _onFillPaints.Add(paint);
-        else if (_holding && (_ringItems.Count > 0 || _flatItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
+        else if (_holding && (_ringItems.Count > 0 || _flatItems.Count > 0 || _lensRing.Part is not null || _fills.Count > 0)) _heldPaints.Add(paint);
         else paint(this);
     }
 

@@ -9,13 +9,16 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The dark red fills of the inventory window, read back from the screen: under the remembered item of the identify and repair windows and under a too heavy weapon every pixel is the window's own with (64, 0, 0) added, or
-    /// the item's picture unchanged. The hero's first grid item stands for both. With a <paramref name="capture"/> prefix the two pictures are saved. (ARC-UI-6259)
+    /// the item's picture unchanged; an item on the cursor lies over the fill and the weapon. The weapon is the one the hero wields, the remembered item the hero's largest grid item. With a <paramref name="capture"/> prefix the two pictures are saved. (ARC-UI-6259)
     /// </summary>
     private async Task<string> CheckInventoryFillsAsync(AreaInventoryGridArea area, Func<int, Task> frames, Action<bool, string> require, string? capture = null, bool check = true)
     {
-        var (view, service) = (area._view, area.ServiceFrame);
+        var (view, service, held, pointer) = (area._view, area.ServiceFrame, area.Held, area._pointer);
         require(view is { Grid.Count: > 0, HeroRatings: not null } && area.Look is not null, "the inventory window shows an item and the hero's ratings");
         var item = view!.Grid.OrderByDescending(entry => entry.Width * entry.Height).First();
+        // A state the game can reach: the hero's own weapon in its hand, or one from the bag.
+        var weapon = view.Doll.FirstOrDefault(slot => slot.Slot == EquipmentSlot.Weapon && slot.Entity is not null);
+        require(weapon is not null && area.Look!.ItemArt(weapon.Entity!) is not null, "the hero wields a weapon with a picture");
         async Task<Image> Shown(AreaInventoryView shown, AreaServiceFrame? frame)
         {
             area.SetService(frame);
@@ -27,7 +30,6 @@ public partial class ViewerToolsApp
         }
         AreaInventoryView Weapon(bool heavy) => view with
         {
-            Doll = [.. view.Doll.Where(slot => slot.Slot != EquipmentSlot.Weapon), new AreaDollSlot(EquipmentSlot.Weapon, item.Entity, item.Name)],
             HeroRatings = view.HeroRatings! with { WeaponTooHeavy = heavy },
         };
         var weaponRect = AreaInventoryDrag.SlotRects[EquipmentSlot.Weapon];
@@ -61,8 +63,31 @@ public partial class ViewerToolsApp
                 report.Add($"{name} added={added} item={kept} wrong={wrong}");
                 if (check) require(added > 100 && wrong == 0, $"the fill of the {name} place is added to the window's picture: {report[^1]}");
             }
+            if (check)
+            {
+                // The held item over the slot: where its picture covers the weapon the two looks are the same.
+                area._pointer = new Vector2(weaponRect.X + weaponRect.Width / 2f, weaponRect.Y + weaponRect.Height / 2f) * area._scale;
+                using var bare = await Shown(Weapon(false), null);
+                area.Hold(new(item.Entity, null, 0));
+                using var light = await Shown(Weapon(false), null);
+                using var heavy = await Shown(Weapon(true), null);
+                var (covered, same) = (0, 0);
+                var scale = bare.GetWidth() / GetViewport().GetVisibleRect().Size.X;
+                var corner = area.GetGlobalTransformWithCanvas() * (new Vector2(weaponRect.X, weaponRect.Y) * area._scale) * scale;
+                var end = area.GetGlobalTransformWithCanvas() * (new Vector2(weaponRect.X + weaponRect.Width, weaponRect.Y + weaponRect.Height) * area._scale) * scale;
+                for (var y = (int)corner.Y + 2; y < (int)end.Y - 2; y++)
+                    for (var x = (int)corner.X + 2; x < (int)end.X - 2; x++)
+                    {
+                        var (was, a, b) = (bare.GetPixel(x, y), light.GetPixel(x, y), heavy.GetPixel(x, y));
+                        if (Math.Abs(was.R8 - a.R8) + Math.Abs(was.G8 - a.G8) + Math.Abs(was.B8 - a.B8) < 60) continue;
+                        covered++;
+                        if (Math.Abs(a.R8 - b.R8) <= 1 && Math.Abs(a.G8 - b.G8) <= 1 && Math.Abs(a.B8 - b.B8) <= 1) same++;
+                    }
+                report.Add($"held covered={covered} unchanged={same}");
+                require(covered > 100 && same >= covered * 3 / 4, $"the held item lies over the fill and the weapon: {report[^1]}");
+            }
         }
-        finally { area.SetService(service); area.Render(view); await frames(2); }
+        finally { area._pointer = pointer; area.Hold(held); area.SetService(service); area.Render(view); await frames(2); }
         return string.Join(", ", report);
     }
 
