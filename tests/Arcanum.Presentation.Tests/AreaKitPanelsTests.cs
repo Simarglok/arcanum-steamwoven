@@ -17,10 +17,10 @@ public sealed class AreaKitPanelsTests
     }
 
     [TestMethod]
-    public void The_three_pop_up_panels_are_the_manifest_s_parts_at_their_master_size()
+    public void The_four_pop_up_panels_are_the_manifest_s_parts_at_their_master_size()
     {
         // ARC-UI-3335.
-        CollectionAssert.AreEquivalent(new[] { 292, 565, 822 }, AreaKitPanels.Table.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 292, 565, 822, 826 }, AreaKitPanels.Table.Keys.ToArray());
         var parts = Manifest().GetProperty("parts").EnumerateArray().ToDictionary(part => part.GetProperty("id").GetString()!);
         foreach (var (art, spec) in AreaKitPanels.Table)
         {

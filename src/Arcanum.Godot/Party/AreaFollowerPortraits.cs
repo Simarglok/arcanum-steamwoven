@@ -155,6 +155,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal int _offset;
     internal Button? _toggle, _up, _down;
     internal TextureRect? _toggleArt, _upArt, _downArt;
+    private Control? _menuFrame;
+    internal AreaKitPanelLayer? _menuPanel;
     internal readonly List<AreaKitFollowerButton> _kitButtons = [];
     private Vector2 _menuOrigin;
     private int _menuSlot;
@@ -224,6 +226,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         AreaGameBarPanel.TopScreenChanged += ScreenMoved;
         InterfaceHd.Changed += LayFrames;
+        InterfaceHd.Changed += LayMenuPanel;
     }
 
     public override void _Ready()
@@ -518,9 +521,11 @@ public partial class AreaFollowerPortraits : CanvasLayer
         var art = _art.GetValueOrDefault(AreaFollowerPanelRules.MenuArt);
         var size = art?.GetSize() ?? new Vector2(138, 3 + 18 * Enum.GetValues<FollowerMenuItem>().Length + 3);
         _menu.Size = size;
-        _menu.AddChild(art is null
+        _menuFrame = art is null
             ? new ColorRect { Color = new Color(22 / 255f, 25 / 255f, 34 / 255f, .95f), Size = size, MouseFilter = Control.MouseFilterEnum.Ignore }
-            : new TextureRect { Texture = art, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore });
+            : new TextureRect { Texture = art, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _menu.AddChild(_menuFrame);
+        _menu.AddChild(_menuPanel = new AreaKitPanelLayer());
         var texts = MenuTexts ?? AreaFollowerMenuTexts.Project("no texts read");
         foreach (var item in texts.Rows)
         {
@@ -574,6 +579,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         AreaGameBarPanel.InsetsChanged -= PlaceChrome;
         AreaGameBarPanel.TopScreenChanged -= ScreenMoved;
         InterfaceHd.Changed -= LayFrames;
+        InterfaceHd.Changed -= LayMenuPanel;
     }
 
     private void Place()
@@ -609,5 +615,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
         _menu.TextureFilter = _root.TextureFilter;
         _menu.Position = _root.Position + _menuOrigin * _root.Scale.X;
         if (IsInsideTree() && MathF.Abs(DeviceScale() - _drawnScale) > 0.001f) RedrawTextures();
+        LayMenuPanel();
+    }
+
+    /// <summary>Lays the kit's frame with its soft shadow under the menu's rows, or shows the art's own frame with no shadow: the Original look, a set without the part, no art read. Nothing before the first menu. (ARC-UI-5951)</summary>
+    internal void LayMenuPanel()
+    {
+        if (_menuFrame is not { } frame || _menuPanel is not { } panel || !IsInsideTree()) return;
+        if (_art.ContainsKey(AreaFollowerPanelRules.MenuArt)) frame.Visible = !panel.Show(AreaFollowerPanelRules.MenuArt, _menu.Size);
+        else (frame.Visible, panel.Visible) = (true, false);
     }
 }
