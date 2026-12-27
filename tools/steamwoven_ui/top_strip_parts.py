@@ -10,9 +10,9 @@ hourglass, the rivet, the day window's frame.
   The colours of every state (idle, hover, pressed, lit) are read from that state's own frame, region by region; the plate's grain goes on through the paint;
 - plate: the original's flat olive and its light and dark lines (light at the top and the left, dark at the bottom and the right), with the corner steps drawn as cut corners;
 - frames of the four window buttons: lines one unit wide with the original's colours along each side, each frame its own. They are the edge of the iron plate's openings, so they are drawn into
-  `hardware.hud_plate_left` at their exact places; the shared layer `hardware.hud_top_slot`, which the viewer lays up to one unit off, is left empty;
+  `hardware.hud_plate_left` at their exact places; the shared layer `hardware.hud_top_slot` is empty and no longer laid by the viewer (ARC-UI-5885);
 - counter and day window: the same lines; the infinity sign is a light wire with its shadow; the stud at the day window's corner is in its frame's part;
-- rivet: a dome lit from the upper left, the mean of the original's four;
+- rivets: four domes lit from the upper left, each as light as the original's at its place;
 - hourglass: the round glass and the sand of the old HD pack's drawing (owner 2026-12-25) at the original's place and tones, brass caps and a short shadow by rule;
 
 Local art in, local art out; no original or derived pixel is in git. Same inputs give the same bytes.
@@ -374,8 +374,13 @@ def day_frame(strip: np.ndarray) -> np.ndarray:
     return finish(canvas, 3)
 
 
-def rivet() -> np.ndarray:
-    """One dome for the four places: 6 units wide, lit from the upper left; its colours are constants measured from the original's four."""
+# ARC-UI-5885, ARC-UI-6168: the original's four rivets stand in different light: the same metal, a duller glint, a darker body. For each part: the light of its glint (1: the full one) and how
+# fast the light falls from the glint to the body (a power; 1: as on the full one); measured on arts 185 and 336 (the mean and the brightest pixels of each dome).
+RIVETS = {"hardware.hud_top_rivet": None, "hardware.hud_top_rivet_left": (0.95, 1.3), "hardware.hud_top_rivet_right": (0.97, 1.2), "hardware.hud_top_rivet_shade": (0.79, 1.6)}
+
+
+def rivet(tone: tuple[float, float] | None = None) -> np.ndarray:
+    """One dome, 6 units wide, lit from the upper left; its colours are constants measured from the original's four. `tone` (the glint's light, its fall to the body) is the rivet's own of `RIVETS`; None: the full glint."""
     size = RIVET * SS
     yy, xx = (np.mgrid[0:size, 0:size] + 0.5) / (K * SS)
     middle = RIVET / K / 2
@@ -383,6 +388,8 @@ def rivet() -> np.ndarray:
     far = np.hypot(x, y)
     z = np.sqrt(np.clip(1 - far ** 2, 0, 1))
     light = np.clip(-0.50 * x - 0.62 * y + 0.60 * z, 0, 1)
+    if tone is not None:
+        light = tone[0] * light ** tone[1]
     stops = np.array([[0.0, 16, 8, 1], [0.25, 40, 22, 9], [0.55, 80, 52, 28], [0.76, 146, 106, 54], [0.88, 206, 164, 94], [0.94, 253, 240, 190], [1.0, 255, 254, 246]])
     colour = np.dstack([np.interp(light, stops[:, 0], stops[:, c]) for c in (1, 2, 3)])
     bounce = np.clip((x * 0.85 + y * 0.1 - 0.55) * 2.2, 0, 1) * np.clip((1 - far) * 6, 0, 1)
@@ -517,7 +524,7 @@ def build(local_root: Path, masters: Path) -> dict[str, np.ndarray]:
     parts["hardware.hud_top_slot"] = np.zeros((144, 150, 4))
     parts["hardware.hud_top_infinity"] = infinity(strip)
     parts["hardware.hud_top_clock"] = day_frame(strip)
-    parts["hardware.hud_top_rivet"] = rivet()
+    parts.update({name: rivet(tone) for name, tone in RIVETS.items()})
     parts["hardware.hud_top_hourglass"] = hourglass(strip, pinned(local_root / HOURGLASS, GLASS_SHA))
     return parts
 

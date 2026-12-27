@@ -15,7 +15,7 @@ public sealed class SteamwovenKitTests
     /// <summary>ARC-UI-2481: the master sizes of the hardware parts of the two HUD strips (kit.json rows <c>hardware.hud_*</c>, laid by <see cref="SteamwovenKitTable.Strips"/>).</summary>
     private static readonly (string Id, int Width, int Height)[] HardwareSizes =
     [
-        ("hardware.hud_plate_left", 948, 150), ("hardware.hud_plate_right", 948, 150), ("hardware.hud_top_slot", 150, 144), ("hardware.hud_top_ring", 108, 108),
+        ("hardware.hud_plate_left", 948, 150), ("hardware.hud_plate_right", 948, 150), ("hardware.hud_top_rivet_left", 30, 30), ("hardware.hud_top_rivet_shade", 30, 30), ("hardware.hud_top_rivet_right", 30, 30), ("hardware.hud_top_ring", 108, 108),
         ("hardware.hud_top_clock", 486, 132), ("hardware.hud_top_infinity", 108, 108), ("hardware.hud_top_hourglass", 78, 132), ("hardware.hud_top_rivet", 30, 30),
         ("hardware.hud_vial", 204, 558), ("hardware.hud_vial_r", 204, 558), ("hardware.hud_cylinder", 108, 324), ("hardware.hud_cylinder_r", 108, 324), ("hardware.hud_wires", 114, 144),
         ("hardware.hud_ring", 198, 192), ("hardware.hud_dial", 144, 144), ("hardware.hud_gem", 138, 144), ("hardware.hud_slot", 138, 144),
@@ -218,6 +218,49 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(ringY, (face.Y + face.Side / 2 - rect.Y) / unit, 0.001, "the dome is concentric with the ring");
         }
         Assert.IsTrue(composed.Layers.All(layer => layer.Place is null == layer.PartId is not ("hardware.hud_ring" or SteamwovenKitTable.LampHousing)), "every other part stands on whole pixels");
+    }
+
+    /// <summary>The four rivets of the top strip, each its own part, stand with their middles on the original's at every size, on the play screen and on the menu screens. (ARC-UI-5885, ARC-UI-6168)</summary>
+    [TestMethod]
+    [DataRow(3840, 2160, SteamwovenStep.One)]
+    [DataRow(2560, 1440, SteamwovenStep.TwoThirds)]
+    [DataRow(1920, 1080, SteamwovenStep.Half)]
+    [DataRow(1366, 768, SteamwovenStep.Half)]
+    [DataRow(1024, 768, SteamwovenStep.Third)]
+    public void TopStripRivetsStandOnTheOriginals(int width, int height, SteamwovenStep step)
+    {
+        (string Part, double X, double Y)[] rivets = [("hardware.hud_top_rivet_left", 240.2, 4.0), ("hardware.hud_top_rivet_shade", 222.0, 33.4), ("hardware.hud_top_rivet_right", 556.9, 4.2), ("hardware.hud_top_rivet", 574.3, 34.9)];
+        var (plan, screen) = (Plan(width, height), Screen(width, height));
+        var strip = plan.Column.TopStrip;
+        var play = SteamwovenKitComposer.Strip(plan, Full(step), AreaBarStrip.Top).Value!.Layers;
+        var menu = SteamwovenKitComposer.Screen(screen, Full(step), SteamwovenKitScreen.NewCharacter).Value!.Layers!;
+        foreach (var (layers, x, y, unit) in new[] { (play, (double)strip.X, (double)strip.Y, strip.Width / 800.0), (menu, screen.Zone.X, screen.Zone.Y, screen.Factor) })
+        {
+            var laid = layers.Where(layer => SteamwovenKitTable.IsTopRivet(layer.PartId)).ToList();
+            CollectionAssert.AreEqual(rivets.Select(rivet => rivet.Part).ToList(), laid.Select(layer => layer.PartId).ToList());
+            foreach (var (rivet, draw) in rivets.Zip(laid))
+            {
+                var place = draw.Place!.Value;
+                Assert.AreEqual(rivet.X, (place.X + SteamwovenKitComposer.TopRivetX / 30 * place.Width - x) / unit, 0.01, $"{rivet.Part} at {width}x{height}");
+                Assert.AreEqual(rivet.Y, (place.Y + SteamwovenKitComposer.TopRivetY / 30 * place.Height - y) / unit, 0.01, $"{rivet.Part} at {width}x{height}");
+                Assert.AreEqual(30 / 3.6, place.Width / unit, 0.01, "the size is the master's");
+                Assert.IsTrue(Math.Abs(draw.Rect.X - place.X) <= 1 && Math.Abs(draw.Rect.Y - place.Y) <= 1, "the whole-pixel bounds are the same place");
+            }
+        }
+    }
+
+    /// <summary>The clock window's sky comes from the kit whole: the day and the night asked for while the set holds all nine pieces at their size, else none. (ARC-UI-5885)</summary>
+    [TestMethod]
+    public void ClockSkyIsTheKitsWholeOrNotAtAll()
+    {
+        CollectionAssert.AreEqual(Enumerable.Range(207, 9).ToList(), SteamwovenKitTable.ClockSky.Keys.Order().ToList());
+        SteamwovenKitPart Piece(int art, int spare = 0) => new(SteamwovenKitTable.ClockSky[art].Part, SteamwovenGrid.BakedLength(SteamwovenKitTable.ClockSky[art].MasterWidth, SteamwovenStep.Half) + spare, SteamwovenGrid.BakedLength(102, SteamwovenStep.Half));
+        SteamwovenKitSet Set(int without = 0, int wrong = 0) => SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", SteamwovenKitTable.ClockSky.Keys.Where(art => art != without).Select(art => Piece(art, art == wrong ? 1 : 0)));
+        var sky = SteamwovenKitComposer.ClockSky(Set(), 212)!.Value;
+        Assert.AreEqual(("gauge.clk_timestrip", "gauge.clk_moon5"), (sky.Day.Id, sky.Night.Id));
+        Assert.IsNull(SteamwovenKitComposer.ClockSky(Set(without: 209), 212), "no kit day beside the pack's nights");
+        Assert.IsNull(SteamwovenKitComposer.ClockSky(Set(wrong: 207), 212), "a piece of another size");
+        Assert.IsNull(SteamwovenKitComposer.ClockSky(Set(), 207), "the day strip is no night");
     }
 
     /// <summary>ARC-UI-5407: the ten hotkey slot frames stand on their slots to half a device pixel, and a slot's icon (32 units from the slot's whole-pixel corner) covers the frame's opening from side to side: no strip of the well shows beside it.</summary>
@@ -1404,6 +1447,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(layers.Count, layers.Distinct().Count(), "a part is laid once at a place");
             foreach (var layer in layers)
             {
+                if (SteamwovenKitTable.IsTopRivet(layer.Part)) continue;   // between the grid's steps, on the original's place (TopStripRivetsStandOnTheOriginals)
                 Assert.IsTrue(sizes.ContainsKey(layer.Part), layer.Part);
                 var (width, partHeight) = (sizes[layer.Part].Width, sizes[layer.Part].Height);
                 Assert.AreEqual(0, layer.MasterX % 6, layer.Part + " x on the 6 px grid");
@@ -1461,6 +1505,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(layers.Count, layers.Distinct().Count(), "a part is laid once at a place");
             foreach (var layer in layers)
             {
+                if (SteamwovenKitTable.IsTopRivet(layer.Part)) continue;   // between the grid's steps, on the original's place (TopStripRivetsStandOnTheOriginals)
                 var (width, partHeight) = (sizes[layer.Part].Width, sizes[layer.Part].Height);
                 Assert.AreEqual(0, layer.MasterX % 6, layer.Part + " x on the 6 px grid");
                 Assert.AreEqual(0, layer.MasterY % 6, layer.Part + " y on the 6 px grid");
@@ -1472,7 +1517,7 @@ public sealed class SteamwovenKitTests
         // The plates stand over the strip's two ends and meet its edges; the rivets (the HUD top strip's part) are laid over them.
         Assert.AreEqual("hardware.menu_plate_left", SteamwovenKitTable.MenuTopLayers[0].Part);
         Assert.AreEqual(SteamwovenKitTable.CompositionMasterWidth, SteamwovenKitTable.MenuTopLayers[1].MasterX + sizes["hardware.menu_plate_right"].Width);
-        Assert.IsTrue(SteamwovenKitTable.MenuTopLayers.Skip(2).All(layer => layer.Part == "hardware.hud_top_rivet"));
+        Assert.IsTrue(SteamwovenKitTable.MenuTopLayers.Skip(2).SequenceEqual(SteamwovenKitTable.TopRivets));
         foreach (var screen in SteamwovenKitTable.Screens.Values)
         {
             Assert.AreSame(SteamwovenKitTable.MenuTopLayers, screen.TopLayers);
