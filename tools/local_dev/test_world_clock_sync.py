@@ -26,7 +26,7 @@ HOST_READS = {
     "AreaCharacterSheetSchemesView.cs": (2, PRESS),
     "AreaCharacterSheetSpellsView.cs": (2, PRESS),
     "AreaGameBarPanel.cs": (3, "how long a clicked bar button is drawn down"),
-    "AreaInventoryGridArea.cs": (4, PRESS + ", and the pointer's rest before an item's tip"),
+    "AreaInventoryGridArea.cs": (5, PRESS + ", and the pointer's rest before an item's tip, counted from its last move or from leaving the window"),
     "AreaQuantityPaneView.cs": (2, PRESS),
     "AreaSaveListArtView.cs": (2, PRESS),
     "AreaSchematicWindowView.cs": (2, PRESS),
