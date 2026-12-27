@@ -143,6 +143,7 @@ equipped, two frames showed at once [[R]](https://roguetrader.owlcat.games/news/
 | --- | --- |
 | Targets | No cursor. A wide cone in front of the hero, with an order of importance per class; **only the first target is shown**, since showing all was too much [[R]](https://blog.playstation.com/2021/08/13/diablo-ii-resurrected-crafting-the-controller-experience/). Things on the ground show their names by distance and time (same page). Review: a certain enemy far away is harder to hit [[R]](https://www.thegamer.com/diablo-2-resurrected-is-meant-to-be-played-with-a-controller/) |
 | Abilities | Six on buttons and six more with LT held (both pages) |
+| Walking | The stick alone could not choose between walking and running well, so a switch does [[R]](https://blog.playstation.com/2021/08/13/diablo-ii-resurrected-crafting-the-controller-experience/) |
 | Turns | Does not apply |
 | Inventory | A list was tried: usable, "but it wasn't Diablo 2 anymore", so the grid stayed [[R]](https://www.pcgamesn.com/diablo-2-resurrected/fix-diablo-2). Sorting by itself "breaks the game", so quick moves between bag, belt and stash were built [[R]](https://wccftech.com/diablo-ii-resurrected-console-controls-great-experience/) |
 | Trade | The merchant's grid is 10 × 10 [[R]](https://www.pcgamesn.com/diablo-2-resurrected/fix-diablo-2); its use on a pad: not found |
@@ -193,7 +194,7 @@ equipped, two frames showed at once [[R]](https://roguetrader.owlcat.games/news/
 ### Single solutions of other games
 
 - **Resident Evil 4 (remake), a case of shaped items:** L3 sorts it **on request** in about half a second, with the direction shown on the screen. The reviewer likes it, though kinds of items get mixed [[R]](https://kotaku.com/resident-evil-4-remake-auto-sort-new-feature-case-1850274535).
-- **Path of Exile, shaped items (players):** a step for each cell is slow, and the box of an item hides the mark [[R]](https://www.pathofexile.com/forum/view-thread/3540228); nothing changes between bag, stash and trade [[R]](https://pathofexile.com/forum/view-thread/3619338). A later patch made the pad's text larger [[R]](https://opera.sportskeeda.com/mmo/path-exile-2-0-1-1c-patch-notes).
+- **Path of Exile, shaped items (players):** a step for each cell is slow, and the box of an item hides the mark [[R]](https://www.pathofexile.com/forum/view-thread/3540228); there is no input that moves the focus from one panel to another, such as stash and trade [[R]](https://pathofexile.com/forum/view-thread/3619338). A later patch made the pad's text larger [[R]](https://opera.sportskeeda.com/mmo/path-exile-2-0-1-1c-patch-notes).
 - **Destiny, a free cursor in menus:** it slows down and "sticks" over an item, after much work on the feel [[R]](https://kotaku.com/what-destiny-s-menus-could-have-looked-like-1765527082).
 - **Baldur's Gate 3 on the ROG Ally:** the launcher before the game does not take the buttons [[R]](https://kotaku.com/baldurs-gate-bg3-steam-deck-settings-ally-1850730942).
 

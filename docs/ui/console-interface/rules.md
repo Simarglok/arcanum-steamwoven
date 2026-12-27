@@ -103,4 +103,6 @@ sticks, or a stick and the D-pad, at once. Sticks can be set by at least ± 50 %
 
 ## Touch
 
-The handheld has a touch screen. Sources for a size of touch targets in games on a 7 inch screen were not searched for this page. We propose [O] that touch is an addition and nothing depends on it, and that a target meant for the finger is at least 9 mm, about 110 px.
+**Sources say** ([XAG 107](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-107-input.md) [R]): a target for the finger is at least 15 × 15 mm on a phone and 24 × 24 mm on a tablet. A handheld is not named.
+
+**We propose** [O]: touch is an addition and nothing depends on it. Large targets (buttons of a box, answers, tabs) take the 15 mm of a phone, about 186 px on this screen. Cells of the bag and lines of a list may be smaller, since the pad reaches each of them.
