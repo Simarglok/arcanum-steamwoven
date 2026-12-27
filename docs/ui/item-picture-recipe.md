@@ -119,3 +119,17 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 - **After the choice**: mail, scroll, ring and potion of the second round and everything else of the first are the accepted set; the gears went into a third round of their own, two requests with two versions in each picture. The words listed every patch and glint, the painter also saw the original enlarged softly, and fine rust, pits and chips were added by a script of the task; the owner took that version.
 - **Moderation** refused one: the worn revolver. The revolver in the grid, the grenade and the bullets passed. The worn one was made without the generator, from the new grid picture mirrored and turned by 106 degrees, and passes the checks. This was done by a script of the task; it is no command of the tool and was tried on this one weapon only.
 - **Price**: the 14 requests took the five-hour limit from 57 to 77 % and the weekly one from 36 to 39 %, with no other picture batch running: about 1.4 % and 0.2 % a request (the weekly figure is rough, whole percents). About 650 requests for the 589 images need some 9 to 11 full five-hour windows and one to two weekly limits.
+
+## Groups drawn
+
+Accepted pictures are `final` in `archive/ARC-UI-6181/` and are not installed yet: they go into the HD pack when [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180) is on `main`.
+
+| Group | Pictures | Writing set after the painting |
+| --- | --- | --- |
+| Potions, herbs, food ([#6181](https://github.com/Simarglok/arcanum-steamwoven/issues/6181)) | 30: 28 drawn (4028 and 4079 by the pilot), 2 by rule | wine 4031, water 4051, tea 4074, absinthe 4075 |
+
+Common to these groups:
+
+- **Requests**: one a picture, a second only for a clear defect. Moderation refused none, the poisons, the wine and the bullets included.
+- **Price**: the five-hour limit was shared with other picture batches, so no price of one request can be read from it.
+- **Repairs by script of the task**, no command of the tool: tone pulled to the original's, black scraps of its rim taken off the outline, a straight cut made round.
