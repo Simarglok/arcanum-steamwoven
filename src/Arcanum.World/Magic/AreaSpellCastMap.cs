@@ -263,6 +263,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
     }
 
+    /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
+    public AreaObjectAttackTarget? LyingTarget(string id) =>
+        !InPile(id) && Ground(id) is not null && ItemTarget(id) is { OnGround: true } item && LyingRow(id) is { } row ? new(id, row, DamageableObjectKind.Item, null, item.Wear, item.Facts, null) : null;
+
     // The flags an area test reads of an item on the ground: its data's invulnerable flag, and "off" (its data's, or a script's toggle). The facts of an item the session placed do not hold the first, its fields do.
     private int ItemFlags(string id) => Ground(id) is not { } lying ? 0
         : (lying.Item.Facts.Invulnerable || ((GroundFields(id)?.Object.Flags ?? 0) & SpellTargetObject.Invulnerable) != 0 ? SpellTargetObject.Invulnerable : 0) | (_session.QueryItemOff(new SessionMapId(_map), id, lying.Item.Facts.OffInData) ? OffFlag : 0);

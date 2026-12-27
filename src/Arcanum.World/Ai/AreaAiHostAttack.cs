@@ -43,10 +43,13 @@ public sealed partial class AreaAiHost
     // The line of an attack: as the hero's own, a target beside the attacker is read as the original reads it in both rule modes, past what stands on the side tiles of the corner (LineOfFireRules.ReachTrace).
     private LineOfFireTrace<AreaObjectRecord>? AttackLine(string id, string target, out AreaObjectRecord? targetRow)
     {
-        targetRow = TryNpc(target, out var npc) ? npc.Row : null;
+        targetRow = TargetRow(target);
         if (Tile(id) is not { } from || Tile(target) is not { } to || _scene.LineOfFire() is not { } map) return null;
         var (offsetX, offsetY) = ObserverOffset(id);
-        return LineOfFireRules.ReachTrace(from, offsetX, offsetY, to, map, _session.Rules.Combat);
+        var trace = LineOfFireRules.ReachTrace(from, offsetX, offsetY, to, map, _session.Rules.Combat);
+        // The line names an object by its own copy of the row (a door on its edge stops the line to itself).
+        if (trace.Blocker is { } blocker && blocker.Key == targetRow?.Key) targetRow = blocker;
+        return trace;
     }
 
     // The walk of an attack: the original's way into the target's tile, one step short. In Steamwoven, when that ends where the target cannot be struck (or there is none), the way to the nearest cell beside it that can strike;
@@ -55,8 +58,8 @@ public sealed partial class AreaAiHost
     {
         var plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to));
         if (_session.Rules.Combat.BlockedAttackerStandsStill || target is null || _scene.LineOfFire() is not { } map || _session.QueryCompanion(id) is { Standing: CompanionStanding.Waiting } or { WaitFlag: true }) return plan;
-        var row = TryNpc(target, out var npc) ? npc.Row : null;
-        bool Strikes(CellCoord cell) => LineOfFireRules.ClearShot(LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat), row!);
+        var row = TargetRow(target);
+        bool Strikes(CellCoord cell) => LineOfFireRules.ReachTrace(cell, 0, 0, to, map, _session.Rules.Combat) is var trace && LineOfFireRules.ClearShot(trace, trace.Blocker is { } blocker && blocker.Key == row?.Key ? blocker : row!);
         if (plan.Outcome == RouteOutcome.Found && Strikes(ToWorld(plan.Target))) return plan;
         var way = RoutePlanner.PlanStrike(source, ToChart(from), ToChart(to), cell => Strikes(ToWorld(cell)));
         return way.Outcome == RouteOutcome.Found ? way : plan;

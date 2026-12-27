@@ -1,9 +1,11 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -49,15 +51,17 @@ public sealed class AreaAiObjectFocusFightTests
         var f = AreaAiHostRebindTests.Open();
         var row = ShooterRow();
         var world = new World { Facts = facts ?? new AreaAiObjectFacts(3, ShooterCell), Target = withTarget ? SceneryTarget(row) : null };
-        var scene = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, new(2, 2)), new(f.B, f.RowB, npcAt)])
+        return (f, f.Build(SceneOf(f, world, npcAt)), world);
+    }
+
+    private static AreaAiScene SceneOf(AreaAiHostRebindTests.Fixture f, World world, CellCoord npcAt) =>
+        f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(f.A, f.RowA, new(2, 2)), new(f.B, f.RowB, npcAt)])
             with
             {
                 ObjectFacts = id => id == Shooter ? world.Facts : null,
                 ObjectAttackTarget = id => id == Shooter ? world.Target : null,
                 ObjectStruck = (who, _, target, result, _) => world.Struck.Add((who, target, result)),
             };
-        return (f, f.Build(scene), world);
-    }
 
     // The attack event of the shooter puts the NPC into COMBAT_FOCUS on it; then one pass: the danger update and perform.
     private static void FocusAndPass(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
@@ -202,4 +206,76 @@ public sealed class AreaAiObjectFocusFightTests
         Assert.AreEqual(0, world.Struck.Count);
         Assert.AreEqual(DangerState.CombatFocus, f.Session.QueryDanger(f.B).State, "the focus stays: nothing made it invalid");
     }
+
+    // ---- a follower's attack order (ledger R5766) ----
+
+    private static CompanionOrderOutcome Order(AreaAiHostRebindTests.Fixture f, AreaAiHost host)
+    {
+        if (!f.Session.QueryCompanion(f.B).LedByPc) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, f.B).Disposition);
+        var consent = new PartyConsentFacts(false, PersuasionTraining.None, 8, 0, 3, null, 50, new(-20, 300, 200, 5), 0, 3, 5);
+        return AreaCompanionOrders.Send(f.Session, new(CompanionOrderType.Attack, CompanionOrderAddressing.All, [new(f.B, "b", 1, false, consent, Combat: host.OrderFacts(f.B))]) { Target = SessionCombatant.Critter(Shooter) }, host).Outcomes.Single();
+    }
+
+    [TestMethod]
+    public void An_ordered_follower_locks_on_the_object_and_strikes_it_past_its_own_record_in_the_line()
+    {
+        var (f, host, world) = Open(Distant);
+        using var _ = f;
+        // The object stops the line to itself, as a door on its edge does.
+        host = f.Build(SceneOf(f, world, Distant) with { LineOfFire = () => new Line(world.Target!.Row with { }, ShooterCell) });
+        var ordered = Order(f, host);
+        Assert.AreEqual((CompanionOrderEffect.AttackLocked, true), (ordered.Effect, ordered.Locked));
+        host.UpdateDanger(f.B);
+        host.Perform(f.B);
+        StepUntil(host, () => world.Struck.Count > 0);
+        Assert.IsTrue(world.Struck.Count > 0, $"{host.TraceOf(f.B)?.Hit} / {host.TraceOf(f.B)?.Step} / {host.TraceOf(f.B)?.Perform} at {host.Tile(f.B)}");
+        Assert.AreEqual(Shooter, world.Struck[0].Target!.Entity, host.TraceOf(f.B)?.Hit);
+        Assert.IsTrue(world.Struck[0].Result.Object is { Damage: > 0 });
+    }
+
+    [TestMethod]
+    public void An_order_on_an_object_that_cannot_break_is_given_up_in_Steamwoven_only()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var (f, host, world) = Open(Adjacent);
+            using var _ = f;
+            f.Session.SelectRules(mode);
+            // A wall of a material that takes ten points off is not hurt by bare hands.
+            world.Target = Hard(world.Target!.Row);
+            Assert.IsTrue(Order(f, host).Locked);
+            void Strike(int blows) { for (var pass = 0; pass < blows; pass++) { host.Hit(f.B, Shooter); host.UpdateDanger(f.B); } }
+
+            Strike(FollowerRules.FutileBlows - 1);
+            Assert.AreEqual(DangerState.CombatFocus, f.Session.QueryDanger(f.B).State, "not yet");
+            Strike(1);
+            Assert.AreEqual(FollowerRules.FutileBlows, world.Struck.Count, host.TraceOf(f.B)?.Hit);
+            Assert.AreEqual(mode == RuleMode.Original ? DangerState.CombatFocus : DangerState.None, f.Session.QueryDanger(f.B).State, mode.ToString());
+            Assert.AreEqual(mode != RuleMode.Original, host.GaveUpOn(f.B, Shooter));
+            Assert.IsTrue(Order(f, host).Locked, "a new order begins afresh");
+            Assert.IsFalse(host.GaveUpOn(f.B, Shooter));
+        }
+    }
+
+    [TestMethod]
+    public void A_break_that_leaves_the_object_standing_ends_the_order_at_once_in_Steamwoven()
+    {
+        var (f, host, world) = Open(Adjacent);
+        using var _ = f;
+        // A junk pile: its break sets the damage back to 0 (OD9).
+        world.Target = new(Shooter, world.Target!.Row, DamageableObjectKind.Container, new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline
+        {
+            Kind = DamageableObjectKind.Container, Points = 1, Material = ObjectMaterial.Cloth, Cell = ShooterCell, JunkPile = true, Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0, true),
+        }), null, null, null);
+        Assert.IsTrue(Order(f, host).Locked);
+        for (var blow = 0; blow < 100 && !host.GaveUpOn(f.B, Shooter); blow++) host.Hit(f.B, Shooter);
+        Assert.IsTrue(world.Struck[^1].Result.Object is { Broken: true, Break: ObjectBreak.Spared }, host.TraceOf(f.B)?.Hit);
+        host.UpdateDanger(f.B);
+        Assert.AreEqual(DangerState.None, f.Session.QueryDanger(f.B).State);
+    }
+
+    private static AreaObjectAttackTarget Hard(AreaObjectRecord row) => new(Shooter, row, DamageableObjectKind.Container, new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline
+    {
+        Kind = DamageableObjectKind.Container, Points = 500, Material = ObjectMaterial.Metal, Cell = ShooterCell, Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
+    }), null, null, null);
 }

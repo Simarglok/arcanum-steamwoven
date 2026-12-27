@@ -16,6 +16,10 @@ namespace Arcanum.Session;
 public sealed record SessionNpcObjectAttack(SessionCritterCombat Attacker)
 {
     public SessionObjectTarget? Target { get; init; }
+    /// <summary>An item on the ground (<see cref="Target"/> and <see cref="Wall"/> then unset), as <see cref="SessionObjectAttack.Item"/>: a follower ordered to attack it (ledger R5766).</summary>
+    public SessionWearItem? Item { get; init; }
+    /// <summary>As <see cref="SessionObjectAttack.ItemFacts"/>, for <see cref="Item"/>.</summary>
+    public SessionObjectBaseline? ItemFacts { get; init; }
     /// <summary>ARC-COMBAT-3848: as <see cref="SessionNpcAttack.BoomerangWeight"/>.</summary>
     public int BoomerangWeight { get; init; }
     public bool Wall { get; init; }
@@ -44,8 +48,7 @@ public sealed partial class GameSessionOwner
     /// lands at once. The damage step then is the hero's object damage with the NPC as the attacker: the object's stored resistance and a portal's or container's material reduction, the break at 0 hit points
     /// (<see cref="SessionObjectAttackResult.Host"/> names the trap, BUST script, sounds and spill the host owns), the shooter's weapon wear while the object stays whole, a critical self-hit on the shooter.
     /// Refused before any roll as <see cref="AttackObject"/> is and with <see cref="GameSessionFailure.AttackUnsupported"/> for a weapon this session cannot run.
-    /// <b>Not modelled:</b> the trap's and the BUST script's NPC triggerer and breaker (they run with none, as for damage with no
-    /// attacker), the weapon's item event at the struck tile (PF10), the experience of an object, the attack event on the critter the shot was aimed at.
+    /// <b>Not modelled:</b> the weapon's item event at the struck tile (PF10), the experience of an object, the attack event on the critter the shot was aimed at.
     /// </summary>
     public SessionObjectAttackResult AttackObjectByNpc(GameSessionVersion expected, SessionNpcObjectAttack attack) => NpcObjectAttack(expected, attack, null);
 
@@ -64,11 +67,11 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(attack);
         ArgumentNullException.ThrowIfNull(attack.Attacker);
         if (_hero is null) return RejectObject(GameSessionFailure.AttackUnavailable);
-        if ((attack.Target is null ? 0 : 1) + (attack.Wall ? 1 : 0) != 1) return RejectObject(GameSessionFailure.InvalidObject);
+        if ((attack.Target is null ? 0 : 1) + (attack.Item is null ? 0 : 1) + (attack.Wall ? 1 : 0) != 1) return RejectObject(GameSessionFailure.InvalidObject);
         var attacker = attack.Attacker;
         var resolved = Resolve(attacker.Target, out var attackerRecord, out var attackerFacts, out _);
         if (resolved != GameSessionFailure.None) return RejectObject(resolved);
-        var struckKey = attack.Wall ? NpcShotWallTarget : attack.Target!.Entity;
+        var struckKey = attack.Wall ? NpcShotWallTarget : attack.Item?.Entity ?? attack.Target!.Entity;
         FlightDomain.NpcArrow? arrow = null;
         // The strike of a shot in flight: the shot is the NPC's; a missed shot does not strike the object it was decided for (a wall is no target of its own: walls share one key and take nothing).
         if (landing is { } shotId && (!_flights.NpcArrows.TryGetValue(shotId, out arrow) || arrow.Shooter != attacker.Entity || FlightDomain.TurnedBack(arrow.Check) || !arrow.Hit && arrow.Target == struckKey && !attack.Wall || arrow.Returning))
@@ -80,14 +83,8 @@ public sealed partial class GameSessionOwner
             kind = AttackTargetKind.Wall;
             defender = new Combatant();
         }
-        else
-        {
-            var target = attack.Target!;
-            if (!ValidObject(target)) return RejectObject(GameSessionFailure.InvalidObject);
-            if (ObjectGone(ObjectState(target).Condition, arrow is { Hit: true } && arrow.Target == struckKey)) return RejectObject(GameSessionFailure.ObjectUnavailable);
-            // A scenery the session busted became invulnerable at its break (its object flag 0x400000).
-            (defender, kind) = ObjectCombatOf(target);
-        }
+        else if (StruckDefender(attack.Target, attack.Item, attack.ItemFacts, arrow is { Hit: true } && arrow.Target == struckKey, out var refused) is { } side) (defender, kind) = side;
+        else return RejectObject(refused);
         var attackerSide = new SessionWearSide { Life = attacker.Target, Worn = attack.AttackerWorn };
         var objectSide = new SessionWearSide();
         if (!ValidWear(attackerSide, objectSide, targetBroken: false, wear: null)) return RejectObject(GameSessionFailure.InvalidWear);
@@ -204,21 +201,11 @@ public sealed partial class GameSessionOwner
         // ARC-DEV-261 (GT198–GT199): the object's taking-damage script comes first in the damage apply; a veto ends the whole step.
         if (attack.TakingDamage is { } asks && !asks())
             return new(Disposition(changed), GameSessionFailure.None, resolution, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version) { Ammunition = spentAmmo, Shots = flying, Vetoed = true };
-        // A hit on a wall is prevented (the damage step leaves at once for a wall), so an object is named here.
-        if (attack.Target is not { } struck)
+        // A hit on a wall is prevented (the damage step leaves at once for a wall), so an object or an item is named here.
+        if (attack.Target is null && attack.Item is null)
             return new(Disposition(changed), GameSessionFailure.None, resolution, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version) { Ammunition = spentAmmo, Shots = flying };
-        var amount = Math.Clamp(damage.HitPointDamage, 0, ItemDurabilityLimits.MaxDamageStep);
-        var state = ObjectState(struck);
-        var hit = ObjectDamageRules.Hit(Facts(struck.Baseline, state.Condition), state.Damage, amount);
-        var write = ObjectWrite(struck, hit, out var kept);
-        if (write.Disposition == GameSessionDisposition.Rejected)
-            return new(Disposition(changed), GameSessionFailure.None, resolution, hit, null, null, null, SessionObjectHostSteps.None, write.Failure, Version) { Ammunition = spentAmmo, Shots = flying, BreakMessages = write.Messages };
         // ARC-AI-2084: the witness steps stay: 0x4AEE50 hears only a PC or a PC-led NPC's damage, which the host's rule decides (the AI host's GuardWitnesses leaves any other attacker out).
-        var host = HostSteps(struck.Baseline, hit, kept);
-        var wear = resolution.Wear is { Any: true }
-            ? WearSteps(new SessionAttackWear { Resolution = resolution, Attacker = attackerSide, Target = objectSide, TargetBroken = hit.Broken })
-            : null;
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, null, null, wear, host, write.Failure != GameSessionFailure.None ? write.Failure : WearFailure(wear), Version)
-        { Ammunition = spentAmmo, Shots = flying, BreakMessages = write.Messages };
+        return Struck(attack.Target, attack.Item, attack.ItemFacts, resolution, damage, attackerSide, objectSide, changed) with
+        { Ammunition = spentAmmo, Shots = flying, Ranged = arrow is not null || FlightDomain.RangedPath(values.Skill, values.Range) };
     }
 }

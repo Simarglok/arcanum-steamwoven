@@ -114,6 +114,20 @@ public static class SessionObjectFacts
         };
     }
 
+    /// <summary>What the host owes after a hit on an item on the ground (OD4, OD5, OD12): the witnesses, and after a break the trap, the BUST script and the sound.</summary>
+    internal static SessionObjectHostSteps ItemHostSteps(ItemDurabilityResult result, SessionObjectBaseline itemFacts)
+    {
+        var broken = result.Break != ItemBreakStep.None;
+        return (broken ? SessionObjectHostSteps.WitnessesHearBreak : SessionObjectHostSteps.WitnessesHearAttack)
+            | (broken && itemFacts.Trapped ? SessionObjectHostSteps.TrapFires : 0) | (result.DestroyKept ? SessionObjectHostSteps.DestroyKept : 0)
+            | result.Break switch
+            {
+                ItemBreakStep.Broken => SessionObjectHostSteps.BustScript | SessionObjectHostSteps.BustSound,
+                ItemBreakStep.Deleted => SessionObjectHostSteps.DestroySound,
+                _ => SessionObjectHostSteps.None,
+            };
+    }
+
     // Stored resistances are in the source's resistance order: normal, fire, electrical, poison, magic.
     private static DamageResistances Resistances(IReadOnlyList<int> stored) => new(stored[0], stored[3], stored[2], stored[1]);
 
@@ -226,6 +240,8 @@ public sealed record SessionObjectAttackResult(GameSessionDisposition Dispositio
     /// <summary>The critical item steps of a critical self-hit on the hero (ARC-COMBAT-009); empty otherwise.</summary>
     public IReadOnlyList<SessionCriticalStep> Criticals { get => _criticals ?? Array.Empty<SessionCriticalStep>(); init => _criticals = value; }
 
+    /// <summary>An NPC's attack only: whether it was a ranged one (a weapon's range above 1, or the throwing skill), whose break sets the object's trap off with no triggerer (ledger OD4, R5766); a melee one has the NPC as the triggerer.</summary>
+    public bool Ranged { get; init; }
     /// <summary>ARC-DEV-261 (GT199): the object's taking-damage script skipped the default and cancelled the damage step: the attack was resolved (its rolls, fate and ammunition are spent) but the object took nothing and no wear or host step followed.</summary>
     public bool Vetoed { get; init; }
     /// <summary>ARC-COMBAT-012: the shot's ammunition the hero spent (a hit or a miss alike); null when its weapon takes none.</summary>
@@ -394,23 +410,8 @@ public sealed partial class GameSessionOwner
             kind = AttackTargetKind.Wall;
             defender = new Combatant();
         }
-        else if (attack.Target is { } target)
-        {
-            if (!ValidObject(target)) return RejectObject(GameSessionFailure.InvalidObject);
-            var state = ObjectState(target);
-            if (ObjectGone(state.Condition, pending is { Hit: true } && pending.Object == struckKey)) return RejectObject(GameSessionFailure.ObjectUnavailable);
-            // A scenery the session busted became invulnerable at its break (its object flag 0x400000).
-            (defender, kind) = ObjectCombatOf(target);
-        }
-        else
-        {
-            var item = attack.Item!;
-            if (attack.ItemFacts is not { Kind: DamageableObjectKind.Item } facts || !ValidFacts(facts) || !SessionValidation.Entity(item.Entity) ||
-                !ItemDurabilityRules.IsValid(item.Baseline)) return RejectObject(GameSessionFailure.InvalidObject);
-            if (!OnGround(item.Entity)) return RejectObject(GameSessionFailure.ObjectUnavailable);
-            kind = AttackTargetKind.OtherObject;
-            defender = ObjectDefender(facts, facts.Invulnerable || item.Invulnerable);
-        }
+        else if (StruckDefender(attack.Target, attack.Item, attack.ItemFacts, pending is { Hit: true } && pending.Object == struckKey, out var refused) is { } side) (defender, kind) = side;
+        else return RejectObject(refused);
 
         var hero = QueryHeroAttack()!;
         // ARC-COMBAT-016: the projectile carries its weapon (field 0x50) and skill to the strike.
@@ -521,50 +522,53 @@ public sealed partial class GameSessionOwner
         if (attack.TakingDamage is { } asks && !asks())
             return new(Disposition(changed), GameSessionFailure.None, resolution, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version)
             { Ammunition = ammunition, Shots = flying, Vetoed = true };
+        return Struck(attack.Target, attack.Item, attack.ItemFacts, resolution, damage, heroSide, objectSide, changed) with { Ammunition = ammunition, Shots = flying };
+    }
+
+    // The damage step on the struck object or item on the ground, its break and the attacker's wear, for the hero's and an NPC's attack alike (OD1–OD5, OD12).
+    private SessionObjectAttackResult Struck(SessionObjectTarget? target, SessionWearItem? item, SessionObjectBaseline? itemFacts, AttackResolution resolution, AttackDamage damage, SessionWearSide attacker, SessionWearSide objectSide, bool changed)
+    {
         var amount = Math.Clamp(damage.HitPointDamage, 0, ItemDurabilityLimits.MaxDamageStep);
         ObjectHitOutcome? hit = null;
         ItemDurabilityResult? itemResult = null;
-        var host = SessionObjectHostSteps.None;
-        bool broken;
-        var breakFailure = GameSessionFailure.None;
-        IReadOnlyList<SessionScriptMessage> breakMessages = [];
-        if (attack.Target is { } struck)
+        SessionObjectHostSteps host;
+        var (refused, breakFailure) = (GameSessionFailure.None, GameSessionFailure.None);
+        IReadOnlyList<SessionScriptMessage> messages = [];
+        if (target is not null)
         {
-            var state = ObjectState(struck);
-            var facts = Facts(struck.Baseline, state.Condition);
-            hit = ObjectDamageRules.Hit(facts, state.Damage, amount);
-            var write = ObjectWrite(struck, hit, out var kept);
-            if (write.Disposition == GameSessionDisposition.Rejected)
-                return new(Disposition(changed), GameSessionFailure.None, resolution, hit, null, null, null, SessionObjectHostSteps.None, write.Failure, Version)
-                { Ammunition = ammunition, Shots = flying, BreakMessages = write.Messages };
-            broken = hit.Broken;
-            host = HostSteps(struck.Baseline, hit, kept);
-            breakFailure = write.Failure;
-            breakMessages = write.Messages;
+            var state = ObjectState(target);
+            hit = ObjectDamageRules.Hit(Facts(target.Baseline, state.Condition), state.Damage, amount);
+            var write = ObjectWrite(target, hit, out var kept);
+            messages = write.Messages;
+            if (write.Disposition == GameSessionDisposition.Rejected) refused = write.Failure; else breakFailure = write.Failure;
+            host = HostSteps(target.Baseline, hit, kept);
         }
         else
         {
-            var item = attack.Item!;
-            itemResult = DamageItem(Version, item.Entity, item.Baseline, amount, destroyPoint: true);
-            if (itemResult.Value.Disposition == GameSessionDisposition.Rejected)
-                return new(Disposition(changed), GameSessionFailure.None, resolution, null, itemResult, null, null, SessionObjectHostSteps.None,
-                    itemResult.Value.Failure, Version) { Ammunition = ammunition, Shots = flying };
-            broken = itemResult.Value.Break != ItemBreakStep.None;
-            host = broken ? SessionObjectHostSteps.WitnessesHearBreak : SessionObjectHostSteps.WitnessesHearAttack;
-            if (broken && attack.ItemFacts!.Trapped) host |= SessionObjectHostSteps.TrapFires;
-            if (itemResult.Value.DestroyKept) host |= SessionObjectHostSteps.DestroyKept;
-            host |= itemResult.Value.Break switch
-            {
-                ItemBreakStep.Broken => SessionObjectHostSteps.BustScript | SessionObjectHostSteps.BustSound,
-                ItemBreakStep.Deleted => SessionObjectHostSteps.DestroySound,
-                _ => SessionObjectHostSteps.None,
-            };
+            itemResult = DamageItem(Version, item!.Entity, item.Baseline, amount, destroyPoint: true);
+            if (itemResult.Value.Disposition == GameSessionDisposition.Rejected) refused = itemResult.Value.Failure;
+            host = SessionObjectFacts.ItemHostSteps(itemResult.Value, itemFacts!);
         }
+        if (refused != GameSessionFailure.None)
+            return new(Disposition(changed), GameSessionFailure.None, resolution, hit, itemResult, null, null, SessionObjectHostSteps.None, refused, Version) { BreakMessages = messages };
         var wear = resolution.Wear is { Any: true }
-            ? WearSteps(new SessionAttackWear { Resolution = resolution, Attacker = heroSide, Target = objectSide, TargetBroken = broken })
+            ? WearSteps(new SessionAttackWear { Resolution = resolution, Attacker = attacker, Target = objectSide, TargetBroken = hit?.Broken ?? itemResult?.Break is not (null or ItemBreakStep.None) })
             : null;
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, itemResult, null, wear, host, breakFailure != GameSessionFailure.None ? breakFailure : WearFailure(wear), Version)
-        { Ammunition = ammunition, Shots = flying, BreakMessages = breakMessages };
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, hit, itemResult, null, wear, host, breakFailure != GameSessionFailure.None ? breakFailure : WearFailure(wear), Version) { BreakMessages = messages };
+    }
+
+    // The struck object or item on the ground as the attack's defender (the hero's and an NPC's alike); null with the refusal for invalid facts, an object that is gone or an item that does not lie there.
+    private (Combatant Combatant, AttackTargetKind Kind)? StruckDefender(SessionObjectTarget? target, SessionWearItem? item, SessionObjectBaseline? itemFacts, bool decided, out GameSessionFailure refused)
+    {
+        if (target is not null)
+        {
+            refused = !ValidObject(target) ? GameSessionFailure.InvalidObject : ObjectGone(ObjectState(target).Condition, decided) ? GameSessionFailure.ObjectUnavailable : GameSessionFailure.None;
+            // A scenery the session busted became invulnerable at its break (its object flag 0x400000).
+            return refused == GameSessionFailure.None ? ObjectCombatOf(target) : null;
+        }
+        refused = itemFacts is not { Kind: DamageableObjectKind.Item } facts || !ValidFacts(facts) || !SessionValidation.Entity(item!.Entity) || !ItemDurabilityRules.IsValid(item.Baseline) ? GameSessionFailure.InvalidObject
+            : !OnGround(item.Entity) ? GameSessionFailure.ObjectUnavailable : GameSessionFailure.None;
+        return refused == GameSessionFailure.None ? (ObjectDefender(itemFacts!, itemFacts!.Invulnerable || item!.Invulnerable), AttackTargetKind.OtherObject) : null;
     }
 
     // Whether an attack finds no object. ARC-MAGIC-5736 (PF17; 0x4B4390 masks 0x400001, not the off flag 0x2), Original: a scenery its break switched off takes the shot that was decided for it (<paramref name="decided"/>).

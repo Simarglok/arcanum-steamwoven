@@ -633,7 +633,7 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(heroHp, session.QueryHeroLife()!.Status.HitPoints, "the hero is not struck");
         Assert.AreEqual(0, session.QueryObject(target.Object!).Damage, "the damage waits for the strike");
 
-        var landed = host.LandShotOnObject(npc, launched[0].Shot, target.Object, wall: false);
+        var landed = host.LandShotOnObject(npc, launched[0].Shot, target, wall: false);
         Assert.IsTrue(landed is { Object.Damage: > 0 }, "the chest took the carried hit: " + host.TraceOf(npc)?.Hit);
         Assert.IsTrue(session.QueryObject(target.Object!).Damage > 0);
         Assert.AreEqual(0, session.QueryShotsInFlight().Count);
