@@ -47,4 +47,15 @@ public sealed class InterfaceResampleTests
         Assert.ThrowsExactly<ArgumentException>(() => InterfaceResample.ResampleStraight(new byte[10], 2, 2, 1, 1));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => InterfaceResample.ResampleStraight(new byte[16], 2, 2, 0, 1));
     }
+
+    [TestMethod]
+    public void A_copy_lies_on_whole_device_pixels_and_a_clipped_part_keeps_its_place()
+    {
+        // 29 units at 1.8 are a copy of 52 pixels: the start is rounded, every pixel of the copy has one of the device.
+        Assert.AreEqual((101, 0, 52), InterfaceResample.WholePixels(100.6, 52.2, 0, 29, 29, 52));
+        // The lower part of the same picture, cut by a scrolled list: the same start as the whole picture.
+        Assert.AreEqual((101 + 18, 18, 34), InterfaceResample.WholePixels(100.6 + 18, 34.2, 10, 19, 29, 52));
+        Assert.IsNull(InterfaceResample.WholePixels(100, 29, 0, 29, 29, 52), "drawn at another size than the copy");
+        Assert.IsNull(InterfaceResample.WholePixels(100, .1, 0, .05, 29, 52), "nothing of it is left");
+    }
 }

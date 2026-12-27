@@ -1216,6 +1216,99 @@ def town_entry(path: str, rel: str, body: bytes) -> dict:
             "townmap": {"path": path}, "legacy": {"width": 64, "height": 32, "rgbaSha256": hashlib.sha256(path.encode()).hexdigest()}, "review": "unreviewed"}
 
 
+class ItemPictureTests(BitmapPackFixture):
+    """ARC-UI-6180: item pictures (masked sprites keyed with their palette) through plan (dry run first), apply into interface/items/pictures/, verify and rollback, and the item plan."""
+
+    HEAD = "number\tset\tfile\tmake\tmaster\twidth\theight\tpalettes_used"
+    ROWS = ("74\tinventory\tI_Blade.ART\tdraw\t-\t2\t3\t0,1", "74\tpaper\tP_Blade.ART\tsame\tinventory:74\t2\t3\t0", "75\tinventory\tI_Blade.ART\tsame\tinventory:74\t2\t3\t0",
+            "76\tinventory\tI_Ring.ART\tdraw\t-\t1\t1\t2", "77\tinventory\tI_Gone.ART\tnone\t-\t-\t-\t-")
+
+    def setUp(self):
+        super().setUp()
+        entries = []
+        for stem, palette in (("i_blade", 0), ("i_blade", 1), ("i_ring", 0)):
+            body = png(8, 8) + fake(f"{stem}{palette}")
+            rel = f"interface/item-{stem}-f0{f'-p{palette}' if palette else ''}-{hashlib.sha256(body).hexdigest()[:8]}.png"
+            (self.stage / rel).write_bytes(body)
+            e = entry(stem, rel, body)
+            e.update(palette=palette, alpha="masked", legacy={"width": 2, "height": 2, "rgbaSha256": hashlib.sha256(rel.encode()).hexdigest()})
+            entries.append(e)
+        self.write_pack(self.stage, entries)
+        (self.tmp / ".git").mkdir()  # local/ must sit beside a .git
+        self.table = self.tmp / "table.tsv"
+        self.table.write_text("\n".join((self.HEAD, *self.ROWS)) + "\n")
+        self.addCleanup(setattr, hp, "ITEM_TABLE", hp.ITEM_TABLE)
+        self.pictures = self.tmp / "local" / "final"
+        self.pictures.mkdir()
+
+    def picture(self, name: str, w: int, h: int, what: str = "") -> None:
+        (self.pictures / name).write_bytes(png(w, h, ctype=6) + fake(what or name))
+
+    def items(self) -> dict:
+        plan, _ = hp.item_plan(self.pictures, self.tmp / "local" / "plan.json", "x", self.table)
+        return {(i["art"], i["palette"]): i["image"] for i in plan["items"]}
+
+    def refused(self, words: str) -> None:
+        with self.assertRaises(hp.PackError) as caught:
+            self.items()
+        self.assertIn(words, str(caught.exception))
+
+    def test_apply_adds_item_pictures_in_their_folder_and_rolls_back(self):
+        before = tree(self.inst)
+        rc, out, err = self.apply("--dry-run")
+        self.assertEqual((rc, tree(self.inst)), (0, before), out + err)
+        self.assertIn("3 new entries are placed by it", out)
+        self.assertIn("0 interface entries differ", out)
+        rc, out, err = self.apply()
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual({e["file"] for e in self.manifest()["entries"]}, {"interface/window-a/buttons/btn-f000.png", "interface/items/pictures/item-i_blade-f000.png",
+                                                                         "interface/items/pictures/item-i_blade-f000-p1.png", "interface/items/pictures/item-i_ring-f000.png"})
+        self.assertIn("item-i_blade\titems\tpictures\t0", (self.inst / "layout-map.tsv").read_text())
+        self.assertEqual(run("verify", "--installed", self.inst, "--deep")[0], 0)
+        rc, out, err = run("rollback", next(self.backups.iterdir()), "--installed", self.inst)
+        self.assertEqual((rc, tree(self.inst)), (0, before), out + err)
+
+    def test_the_plan_names_the_files_and_palettes_of_the_pictures(self):
+        self.picture("inventory-74-0123abcd.png", 8, 12)       # the names the image archive gives
+        self.picture("b-inventory-74-p1.png", 8, 12)
+        self.picture("inventory-76.png", 4, 4)                 # no palette in the name: the first one used
+        self.picture("sheet.png", 100, 100)
+        self.assertEqual(self.items(), {("i_blade.art", 0): "final/inventory-74-0123abcd.png", ("i_blade.art", 1): "final/b-inventory-74-p1.png",
+                                        ("p_blade.art", 0): "final/inventory-74-0123abcd.png", ("i_ring.art", 2): "final/inventory-76.png"})
+
+    def test_a_wrong_folder_is_refused(self):
+        self.refused("no item picture")
+        self.picture("inventory-99.png", 8, 8)
+        self.refused("no row inventory:99")
+        (self.pictures / "inventory-99.png").unlink()
+        self.picture("inventory-77.png", 8, 8)                 # the game has no such file
+        self.refused("expected 0x0")
+        (self.pictures / "inventory-77.png").unlink()
+        self.picture("inventory-74.png", 8, 8)
+        self.refused("expected 8x12")
+        self.picture("inventory-74.png", 8, 12)
+        self.picture("b-inventory-74.png", 8, 12)
+        self.refused("keep one")
+        (self.pictures / "b-inventory-74.png").unlink()
+        self.picture("inventory-75.png", 8, 12)                # another number of the same file
+        self.refused("different pictures of one file")
+        self.picture("inventory-75.png", 8, 12, "inventory-74.png")
+        self.assertEqual(len(self.items()), 2)
+
+    def test_items_plan_writes_only_a_plan_under_local(self):
+        hp.ITEM_TABLE = self.table
+        self.picture("inventory-74.png", 8, 12)
+        out = self.tmp / "local" / "plan.json"
+        args = ("items-plan", "--pictures", self.pictures, "--out")
+        self.assertEqual(run(*args, out, "--dry-run")[0], 0)
+        self.assertFalse(out.exists())
+        self.assertEqual(run(*args, out)[0], 0)
+        self.assertEqual((json.loads(out.read_text())["kind"], run(*args, out)[0]), (hp.ITEM_PLAN_KIND, 0))
+        out.write_text('{"kind": "other"}')
+        self.assertEqual(run(*args, out)[0], 2)
+        self.assertEqual(run(*args, self.tmp / "plan.json")[0], 2)
+
+
 class TownMapTests(BitmapPackFixture):
     """ARC-RENDER-3106: `townmap` entries (keyed by the original tile's path) through plan (dry run first), apply into a folder per town, verify and rollback, and the town-map plan."""
 
