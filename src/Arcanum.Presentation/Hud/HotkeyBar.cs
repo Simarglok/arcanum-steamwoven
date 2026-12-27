@@ -281,7 +281,7 @@ public static class HotkeyBarRules
         return new(HotkeyDropKind.Put, -1, entry);
     }
 
-    /// <summary>ARC-UI-5762: the item whose drop sound the end of a drag plays (0x57E8D0, ledger R5762-2): a dragged item's on an entry, its own included (off the bar the item stays on the
+    /// <summary>The item whose drop sound the end of a drag plays (0x57E8D0, ledger R5762-2): a dragged item's on an entry, its own included (off the bar the item stays on the
     /// cursor, silent), an item spell's source item wherever the drag ends; a skill and a spell are silent, so null. The session's answer does not matter: a refused item sounds too.</summary>
     public static string? DropSoundItem(HotkeyDrop drop, HotkeyEntry dragged)
     {

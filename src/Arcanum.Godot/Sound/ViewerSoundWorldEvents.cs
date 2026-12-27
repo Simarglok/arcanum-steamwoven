@@ -216,7 +216,7 @@ internal sealed partial class ViewerSound
         if (PlayInterfaceSound(cue.Id, "item dropped")) _dropSounds++;
     }
 
-    /// <summary>ARC-UI-5762: an item released in its window or on the hotkey bar plays its drop sound once, and the occupant a wear move put on the cursor its pickup sound after it
+    /// <summary>An item released in its window or on the hotkey bar plays its drop sound once, and the occupant a wear move put on the cursor its pickup sound after it
     /// (<see cref="AreaInventoryDrag.ReleaseSounds"/>). Null plays nothing (a skill or a spell of the bar).</summary>
     internal void PlayReleasedItemSounds(string? item, AreaInventoryDropKind kind = AreaInventoryDropKind.PutBack, EquipmentMutationResult? result = null)
     {

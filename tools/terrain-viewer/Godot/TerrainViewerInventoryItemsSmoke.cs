@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
             Require(droppables.Length == 2, $"the hero holds two items for the bar (kit {session.QueryHeroKit().Count}, taken {session.QueryPcInventory().Count}, made {session.QueryMadeItems().Count}, grid {session.QueryHeroGrid().Items.Count}, worn {worn.Count})");
             var (droppable, spare) = (droppables[0], droppables[1]);
             const int slotNumber = 7;
-            // ARC-UI-5762: every release below plays the item's drop sound once.
+            // Every release below plays the item's drop sound once.
             var dropSounds = _dropSounds;
             void Dropped(string what) => Require(_audio is null || _dropSounds == ++dropSounds, $"{what} played one drop sound ({_dropSounds}, expected {dropSounds}): {_cueNotice}");
             Button(CellAt(droppable), MouseButton.Left, true);

@@ -118,7 +118,7 @@ public static class AreaInventoryDrag
     }
 
     /// <summary>
-    /// ARC-UI-5762: the item sounds of a release that stays with one holder (ledger R5762-1): the held item's drop sound after the move, on success and on a refusal alike (0x5788C0), and when
+    /// The item sounds of a release that stays with one holder (ledger R5762-1): the held item's drop sound after the move, on success and on a refusal alike (0x5788C0), and when
     /// the item only goes back (0x575770); a grid target that is taken or does not fit is silent (the fit test 0x466390 leaves before the sound). A wear move that puts the slot's
     /// occupant on the cursor adds the occupant's pickup sound (0x5755A0).
     /// </summary>
