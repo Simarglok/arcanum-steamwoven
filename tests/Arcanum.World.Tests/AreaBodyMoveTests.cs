@@ -145,6 +145,60 @@ public sealed class AreaBodyMoveTests
         });
     }
 
+    // A sneaking NPC shows the weapon and shield 0x465020 gives it, not the letters of its map art, and its picture is the file its step is timed by (#6340).
+    [TestMethod]
+    public void AStealthWalkIsDrawnFromTheArtOfTheShownWeaponThatTimesIt()
+    {
+        const uint human = 2u << 28 | 1u << 27; // hmm, no armour
+        // The map art holds a sword and a shield; every file has another width, so a picture names its file.
+        (string Name, byte[] Payload)[] Files(params string[] letters) => [("art/critter/hmm/hmmuwsda.art", Art(1, 10, 40, 1)), .. letters.Select((l, i) =>
+            ($"art/critter/hmm/hmmuw{l}.art", Art(2, 10, 10 + i, 1, offset: _ => (4 * (i + 2), 2 * (i + 2)))))];
+        void Check(string[] letters, int weapon, int shield, string expected)
+        {
+            var files = Files(letters);
+            WithArchive(files, (path, identity) =>
+            {
+                var visual = Visual(identity(0));
+                var moves = AreaBodyMoveArt.Load(visual, path);
+                var shown = moves.Showing(ActorDiagnosticAction.Sneak, weapon, shield, (a, w, s) => AreaBodyMoveArt.LoadArmed(visual, path, a, w, s));
+                var label = $"weapon {weapon} shield {shield} of {string.Join(' ', letters)}";
+                Assert.AreEqual($"art/critter/hmm/hmmuw{expected}.art", shown.For(ActorDiagnosticAction.Sneak)!.Name, label);
+                byte[]? Payload(string name) => files.FirstOrDefault(f => f.Name.Equals(name.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase)).Payload;
+                var timing = new AreaCritterArtFiles((_, _) => null, name => Payload(name) is not null, (name, count) => Payload(name) is { } bytes ? bytes[..Math.Min(count, bytes.Length)] : null).Timing(human, weapon, shield)!;
+                Assert.AreEqual(GaitStride.Of(ArtDecoder.InspectFrameTable(Payload($"art/critter/hmm/hmmuw{expected}.art")!)), timing.Sneak, "timed by the same file: " + label);
+            });
+        }
+        string[] all = ["xab", "xdb", "xhb", "xad", "sad", "xdd", "sdd", "xhd"];
+        Check(all, 0, 0, "xad");
+        Check(all, 3, 0, "xdd");
+        Check(all, 3, 1, "sdd");
+        Check(all, 1, 1, "sad"); // weapon 1 is weapon 0 in the stealth walk (MA2)
+        Check(["xab", "xdb", "xad", "xdd", "sdd"], 7, 1, "sdd"); // a two-handed sword with a shield is written as the sword
+        Check(["xab", "xdb", "xhb", "xad", "xhd"], 7, 1, "xhd");
+        Check(["xab", "xdb", "xad", "sdd"], 8, 1, "xad");
+        Check(["xab", "xdb", "sdd"], 0, 0, "xab"); // the map art's stealth walk is no other weapon's
+        Check(["xab", "xdb"], 3, 1, "xdb");
+        Check(["xab", "xdb"], 5, 0, "xab"); // no walk of that weapon either: the bare one, not the map art's
+    }
+
+    // The walk keeps the weapon alone, the run its own ART; without one it is the shown walk.
+    [TestMethod]
+    public void AWalkShowsTheWeaponAndARunOnlyWhenItIsTheWalk()
+    {
+        WithArchive([("art/critter/hmm/hmmuwsda.art", Art(1, 10, 4, 1)), ("art/critter/hmm/hmmuwxab.art", Art(2, 10, 4, 1)), ("art/critter/hmm/hmmuwxdb.art", Art(3, 10, 4, 1))], (path, identity) =>
+        {
+            var visual = Visual(identity(0));
+            var moves = AreaBodyMoveArt.Load(visual, path);
+            AreaBodyMoves Shown(AreaBodyMoves of, ActorDiagnosticAction action, int weapon) => of.Showing(action, weapon, 1, (a, w, s) => AreaBodyMoveArt.LoadArmed(visual, path, a, w, s));
+            Assert.AreEqual("art/critter/hmm/hmmuwxab.art", Shown(moves, ActorDiagnosticAction.Walk, 0).Walk!.Name);
+            Assert.AreEqual("art/critter/hmm/hmmuwxab.art", Shown(moves, ActorDiagnosticAction.Run, 0).For(ActorDiagnosticAction.Run)!.Name);
+            Assert.AreSame(moves, Shown(moves, ActorDiagnosticAction.Walk, 5), "no walk of that weapon: the body's own");
+            Assert.AreSame(moves, Shown(moves, ActorDiagnosticAction.Idle, 0));
+            var runs = moves with { Run = moves.Walk };
+            Assert.AreSame(runs, Shown(runs, ActorDiagnosticAction.Run, 0));
+        });
+    }
+
     // A body on a new gait clock (its group was built again on another map or by a load) is its T0 frame only while it stands in the facing of its map data; in any other it is drawn turned (ARC-RENDER-5871).
     [TestMethod]
     public void AnUnmovedBodyIsItsT0FrameOnlyInItsMapFacing()
