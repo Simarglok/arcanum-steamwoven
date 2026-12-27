@@ -61,7 +61,6 @@ Known differences (documented, not bugs):
 
 - The burn source of a wall piece lives in the viewer. After a map window move or a sector reload, the piece also burns its summoner, as the original's restarted run does.
 - Critter summons (Call Elemental and the others) are not built yet (E1-e).
-- Wall of Stone and Wall of Force pieces are created, but walking and path finding do not see them as blocking yet.
 
 ## ARC-MAGIC-027 — Effect consumers: resistances and buffs on NPCs (2026-11-11)
 

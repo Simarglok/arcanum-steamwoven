@@ -7,8 +7,8 @@ Each rule below is stated in short; the linked section of `docs/workflow/` or
 
 Arcanum Steamwoven: independent MIT C#/Godot 4 reimplementation of *Arcanum: Of
 Steamworks and Magick Obscura* that reads the player's original data.
-Research-first, every component deliberately **bounded**; not a playable game
-yet. Current state: the component catalogue
+Research-first, every component deliberately **bounded**; a playable alpha, not
+a complete game. Current state: the component catalogue
 [`docs/project/status.md`](docs/project/status.md).
 
 - Default role: developer, who works only on the task the owner gives; in Orca the session the owner starts is the [coordinator](docs/workflow/orca.md#coordinator-and-workers) instead.

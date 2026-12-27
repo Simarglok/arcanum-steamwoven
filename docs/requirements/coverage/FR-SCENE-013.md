@@ -10,7 +10,7 @@ The object state changed after T0 is recomputed for doors and windows in map mod
 
 ## Left
 
-The step assessment does not see the blocking pieces a spell creates (Wall of Force, Wall of Stone; no issue, FR-SCENE-012).
+None known; the pieces of Wall of Force and Wall of Stone block a step since ARC-MAGIC-5460 (FR-MAGIC-008).
 
 ## Documents
 

@@ -16,7 +16,7 @@ ARC-WORLD-121 picks the approach cell from the same source of estimates and exec
 
 ## Left
 
-The pieces a spell creates (Wall of Force, Wall of Stone) block no step (no issue, FR-SCENE-012).
+None known; the pieces of Wall of Force and Wall of Stone block a step since ARC-MAGIC-5460 (FR-MAGIC-008).
 
 ## Documents
 
