@@ -32,7 +32,7 @@ internal interface IFallenBodiesPort
     IReadOnlyList<AreaDrawCommand>? AreaMovingCommands();
     /// <summary>The maps of the critters the session created on the shown map, one row each.</summary>
     IReadOnlyList<AreaInventoryMap> CreatedCritterMaps();
-    /// <summary>The created critters of a map and session first shown get their rows and their bodies.</summary>
+    /// <summary>ARC-SCRIPT-6309: a map and session are first shown: the created critters that lie dead there are read by their own rows and have the bodies their poses are read from, so they lie at once.</summary>
     void ShowCreatedCritters(GameSessionOwner session);
     /// <summary>The body an NPC stands with at its first cell, its changed look included.</summary>
     AreaDrawCommand? NpcT0Body(AreaObjectKey key);
