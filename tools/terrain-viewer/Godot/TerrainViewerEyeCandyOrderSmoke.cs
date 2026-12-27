@@ -90,7 +90,7 @@ public partial class ViewerToolsApp
                 return true;
             });
             Require(seen.Distinct().Count() == 3, "all three parts were seen: " + string.Join(", ", seen.Distinct()));
-            GD.Print(Name + "PASS " + $"{_readyMapName} proto={owner.Row.PrototypeNumber},{other.Row.PrototypeNumber} entries=38,{both} looks={seen.Count}");
+            GD.Print("ARC-RENDER-6433 native-smoke eye-candy-order PASS " + $"{_readyMapName} proto={owner.Row.PrototypeNumber},{other.Row.PrototypeNumber} entries=38,{both} looks={seen.Count}");
         }
         finally
         {
