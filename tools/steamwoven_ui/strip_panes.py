@@ -45,21 +45,23 @@ SIGN_BOX = (33, 69, 70, 94)                          # units
 
 class Pane:
     """One pane, units. `shapes`: rounded boxes (x0, y0, x1, y1, radius) whose union is one piece of brass; `fields`: the black openings in it; `studs`: middle and radius; `rings`: small rings that stay in the brass; `domes`: small rings with their dome, on the iron; `wells`: sunk iron
-    squares; `sockets`: black wells of buttons with a ring part of their own."""
-    def __init__(self, art: str, brasses=(), fields=(), studs=(), screws=(), rings=(), wells=(), sockets=(), domes=()):
-        self.art, self.brasses, self.fields, self.studs, self.screws, self.rings, self.wells, self.sockets, self.domes = art, brasses, fields, studs, screws, rings, wells, sockets, domes
+    squares; `sockets`: black wells of buttons with a ring part of their own; `cast`: how far right and down the brass's shadow hides the original's iron."""
+    def __init__(self, art: str, brasses=(), fields=(), studs=(), screws=(), rings=(), wells=(), sockets=(), domes=(), cast=((1.5, 1.7), (3.0, 3.4))):
+        self.art, self.brasses, self.fields, self.studs, self.screws, self.rings, self.wells, self.sockets, self.domes, self.cast = art, brasses, fields, studs, screws, rings, wells, sockets, domes, cast
 
 
 # The rings of art 200 are those of art 298 pixel for pixel, so their middles are `iron_panes.ROUNDS` moved by whole units.
 PANES = {
     NOTE: Pane("200-*/f0.png", (((12, 12, 393, 43.6, 15.8), (12, 12, 45, 98.7, 16.4)),), ((66, 16, 370, 41),), screws=((55.0, 29.0, 4.1), (380.1, 29.0, 4.1)),
-               rings=tuple(ip.Round(28.55, y, 10.9, 12.9) for y in (28.4, 55.4, 82.4)), sockets=tuple(ip.Round(x, y, 18.1, 20.4) for x, y in ((101.65, 74.2), (216.65, 75.2), (331.65, 75.2)))),
+               rings=tuple(ip.Round(28.55, y, 10.9, 12.9) for y in (28.4, 55.4, 82.4)), sockets=tuple(ip.Round(x, y, 18.1, 20.4) for x, y in ((101.65, 74.2), (216.65, 75.2), (331.65, 75.2))),
+               cast=((1.5, 1.7), (3.0, 3.4), (4.5, 5.1), (6.0, 6.8))),       # the thick bar throws a long one
     SKILL: Pane("274-*/f0.png", (((9, 71, 403, 96, 1.6),),), ((13, 75, 399, 93),), studs=((9.6, 82.6, 3.3), (403.0, 83.3, 2.9)), wells=tuple((x, 16, x + 44, 60) for x in (85, 148, 211, 274))),
     ORDER: Pane("291-*/f0.png", (((14, 6, 395, 99, 2.2), (7, 21, 402, 83, 6.5)),), ((22, 11, 387, 94),), studs=tuple((x, y, 3.3) for x in (13.6, 396.0) for y in (28.6, 54.7, 78.2))),
     WEAPON: Pane("564-*/f0.png", (((153, 11, 388, 34, 1.6),), ((30, 13, 130, 97, 0.3),)), ((157, 14, 385, 32), (32, 15, 128, 95)), studs=((153.6, 21.5, 3.1), (389.2, 22.5, 2.7)),
                  wells=tuple((x, 48, x + 36, 84) for x in (155, 204, 253, 303, 352))),
     SPELL: Pane("8-*/f0.png", (((9, 78, 403, 102, 1.6),),), ((13, 82, 399, 100),), studs=((9.6, 89.6, 3.3), (403.0, 90.3, 2.9)), wells=tuple((x, 34, x + 36, 70) for x in (86, 136, 186, 237, 287)),
-                domes=tuple(ip.Round(17.6 + 24.87 * n, 17.9, 9.9, 12.0) for n in range(16))),
+                domes=tuple(ip.Round(17.6 + 24.87 * n, 17.9, 9.9, 12.0) for n in range(16)),
+                 cast=((0.3, 0.5),)),                 # one row in the original, and only three rows of iron under the bar
 }
 DEEP = 4.0                                           # units: how far in from an edge the moulding's lines are read
 ACROSS, ALONG, FACE, TURN = 0.27, 3.0, 1.3, 0.35     # units, units, units, share: how near a pixel of the original must be to give its light: across an edge, along it, on the flat face, and in the way the edge looks
@@ -128,7 +130,7 @@ def hidden_by(pane: Pane) -> tuple[np.ndarray, np.ndarray]:
     parts, shades = np.zeros(gx.shape, bool), np.zeros(gx.shape, bool)
     for shapes in pane.brasses:
         parts |= depth_of(shapes, gx, gy) > -0.6
-        for right, down in ((1.5, 1.7), (3.0, 3.4), (4.5, 5.1), (6.0, 6.8))[:4 if pane.sockets else 2]:       # the thick bar of the map note throws a long one
+        for right, down in pane.cast:
             shades |= depth_of(shapes, gx - right, gy - down) > -0.8
     for x, y, r in pane.studs:
         parts |= np.hypot(gx - x, gy - y) < r + 0.5

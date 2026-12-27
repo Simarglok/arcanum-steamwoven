@@ -8,8 +8,8 @@ namespace Arcanum.Presentation.Hud;
 /// </summary>
 public static class IconSeats
 {
-    /// <summary>The middle of the recent-action place <paramref name="index"/> in window pixels in the kit's bottom strip at <paramref name="strip"/>. The board is drawn a little lower than 159 units (570 master px for 572.4),
-    /// so its places stand higher than the buttons, the more the lower they are: here by half a unit.</summary>
+    /// <summary>The middle of the recent-action place <paramref name="index"/> in window pixels in the kit's bottom strip at <paramref name="strip"/>. The board stands on the window's lower edge and is a little lower than
+    /// 159 units (570 master px for 572.4), so its places lie up to a third of a unit off the buttons, which are drawn on whole pixels besides (at 1920x1080 the top edge was one pixel low).</summary>
     public static (double X, double Y) Recent(int index, PixelRect strip)
     {
         var (x, y) = HotkeyBarRules.RecentButtons[index];

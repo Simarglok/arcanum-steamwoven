@@ -100,13 +100,18 @@ class StripPaneTests(unittest.TestCase):
         self.assertEqual([(x - left + side / 2, y - top + side / 2, side) for x in xs],
                          [((a + c) / 2, (b + d) / 2, c - a - 2 * sp.SUNK) for a, b, c, d in sp.PANES[sp.SPELL].wells])
 
-    def test_a_skills_icon_is_drawn_in_the_middle_of_its_well(self) -> None:
+    def test_a_skills_plate_stands_in_the_middle_of_its_well(self) -> None:
         root = Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud"
-        source, seats = (root / "SkillPane.cs").read_text(encoding="utf-8"), (root / "IconSeats.cs").read_text(encoding="utf-8")
+        source = (root / "SkillPane.cs").read_text(encoding="utf-8")
         xs = [int(v) for v in re.search(r"ButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
         left, top, y = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "ButtonY"))
-        shift = [int(v) for v in re.search(r"SkillShift \{ get; \} = \((-?\d+), (-?\d+)\)", seats).groups()]
-        self.assertEqual([(x - left + 16 + shift[0], y - top + 16 + shift[1]) for x in xs], [((a + c) / 2, (b + d) / 2) for a, b, c, d in sp.PANES[sp.SKILL].wells])
+        # The icon's last 2 units are its own shadow, so its plate is 30 units wide.
+        self.assertEqual([(x - left + 15, y - top + 16) for x in xs], [((a + c) / 2, (b + d) / 2) for a, b, c, d in sp.PANES[sp.SKILL].wells])
+
+    def test_the_iron_under_the_spell_panes_bar_is_the_originals(self) -> None:
+        parts, shades = sp.hidden_by(sp.PANES[sp.SPELL])
+        self.assertTrue((parts | shades)[102, 20:390].all())
+        self.assertFalse((parts | shades)[103:105, 20:390].any())
 
     def test_a_missing_art_is_named(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
