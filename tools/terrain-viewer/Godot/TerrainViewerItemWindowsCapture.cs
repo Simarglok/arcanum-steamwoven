@@ -22,6 +22,8 @@ public partial class ViewerToolsApp
         var session = _areaSession;
         require(session is not null && _inventoryHost is not null, $"[{tag}] the item windows need a session with a hero");
         for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        // The first opening of a container makes its stock anew, so it is opened once before it is filled.
+        if (!_itemWindowsFilled && SteamwovenLootTarget() is { } first) { OpenContainerContents(first); await frames(2); EndInventory(); await frames(2); }
         if (!_itemWindowsFilled) { _itemWindowsFilled = true; await FillItemWindowsAsync(session!, SteamwovenLootTarget()?.Entity, frames, require); }
         var loot = SteamwovenLootTarget();
 
