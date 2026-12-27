@@ -203,7 +203,11 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   recalculated comes from its own row (`ObjectLightReader.CritterPrimary`, `AreaCritterLights.Visitors`) and stands on its body, alive or dead. Census of the installed data: 57 placed NPCs have a saved light and none of them can be
   joined by a dialog; such an NPC follows the hero to another map under Dominate Will (the original takes it along with its spell run and its light, RM3d; `QuestScenarioDominatedLightRealDataTests` casts the spell on one and takes it through a real exit). A light whose ART the shown map did not load is left out (ART 1, the carried lights' own, is always there).
   The stage `follower-home` kills the visitor with a lamp in its hand and loots it (`fallen-light`); the saved light has headless checks only.
-- **Not drawn yet:** the saved light of a created critter (#5857), shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
+- **A critter the session made (ARC-RENDER-5857, [ledger R5857](../research/ledger/ARC-RENDER-5857.md)).** The original builds the light in the create call itself, from the prototype's fields (a generator's copy: its template's), so a created critter is lit from its creation. No map plan
+  lists it: its light comes from its own row (`ObjectLightReader.CritterPrimary`), for the created critters the AI host runs that are neither destroyed nor switched off (`AreaAiHost.CreatedLit`), and stands by the mover's pose, dead or alive; one in the
+  party is lit as a companion. A recalculated light replaces it as any NPC's. In the installed data the scripts 30098 and 30121 and one monster generator make such critters; no summon and no random encounter does (an encounter row's basic number 27336 is file
+  27356, which has no light). The stage `critter-light` makes one, kills it and destroys it (`created-critter-light`; `ARC_CREATED_LIGHT_CAPTURE`, a path prefix, saves a view).
+- **Not drawn yet:** shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)
 

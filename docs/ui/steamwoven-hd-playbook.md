@@ -256,6 +256,9 @@ steps, minus the card) that runs `steamwoven-hd`
   `kit_install.py --masters ... --out ...` from a copy of the accepted `masters/`
   plus the task's candidates; candidates never reach the shared `masters/` and
   `baked/`. The start-up `ARC-DEV-3475 kit:` line confirms the folder.
+- **Pictures of one window.** Capture the inventory, loot, barter and the other windows in the game with
+  `./arcanum smoke pr --stages bar --windows NAME,...`, not with the whole `bar` stage
+  ([command](../workflow/toolchain.md#steamwoven-in-game-centring-of-kit-parts-arc-dev-4216), ARC-DEV-5929).
 - **Foreground.** Run `steamwoven-hd` with `run_in_background: false`, so the
   worker does not sit idle with an open dispatch; continue it with `SendMessage`.
 - **Executable readings.** When it returns needing one, run `arc-exe-reader`

@@ -8,16 +8,16 @@ namespace Arcanum.Presentation.Tests;
 public sealed class QuantityBarTests
 {
     [TestMethod]
-    public void Only_a_gold_or_ammunition_stack_of_more_than_one_unit_asks_outside_a_put_into_the_looted_holder_and_take_all()
+    public void Only_a_gold_or_ammunition_stack_of_more_than_one_unit_asks_outside_a_take_from_loot_and_take_all()
     {
-        Assert.IsNull(QuantityBar.Ask(QuantityBar.AmmoType, 30, intoLootedHolder: false, takeAll: false), "a drop or a take asks");
+        Assert.IsNull(QuantityBar.Ask(QuantityBar.AmmoType, 30, takenFromLoot: false, takeAll: false), "a drop or a give asks");
         Assert.IsNull(QuantityBar.Ask(QuantityBar.GoldType, 2, false, false));
         Assert.IsNull(QuantityBar.Ask(QuantityBar.GoldType, 0, false, false), "only exactly one unit moves at once");
         Assert.AreEqual(1, QuantityBar.Ask(QuantityBar.AmmoType, 1, false, false));
         Assert.AreEqual(1, QuantityBar.Ask(5, 1, false, false), "an ordinary item");
         Assert.AreEqual(1, QuantityBar.Ask(5, 7, true, true), "an ordinary item never asks");
-        Assert.AreEqual(30, QuantityBar.Ask(QuantityBar.AmmoType, 30, intoLootedHolder: true, takeAll: false));
-        Assert.AreEqual(250, QuantityBar.Ask(QuantityBar.GoldType, 250, intoLootedHolder: false, takeAll: true));
+        Assert.AreEqual(30, QuantityBar.Ask(QuantityBar.AmmoType, 30, takenFromLoot: true, takeAll: false));
+        Assert.AreEqual(250, QuantityBar.Ask(QuantityBar.GoldType, 250, takenFromLoot: false, takeAll: true));
     }
 
     [TestMethod]

@@ -329,6 +329,9 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-1458 item-aim npc-held description item={held} texts={ItemWindowTextsForSelfTest}");
             }
             else GD.Print($"{ItemAimCode} item-aim npc-held description step NONE (a pane mode, or no NPC entity)");
+            // The pointer finds a dropped item with no map row and a junk pile the session made (ARC-MAGIC-5837).
+            if (data.Kind(15100) is { } droppedKind && AreaDropMapNow() is not null && HeroLocationKnown()) GD.Print($"ARC-MAGIC-5837 item-aim dropped-aim {await DroppedAimStepAsync(session, droppedKind, () => TechSmokeGive(data, 15100), Screen, Require)}");
+            else GD.Print($"{ItemAimCode} item-aim dropped-aim step NONE (no kind for the smoke's own item, or no drop map)");
             // 12. ARC-TECHNOLOGY-5471: a laid trap marker is hovered as a trap object and takes damage.
             var laidTrap = await LaidTrapStepAsync(session, () => TechSmokeGive(data, 15100), HeroCell()!.Value, Screen, Require);
             GD.Print($"ARC-TECHNOLOGY-5471 item-aim laid-trap name='{laidTrap}'");

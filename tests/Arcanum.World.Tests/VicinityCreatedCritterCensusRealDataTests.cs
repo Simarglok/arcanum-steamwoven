@@ -137,7 +137,7 @@ public sealed class VicinityCreatedCritterCensusRealDataTests
         foreach (var map in catalog.Maps)
             foreach (var placed in map.SectorFiles.SelectMany(c => catalog.ReadSector(map, c).Sector?.Objects ?? []).Concat(catalog.ReadMobiles(map).Objects))
                 if (placed.Type == NpcObject && Field(placed, NpcFlagsField) is { } flags && (unchecked((uint)flags) & GeneratorNpc) != 0 && Field(placed, NameSlot) is { } name) names.Add((int)name);
-        var prototypes = new SortedSet<int>(SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!.Records.Records.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>()
+        var prototypes = new SortedSet<int>(SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Records.Records.SelectMany(r => r.Components).Select(c => c.Data).OfType<SummonData>()
             .Where(s => s.Prototype > 0).Select(s => s.Prototype + PrototypeOffset));
         foreach (var program in census.Walk().Select(c => c.Script).Distinct().Select(census.ProgramOf).OfType<ScrProgram>())
             foreach (var clause in program.Lines.SelectMany(l => new[] { l.OnTrue, l.OnFalse }))

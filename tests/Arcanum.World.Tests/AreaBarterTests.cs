@@ -102,9 +102,9 @@ public sealed class AreaBarterTests
     }
 
     private static AreaBarter Barter(GameSessionOwner session, AreaBarterData data, List<int> changes, int reaction = 50, bool follower = false,
-        int set = 1, bool wearer = false, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null, string npc = "merchant") =>
+        int set = 1, bool wearer = false, AreaMerchantLines? lines = null, SessionInsertCheck? slotCheck = null, SessionInsertCheck? gridCheck = null, string npc = "merchant") =>
         new(session, new AreaInventoryHost([]) { NpcWearerFacts = wearer ? (_, _) => new EquipmentWearer() : null, NpcSlotInsertCheck = slotCheck is null ? null : _ => slotCheck, NpcGridInsertCheck = gridCheck is null ? null : _ => gridCheck }, data, new AreaBarterMerchant(npc, "Smith", 100, false, false, data.BuyList(set), follower),
-            () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity);
+            () => reaction, change => { changes.Add(change); return true; }, (entity, _) => entity) { Lines = lines };
 
     [TestMethod]
     public void The_price_option_changes_what_the_open_window_asks_and_what_is_paid_but_not_under_the_original_rules()
@@ -370,6 +370,19 @@ public sealed class AreaBarterTests
     }
 
     [TestMethod]
+    public void A_slot_that_refuses_the_item_draws_no_quote()
+    {
+        List<int> picks = [];
+        using var bare = Session(vest: false);
+        Assert.AreEqual("", Barter(bare, Data(), [], wearer: true, lines: Voice(picks)).SellOnSlot("kit:1", EquipmentSlot.Shield, Sword).Text, "the wear test");
+        using var dressed = Session();
+        var armor = new SessionWearableItem(Sword.Kind, [], false, new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } });
+        var filled = Barter(dressed, Data(), [], wearer: true, lines: Voice(picks)).SellOnSlot("kit:1", EquipmentSlot.Armor, armor);
+        Assert.AreEqual((false, "", 0), (filled.Moved, filled.Text, picks.Count), "the filled slot");
+        Assert.AreEqual("L1100 55.", Barter(bare, Data(), [], wearer: true, lines: Voice(picks)).SellOnSlot("kit:1", EquipmentSlot.Weapon, Sword).Line, "a slot that takes it quotes it first");
+    }
+
+    [TestMethod]
     public void A_wear_test_refusal_or_a_filled_slot_puts_the_item_back_silently()
     {
         using var session = Session(vest: false);
@@ -556,6 +569,37 @@ public sealed class AreaBarterTests
 
         var silent = barter.Settle(TradeDirection.PcBuys, line, Result(GameSessionDisposition.Changed, GameSessionFailure.None));
         Assert.IsFalse(silent.Text.Contains('—', StringComparison.Ordinal), "no printed line, no suffix");
+
+        CollectionAssert.AreEqual(new[] { said, also }, bought.Printed.ToArray(), "the message window gets the lines themselves");
+        Assert.AreEqual((null, "the merchant cannot pay"), (bought.Line, refused.Line), "none of them is on the quote line");
+    }
+
+    [TestMethod]
+    public void A_finished_trade_leaves_the_quote_line_as_the_quote_made_it()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        var text = new AreaBarterText();
+        text.Say(barter.Hover("kit:1")!);
+        text.Note("how many of kit:1?");
+        text.Take(barter.Sell("kit:1"));
+        Assert.AreEqual(("L1100 55.", "sold kit:1 for 55", 1), (text.Quote, text.Message, picks.Count));
+
+        text.Take(barter.Buy("kit:1"));
+        Assert.IsTrue(text.Message.StartsWith("bought kit:1", StringComparison.Ordinal), text.Message);
+        Assert.IsTrue(text.Quote.StartsWith("L800 ", StringComparison.Ordinal), "a drop without a rest quotes the item first: " + text.Quote);
+        Assert.AreEqual(2, picks.Count);
+
+        Assert.AreEqual("L900.", barter.QuoteDrop(barter.View(), "vest"), "a stack's quantity question comes after the quote");
+        text.Take(barter.Buy("vest"));
+        Assert.AreEqual(3, picks.Count, "the drop that goes on draws no second line");
+        Assert.AreEqual("L900.", text.Quote, "a refusal takes the line");
+
+        var mute = Barter(session, Data(), []);
+        text.Say("kept");
+        text.Take(mute.Sell("kit:1"));
+        Assert.AreEqual("kept", text.Quote, "without a voice the line stays too");
     }
 
     [TestMethod]
@@ -584,6 +628,137 @@ public sealed class AreaBarterTests
         Assert.AreEqual(GameSessionFailure.None, poor.BarterSell(poor.Version, "merchant", "kit:1", 1, 0, default, AreaInventoryHost.DiagnosticInsertCheck).Failure);
         Assert.AreEqual(GameSessionFailure.None, poor.TakeGoldFromNpc(poor.Version, "merchant", 100).Failure);
         Assert.AreEqual("not enough money", Barter(poor, Data(), changes, reaction: -10).Buy("axe").Text, "1520 > 1100");
+    }
+
+    // A voice that names the range it was asked for and prints the numbers it got; the picks are counted.
+    private static AreaMerchantLines Voice(List<int> picks, Func<bool>? canSpeak = null) => new((first, last) =>
+        {
+            Assert.AreEqual(first + 99, last);
+            picks.Add(first);
+            return first is 1400 ? $"L{first} %d of %d." : first is 800 or 1100 ? $"L{first} %d." : $"L{first}.";
+        }, group => $"C{group}.", canSpeak ?? (() => true));
+
+    [TestMethod]
+    public void The_merchant_says_its_line_for_each_quote_and_refusal()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        Assert.AreEqual("L1100 55.", barter.Hover("kit:1"));
+        Assert.AreEqual("L800 760.", barter.Hover("axe"));
+        Assert.AreEqual("L900.", barter.Hover("vest"), "a worn ware below Master haggle");
+        Assert.AreEqual("L900.", barter.Hover("coins"), "the merchant's own coins");
+        Assert.AreEqual("L1200.", barter.Hover(SessionHeroGrid.GoldEntity), "the hero's coins");
+        Assert.AreEqual("", barter.Hover(null), "no item clears the line");
+        Assert.IsNull(barter.Hover("nothing"));
+        Assert.AreEqual(5, picks.Count, "one pick a rest");
+        Assert.AreEqual("L1200.", Barter(session, Data("{1}{4020}"), [], lines: Voice(picks)).Hover("kit:1"), "not dealt in");
+        Assert.AreEqual(GameSessionFailure.None, session.TakeGoldFromNpc(session.Version, "merchant", 60).Failure);
+        Assert.AreEqual("L1400 55 of 40.", barter.Hover("kit:1"), "the uncapped price, then the coins");
+        Assert.AreEqual(40, barter.Sell("kit:1").Total, "the sale goes on for the coins");
+    }
+
+    [TestMethod]
+    public void A_stolen_item_has_a_refusal_of_its_own()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var data = AreaBarterData.Create(Mes("{1}{Smith: 1,1}"), Mes("{1}{4010 4020}"),
+            new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100, TradeRules.StolenFlag), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold() });
+        Assert.AreEqual("L4600.", Barter(session, data, [], lines: Voice(picks)).Hover("kit:1"));
+    }
+
+    [TestMethod]
+    public void A_master_of_haggle_hears_the_not_for_sale_line_the_price_and_the_markup()
+    {
+        using var session = Session(masterHaggle: true);
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        var price = barter.View().WornWares.Single().Quote.Price;
+        var markup = Math.Max(1, (price - 400) * 100 / 400);
+        Assert.AreEqual($"L1000. L800 {price}. ({markup}%)", barter.Hover("vest"));
+        Assert.AreEqual($"L800 {price}. ({markup}%)", barter.Hover("axe"));
+        session.SelectRules(RuleMode.Original);
+        Assert.AreEqual($"L1000.L800 {price}.({markup}%)", barter.Hover("vest"));
+        var mute = Barter(session, Data(), [], lines: Voice(picks, () => false));
+        Assert.AreEqual($"({markup}%)", mute.Hover("axe"), "only the window's markup is left");
+        Assert.AreEqual("", mute.Hover("kit:1"));
+    }
+
+    [TestMethod]
+    public void A_refused_drop_leaves_the_line_of_the_rest_and_draws_one_only_without_it()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data("{1}{4020}"), [], lines: Voice(picks));
+        Assert.AreEqual("L1200.", barter.Hover("kit:1"));
+        Assert.AreEqual("L1200.", barter.Sell("kit:1").Text);
+        Assert.AreEqual(1, picks.Count, "the text of the rest stays");
+        Assert.AreEqual("L900.", barter.Buy("vest").Text);
+        Assert.AreEqual(2, picks.Count, "no rest on it: quoted at the drop");
+        Assert.AreEqual("L1200.", barter.Sell("kit:1").Text);
+        Assert.AreEqual(3, picks.Count, "a drop ends the rest");
+    }
+
+    [TestMethod]
+    public void The_bets_line_takes_the_place_of_the_quote_for_a_later_refused_drop()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        Assert.AreEqual("L900.", barter.Hover("vest"));
+        var bet = barter.CheckGamble("vest");
+        Assert.AreNotEqual("L900.", bet.Text);
+        Assert.AreEqual(bet.Text, barter.Buy("vest").Text);
+        Assert.AreEqual(1, picks.Count, "no new quote");
+    }
+
+    [TestMethod]
+    public void A_stack_asks_its_quantity_only_when_the_drop_goes_on_to_the_move()
+    {
+        using var session = Session(bolts: true);
+        bool Can(AreaBarter barter, string entity, bool sell, int? gold = null)
+        {
+            var view = barter.View();
+            if (gold is { } coins) view = view with { HeroGold = coins };
+            return barter.CanTrade(view, (sell ? view.Hero : [.. view.Wares, .. view.WornWares]).Single(line => line.Entity == entity), sell);
+        }
+        var merchant = Barter(session, Data(), []);
+        var unit = merchant.View().Wares.Single(line => line.Entity == "bolts").Quote.Price;
+        Assert.IsTrue(Can(merchant, "bolts", sell: false, gold: unit), "the coins reach for one unit");
+        Assert.IsFalse(Can(merchant, "bolts", sell: false, gold: unit - 1));
+        Assert.IsFalse(Can(merchant, "vest", sell: false), "a refused ware");
+        Assert.IsTrue(Can(merchant, "kit:1", sell: true, gold: 0));
+        Assert.IsFalse(Can(Barter(session, Data("{1}{4020}"), []), "kit:1", sell: true), "a refused item of the hero");
+        Assert.IsTrue(Can(Barter(session, Data(), [], follower: true), "bolts", sell: false, gold: 0), "a follower's window has no prices");
+    }
+
+    [TestMethod]
+    public void A_hero_without_the_money_hears_the_class_line_and_a_follower_quotes_nothing()
+    {
+        using var poor = Session();
+        List<int> picks = [];
+        Assert.AreEqual(GameSessionFailure.None, poor.BarterSell(poor.Version, "merchant", "kit:1", 1, 0, default, AreaInventoryHost.DiagnosticInsertCheck).Failure);
+        var barter = Barter(poor, Data(), [], reaction: -10, lines: Voice(picks));
+        Assert.AreEqual("L800 1520.", barter.Hover("axe"));
+        Assert.AreEqual("C2000.", barter.Buy("axe").Text);
+        Assert.AreEqual("", Barter(poor, Data(), [], reaction: -10, lines: Voice(picks, () => false)).Buy("axe").Text);
+        var follower = Barter(poor, Data(), [], follower: true, lines: Voice(picks));
+        Assert.IsNull(follower.Hover("axe"));
+        Assert.AreEqual("", follower.Hover(null));
+    }
+
+    [TestMethod]
+    public void Without_a_line_to_read_the_window_prints_its_own_text()
+    {
+        using var session = Session(bolts: true);
+        var silent = Barter(session, Data(), []);
+        Assert.AreEqual("Sell kit:1: 55", silent.Hover("kit:1"));
+        Assert.AreEqual("Buy vest (worn): no price (Worn)", silent.Hover("vest"));
+        StringAssert.EndsWith(silent.Hover("bolts"), " each");
+        Assert.IsNull(silent.Hover("coins"));
+        var unread = new AreaBarter(session, new AreaInventoryHost([]), Data(), silent.Merchant, () => 50, _ => true, (entity, _) => entity) { Lines = new((_, _) => null, _ => null, () => true) };
+        Assert.AreEqual("Sell kit:1: 55", unread.Hover("kit:1"));
     }
 
     // ARC-WORLD-090: a merchant whose set has no buy line and whose chest (set 1) buys the kit sword; the chest holds a magickal axe of

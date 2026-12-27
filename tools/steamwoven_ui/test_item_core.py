@@ -1,0 +1,194 @@
+"""ARC-UI-6177: the pixel rules of the item pictures on synthetic items (`item_study.py`); no game data."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
+
+import item_core as core  # noqa: E402
+import item_study as study  # noqa: E402
+
+CANVAS = core.GRID_CANVAS
+
+
+def one(shape="flask", texture=True, size=(28, 28), key="green", **how):
+    """The master of one synthetic item in a sheet of four cells, its report and its original."""
+    drawing = study.truth(shape, size)
+    original = study.original(drawing)
+    places = core.place([size], (2, 2), CANVAS)
+    drawn = drawing if texture else study.truth(shape, size, texture=False)
+    alone = core.cut_apart(study.generated([drawn], places, CANVAS, key, **how), places, CANVAS)
+    master, report = core.make_master(alone[0], places[0], original, CANVAS, key)
+    return master, report, original
+
+
+class Layout(unittest.TestCase):
+    """AC3: which items may share a picture."""
+
+    def test_the_size_from_which_items_share(self):
+        self.assertEqual(core.grid_for((26, 23)), (3, 2))
+        self.assertEqual(core.grid_for((56, 56)), (3, 2))
+        self.assertIsNone(core.grid_for((57, 20)))
+        self.assertIsNone(core.grid_for((20, 57)))
+
+    def test_places_are_whole_pixels_inside_their_cells(self):
+        for at in core.place([(56, 56), (9, 40), (33, 7), (26, 23), (50, 31), (21, 32)], (3, 2), CANVAS):
+            (cx, cy, cw, ch), (x, y, w, h) = at["cell"], at["box"]
+            self.assertGreaterEqual(at["scale"], core.GRID_MIN_SCALE)
+            self.assertGreaterEqual(min(x - cx, cx + cw - x - w, y - cy, cy + ch - y - h), 0.09 * min(cw, ch))
+
+    def test_the_ground_follows_the_item(self):
+        picture = np.zeros((8, 8, 4))
+        picture[..., 3] = 255
+        for colour, key in (((150, 90, 50), "green"), ((40, 160, 60), "magenta"), ((90, 90, 90), "green"), ((160, 60, 170), "green")):
+            picture[..., :3] = colour
+            self.assertEqual(core.choose_ground(picture)[0], key, colour)
+
+    def test_the_sheet_holds_the_original_by_whole_pixels(self):
+        original = study.original(study.truth("ring", (20, 20)))
+        places = core.place([(20, 20)], (3, 2), CANVAS)
+        sheet = np.asarray(core.compose_sheet([original], places, "magenta", CANVAS))
+        x, y, w, _ = places[0]["box"]
+        scale = places[0]["scale"]
+        inside = sheet[y:y + w, x:x + w][scale // 2::scale, scale // 2::scale]
+        solid = original[..., 3] > 127
+        np.testing.assert_array_equal(inside[solid], original[solid][:, :3])
+        self.assertTrue((inside[~solid] == core.KEYS["magenta"]).all())
+
+
+class Master(unittest.TestCase):
+    """AC2: cut, fit, colour and the checks."""
+
+    def test_a_shifted_and_larger_drawing_is_laid_back(self):
+        for shape, key in (("flask", "green"), ("gear", "green"), ("ring", "magenta")):
+            master, report, original = one(shape, key=key, shift=0.06, scale=0.04)
+            self.assertEqual(report["failures"], [], shape)
+            self.assertEqual(master.shape[:2], (28 * core.K, 28 * core.K))
+            self.assertGreater(report["overlap"], 0.88)
+            self.assertLessEqual(report["outline_p95"], 1.0)
+            self.assertGreater(np.abs(report["fit"]["drawn_off"]).max(), 1.0)
+            soft = (master[..., 3] > 0) & (master[..., 3] < 255)
+            self.assertTrue(soft.any())
+            self.assertTrue((core.lean(master[master[..., 3] > 0][:, :3], core.KEYS[key]) < 40).all())
+
+    def test_a_smooth_drawing_fails(self):
+        self.assertTrue(any(f.startswith("smooth") for f in one(texture=False)[1]["failures"]))
+
+    def test_a_dark_outline_fails_although_the_original_has_one(self):
+        report = one(outline=True)[1]
+        self.assertLess(report["rim_original"], core.LIMITS["rim"])
+        self.assertTrue(any("dark line" in f for f in report["failures"]))
+
+    def test_another_shape_fails(self):
+        drawing, other = study.truth("flask", (28, 28)), study.original(study.truth("gear", (28, 28)))
+        report = core.check(core.boxed(drawing, study.FINE // core.K), other)
+        self.assertTrue(any("shape" in f for f in report["gates"]))
+
+    def test_the_colour_goes_to_the_original_and_the_detail_stays(self):
+        drawing = study.truth("gear", (28, 28))
+        original = study.original(drawing)
+        master = core.boxed(drawing, study.FINE // core.K)
+        wrong = master.copy()
+        wrong[..., :3] = np.clip(master[..., :3] + (25, -15, 20), 0, 255)
+        right, report = core.match_colour(wrong, original)
+        self.assertGreater(core.colour_distance(wrong, original), 2 * core.colour_distance(right, original))
+        self.assertAlmostEqual(core.detail(right) / core.detail(master), 1, delta=0.1)
+        self.assertEqual(report["capped_share"], 0)
+
+    def test_pinholes_are_no_outline(self):
+        solid = np.ones((20, 20), bool)
+        solid[10, 10] = False
+        self.assertLess(core.outline_distance(np.full((80, 80), 255.0), solid), 0.3)
+        solid[5:9, 5:9] = False
+        self.assertGreater(core.outline_distance(np.full((80, 80), 255.0), solid), 1)
+
+
+class CutApart(unittest.TestCase):
+    """AC3: several items in one picture."""
+
+    def setUp(self):
+        self.sizes = [(28, 28)] * 6
+        self.places = core.place(self.sizes, (3, 2), CANVAS)
+        self.drawings = [study.truth(study.SHAPES[n % 4], (28, 28), texture=False) for n in range(4)]
+        self.drawings += self.drawings[:2]
+
+    def test_each_cell_gives_its_own_item(self):
+        alone = core.cut_apart(study.generated(self.drawings, self.places, CANVAS, shift=0.06), self.places, CANVAS)
+        self.assertEqual(len(alone), 6)
+        for picture, at in zip(alone, self.places):
+            art = np.linalg.norm(np.asarray(picture, float) - core.KEYS["green"], axis=-1) > 60
+            rows, cols = np.flatnonzero(art.any(1)), np.flatnonzero(art.any(0))
+            x, y, w, h = at["cell"]
+            self.assertTrue(x <= cols[0] and cols[-1] < x + w and y <= rows[0] and rows[-1] < y + h)
+
+    def test_touching_items_an_empty_cell_and_another_aspect_are_refused(self):
+        sheet = study.generated(self.drawings, self.places, CANVAS)
+        joined = np.array(sheet)
+        joined[260:290, 200:760] = (90, 60, 30)
+        with self.assertRaisesRegex(core.ItemPictureError, "touch|empty"):
+            core.cut_apart(Image.fromarray(joined), self.places, CANVAS)
+        empty = np.array(sheet)
+        x, y, w, h = self.places[4]["cell"]
+        empty[y:y + h, x:x + w] = core.KEYS["green"]
+        with self.assertRaisesRegex(core.ItemPictureError, "cell 5 .* empty"):
+            core.cut_apart(Image.fromarray(empty), self.places, CANVAS)
+        with self.assertRaisesRegex(core.ItemPictureError, "not the asked"):
+            core.cut_apart(sheet.resize((1000, 1000)), self.places, CANVAS)
+
+
+class Variants(unittest.TestCase):
+    """AC4: palettes and sizes from one master."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.drawing = study.truth("flask", (28, 28))
+        cls.original = study.original(cls.drawing)
+        cls.master = core.boxed(cls.drawing, study.FINE // core.K)
+
+    def blue(self, picture):
+        """The red liquid blue, the brown neck as it was."""
+        red = picture[..., 0] > 2.2 * picture[..., 2]
+        red &= picture[..., 1] < 0.5 * picture[..., 0]
+        out = picture.copy()
+        out[red, 0], out[red, 2] = picture[red, 2], picture[red, 0]
+        return out
+
+    def test_a_palette_changes_only_its_own_parts(self):
+        variant = self.blue(self.original)
+        made = core.recolour(self.master, self.original, variant)
+        report = core.check_recolour(made, variant, self.master, self.original)
+        self.assertEqual(report["failures"], [])
+        np.testing.assert_array_equal(made[..., 3], self.master[..., 3])
+        belly, neck = made[70, 56], made[6, 56]
+        self.assertGreater(belly[2], 2 * belly[0])
+        np.testing.assert_allclose(neck[:3], self.master[6, 56, :3], atol=6)
+        self.assertNotEqual(core.check_recolour(self.master, variant, self.master, self.original)["failures"], [])
+        with self.assertRaises(core.ItemPictureError):
+            core.recolour(self.master, self.original, variant[:, ::-1] * (1, 1, 1, 0))
+
+    def test_a_mirrored_scaled_and_cut_size_is_made(self):
+        big = study.truth("gear", (60, 60))
+        small = np.asarray(core.image(big[:, ::-1]).resize((50 * study.FINE,) * 2, Image.BOX), float)[:40 * study.FINE]
+        base, other = study.original(big), study.original(small)
+        how = core.find_size(base, other)
+        self.assertTrue(how["mirror"])
+        self.assertAlmostEqual(how["scale"], 50 / 60, delta=0.02)
+        made = core.make_size(core.boxed(big, study.FINE // core.K), other, how)
+        self.assertEqual(made.shape[:2], (40 * core.K, 50 * core.K))
+        self.assertEqual(core.check_size(made, other, how)["failures"], [])
+
+    def test_another_garment_is_not_made(self):
+        other = study.original(study.truth("flask", (30, 40)))
+        base = study.truth("gear", (32, 32))
+        small = study.original(base)
+        how = core.find_size(small, other)
+        self.assertNotEqual(core.check_size(core.make_size(core.enlarged(small, core.K), other, how), other, how)["failures"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

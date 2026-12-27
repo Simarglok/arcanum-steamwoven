@@ -261,6 +261,32 @@ setting costs about 300-400 MiB of peak resident memory.
 On .NET 10 the same setting was measured against .NET 8 and against the workstation collector:
 [.NET 10 against .NET 8](../research/dotnet10-performance.md).
 
+## What keeps the pauses short: what is alive (ARC-DEV-6224)
+
+A collection takes longer when more objects are alive, also when their number a second and the allocation a frame stay the same. Merge #6031 moved
+state of a session into `KeptWith` (`Arcanum.World`), whose `Set` and `Clear` emptied a `ConditionalWeakTable` with `Clear()`. That call leaves the old entries to
+the finalizer of the table's old storage. While the owner lives, and the session lives through every map window, a replaced value then stays until about two
+collections of the oldest generation have passed: the door host, traps, cast map and lines of fire of old windows, with the map they lead to.
+`KeptWith` now removes the entry itself (`Remove`), which lets go at once; do not empty a weak table with `Clear()` where the owner lives on.
+
+`dotnet-gcdump` of the packaged game 48 s into the walk across map windows (`travel:60` of the [load scenario](../verification/split-baselines.md), started with
+`--headless`, one run a commit):
+
+| Alive | `f796abcf0` | before #6031 (`9ddcf8e86`) | #6031 (`ac0efb3db`) | `ed1f9f33d` |
+| --- | --- | --- | --- | --- |
+| Heap, MB | 609 | 608 | 754 | 828 |
+| Objects, million | 4.55 | 4.47 | 5.70 | 6.25 |
+| Map snapshots; door hosts, traps and cast maps, each | 1 | 1 | 3 | 4 |
+| Lines of fire | 1 | 1 | 32 | 34 |
+
+With the repair on `ed1f9f33d`, at 18, 33 and 47 s of one walk: 581, 591 and 603 MB and one of each, against 579, 588 and 603 MB on `f796abcf0`.
+
+The pauses themselves are not measured with the repair yet: that needs a solo run, and [#6224](https://github.com/Simarglok/arcanum-steamwoven/issues/6224) stays open for it.
+
+Counting what is alive needs neither the screen nor a quiet Mac: `dotnet-gcdump collect -p PID`, then `dotnet-gcdump report FILE`. Compare the count of a type
+that belongs to one map, and take several dumps a walk: one taken while a window loads shows two maps. A dump is a full collection, so pauses of that run count for nothing.
+`report` gives the counts and the heap's total; the bytes of its type rows do not add up to that total ([memory growth](../research/memory-growth-4590.md)).
+
 ## Correlating stalls, collections and memory (ARC-DEV-4597)
 
 `tools/local_dev/perf_correlate.py resources <godot.log or report folders>` lists the 30 s resource windows of a session

@@ -22,7 +22,7 @@ public interface IScriptWritesLive
     /// <summary>A follower's own combat read, by identity (its near-death test), null without combat values.</summary>
     SessionCritterCombat? FollowerCombat(string id);
 
-    /// <summary>The cast host of the shown map, null while there is none; its damage step takes a script's damage.</summary>
+    /// <summary>The cast host of the shown map, null while there is none; its damage step takes a script's damage and keeps a script's kill for the floaters.</summary>
     SessionSpellCaster? Caster { get; }
 
     /// <summary>The cast map's id of a door, window, container, scenery or trap that a script names by its session entity; any other victim as it is.</summary>
@@ -66,15 +66,20 @@ public sealed class AreaScriptCritterWrites(IScriptWritesLive live)
     /// <summary>ARC-WORLD-114: whether a script's kill can be applied: an NPC of the shown map whose combat values read.</summary>
     public bool CanKill(ScrObjectRef obj) => live.Session is not null && WorldAssembly.CanKillByScript(live.Map, obj, live.NpcCombat);
 
-    /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain (no experience, no killer's notification), drawn with the plain fall;
+    /// <summary>ARC-WORLD-114: a script's kill (58) of an NPC of the shown map: a death with no killer through the session's life domain (no experience, no killer's notification), drawn with the plain fall and its damage floated (ARC-UI-5915);
     /// false when it has no combat values or the session refuses.</summary>
     public bool Kill(ScrObjectRef obj)
     {
         if (live.Session is not { } session || WorldAssembly.KillByScript(session, live.Map, obj, live.NpcCombat) is not { } killed) return false;
         live.Trace($"ARC-WORLD-114 script-kill npc={obj.Code} disposition={killed.Disposition} failure={killed.Failure} events={killed.Outcome?.Events}");
+        // The kill's damage step floats the hit points it took. (0x45D900 → 0x4B4390; ARC-UI-5915.)
+        live.Caster?.KeepOwnStep(obj.Code, killed, fromScript: true);
         if (killed.Outcome is { } outcome && outcome.Events.HasFlag(LifeEvents.Died)) live.Died(obj.Code, outcome.Death);
         return WorldAssembly.Killed(killed);
     }
+
+    /// <summary>A script's kill (58) of the PC, which the session applied (<see cref="ScrEffectApplier.KillHero"/>): its damage step floats as an NPC's does. (ARC-UI-5915.)</summary>
+    public void HeroKilled(SessionLifeResult killed) => live.Caster?.KeepOwnStep(SessionSpellCaster.Hero, killed, fromScript: true);
 
     /// <summary>ARC-DEV-233 (S14b, GT162): a script's heal fatigue of an NPC of the shown map: the fatigue damage falls by <paramref name="amount"/> through the session's life step, which starts the
     /// get-up of a critter that comes round; false when it has no combat values or the session refuses.</summary>

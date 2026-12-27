@@ -17,7 +17,7 @@ public sealed class TechDeviceRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in device check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var prototypes = ContentPrototypes.Open(stack);
         var items = new List<(int, CombatFields)>();

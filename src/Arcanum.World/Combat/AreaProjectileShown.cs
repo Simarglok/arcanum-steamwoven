@@ -32,8 +32,8 @@ public sealed partial class AreaProjectileFlights
     public enum CritterPresence { Here, Off, Destroyed, Away }
 
     /// <summary>
-    /// The presence of the critter <paramref name="row"/>: its state is kept by its home map (a created critter's by the shown one, <paramref name="map"/>), so a companion from another map is told too. Only a map NPC that is no
-    /// companion can be away. The hero is always here.
+    /// The presence of the critter <paramref name="row"/>: its state is kept by its home map (a created critter's by the shown one, <paramref name="map"/>), so a companion from another map is told too. Only an NPC that is no
+    /// companion of the group can be away: its home map records where it went. The hero is always here.
     /// </summary>
     public static CritterPresence PresenceOf(GameSessionOwner session, int map, bool companion, AreaObjectRecord row)
     {
@@ -43,7 +43,8 @@ public sealed partial class AreaProjectileFlights
         var entity = AreaUseScriptHost.EntityId(row);
         var home = row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.Source ? map : row.Key.RuntimeMap;
         // A script's teleport moved it (as AreaObjectTargets.IsGone reads it); it is away whatever else holds, since the original's copy here took the other map's coordinates.
-        if (!companion && home == map && session.QueryMapChange(new(map), AreaCompanionPlacement.MapKey(entity)) is { } away and >= 1 && away != map) return CritterPresence.Away;
+        // One of another map is here only while its home map says so (ARC-COMBAT-5823).
+        if (!companion && (session.QueryMapChange(new(home), AreaCompanionPlacement.MapKey(entity)) is { } at and >= 1 ? at : home) != map) return CritterPresence.Away;
         if (AreaUseScriptHost.Destroyed(session, home, entity)) return CritterPresence.Destroyed;
         if (AreaUseScriptHost.NpcOff(session, home, entity, AreaLineOfFire.Flags(row, AreaLineOfFire.ObjectFlagsSlot))) return CritterPresence.Off;
         return CritterPresence.Here;

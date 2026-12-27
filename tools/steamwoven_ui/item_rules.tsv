@@ -1,0 +1,104 @@
+make	file	from	mirrored	match	note
+size	ArcanePlate_M.ART	ArcanePlate_L.ART	yes	0.998	
+size	ArcanePlate_S.ART	ArcanePlate_L.ART	no	0.944	
+size	ArcanePlate_S.ART	ArcanePlate_M.ART	yes	0.946	
+size	BronzedPlate_M.ART	BronzedPlate_L.ART	yes	0.979	
+size	BronzedPlate_S.ART	BronzedPlate_L.ART	no	0.946	
+size	BronzedPlate_S.ART	BronzedPlate_M.ART	yes	0.953	
+size	CharmedPlate_S.ART	CharmedPlate_M.ART	yes	0.976	
+size	ElectroPlate_M.ART	ElectroPlate_L.ART	yes	0.98	
+size	ElectroPlate_S.ART	ElectroPlate_L.ART	no	0.903	
+size	ElectroPlate_S.ART	ElectroPlate_M.ART	yes	0.906	
+size	ElitePlate_M.ART	ElitePlate_L.ART	yes	0.977	
+size	ElitePlate_S.ART	ElitePlate_L.ART	no	0.973	
+size	ElitePlate_S.ART	ElitePlate_M.ART	yes	0.98	
+size	I_ArcaneLeather_S.ART	I_ArcaneLeather_L.ART	no	0.992	
+size	I_BasicLeather_S.ART	I_BasicLeather_M.ART	no	0.98	
+size	I_BlackJacket_S.ART	I_BlackJacket_M.ART	no	0.992	
+size	I_BlackSuit_M.ART	I_BlackSuit_L.ART	no	0.96	
+size	I_BlackSuit_S.ART	I_BlackSuit_L.ART	no	0.969	
+size	I_BlackSuit_S.ART	I_BlackSuit_M.ART	no	0.997	
+size	I_BlueJacket_S.ART	I_BlueJacket_M.ART	no	0.996	
+size	I_BrownJacket_S.ART	I_BrownJacket_M.ART	no	0.994	
+size	I_BrownSuit_M.ART	I_BrownSuit_L.ART	no	0.956	
+size	I_BrownSuit_S.ART	I_BrownSuit_L.ART	no	0.964	
+size	I_BrownSuit_S.ART	I_BrownSuit_M.ART	no	0.997	
+size	I_ClassicChain_S.ART	I_ClassicChain_M.ART	no	0.924	
+size	I_DragonLeather_S.ART	I_DragonLeather_L.ART	no	0.959	
+size	I_GreenJacket_S.ART	I_GreenJacket_M.ART	no	0.996	
+size	I_MagicChain_S.ART	I_MagicChain_M.ART	no	0.887	
+size	I_MagicLeather_S.ART	I_MagicLeather_L.ART	no	0.933	
+size	I_MitheralChain_S.ART	I_MitheralChain_M.ART	yes	1.0	
+size	I_OfficersJacket_S.ART	I_OfficersJacket_M.ART	no	0.993	
+size	I_OiledLeather_S.ART	I_OiledLeather_L.ART	no	0.991	
+size	I_PoisonJacket_S.ART	I_PoisonJacket_M.ART	no	0.992	
+size	I_RedSuit_M.ART	I_RedSuit_L.ART	no	0.95	
+size	I_RedSuit_S.ART	I_RedSuit_L.ART	no	0.962	
+size	I_RedSuit_S.ART	I_RedSuit_M.ART	no	0.997	
+size	I_RegenArmor_M.ART	I_RegenArmor_L.ART	yes	0.96	
+size	I_StudedLeather_S.ART	I_StudedLeather_L.ART	no	0.933	
+size	I_WhiteSuit_M.ART	I_WhiteSuit_L.ART	no	0.873	
+size	I_WhiteSuit_S.ART	I_WhiteSuit_L.ART	no	0.896	
+size	I_WhiteSuit_S.ART	I_WhiteSuit_M.ART	no	0.993	
+size	MachinedPlate_M.ART	MachinedPlate_L.ART	yes	0.978	
+size	MachinedPlate_S.ART	MachinedPlate_L.ART	no	0.922	
+size	MachinedPlate_S.ART	MachinedPlate_M.ART	yes	0.921	
+size	MagickPlate_S.ART	MagickPlate_M.ART	yes	0.937	
+size	MysticPlate_S.ART	MysticPlate_L.ART	no	0.951	
+size	P_ArcaneLeather_M.ART	P_ArcaneLeather_L.ART	yes	0.994	
+size	P_ArcaneLeather_S.ART	P_ArcaneLeather_L.ART	no	0.987	
+size	P_ArcaneLeather_S.ART	P_ArcaneLeather_M.ART	yes	0.989	
+size	P_BasicLeather_M.ART	P_BasicLeather_L.ART	yes	0.994	
+size	P_BasicLeather_S.ART	P_BasicLeather_L.ART	no	0.994	
+size	P_BasicLeather_S.ART	P_BasicLeather_M.ART	yes	0.986	
+size	P_BlackJacket_S.ART	P_BlackJacket_M.ART	yes	0.995	
+size	P_BlackSuit_M.ART	P_BlackSuit_L.ART	yes	0.999	
+size	P_BlackSuit_S.ART	P_BlackSuit_L.ART	no	0.996	
+size	P_BlackSuit_S.ART	P_BlackSuit_M.ART	yes	0.993	
+size	P_BlueJacket_S.ART	P_BlueJacket_M.ART	yes	0.995	
+size	P_BrownJacket_S.ART	P_BrownJacket_M.ART	yes	0.987	
+size	P_BrownSuit_M.ART	P_BrownSuit_L.ART	yes	0.998	
+size	P_BrownSuit_S.ART	P_BrownSuit_L.ART	no	0.996	
+size	P_BrownSuit_S.ART	P_BrownSuit_M.ART	yes	0.995	
+size	P_ClassicChain_S.ART	P_ClassicChain_M.ART	yes	0.987	
+size	P_DragonLeather_M.ART	P_DragonLeather_L.ART	yes	0.99	
+size	P_DragonLeather_S.ART	P_DragonLeather_L.ART	no	0.982	
+size	P_DragonLeather_S.ART	P_DragonLeather_M.ART	yes	0.986	
+size	P_FeatherWeightChain_M.ART	P_FeatherWeightChain_L.ART	yes	0.986	
+size	P_FeatherWeightChain_S.ART	P_FeatherWeightChain_L.ART	no	0.987	
+size	P_FeatherWeightChain_S.ART	P_FeatherWeightChain_M.ART	yes	0.972	
+size	P_GreenJacket_S.ART	P_GreenJacket_M.ART	yes	0.993	
+size	P_MagicLeather_M.ART	P_MagicLeather_L.ART	yes	0.995	
+size	P_MagicLeather_S.ART	P_MagicLeather_L.ART	no	0.995	
+size	P_MagicLeather_S.ART	P_MagicLeather_M.ART	yes	0.99	
+size	P_OfficersJacket_S.ART	P_OfficersJacket_M.ART	yes	0.996	
+size	P_OiledLeather_M.ART	P_OiledLeather_L.ART	yes	0.992	
+size	P_OiledLeather_S.ART	P_OiledLeather_L.ART	no	0.992	
+size	P_OiledLeather_S.ART	P_OiledLeather_M.ART	yes	0.982	
+size	P_PoisonJacket_S.ART	P_PoisonJacket_M.ART	yes	0.989	
+size	P_RedSuit_M.ART	P_RedSuit_L.ART	yes	0.998	
+size	P_RedSuit_S.ART	P_RedSuit_L.ART	no	0.996	
+size	P_RedSuit_S.ART	P_RedSuit_M.ART	yes	0.996	
+size	P_RegenArmor_M.ART	P_RegenArmor_L.ART	yes	0.993	
+size	P_RegenArmor_S.ART	P_RegenArmor_L.ART	no	0.993	
+size	P_RegenArmor_S.ART	P_RegenArmor_M.ART	yes	0.985	
+size	P_StudedLeather_M.ART	P_StudedLeather_L.ART	yes	0.992	
+size	P_StudedLeather_S.ART	P_StudedLeather_L.ART	no	0.928	
+size	P_StudedLeather_S.ART	P_StudedLeather_M.ART	yes	0.943	
+size	P_WhiteSuit_M.ART	P_WhiteSuit_L.ART	yes	0.998	
+size	P_WhiteSuit_S.ART	P_WhiteSuit_L.ART	no	0.996	
+size	P_WhiteSuit_S.ART	P_WhiteSuit_M.ART	yes	0.995	
+size	StandardPlate_M.ART	StandardPlate_L.ART	yes	0.979	
+size	StandardPlate_S.ART	StandardPlate_L.ART	no	0.978	
+size	StandardPlate_S.ART	StandardPlate_M.ART	yes	0.981	
+draw	i_Caladon_chainmail_blue.ART	-	-	-	a coat of arms on the panel
+draw	I_DexGloves1.art	-	-	-	a sign on the back of the hand
+draw	I_MagicChain_M.ART	-	-	-	a sign and a star of its own on the panel
+draw	I_MagicRobe_S.ART	-	-	-	an ornament of its own
+draw	MysticPlate_M.ART	-	-	-	the blue sign would be mirrored
+draw	P_Caladon_chainmail_blue.ART	-	-	-	a coat of arms on the panel
+draw	P_FancyRobe_M.ART	-	-	-	a broad trim the plain robe lacks
+draw	P_MagicChain_S.ART	-	-	-	a sign and two stars of its own
+draw	P_MagicRobe_M.ART	-	-	-	an ornament of its own
+draw	P_white_rag.ART	-	-	-	another weave, in stripes
+draw	WoodRing.ART	-	-	-	the grain of the wood

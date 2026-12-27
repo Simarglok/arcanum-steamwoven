@@ -8,4 +8,4 @@
 | 2 | Turn to Bullets and to Battery. | Five cartridges, three standing and two lying; a round battery with two terminals and a lightning mark. | open |
 | 3 | Turn to the Bear Trap, the Spike Trap and the Auto Skeleton Key and switch the HD option off and on at each. | The same parts at the same places; the springs and wires are thinner and clearer than in the blurred original. | open |
 | 4 | Turn to the Helmet of Vision. | An open helmet with a nose guard. The original draws this helmet, not the made item with its visor ([list](../../ui/schematic-picture-differences.md)). | open |
-| 5 | Turn to Eye Gear. | A deep lens at the left, an open ring under a curved hood at the right, a spool on a crossed brace above, two hanging straps. | open |
+| 5 | Turn to Eye Gear. | A deep lens at the left, an open ring with small teeth inside under a curved hood with thin light lines at the right, a spool on a crossed brace above, two hanging straps. | open |

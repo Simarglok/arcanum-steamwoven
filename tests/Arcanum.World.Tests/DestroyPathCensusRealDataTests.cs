@@ -95,7 +95,7 @@ public sealed class DestroyPathCensusRealDataTests
         report.Add($"prototype carriers {prototypeCarriers}; schematic documents {schematics}, with the point {schematicsWithPoint}");
 
         // The commands: destroy by name, rename, a write of the destroy point, casts of a record with a Destroy component, and the destroys the point scripts themselves hold.
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var destroying = Enumerable.Range(0, SpellRecord.Count).Where(n => spells.Data!.Records[n].Components.Any(c => c.Type == SpellComponentType.Destroy)).ToHashSet();
         // The records whose Destroy aims at the record's own item (the others aim at a summoned object only).

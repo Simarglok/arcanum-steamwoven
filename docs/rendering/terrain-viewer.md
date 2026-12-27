@@ -1402,7 +1402,8 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   hero's pack, grid, counts and boxes as in the own window (no doll, no weight lines). A body's item pressed and released on the hero's
   grid is taken through the same path as its Take button (a stack asks how many; PROJECT: into the first free cells); released on a
   box (which shows the refused art 348 / 347) or elsewhere it goes back; ARC-UI-065: a right release on a body's item takes it the same
-  way (IW36), on a hero's item it does nothing here. The debug mode's diagnostic
+  way (IW36). The hero's item released on the holder's grid, or right-released, goes into the holder; more than one coin or unit of ammunition asks how many
+  (`AreaLootMoves`, R5773), and the picture is no target. The debug mode's diagnostic
   view (ARC-UI-2764) keeps the Take buttons. **Body doll view (ARC-UI-072,** [ledger IW29–IW30](../research/ledger/ui-audio.md)**; bug B30):** the loot and steal windows of a
   critter (not a container) show the toggle buttons 338 (doll) and 339 (bag) at (23, 108) and (74, 108), which act on the press (ARC-UI-3370);
   the doll view draws art 349 at (0, 134) and the body's worn items (`AreaInventoryView.BodyDoll`, by the worn item's inventory location) in the nine slot
@@ -2194,8 +2195,8 @@ window's frame, buttons and list are the original's with the game's art (below),
 - **Load window.** The saves; Return or **Load** loads the selected save through the quick load's path (every check
   before anything changes; a save of another map loads that map in map mode) and closes the window; a failed load
   keeps the window, its selection and the session and is told by 5001 in the same way. With nothing selected Return and
-  the button do nothing and say nothing (ARC-UI-6149, ledger MW33). A save chosen before any scene stands still closes
-  the window, and its failure is named in the menu ([#6158](https://github.com/Simarglok/arcanum-steamwoven/issues/6158)).
+  the button do nothing and say nothing (ARC-UI-6149, ledger MW33). The same holds for a save chosen before any scene stands,
+  whether the save does not read or its map does not load (ARC-UI-6158).
 - **Delete.** Delete or Backspace on a selected save or **Delete** asks first, then removes the save, its details
   and preview and clears the selection, as the original, without a word whether it worked or not. The auto-save is asked
   for too and then kept, silently, still selected (ledger SL6).
@@ -2402,8 +2403,8 @@ and layout (below), the other windows the project's.
   ARC-UI-3503): for **Last Save** a black screen with the line "Loading Save Game..." (`MainMenu.mes` 5, the font
   `art/morph15font.art` of `tig.dat`, white with its dark shadow, at (340, 210) of the 800 × 600 screen fitted into the window;
   [ledger LS5](../research/ledger/world.md#load-screen-and-transition-presentation-arc-dev-204)), for a save chosen in the load window
-  that window's last frame (LS6). The menu under it takes no input and has no wait note; it goes when the save is in, and the menu comes
-  back with the reason when the save does not load. With HD on the line is the pack's, when the pack carries the font
+  that window's last frame (LS6). The menu or the load window under it takes no input and has no wait note; it goes when the save is in. When the
+  save does not load, the load window stays with its selection and says 5001; after Last Save the menu comes back with the same text and sound (ARC-UI-6158). With HD on the line is the pack's, when the pack carries the font
   ([HD pack](../formats/hd-pack.md)); `ARC_AREA_LOAD_SCREEN_CAPTURE=PATH.png` in the `menu` stage saves both pictures (`PATH` and
   `PATH-list`). A save chosen while the start map is already loading replaces that load. The start map loads when a new game's
   way begins; a choice that needs it is held as above. **The save folder follows the launch map (ARC-DEV-407):** the load window and Last Save read
@@ -2412,7 +2413,9 @@ and layout (below), the other windows the project's.
   holds every choice that needs it (ARC-DEV-381); a smoke takes the player's route (Single Player, New Game) itself to start the load, as its
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
-  held choices as above and then Last Save pressed while no scene stands (`last-save-before-scene`).
+  held choices as above, then loads of another map that fail over a scene (`failed-load-over-scene`, ARC-UI-6272: the load window in play and in the main menu, Last Save, the
+  running game whole with a follower, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):
   with the game's art the main, single-player, new-game and in-play windows draw their background (329 `MainMenuBack`, 331
@@ -2475,9 +2478,11 @@ and layout (below), the other windows the project's.
   [HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 - **Last Save.** Loads the newest save of the [save list](#save-list-arc-ui-010) (F8's choice) through the load path
   and closes the menu; with no save the window stays (the original says nothing; here the window says "no save to
-  continue from"); a load refused before anything changes keeps the menu and names the reason. A save of another map
-  (map mode) loads that map: the menu ends as the scene is taken down, and if that map's load then fails the shown map
-  comes back without the menu (and keeps the loaded hero's tables and name in its arguments, so a reload starts as that hero).
+  continue from"); a load refused before anything changes keeps the menu, which says `MainMenu.mes` 5001 with sound 3004 (the
+  original stays on its loading screen until Escape, ledger MM4), and the log names the reason. A save of another map
+  (map mode) loads that map: the menu ends once that map is there, and if its load fails the shown map comes back with the game that
+  was running and the menu over it, which says 5001 with the sound (ARC-UI-6272; the shown map keeps the loaded hero's tables and name in
+  its arguments, so a reload starts as that hero). The load window does the same, in play too: it comes back with its row.
 - **Hero tables of a load.** The placeholder session has no hero, so a hero save loaded from the menu (Last Save or
   Load Game) takes the game-wide experience and auto-level data from the pre-made heroes' tables, and the loaded
   pre-made hero's effect rules and kit facts are adopted with it (the scene's arguments name that hero). F8 and the
@@ -3383,7 +3388,7 @@ tab lists them all (up to 64 numbers per table), oldest first.
 ARC-UI-081 adds the **keys** tab (ledger LB20): the PC's key numbers (`QueryHeroKeys`, the session's list in the order they were added, repeats kept), each entry
 only the key's name from `mes\gamekey.mes` (message = the number; an empty line for a missing message, where the original would fault), plain black, no date line.
 The session keeps the list in the story section (`story.heroKeys`, snapshot schema 77, upgrade step 76 adds the empty list; `AddHeroKey` appends, at most 3000 keys).
-Since ARC-WORLD-123 a key item the hero takes (pickup, loot, a dialog's item) is folded into the list and the list feeds the open attempt of doors and containers (ledger KY1–KY5, [lock state](../world/lock-state-runtime.md)). NOT READY: the key-ring item and the key that stays loose (the session's hero always holds the ring), the followers' keys and every other source, so in play the page fills from the keys the hero picks up; the native smoke carries
+Since ARC-WORLD-123 a key item the hero takes (pickup, loot, a dialog's item) is folded into the list and the list feeds the open attempt of doors and containers (ledger KY1–KY5, [lock state](../world/lock-state-runtime.md)). NOT READY: the key-ring item and the key that stays loose (the session's hero always holds the ring) and every other source (a follower's key opens a lock but is not on this page, ARC-WORLD-5755), so in play the page fills from the keys the hero picks up; the native smoke carries
 the module's keys on the detached copy and checks the tab lists them in that order.
 
 ARC-UI-082 adds the **kills and injuries** tab (ledger LB21): nine fixed plain lines (the kill total, the victims of the highest and lowest level, of the most positive and
@@ -3460,15 +3465,14 @@ flags, as the loot window's; the merchant's even when a substitute container is 
 (8, 168) scrolled by the mouse wheel (largest scroll 5, or 89 for a container), the hero's grid, counts and drop and use boxes as in its
 own window, the gamble box 345 at (703, 236), and the round view at (16, 17) with art 231 (the open centres the camera on the PC). A
 merchant's item pressed and released on the hero's grid is bought, a hero's item released on the merchant's grid sold, both through the
-trades above (trade sound, messages on the quote line; PROJECT: a bought item goes to the hero's first free cells; ARC-UI-3343: an ammunition stack of more than one unit asks the quantity in both directions);
-a right release on an item moves it to the other side the same way (IW36); anything else goes back. A pointer resting on an item puts its quote on the quote line (PROJECT text `Buy NAME: N` / `Sell NAME: N` /
-`… no price (REASON)`; the original prints a generated phrase of the merchant's); the next quote replaces a trade message, as the
-original's hover rewrites its line. A left release in the round view closes the window. ARC-UI-1120 (HK25, BW6): a pointer resting on an item first runs the item's examine script for the hero and draws its window while the bars show (the quote follows either way), and the cycle buttons 757 / 758 of the follower background switch the window to the previous or next follower ([barter runtime](../world/barter-runtime.md#follower-cycle-and-examine-arc-ui-1120)). The debug-only `Diagnostic view` switch below the frame (ARC-UI-2764)
+trades above (trade sound; a finished trade leaves the quote line, ARC-SCRIPT-6258; PROJECT: a bought item goes to the hero's first free cells; ARC-UI-3343: an ammunition stack of more than one unit asks the quantity in both directions);
+a right release on an item moves it to the other side the same way (IW36); anything else goes back. A pointer resting on an item puts the merchant's own line for it on the quote line (ARC-SCRIPT-5756, [rules](../world/barter-runtime.md#merchant-lines-arc-script-5756)), and one on no item
+clears it. A left release in the round view closes the window. ARC-UI-1120 (HK25, BW6): a pointer resting on an item first runs the item's examine script for the hero and draws its window while the bars show (the quote follows either way), and the cycle buttons 757 / 758 of the follower background switch the window to the previous or next follower ([barter runtime](../world/barter-runtime.md#follower-cycle-and-examine-arc-ui-1120)). The debug-only `Diagnostic view` switch below the frame (ARC-UI-2764)
 shows the diagnostic window and back (the choice holds until it is switched again, as in the inventory window); a controller reaches
 only that switch in the original look (PROJECT: trades without a mouse go through the diagnostic window's buttons); since ARC-UI-069 the opening shop's docked window shows
 the original look too ([its section](#opening-shop-in-the-originals-look-arc-ui-069)). Since ARC-UI-1740 the gamble box works ([barter](../world/barter-runtime.md#gambling-arc-ui-1740)): the art follows the pointer (345 rest, 344 when the gate 0x579840 passes for a held ware, 346 when it refuses), the merchant's line shows in the quote line, a release on it bets (the opening shop's docked window too, ARC-UI-1806). NOT READY: the hero's grid moves and its drop and use boxes inside the barter window (the item goes back), the count dialog, the
-generated quote phrases, the follower's weight lines, the hero's item released on a slot of the merchant's doll (issue #2138), staking a worn item (issue #2139), the scroll bar's art, a follower's portrait as the image.
-**Merchant's doll view (ARC-UI-1917,** [ledger IW29, IW30](../research/ledger/ui-audio.md#loot-window-art-arc-ui-052)**):** the doll and bag buttons 338 and 339 at (8, 123) and (46, 123) are drawn whenever the window shows a merchant or a follower (the shown grid may be a substitute container's); the doll button shows art 337 `Barter_PD` at (0, 157) with the merchant's worn items by inventory art in the nine rectangles of table 0x5CAD78 (the loot windows' rectangles), the covers of the empty slots, the doll's two values and the weapon slot's fill (only where the combat host covers the map: no values in the opening shop, and a body the session's lists do not show as an NPC, such as a follower held elsewhere, draws covers only), and hides the grid; the bag button shows the grid again. The toggle starts clear at every open. ARC-UI-1926 (ledger IW29, IW36): a slot's rectangle hits the location 1000 + slot, a press lifts the merchant's worn item, the resting pointer quotes it (`Buy NAME (worn): no price (Worn)`), and a release on the hero's grid or a right release buys it through `AreaBarter.Buy` (the model's `WornWares`, taken from the merchant itself): below Master haggle the price is 0 and the buy is refused, a follower's window gives it away. NOT READY: a hero's item released on a slot of the merchant's doll goes back (issue #2138). The native smoke stage `barter` checks the buttons, the doll view, the worn vest's lift, quote and refused buy, and its frame in the Legacy, HD and (ARC-UI-1750, recipe `barter_pd.art`) Generated runs (`ARC_AREA_WINDOW_ART`).
+follower's weight lines, the hero's item released on a slot of the merchant's doll (issue #2138), staking a worn item (issue #2139), the scroll bar's art, a follower's portrait as the image.
+**Merchant's doll view (ARC-UI-1917,** [ledger IW29, IW30](../research/ledger/ui-audio.md#loot-window-art-arc-ui-052)**):** the doll and bag buttons 338 and 339 at (8, 123) and (46, 123) are drawn whenever the window shows a merchant or a follower (the shown grid may be a substitute container's); the doll button shows art 337 `Barter_PD` at (0, 157) with the merchant's worn items by inventory art in the nine rectangles of table 0x5CAD78 (the loot windows' rectangles), the covers of the empty slots, the doll's two values and the weapon slot's fill (only where the combat host covers the map: no values in the opening shop, and a body the session's lists do not show as an NPC, such as a follower held elsewhere, draws covers only), and hides the grid; the bag button shows the grid again. The toggle starts clear at every open. ARC-UI-1926 (ledger IW29, IW36): a slot's rectangle hits the location 1000 + slot, a press lifts the merchant's worn item, the resting pointer quotes it, and a release on the hero's grid or a right release buys it through `AreaBarter.Buy` (the model's `WornWares`, taken from the merchant itself): below Master haggle the price is 0 and the buy is refused, a follower's window gives it away. NOT READY: a hero's item released on a slot of the merchant's doll goes back (issue #2138). The native smoke stage `barter` checks the buttons, the doll view, the worn vest's lift, quote and refused buy, and its frame in the Legacy, HD and (ARC-UI-1750, recipe `barter_pd.art`) Generated runs (`ARC_AREA_WINDOW_ART`).
 
 **Not implemented in the diagnostic window:** grids, paperdoll and drag and drop, the count dialog, the quote lines, the gamble slot,
 the follower menu and cycling ([barter runtime](../world/barter-runtime.md#not-modelled-not-ready)). ARC-WORLD-096: every open schedules

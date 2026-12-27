@@ -91,4 +91,15 @@ public static class AreaBodyStyleRules
             WadeRows = command.WadeRows >> 1,
         };
     }
+
+    /// <summary>
+    /// One eye-candy part of a shrunk object as the object draw places it (0x43B390, ledger R5832-1 to R5832-3). A foreground or background part (fields 6 and 7) is scaled to half about its hotspot like the body (<see cref="Shrink"/>). An underlay (field 8) gets
+    /// the halved rectangle too, but the original does not scale its source: with <paramref name="cropsUnderlay"/> the top left quarter of the frame is drawn there at full size, else the whole frame at half size.
+    /// </summary>
+    public static AreaDrawCommand ShrinkPart(AreaDrawCommand command, bool underlay, bool cropsUnderlay)
+    {
+        var half = Shrink(command);
+        return !underlay || !cropsUnderlay || command.Hot is null ? half
+            : half with { Source = new TerrainRect(command.Source.X, command.Source.Y, half.Destination.Width, half.Destination.Height) };
+    }
 }

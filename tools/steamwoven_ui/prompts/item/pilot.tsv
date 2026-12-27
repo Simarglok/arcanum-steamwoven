@@ -1,0 +1,23 @@
+number	set	file	kind	group	make	master	palettes_used	items	why
+74	inventory	I_EnchantedSword.art	sword	pilot	draw	-	0,1,2	6062 Enchanted Sword	a long blade on a tall picture; three palettes; thin bright edges
+74	paper	P_EnchantedSword.art	sword	pilot	draw	-	0,1,2	6062 Enchanted Sword	the same sword worn: do the two views stay one item
+126	inventory	i_pistol07.ART	pistol	pilot	draw	-	0	6053 Revolver	a firearm: moderation, metal beside wood, the small opening of the guard
+126	paper	p_pistol07.ART	pistol	pilot	draw	-	0	6053 Revolver	the same firearm worn
+2060	inventory	I_ClassicChain_M.ART	armour-chain	pilot	draw	-	0,3	8064 Chainmail	mail: the hardest fine texture; the cloth panel changes colour by palette
+2060	paper	P_ClassicChain_M.ART	armour-chain	pilot	draw	-	0,3	8064 Chainmail	the same mail worn, one of the largest pictures
+2061	inventory	I_ClassicChain_S.ART	armour-chain	pilot	size	inventory:2060	0,3	8080 Small Chainmail	a size made by the rule, not drawn
+2061	paper	P_ClassicChain_S.ART	armour-chain	pilot	size	paper:2060	0,3	8080 Small Chainmail	a size made by the rule, mirrored
+2122	inventory	StandardPlate_L.ART	armour-plate	pilot	draw	-	0	8108 Large Basic Platemail	plate armour: dark metal; the largest size is drawn; one picture serves the inventory and the doll
+2120	inventory	StandardPlate_M.ART	armour-plate	pilot	size	inventory:2122	0	8095 Basic Platemail	a size made by the rule, mirrored
+2121	inventory	StandardPlate_S.ART	armour-plate	pilot	size	inventory:2122	0	8103 Small Basic Platemail	a size made by the rule, cut off
+2167	inventory	i_magenta_dress.ART	dress	pilot	draw	-	0	8156 Elegant Dress	cloth and violet: the ground colour must not eat it
+2167	paper	P_magenta_dress.ART	dress	pilot	draw	-	0	8156 Elegant Dress	the same dress worn, long folds
+2419	inventory	HelmetOfVision.ART	helmet	pilot	draw	-	0	8206 Helmet of Vision	a helmet: copper beside steel, a dark hollow that must not become a hole
+9119	inventory	i_explosive_grenade.ART	explosive	pilot	draw	-	0	15152 Explosive Grenade	moderation; only the small picture shows it (its workshop drawing has other details)
+1020	inventory	i_Bullets.ART	ammunition	pilot	draw	-	0	7059 Bullet	moderation; several objects in one picture; a workshop drawing as a reference
+2701	inventory	Ring_General.ART	ring	pilot	draw	-	0,1,2,3	8182 Decent Gold Ring	sheet of six; four palettes; a large opening
+4079	inventory	i_potionHealLight.ART	potion	pilot	draw	-	0	10094 Heal Lesser Wounds	sheet of six; glass and liquid
+5000	inventory	i_scroll02.ART	scroll	pilot	draw	-	0	11079 Scroll	sheet of six; pale paper, the widest item a sheet may hold
+9027	inventory	i_old_gear.ART	machine-part	pilot	draw	-	0	15127 Old Gears	sheet of six; a machine part with fine teeth
+6000	inventory	i_key01.ART	key	pilot	draw	-	0	12080 Key	sheet of six; almost black, thin
+4028	inventory	i_mushroom.ART	herb	pilot	draw	-	0	10111 Mushrooms	sheet of six; nothing of metal, a stem that leans to violet

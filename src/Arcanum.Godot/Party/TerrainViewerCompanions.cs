@@ -307,6 +307,7 @@ public partial class TerrainViewerApp
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => app.PcOverlay.KnownTraps(chart).PcSide;
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
+        public FollowHold HoldOf(string entity) => app._aiHost?.FollowHoldOf(entity) ?? FollowHold.None;
         public bool WalkGoesOn(string entity) => app._aiHost?.WalkGoesOn(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);
         public GaitTiming? TimingOf(string entity) => app.NpcBodyTiming(entity);

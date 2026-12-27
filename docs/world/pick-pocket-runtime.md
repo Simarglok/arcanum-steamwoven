@@ -41,12 +41,12 @@ Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal
 whether the hero summoned it), the direction, the item (a listed item of the victim for a steal, one of the hero's for a plant) and,
 for ammunition, the kind of a new stack. Refused before anything is charged or rolled: no hero or a dead one (`PickPocketUnavailable`),
 victim facts out of bounds or a victim that is no living NPC standing on the actor's map (`InvalidPickPocketVictim`), the version, no seed
-(`InventoryUnavailable`), an item the side does not hold (`ItemNotAvailable`; the hero's coins too, a count and not a pile), a gold pile
+(`InventoryUnavailable`), an item the side does not hold (`ItemNotAvailable`; coins when the hero has none), a plant of coins without a gold kind for a new pile (`InvalidItem`), a gold pile
 with an insert-item script (`ItemScriptUnsupported`), ammunition without a stack kind (`InvalidAmmo`), a key or key ring (`ItemTypeUnsupported`). With a world in a turn-based round, another's subturn or an inactive
 hero is `PickPocketOutOfTurn`; in the hero's subturn it charges 4 action points first (its own revision), and a charge the hero
 cannot pay ends its subturn and refuses the attempt (`PickPocketOutOfTurn` with the charge). The draws come from the session generator: the check's two d100, then the
 perception die when it is rolled. On a success the move runs through `TakeGoldFromNpc`, `TakeAmmoFromNpc`, `TakeItemFromNpc`,
-`GiveAmmoToNpc` or `GiveItemToNpc`; the check, the move, the alignment and the fate share the move's revision, and an attempt that moves
+`GiveGoldToNpc`, `GiveAmmoToNpc` or `GiveItemToNpc`; the check, the move, the alignment and the fate share the move's revision, and an attempt that moves
 nothing takes one revision of its own. The check's draws are committed before the move (whose item scripts and pickup or removal
 triggers draw after them) and put back when the move is refused for any reason but the insert check (or throws), unless a host's call back into the owner
 committed state meanwhile. The thief's alignment `b` is the hero's effective alignment (the
@@ -70,6 +70,13 @@ the AI host's attack event of the hero on the victim, then the window closes. Si
 window with the game's art (the loot frame without Take all; [steal window](../rendering/terrain-viewer.md#inventory-window-pickup-and-loot-arc-ui-004)):
 there each drag across the two grids, or a right release on an item, is the attempt, and the Steal and Plant buttons stay in the
 debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
+
+### The hero's coins (ARC-SKILLS-5776)
+
+The hero's coins are a count here and one pile, `SessionHeroGrid.GoldEntity`, in its grid; a plant names that entity and gives the kind of a new pile (the gold prototype). As [R5776-1](../research/ledger/ARC-SKILLS-5776.md) reads the
+original, the attempt is any plant's (check, 4 action points, a failure's notice, no alignment change) with the size term of the pile's art; a success moves min(coins, 100) through `GiveGoldToNpc`: into the victim's pile without an insert check, or as a
+new pile after it (a refused one lies on the victim's tile and the attempt still succeeded). In the window the pile is dragged to the victim's grid or right-released, and no quantity window asks. Tests: `PlantCoinsStateTests`,
+`CarriedCompanionPickPocketStateTests`; smoke stage `pickpocket` (`ARC-SKILLS-5776 native-smoke plant-coins PASS`).
 
 ### A companion carried to another map (ARC-WORLD-5730)
 
@@ -103,7 +110,7 @@ lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion
   puts on its best items again, ARC-AI-1139). A worn item with the no-drop flag fails on the remove check (`ItemNotDroppable`, quiet). Test: `PickPocketStateTests`,
   `AMasterStealsAWornItemOffTheVictimAndTheInsertCheckSeesItUnwielded`.
 - **Built (ARC-AI-5088, save schema 112):** the PC victim's "item stolen" mark (critter flags 2 bit 0x01, PP6): a script's NPC thief that moved coins sets `SessionHeroState.ItemStolen`, the next open of the inventory, loot, barter or item-service window clears it and posts line 7 of the inventory message file as a message; an NPC victim's mark has no reader and is not kept.
-- **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), the plant of the hero's coins, summoned
+- **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), summoned
   victims (the viewer has none), the floating text over the thief (the status line shows it), the skill bar's button and the hotkey
   bar's recent entry, the window's behaviour after a caught thief (the viewer closes it; the original's was not read), the
   multiplayer packets.

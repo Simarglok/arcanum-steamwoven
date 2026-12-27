@@ -10,6 +10,8 @@ key, no API fallback). Standard library only. Never writes into the inbox, never
     python3 -B tools/steamwoven_ui/codex_batch.py run BATCH [--only ID,ID] [--timeout SECONDS] [--overwrite] [--crop-band] [--local-root DIR] [--codex PATH] [--model M]
     python3 -B tools/steamwoven_ui/codex_batch.py crop IMAGE --size WxH --out OUT.png [--aspect W:H] [--fuzz PERCENT]
 
+A batch whose `batch.json` has a `"hold": "<reason>"` is prepared but not released: only `--dry-run` works on it (ARC-UI-6177).
+
 The model is pinned (owner decision 2026-11-20): `gpt-6.1-sol` at reasoning effort `medium`, passed on every `exec` and `exec resume`. `--model` is an explicit override and
 needs the owner's approval for any other model; the effort is never changed. `~/.codex/config.toml` is not read or written here.
 
@@ -431,6 +433,9 @@ def crop_padded(item: Item, workdir: Path, result: ItemResult) -> Path | None:
 def run_batch(local_root: Path, batch: str, codex: str = "codex", only: list[str] | None = None, timeout: float = DEFAULT_TIMEOUT,
               overwrite: bool = False, model: str | None = None, dry_run: bool = False, out=print, crop_band: bool = False) -> tuple[int, list[ItemResult]]:
     inbox, items = load_batch(local_root, batch)
+    hold = json.loads((inbox / "batch.json").read_text(encoding="utf-8")).get("hold")
+    if hold and not dry_run:
+        raise BatchError(f"batch {batch} is on hold: {hold} (take \"hold\" out of its batch.json when the owner says go)")
     if only is not None:
         unknown = [name for name in only if name not in {item.id for item in items}]
         if unknown:
@@ -456,6 +461,8 @@ def run_batch(local_root: Path, batch: str, codex: str = "codex", only: list[str
             raise
         out(f"PRECHECK would FAIL: {error}")
     out(f"BATCH {batch}: {len(todo)} to run, {len(results)} skipped; workdir {workdir}; time-out {timeout:g} s per item")
+    if hold:
+        out(f"ON HOLD, a real run is refused: {hold}")
     if dry_run:
         for index, item in enumerate(todo):
             text, refs = inputs[item.id]

@@ -15,6 +15,7 @@ from scipy import ndimage as ndi
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import batch_folder  # noqa: E402
 import pngio  # noqa: E402
 import prompt_library  # noqa: E402
 import schematic  # noqa: E402
@@ -414,8 +415,8 @@ class OtherService(unittest.TestCase):
     def test_a_refusal_that_names_only_the_category_counts(self):
         """ARC-UI-4241: art 600 was refused in Russian, with the category alone in English."""
         for text in ("\u043e\u0442\u043a\u043b\u043e\u043d\u0435\u043d\u043e (violence)", "(illicit)"):
-            self.assertTrue(schematic_batch.MODERATION.search(text))
-        self.assertFalse(schematic_batch.MODERATION.search("the ground is uneven"))
+            self.assertTrue(batch_folder.MODERATION.search(text))
+        self.assertFalse(batch_folder.MODERATION.search("the ground is uneven"))
 
     def test_the_folder_and_the_list(self):
         with tempfile.TemporaryDirectory() as folder:

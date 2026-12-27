@@ -124,8 +124,11 @@ duties:
 - **Defect.** Record 221's Damage component writes `Dmg_Flags:` twice. The original reads each key once, so it loses the
   second value, `Scaled`.
 - **Fix.** Under the owner's data-fix rule (ARC-DATA-022), Steamwoven reads the repeated value and ORs it in
-  (`DataFixProfile.RepeatedDamageFlagsLost`, Original true). Callers pass the rule mode's profile to `SpellData.Open`; none
-  reads the data as the original does. The viewer's spells page passes none, as it reads no damage flags.
+  (`DataFixProfile.RepeatedDamageFlagsLost`, Original true). Every caller names the profile in `SpellData.Open`,
+  which has no default for it, and the game passes the session's `Rules.Data` (ARC-MAGIC-6009).
+- **When the data is read.** `AreaSpellDataReader` reads it on a task when a module's first map loads, and again at the
+  first use after the rule mode changed, in play or by a load. The data held before serves until the new read is done, so no
+  cast waits; then the cast host, the running spells included, asks the new records. A new read that fails keeps the old data.
 - **No effect on damage.** Under the original's damage rules the restored flag changes nothing. The component is a full death
   hit with a 0–0 range: its amount is the target's current hit points whatever `Scaled` gives, and a margin cancels it either
   way.

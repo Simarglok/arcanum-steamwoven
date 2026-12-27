@@ -24,8 +24,9 @@ public sealed record QuestCast(bool Started, int? Run, string? Why);
 public sealed partial class QuestWorld
 {
     private bool _spellsAsked;
-    private SessionSpellRecord[]? _spellRecords;
-    private AreaSpellDataLoad? _spellData;
+    private readonly AreaSpellDataReader _spellReader = new();
+    private SessionSpellRecord[]? _spellRecords => _spellReader.Records;
+    private AreaSpellDataLoad? _spellData => _spellReader.Current;
     private (GameSessionOwner Owner, SessionSpellCaster Caster, AreaSpellCastMap Map)? _spells;
     private AreaSpellMissiles? _missiles;
     private readonly AreaSpellHolds _spellHolds = new();
@@ -55,9 +56,7 @@ public sealed partial class QuestWorld
 
     private void LoadSpells()
     {
-        if (_spellRecords is not null) return;
-        _spellData = AreaSpellsPage.LoadData(Module);
-        _spellRecords = AreaSpellCasting.Records(_spellData.Data ?? throw new InvalidOperationException("QUEST_NO_SPELL_DATA"));
+        if (_spellReader.Now(Module, Session.Rules.Data)?.Data is null) throw new InvalidOperationException("QUEST_NO_SPELL_DATA");
     }
 
     /// <summary>The installed weapon eye-candy list (a weapon's own effects and its projectile speed); null until the spells are loaded or when it does not read.</summary>
@@ -77,7 +76,6 @@ public sealed partial class QuestWorld
         LoadSpells();
         if (_spells is { } known && ReferenceEquals(known.Owner, Session)) return known.Caster;
         var owner = Session;
-        var records = SpellRecords;
         var grid = (AreaGridSession)Hero.Session!;
         var runtimeMap = Area.Snapshot.RuntimeMap;
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, Area.Snapshot.Objects, Combat, () => HeroCell, LineOfFireNow, key => PcOverlay.IsRemoved(key),
@@ -89,14 +87,14 @@ public sealed partial class QuestWorld
         var sceneries = CreatedSceneryTargets();
         map.CreatedTarget = entity => TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
-        var caster = new SessionSpellCaster(owner, n => n >= 0 && n < records.Length ? records[n] : null, map, Events,
+        var caster = new SessionSpellCaster(owner, _spellReader.Record, map, Events,
             id => LentItemSpells.GetValueOrDefault(id) ?? Inventory.ItemSpells(owner, id, null, true) ?? Combat.NpcItemSpells(owner, id) ?? Combat.ContainerItemSpells(owner, id));
         AreaSpellCasterHost.Wire(caster, new()
         {
             Combat = SpellCombatWorld(),
             Ai = () => _ai,
             TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
-            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
+            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
             Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
             ItemScripts = () => Inventory.ItemScripts(owner),
             Summon = made =>

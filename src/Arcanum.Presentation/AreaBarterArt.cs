@@ -204,29 +204,6 @@ public static class AreaBarterArtLayout
     /// when it does not; the gate runs once as the item enters the box and moving out sets 345 again, as does a release.
     /// </summary>
     public static int GambleBoxArt(bool heldOver, bool gatePasses) => !heldOver ? GambleOffArt : gatePasses ? GambleOnArt : GambleRefusedArt;
-
-    /// <summary>PROJECT: the quote line's text for a shown or hero item (the original's hover quote 0x578330 prints a generated phrase of the
-    /// merchant's with the price; the generated lines are not built): the item, its unit price, or why it has none; a follower's window has
-    /// no quote (0x578330 returns at once there).</summary>
-    public static string Quote(AreaBarterLine line, bool sale, bool follower)
-    {
-        ArgumentNullException.ThrowIfNull(line);
-        if (follower) return string.Empty;
-        var verb = sale ? "Sell" : "Buy";
-        return line.Quote.Price > 0
-            ? $"{verb} {line.Text}: {line.Quote.Price}{(line.Count > 1 ? " each" : string.Empty)}"
-            : $"{verb} {line.Text}: no price ({line.Quote.Refusal})";
-    }
-
-    /// <summary>The item's quote in the window's view: a hero item's sale, a shown item's buy; empty for an item that is neither.</summary>
-    public static string Quote(AreaBarterView view, string? item)
-    {
-        ArgumentNullException.ThrowIfNull(view);
-        if (item is null) return string.Empty;
-        if (view.Hero.FirstOrDefault(line => line.Entity == item) is { } sold) return Quote(sold, sale: true, view.Merchant.Follower);
-        if (view.WornWares.FirstOrDefault(line => line.Entity == item) is { } wornWare) return Quote(wornWare, sale: false, view.Merchant.Follower);
-        return view.Wares.FirstOrDefault(line => line.Entity == item) is { } bought ? Quote(bought, sale: false, view.Merchant.Follower) : string.Empty;
-    }
 }
 
 /// <summary>

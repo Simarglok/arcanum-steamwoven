@@ -117,11 +117,12 @@ public partial class ViewerToolsApp
             var overlay = session.QueryGoals().RunsOf(entity).SingleOrDefault(r => r.Bottom.Goal == GoalType.DestroyObject);
             Require(overlay is { Top.Goal: GoalType.EyeCandyCallback }, "the eye candy plays with goal 32 under it");
 
-            var frames = 0; var during = false; var poolAt = -1;
+            var frames = 0; var during = false; var poolAt = -1; var hiddenFrames = 0;
             // frames: the effect's length counted in the stage's own steps of 50 ms
             for (; frames < 120 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity); frames++)
             {
                 Frame();
+                if ((session.QueryObjectFlags(entity).Object(0) & AreaBodyStyleRules.DontDraw) != 0 && !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, entity)) hiddenFrames++;
                 if (poolAt < 0 && Pool() is not null) poolAt = frames;
                 if (frames != 16) continue;
                 Require(ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Tag == run) == true, "the effect shows on the target");
@@ -140,7 +141,7 @@ public partial class ViewerToolsApp
             var expected = things.Where(item => inventory.Seed.Items.Any(i => i.Entity == item && i.Facts is { Invulnerable: true })).ToArray();
             Require(lying.ToHashSet().SetEquals(expected), $"only invulnerable things lie on the ground: {string.Join(",", lying)} of {things.Length}");
             await Picture("after");
-            GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50,
+            GD.Print("ARC-MAGIC-5821 native-smoke disintegrate PASS " + System.Text.Json.JsonSerializer.Serialize(new { map.RuntimeMap, Target = target.Row.PrototypeNumber, Things = things.Length, Kept = lying.Length, Experience = gained, DestroyedAfterMs = frames * 50, HiddenFrames = hiddenFrames,
                 PoolAfterMs = poolAt < 0 ? (int?)null : poolAt * 50, PoolStays = Pool() is not null, Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally

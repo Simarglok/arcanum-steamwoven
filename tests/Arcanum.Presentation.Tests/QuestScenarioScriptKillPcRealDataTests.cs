@@ -55,9 +55,13 @@ public sealed class QuestScenarioScriptKillPcRealDataTests
 
             var cell = world.HeroCell;
             var placed = new MapPlacedScript(MapTransitionTrigger.TileEntry, new(0, 0), -1, new(cell.X, cell.Y), 0, 0, AltarKillScript);
+            var left = session.QueryLife(SessionLifeTarget.Hero).View!.Status.HitPoints;
+            world.SpellCaster!.TakeDamageSteps();
             var ran = world.Transfers!.PlacedRunner!(placed, _ => null);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, $"the altar script {AltarKillScript} applies: {ran.Detail}");
             Assert.IsTrue(HeroDead(), "the script's kill left the hero dead");
+            var number = world.SpellCaster.TakeDamageSteps().Single();
+            Assert.AreEqual((SessionSpellCaster.Hero, left), (number.Victim, number.Damage.HitPointDamage), "ARC-UI-5915: the kill floats the hit points it took");
             death.Tick(FrameMilliseconds, host);
             Assert.AreEqual(AreaDeathStage.Waiting, death.Stage, "the death watcher sees the death");
             Assert.IsTrue(session.QueryScriptCalls().Count >= 1, "the script scheduled its call");
