@@ -57,7 +57,7 @@ public partial class ViewerToolsApp
             area.PressAt(AreaInventoryGridArea.CellCentre(item.Slot));
             require(area.Held?.Entity == item.Entity, $"[{tag}] the press took {item.Entity} into the hand");
             var over = area.ScreenPointForSelfTest(new Vector2(AreaInventoryDrag.GridX - 60, AreaInventoryDrag.GridY + 120));
-            GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
+            GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over }, true);
             await WaitFramesResampledAsync(frames);
             await frames(4);
             await CaptureHudAsync($"items-{tag}-hand", frames);
@@ -85,8 +85,9 @@ public partial class ViewerToolsApp
         {
             if (facts!.Prototype(number) is not { Object: { } row } || !Enum.IsDefined((SessionItemType)row.Type)) { GD.Print($"ARC-UI-6180 item windows: prototype {number} is no item"); continue; }
             var kind = new SessionItemKind((SessionItemType)row.Type, number, row.Name, row.Description);
-            if (container is not null && session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item is { } stored)
-                _ = session.GiveItemToContainer(session.Version, container, stored, AreaInventoryHost.DiagnosticInsertCheck);
+            if (container is not null && session.CreateItemForHero(session.Version, kind, AreaInventoryHost.DiagnosticInsertCheck, AreaEvents.ItemScriptHost).Item is { } stored
+                && session.GiveItemToContainer(session.Version, container, stored, AreaInventoryHost.DiagnosticInsertCheck, scripts: AreaEvents.ItemScriptHost) is { Disposition: not GameSessionDisposition.Changed } refused)
+                GD.Print($"ARC-UI-6180 item windows: prototype {number} does not go into the container ({refused.Failure}, {refused.Verdict})");
             var own = session.CreateItemForHero(session.Version, kind, _inventoryHost!.InsertCheck, AreaEvents.ItemScriptHost);
             if (own.Item is { } entity && session.QueryHeroGrid().Items.Any(item => item.Entity == entity)) made.Add((entity, kind));
             if (trader is not null) _ = session.AddItemToNpc(session.Version, trader, kind, AreaInventoryHost.DiagnosticInsertCheck);
