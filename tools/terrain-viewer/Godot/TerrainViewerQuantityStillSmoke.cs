@@ -8,8 +8,8 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The still-picture step of the stage inv-ui: a stack asked about through real pointer events (a right release, a drag) moves nothing on the screen but the quantity pane. Every frame of
-// the opening and of the closing is compared with the picture before it, in the item window (without its lens, which shows the living world, and the asked item's own cells) and in the bottom strip
-// around the pane; the world's view is held by the camera. Both rule modes, the HD option on and off. ARC_QUANTITY_STILL_CAPTURE: a folder for the pictures (never in git).
+// the opening and of the closing is compared with the picture before it, in the item window (without its lens, which shows the living world; the barter window also without the asked item's cells), in the top strip without
+// its clock and in the bottom strip around the pane; the world's view is held by the camera. Both rule modes, the HD option on and off. ARC_QUANTITY_STILL_CAPTURE: a folder for the pictures (never in git).
 public partial class ViewerToolsApp
 {
     private const int QuantityStillFrames = 3;
@@ -179,7 +179,7 @@ public partial class ViewerToolsApp
         QuantityStillRequire(image.SavePng(System.IO.Path.Combine(folder, name + ".png")) == Error.Ok, "the capture was saved");
     }
 
-    // The pixels of the item window and of the bottom strip outside the pane that differ between the two pictures.
+    // The pixels of the item window and of both strips, outside the pane, that differ between the two pictures.
     private int QuantityStillDifference(Image before, Image now, Rect2 window, int slot, AreaInventoryGridArea area)
     {
         var visible = GetViewport().GetVisibleRect().Size;
@@ -187,10 +187,14 @@ public partial class ViewerToolsApp
         var scale = new Vector2(before.GetWidth(), before.GetHeight()) / visible;
         var strip = _gameBarPanel!.ScreenFrame(visible);
         var unit = area.FrameScale;
-        // The asked item's art, at most 4 x 4 cells from its slot, is taken off the grid by the barter window (ledger QW2).
-        var cells = new Rect2(window.Position + (AreaInventoryGridArea.CellCentre(slot) - Vector2.One * AreaInventoryDrag.CellPixels / 2) * unit, Vector2.One * 4 * AreaInventoryDrag.CellPixels * unit);
-        Rect2[] left = [.. AreaRoundView.VisibleRects().Select(rect => rect.Grow(3 * unit)), cells, _quantityPaneView!._background.GetGlobalRect().Grow(1)];
-        Rect2[] held = [window, new(strip.Origin + new Vector2(0, AreaGameBarLayout.BottomTop) * strip.Scale, new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight) * strip.Scale)];
+        Rect2 Bar(float x, float y, float width, float height) => new(strip.Origin + new Vector2(x, y) * strip.Scale, new Vector2(width, height) * strip.Scale);
+        // The clock's window runs with the game time.
+        List<Rect2> left = [.. AreaRoundView.VisibleRects().Select(rect => rect.Grow(3 * unit)), _quantityPaneView!._background.GetGlobalRect().Grow(1),
+            Bar(AreaClockLayout.WindowX, AreaClockLayout.WindowY, AreaClockLayout.WindowWidth, AreaClockLayout.WindowHeight)];
+        // The barter window takes the asked item's art, at most 4 x 4 cells from its slot, off the grid (ledger QW2).
+        if (ReferenceEquals(area, _barterPanel?._area))
+            left.Add(new(window.Position + (AreaInventoryGridArea.CellCentre(slot) - Vector2.One * AreaInventoryDrag.CellPixels / 2) * unit, Vector2.One * 4 * AreaInventoryDrag.CellPixels * unit));
+        Rect2[] held = [window, Bar(0, 0, AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.TopHeight), Bar(0, AreaGameBarLayout.BottomTop, AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight)];
         var (width, height) = (before.GetWidth(), before.GetHeight());
         using var first = (Image)before.Duplicate();
         using var second = (Image)now.Duplicate();
