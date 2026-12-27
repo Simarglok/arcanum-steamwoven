@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Godot;
@@ -60,8 +61,9 @@ public partial class AreaInventoryGridArea : Control
     /// <summary>ARC-UI-1120 (BW6): a cycle button of the barter window's follower background was pressed and released over it: 0 the left (previous
     /// follower), 1 the right (next).</summary>
     public event Action<int>? CycleRequested;
-    /// <summary>ARC-UI-5614 (IW49): whether the cycle buttons are silent, as the original's (the rule switch <c>FollowerCycleButtonsSilent</c>); unset, they click.</summary>
-    public Func<bool>? CycleButtonsSilent { get; set; }
+    /// <summary>The rules in play for the window's buttons: whether the cycle buttons are silent (<see cref="InterfaceRuleProfile.FollowerCycleButtonsSilent"/>, IW49) and whether a press begun elsewhere presses the button it is
+    /// dragged onto (<see cref="InterfaceRuleProfile.HeldListPressRepeats"/>, CHW29). Unset or null, Steamwoven's.</summary>
+    public Func<InterfaceRuleProfile?>? InterfaceRules { get; set; }
     /// <summary>ARC-UI-1924 (IW46): a stat hot spot was pressed (also at each repeat of a held press, ARC-UI-4289) or entered by the pointer: the weapon or armour stat lines of the hero or the other party, with the ratings
     /// the window shows for them (null when the reader gave none).</summary>
     public event Action<AreaStatRequest>? StatRequested;
@@ -622,7 +624,7 @@ public partial class AreaInventoryGridArea : Control
 
     private void ButtonSound(AreaWindowButton button, int sound)
     {
-        if (button is AreaWindowButton.CycleLeft or AreaWindowButton.CycleRight && CycleButtonsSilent?.Invoke() == true) return;
+        if (button is AreaWindowButton.CycleLeft or AreaWindowButton.CycleRight && InterfaceRules?.Invoke()?.FollowerCycleButtonsSilent == true) return;
         SoundRequested?.Invoke(sound);
     }
 
@@ -650,14 +652,17 @@ public partial class AreaInventoryGridArea : Control
     }
 
     /// <summary>
-    /// The polled mouse of a held left press (ledger CHW29): a due repeat presses the held push button again, or, when none is held, the button the pointer was dragged onto, with or without an item in hand. A repeat over an
+    /// The polled mouse of a held left press (ledger CHW29): a due repeat presses the held push button again. Under the Original rules, when none is held, it presses the button the pointer was dragged onto, with or without an item in hand;
+    /// in Steamwoven a button answers only a press that began on it (ARC-UI-5667). A repeat over an
     /// item lifts nothing (IW44; the original lifts it when the press began on a button, a technical slip not built, ARC-UI-5614).
     /// </summary>
     internal void PollHeld(long now)
     {
         // A window that is hidden or asks a question gets no release: nothing is held in it any more.
         if (!IsVisibleInTree() || Blocked || _view is null) _press.Drop();
-        if (_press.Poll(PressButtonAt(_pointer / _scale), now) is { } button) PressOn(button);
+        var at = PressButtonAt(_pointer / _scale);
+        if (at != _press.Held && InterfaceRules?.Invoke()?.HeldListPressRepeats != true) at = null;
+        if (_press.Poll(at, now) is { } button) PressOn(button);
         if (!_press.Down) _polled = false;
     }
 

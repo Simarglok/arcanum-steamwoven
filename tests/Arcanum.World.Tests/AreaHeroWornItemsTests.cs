@@ -42,9 +42,12 @@ public sealed class AreaHeroWornItemsTests
     private static AreaObjectRecord Held(int hitPoints) => Row(HeroItem, 14, Prototype, Beside, [.. ItemBlock(hitPoints, 0), Field(59, 0x1), Field(60, 0), Field(61, 0)]);
 
     // The NPC's weapon, which damages armour at every hit (weapon flag 0x100).
-    private static AreaObjectRecord ArmourBreaker() => Row(NpcWeapon, 5, 6100, null,
-        [.. ItemBlock(Sturdy, 1004), Field(59, (long)CombatWeaponFlags.DamageArmor), Field(61, 100), Field(62, 0), Array(63, 1, 0, 0, 0, 0), Array(64, 2, 0, 0, 0, 0), Array(65, 0, 0, 0, 0, 0),
-            Field(66, 10), Field(67, 0), Field(68, 1), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 0), Field(74, -1),
+    private static AreaObjectRecord ArmourBreaker() => WeaponRow(6100, null, CombatWeaponFlags.DamageArmor, CombatWeaponFields.NoMissileArt);
+
+    /// <summary>A weapon object of <paramref name="prototype"/> with its flags and projectile art (field 127), lying at <paramref name="at"/> or held.</summary>
+    internal static AreaObjectRecord WeaponRow(int prototype, CellCoord? at, CombatWeaponFlags flags, int missileArt) => Row(NpcWeapon, 5, prototype, at,
+        [.. ItemBlock(Sturdy, 1004), Field(59, (long)flags), Field(61, 100), Field(62, 0), Array(63, 1, 0, 0, 0, 0), Array(64, 2, 0, 0, 0, 0), Array(65, 0, 0, 0, 0, 0),
+            Field(66, 10), Field(67, 0), Field(68, 1), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 0), Field(74, missileArt),
             Field(76, 0), Field(77, 0), Field(78, 0), Field(79, 0), Field(80, 0), Field(81, 0)]);
 
     private static AreaObjectRecord Npc() => Row(0, 16, 28359, Beside,
@@ -95,7 +98,7 @@ public sealed class AreaHeroWornItemsTests
         CriticalHitChart = CriticalHitChart.Cutting, CriticalMissChart = CriticalMissChart.Bladed,
     };
 
-    private static Fight Open(Origin origin, EquipmentSlot slot, int hitPoints, EquipmentWeapon? weapon = null)
+    private static Fight Open(Origin origin, EquipmentSlot slot, int hitPoints, EquipmentWeapon? weapon = null, int complexity = 0)
     {
         var type = slot == EquipmentSlot.Weapon ? SessionItemType.Weapon : SessionItemType.Armor;
         var kind = new SessionItemKind(type, Prototype, 6000, 6001);
@@ -116,7 +119,7 @@ public sealed class AreaHeroWornItemsTests
         if (origin == Origin.Taken) Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, item, _ => SessionInsertVerdict.Accepted).Disposition);
         var wearable = new EquipmentItem
         {
-            Kind = weapon is null ? EquipmentItemKind.Armor : EquipmentItemKind.Weapon, HitPoints = hitPoints, MaxHitPoints = hitPoints, Weapon = weapon,
+            Kind = weapon is null ? EquipmentItemKind.Armor : EquipmentItemKind.Weapon, HitPoints = hitPoints, MaxHitPoints = hitPoints, Weapon = weapon, MagickTechComplexity = complexity,
             Armor = weapon is null ? new EquipmentArmor { Coverage = slot == EquipmentSlot.Helmet ? ArmorCoverage.Helmet : ArmorCoverage.Torso, Sizes = ArmorSizes.Small | ArmorSizes.Medium | ArmorSizes.Large } : null,
         };
         var worn = session.Equip(session.Version, item, slot, new(kind, [], false, wearable), (_, _) => true, _ => SessionInsertVerdict.Accepted);
@@ -170,12 +173,31 @@ public sealed class AreaHeroWornItemsTests
             {
                 Assert.AreEqual((fight.Item, SessionCriticalStepOutcome.Dropped), (drop.Entity, drop.Outcome));
                 Assert.AreEqual(fight.Item, fight.Session.QueryPlacedItems().Single().Entity, "it lies on the ground");
+                Assert.IsTrue(AreaHeroAutoSwitch.LostToOwnMiss(true, result.Resolution, result.Criticals, result.Wear), "which asks the auto switch (ledger R6326-1)");
+                Assert.IsFalse(AreaHeroAutoSwitch.LostToStrike(true, result), "and is no strike on the hero");
                 Assert.AreEqual(0, fight.Session.QueryEquipment().Worn.Count);
                 return;
             }
             fight.Heal();
         }
         Assert.Fail("no critical self-hit that drops the weapon within the bounded run");
+    }
+
+    [TestMethod]
+    public void A_technological_weapon_that_fails_at_a_wall_in_magickal_hands_asks_the_auto_switch()
+    {
+        using var fight = Open(Origin.Made, EquipmentSlot.Weapon, Sturdy, Blade, complexity: -100);
+        fight.Session.HeroGround = () => new(100);
+        for (var blow = 0; blow < 4000; blow++)
+        {
+            var result = fight.Session.AttackObject(fight.Session.Version, new SessionObjectAttack { Wall = true, Distance = 1, HeroWorn = fight.Combat.HeroWornNow(fight.Session, fight.Kit) });
+            Assert.AreEqual((GameSessionFailure.None, GameSessionFailure.None, AttackOutcome.CriticalMiss), (result.Failure, result.StepFailure, result.Resolution!.Outcome));
+            var asked = AreaHeroAutoSwitch.LostToOwnMiss(true, result.Resolution, result.Criticals, result.Wear);
+            if (fight.Session.QueryEquipment().Worn.Count == 0) { Assert.IsTrue(asked, "the weapon left the hand"); return; }
+            Assert.IsFalse(asked, "the weapon is still in the hand");
+            fight.Heal();
+        }
+        Assert.Fail("no critical miss that takes the weapon within the bounded run");
     }
 
     [TestMethod]

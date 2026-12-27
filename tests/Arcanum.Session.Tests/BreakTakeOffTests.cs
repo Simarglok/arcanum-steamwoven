@@ -52,6 +52,8 @@ public sealed class BreakTakeOffTests
         public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) { log.Add($"wear {item}"); return SessionItemTriggerResult.None; }
         public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) { log.Add($"unwear {item} {holder} {eventMask == ItemSpellTriggerRules.Unwear}"); return SessionItemTriggerResult.None; }
         public SessionItemTriggerResult Remove(string item, string holder) { log.Add($"removal spells {item}"); return SessionItemTriggerResult.None; }
+        public SessionItemTriggerResult EndRuns(string item, string holder) { log.Add($"end runs {item}"); return SessionItemTriggerResult.None; }
+        public SessionItemTriggerResult Drop(string item, string holder) { log.Add($"drop spells {item} {holder}"); return SessionItemTriggerResult.None; }
     }
 
     private static SessionWearSide HeroSide(GameSessionOwner owner) => new()

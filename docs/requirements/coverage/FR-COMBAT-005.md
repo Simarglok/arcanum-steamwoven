@@ -18,7 +18,7 @@ a throw or shot is never one.
 
 The hit chance for the combat panel is computed by `AttackChanceRules` without rolls (the common attack check, ARC-UI-124).
 
-With the `auto switch` setting on, the hero's weapon that the attack's wear broke is replaced at once by the best weapon left for the struck target (0x4B5580 → 0x4B83E0 → 0x465170, ARC-COMBAT-1720; also after an attack with no ammunition, 0x4B3170, and a strike that took the struck hero's weapon, 0x4B4390, ARC-COMBAT-1738, a weapon the crippled arm dropped among them, [R5765-1](../../research/ledger/ARC-MAGIC-5765.md); not after the hero's own critical miss, #6326).
+With the `auto switch` setting on, the hero's weapon that the attack's wear broke is replaced at once by the best weapon left for the struck target (0x4B5580 → 0x4B83E0 → 0x465170, ARC-COMBAT-1720; also after an attack with no ammunition, 0x4B3170, and a strike that took the struck hero's weapon, 0x4B4390, ARC-COMBAT-1738, a weapon the crippled arm dropped among them, [R5765-1](../../research/ledger/ARC-MAGIC-5765.md); after the hero's own critical miss: [ARC-COMBAT-6326](FR-COMBAT-005.ARC-COMBAT-6326.md)).
 
 Every resolved hit tells the host before its damage step, which runs the weapon's hit and critical-hit scripts and the attacker's critter-hits script (ARC-SCRIPT-1483, ledger CP1–CP5; the installed poison weapon scripts too since ARC-SCRIPT-1562, CP7–CP10, and the area and alignment weapons since ARC-SCRIPT-1661, CP11–CP13).
 

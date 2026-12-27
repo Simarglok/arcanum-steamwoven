@@ -6,6 +6,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Data.Objects;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
@@ -260,6 +261,13 @@ public sealed partial class QuestWorld
         if (!AreaHeroAutoSwitch.LostToSpell(AutoSwitchWeapons, step)) return;
         (long, long)? caster = step.Attacker is { } attacker && _ai?.Tile(attacker) is { } at ? (at.X, at.Y) : null;
         AreaHeroAutoSwitch.Wield(Session, Inventory, _premade?.KitWear, (_extraArt ??= new(_stack)).CritterArtExists, caster, (HeroCell.X, HeroCell.Y), false);
+    }
+
+    // The viewer's HeroWeaponLostToOwnMiss.
+    private void WieldAfterOwnMiss(AttackResolution? resolution, IReadOnlyList<SessionCriticalStep> criticals, SessionAttackWearResult? wear)
+    {
+        if (AreaHeroAutoSwitch.LostToOwnMiss(AutoSwitchWeapons, resolution, criticals, wear))
+            AreaHeroAutoSwitch.Wield(Session, Inventory, _premade?.KitWear, (_extraArt ??= new(_stack)).CritterArtExists, AreaHeroAutoSwitch.OwnHint(Session));
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 // 50 ms after the start, each next 62 ms after it, run by the frame step even behind the pause): the step's game time jumps the
 // session clock, a discovered area becomes known. The journey ends by its landing (WT12), or by W or a controller cancel
 // (Escape opens the in-play menu over the map instead, ARC-DEV-111, and the steps go on behind its pause), which lands where it stands; the panel closes and the start map loads around the landing as a transfer does, the session and
-// following companions carried. The panel refuses on another map, in combat mode, with a transfer pending and without the data.
+// following companions carried. Off the start map the map shows the map's own area and takes no waypoint (WorldMapStand); it refuses on a map without an area, in combat mode, with a transfer pending and without the data.
 // When the landing load fails, the start map reloads where the PC stood, with the journey's hours and discoveries kept. Not
 // modelled: travel music, hiding the party, encounters, town maps (whose sectors the original keeps off the walkable world map).
 // ARC-DEV-050: in debug mode (ViewerDebugMode) W opens on any map; the panel lists every area and Teleport lands the PC at the
@@ -196,7 +196,7 @@ public partial class TerrainViewerApp
         _worldMapPanel.TravelRequested += StartWorldMapTravel;
         _worldMapPanel.ClearRequested += () => { if (_worldMap?.Clear() == true) RenderWorldMap(null); };
         _worldMapPanel.RemoveRequested += WorldMapRemoveWaypoint;
-        _worldMapPanel.TownWaypointRefused += refusal => GD.Print($"ARC-UI-092 town waypoint refused {refusal} waypoints={_townWaypoints.Count}");
+        _worldMapPanel.TownWaypointRefused += refusal => { GD.Print($"ARC-UI-092 town waypoint refused {refusal} waypoints={_townWaypoints.Count}"); PostWorldMapRefusal(AreaWorldMapMessages.Of(refusal)); };
         _worldMapPanel.TownTravelRequested += StartTownTravel;
         BindMapNoteEntry(_worldMapPanel);
         _worldMapPanel.TownNotesChanged += (town, notes) => { if (_areaSession is { } owner) RecordTownNotes(owner, town, notes); };
@@ -220,61 +220,65 @@ public partial class TerrainViewerApp
         };
     }
 
+    private void RefuseWorldMap(WorldMapOpenRefusal refusal, string why)
+    {
+        var number = AreaWorldMapMessages.Of(refusal);
+        _worldMapStatus = number is null ? why : $"{why} (message {number})";
+        GD.Print($"ARC-UI-048 world map refused {refusal}: {_worldMapStatus}");
+        PostWorldMapRefusal(number);
+        RefreshAreaStatus();
+    }
+
+    /// <summary>The player's own text of a refusal in the message window; nothing without a number or while the files are not read.</summary>
+    private void PostWorldMapRefusal(int? number)
+    {
+        if (number is null) return;
+        if (_worldMapArtTask is { IsCompletedSuccessfully: true } read && read.Result.Refusal(number) is { } entry) PostMessage(entry, "world map refused");
+        else GD.Print($"ARC-UI-6312 message {number} not read: the refusal is silent");
+    }
+
     private protected void OpenWorldMap()
     {
-        if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap)) return;
-        // ARC-WORLD-1159 (0x560720): the opener is refused (message 602) for 4,000 real milliseconds after an encounter.
-        if (_encounterAftermath.Locked(_clockHostMs))
-        {
-            _worldMapStatus = "the world map cannot be opened right now (message 602)";
-            GD.Print("ARC-WORLD-1159 world map refused after an encounter");
-            RefreshAreaStatus();
-            return;
-        }
-        // ARC-UI-1940 (WM3, ledger VC60): a PC in combat mode asks the exit gate (0x4B3D90) with the threat facts; a gate that refuses gives message 600 and no map, one that allows
+        // A dead or unconscious hero is refused before everything else and without a word (0x45D8D0, 0x45D800, WM3).
+        if (!WorldMapActive || !WindowCanOpen(InterfaceMode.WorldMap) || WindowRefusedForHero(InterfaceMode.WorldMap)) return;
+        // The original's order (0x5607E0, WM3): message 602 for 4,000 real milliseconds after an encounter (0x560720), 605 in a sector a script blocked (0x4D0EE0), 600 under attack.
+        // ARC-UI-1940 (WM3, ledger VC60): a PC in combat mode asks the exit gate (0x4B3D90) with the threat facts; a gate that refuses gives no map, one that allows
         // leaves combat mode (0x4B3F20) and the open goes on (a stunned hero the leave refuses goes on too, as the dialog start does). The gate is asked first, as in the original;
-        // the hero leaves only once this viewer's own refusals below (the loaded data, the start map, a pending transfer, a moving actor) have let the open through.
-        if (HeroInCombatMode && !_areaSession!.QueryCanExitCombatMode(CombatExitFacts()))
-        {
-            _worldMapStatus = $"the world map cannot be opened: {AreaHeroCombatHost.Refusal(SessionCombatModeRefusal.UnderAttack)} (message 600)";
-            GD.Print("ARC-UI-1940 world map refused under attack (message 600)");
-            RefreshAreaStatus();
-            return;
-        }
+        // the hero leaves only once this viewer's own refusals below (the loaded data, a map without an area, a pending transfer, a moving actor) have let the open through.
+        var pc = PcCell();
+        var barred = _encounterAftermath.Locked(_clockHostMs) ? WorldMapOpenRefusal.AfterEncounter
+            : _areaSession!.QuerySectorBlocked(new SessionMapId(CurrentAreaMap), pc.X / 64, pc.Y / 64) ? WorldMapOpenRefusal.SectorBlocked
+            : HeroInCombatMode && !_areaSession.QueryCanExitCombatMode(CombatExitFacts()) ? WorldMapOpenRefusal.UnderAttack : WorldMapOpenRefusal.None;
+        if (barred != WorldMapOpenRefusal.None) { RefuseWorldMap(barred, "the world map cannot be opened"); return; }
         AdoptWorldMapData();
         // ARC-UI-084 (WM5, WM65): a PC in a sector with a town map is not on the walkable world and the original look opens on the town map, on any map.
         var art = AdoptWorldMapArt();
         var artLook = DebugMode ? null : art;
-        // ARC-MAGIC-038: the teleport mode picks areas of the world map wherever the PC is, so the town map is not shown for it and the start-map refusal is off.
+        // ARC-MAGIC-038: the teleport mode picks areas of the world map wherever the PC is, so the town map is not shown for it.
         var teleport = _teleportMode is not null;
         var townNumber = artLook is not null && !_worldMapTownGateOffForSmoke && !teleport ? PcTownMapNumber() : 0;
         var townLoading = townNumber > 0 && _townMapSource is null && _townMapTask is { IsCompleted: false };
         var townShow = townLoading ? null : TownMapShowFor(townNumber, PcCell().X, PcCell().Y);
         // ARC-UI-5405: a hero in a town off the start map is refused below only while the art, which the town map needs, is still read.
         var artLoading = !DebugMode && !teleport && !_worldMapTownGateOffForSmoke && _worldMapArtTask is { IsCompleted: false } && PcTownMapNumber() > 0;
-        string? refused = _worldMapData is not { Data: { } data } ? $"world-map data {(_worldMapData is null ? "loading" : _worldMapData.Status.ToString())}"
-            : townLoading || artLoading ? "the town maps are still loading"
-            : _readyArea!.Snapshot.RuntimeMap != data.StartRuntime && !DebugMode && !teleport && townShow is null ? $"only on the start map ({data.StartMap})"
-            : AreaTransferPending ? "a transfer is pending"
-            : !HeroSettledForWorldMap ? "the actor is moving"
-            : null;
-        if (refused is not null)
+        // The party's place on the picture (WM7): the hero's own on the start map, elsewhere the location of the map's area, where nothing but looking is possible.
+        WorldMapStand? stand = _worldMapData?.Data is { } world ? WorldMapStand.At(world, CurrentAreaMap, new(pc.X, pc.Y), townNumber != 0, _areaSession!.Rules.Travel) : null;
+        var (refused, why) = _worldMapData is not { Data: { } data } ? (_worldMapData is null ? WorldMapOpenRefusal.Loading : WorldMapOpenRefusal.NotAvailable, $"world-map data {(_worldMapData is null ? "loading" : _worldMapData.Status.ToString())}")
+            : townLoading || artLoading ? (WorldMapOpenRefusal.Loading, "the town maps are still loading")
+            : stand is null && !DebugMode && !teleport && townShow is null ? (WorldMapOpenRefusal.NotAvailable, "the map belongs to no area")
+            : AreaTransferPending ? (WorldMapOpenRefusal.TransferPending, "a transfer is pending")
+            : !HeroSettledForWorldMap ? (WorldMapOpenRefusal.HeroMoving, "the actor is moving")
+            : (WorldMapOpenRefusal.None, "");
+        if (refused != WorldMapOpenRefusal.None)
         {
-            _worldMapStatus = refused;
-            GD.Print("ARC-UI-048 world map refused " + refused);
             // ARC-UI-5405: the press waits for the files (TakeWorldMapPress); the teleport spell's own open does not.
-            if (!teleport && (_worldMapData is null || townLoading || artLoading)) _worldMapPress = WorldMapPressNow();
-            RefreshAreaStatus();
+            if (!teleport && refused == WorldMapOpenRefusal.Loading) _worldMapPress = WorldMapPressNow();
+            RefuseWorldMap(refused, why);
             return;
         }
         LeaveCombatModeForWorldMap();
-        var session = (AreaGridSession)_worldActor.Session!;
-        var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        // ARC-DEV-050: off the start map (debug mode only) the view has no position and only teleports.
-        var onStart = _readyArea!.Snapshot.RuntimeMap == _worldMapData!.Data!.StartRuntime && townNumber == 0;
-        // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0), so its view takes a position off the start map too, the location of the map's own area, and the picture's clicks reach the pick.
-        TravelLocation? start = onStart ? new(cell.X, cell.Y) : teleport ? AreaSpellTeleport.MapAreaLocation(_worldMapData.Data, _readyArea.Snapshot.RuntimeMap) ?? default(TravelLocation) : null;
-        var worldMap = _worldMap = new AreaWorldMap(_worldMapData.Data, _areaSession!, start) { TravelCheck = WorldMapTravelCheck };
+        // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0): its view is walkable everywhere, so the picture's clicks reach the pick; StartWorldMapTravel refuses its journey.
+        var worldMap = _worldMap = new AreaWorldMap(_worldMapData!.Data!, _areaSession!, stand?.Location ?? (teleport ? default(TravelLocation) : null), teleport || stand?.Walkable == true) { TravelCheck = WorldMapTravelCheck, StopPartyAttacks = StopPartyForWorldMap };
         if (_worldMapPanel is null) CreateWorldMapPanel();
         _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");
@@ -289,7 +293,7 @@ public partial class TerrainViewerApp
             return;
         }
         _worldMapStatus = null; _worldMapMessage = null;
-        GD.Print($"ARC-UI-048 world map open position=({worldMap.Position.X},{worldMap.Position.Y}) onStartMap={onStart} debugMode={DebugMode} "
+        GD.Print($"ARC-UI-048 world map open position=({worldMap.Position.X},{worldMap.Position.Y}) walkable={worldMap.Walkable} debugMode={DebugMode} "
                  + $"known={_areaSession!.QueryKnownAreas().Count} rules={_areaSession.Rules.Travel.Name}");
         RefreshReadyStatus();
     }
@@ -479,17 +483,9 @@ public partial class TerrainViewerApp
     {
         if (!WorldMapOpen || _worldMap is null) return;
         var refusal = add();
-        var message = refusal switch
-        {
-            AreaWorldMapRefusal.None => null,
-            AreaWorldMapRefusal.NoRoute => "no route there (the original's message 601): add waypoints around mountains or water",
-            AreaWorldMapRefusal.TooMany => "at most 30 waypoints",
-            AreaWorldMapRefusal.Travelling => "travelling: waypoints are set before the journey",
-            AreaWorldMapRefusal.NotOnStartMap => "not on the start map: no journey from here (teleport only)",
-            _ => "off the map",
-        };
         GD.Print($"ARC-UI-048 waypoint {what} refusal={refusal} waypoints={_worldMap.Waypoints.Count}");
-        RenderWorldMap(message);
+        PostWorldMapRefusal(AreaWorldMapMessages.Of(refusal));
+        RenderWorldMap(AreaWorldMapMessages.WaypointNote(refusal));
     }
 
     // ARC-UI-085, WM98: a right release or Delete removes the selected waypoint, or the last; during a journey the last one goes and the journey is left (the PC lands where it stands).
@@ -525,13 +521,7 @@ public partial class TerrainViewerApp
             CloseWorldMapByPlayer();
             return;
         }
-        RenderWorldMap(refusal switch
-        {
-            AreaWorldMapRefusal.None => null,
-            AreaWorldMapRefusal.NotOnStartMap => "not on the start map: no journey from here (teleport only)",
-            AreaWorldMapRefusal.ActionsRefused => "the hero's action cannot be interrupted: try again in a moment",
-            _ => "nothing to travel to: add a waypoint",
-        });
+        RenderWorldMap(AreaWorldMapMessages.JourneyNote(refusal));
     }
 
     /// <summary>ARC-MAGIC-059 (0x565140, ledger WT9, UE6): the travel start check, before the journey and before each later segment. The hero's running
@@ -542,6 +532,12 @@ public partial class TerrainViewerApp
         if (HeroRunsHost() is { } runs && !runs.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "TRAVEL_START")) return false;
         SpellCasterNow()?.EndMaintainedSpells(SessionSpellCaster.Hero);
         return true;
+    }
+
+    // The followers stop their fights as the journey is entered (0x4AA4A0); the map object lifts it at every end.
+    private void StopPartyForWorldMap()
+    {
+        if (AreaAiHostNow()?.StopPartyAttacks() is { } stop) GD.Print($"world map journey: followers stopped={stop.Steps.Count} result={stop.Disposition} {stop.Failure}");
     }
 
     private protected void RenderWorldMap(string? message)
@@ -612,13 +608,13 @@ public partial class TerrainViewerApp
     /// the session's change of place (caller <see cref="ChangeOfPlaceCaller.WorldMapLanding"/>, blank-screen flag alone), requested for
     /// the start map and pinged in the same frame (<see cref="TerrainViewerApp.RequestWorldMapLanding"/>).</summary>
     private protected void LandWorldMap(TravelLocation landing, string why, bool teleport = false, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
-        ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags, bool? onStartMap = null)
+        ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags)
     {
         var steps = _worldMap?.Steps ?? 0; var hours = (_worldMap?.GameMs ?? 0) / WorldJourney.MsPerSector;
-        // ARC-MAGIC-038: the area portal lands from outside the window (no world map object): the shown map says whether the PC is on the start map.
-        var onStart = onStartMap ?? _worldMap?.OnStartMap != false;
+        // The shown map says whether the PC is on the start map: the teleport spell and the area portal land from any map.
         var startMap = _worldMapData?.Data?.StartMap;
         var startRuntime = _worldMapData?.Data?.StartRuntime;
+        var onStart = startRuntime == CurrentAreaMap;
         EndWorldMap();
         if (_worldActor.Session is not AreaGridSession session || _arguments is null || _readyMapName is null || _areaSession is not { } owner) return;
         var target = onStart ? _readyMapName : startMap;
@@ -652,6 +648,7 @@ public partial class TerrainViewerApp
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");
+        if (_worldMap is { } map && ReferenceEquals(map.Session, _areaSession)) map.Close();
         // MIG12 S8: a journey that ended any way (landing, cancel, the panel closed) leaves no travel step behind.
         _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep); _sound.StopTravelMusic();
         CloseWindowMode(InterfaceMode.WorldMap); _worldMap = null; _teleportMode = null;

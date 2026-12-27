@@ -120,7 +120,13 @@ public partial class ViewerToolsApp
             // Broken and waiting for its respawn (ledger R6293-1, R6293-2): the condition the break writes and the respawn removes.
             var condition = Arcanum.Session.MapChangeKey.ForEntity(entity, Arcanum.Session.GameSessionOwner.ObjectConditionProperty);
             Write(entity, condition, (long)Arcanum.Session.SessionObjectCondition.Off);
-            try { if (!LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_STAYED_ON_BROKEN " + entity); }
+            try
+            {
+                if (!LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_STAYED_ON_BROKEN " + entity);
+                // Broken, but switched on again by a load of its sector (ledger R6292-1).
+                Write(entity, condition, (long)Arcanum.Session.SessionObjectCondition.StandsBroken);
+                if (LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_OFF_AFTER_SECTOR_LOAD " + entity);
+            }
             finally { Write(entity, condition, null); }
             if (LightOff(owner)) throw new InvalidOperationException("SCENERY_LIGHT_NOT_RESPAWNED " + entity);
             GD.Print("ARC-SCRIPT-2585 native-smoke scenery light PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.CatalogueMap, Entity = entity, Tried = tried }));

@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
@@ -33,6 +34,8 @@ public partial class AreaItemServicePanel : CanvasLayer
     public event Action<AreaStatRequest>? StatRequested;
     /// <summary>ARC-UI-1765: the arrange button's press (3000) and release (3001) sounds.</summary>
     public event Action<int>? SoundRequested;
+    /// <summary>The rules in play for the frame's buttons (<see cref="AreaInventoryGridArea.InterfaceRules"/>).</summary>
+    public Func<InterfaceRuleProfile?>? InterfaceRules { get; set; }
     /// <summary>ARC-UI-1765: the window's holder (the hero) on the screen for the round view: its foot point in canvas units and the game view's zoom; null when it is not drawn.</summary>
     public Func<(Vector2 Foot, float Zoom)?>? HolderView { get; set; }
     /// <summary>ARC-UI-1908: the stored portraits' small images the frame draws where the original's image function answers a portrait.</summary>
@@ -97,6 +100,7 @@ public partial class AreaItemServicePanel : CanvasLayer
         _area.ArrangeRequested += () => ArrangeRequested?.Invoke();
         _area.StatRequested += request => StatRequested?.Invoke(request);
         _area.SoundRequested += id => SoundRequested?.Invoke(id);
+        _area.InterfaceRules = () => InterfaceRules?.Invoke();
         _area.HoleReleased += () => CloseRequested?.Invoke();
         _lookToggle = new Button { Name = "LookToggle", Flat = true, FocusMode = Control.FocusModeEnum.All, Alignment = HorizontalAlignment.Left, Visible = false };
         _lookToggle.Pressed += () => Callable.From(ToggleLook).CallDeferred();
