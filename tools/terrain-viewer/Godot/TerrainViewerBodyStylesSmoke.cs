@@ -283,11 +283,16 @@ public partial class ViewerToolsApp
                 await Settle(3);
             }
             Require(!session.QueryNpcDead(entity), "the critter lives for the shrunk eye candy");
-            await BodyStylesShrunkEyeCandyAsync(entity, key, Write, Settle, capture, Require);
+            await BodyStylesShrunkEyeCandyAsync(entity, key, AreaScenePlan.ScaleOf(npc.Row), Write, Settle, capture, Require);
             // A critter whose map data stores the wading flag (the sewers have such): its eye candy is lower with no flag written.
             var waders = host.Scene.Npcs.Where(n => n.Row.WorldX is not null && !session.QueryNpcDead(n.Entity) && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).Take(16).ToArray();
-            if (await Beside(waders, true) is { } wader) await BodyStylesShrunkEyeCandyAsync(wader.Npc.Entity, wader.Npc.Row.Key, Write, Settle, capture, Require, storedWading: true);
+            if (await Beside(waders, true) is { } wader) await BodyStylesShrunkEyeCandyAsync(wader.Npc.Entity, wader.Npc.Row.Key, AreaScenePlan.ScaleOf(wader.Npc.Row), Write, Settle, capture, Require, storedWading: true);
             else GD.Print($"ARC-RENDER-6240 body-styles stored-wading NONE (none of {waders.Length} wading NPCs is drawn beside the hero)");
+            // A critter with a scale of its own: its overlays have that size too, its underlay has not. The smallest or largest first.
+            var sized = host.Scene.Npcs.Where(n => n.Row.WorldX is not null && !session.QueryNpcDead(n.Entity) && AreaScenePlan.ScaleOf(n.Row) != 100)
+                .OrderByDescending(n => Math.Abs(AreaScenePlan.ScaleOf(n.Row) - 100)).Take(16).ToArray();
+            if (await Beside(sized, false) is { } scaled) await BodyStylesShrunkEyeCandyAsync(scaled.Npc.Entity, scaled.Npc.Row.Key, AreaScenePlan.ScaleOf(scaled.Npc.Row), Write, Settle, capture, Require, scaledOnly: true);
+            else GD.Print($"ARC-RENDER-6238 body-styles scaled NONE (none of {sized.Length} scaled NPCs is drawn beside the hero)");
             await BodyStylesNightLightAsync(AreaAiHostNow()!, Write, Require, capture);
             GD.Print("ARC-MAGIC-045 native-smoke body-styles PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Width = plain.Destination.Width, Height = plain.Destination.Height }));
         }
@@ -306,8 +311,8 @@ public partial class ViewerToolsApp
     // Part of stage "body-styles" (ARC-RENDER-5832, ledger R5832-1 to R5832-3): the eye candy of a critter and of the hero, a foreground with a background (the cast effect of Shrink) and an underlay (script eye candy 30, what the trap scripts play),
     // is drawn at full size, then at half size about the body's own anchor once the shrunk flag is written; under the Original rules the underlay is the cut quarter. The hero's body halves with them. With the wading flag (ledger R6240-1) all of them stand 15 pixels
     // lower, at half size too, and with the flag of walking on water at the anchor again; a critter whose map data stores the wading flag has them lower from the start.
-    private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require,
-        bool storedWading = false)
+    private async Task BodyStylesShrunkEyeCandyAsync(string npc, AreaObjectKey npcKey, int npcScale, Action<string, SessionObjectFlagField, int, bool> write, Func<int, Task> settle, string? capture, Action<bool, string> require,
+        bool storedWading = false, bool scaledOnly = false)
     {
         const int ShrinkSpell = 47, ScriptUnderlay = 30;
         var session = _areaSession!; var rules = session.Rules.Mode;
@@ -324,11 +329,13 @@ public partial class ViewerToolsApp
                 .GroupBy(b => int.Parse(b.Key.ObjectIdSha256.Split(':')[^1], System.Globalization.CultureInfo.InvariantCulture)).ToDictionary(g => g.Key, g => g.First().Value);
         }
         // What the drawn command says of the whole frame it is made from: its size and hotspot before the shrink.
-        (int Width, int Height, int HotX, int HotY) Whole(AreaDrawCommand part)
+        (int Width, int Height, int HotX, int HotY) Whole(string of, AreaDrawCommand part)
         {
             var art = ((IEyeCandyPort)this).ExtraVisuals[part.Visual]; var aid = art.RawArt;
             var percent = EyeCandyArt.Variant(aid) == EyeCandyVariant.Underlay ? 100 : EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
-            return (art.Width * percent / 100, art.Height * percent / 100, art.HotX * percent / 100, art.HotY * percent / 100);
+            percent = AreaOverlayPartRules.Percent(of == npc ? npcScale : 100, percent, EyeCandyArt.Variant(aid) == EyeCandyVariant.Underlay);
+            int At(int value) => AreaOverlayPartRules.Scaled(value, percent);
+            return (At(art.Width), At(art.Height), At(art.HotX), At(art.HotY));
         }
         async Task Step()
         {
@@ -359,7 +366,7 @@ public partial class ViewerToolsApp
                 require(body?.Hot is not null && variants.All(parts.ContainsKey), $"the body and the parts {string.Join(",", variants)} of {entry} are drawn on {who} ({name}: {string.Join(",", parts.Keys)})");
                 foreach (var variant in variants)
                 {
-                    var part = parts[variant]; var (width, height, hotX, hotY) = Whole(part); var at = part.Destination; var by = shrunk ? 1 : 0;
+                    var part = parts[variant]; var (width, height, hotX, hotY) = Whole(who, part); var at = part.Destination; var by = shrunk ? 1 : 0;
                     var lower = drop ?? (body!.WadeRows > 0 ? 15 : 0); var seat = body!.Destination.Y + body.Hot!.Value.Y + lower;
                     require((at.Width, at.Height) == (Math.Max(1, width >> by), Math.Max(1, height >> by)), $"{name}: part {variant} of {entry} on {who} is drawn {at.Width}x{at.Height} of {width}x{height}");
                     require(at.X + (hotX >> by) == body.Destination.X + body.Hot!.Value.X && at.Y + (hotY >> by) == seat, $"{name}: part {variant} of {entry} on {who} stands {lower} pixels below the body's anchor ({at}, body {body.Destination} {body.Hot})");
@@ -377,6 +384,17 @@ public partial class ViewerToolsApp
             {
                 await Check(npc, false, false, "npc-stored-wading", 15);
                 GD.Print($"ARC-RENDER-6240 body-styles stored-wading checked {npc}");
+                return;
+            }
+            if (scaledOnly)
+            {
+                session.SelectRules(RuleMode.Steamwoven);
+                await Check(npc, false, false, "npc-scaled");
+                write(npc, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, true);
+                await settle(3);
+                await Check(npc, true, false, "npc-scaled-shrunk");
+                write(npc, SessionObjectFlagField.Object, AreaBodyStyleRules.Shrunk, false);
+                GD.Print($"ARC-RENDER-6238 body-styles scaled checked {npc} scale={npcScale}");
                 return;
             }
             foreach (var (who, tag) in new[] { (npc, "npc"), (SessionSpellCaster.Hero, "hero") })

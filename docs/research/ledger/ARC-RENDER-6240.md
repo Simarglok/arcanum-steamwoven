@@ -13,4 +13,4 @@ flags a spell or script wrote over the stored ones). `WadingDrop` is the one pla
 
 **Where a player meets it.** Stored wading flags of the installed maps read on 2026-12-27: 18 creatures of `caladons sewers`, 82 of `tarant sewers-02`, 9 of `tarant sewers-01`, and some containers, scenery and items there. Every spell effect on one of them stood 15 pixels too high.
 
-**Left.** The percent is truncated, not rounded, and the object's own scale is not read (#6238). The rings ask whether the drawn body wades (the map data's flag), not the flags of the moment (part of #6282).
+**Left.** The rings ask whether the drawn body wades (the map data's flag), not the flags of the moment (part of #6282).

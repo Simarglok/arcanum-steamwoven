@@ -12,4 +12,4 @@ Source: [#5832](https://github.com/Simarglok/arcanum-steamwoven/issues/5832). It
 
 **What the viewer takes.** `AreaOverlayPartRules.PlacePart` (since #6240; `ShrinkPart` before) halves an eye-candy part; `ViewerEyeCandy` asks `AreaObjectFlags` (the flags written over the row's, the place #5831 made for both tasks) for every object with eye candy. The hero's marker now carries its hotspot, so a shrunk hero's body halves with its eye candy. Smoke stage `body-styles`.
 
-**Left.** 0x443620 also applies the art's scale index to an underlay's rectangle, not to its source; the viewer does not, and no underlay of the installed spell and script lists has an index other than 4 (100 %). The eye candy of an object whose scale is not 100 is still drawn as for 100 (#6238). The viewer truncates an eye candy's percent where 0x443620 rounds: at most a pixel.
+**Left.** 0x443620 also applies the art's scale index to an underlay's rectangle, not to its source; the viewer does not, and no underlay of the installed spell and script lists has an index other than 4 (100 %). The object's scale and the rounding came with #6238 ([R6238-1](ARC-RENDER-6238.md)).
