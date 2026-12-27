@@ -38,7 +38,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its place on the flat ground, on a canvas of a size the generator really returns. The others show only the make: the accepted new picture of the other view, the accepted HD schematic drawing (or the game's own one), the worn or inventory picture, the picture of the workshop window. Left out are:
 
 - a ground picture that serves several items (most do) or is smaller than the picture itself;
-- the picture of the workshop window where it shows another item (`workshop_pictures_of_other_items` in `words.json`; eight of the 28 swords have the picture of another sword, by the number of the table);
+- the picture of the workshop window where it shows another item (`workshop_pictures_of_other_items` in `words.json`; nine of the 29 swords have the picture of another sword, by the number of the table);
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
