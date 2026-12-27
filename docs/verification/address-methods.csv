@@ -1009,6 +1009,7 @@ Arcanum.World,Interrupt,,pending,
 Arcanum.World,InterruptForHold,AreaAiHost,pending,
 Arcanum.World,InterruptForHold,AreaHeroRunsHost,pending,
 Arcanum.World,InterruptForTalk,,exempt,host
+Arcanum.World,InterruptGoals,,exempt,host
 Arcanum.World,Interrupted,,exempt,host
 Arcanum.World,Interrupts,,exempt,reference
 Arcanum.World,IsAnimal,,exempt,host
@@ -1099,6 +1100,7 @@ Arcanum.World,OpenerRefuses,,pending,
 Arcanum.World,OpposedStat,,exempt,host
 Arcanum.World,OriginOf,,exempt,host
 Arcanum.World,OtherLeaderCharisma,,exempt,host
+Arcanum.World,PassMissesLoyalty,,exempt,host
 Arcanum.World,Passages,,exempt,host
 Arcanum.World,Passes,,exempt,host
 Arcanum.World,Path,,pending,
