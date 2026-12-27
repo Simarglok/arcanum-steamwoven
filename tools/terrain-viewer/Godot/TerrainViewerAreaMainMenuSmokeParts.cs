@@ -352,6 +352,7 @@ public partial class ViewerToolsApp
             Require(_saveLibraryForSelfTest.AutoSlot.Exists, "F7 saved the game for the last-save check: " + _quickSaveStatus);
             // ARC-UI-3503: the load window's load from the main menu shows the loading line too.
             await ListLoadFromMenuForSmoke(Require, Choose, texts);
+            await FailedLoadOverSceneForSmoke(Require, Choose, texts);
             await FailedLoadBeforeSceneForSmoke(Require, Choose, texts);
             await LastSaveBeforeSceneForSmoke(Require, Choose, texts);
         }
