@@ -103,9 +103,7 @@ public partial class TerrainViewerApp
         _spellMissileBodies = [];
     }
 
-    /// <summary>The missiles' draw commands: the faced art at its step's frame on the tile it is on, moved by its pixel offset from that
-    /// tile's centre (the combat projectile's draw); additive when translucent, unlit (the projectile object is OF_DONTLIGHT), at the
-    /// art id's draw scale.</summary>
+    /// <summary>The missiles' draw commands: the faced art at its step's frame, placed by <see cref="AreaSpellMissileBody"/>.</summary>
     private void SyncSpellMissileBodies()
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
@@ -126,19 +124,7 @@ public partial class TerrainViewerApp
                 _extraVisuals[frame.Visual.Key] = frame.Visual;
                 var key = new AreaObjectKey("spell-missile", area.Snapshot.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0,
                     missile.Run.ToString(System.Globalization.CultureInfo.InvariantCulture), 0);
-                var tile = missile.Flight.Tile;
-                var command = AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, tile.X, tile.Y, flat: false);
-                var start = LineOfFireRules.Screen(missile.Flight.Start);
-                var here = LineOfFireRules.Screen(tile);
-                var dx = checked((int)(start.X + missile.Flight.X - here.X));
-                var dy = checked((int)(start.Y + missile.Flight.Y - here.Y));
-                var percent = EyeCandyArt.DrawScales[EyeCandyArt.Scale(aid)];
-                var at = command.Destination;
-                var anchorX = at.X + frame.Visual.HotX + dx; var anchorY = at.Y + frame.Visual.HotY + dy;
-                var destination = new Arcanum.Data.Terrain.TerrainRect(anchorX - frame.Visual.HotX * percent / 100, anchorY - frame.Visual.HotY * percent / 100,
-                    Math.Max(1, frame.Visual.Width * percent / 100), Math.Max(1, frame.Visual.Height * percent / 100));
-                var translucent = EyeCandyArt.Translucent(aid);
-                bodies[key] = command with { Destination = destination, Additive = translucent, Unlit = true };
+                bodies[key] = AreaSpellMissileBody.Place(area.Plan.Chart, key, frame.Visual, aid, missile.Flight);
                 _spellMissilesDrawnForSelfTest.Add(missile.Art);
             }
         }
