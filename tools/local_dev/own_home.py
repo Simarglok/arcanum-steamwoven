@@ -13,9 +13,8 @@ from collections.abc import Mapping
 import os
 from pathlib import Path
 import shutil
-import tempfile
 
-from tools.local_dev import menubar, run_queue
+from tools.local_dev import menubar, run_queue, temp_folders
 
 HOME_ENV = "ARCANUM_LOCAL_HOME"
 # The caller's queue settings. Its ticket stays: a test inside `./arcanum run` clears that itself (docs/workflow/toolchain.md).
@@ -29,8 +28,10 @@ def environment(home: Path, base: Mapping[str, str]) -> dict[str, str]:
 
 
 def use() -> Path:
-    """Give this process a fresh local home until it ends."""
-    home = Path(tempfile.mkdtemp(prefix="arcanum-test-home-"))
+    """Give this process a fresh local home until it ends: inside the home run_tests.py gave it, which goes also when this process is killed."""
+    given = Path(os.environ.get(HOME_ENV) or os.devnull)
+    ours = given.is_dir() and temp_folders.PATTERNS[temp_folders.TEST_HOME].fullmatch(given.name) is not None
+    home = temp_folders.make(temp_folders.TEST_HOME, given if ours else None)
     atexit.register(shutil.rmtree, home, ignore_errors=True)
     for name in SETTINGS:
         os.environ.pop(name, None)

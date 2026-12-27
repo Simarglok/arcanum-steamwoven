@@ -84,7 +84,7 @@ public partial class ViewerToolsApp
         if (!SelfTestBootstrap || _readyArea is null || _areaSession is null) throw new InvalidOperationException("AREA_SAVE_LIST_READY_REQUIRED");
         var simulatedFocus = _worldFocusSimulationForSelfTest;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-010-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-010-");
         _saveLibraryForSelfTest = new(directory);
         var library = _saveLibraryForSelfTest;
         var framed = DisplayServer.GetName() != "headless";

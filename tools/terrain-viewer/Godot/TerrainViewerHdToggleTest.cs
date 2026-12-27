@@ -22,7 +22,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertHdToggleAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-selftest-");
         using var cache = new TerrainTextureCache();
         var synthetic = SyntheticActorFixture.Create();
         cache.UploadActor(synthetic.Result.ActorTextures);
@@ -187,7 +187,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertWorldHdToggleAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-world-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-world-");
         var fixture = WorldFixture();
         using var cache = new TerrainTextureCache();
         cache.Upload(fixture.Result.Textures); cache.UploadStatic(fixture.Result.StaticTextures); cache.UploadActor(fixture.Result.ActorTextures);
@@ -330,7 +330,7 @@ public static partial class TerrainViewerSelfTest
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-006 store self-test: " + why); }
         var previous = OS.GetEnvironment(VisualProfileSettingsStore.TestVariable);
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-006-store-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-store-");
         try
         {
             var path = System.IO.Path.Combine(root, "visual.cfg");

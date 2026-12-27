@@ -64,7 +64,7 @@ public static partial class TerrainViewerSelfTest
             var from = ((y / Scale) * Side + x / Scale) * 4; var to = (y * Side * Scale + x) * 4;
             hd[to] = (byte)(255 - decoded.Rgba[from]); hd[to + 1] = decoded.Rgba[from + 1]; hd[to + 2] = decoded.Rgba[from + 2]; hd[to + 3] = 255;
         }
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-2865-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-2865-selftest-");
         try
         {
             var written = HdInterfacePackWriter.Write(System.IO.Path.Combine(root, "pack"), "portrait-selftest", Scale, [], DateTimeOffset.UnixEpoch,

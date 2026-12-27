@@ -20,6 +20,11 @@ import subprocess
 import sys
 from typing import Callable, Mapping, Sequence
 
+try:
+    from . import temp_folders
+except ImportError:  # package.py runs as a script and imports this file beside it
+    import temp_folders  # type: ignore[no-redef]
+
 SOURCE = Path(__file__).resolve().with_name("focus_guard_native") / "arcanum_nofocus.m"
 LIBRARY = "arcanum_nofocus.dylib"
 INSERT = "DYLD_INSERT_LIBRARIES"
@@ -55,7 +60,9 @@ def build(target: Path, *, run: Callable[..., subprocess.CompletedProcess] = sub
         return None, "no clang (install the Xcode command line tools)"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        done = run(compile_command(clang, target, source), capture_output=True, text=True, timeout=BUILD_SECONDS)
+        with temp_folders.folder(temp_folders.CLANG) as scratch:  # ARC-DEV-6400: a universal build leaves four empty folders in $TMPDIR
+            done = run(compile_command(clang, target, source), capture_output=True, text=True, timeout=BUILD_SECONDS,
+                       env={**os.environ, "TMPDIR": str(scratch)})
         if done.returncode == 0:
             signed = run((which("codesign") or "codesign", "-s", "-", "-f", str(target)), capture_output=True, text=True,
                          timeout=BUILD_SECONDS)

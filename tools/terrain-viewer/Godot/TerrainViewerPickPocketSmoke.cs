@@ -413,7 +413,7 @@ public partial class ViewerToolsApp
             far = null;
         }
         if (far is not { } stand) { GD.Print("ARC-DEV-321 native-smoke saved-pickpocket NONE (no cell two to four away from the victim)"); return; }
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-321-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-321-");
         _saveLibraryForSelfTest = new(saves);
         try
         {

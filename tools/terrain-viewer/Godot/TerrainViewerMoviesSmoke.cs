@@ -29,7 +29,7 @@ public partial class ViewerToolsApp
             GD.Print($"{MoviesCode} movies smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_MOVIES_SMOKE_FAILED");
         }
-        var folder = Directory.CreateTempSubdirectory("arc-movies-smoke-").FullName;
+        var folder = ViewerAutomatedStorage.TempFolder("arc-movies-smoke-");
         var (forTest, pathFor, tableFor, sourceFor) = (_moviesForSelfTest, _moviePathForSelfTest, _movieTableForSelfTest, _movieSourceForSelfTest);
         var pictureFor = _startupPictureForSelfTest;
         try
