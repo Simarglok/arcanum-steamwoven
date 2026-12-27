@@ -66,6 +66,17 @@ public static class ObjectArtNumber
         _ => aid & 0xFFF83FFF,
     };
 
+    /// <summary>
+    /// 0x4EC830 (ledger LK12, ARC-RENDER-5758): the busted ART of a door or window art id. A door (class 3 with bit 10, 0x504260) has none (null, the original's −1); a window that is busted already (bit 9) keeps its id, frame
+    /// included; any other window gets bit 9 and frame 0. Whether a file exists for the id is not asked. The original also answers for ids of other classes, which no caller of ours asks for: null here.
+    /// </summary>
+    [OriginalFunction(0x4EC830, OriginalFunctionScope.Partial)]
+    public static uint? BustedPortal(uint aid)
+    {
+        if (Class(aid) != 3 || (aid & 0x400) != 0) return null;
+        return (aid & 0x200) != 0 ? aid : WithFrameZero(aid | 0x200);
+    }
+
     /// <summary>The id change art number writes for an object whose art id is <paramref name="aid"/> and the number <paramref name="number"/> (the number setter, then frame 0).</summary>
     public static uint Changed(uint aid, int number, out bool outOfRange) => WithFrameZero(WithNumber(aid, unchecked((uint)number), out outOfRange));
 }

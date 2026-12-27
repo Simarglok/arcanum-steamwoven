@@ -64,27 +64,17 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// Gives the shown map's portals the art the session holds for them (a script's change art number, saved with the object, or the map's own art again): the art's facts and every frame of its group are read from the module and
+    /// Gives the shown map's portals the art the session holds for them (a script's change art number, saved with the object, the busted ART of a window a break left busted, or the map's own art again): the art's facts and every frame of its group are read from the module and
     /// handed to <see cref="AreaPortals.Retarget"/>. Runs when the session or the portals changed; a portal whose new art does not read keeps its own (said once).
     /// </summary>
     private void SyncPortalArt()
     {
-        if (_areaPortals is not { } portals || _areaSession is not { } session || _readyArea is not { } area) { _portalsRetargeted.Clear(); _portalArtStamp = null; return; }
+        if (_areaPortals is not { } portals || _areaSession is not { } session || _readyArea is null) { _portalsRetargeted.Clear(); _portalArtStamp = null; return; }
         var stamp = (ObjectMark.Of(portals), ObjectMark.Of(session), session.Version.Revision);
         if (Equals(stamp, _portalArtStamp)) return;
         if (_portalArtStamp is { } before && !ReferenceEquals(before.Portals, stamp.Item1)) _portalsRetargeted.Clear();
         _portalArtStamp = stamp;
-        var written = session.QueryObjectArts(new SessionMapId(area.Snapshot.RuntimeMap)).Where(item => portals.ByEntity(item.Entity) is not null).ToList();
-        if (written.Count == 0 && _portalsRetargeted.Count == 0) return;
-        var wanted = new Dictionary<AreaObjectKey, uint>();
-        foreach (var (entity, art) in written)
-        {
-            var portal = portals.ByEntity(entity)!;
-            // The data's own art with its frame cleared is the same art: the portal keeps the frames its map gave it.
-            if (area.Snapshot.Objects.FirstOrDefault(row => row.Key == portal.Key) is { } row && Number(row, CurrentArtSlot) is { } own
-                && ObjectArtNumber.WithFrameZero(own) == ObjectArtNumber.WithFrameZero(art)) continue;
-            wanted[portal.Key] = art & ~(31U << 14);
-        }
+        var wanted = portals.ChangedArts(session);
         foreach (var key in _portalsRetargeted.Where(key => !wanted.ContainsKey(key)).ToList())
         {
             portals.Retarget(key, null, new(false, 0, 1), 0, []);

@@ -87,7 +87,6 @@ public partial class ViewerToolsApp
                 Require(host is not null && session.QueryAiTick(entity) is not null, $"throw {index}: the AI host is built and the thrower has its AI tick");
                 Require(host!.ThrowableWeapon(entity) == dagger, $"throw {index}: the AI host answers the lent {dagger} as the thrower's throwable weapon ({host.ThrowableWeapon(entity)})");
                 session.Heal(session.Version, thrower.Target.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                host.HeroAttacked(entity);
                 _npcThrowLaunchesForSelfTest.Clear(); _npcShotStrikesForSelfTest.Clear(); _projectileEndsForSelfTest.Clear(); _thrownLandingsForSelfTest.Clear(); _shotEndItemEventsForSelfTest.Clear();
                 _areaSmokeTime *= 20; scaled = true; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
                 TickAreaClock(hostMs);
@@ -97,7 +96,14 @@ public partial class ViewerToolsApp
                     TickAreaClock(hostMs += 50);
                     WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
                 }
+                var clips = await NpcSkillClipAsync(host, entity, Frame, Require);
+                AreaSmokePlace(map, start);
+                host.HeroAttacked(entity);
                 var frames = 0;
+                for (; frames < 6000 && host.ActionPose(entity, host.NowMs) is null && _npcThrowLaunchesForSelfTest.Count == 0; frames++) Frame();
+                await WatchNpcClipAsync(host, entity, "throw", Frame, Require);
+                clips += "; " + DrawnNpcClip(entity, 14, 4, "throw", Require);
+                GD.Print($"npc-throw clips npc={thrower.Row.PrototypeNumber} {clips}");
                 for (; frames < 6000 && _npcThrowLaunchesForSelfTest.Count == 0; frames++) Frame();
                 Require(_npcThrowLaunchesForSelfTest.Count > 0, $"throw {index}: the NPC threw its dagger after {frames} frames: {host.TraceOf(entity)?.Throw} {host.TraceOf(entity)?.Perform} danger={session.QueryDanger(entity).State}");
                 var launch = _npcThrowLaunchesForSelfTest[0];
@@ -130,6 +136,7 @@ public partial class ViewerToolsApp
                     try { RestoreHeroForSmoke(session, heroRecord); }
                     finally
                     {
+                        _bodies.ActionFramesOf = null;
                         RetireAiHost(); _aiHostStamp = null;
                         if (scaled) _areaSmokeTime = (_areaSmokeTime + 19) / 20;
                     }

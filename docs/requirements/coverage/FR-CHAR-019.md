@@ -14,9 +14,13 @@ the witnesses are built (ARC-AI-2084); haggle sets prices and the Expert/Master 
 
 Gambling is built (ARC-UI-1740), a follower with the better score picks or disarms for the hero (ARC-COMBAT-1777), and NPCs attempt the skills too (ARC-AI-1854, -2622 to -2625).
 
+An NPC's and a companion's body plays its own skill clip when it heals or uses another skill (the effect on the clip's action frame) and after a pick pocket that did not succeed (ARC-AI-5754, [R5754-1 to R5754-7](../../research/ledger/ARC-AI-5754.md)).
+
 ## Left
 
-The body shows no skill, lock-picking, stealing or healing animation, neither the hero's nor an NPC's (no issue).
+The hero's body plays the skill animation after a pick pocket that did not succeed, the one case found in the original (ARC-SKILLS-5753, [R5753-1 to R5753-8](../../research/ledger/ARC-SKILLS-5753.md)). As read, healing, lockpicks, an item used on a target, a pickup, disarming and repair have no body animation of the hero in the original: no gap.
+
+An NPC's timed lock pick has no loops on its body; nothing in the installed game starts one ([#6283](https://github.com/Simarglok/arcanum-steamwoven/issues/6283)).
 
 An NPC's heal with an item through goal 40 is not built (no issue).
 

@@ -265,7 +265,7 @@ supplement has none.
 Sector load/fold (0x4F7940) refuses inventory world insertion and applies nocturnal
 scenery gating: tile class 0 is ungated by day; nonzero tiles disable during
 `[6,18)` and enable at night. Hour refresh (0x4DDD90) additionally excludes
-respawning scenery, updates only a changed state and has **no equivalent inventory
+scenery that is broken and waits for its respawn (scenery flag 0x400, [R5759-3](../research/ledger/ARC-RENDER-5759.md)), updates only a changed state and has **no equivalent inventory
 refusal in that function**. These seams must not be flattened into one rule or a
 universal time-sensitive-object policy. The helper's load/refresh decision tables
 are bounded source worksheets, not object-state mutation.
