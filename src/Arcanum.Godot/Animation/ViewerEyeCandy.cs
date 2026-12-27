@@ -313,7 +313,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
 
     /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the background and the underlay ordered right before the object and the foreground right after it
     /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the art id's draw scale
-    /// (0x5A548C; the object's own scale is taken as 100 %), the underlay unscaled; translucent parts additive and unlit.</summary>
+    /// (0x5A548C; the object's own scale is taken as 100 %), the underlay unscaled; all of a shrunk object at half size (<see cref="AreaBodyStyleRules.ShrinkPart"/>); translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
@@ -328,6 +328,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 // ARC-RENDER-5382: the parts stand at the body's own anchor (its cell and pixel offsets), so they slide with it and are ordered at its cell.
                 var (stand, offsetX, offsetY, rest) = EyeCandyStand(owner, shown.Object, cell);
                 var order = EyeCandyOrder(area, shown.Object, stand, rest);
+                // The draw reads the object's flags anew for all its parts (0x43B582), so data and spell shrink alike (ARC-RENDER-5832).
+                var shrunk = AreaObjectFlags.IsShrunk(_client.SpellCastMap?.Row(shown.Object) is { } row ? AreaObjectFlags.Of(owner, shown.Object, row) : AreaObjectFlags.Of(owner, shown.Object, 0u));
                 foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
                 {
@@ -353,10 +355,12 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var at = command.Destination;
                     at = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height);
                     var anchorX = at.X + art.Visual.HotX; var anchorY = at.Y + art.Visual.HotY;
-                    var destination = percent == 100 ? at : new Arcanum.Data.Terrain.TerrainRect(anchorX - art.Visual.HotX * percent / 100,
-                        anchorY - art.Visual.HotY * percent / 100, Math.Max(1, art.Visual.Width * percent / 100), Math.Max(1, art.Visual.Height * percent / 100));
-                    bodies[key] = command with { Destination = destination, MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
+                    var hot = (X: art.Visual.HotX * percent / 100, Y: art.Visual.HotY * percent / 100);
+                    var destination = percent == 100 ? at : new Arcanum.Data.Terrain.TerrainRect(anchorX - hot.X, anchorY - hot.Y,
+                        Math.Max(1, art.Visual.Width * percent / 100), Math.Max(1, art.Visual.Height * percent / 100));
+                    var part = command with { Destination = destination, Hot = hot, MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
                         FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
+                    bodies[key] = shrunk ? AreaBodyStyleRules.ShrinkPart(part, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped) : part;
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }
             }
@@ -449,7 +453,9 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         // ARC-SCRIPT-1829: a created critter (where its mover stands, else its created cell) and an item lying on the shown map (made, created or dropped: the placed item's cell); an item nobody has put on the ground has no place to draw.
         if (CreatedCritterCell(owner, obj) is { } critter) return critter;
         if (_client.SpellCastMap?.Row(obj) is { } row) return row.Type is >= 5 and <= 14 ? GroundItemEyeCandyCell(owner, obj, row) : _client.LiveCell(owner, row);
-        return owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(_scene.CurrentMap)) is { } item ? item.Cell : null;
+        if (owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(_scene.CurrentMap)) is { } item) return item.Cell;
+        // A junk pile the session made, and an item on the ground that is neither a row here nor a placed one (ARC-MAGIC-5837).
+        return _client.SpellCastMap?.Object(obj) is { } lying ? new CellCoord(checked((int)lying.Location.X), checked((int)lying.Location.Y)) : null;
     }
 
     private (ObjectMark Session, long Revision, long Seeds, int Map, IReadOnlyDictionary<string, SessionGroundItem>? Ground)? _eyeCandyGround;

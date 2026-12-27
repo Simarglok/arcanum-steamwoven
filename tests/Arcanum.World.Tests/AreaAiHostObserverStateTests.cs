@@ -4,6 +4,7 @@ using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using Arcanum.Simulation.Party;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -50,6 +51,38 @@ public sealed class AreaAiHostObserverStateTests
         Assert.IsTrue(host.Blinded(f.A));
         Assert.AreEqual(new AwarenessResult(AwarenessRules.NotPerceived, AwarenessReason.State), host.SeeToward(f.A, Pc), "a blinded NPC sees nothing");
         Assert.IsTrue(host.Hear(f.A, Pc, Loudness.Normal).Perceived, "but hears");
+    }
+
+    [TestMethod]
+    public void What_keeps_a_follower_from_walking_is_read_from_its_flags_and_its_life()
+    {
+        var (f, host) = Setup();
+        using var _ = f;
+        Assert.AreEqual(FollowHold.None, host.FollowHoldOf(f.A));
+        Assert.AreEqual(FollowHold.None, host.FollowHoldOf("nobody"), "nothing holds one without a life here");
+        foreach (var (field, mask, hold) in new[] { (SessionObjectFlagField.Spell, SessionSpellCaster.EntangledSpellFlag, FollowHold.Entangled), (SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, FollowHold.Held),
+            (SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, FollowHold.Held), (SessionObjectFlagField.Critter, 0x20, FollowHold.Held) })
+        {
+            Write(f, f.A, field, mask);
+            Assert.AreEqual(hold, host.FollowHoldOf(f.A), $"{field} {mask:X}");
+            f.Session.WriteObjectFlag(f.Session.Version, f.A, field, mask, false);
+            Assert.AreEqual(FollowHold.None, host.FollowHoldOf(f.A));
+        }
+        var target = f.Combat.Build(f.Session, f.A).Combat?.Target ?? throw new AssertFailedException("the NPC has no combat build");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ApplyDamage(f.Session.Version, target, new LifeDamage { Fatigue = 1000 }).Disposition);
+        Assert.IsTrue(host.Unconscious(f.A));
+        Assert.AreEqual(FollowHold.Held, host.FollowHoldOf(f.A));
+    }
+
+    [TestMethod]
+    [DataRow(36, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag), DataRow(19, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag)]
+    public void A_hold_of_the_map_data_ends_when_the_session_clears_its_flag(int slot, SessionObjectFlagField field, int mask)
+    {
+        using var f = AreaAiHostRebindTests.Open(changeB: row => row with { EffectiveFields = [.. row.EffectiveFields.Where(x => x.Slot != slot), row.EffectiveFields.First(x => x.Slot == 36) with { Slot = slot, Number = mask }] });
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        Assert.AreEqual(FollowHold.Held, host.FollowHoldOf(f.B), "the flag the map data gives");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, f.B, field, mask, false).Disposition);
+        Assert.AreEqual(FollowHold.None, host.FollowHoldOf(f.B));
     }
 
     [TestMethod]

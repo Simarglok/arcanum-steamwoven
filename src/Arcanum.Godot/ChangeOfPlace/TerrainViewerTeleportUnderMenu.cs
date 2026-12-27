@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // surfaces (palette, bug report, QA overlay, close question, death cover, movies).
 public partial class TerrainViewerApp
 {
-    /// <summary>The session whose menu and save list are put aside while a script teleport loads another map; null: none.</summary>
+    /// <summary>The session whose menu and save list are put aside while a script teleport or a load of a save opens another map; null: none.</summary>
     private ObjectMark? _menuCarriedSession;
     private bool _menuCarried, _saveListCarried;
     /// <summary>The hero was teleported since the open save window took its preview: the preview is taken again at the save (MT6).</summary>
@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
     private bool SaveGoesBeforeTeleport(QuickBusy busy, AreaSaveMessageRoute messages) => busy == QuickBusy.TransferPending && messages == AreaSaveMessageRoute.Window
         && !TransitionFadePending && _mapHandoff is null && _areaTransitions?.Pending is null && _mapTransfers?.Pending is { ByTalkScript: true };
 
-    /// <summary>The map is about to load for a script's teleport: the open menu and save list are put aside, not ended, and come back over the new map (MT5). Their state, the selected row and the typed name stay.</summary>
+    /// <summary>The map is about to load for a script's teleport or a save chosen in them: the open menu and save list are put aside, not ended, and come back over the new map (MT5), after a load only when it failed. Their state, the selected row and the typed name stay.</summary>
     private protected void CarryMenuSurfacesAcrossLoad()
     {
         if (_areaSession is not { } session || !AreaHeroTeleportInterface.CarriesAcrossLoad(MainMenuOpen, SaveListOpen)) return;
@@ -52,7 +52,7 @@ public partial class TerrainViewerApp
         _saveListCarried = SaveListOpen;
         _mainMenuPanel?.CloseView();
         _saveListPanel?.CloseView();
-        GD.Print($"ARC-SCRIPT-3630 the teleport keeps the open screens over the map load: menu={_menuCarried} saveList={_saveListCarried}");
+        GD.Print($"ARC-SCRIPT-3630 the open screens are put aside over the map load: menu={_menuCarried} saveList={_saveListCarried}");
     }
 
     /// <summary>After a scene is published: the screens put aside come back over it. True when they did.</summary>
@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
             AttachSaveListArt(listPanel);
             if (DialogBoxArt() is { } dialogArt) listPanel.SetDialogArt(dialogArt); else listPanel.ClearDialogArt();
             MoveChild(listPanel, GetChildCount() - 1);
-            listPanel.SetLensBlack(false);
+            listPanel.SetLensBlack(_mainMenu is { Root: AreaMenuWindow.Main }); // no game behind the main menu's window (MW34)
             // MT6: the rows listed before are not read again.
             listPanel.Open(saves, SelectedPreview());
             _saveListThumbnailStale = saves.Mode == AreaSaveListMode.Save;

@@ -26,18 +26,31 @@ GRID_MAX_SIDE, GRID_MIN_SCALE = 56, 6   # the largest side in units, and the lea
 GRID_CANVAS = (1448, 1086)
 KEYS = {"green": (0, 255, 0), "magenta": (255, 0, 255)}
 KEY_CLASH = 0.015                       # share of an item's pixels that may lean towards its ground: the cut refuses more than 2 % as spill of the ground (`fit.SPILL_INTERIOR_MAX_SHARE`)
+MAIL_SIGMA, MAIL_GREY, MAIL_FACTOR, MAIL_CONTRAST = 2.2, 26, 2.5, 1.6
+MAIL_BUSY = 0.30                        # mean step of a pixel from the light round it, share of that light: rings, not a smooth plate
+MAIL_SHINE, MAIL_GAIN = 1.6, 0.7        # the most a glint's place may be lightened, and the share of the missing light that is given (all of it turns the brightest strokes white): `raise_glints`
+MAIL_HOLE = 100                         # master px: `without_holes`
+TINT_FREE = 4.0                         # levels: `without_new_tints`
+NEUTRAL = 6                             # levels: an original palette without colour stays without
+LIGHT_FROM, LIGHT_CAP = 150, 70         # levels of light: `lift_lights`
+CAST_GROUND, CAST_EDGE = 90, 4          # levels from the ground's colour that are surely the item; source px of its edge that `without_cast` leaves alone
+SPILL_INSIDE = " pixels behind the edge are key-coloured"   # `fit.spill_failures`
+FRINGE = 3                              # master px of the edge that may carry a fringe
 TINT_MORE = 0.03                        # more of the item than of the original may lean towards the ground's colour
 LUM = np.array([0.299, 0.587, 0.114])
 FOREIGN_SHARE = 0.35                    # of a loose part may lie outside its cell; more is two items that touch, and the sheet is refused
 MIN_PART = 0.25                         # square units: a smaller loose part is a speck
 MAX_SCALE, MAX_STRETCH, MAX_SHIFT = 0.15, 0.06, 0.15    # what the fit may undo: size, difference of the two directions, shift (share of the longer side)
 STRETCH_COST = 0.6                      # what one direction drawn larger than the other costs the fit: a pixel step of the original is no reason to stretch the drawing
-COLOUR_SIGMA, COLOUR_CAP = 3.0, 48.0    # units the original's colour is taken over at; levels it may move a place
+COLOUR_SIGMA, COLOUR_CAP = 1.5, 80.0    # units the original's colour is taken over at; levels it may move a place
 RIM_WEIGHT = 0.05                       # of the original's one-unit dark rim in its colour
 RECOLOUR_REACH, RECOLOUR_TONE = 2, 28.0 # units, levels: how a master pixel finds the original pixels whose palette change it takes
 PINHOLE = 6                             # square units
+SIGN_REACH, SIGN_ALIKE, SIGN_CHANGE = 3, 30, 45     # units, levels, levels: `hidden_signs`
+STRAY, STRAY_MOST = 15, 10               # levels, pixels of a picture: `stray_green`
 RECOLOUR_OUTLINE = 0.01                 # share of the pixels in which the outlines of the two pictures of a recolour may differ
-LIMITS = {"misfit": 0.05, "outline_p95": 1.5, "clipped": 0.02, "colour": 9.0, "rim": 0.45, "detail": 1.2}
+LIMITS = {"misfit": 0.02, "outline_p95": 1.25, "clipped": 0.02, "colour": 5.0, "rim": 0.45, "detail": 1.2, "detail_busy": 0.75}     # from the pilot of 18 pictures (#6219)
+BUSY = 12.0                             # fine detail of an enlarged original that is itself all contrast (old gears, a thin slanting blade)
 VARIANT_WORSE = 4.0                     # dE a recoloured master may be farther from its original than the base master from its own
 GOES_ON = 1.5                           # units: the master goes on where it reaches farther than this past the other size's outline
 SIZE_LIMITS = {"cover": 0.97, "match": 0.80, "colour": 9.0, "outline_p95": 1.5}
@@ -219,6 +232,39 @@ def key_tint(picture: np.ndarray, key: str) -> float:
 
 # --- fit ----------------------------------------------------------------------------------------------------------------------------------
 
+def without_cast(picture: Image.Image, key: str) -> tuple[Image.Image, float]:
+    """(picture, share of the item that changed): the painter gives dark steel a cast of the ground. Well inside the item no colour may lean to the ground more than a neutral
+    one; `match_colour` then gives the original's colour back. The edge is left to the fit tool."""
+    a = np.asarray(picture.convert("RGB")).astype(float)
+    inside = ndi.binary_erosion(np.abs(a - KEYS[key]).max(-1) > CAST_GROUND, iterations=CAST_EDGE)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    out = a.copy()
+    if key == "green":
+        out[..., 1] = np.minimum(g, np.maximum(r, (r + b) / 2))
+    else:
+        over = np.maximum(np.minimum(r, b) - g, 0)
+        out[..., 0], out[..., 2] = r - over, b - over
+    out[~inside] = a[~inside]
+    changed = np.abs(out - a).max(-1) > 2
+    return Image.fromarray(out.round().astype(np.uint8)), float(changed.sum() / max(inside.sum(), 1))
+
+
+def without_fringe(master: np.ndarray) -> np.ndarray:
+    """No fringe of the ground's colour, or of its opposite where the cut took too much of it: a pixel of the edge leans to green or violet no more than the item just behind it."""
+    solid = master[..., 3] > 0
+    behind = ndi.binary_erosion(solid, iterations=FRINGE)
+    if not behind.any():
+        return master
+    near = ndi.distance_transform_edt(~behind, return_distances=False, return_indices=True)
+    out, edge = master.copy(), solid & ~behind
+    for key in (*KEYS.values(), (0, 255, 255)):                   # and none of cyan: what is left of green on dark steel
+        own = lean(out[..., :3], key)
+        over = np.where(edge, np.maximum(own - np.maximum(own[tuple(near)], 0), 0), 0)
+        for channel in (c for c in range(3) if key[c]):
+            out[..., channel] -= over
+    return out
+
+
 def _sample(source: np.ndarray, step: float, params, shape: tuple[int, int], out_step: float) -> np.ndarray:
     """The premultiplied `source` (its px a unit `step`) drawn into a frame of `shape` px at `out_step` px a unit: (sx, sy) scale and (tx, ty) move the drawing, in units,
     about the frame's origin."""
@@ -335,6 +381,107 @@ def match_colour(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, 
     return out, {"shift_mean": [round(float(v), 1) for v in shift[solid].mean(0)] if solid.any() else [0, 0, 0], "capped_share": round(float((np.abs(shift) > COLOUR_CAP).any(-1).mean()), 3)}
 
 
+def mail_places(original: np.ndarray, small: np.ndarray) -> np.ndarray:
+    """1 where the original shows rings (grey and restless), 0 on cloth, straps and smooth plates; `small` is the drawing at one pixel a unit."""
+    weight = material(original) * (small[..., 3] / 255)
+    chroma = original[..., :3].max(-1) - original[..., :3].min(-1)
+    grey = ((chroma < MAIL_GREY) & (weight > 0)).astype(float)
+    shine = original[..., :3] @ LUM
+    near = lambda a: ndi.uniform_filter(a * grey, 5) / np.maximum(ndi.uniform_filter(grey, 5), 1e-6)
+    busy = near(np.abs(shine - near(shine))) > MAIL_BUSY * np.maximum(near(shine), 8)
+    return np.where((ndi.uniform_filter(grey, 3) > 0.6) & (ndi.uniform_filter(busy.astype(float), 5) > 0.5), 1.0, 0.0)
+
+
+def match_mail(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The colour of mail, whose original is pixel noise: its single glints say nothing about a place, so light is taken over `MAIL_SIGMA` units, and by a factor, which leaves the
+    holes of the rings black (a sum lays a pale haze over them). Cloth and straps, where the original has colour, go by `match_colour`."""
+    plain, report = match_colour(master, original)
+    small = boxed(master, K)
+    weight = material(original) * (small[..., 3] / 255)
+    grey = mail_places(original, small)
+    if (weight * grey).sum() < 1:
+        return plain, report
+    want, have = (_spread(p[..., :3], weight * grey, MAIL_SIGMA) for p in (original, small))
+    light = np.maximum(want @ LUM, 1)[..., None]                               # the original's tint, without the drawing's own: iron has no blue next to a blue cloth
+    factor = np.clip(light / np.maximum(have @ LUM, 1)[..., None], 1 / MAIL_FACTOR, MAIL_FACTOR) * want / light
+    part = ndi.zoom(ndi.gaussian_filter(grey, 0.5), K, order=1, grid_mode=True, mode="nearest")[..., None]
+    big = np.stack([ndi.zoom(factor[..., c], K, order=1, grid_mode=True, mode="nearest") for c in range(3)], -1)
+    rings = (master[..., :3] @ LUM)[..., None] * big
+    mean = _spread(rings, master[..., 3] / 255, MAIL_SIGMA * K)
+    rings = np.clip(mean + (rings - mean) * MAIL_CONTRAST, 0, 255)          # small rings are greyer than the original's large glints
+    out = plain.copy()
+    out[..., :3] = np.where(master[..., 3:] > 0, np.clip(plain[..., :3] * (1 - part) + rings * part, 0, 255), 0)
+    return out, report
+
+
+def raise_glints(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """Mail with the original's spread of light at the size of the game (one unit): drawn rings are smaller than its glints, and their average is dull. Every unit
+    is multiplied by what brings the light units of the drawing towards the light units of the original of the same rank, so holes stay black and no place gets a
+    haze. Nothing gets darker; cloth and straps, coloured in the drawing or in the original, stay."""
+    small = boxed(master, K)
+    coloured = lambda a: a[..., :3].max(-1) - a[..., :3].min(-1) >= MAIL_GREY
+    chosen = (mail_places(original, small) > 0) & ~coloured(small) & ~coloured(original)
+    if chosen.sum() < 50:
+        return master
+    have, want = small[..., :3] @ LUM, original[..., :3] @ LUM
+    ranks = np.linspace(0, 100, 101)
+    there, goal = np.percentile(have[chosen], ranks), np.percentile(want[chosen], ranks)
+    factor = np.where(chosen, np.interp(have, there, goal) / np.maximum(have, 1), 1.0)
+    factor = 1 + (np.clip(factor, 1.0, MAIL_SHINE) - 1) * MAIL_GAIN
+    soft = lambda a: ndi.zoom(a, K, order=1, grid_mode=True, mode="nearest")
+    big = (1 + (soft(factor) - 1) * np.clip(2 * soft(chosen.astype(float)) - 1, 0, 1))[..., None]      # runs out to nothing at the border of a strap
+    out = master.copy()
+    out[..., :3] = np.clip(master[..., :3] * big, 0, 255)
+    return out
+
+
+def without_holes(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """Mail without see-through specks between its rings: enclosed holes smaller than `MAIL_HOLE` px become the dark behind them. An opening of the
+    original (an open net, a loop of a strap) stays."""
+    solid = master[..., 3] > 127
+    parts, number = ndi.label(~solid)
+    if not number:
+        return master
+    sizes = ndi.sum(~solid, parts, range(number + 1))
+    rim = set(np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]])).tolist())
+    drawn = (original[..., 3] > 127).repeat(K, 0).repeat(K, 1)
+    closed = ndi.mean(drawn, parts, range(number + 1))                         # how much of the hole is solid in the original
+    small = np.array([0 < n and sizes[n] < MAIL_HOLE and closed[n] > 0.5 and n not in rim for n in range(number + 1)])[parts]
+    near = ndi.binary_dilation(small, iterations=2) & ~ndi.binary_dilation(~solid & ~small, iterations=2)
+    back = master.copy()
+    alpha = master[..., 3:] / 255
+    back[..., :3] = master[..., :3] * alpha + np.array([10, 10, 10]) * (1 - alpha)
+    back[..., 3] = 255
+    return np.where(near[..., None], back, master)
+
+
+def without_new_tints(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """No green, cyan or violet that the original does not show within two units of the place: the shift of `match_colour` carries a neighbour's colour over a border."""
+    out = master.copy()
+    solid = original[..., 3] > 127
+    for key in (*KEYS.values(), (0, 255, 255)):
+        most = ndi.maximum_filter(np.where(solid, lean(original[..., :3], key), -255), 5)
+        limit = ndi.zoom(np.maximum(most, 0) + TINT_FREE, K, order=1, grid_mode=True, mode="nearest")
+        over = np.where(master[..., 3] > 0, np.maximum(lean(out[..., :3], key) - limit, 0), 0)
+        for channel in (c for c in range(3) if key[c]):
+            out[..., channel] -= over
+    return out
+
+
+def lift_lights(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """The brightest places of the original as bright in the drawing: only lighter, only there, softly over about one unit."""
+    weight = material(original) * (boxed(master, K)[..., 3] / 255)
+    if weight.sum() < 1:
+        return master
+    small = boxed(master, K)
+    want, have = (_spread(np.repeat((p[..., :3] @ LUM)[..., None], 3, -1), weight, 0.6)[..., 0] for p in (original, small))
+    lift = np.clip(want - have, 0, LIGHT_CAP) * np.clip((want - LIGHT_FROM) / 40, 0, 1)
+    big = ndi.zoom(lift, K, order=1, grid_mode=True, mode="nearest")
+    out = master.copy()
+    out[..., :3] = np.where(master[..., 3:] > 0, np.clip(master[..., :3] + big[..., None], 0, 255), 0)
+    return out
+
+
 def colour_distance(master: np.ndarray, original: np.ndarray) -> float:
     """Mean CIE76 of the two pictures over about 1.5 units, the rim left out."""
     small = boxed(master, K)
@@ -420,7 +567,7 @@ def check(master: np.ndarray, original: np.ndarray, clipped: float = 0.0) -> dic
         failures.append(f"colour dE {numbers['colour']} from the original (limit {LIMITS['colour']})")
     if numbers["rim"] < LIMITS["rim"]:
         failures.append(f"a dark line round the item: the edge has {numbers['rim']} of the light beside it (at least {LIMITS['rim']})")
-    if numbers["detail_ratio"] < LIMITS["detail"]:
+    if numbers["detail_ratio"] < LIMITS["detail_busy" if numbers["detail_original"] > BUSY else "detail"]:
         failures.append(f"smooth: fine detail {numbers['detail']} against {numbers['detail_original']} of the enlarged original")
     return {"numbers": numbers, "gates": failures}
 
@@ -430,23 +577,58 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     size = (original.shape[1], original.shape[0])
     cut, margin, work, report = cut_out(picture, at, size, canvas)
     tint, own = key_tint(cut, key), key_tint(original, key)
+    if tint > own + TINT_MORE or (own <= KEY_CLASH and any(SPILL_INSIDE in f for f in report["gates"])):    # an item of the ground's colour keeps it
+        clean, cast = without_cast(picture, key)
+        cut, margin, work, report = cut_out(clean, at, size, canvas)
+        tint, report["cast"] = key_tint(cut, key), round(cast, 3)
     if tint > own + TINT_MORE:
         report["gates"].append(f"{tint:.1%} of the item leans to the {key} ground, {own:.1%} of the original does: the ground's colour got into the painting")
     if own > KEY_CLASH:                                     # dark mail and steel lean a few levels to green or violet by themselves: judged against the original above
-        report["gates"] = [f for f in report["gates"] if " behind the edge are key-coloured" not in f]
+        report["gates"] = [f for f in report["gates"] if SPILL_INSIDE not in f]
     params, placed = register(cut, work, margin, original)
     master, clipped = warp(cut, work, params, size)
-    master, colour = match_colour(master, original)
+    if at.get("mail"):                                             # set by item_batch from the list `mail` of words.json
+        master, colour = match_mail(master, original)
+        master = raise_glints(without_holes(without_fringe(master), original), original)
+    else:
+        master, colour = match_colour(master, original)
+        master = lift_lights(without_fringe(master), original)
+    master = without_new_tints(master, original)
     result = check(master, original, clipped)
-    return master, {**result["numbers"], "fit": {k: v for k, v in placed.items() if k != "gates"}, "colour_shift": colour, "source_scale": report["source_scale"],
+    return master, {**result["numbers"], "fit": {k: v for k, v in placed.items() if k != "gates"}, "colour_shift": colour, "source_scale": report["source_scale"], "cast": report.get("cast", 0.0),
                     "failures": report["gates"] + placed["gates"] + result["gates"]}
 
 
 # --- one master, several pictures -----------------------------------------------------------------------------------------------------------
 
-def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray) -> np.ndarray:
+def hidden_signs(base: np.ndarray, change: np.ndarray, solid: np.ndarray) -> np.ndarray:
+    """The original pixels that only the other palette shows: their change is not that of the pixels round them that look alike in the base (the signs on the blade of the
+    enchanted sword, black in one palette and red in another)."""
+    r = SIGN_REACH
+    pad = ((r, r), (r, r), (0, 0))
+    colours, changes, there = np.pad(base[..., :3], pad), np.pad(change, pad), np.pad(solid, r)
+    window = [(dy, dx) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if dy or dx]
+    h, w = solid.shape
+    cut = lambda a, dy, dx: a[r + dy:r + dy + h, r + dx:r + dx + w]
+    alike = np.stack([cut(there, *at) & (np.abs(cut(colours, *at) - base[..., :3]).max(-1) <= SIGN_ALIKE) for at in window])
+    other = np.stack([np.abs(cut(changes, *at) - change).max(-1) > SIGN_CHANGE for at in window])
+    count = alike.sum(0)
+    return solid & (count >= 4) & ((alike & other).sum(0) > count / 2)
+
+
+def stray_green(base: np.ndarray, variant: np.ndarray) -> np.ndarray:
+    """Palette slips of the original: a few lone green pixels in a variant whose base is not green there. Green that is drawn has neighbours, or there is more of it."""
+    own = lean(variant[..., :3], KEYS["green"])
+    green = (own > STRAY) & (own - lean(base[..., :3], KEYS["green"]) > STRAY)
+    if green.sum() > STRAY_MOST:
+        return np.zeros_like(green)
+    parts, number = ndi.label(green, np.ones((3, 3)))
+    return green & (ndi.sum(green, parts, range(number + 1))[parts] == 1)
+
+
+def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray, others: tuple = ()) -> np.ndarray:
     """The master in the colours of another palette. Each master pixel takes the change (variant minus base) of the original pixels round it, those of its own colour first,
-    so the border between a part that changes and one that does not stays as sharp as in the master."""
+    so the border between a part that changes and one that does not stays as sharp as in the master. `others`: the item's further palettes; a sign is found best in one of them."""
     if base.shape != variant.shape:
         raise ItemPictureError("the two pictures differ in size: no recolour")
     r = RECOLOUR_REACH
@@ -455,6 +637,10 @@ def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray) -> np.nd
         raise ItemPictureError("the two pictures do not have the same outline: no recolour")
     solid &= other                                                # a variant may be a file of its own with a few other edge pixels
     change = variant[..., :3] - base[..., :3]
+    stray = stray_green(base, variant)
+    sign = np.zeros_like(solid)
+    for picture in (variant, *(o for o in others if o.shape == base.shape)):
+        sign |= hidden_signs(base, picture[..., :3] - base[..., :3], solid) & ~stray_green(base, picture)
     h, w = solid.shape
     total, weights = np.zeros(master.shape[:2] + (3,)), np.zeros(master.shape[:2])
     yy, xx = np.mgrid[0:h * K, 0:w * K]
@@ -462,7 +648,7 @@ def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray) -> np.nd
     fy, fx = (yy + 0.5) / K, (xx + 0.5) / K
     own = np.pad(base[..., :3], ((r, r), (r, r), (0, 0)))
     moved = np.pad(change, ((r, r), (r, r), (0, 0)))
-    there = np.pad(solid, r)
+    there = np.pad(solid & ~sign & ~stray, r)
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
             y, x = uy + dy + r, ux + dx + r
@@ -473,7 +659,17 @@ def recolour(master: np.ndarray, base: np.ndarray, variant: np.ndarray) -> np.nd
             weights += weight
     out = master.copy()
     shift = total / np.maximum(weights, 1e-12)[..., None]
+    sign &= ~stray
+    if sign.any():                                                # drawn as strokes: the pixels' own change inside an evened outline
+        shape = ndi.zoom(sign.astype(float), K, order=1, grid_mode=True, mode="nearest")
+        shape = np.clip((ndi.gaussian_filter(shape, 0.8) - 0.3) / 0.3, 0, 1)[..., None]
+        tone = _spread(change, sign.astype(float), 0.6)
+        tone = np.stack([ndi.zoom(tone[..., c], K, order=1, grid_mode=True, mode="nearest") for c in range(3)], -1)
+        shift = shift * (1 - shape) + tone * shape
     out[..., :3] = np.where((master[..., 3:] > 0) & (weights > 0)[..., None], np.clip(master[..., :3] + shift, 0, 255), master[..., :3])
+    colour = variant[other][:, :3]
+    if len(colour) and (colour.max(-1) - colour.min(-1)).max() <= NEUTRAL:
+        out[..., :3] = (out[..., :3] @ LUM)[..., None]            # silver: no trace of the gold it was drawn in
     return out
 
 

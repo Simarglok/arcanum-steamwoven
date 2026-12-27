@@ -64,7 +64,7 @@ public partial class TerrainViewerApp
         SyncCreatedSceneryLoops(session, _sceneryHost);
         changed |= _sceneryHost.TakeChanged();
         // ARC-RENDER-1126: the loops whose begin node ran decide their looping sound (0x42DA50).
-        TickSceneryLoopSounds(_sceneryHost);
+        _sound.TickSceneryLoopSounds(_sceneryHost);
         // ARC-WORLD-1162: a bed that took or lost a sleeper is drawn at its next frame or its own.
         if ((changed || _bedRevisionDrawn != _bedOccupancy.Revision) && _sceneryAnimation is { } animation) SyncSceneryBodies(animation);
         // A created scenery is a ground body drawn at its loop's frame: the ground is drawn again only when a created loop came, went or moved a frame.

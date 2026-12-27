@@ -6,6 +6,7 @@ using Arcanum.Session;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 
 namespace Arcanum.World.Tests;
@@ -148,6 +149,43 @@ public sealed class AreaInventoryHostTests
         Assert.IsTrue(host.View(session, Catalog, 1, Entity(3)).BodyDoll.All(slot => slot.Entity is null));
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, null, [new(new SessionMapId(1), SessionItemOff.Key(Entity(1)), null)]).Disposition);
         Assert.AreEqual(1, host.View(session, Catalog, 1, Entity(3)).BodyDoll.Count(slot => slot.Entity is not null));
+    }
+
+    // R5763-1, 0x577FBC: the holder's grid asks the current art's destroyed bit: set by the first break, cleared by a master's repair only (which leaves the inventory art's bit).
+    [TestMethod]
+    public void ABrokenItemOfAHolderIsMarkedInItsGridUntilAMasterRepairsIt()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var host = new AreaInventoryHost([Map()]);
+        host.Attach(session);
+        bool[] Marks() => host.View(session, Catalog, 1, Entity(3)).LootGrid.OrderBy(item => item.Entity == Entity(1) ? 0 : 1).Select(item => item.Broken).ToArray();
+        var whole = new ItemCondition(20, 0, 0, false);
+        CollectionAssert.AreEqual(new[] { false, false }, Marks());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), whole, 5).Disposition);
+        CollectionAssert.AreEqual(new[] { false, false }, Marks(), "damaged, not broken");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), whole, 15).Disposition);
+        CollectionAssert.AreEqual(new[] { true, false }, Marks());
+        session.RepairItem(session.Version, Entity(1), whole, 5, 5, RepairTraining.Expert);
+        CollectionAssert.AreEqual(new[] { true, false }, Marks(), "only a master mends a broken item");
+        var mended = session.RepairItem(session.Version, Entity(1), whole, 20, 5, RepairTraining.Master);
+        Assert.AreEqual((false, true), (mended.Condition!.Value.Broken, mended.Condition.Value.InventoryArtBroken));
+        CollectionAssert.AreEqual(new[] { false, false }, Marks());
+    }
+
+    // R5763-1: an item whose stored art is broken already is marked without a record of the session.
+    [TestMethod]
+    public void AnItemStoredBrokenIsMarkedFromItsRow()
+    {
+        using var session = ConversationSessionFixture.Create();
+        const uint sword = 0x60000000;
+        var map = Map();
+        var rows = Enumerable.Range(0, 8).ToDictionary(Entity, index => map.Row(Entity(index)) is var row && index is 1 or 2
+            ? row with { EffectiveFields = [Field(0, index == 1 ? sword | 0x400 : sword), .. row.EffectiveFields] } : map.Row(Entity(index)));
+        var host = new AreaInventoryHost([new AreaInventoryMap(1, map.Seed, rows)]);
+        host.Attach(session);
+        var grid = host.View(session, Catalog, 1, Entity(3)).LootGrid;
+        Assert.IsTrue(grid.Single(item => item.Entity == Entity(1)).Broken);
+        Assert.IsFalse(grid.Single(item => item.Entity == Entity(2)).Broken);
     }
 
     [TestMethod]

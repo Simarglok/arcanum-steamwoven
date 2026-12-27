@@ -601,7 +601,7 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.AmmunitionRefused:
                     // ARC-COMBAT-2710: an ordinary attack (critter, object or wall) the ammunition check refused.
-                    PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
+                    _sound.PlayNpcAmmunitionRefusalSound(notice.Npc, AttackRefusal.OutOfAmmunition);
                     break;
                 case AreaAiNoticeKind.Hit:
                     AiHit(notice, notice.StrikeWeapon, notice.Result!.Shots.Count > 0);
@@ -694,7 +694,7 @@ public partial class TerrainViewerApp
                     break;
                 case AreaAiNoticeKind.FidgetSound:
                     // ARC-COMBAT-3979 (0x42CF40): the fidget's frame step leaving frame 1, of the hero (ARC-COMBAT-4060) as of an NPC.
-                    if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { PlayHeroFidgetSound(); break; }
+                    if (notice.Npc == Arcanum.Simulation.Ai.AiSchedulerRules.Pc) { _sound.PlayHeroFidgetSound(); break; }
                     PlayNpcFidgetBark(notice.Npc);
                     break;
                 case AreaAiNoticeKind.Sound:
@@ -786,7 +786,7 @@ public partial class TerrainViewerApp
             {
                 var (sx, sy) = LiveWorldCell(thrower);
                 // ARC-COMBAT-5012: a session-made item (no row) left the NPC's list with the refusal, so its sound fields come from the prototype the host read before the throw.
-                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? PrototypeSounds(prototype) : null), sx, sy);
+                PlayAmmunitionRefusalSound(EntitySounds(refusedItem, notice.Npc) ?? (notice.ThrownPrototype is { } prototype ? _sound.PrototypeSounds(prototype) : null), sx, sy);
             }
             SyncAreaCombatBodies();
             SyncAreaInventory();

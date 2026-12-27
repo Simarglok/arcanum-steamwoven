@@ -1,7 +1,7 @@
 # HD item pictures: the census
 
 Status: **Research**, work item ARC-RES-6176, first part of the preparation of the epic
-[#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175). No picture is drawn before the owner's word.
+[#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175). The owner accepted the look on the pilot on 2026-12-27 ([recipe](item-picture-recipe.md)).
 
 ## The table
 
@@ -101,8 +101,9 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
   The filter is nearest.
 - **Master.** The item tool ([recipe](item-picture-recipe.md)) makes 4 px per original pixel, a whole number so that the frame stays exact (the kit has 3.6):
   an item of 32 x 32 is 128 x 128, the largest (232 x 234) 928 x 936. At 2560 x 1440 it is drawn at 0.6 of that, at 1920 x 1080 at 0.45.
-- **Marks.** Nothing is drawn over the picture: no mark for broken, hexed, magickal or unidentified items (the item window colours the name), no
-  count. Under it lie the dark red fill of a weapon too heavy for the hero and the fill of the item chosen for a service. The schematic window
+- **Marks.** Nothing is drawn over the picture: no mark for hexed, magickal or unidentified items (the item window colours the name), no
+  count. A broken item's picture is multiplied by pure red in the two grids (red stays, green and blue go to 0;
+  [R5763-1](../research/ledger/ARC-UI-5763.md)), an HD picture too, so a pack needs no picture of its own for it. Under it lie the dark red fill of a weapon too heavy for the hero and the fill of the item chosen for a service. The schematic window
   shades an ingredient when the skill is too low. The colour variant is the palette in the item's art id, bits 4 and 5.
 - **HD today.** The HD option does nothing with item pictures: the frame carries no HD identity, and the key would write palette 0 for every
   variant. The lookup is [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180).
@@ -122,7 +123,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 
 ## Groups in the order of work
 
-38 groups of 15 to 30 pictures, each an issue under #6175, blocked until the batch tool, the pilot's look and the owner's word. The order is set by hand from how
+38 groups of 15 to 30 pictures, each an issue under #6175, started one after another by the coordinator now that the pilot's look is accepted. The order is set by hand from how
 often a kind lies on the maps and in the stock of placed critters and containers (objects placed plus holders of each item): potions, herbs and food 2,418,
 money, ammunition and papers 2,276, medicines 881, machine parts 1,556, daggers and thrown weapons 1,204, gems 1,362, chemicals 1,189, rings and amulets 1,733, down to
 suits 124, pistols 131, rifles 73 and grenades 14. Moved forward are the daggers and the jackets, which the first hours show; quest items (single pieces) and the kinds a

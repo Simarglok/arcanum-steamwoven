@@ -285,7 +285,7 @@ public partial class ViewerToolsApp
                 // The window's Buy button runs this handler.
                 BuyFromMerchant(ware.Entity);
                 Require(_barter!.View().HeroGold == view.HeroGold - ware.Quote.Price && _barter.View().Hero.Any(line => line.Entity == ware.Entity),
-                    $"she bought {ware.Text} for {ware.Quote.Price}: {_barterMessage}");
+                    $"she bought {ware.Text} for {ware.Quote.Price}: {_barterText.Message}");
                 return (ware.Entity, ware.Quote.Price);
             }
             var firstShop = await ShopBarterAsync();
@@ -352,6 +352,8 @@ public partial class ViewerToolsApp
             Require(_saveLibraryForSelfTest.AutoSlot.Exists, "F7 saved the game for the last-save check: " + _quickSaveStatus);
             // ARC-UI-3503: the load window's load from the main menu shows the loading line too.
             await ListLoadFromMenuForSmoke(Require, Choose, texts);
+            await FailedLoadOverSceneForSmoke(Require, Choose, texts);
+            await FailedLoadBeforeSceneForSmoke(Require, Choose, texts);
             await LastSaveBeforeSceneForSmoke(Require, Choose, texts);
         }
         finally

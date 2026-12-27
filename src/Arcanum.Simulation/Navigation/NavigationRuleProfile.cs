@@ -109,9 +109,27 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool RetargetWalksOneMoreTile { get; init; }
 
+    /// <summary>
+    /// In the original a follower starts after its leader, is stood beside a leader more than 30 tiles away and leaves a shared tile only at its next AI pass, 250 ms to 5 s after the last one by
+    /// its distance then. Original keeps it; in Steamwoven it does so at once. The owner's rule for doubtful behaviour of 2026-12-27. Read while no run of the follower is under way (ledger R5879-4, 0x4AD610).
+    /// </summary>
+    public bool FollowWaitsForAiPass { get; init; }
+
+    /// <summary>
+    /// The original's follower runs whole segments to the tile before the leader's and asks its range (2, spread out 5) only between two of them, so it stops 1 or 2 tiles away, a
+    /// spread out one too. Original keeps it; in Steamwoven it stops at the range, so a spread out companion stays spread out. The owner's rule for doubtful behaviour of 2026-12-27. Read when a run starts (ledger R5879-1 and R5879-2, 0x427990 and 0x425130).
+    /// </summary>
+    public bool FollowRunEndsBesideLeader { get; init; }
+
+    /// <summary>
+    /// The original's follower starts beyond 4 tiles (spread out 7) and walks only up to that distance, so it always runs, in bursts behind a leader who walks. Original keeps it; in
+    /// Steamwoven it walks after a leader its walk keeps up with, and runs when it falls behind. The owner's rule for doubtful behaviour of 2026-12-27. Read at each follow decision (ledger R5879-5, 0x4346A0 and 0x425340).
+    /// </summary>
+    public bool FollowerAlwaysRuns { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

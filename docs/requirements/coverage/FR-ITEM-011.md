@@ -22,8 +22,6 @@ The bust sounds and scripts run (ARC-RENDER-1126, ARC-SCRIPT-4206), and a trader
 
 ## Left
 
-A broken item keeps its whole picture in the inventory (no issue).
-
 The repair button inside the barter window does not offer the paid repair (no issue; the dialog's repair reply does).
 
 An attack breaks no wall: no attack reaches that branch in the original.

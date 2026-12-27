@@ -118,7 +118,7 @@ public sealed class SpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in spell census; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var source = ContentPhase.Candidate(stack, AreaEffectsPath, ContentLoadPhase.GameStart) ?? throw new AssertFailedException($"{AreaEffectsPath} missing");
         var read = stack.Read(source);
@@ -157,7 +157,7 @@ public sealed class SpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in knockback target check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var records = new SortedSet<int>();
         for (var number = 0; number < SpellRecord.Count; number++)
@@ -184,7 +184,7 @@ public sealed class SpellCensusRealDataTests
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in Harm check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
-        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var spells = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual(SpellDataStatus.Read, spells.Status, $"{spells.Refusal}");
         var record = SessionSpellRecords.Translate(spells.Data!.Records[55]);
         var damage = record.Components.Where(c => c.Type == SpellComponentType.Damage).Single();

@@ -44,8 +44,6 @@ The quantity window asks in barter and for junk piles, a worn item can be staked
 
 The follower panel forgets after a restart whether it was hidden and how far it was scrolled (no issue, FP2).
 
-A stack given to the other side on its picture goes back (no issue, FR-ITEM-001).
-
 The Steamwoven interface's windows are the HD epics' ([#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446)).
 
 ## Documents
