@@ -113,9 +113,10 @@ public sealed class AreaKitRoundPartsTests
     {
         // ARC-UI-3352: the centres of ring_button_kit.py (RINGED, DOME) and the dome's circle.
         var tab = AreaKitRoundParts.Of(AreaSchematicWindowLayout.ListTabArt)!.Value;
-        Assert.AreEqual((37, 36, 18.2f, 17.9f), (tab.Width, tab.Height, tab.Cx, tab.Cy));
+        Assert.AreEqual((39, 38, 19.2f, 18.95f), (tab.Width, tab.Height, tab.Cx, tab.Cy), "the art's 37 x 36 and a unit more on every side");
         Assert.IsFalse(tab.Uncut || tab.Shadowless);
-        Assert.AreEqual(Math.Min(tab.Cx, tab.Cy), tab.CutRadius, 1e-4f, "the largest circle inside the art: the master's own 18.6 units is flat at the left and the top");
+        Assert.AreEqual(18.4f, tab.CutRadius, 0.05f, "the outer radius of the original's ring");
+        Assert.IsTrue(tab.CutRadius <= new[] { tab.Cx, tab.Cy, tab.Width - tab.Cx, tab.Height - tab.Cy }.Min(), "the whole circle lies on the face");
         var dome = AreaKitRoundParts.Of(AreaSchematicWindowLayout.AssembleArt)!.Value;
         Assert.AreEqual((51, 51, 25.5f, 25.5f, 25.0f), (dome.Width, dome.Height, dome.Cx, dome.Cy, dome.Radius));
         Assert.IsTrue(dome is { Uncut: false, Shadowless: true }, "the dome stands in the brass cup of its channel");

@@ -131,6 +131,7 @@ public partial class ViewerToolsApp
         "sheet-tabs",
         "npc-shot",
         "npc-throw",
+        "npc-cast",
         "fidget",
         "stun-stand",
         "guard-witness",

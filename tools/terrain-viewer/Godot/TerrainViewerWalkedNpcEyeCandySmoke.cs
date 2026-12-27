@@ -89,8 +89,8 @@ public partial class ViewerToolsApp
                     if (TextOffBody(npc.Entity, bodyX, bodyY) is { } off) { failures++; if (worst.Length == 0) worst = $"at {progress:0.00} {off}"; }
                     foreach (var part in parts)
                     {
-                        // A scaled part's hot spot is scaled with it (rounded once more than the drawn rectangle).
-                        double x = part.Destination.X + (double)(part.Hot?.X ?? 0) * part.Destination.Width / part.Source.Width, y = part.Destination.Y + (double)(part.Hot?.Y ?? 0) * part.Destination.Height / part.Source.Height;
+                        // The hot spot of a drawn part is in drawn pixels, whatever its scale.
+                        double x = part.Destination.X + (part.Hot?.X ?? 0), y = part.Destination.Y + (part.Hot?.Y ?? 0);
                         if (Math.Abs(x - bodyX) <= 1.5 && Math.Abs(y - bodyY) <= 1.5 && (part.MapX, part.MapY, part.SecondRank) == (body.MapX, body.MapY, body.SecondRank)) continue;
                         failures++;
                         if (worst.Length == 0) worst = $"at {progress:0.00} the part is at ({x:0.0}, {y:0.0}) cell ({part.MapX}, {part.MapY}), the body at ({bodyX}, {bodyY}) cell ({body.MapX}, {body.MapY})";

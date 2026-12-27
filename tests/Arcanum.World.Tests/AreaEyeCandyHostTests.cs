@@ -487,4 +487,95 @@ public sealed class AreaEyeCandyHostTests
         Assert.AreEqual(15015, f.Host.TakeSounds().Single().Sound, "a forward run keeps its own");
         Assert.AreEqual(-1, SpellEyeCandyRules.ReverseSound(-1, _ => true));
     }
+
+    // ---- ARC-MAGIC-5760 (ledger R5760-1): the cast eye candy a casting goal holds ----
+
+    private static GoalHandle Casting(Fixture f, string owner, int entry, int node = 2)
+    {
+        var started = f.Session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt,
+            new GoalFrame(GoalType.AttemptSpell, Hero) { SpellRun = 3, Node = node, EyeCandy = new(f.Entries[entry].Art!.Value, entry, -1) }), new CastPorts());
+        Assert.IsTrue(started.Started, $"{started.Failure}");
+        return started.Handle!.Value;
+    }
+
+    private sealed class CastPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    [TestMethod]
+    public void A_casting_goal_shows_its_eye_candy_on_its_own_caster_until_the_goal_is_gone()
+    {
+        using var f = new Fixture();
+        Assert.IsFalse(AreaEyeCandyHost.ShowsCast(f.Session));
+        // A map NPC, a companion and a created critter cast at once: each shows its own.
+        var casters = new[] { "npc:mage", "npc:companion", SessionCreatedObject.CritterPrefix + "7" };
+        var runs = casters.Select(owner => Casting(f, owner, 10)).ToArray();
+        Assert.IsTrue(AreaEyeCandyHost.ShowsCast(f.Session));
+        CollectionAssert.AreEquivalent(casters, f.Host.Shown().Select(s => s.Owner).ToArray());
+        Assert.IsTrue(f.Host.Shown().All(s => s is { Eye.Entry: 10, Goal: GoalType.AttemptSpell } && s.Parts.Foreground));
+        // An eye candy component's remove of the same entry, and the end of every overlay run, are not the casting goal's.
+        Assert.AreEqual(0, f.Host.Remove(casters[0], 10, -1, anyTag: true));
+        f.Host.LoseAll();
+        Assert.AreEqual(3, f.Host.Shown().Count());
+        // Dying, a knock-down or a knockback interrupts at level 5; a lower level leaves the cast playing.
+        Assert.IsFalse(f.Session.InterruptGoal(runs[0], 3).Succeeded);
+        Assert.AreEqual(3, f.Host.Shown().Count());
+        Assert.IsTrue(f.Session.InterruptGoal(runs[0], 5).Succeeded);
+        CollectionAssert.AreEquivalent(casters[1..], f.Host.Shown().Select(s => s.Owner).ToArray(), "the other casters keep theirs");
+        // The hero leaves the map: the casting goals carry nothing over.
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.PlaceActor(f.Session.Version, new(new(2), new(5, 5), Arcanum.Simulation.Movement.NeighborDirection.XPlus)).Disposition);
+        Assert.AreEqual(0, f.Host.Shown().Count());
+        Assert.IsFalse(AreaEyeCandyHost.ShowsCast(f.Session));
+    }
+
+    [TestMethod]
+    public void A_casting_goal_that_has_not_begun_or_plays_nothing_shows_nothing()
+    {
+        using var f = new Fixture();
+        Casting(f, "npc:mage", 10, node: 1);
+        Assert.IsTrue(f.Session.StartGoal(new GoalStartRequest("npc:other", GoalStarters.NoInterrupt, new GoalFrame(GoalType.AttemptSpell, Hero) { SpellRun = 4, Node = 2 }), new CastPorts()).Started);
+        Assert.AreEqual(0, f.Host.Shown().Count());
+    }
+
+    [TestMethod]
+    public void A_shown_cast_takes_a_place_of_its_caster_and_a_light_slot()
+    {
+        using var f = new Fixture();
+        f.Entries[10] = new(0x1000, Fore, -1, 5, (9, 8, 7), 0);
+        var run = Casting(f, "npc:mage", 10);
+        var light = f.Host.Lights().Single();
+        Assert.AreEqual(("npc:mage", run, 5), (light.Owner, light.Handle, light.ArtNumber));
+        f.Entries[11] = new(0x1100, Fore, -1, null, (0, 0, 0), 0);
+        for (var i = 0; i < AreaEyeCandyHost.ForegroundPlaces - 1; i++) { Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, i), $"place {i}"); f.Run(20); }
+        Assert.IsFalse(f.Host.PlacesFree("npc:mage", new(true, false, false)), "the cast holds the seventh place");
+        Assert.IsTrue(f.Session.InterruptGoal(run, GoalInterruptRules.MaxLevel).Succeeded);
+        Assert.IsTrue(f.Host.PlacesFree("npc:mage", new(true, false, false)));
+        Assert.AreEqual(0, f.Host.Lights().Count(), "the light goes with it");
+    }
+
+    // The add tests the places before it takes one: a cast that shows already, or the one before it in the queue, is not in its own way.
+    [TestMethod]
+    public void A_cast_does_not_count_itself_against_its_casters_places_and_light_slots()
+    {
+        using var f = new Fixture();
+        const int Spell = 5, Entry = 30;
+        f.Entries[Entry] = new(0x1000, Fore, 77, 5, (9, 8, 7), 0);
+        f.Entries[11] = new(0x1100, Fore, -1, null, (0, 0, 0), 0);
+        for (var i = 0; i < AreaEyeCandyHost.ForegroundPlaces - 1; i++) { Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, i)); f.Run(20); }
+        Assert.IsTrue(f.Host.CastFits("npc:mage", Spell));
+        var run = Casting(f, "npc:mage", Entry);
+        Assert.AreEqual(1, f.Host.Lights().Count());
+        Assert.IsTrue(f.Host.CastFits("npc:mage", Spell), "its own place is the last one");
+        Assert.IsTrue(f.Host.CastSound("npc:mage", Spell), "so it sounds");
+        Assert.IsTrue(f.Session.InterruptGoal(run, GoalInterruptRules.MaxLevel).Succeeded);
+        Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, 9));
+        f.Run(20);
+        Assert.IsFalse(f.Host.CastFits("npc:mage", Spell), "a full list refuses");
+        Assert.IsFalse(f.Host.CastSound("npc:mage", Spell));
+        var full = new AreaEyeCandyHost(f.Session, i => f.Entries.GetValueOrDefault(i), (art, parts) => f.Facts, savedLightSlots: _ => 0b1111);
+        Assert.IsFalse(full.CastFits("npc:other", Spell), "four lights on the caster refuse a lit cast");
+    }
 }

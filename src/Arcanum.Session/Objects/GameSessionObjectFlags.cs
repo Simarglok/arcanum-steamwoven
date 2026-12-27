@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Arcanum.Data.Lighting;
 
 namespace Arcanum.Session;
 
@@ -36,7 +37,9 @@ public sealed partial class GameSessionOwner
     /// <inheritdoc cref="ObjectFlagDomain.ObjectStandingProperties"/>
     public static IReadOnlyList<string> ObjectStandingProperties => ObjectFlagDomain.ObjectStandingProperties;
     /// <inheritdoc cref="ObjectFlagDomain.ObjectStandingStamp"/>
-    public SessionObjectStandingStamp ObjectStandingStamp => _writtenFlags.ObjectStandingStamp;
+    public SessionObjectStandingStamp ObjectStandingStamp => _writtenFlags.ObjectStandingStamp(NightSceneryDay);
+    /// <summary>Whether the clock stands in the hours 6 to 17, in which night scenery on an outdoor tile is off (<see cref="NightScenery.Off"/>).</summary>
+    public bool NightSceneryDay => NightScenery.Off(outdoorTile: true, QueryClockSnapshot().Hour);
 
     // For the rest of the session.
     internal bool TraitArtFull(string entity) => _writtenFlags.TraitArtFull(entity);

@@ -596,8 +596,8 @@ public static class SteamwovenKitTable
         [829] = new("sheet.vorman", 2406, 1440),
     };
 
-    /// <summary>ARC-UI-3034: the size in window units a sheet is laid at (its master at 3.6 px a unit, the last half unit under the window's edge): the reading window's right part.</summary>
-    public static (int Width, int Height) ReadingSheetUnits { get; } = (668, 400);
+    /// <summary>Where a sheet of the reading window is laid, window units: from the desk's own first pixel (master px 474, a third of a unit left of the arts' 132) to the window's right edge, its master at 3.6 px a unit. (ARC-UI-3034, ARC-UI-5991)</summary>
+    public static (double X, double Y, double Width, double Height) ReadingSheetPlace { get; } = (474 / MasterPerUnit, 0, 2406 / MasterPerUnit, 1440 / MasterPerUnit);
 
     /// <summary>The kit sheets a covered window lays over its background by the art each replaces: the character window's pages (<see cref="Sheets"/>), the logbook's page frame (<see cref="LogbookSheets"/>), the reading window's papers (<see cref="ReadingSheets"/>); empty for the others.</summary>
     public static IReadOnlyDictionary<int, SteamwovenKitSheetSpec> SheetsOf(SteamwovenKitWindow window) => window switch

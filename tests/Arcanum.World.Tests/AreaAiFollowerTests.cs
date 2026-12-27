@@ -235,7 +235,7 @@ public sealed class AreaAiFollowerTests
     [TestMethod]
     public void Out_of_danger_a_companion_heals_the_hurt_hero_with_its_healing_item_through_the_heal_skill()
     {
-        var (session, host, _, _, companion) = Open(healer: true);
+        var (session, host, _, _, companion) = Open(healer: true, attackArt: (_, wanted) => new(wanted.Animation, 0, 0, 9, 8, 7));
         var item = Entity(2);
         Assert.AreEqual(item, host.HealingItem(companion));
         Assert.IsFalse(host.Heal(companion), "nobody is hurt");
@@ -249,6 +249,9 @@ public sealed class AreaAiFollowerTests
         host.Perform(companion);
         Assert.AreEqual(GoalType.UseSkill, host.RunOf(companion)?.Bottom.Goal, $"perform starts goal 33: {host.TraceOf(companion)?.Perform}");
         Assert.IsTrue(host.Holds(companion), "the skill run holds the companion's own walk");
+        for (var frame = 0; frame < 40 && host.ActionPose(companion, host.NowMs) is null; frame++) host.Frames().AdvanceHost(50);
+        Assert.AreEqual(12, host.ActionPose(companion, host.NowMs)?.Play.Art.Animation, "the companion's body plays its skill clip");
+        Assert.AreEqual(hurt, session.QueryHeroLife()!.Status.HitPoints, "and has not healed yet: the heal comes with the action frame");
         var heal = Run(host, companion).Single(n => n.Kind == AreaAiNoticeKind.Skill).Heal
             ?? throw new AssertFailedException(host.TraceOf(companion)?.Skill ?? "no heal");
         Assert.AreEqual(GameSessionDisposition.Changed, heal.Disposition, $"{heal.Failure}");

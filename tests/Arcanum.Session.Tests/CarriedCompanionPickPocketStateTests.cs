@@ -113,10 +113,13 @@ public sealed class CarriedCompanionPickPocketStateTests
         Fate(owner);
         var refused = Steal(owner, "bow", _ => SessionInsertVerdict.NoRoom);
         Assert.AreEqual((GameSessionDisposition.Changed, 0, false, GameSessionFailure.InsertRefused), (refused.Disposition, refused.Moved, refused.Noticed, refused.Move!.Value.Failure));
+        Assert.AreEqual((true, (bool?)false), (refused.Check!.Success, refused.Succeeded), "a won check whose item does not fit is a failure (PP3): the thief's body plays the clip");
         Assert.IsTrue(owner.QueryNpcHolder("pal")!.Value.Holder.Items.Single(item => item.Entity == "bow").Facts.Worn);
         Assert.AreEqual(1, Places(owner, "bow"));
         Fate(owner);
-        Assert.AreEqual(1, Steal(owner, "bow").Moved);
+        var taken = Steal(owner, "bow");
+        Assert.AreEqual((1, (bool?)true), (taken.Moved, taken.Succeeded));
+        Assert.IsNull((taken with { Check = null }).Succeeded, "no check, no answer"); Assert.IsNull((taken with { Disposition = GameSessionDisposition.Rejected }).Succeeded);
         CollectionAssert.AreEqual(new[] { "locket", "purse" }, List(owner));
         Assert.AreEqual(1, Places(owner, "bow"));
         using var loaded = Reloaded(owner);

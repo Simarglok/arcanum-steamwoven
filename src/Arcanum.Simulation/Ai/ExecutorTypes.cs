@@ -225,7 +225,11 @@ public enum AiCastGoalStart
 /// (<see cref="Plays"/> false: the target re-check 0x456A90 at the play's start failed, or the spell has no art to play) the cast is
 /// released at once and the goal ends. Otherwise the game milliseconds to the action frame, then to the play's end.
 /// </summary>
-public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0);
+public readonly record struct AiCastSwing(bool Plays, int ActionFrameMs = 0, int RestMs = 0)
+{
+    /// <summary>The cast eye candy the goal holds and shows on its caster until it ends; null when nobody draws it.</summary>
+    public GoalEyeCandy? EyeCandy { get; init; }
+}
 
 /// <summary>The animation an action goal plays (the art's animation number: 12 a skill and pick locks, 14 a throw).</summary>
 public enum AiActionAnimation
@@ -486,6 +490,8 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>Turns the object to <paramref name="target"/> (0x42C0F0) or to <paramref name="tile"/> (0x42C390): false for a missing
     /// object, a stoned object (spell flag 0x10000) or a stunned or paralysed critter (critter flags 0x60).</summary>
     bool FaceForAction(string id, string? target, CellCoord? tile);
+    /// <summary>Whether the object's body has the ART of the action's animation: the art node of the throw (0x42BD40) tests it before the thrower turns.</summary>
+    bool HasActionArt(string id, AiActionAnimation animation) => true;
     /// <summary>Sets the action's animation (0x42BD40) and starts it (0x42CB10, 0x42D300): its start and timing.</summary>
     AiActionSwing BeginAction(string id, AiActionAnimation animation);
     /// <summary>The skill attempt's invocation (0x42A2A0 after its 4 action points: 0x4C7090 with the skill, the user, the target and the

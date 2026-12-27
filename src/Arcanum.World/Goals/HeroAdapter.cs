@@ -173,6 +173,7 @@ public interface IHeroPorts
     void HeroCastInterrupted(int run, string why) { }
     bool HeroFaceSkill(string target) => true;
     void HeroPickPocket(string target, string item, bool plant) { }
+    int? HeroPickPocketClip(string target) => 0;
     void HeroPickLock(string target, string item) { }
     CellCoord? ItemTileApproach(CellCoord tile, int range) => null;
     void HeroUseItem(string item, string target) { }
@@ -664,6 +665,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void HeroCastInterrupted(int run, string why) => Ports.HeroCastInterrupted(run, why);
     public bool HeroFaceSkill(string target) => Ports.HeroFaceSkill(target);
     public void HeroPickPocket(string target, string item, bool plant) => Ports.HeroPickPocket(target, item, plant);
+    public int? HeroPickPocketClip(string target) => Ports.HeroPickPocketClip(target);
     public void HeroPickLock(string target, string item) => Ports.HeroPickLock(target, item);
     public CellCoord? ItemTileApproach(CellCoord tile, int range) => Ports.ItemTileApproach(tile, range);
     public void HeroUseItem(string item, string target) => Ports.HeroUseItem(item, target);
