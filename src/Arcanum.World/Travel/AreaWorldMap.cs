@@ -107,13 +107,14 @@ public sealed class AreaWorldMap
         _data = data ?? throw new ArgumentNullException(nameof(data));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         (HasPosition, Walkable) = (start is not null, start is not null && walkable);
-        _journey = new(new WorldRoute(), data.TravelAreas, data.Width, Walkable ? WorldTravelGeometry.Pixel(start!.Value, data.Width) : WorldMapStand.PartyPixel(start ?? default, data.Width));
+        _journey = new(new WorldRoute(), data.TravelAreas, data.Width, WorldMapStand.PartyPixel(start ?? default, data.Width));
     }
 
     /// <summary>The view shows the party (at <see cref="Position"/>).</summary>
     public bool HasPosition { get; }
 
-    /// <summary>The view takes waypoints and starts journeys: the PC stands on the start map outside a town map's sector (0x560EF0, ledger WM5).</summary>
+    /// <summary>The view takes waypoints and starts journeys: the PC stands on the start map outside a town map's sector (0x560EF0, ledger WM5). The teleport
+    /// mode's view passes true on every map, so that a click reaches its pick; its host starts no journey.</summary>
     public bool Walkable { get; }
 
     public AreaWorldMapData Data => _data;

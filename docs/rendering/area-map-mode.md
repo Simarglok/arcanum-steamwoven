@@ -1154,8 +1154,8 @@ says how to turn it on.
 
 - **World map.** W opens on any map in map mode, under the same guards as above (not in combat mode, not between cells). The
   header says "DEBUG MODE". The area list and Teleport are shown; every area is open to Teleport, known or not (the session's
-  known areas are not changed, so the yellow marks stay the true ones). Off the start map the panel has no position: no
-  waypoint, no journey, teleport only.
+  known areas are not changed, so the yellow marks stay the true ones). Off the start map the party stands at the
+  map's own area (nowhere on a map without one): no waypoint, no journey, teleport only.
 - **Teleport.** The selected area's location on the start map becomes the landing, as a journey's landing: the panel closes
   and the start map loads around it (from another map, as a transfer to the start map), the session carried and following
   companions arriving with the PC. It opens at the area's sector without an arrival tile (an area's location may be a
