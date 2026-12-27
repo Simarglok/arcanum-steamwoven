@@ -26,7 +26,7 @@ def synthetic(name: str) -> np.ndarray:
     for shapes, field in zip(pane.brasses, pane.fields):
         art[sp.depth_of(shapes, x, y) > 0, :3] = BRASS
         art[sp.rim_of(field, x, y) < 0, :3] = 6
-    for at in (*pane.rings, *pane.sockets):
+    for at in (*pane.rings, *pane.sockets, *pane.domes):
         art[np.hypot(x - at.x, y - at.y) < at.outer, :3] = BRASS
     for a, b, c, d in pane.wells:
         art[b:d, a:c, :3] = IRON * 0.8
@@ -38,7 +38,7 @@ class StripPaneTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         random = np.random.default_rng(3)
         forge, fine = random.normal(0, 0.05, (448, 1664)), random.normal(0, 4, sp.SIZE[::-1])
-        cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER)}
+        cls.pictures = {name: sp.pane_picture(name, synthetic(name), forge, fine, Path("/nowhere")) for name in (sp.NOTE, sp.SKILL, sp.ORDER, sp.SPELL)}
         cls.ring = sp.ring_part(synthetic(sp.NOTE), fine)
         cls.x, cls.y = ip.grid(sp.SIZE, sp.UNITS)
 
@@ -92,6 +92,21 @@ class StripPaneTests(unittest.TestCase):
             for at, (x, y) in zip(middles, corners):
                 self.assertAlmostEqual(x + float(found[1]), at.x, delta=0.005)
                 self.assertAlmostEqual(y + float(found[2]), at.y, delta=0.005)
+
+    def test_a_spells_icon_stands_in_the_middle_of_its_well(self) -> None:
+        source = (Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud/SpellPane.cs").read_text(encoding="utf-8")
+        xs = [int(v) for v in re.search(r"SpellButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
+        left, top, y, side = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "SpellButtonY", "SpellButtonSize"))
+        self.assertEqual([(x - left + side / 2, y - top + side / 2, side) for x in xs],
+                         [((a + c) / 2, (b + d) / 2, c - a - 2 * sp.SUNK) for a, b, c, d in sp.PANES[sp.SPELL].wells])
+
+    def test_a_skills_icon_is_drawn_in_the_middle_of_its_well(self) -> None:
+        root = Path(sp.__file__).resolve().parents[2] / "src/Arcanum.Presentation/Hud"
+        source, seats = (root / "SkillPane.cs").read_text(encoding="utf-8"), (root / "IconSeats.cs").read_text(encoding="utf-8")
+        xs = [int(v) for v in re.search(r"ButtonX \{ get; \} = \[([\d, ]+)\]", source)[1].split(",")]
+        left, top, y = (int(re.search(name + r" = (\d+)", source)[1]) for name in ("BackgroundX", "BackgroundY", "ButtonY"))
+        shift = [int(v) for v in re.search(r"SkillShift \{ get; \} = \((-?\d+), (-?\d+)\)", seats).groups()]
+        self.assertEqual([(x - left + 16 + shift[0], y - top + 16 + shift[1]) for x in xs], [((a + c) / 2, (b + d) / 2) for a, b, c, d in sp.PANES[sp.SKILL].wells])
 
     def test_a_missing_art_is_named(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

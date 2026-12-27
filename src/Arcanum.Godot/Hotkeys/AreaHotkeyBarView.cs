@@ -283,6 +283,15 @@ public partial class AreaHotkeyBarView : Control
         return ((at * point + new Vector2(.5f, .5f)).Floor() - (at.Origin + new Vector2(.5f, .5f)).Floor()) / at.Scale - point;
     }
 
+    // The rectangle of the recent-action icon (index) in the kit's strip, in the view's units; null without the kit's plan.
+    private Rect2? RecentSeat(int index)
+    {
+        if (!IsInsideTree() || AreaGameBarPanel.ColumnMenuPlan(GetViewportRect().Size) is not { } plan) return null;
+        var (x, y) = IconSeats.Recent(index, plan.Layout.Column.BottomStrip);
+        var size = _recent[index].Size;
+        return new Rect2(GetGlobalTransformWithCanvas().AffineInverse() * new Vector2((float)x, (float)y) - size / 2, size);
+    }
+
     // ARC-UI-5253: the look or the window's step changed, so the kit's pictures are taken again.
     private void KitChanged()
     {
@@ -395,13 +404,17 @@ public partial class AreaHotkeyBarView : Control
             _counts[i].Visible = slot is { Hidden: false, Count: not null };
             _counts[i].Text = slot?.Count ?? "";
         }
-        _kitFaces.Show(faces);
         for (var i = 0; i < _recent.Length && !Compact; i++)
         {
             var frames = look?.Recent.ElementAtOrDefault(i);
             // A button's frames (GB4): idle 0, down one step; the icons' two frames show frame 0 under the pointer.
             _recent[i].Texture = frames is { Length: > 0 } ? frames[AreaGameBarLayout.Frame(_recentHeld == i ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle, frames.Length)] : null;
+            // In the kit's strip the icon stands in the middle of the place its board has for it; the button keeps its own for the pointer. (ARC-UI-6386)
+            var seat = _kitStrip && _recent[i].Texture is not null ? RecentSeat(i) : null;
+            if (seat is { } at) faces.Add(new(0, _recent[i].Texture, at));
+            _recent[i].SelfModulate = seat is null ? Colors.White : new Color(1, 1, 1, 0);
         }
+        _kitFaces.Show(faces);
         RenderLamp();
     }
 }

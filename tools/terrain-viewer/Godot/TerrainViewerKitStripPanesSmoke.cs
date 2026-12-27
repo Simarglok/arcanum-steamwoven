@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
     private AreaBarCounterLook StripCounter(int icon) => new(Art(icon), "1234", null, _barCountersView!._counter3.Face, icon);
 
     /// <summary>
-    /// The bottom strip's parts over the kit: each of the six panes lays its kit panel over its art's rectangle and casts no shared shadow, its background keeps its place and its pointer area, the buttons of the quantity and the map note's pane stand on one
+    /// The bottom strip's parts over the kit: each of the seven panes lays its kit panel over its art's rectangle and casts no shared shadow, its background keeps its place and its pointer area, the buttons of the quantity and the map note's pane stand on one
     /// whole ring in every state, and without the panel or the ring the pane is its own art; the counter's pictures, the lamp and the empty slots are the kit's. (ARC-UI-5803, ARC-UI-5939, ARC-UI-5941, ARC-UI-5890, ARC-UI-5928)
     /// </summary>
     private async Task CheckStripPanesAsync(string tag, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
@@ -42,10 +42,11 @@ public partial class ViewerToolsApp
                 bind();
                 var (kit, background) = view switch
                 {
-                    AreaSkillBarView shown => (shown._kit, shown._background), AreaOrderLineView shown => (shown._kit, shown._background), AreaWeaponBarView shown => (shown._kit, shown._background),
+                    AreaSkillBarView shown => (shown._kit, shown._background), AreaSpellBarView shown => (shown._kit, shown._background), AreaOrderLineView shown => (shown._kit, shown._background), AreaWeaponBarView shown => (shown._kit, shown._background),
                     AreaQuantityPaneView shown => (shown._kit, shown._background), AreaMapNoteEntryView shown => (shown._kit, shown._background), _ => throw new InvalidOperationException(name),
                 };
                 await Pane(name, art, kit, background, bind);
+                RequireIconsSeated(tag, name, view, require);
                 foreach (var (button, rect, number) in buttons())
                     foreach (var (hover, held, look) in new[] { (false, false, 0), (true, false, button == "marker" ? 0 : 2), (true, true, 1) })
                     {
@@ -81,6 +82,41 @@ public partial class ViewerToolsApp
         bar.ShowLamp(HotkeyBarRules.LightArt, null);
         require(bar._slots.All(slot => slot.Texture == frame), $"[{tag}] without the kit's strip every slot draws art {HotkeyBarRules.SlotArt}");
         await frames(2);
+        await RequireRecentIconsSeatedAsync(tag, bar, frames, require);
         GD.Print($"ARC-UI-5803 native-smoke strip-panes PASS {tag}");
+    }
+
+    /// <summary>The icons of the spells and of the skills are drawn in the middle of the wells the panel has for them (the outer squares of <c>PANES</c> in <c>tools/steamwoven_ui/strip_panes.py</c>), while their buttons keep the original's places. (ARC-UI-6386)</summary>
+    private static void RequireIconsSeated(string tag, string name, Control view, Action<bool, string> require)
+    {
+        var (kit, buttons, wells) = view switch
+        {
+            AreaSpellBarView spells => (spells._kit, spells._spells, new[] { 86, 136, 186, 237, 287 }.Select(x => new Rect2(x, 34, 36, 36))),
+            AreaSkillBarView skills => (skills._kit, skills._buttons, new[] { 85, 148, 211, 274 }.Select(x => new Rect2(x, 16, 44, 44))),
+            _ => (null, [], []),
+        };
+        if (kit is null) return;
+        var panel = kit._panel._items[0].Rect;
+        var middles = kit.Faces._items.Select(item => item.Rect.GetCenter() - panel.Position).ToArray();
+        require(middles.Length == buttons.Length && middles.Zip(wells).All(pair => pair.First.DistanceTo(pair.Second.GetCenter()) <= 0.05f), $"[{tag}] the {name} icons stand in the middle of their wells: {string.Join(" ", middles)}");
+        require(buttons.All(button => button.SelfModulate.A == 0 && button.Visible && button.MouseFilter == Control.MouseFilterEnum.Stop), $"[{tag}] the {name} buttons keep their places for the pointer");
+    }
+
+    /// <summary>The two recent-action icons stand in the middle of the places the kit's board has for them. (ARC-UI-6386)</summary>
+    private async Task RequireRecentIconsSeatedAsync(string tag, AreaHotkeyBarView bar, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var icon = Art(SkillPaneRules.ButtonArt(0)!.Value)!;
+        bar.Bind(bar._look! with { Recent = [icon, icon] });
+        await frames(2);
+        var laid = bar._kitFaces._items.Where(item => item.Texture == icon[0]).ToArray();
+        require(laid.Length == 2 && bar._recent.All(button => button.SelfModulate.A == 0), $"[{tag}] both recent-action icons are laid on the kit's board ({laid.Length})");
+        var strip = AreaGameBarPanel.ColumnMenuPlan(GetViewport().GetVisibleRect().Size)!.Layout.Column.BottomStrip;
+        for (var i = 0; i < 2; i++)
+        {
+            var (x, y) = IconSeats.Recent(i, strip);
+            require((bar.GetGlobalTransformWithCanvas() * laid[i].Rect.GetCenter()).DistanceTo(new((float)x, (float)y)) < 0.05f, $"[{tag}] the recent-action icon {i} stands at {x:0.00}, {y:0.00}");
+        }
+        bar.Bind(bar._look! with { Recent = [null, null] });
+        await frames(1);
     }
 }

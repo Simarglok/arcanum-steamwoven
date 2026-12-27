@@ -33,7 +33,26 @@ internal sealed partial class AreaKitFaceLayer : Control
     {
         if (_items.SequenceEqual(items)) return;
         _items = [.. items];
+        Watch();
         QueueRedraw();
+    }
+
+    // The interface arts among the pictures: such a texture changes when a worker has made its copy for the window's scale, and only a control that hears it draws again.
+    private readonly HashSet<HdInterfaceTexture> _watched = [];
+
+    private void Watch()
+    {
+        var shown = _items.Select(item => item.Texture).OfType<HdInterfaceTexture>().ToHashSet();
+        foreach (var gone in _watched.Where(texture => !shown.Contains(texture)).ToArray()) { gone.Changed -= QueueRedraw; _watched.Remove(gone); }
+        foreach (var texture in shown) if (_watched.Add(texture)) texture.Changed += QueueRedraw;
+    }
+
+    public override void _EnterTree() => Watch();
+
+    public override void _ExitTree()
+    {
+        foreach (var texture in _watched) texture.Changed -= QueueRedraw;
+        _watched.Clear();
     }
 
     public override void _Draw()
