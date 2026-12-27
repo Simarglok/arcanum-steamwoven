@@ -735,6 +735,16 @@ class SheetTabPlateTest(unittest.TestCase):
         rows, _, _ = centring_check.check(self.root / "captures", self.root / "baked")
         return {row.state: row for row in rows if row.part == self.TAB.name}
 
+    def test_a_tabs_dome_is_read_where_the_view_lays_it_between_the_pixels(self):
+        """ARC-UI-5880: the tab's view draws dome and ring together, so the dome's corner is not rounded; it was, and read up to 0.30 unit that no frame shows."""
+        pngio.write(self.root / "baked" / "x1" / f"{self.TAB.name}.png", self.dome_face())
+        side = 39 * 1.8
+        button = {"x": 100.4, "y": 50.7, "w": side, "h": side}
+        capture = {"step": "x1", "kit": [{"label": self.TAB.name, **button, "shift": [0, 0]}], "art": [{"label": "art 35", **button}]}
+        centres = dict(centring_check.dome_centres(capture, self.root / "baked", self.TAB, 35, centring_check._rect(button), (1.8, 1.8)))
+        self.assertAlmostEqual(100.4 + side / 2, centres["idle"][0], delta=0.05)
+        self.assertAlmostEqual(50.7 + side / 2, centres["idle"][1], delta=0.05)
+
     def test_the_creation_editor_pages_are_required_and_their_tabs_are_measured(self):
         """ARC-UI-4995: the creation editor's four sheet pages are captured windows; a run without them names them, and a tab on its socket passes there, one on the art's middle fails."""
         pages = ["creation-skills", "creation-tech", "creation-spells", "creation-schemes"]
