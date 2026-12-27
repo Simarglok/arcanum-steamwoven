@@ -671,7 +671,7 @@ class SheetTests(unittest.TestCase):
                 count = states or len(ring.states)
                 self.assertEqual(len(shadows), 2 * count, (name, button))            # the original and the new face of every state
                 cast = [shadow for shadow in shadows if shadow is not None]
-                self.assertEqual(cast, [sk.shadow_of(ring.circle)] * count if button == "tiny_butt" else [], (name, button))
+                self.assertEqual(cast, [sk.shadow_of(ring.circle, ring.art)] * count if button == "tiny_butt" else [], (name, button))
         rows = {text.split("\n")[0]: text.split("\n")[-1] for text in texts if "\nart " in text}
         self.assertEqual(rows, {"tiny_butt": "new: shadow", "mmb_note": "new: no shadow", "mpcycleleftbutton": "new: no shadow", **dict.fromkeys(signs, "new: no shadow")})
         self.assertFalse([text for text in texts if "shadow" in text and "\nart " not in text])   # no heading claims one for all
@@ -681,7 +681,7 @@ class SheetTests(unittest.TestCase):
         source = sk.ROUND_PARTS_SOURCE.read_text(encoding="utf-8")
         self.assertIn("IsSocketDome(int art) => art is >= 145 and <= 148 or 757 or 758;", source)
         domes = {145, 146, 147, 148, 757, 758}
-        table = {int(art): row for art, row in re.findall(r"^ *\[(\d+)\] = new(.*)$", source, re.MULTILINE)}
+        table = {int(art): row for art, row in re.findall(r"^ *\[(\d+)\] = new(.*)$", source.split("Dictionary<int, Part> Parts = new()", 1)[1].split("\n    };", 1)[0], re.MULTILINE)}
         for ring in rk.RINGS:
             row = table.get(ring.art)
             if row is not None:

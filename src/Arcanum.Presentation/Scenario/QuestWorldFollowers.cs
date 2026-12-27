@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
@@ -34,6 +35,9 @@ public sealed partial class QuestWorld
         if (said.Line is { Text: not null } line) Barks.Add((entity, line));
         if (said.TurnsToListener && entity != listener) _ai?.FaceListener(entity, AiSchedulerRules.Pc);
     }
+
+    /// <summary>The object of the shown map as an attack order's target, as the viewer's highlighted one.</summary>
+    public SessionCombatant? OrderTarget(AreaObjectKey? key) => AreaCompanionOrders.Target(Combat, Session, MapNumber, key, _spellsAsked ? SpellCastMap.IdOf : null);
 
     /// <summary>Sends an order to the followers as the viewer's order keys and portrait menu do (facts, the order through the AI host, the acknowledgement lines).</summary>
     public SessionCompanionOrderResult Order(CompanionOrderRequest request)

@@ -94,7 +94,7 @@ public sealed partial class AreaProjectileFlights
         {
             Count = ask.Count, SplitKind = ask.StackKind, ObjectPress = ask.Pressed is not null,
             Combat = wearable?.Item, Throwable = wearable?.Throwable == true,
-            HeroWorn = AreaCombatHost.HeroWorn(owner, live.KitDurability), DropMap = live.DropMap(), ItemTriggers = live.ItemTriggers(),
+            HeroWorn = live.Combat?.HeroWornNow(owner, live.KitDurability), DropMap = live.DropMap(), ItemTriggers = live.ItemTriggers(),
             // ARC-COMBAT-1955: the removal's and the throw script (point 6) of the item run through the shown map's item script host.
             Scripts = inventory.ItemScripts(owner),
             // ARC-SCRIPT-2828: the worn armour's critical-hit scripts on a critical self-hit of the throw at a location (a struck critter's hit lands through LandShot).
@@ -246,7 +246,7 @@ public sealed partial class AreaProjectileFlights
         {
             if (live.ObjectTargets?.Target(owner, target.Row.Key, live.Trapped) is { Refusal: null } now) target = now;
             var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
-                target.Attack(1, null, AreaCombatHost.HeroWorn(owner, live.KitDurability)) with
+                target.Attack(1, null, live.Combat?.HeroWornNow(owner, live.KitDurability)) with
                 {
                     DropMap = live.DropMap(), TakingDamage = () => live.TakingDamageGoesOn(target.Entity, SessionSpellCaster.Hero), HitScripts = live.HeroHitScripts(target.Entity), ArmourScripts = live.HeroArmourScripts(target.Entity),
                 });
@@ -261,7 +261,7 @@ public sealed partial class AreaProjectileFlights
             var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
                 new SessionObjectAttack
                 {
-                    Wall = true, HeroWorn = AreaCombatHost.HeroWorn(owner, live.KitDurability), DropMap = live.DropMap(),
+                    Wall = true, HeroWorn = live.Combat?.HeroWornNow(owner, live.KitDurability), DropMap = live.DropMap(),
                     // ARC-COMBAT-1973 (RH5): the strike offers the weapon's hit scripts and the wall's taking-damage script as any object's.
                     TakingDamage = () => live.TakingDamageGoesOn(id, SessionSpellCaster.Hero), HitScripts = live.HeroHitScripts(id), ArmourScripts = live.HeroArmourScripts(id),
                 });

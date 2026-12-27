@@ -328,7 +328,7 @@ public partial class TerrainViewerApp
         _inventoryPanel.ItemPicked += InventoryItemPicked;
         _inventoryPanel.PickCancelled += () => { if (_itemAiming is not null) CancelArmedLockpicks("right click"); else CancelSpellTargeting("right click"); };
         _inventoryPanel.PointerStill += InventoryPointerStill;
-        _inventoryPanel.ReadRequested += item => { if (!ContentsWindow) ReadItem(item); };
+        _inventoryPanel.ReadRequested += item => { if (!ContentsWindow) ReadFromWindow(item); };
         _inventoryPanel.PickRequested += item => { if (!ContentsWindow) ArmLockpick(item); };
         _inventoryPanel.RepairRequested += item => { if (!ContentsWindow) RepairItem(item); };
         _inventoryPanel.WearRequested += (item, slot) => { if (!ContentsWindow) WearItem(item, slot); };

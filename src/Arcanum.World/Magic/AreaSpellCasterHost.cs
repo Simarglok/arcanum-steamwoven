@@ -22,6 +22,8 @@ public sealed record AreaSpellCasterHooks
     public required Func<bool>? ViolenceFilter { get; init; }
     /// <summary>A spell's, trap's or burn's damage step as it lands.</summary>
     public required Action<SessionSpellDamageStep>? DamageStepApplied { get; init; }
+    /// <summary>The end of a spell's damage step (<see cref="SessionSpellCaster.DamageStepEnded"/>): the hero's weapon switch after a spell took its weapon.</summary>
+    public required Action<SessionSpellDamageStep>? DamageStepEnded { get; init; }
     /// <summary>A trap's shot flies as a projectile.</summary>
     public required Func<SessionTrapShotLaunch, bool>? LaunchTrapShot { get; init; }
     /// <summary>A native trap run begins (<see cref="SessionSpellCaster.TrapFires"/>).</summary>
@@ -66,6 +68,7 @@ public static class AreaSpellCasterHost
         caster.ViolenceFilter = hooks.ViolenceFilter; // ARC-RENDER-1794 (OH2)
         caster.RaiseScript = hooks.RaiseScript; // ARC-MAGIC-1167 (MA-10)
         caster.DamageStepApplied = hooks.DamageStepApplied; // ARC-AI-1680: the follower's near-death line (0x4AEAB0), as the damage step 0x4B4390 asks it
+        caster.DamageStepEnded = hooks.DamageStepEnded; // the tail of 0x4B4390 asks 0x4B83E0
         caster.UseObject = hooks.UseObject; // ARC-MAGIC-048 (E4-c)
         // ARC-DEV-281 (B08): an aggressive spell tells the AI of its target that the caster attacked it (the attack event), before the damage lands.
         caster.AiNotice = (attacker, victim) => ai()?.SpellAttacked(attacker, victim);

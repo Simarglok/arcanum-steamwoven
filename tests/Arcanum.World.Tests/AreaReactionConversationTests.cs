@@ -116,7 +116,8 @@ public sealed class AreaReactionConversationTests
 
         public static Fixture Create(string? dialog = null, bool npc = false, bool hero = false, bool deathSpeech = false, int dialogSlotScript = 777,
             RuleMode? rules = null, GameSessionOwner? shared = null, AreaObjectKey? key = null, AreaInventoryHost? inventory = null,
-            Func<AreaSpeaker, AreaCompanionFacts?>? companions = null, byte[]? program = null)
+            Func<AreaSpeaker, AreaCompanionFacts?>? companions = null, byte[]? program = null,
+            Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?>? npcSheet = null)
         {
             var root = Directory.CreateTempSubdirectory("arc-world-043-");
             void Write(string relative, byte[] bytes)
@@ -141,6 +142,8 @@ public sealed class AreaReactionConversationTests
                 : hero ? ConversationSessionFixture.CreateWithHero(area.RuntimeMap) : ConversationSessionFixture.Create(area.RuntimeMap));
             if (companions is not null)
                 return new(root, load.Content!, session, speaker, new AreaConversationHost(area, new(area.RuntimeMap), [speaker], load.Content, session, true, inventory, companions: companions));
+            if (npcSheet is not null)
+                return new(root, load.Content!, session, speaker, new AreaConversationHost(area, new(area.RuntimeMap), [speaker], load.Content, session, false, npcSheet: npcSheet));
             return new(root, load.Content!, session, speaker, inventory is null ? new AreaConversationHost(area, [speaker], load.Content, session)
                 : new AreaConversationHost(area, new(1), [speaker], load.Content, session, false, inventory));
         }

@@ -50,5 +50,5 @@ because a smooth outline and the drawing's own scale never fall on whole cells.
 Not made yet, so not judged: the action point lamps of the combat bar (arts 294 to 296 and 315).
 
 The eight arts remade are made by `tools/steamwoven_ui/stone_sign.py`
-([commands](../workflow/toolchain.md#steamwoven-small-stone-and-dark-buttons-batch-b-buttons-slice-6-arc-ui-3206-arc-ui-3323)). No code draws their kit plates yet, the game
-shows the old HD pack's frames there: [#5960](https://github.com/Simarglok/arcanum-steamwoven/issues/5960).
+([commands](../workflow/toolchain.md#steamwoven-small-stone-and-dark-buttons-batch-b-buttons-slice-6-arc-ui-3206-arc-ui-3323)). The game draws them from the kit since
+[#5960](https://github.com/Simarglok/arcanum-steamwoven/issues/5960).

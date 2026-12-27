@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 
@@ -23,9 +24,9 @@ public sealed class AreaAiObjects(Func<GameSessionOwner?> session, Func<AreaSpel
     private GameSessionVersion _version;
     private AreaObjectTargets? _targets;
 
-    /// <summary>The facts of the object <paramref name="id"/> names; null for the hero, a critter, an item or an id the cast map does not know.</summary>
+    /// <summary>The facts of the object <paramref name="id"/> names; null for the hero, a critter, an item that lies on no ground of the map or an id the cast map does not know.</summary>
     public AreaAiObjectFacts? Facts(string id) =>
-        map()?.Object(id) is { IsCritter: false, IsItem: false } found
+        map()?.Object(id) is { IsCritter: false } found
             ? new AreaAiObjectFacts(found.Type, new CellCoord(checked((int)found.Location.X), checked((int)found.Location.Y)))
             {
                 Destroyed = (found.ObjectFlags & SpellTargetObject.Destroyed) != 0, Off = (found.ObjectFlags & SpellTargetObject.Off) != 0,
@@ -37,13 +38,17 @@ public sealed class AreaAiObjects(Func<GameSessionOwner?> session, Func<AreaSpel
             }
             : null;
 
-    /// <summary>The object an NPC's attack on <paramref name="id"/> strikes: the map row the cast id names, unless it is a companion's.</summary>
+    /// <summary>The object an NPC's attack on <paramref name="id"/> strikes: the item on the ground or the map row the cast id names, unless it is a companion's.</summary>
     public AreaObjectAttackTarget? AttackTarget(string id) =>
-        session() is { } owner && map()?.Row(id) is { } row && !companion(row.Key) ? targets()?.Target(owner, row.Key, trapped) : null;
+        map()?.LyingTarget(id)
+        ?? (session() is { } owner && map()?.Row(id) is { } row && !companion(row.Key) ? targets()?.Target(owner, row.Key, trapped) : null);
 
     private bool Busted(string id)
     {
-        if (session() is not { } owner || map()?.Row(id) is not { } row || targets() is not { } shown) return false;
+        if (session() is not { } owner) return false;
+        // An item keeps its broken mark in its durability record or its data (ledger OD12).
+        if (map()?.LyingTarget(id) is { Item: { } item }) return owner.QueryItemCondition(item.Entity, item.Baseline) is { Broken: true };
+        if (map()?.Row(id) is not { } row || targets() is not { } shown) return false;
         if (_version != owner.Version || !ReferenceEquals(_targets, shown))
         {
             _busted.Clear();

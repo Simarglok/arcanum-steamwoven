@@ -142,7 +142,7 @@ call is given (`SessionWieldTarget`: its cell distance and magnetic inversion): 
 does not, and with no usable weapon the slot stays empty (NoChange). The gates of 0x4B83E0 are the host's: the "auto switch" setting (the settings
 file's `auto switch` line, default off: the original never registers it) and the lost weapon the PC's own; the viewer asks right after an attack whose
 wear step (`SessionWearStepKind.AttackerWeapon`) broke or deleted the hero's weapon, on a critter or an object. ARC-COMBAT-1738 adds the other two callers: an attack the ammunition check refused (`AttackRefusal.OutOfAmmunition`, 0x4B3170, the struck object as the target)
-and a strike that took the struck hero's weapon (0x4B4390: the "drop weapon" critical that dropped it, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it; `AreaHeroWeaponLoss`, the attacker as the hint) from an NPC's hit, arrow or throw (`AiHit`). Not built: a critical self-hit of the hero's own attack, a hit by a spell, a trap or a script, and the attacker's magnetic inversion for the hint (false); the options window's Auto Switch Weapons line writes the setting at once.
+and a strike that took the struck hero's weapon (0x4B4390: the "drop weapon" critical that dropped it, the "destroy weapon" and "explode weapon" criticals, the "damage weapon" critical that broke it, and the weapon a crippled arm dropped; `AreaHeroWeaponLoss`, the attacker as the hint) from an NPC's hit, arrow or throw (`AiHit`). A spell that takes the weapon asks the same at the end of its damage step (`SessionSpellCaster.DamageStepEnded`, ledger [R5765-1](../research/ledger/ARC-MAGIC-5765.md)); a refused drop asks it too. No trap or script damage takes a weapon. Not built: a critical self-hit of the hero's own attack (#6326) and the attacker's magnetic inversion for the hint (false); the options window's Auto Switch Weapons line writes the setting at once.
 
 Since ARC-WORLD-103 the same plan dresses an NPC at the end of its regeneration (0x463E20 → 0x4654F0, ledger RK15), with the NPC's
 wearer and chooser from the host and its list in place of the hero's items; the session then keeps what the NPC wears
@@ -260,7 +260,7 @@ the session models (stats, maxima, reactions) change values. Not modelled: a sec
 (BD11), the background of any object but the hero.
 
 Out of scope (ledger BG2, BG5–BG8; [characters and skills](../requirements/characters-skills.md)): the character creation screen,
-the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes, Educator and
+the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes and
 the container seed.
 
 ## Wield events (ARC-SCRIPT-042)
@@ -376,8 +376,8 @@ times; wield off reaches the same script's removal loop through call-ex, which r
 - **Paperdoll.** The viewer's inventory window has a diagnostic paper doll with wear and take-off buttons (ARC-UI-015, ledger
   IW1–IW9) and, since ARC-UI-019, the hero's grid with the mouse's drag onto cells and slots
   ([hero grid](inventory-runtime.md#hero-inventory-grid-arc-ui-019), IW10–IW15); the doll's art is not built, and a made item has
-  no wear values there. With a
-  worn taken item the viewer's attack wears none of the hero's items and a taken ranged weapon has no missile art (kit values only). The
+  no wear values there. The shot
+  of a taken or made ranged weapon has no missile art ([#6330](https://github.com/Simarglok/arcanum-steamwoven/issues/6330)). The
   pre-made start wields the kit (ARC-WORLD-034). The best-items choice reads the hero's skill levels (ARC-SKILLS-002) and its ammunition stacks (ARC-WORLD-066); a custom
   character's start (weapon and armour only) and the AI's call with a target are not wired.
 - **NPC equipment.** NPC slots stay the host's (seed inventory locations) until a regeneration dresses the NPC (ARC-WORLD-103: the

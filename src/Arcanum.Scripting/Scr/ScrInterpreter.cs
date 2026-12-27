@@ -274,7 +274,7 @@ internal sealed class ScrInterpreter
         ScrCatalogue.Condition.LessOrEqual => Get(c, 0) <= Get(c, 1),
         ScrCatalogue.Condition.GlobalFlag => Flag(GlobalFlag(Get(c, 0), line)),
         // Following: the first object's leader is the second object (both single objects in the set).
-        ScrCatalogue.Condition.FollowingPc => FollowsObject(Object(c, 0, line), Object(c, 1, line)),
+        ScrCatalogue.Condition.FollowingPc => FollowsObject(OneObject(c, 0, line), Object(c, 1, line)),
         ScrCatalogue.Condition.Jilted => _host.IsJilted(Object(c, 0, line)),
         // MSC9–MSC11 (0x4451B0 cases 2, 0x17, 0x34): list conditions over operand 0; has gold passes a member whose gold is at least operand 1 (signed, read once).
         ScrCatalogue.Condition.HasGold => HasGoldHolds(c, line),
@@ -283,11 +283,10 @@ internal sealed class ScrInterpreter
         // GF9, FK5 (SG1–SG6): a guard condition on a group or follower focus kind tests each object of the list by the list rule (kind 13 every one, kind 14 one is enough).
         ScrCatalogue.Condition.PcQuestState or ScrCatalogue.Condition.HasItemNamed or ScrCatalogue.Condition.IsNamed or ScrCatalogue.Condition.IsWieldingItem or ScrCatalogue.Condition.HasReputation
             when (ScrFocusKind)c.Kind(0) is ScrFocusKind.EveryoneInGroup or ScrFocusKind.AnyoneInGroup or ScrFocusKind.EveryFollower or ScrFocusKind.AnyFollower => ListHolds(c, obj => GuardHolds(c, obj)),
-        // SG1: the guard conditions, one object each; the quest state's second value is its third operand.
-        ScrCatalogue.Condition.PcQuestState => ScrGuards.Holds(c.Type, Object(c, 0, line), Get(c, 1), Get(c, 2), Queries),
-        // ARC-SCRIPT-1772 (CQ5): an object the run renamed answers its new name number (the guard's mind-control test stays the host's).
-        ScrCatalogue.Condition.HasItemNamed or ScrCatalogue.Condition.IsNamed or ScrCatalogue.Condition.IsWieldingItem or ScrCatalogue.Condition.HasReputation
-            => ScrGuards.Holds(c.Type, Object(c, 0, line), Get(c, 1), 0, Queries),
+        // SG1: the guard conditions, one object each; the quest state's second value is its third operand. ARC-SCRIPT-1772 (CQ5): an object the run renamed answers its new name number (the guard's mind-control test stays the host's).
+        // A null handle (no attacker) is answered as the original answers it (R6335-1).
+        ScrCatalogue.Condition.PcQuestState or ScrCatalogue.Condition.HasItemNamed or ScrCatalogue.Condition.IsNamed or ScrCatalogue.Condition.IsWieldingItem or ScrCatalogue.Condition.HasReputation
+            => OneObject(c, 0, line) is { } who ? GuardHolds(c, who) : ScrNullHandle.Guard(c.Type, Get(c, 1), () => GlobalQuestHolds(c, line)),
         // CP9 (0x4451B0 case 0x25): the objects of the operand that are NPCs with the animal critter flag; the list rule of the other object tests.
         ScrCatalogue.Condition.IsAnimal => ListHolds(c, obj => Critters.IsAnimal(obj) ?? throw new MissingObjectStop(line)),
         // CP11 (0x4451B0 case 0x1f): the objects of operand 0 that are a PC or an NPC with the combat-mode bit (0x4B3D50); the same list rule.
@@ -606,10 +605,9 @@ internal sealed class ScrInterpreter
             }
             case ScrCatalogue.Action.GetObjectType:
             {
-                // OV3: the object's type field into the number store operand 1 names; an absent object, or one the host does not
-                // know, stops the run (the project rule of the single-object commands).
-                var obj = Object(a, 0, line);
-                var type = Queries.ObjectType(obj) ?? throw new MissingObjectStop(line);
+                // OV3: the object's type field into the number store operand 1 names; an object the host does not know, or the first of an empty list,
+                // stops the run (the project rule of the single-object commands). A null handle reads a wall's.
+                var type = OneObject(a, 0, line) is { } obj ? Queries.ObjectType(obj) ?? throw new MissingObjectStop(line) : ScrNullHandle.ObjectType;
                 Set(a, 1, type, line);
                 return (Step.Next, 0);
             }
@@ -626,13 +624,15 @@ internal sealed class ScrInterpreter
             case ScrCatalogue.Action.GetStat:
             {
                 // GS1 (0x447BEE): the stat number, the object, then the store; the effective stat from the stat getter. GS2: intelligence (4)
-                // above 4 reads 1 for a critter the dumb test (0x45FC00) accepts, which above 4 means a dumb background. The original reads an
-                // absent object's null handle through the object pool (undefined); the run stops here as at every other object read. A host
-                // that cannot answer (GS3) fails the line alone (ARC-SCRIPT-4058).
+                // above 4 reads 1 for a critter the dumb test (0x45FC00) accepts, which above 4 means a dumb background. A null handle has no stats and stores 0
+                // (the getter's type test comes first, R6335-2). A host that cannot answer (GS3) fails the line alone (ARC-SCRIPT-4058).
                 var stat = Get(a, 0);
-                var who = Object(a, 1, line);
-                var value = Stats.EffectiveStat(who, stat) ?? throw new UnansweredStop();
-                if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
+                var value = 0;
+                if (OneObject(a, 1, line) is { } who)
+                {
+                    value = Stats.EffectiveStat(who, stat) ?? throw new UnansweredStop();
+                    if (stat == DumbStat && value > DumbStat && Stats.IsDumbByBackground(who)) value = 1;
+                }
                 Set(a, 2, value, line);
                 return (Step.Next, 0);
             }
@@ -1637,7 +1637,14 @@ internal sealed class ScrInterpreter
     private bool GuardHolds(ScrClause c, ScrObjectRef obj) =>
         ScrGuards.Holds(c.Type, obj, Get(c, 1), c.Type == ScrCatalogue.Condition.PcQuestState ? Get(c, 2) : 0, Queries);
 
+    // The quest state condition of a null handle asks the quest's game-wide state; a host that keeps none stops the run.
+    private bool GlobalQuestHolds(ScrClause c, int line) => _host is IScrStoryQueries ? GlobalQuest(Get(c, 1)) == Get(c, 2) : throw new MissingObjectStop(line);
+
     private ScrObjectRef Object(ScrClause c, int slot, int line) => OptionalObject(c, slot) ?? throw new MissingObjectStop(line);
+
+    // The object an operand names, null for a focus kind that holds one handle and holds none now (no attacker, no extra object, a variable never assigned); any other focus that names no object stops the run.
+    private ScrObjectRef? OneObject(ScrClause c, int slot, int line) => (ScrFocusKind)c.Kind(slot) is ScrFocusKind.Triggerer or ScrFocusKind.Attachee or ScrFocusKind.ExtraObject or ScrFocusKind.LocalObject
+        ? OptionalObject(c, slot) : Object(c, slot, line);
 
     // The original turns the seconds into a 32-bit millisecond count, raises 0 to 1 (sub_45A950) and multiplies by 8, so
     // 0 seconds is 8 game ms. TE1: Original keeps the 32-bit wrap; Steamwoven computes without wrapping and reads a
@@ -1709,8 +1716,9 @@ internal sealed class ScrInterpreter
         return [.. DirectFollowers(leader), leader];
     }
 
-    // ARC-SCRIPT-1899: both operands are read first (a missing second object stops the run as before), then the leader is compared with the second object by the host's identity test.
-    private bool FollowsObject(ScrObjectRef critter, ScrObjectRef leader) => _host.Leader(critter) is { } found && _host.SameObject(found, leader);
+    // ARC-SCRIPT-1899: both operands are read first (a missing second object stops the run as before), then the leader is compared with the second object by the host's identity test. A null handle has no leader (0x45DE00 answers none for
+    // any type but an NPC's).
+    private bool FollowsObject(ScrObjectRef? critter, ScrObjectRef leader) => critter is { } one && _host.Leader(one) is { } found && _host.SameObject(found, leader);
 
     // The leader's direct followers from the host (GF2, FK2): the first ScrWorld.VicinityListCap under the Original profile.
     private IEnumerable<ScrObjectRef> DirectFollowers(ScrObjectRef leader)

@@ -16,6 +16,9 @@ public static class FollowerRules
     /// R2: nothing for an NPC leader).</summary>
     public const int ComplaintReaction = -5;
 
+    /// <summary>Steamwoven: after so many blows in a row that do no damage a follower gives up its ordered attack on an object (<see cref="CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds"/>); a project value.</summary>
+    public const int FutileBlows = 10;
+
     /// <summary>The near-death line: a hit takes a follower of a PC from at least this hit-point percent to below it.</summary>
     public const int NearDeathPercent = 20;
 

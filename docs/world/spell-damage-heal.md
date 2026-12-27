@@ -88,7 +88,7 @@ blinding (0x200), an arm (0x400), the legs (0x800), a scar (0x1000) and the drop
 wielded weapon (slot 1004) through the session's critical drop (`GameSessionOwner.SpellWeaponDrop` → `CriticalDrop`, the step an attack's critical uses): CR14's drop place from the cast map's drop map
 (`ISpellCastMap.DropMap`; none lands the item on its holder's cell), the drop script (through the session's `DropScript` host, ARC-SCRIPT-2853: skip default refuses) and the no-drop flag refuse, an NPC's weapon with a wield-off (25) or remove-item (28) script runs them with the NPC as the triggerer through the session's `NpcWearerScripts` host context (ARC-SCRIPT-2856), the hero's weapon joins its placed items and an NPC's seed item lies loose, with decay. The zero amount is no exit
 (DW1), a spell's step has no critical procedure (an NPC's Disarm drops a PC's weapon), and a step the game stops has no weapon block. The step carries the drop in `SessionSpellDamageStep.Criticals` (message 19 floats from it),
-the cast host's log has `WeaponDropped`. The items by slot come from `ISpellCastMap.WornBySlot` (the area cast map lists an NPC's worn items, the hero's starting kit).
+the cast host's log has `WeaponDropped`. The items by slot come from `ISpellCastMap.WornBySlot` (the area cast map lists an NPC's worn items and the hero's, whether of the starting kit, taken or made). At the end of the step the host is told (`DamageStepEnded`), and a hero whose weapon the spell took wields the next one when `auto switch` is on ([R5765-1](../research/ledger/ARC-MAGIC-5765.md)).
 
 **Acid** (`SpellDamageRules.Acid`, 0x4B5810).
 - On a critter, each item worn in slots 1000..1008 takes the normal amount, in slot order. The step lowers the amount in

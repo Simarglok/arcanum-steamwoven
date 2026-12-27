@@ -22,7 +22,7 @@ The hero's body plays the skill animation after a pick pocket that did not succe
 
 An NPC's timed lock pick has no loops on its body; nothing in the installed game starts one ([#6283](https://github.com/Simarglok/arcanum-steamwoven/issues/6283)).
 
-An NPC's heal with an item through goal 40 is not built (no issue).
+An NPC's heal with an item through goal 40 is not built; nothing in the installed game reaches it ([#6328](https://github.com/Simarglok/arcanum-steamwoven/issues/6328)).
 
 ## Documents
 

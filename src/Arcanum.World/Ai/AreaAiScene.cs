@@ -56,8 +56,8 @@ public sealed record AreaAiScene
     /// <summary>ARC-TECHNOLOGY-1619 (VB2-2 gap d): what the host knows of an object other than a critter by its session entity (a trap's shooter object, a scenery, a door): the facts the hostility rules read of it (its type, tile, object
     /// flags and busted state), or null for an id that names none. An attack event of an id it does not know ends at <see cref="AttackEventStop.Missing"/>.</summary>
     public required Func<string, AreaAiObjectFacts?> ObjectFacts { get; init; }
-    /// <summary>ARC-AI-1636 (VB2-2 gap d): the door, window, container, scenery or trap an object id names as the session damages it (<see cref="AreaObjectAttackTarget.Object"/>, with its map row), for an NPC's fight against an object it holds as
-    /// its COMBAT_FOCUS; null for an id that names none (a wall, an item, an object the session destroyed). Such a fight then swings and finds nothing to damage.</summary>
+    /// <summary>ARC-AI-1636 (VB2-2 gap d): the door, window, container, scenery or trap an object id names as the session damages it (<see cref="AreaObjectAttackTarget.Object"/>, with its map row), or the item on the ground (<see cref="AreaObjectAttackTarget.Item"/>), for an NPC's fight against an object it holds as
+    /// its COMBAT_FOCUS; null for an id that names none (a wall, an object the session destroyed). Such a fight then swings and finds nothing to damage.</summary>
     public required Func<string, AreaObjectAttackTarget?> ObjectAttackTarget { get; init; }
     /// <summary>The hero's world cell now, or null without a hero on this map.</summary>
     public required Func<CellCoord?> HeroCell { get; init; }

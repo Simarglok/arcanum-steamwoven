@@ -124,7 +124,33 @@ public partial class ViewerToolsApp
             if (InventoryOpen) EndInventory();
             return "+note";
         }
+        // The Read button in a turn-based round charges the item use's 4 action points once (ledger ARC-COMBAT-5764).
+        string ReadInRound()
+        {
+            var session = _areaSession!;
+            var world = AreaCombatWorldNow();
+            Require(session.QueryCombatRound() is null && session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts");
+            try
+            {
+                for (var i = 0; i < 64 && session.QueryCombatRound() is { Actor.IsHero: false } other; i++) session.EndCombatTurn(session.Version, other.Actor, world);
+                var mine = session.QueryCombatRound()!;
+                Require(mine is { Actor.IsHero: true }, "the hero's subturn came");
+                OpenInventory();
+                Require(InventoryOpen, "the inventory window opens in a round");
+                ReadFromWindow(note);
+                var left = session.QueryCombatRound() is { Actor.IsHero: true } now ? now.ActionPoints : -1;
+                Require(ReadingOpen && left == mine.ActionPoints - 4, $"the Read button opened the reading window and charged 4 action points: open={ReadingOpen} {mine.ActionPoints} -> {left}");
+                return $"{mine.ActionPoints}->{left}";
+            }
+            finally
+            {
+                if (ReadingOpen) CloseReadingByPlayer();
+                if (InventoryOpen) EndInventory();
+                if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
+            }
+        }
         var checks = new List<string> { Check("before the move") };
+        checks.Add("read in a round " + ReadInRound());
 
         // The new grid starts its clock at 0: the hero is placed on its own cell again (the smoke clock restarts) before the frames, as the follower-far stage does.
         void Settle()

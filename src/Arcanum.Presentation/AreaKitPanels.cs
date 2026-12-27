@@ -5,16 +5,17 @@ namespace Arcanum.Presentation;
 /// <summary>
 /// ARC-UI-3335: the panels of the pop-ups that stand over the world or a window with no kit window of their own, drawn whole from the kit: the part of the art's rectangle and, outside it, the kit's shared soft shadow (#3249: 13 px down and right,
 /// sigma 16 px, strength 0.7 of a master 3.6 px to the unit, the numbers of <see cref="AreaKitRoundParts"/>). The numbers are the panel's own scale: a panel is a large part, so they do not grow with it as a round button's do. Godot-free: the table and
-/// the function the shader mirrors. The follower's order menu (art 826) keeps its art until its master's rows stand on the original's; the panes of the bottom strip's message window are <see cref="Panes"/>; arts 7, 288, 290, 328, 642 and 842 are drawn by no window of the viewer.
+/// the function the shader mirrors. The panes of the bottom strip's message window are <see cref="Panes"/>; arts 7, 288, 290, 328, 642 and 842 are drawn by no window of the viewer.
 /// </summary>
 public static class AreaKitPanels
 {
-    /// <summary>The panel arts and their kit parts: the Fate window, the Sleep window and the dialog box.</summary>
+    /// <summary>The panel arts and their kit parts: the Fate window, the Sleep window, the dialog box and the follower's order menu.</summary>
     public static IReadOnlyDictionary<int, SteamwovenKitFlatSpec> Table { get; } = new Dictionary<int, SteamwovenKitFlatSpec>
     {
         [AreaFateLayout.BackgroundArt] = new("hardware.fate_base", 900, 852),
         [AreaSleepLayout.BackgroundArt] = new("hardware.sleep_base", 816, 546),
         [AreaDialogBoxLayout.BackgroundArt] = new("hardware.dialoguebox", 1170, 492),
+        [AreaFollowerPanelRules.MenuArt] = new("hardware.follwercomandmenu", 492, 534),
     };
 
     /// <summary>
