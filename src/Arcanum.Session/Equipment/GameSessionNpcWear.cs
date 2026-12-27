@@ -171,7 +171,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="EquipBest"/> (WB1–WB8) over the NPC's list in its order, starting from what it wears after the clear (its persistent
     /// items keep their slots). Its insert check takes an item a step takes off. ARC-MAGIC-1684: the moves run the items' item event scripts
     /// when the host gives their context (<see cref="ISessionRestockWorld.NpcWieldScripts"/>), in the regeneration's one revision; without it, or for a script the session cannot apply, a choice with a move script is not
-    /// wielded (the original would), and a choice with item spells never is. On success the NPC's worn items are recorded (the record then
+    /// wielded (the original would), and a choice with item spells is wielded only with that context and the host's <see cref="StandingItemTriggers"/>. On success the NPC's worn items are recorded (the record then
     /// replaces its map data's inventory locations); on a refusal nothing is recorded. Part of the regeneration's one revision.
     /// </summary>
     private SessionNpcWield WieldNpcBest(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc)
