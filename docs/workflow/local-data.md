@@ -347,7 +347,7 @@ On 2026-12-28 about 30,000 empty folders without a telling name lay there. Each 
 | --- | --- | --- |
 | six letters and digits (22,600) | the .NET SDK 10: two for each `dotnet build` and `dotnet test`, also when Godot builds the C# project | a `dotnet` run of `./arcanum run` has its own `TMPDIR`, `arcanum-run-<pid>-*`, which goes with it; the packager's is in its work folder |
 | a GUID (5,400) | the .NET SDK 8, the same way; nearly all are from before the project moved to SDK 10 on 2026-12-24 | hardly any new ones; the same folder of the run |
-| `.tmp` and six letters or digits (2,000) | not ours; probably the Codex CLI, still being checked ([#6415](https://github.com/Simarglok/arcanum-steamwoven/issues/6415)). The one that is not empty holds Codex's own runtime files, and 1,979 of 2,007 were made while a Codex session ran (a random moment: 14 %). Not reproduced: Codex without an account, on a local stand-in for its server, left none | stays |
+| `.tmp` and six letters or digits (2,000) | not ours: the Codex CLI, mostly in our image batches (`codex_batch.py`). 1,743 of 2,007 were made while one of 182 batches ran, which is 5 % of the time; in the 45 batches with an equal free stretch before them, 465 came during the batch and 5 before it. The one that is not empty holds Codex's own runtime files. Without an account Codex left none | stays; Codex's to clean |
 
 `git`, `gh`, `node`, the Python tests, `dotnet restore`, `dotnet msbuild -getProperty` and Godot without a C# build leave no such folder.
 
