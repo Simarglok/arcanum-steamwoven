@@ -1,13 +1,16 @@
 # Controller schemes experiment: A Direct, B Pointer, C Touch+pad (2026-11-12)
 
+> The interface parts of this concept are being reworked in [the gamepad interface pages](../ui/console-interface/README.md) under [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
+
 Status: **concept accepted for building as an experiment** (owner request 2026-11-12), epic
 [#1371](https://github.com/Simarglok/arcanum-steamwoven/issues/1371). It defines three schemes that sit
 **next to** the original mouse + keyboard (which keeps the original scheme, owner-accepted; KM-01 in
 [the original's controls](../requirements/original-keyboard-mouse.md): two adapters over one shared simulation), so they can be built into the
 prototype (`./arcanum area` / packaged build) and compared by a person. The existing lab and its
 presets ([gamepad presets](gamepad-presets.md)) are a reference only: owner decision 2026-11-12, nothing already built for the
-gamepad has to be kept and the schemes may be rewritten from scratch where that is better. Nothing here is implemented yet; the
-slices and their status are in the [issue map](#issue-map).
+gamepad has to be kept and the schemes may be rewritten from scratch where that is better. Of it the foundation is built (device recognition, prompt line, settings, evidence log:
+[core](#foundation-core-arc-gpad-1373-merged-parts), [viewer](#foundation-in-the-viewer-arc-gpad-1374-merged-parts)), the schemes themselves are not; the
+slices are in the [issue map](#issue-map).
 
 Target segments:
 - **H — handhelds**: Steam Deck class (7" 1280×800 touch screen, built-in pad, two trackpads, gyro,
