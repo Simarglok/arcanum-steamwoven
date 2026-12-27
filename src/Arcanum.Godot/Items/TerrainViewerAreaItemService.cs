@@ -132,6 +132,7 @@ public partial class TerrainViewerApp
         if (!ItemServiceOpen || _itemService is not { } service || !ItemServiceActive) return;
         if (describe && entity is not null) DescribeRestedItem(entity);
         if (run(service) is not { } step) return;
+        if (step.Action == AreaItemServiceAction.Done) DescribeRestedItem(entity!); // R6387-5: a served item is described anew, an identified one by its true name.
         GD.Print($"ARC-UI-1731 item service {(describe ? "rest" : "click")} kind={service.Kind} item={entity ?? "-"} action={step.Action} quote={step.Quote?.Status.ToString() ?? "-"} price={step.Quote?.Price ?? 0} paid={step.Paid} text={step.Text}");
         SyncAreaItemService(force: true);
     }

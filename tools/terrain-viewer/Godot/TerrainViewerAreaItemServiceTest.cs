@@ -301,7 +301,8 @@ public partial class ViewerToolsApp
         await CaptureHudAsync("steamwoven-" + tag + "-identify-rested", frames);
         area.PressAt(cell); area.ReleaseAt(cell);
         await frames(2);
-        require(session.QueryItemIdentified(ring) && session.QueryGold() == gold - ItemServiceRules.IdentifyPrice && area.ServiceFrame!.Quote.Length == 0, $"item service: one click identified the ring and paid ({gold} -> {session.QueryGold()})");
+        require(session.QueryItemIdentified(ring) && session.QueryGold() == gold - ItemServiceRules.IdentifyPrice && area.ServiceFrame!.Quote.Length == 0 && _hotkeyDescriptionsForSelfTest == described + 2,
+            $"item service: one click identified the ring, paid and described it anew ({gold} -> {session.QueryGold()}, described {_hotkeyDescriptionsForSelfTest - described})");
         await CaptureHudAsync("steamwoven-" + tag + "-identify-clicked", frames);
         GD.Print($"ARC-UI-6387 native-smoke service-rest-click PASS [{tag}] gold {gold} -> {session.QueryGold()}");
     }

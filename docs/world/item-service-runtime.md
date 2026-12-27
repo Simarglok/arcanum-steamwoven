@@ -26,7 +26,8 @@ inventory window in mode 5); `ri` opens the **item repair window** (mode 6). Wit
    at least 2, where P is the hero's sale price of the item to the NPC with the sale check off (the NPC's multiplier, the hero's haggle, the damage scaling of TC7), a broken item only
    from a master of Repair, an undamaged item "nothing to repair". The same item again does nothing; an empty place clears the quote line and the price (the description stays in the message window, as in the original).
 4. **One click** (the left release) on any item quotes it again and pays: a hero with fewer coins than the kept price gets the "no money" line; else identify marks the item identified, repair
-   runs the NPC's forced Repair skill on the item (`RepairForService`), and the hero's coins move to the NPC. The price and the line of a paid service are then cleared.
+   runs the NPC's forced Repair skill on the item (`RepairForService`), and the hero's coins move to the NPC. The price and the line of a paid service are then cleared,
+   and the message window describes the item anew, an identified one by its true name (R6387-5).
 5. **A pad** steps over the items with the D-pad, which quotes as a rest does; confirm pays for the item it stands on, or quotes the first one when it stands on none.
 
 ## Rule settings
