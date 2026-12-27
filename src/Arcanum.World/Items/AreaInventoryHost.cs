@@ -664,15 +664,29 @@ public sealed class AreaInventoryHost
     /// source (field 0x126) and the container lies within <see cref="AreaBarterMerchant.SubstituteRange"/> tiles of the NPC's cell (Chebyshev). ARC-WORLD-2357 (the original measures where the
     /// NPC is now): the cell is <see cref="NpcLiveCell"/>'s (where the AI has walked it), else the NPC's map row. Null for an NPC with none.
     /// </summary>
-    public string? SubstituteContainer(GameSessionOwner session, string npc)
+    public string? SubstituteContainer(GameSessionOwner session, string npc) =>
+        Substitute(session, npc) is { } substitute && session.QueryLeader(npc) is null && SubstituteReachCell(session, npc) is { } cell
+            && Arcanum.Simulation.Ai.AiExecutorRules.Distance(cell, substitute.Cell) <= AreaBarterMerchant.SubstituteRange ? substitute.Entity : null;
+
+    /// <summary>
+    /// The container field 0x126 of an NPC names, before the leader and distance tests of <see cref="SubstituteContainer"/>: the NPC's own on a held map. A monster generator's copy is a copy of the whole generator object
+    /// (0x406010, ledger GS5), so it names the generator's container: it is found by the generator the session keeps for the copy, on the map the copy stands on (nothing is saved for it, so a copy of an older save has it too).
+    /// Null for an NPC with none, and for a copy that stands on another map than its generator's.
+    /// </summary>
+    public AreaSubstituteContainer? Substitute(GameSessionOwner session, string npc)
     {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(npc);
+        if (session.QueryCreatedObject(npc) is { } made)
+            return AreaCreatedCritters.GeneratorOf(session, made) is { } generator && _maps.TryGetValue(made.Map.RuntimeMap, out var home) ? home.Substitute(generator) : null;
         foreach (var map in _maps.Values)
-            if (map.Substitute(npc) is { } substitute && LiveCell(map, npc) is { } cell
-                && session.QueryLeader(npc) is null
-                && Arcanum.Simulation.Ai.AiExecutorRules.Distance(cell, substitute.Cell) <= AreaBarterMerchant.SubstituteRange)
-                return substitute.Entity;
+            if (map.Substitute(npc) is { } substitute) return substitute;
         return null;
     }
+
+    /// <summary>Where an NPC stands now for the reach of its substitute container: a map NPC as <see cref="LiveCell"/> has it, a created critter (no row in a held map) as <see cref="HolderCell"/> has it.</summary>
+    internal CellCoord? SubstituteReachCell(GameSessionOwner session, string npc) =>
+        _maps.Values.FirstOrDefault(map => map.TryGetRow(npc, out _)) is { } own ? LiveCell(own, npc) : HolderCell(session, npc);
 
     /// <summary>ARC-WORLD-2357: the cell the shown map's AI host has an NPC on now (<see cref="AreaAiHost.Tile"/>); null (the default): the host does not know it, and the NPC's map-row cell is used.</summary>
     public Func<string, CellCoord?>? NpcLiveCell { get; set; }

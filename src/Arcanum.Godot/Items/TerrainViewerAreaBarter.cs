@@ -107,7 +107,7 @@ public partial class TerrainViewerApp
         var inventory = _inventoryHost ?? new AreaInventoryHost([]);
         // ARC-WORLD-090: the substitute container of a merchant without a leader within 20 tiles of where it stands now (BT4, ARC-WORLD-2245: the live cell, as the talk reach's).
         if (substitute)
-            merchant = merchant.WithSubstitute(inventory.Maps.FirstOrDefault(map => map.TryGetRow(entity, out _))?.Substitute(entity), host.Speakers[speaker], SpeakerCell, data);
+            merchant = merchant.WithSubstitute(inventory.Substitute(session, entity), host.Speakers[speaker], SpeakerCell, data);
         var state = host.State;
         return (new AreaBarter(session, inventory, data, merchant, () => state.Reaction(speaker),
             delta => session.AdjustReaction(session.Version, entity, state.NpcFactsFor(speaker), state.PcFactsFor(speaker), delta).Disposition == GameSessionDisposition.Changed,
