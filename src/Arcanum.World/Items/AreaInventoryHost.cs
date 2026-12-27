@@ -1280,8 +1280,14 @@ public sealed class AreaInventoryHost
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
         if (session.QueryHeroKit().Any(item => item.Entity == entity)) return kitDurability?.FirstOrDefault(item => item?.Entity == entity);
-        if (MadeFacts(session, entity) is { } made) return SessionWearItem.FromCombatFields(entity, made.Fields);
-        return TakenRow(session, entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionWearItem.FromCombatFields(entity, fields) : null;
+        return AcquiredItemFields(session, entity) is { } fields ? SessionWearItem.FromCombatFields(entity, fields) : null;
+    }
+
+    /// <summary>The stored fields of an item the PC holds that it did not start with: a made item's from its prototype, a taken item's from its object row; null for any other item or when they do not read.</summary>
+    public CombatFields? AcquiredItemFields(GameSessionOwner session, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return MadeFacts(session, entity) is { } made ? made.Fields : TakenRow(session, entity) is { } row ? CombatFieldReader.Read(row).Fields : null;
     }
 
     // An item whose current condition (the session's record over its baseline) is damaged or broken.

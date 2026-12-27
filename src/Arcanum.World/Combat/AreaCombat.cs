@@ -542,32 +542,14 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return true;
     }
 
-    /// <summary>ARC-COMBAT-025: the stored material, resistances and invulnerable flag of a starting-kit item (entity <c>kit:N</c>) from its prototype's
-    /// fields, for damage that reaches the item the hero wears (<see cref="SessionObjectFacts.ItemFacts"/>); null for an entity the kit does not
-    /// hold, a prototype that is not loaded or one that is no item.</summary>
-    public SessionObjectBaseline? KitItemFacts(GameSessionOwner session, string entity)
+    /// <summary>ARC-COMBAT-025: the stored material, resistances and invulnerable flag of an item the hero holds, from its stored fields (a starting-kit or a made item's are its prototype's, a taken item's its row's),
+    /// for damage that reaches the item the hero wears (<see cref="SessionObjectFacts.ItemFacts"/>); null for an item the hero does not hold, one whose fields do not read or that is no item.</summary>
+    public SessionObjectBaseline? HeroItemFacts(GameSessionOwner session, string entity)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(entity);
-        return session.QueryHeroKit().FirstOrDefault(item => item.Entity == entity) is { } kit && _prototypes?.Invoke(kit.Kind.Prototype) is { } fields
-            ? SessionObjectFacts.ItemFacts(fields) : null;
-    }
-
-    /// <summary>ARC-COMBAT-008: the hero's worn items with their durability values (each kit item's from
-    /// <paramref name="kit"/>, by kit index), or null when one has none (the attack then wears none of the hero's items).</summary>
-    public static IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? HeroWorn(GameSessionOwner session,
-        IReadOnlyList<SessionWearItem?>? kit)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        var worn = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>();
-        foreach (var item in session.QueryEquipment().Worn)
-        {
-            if (!item.Entity.StartsWith("kit:", StringComparison.Ordinal) ||
-                !int.TryParse(item.Entity.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ||
-                kit is null || number < 1 || number > kit.Count || kit[number - 1] is not { } wear || wear.Entity != item.Entity) return null;
-            worn[item.Slot] = wear;
-        }
-        return worn;
+        var fields = session.QueryHeroKit().FirstOrDefault(item => item.Entity == entity) is { Entity: not null } kit ? _prototypes?.Invoke(kit.Kind.Prototype) : _inventory.AcquiredItemFields(session, entity);
+        return fields is null ? null : SessionObjectFacts.ItemFacts(fields);
     }
 
     /// <summary>The hero's worn items by slot with the values of each, whether it started with the item, took it or was given a made one (<see cref="AreaInventoryHost.HeldItemWear"/>); null when one of them does not read.</summary>

@@ -67,6 +67,7 @@ public sealed partial class QuestWorld
     {
         // As the viewer's settings: the auto attack of a returned boomerang's thrower (ARC-DEV-4774).
         HeroAutoAttack = () => AutoAttack,
+        HeroWorn = () => Combat.HeroWornNow(Session, _premade?.KitDurability),
         LineOfFire = LineOfFireNow,
         LaunchThrown = Flights.AiLaunchThrown,
         LaunchShot = Flights.AiLaunchShot,

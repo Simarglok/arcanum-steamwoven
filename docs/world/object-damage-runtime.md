@@ -236,8 +236,8 @@ step: the item's damage and its two-step break are the durability records (`Dama
   (`ItemNotAvailable`).
 - Viewer: `AreaSpellCastMap` answers `ObjectCombat` and `DamageObject` for an item row the object-attack host names as an item lying on the ground now
   (`AreaObjectAttackTarget.Item`) and for the items a worn-items query listed (`WornItems`, asked by the acid's plan before its steps): an NPC's from the session's worn
-  list (its stored fields), the hero's starting kit from its prototypes (`AreaCombatHost.KitItemFacts`; any other worn item of the hero leaves the list empty, as the
-  attack's wear does). An item taken off since the query is no target. A worn item whose stored material does not read is left out of the acid's list (the original lists every item in the wear slots; real data has none). `TakeItemHits` reports each hit for the log (`ARC-COMBAT-025 item-damage`).
+  list (its stored fields), the hero's whether it started with them, took them or was given made ones (`AreaCombatHost.HeroWornNow` with the stored facts of `HeroItemFacts`;
+  one item whose condition does not read leaves the list empty, as in the attack's wear). An item taken off since the query is no target. A worn item whose stored material does not read is left out of the acid's list (the original lists every item in the wear slots; real data has none). `TakeItemHits` reports each hit for the log (`ARC-COMBAT-025 item-damage`).
   The burn of a burning tile lists the loose items of the tile after its critters (a project choice; the victims are independent, so only the log order differs from the original's single object list) (`AreaSpellCastMap.GroundItemsAt`, `AreaFireBurner`): they count as victims for
   the round gate.
 - Read in the executable: nothing new. The object branch (OD1–OD12), the acid's steps (DH9) and the burn's victim types 5..16 (GT94–GT97) were read twice or

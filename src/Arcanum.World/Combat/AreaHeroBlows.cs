@@ -207,7 +207,7 @@ public static class AreaHeroBlows
         var struckEntity = target.Entity;
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
-        var result = owner.AttackObject(owner.Version, target.Attack(distance, goal.Aim, AreaCombatHost.HeroWorn(owner, live.KitDurability)) with
+        var result = owner.AttackObject(owner.Version, target.Attack(distance, goal.Aim, live.Combat?.HeroWornNow(owner, live.KitDurability)) with
         {
             // ARC-DEV-261 (GT198): the struck object's taking-damage script, with the hero as the attacker.
             TakingDamage = () => live.TakingDamageGoesOn(struckEntity, SessionSpellCaster.Hero),
@@ -245,7 +245,7 @@ public static class AreaHeroBlows
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
         var result = owner.AttackObject(owner.Version, new SessionObjectAttack
         {
-            Wall = true, Aim = goal.Aim, Distance = distance, HeroWorn = AreaCombatHost.HeroWorn(owner, live.KitDurability), DropMap = live.DropMap(),
+            Wall = true, Aim = goal.Aim, Distance = distance, HeroWorn = live.Combat?.HeroWornNow(owner, live.KitDurability), DropMap = live.DropMap(),
             // ARC-COMBAT-016: the projectile flies to the wall and strikes it on arrival.
             Flight = flight is not null, Throw = flight is null ? null : live.HeroThrow(goal),
             // ARC-COMBAT-1973 (RH5): the weapon's hit scripts (7, 34) with the wall as the extra object and the wall's taking-damage script (23), as for any struck object.
