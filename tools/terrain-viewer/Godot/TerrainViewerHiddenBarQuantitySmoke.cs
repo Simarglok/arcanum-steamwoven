@@ -41,6 +41,14 @@ public partial class ViewerToolsApp
         using (var asked = GetViewport().GetTexture().GetImage()) QuantityStillSave(asked, tag);
         Key(Godot.Key.Kp3);
         QuantityStillRequire(panel.Quantity is { Count: 3 }, $"{tag}: the keypad counts ({panel.Quantity?.Count})");
+        foreach (var hidden in new[] { !original, original })
+        {
+            Key(Godot.Key.F10);
+            await Frames(2);
+            QuantityStillRequire(bar.Hidden == hidden && (QuantityPaneForSelfTest?.IsVisibleInTree() ?? false) == !hidden, $"{tag}: F10 during the question hides or shows the pane (hidden {bar.Hidden})");
+            QuantityStillRequire(panel is { Asking: true, Quantity.Count: 3 } && panel._area.GetGlobalRect() == place && !panel._panel.IsAncestorOf(panel._quantity), $"{tag}: F10 leaves the question, its count and the window");
+            QuantityStillRequire(panel._quantityButtons.Any(button => button.HasFocus()), $"{tag}: the pad's focus stays on the question");
+        }
         Key(Godot.Key.Backspace);
         Key(Godot.Key.Enter);
         await Frames(2);

@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.World;
 using Godot;
@@ -86,7 +87,10 @@ public partial class ViewerToolsApp
                 Require(panel.Asking && _quantityMove is { BarterSell: false }, "the right release on the stack asks how many");
                 Require(QuantityPaneForSelfTest is { } pane && pane.IsVisibleInTree() && pane._background.IsVisibleInTree(), $"[{tag}] the original's pane asks the question");
                 Require(panel._quantity.GetGlobalRect() is var row && !area.GetGlobalRect().Intersects(row) && !panel._panel.IsAncestorOf(panel._quantity), $"[{tag}] the diagnostic row is outside the barter window");
-                panel.CancelQuantity();
+                var cancel = QuantityPaneForSelfTest!._buttons[QuantityPaneRules.Buttons.ToList().FindIndex(button => button.Action == QuantityPaneAction.Cancel)].GetGlobalRect().GetCenter();
+                foreach (var pressed in new[] { true, false })
+                    GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = cancel, GlobalPosition = cancel, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, true);
+                Require(!panel.Asking, $"[{tag}] a click on the pane's Cancel ends the question");
                 await Watch("close");
                 Require(!panel.Asking && worst == 0, $"[{tag}] the screen outside the pane stands still: {string.Join(" | ", trace)}");
             }

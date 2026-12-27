@@ -106,6 +106,8 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
             if (host is null) control.RemoveThemeFontSizeOverride("font_size");
             else control.AddThemeFontSizeOverride("font_size", QuantityRowFontSize);
         if (focus is not null && focus.IsVisibleInTree() && !focus.HasFocus()) focus.GrabFocus();
+        // F10 hides the strip with the row in it first, which drops the focus the pad answers by.
+        else if (focus is null && _bar is not null && _quantityButtons[0].IsVisibleInTree()) _quantityButtons[0].GrabFocus();
     }
 
     /// <summary>
