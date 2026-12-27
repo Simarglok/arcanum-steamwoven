@@ -347,7 +347,7 @@ public sealed class RouteFollower
             LastPlan = plan;
             if (plan.Outcome != RouteOutcome.Found) { Finish(RouteFollowStatus.Stopped, corridorStop ?? plan.ReasonCode); return ActorIntent.Neutral; }
             _segment = plan.Segment.ToArray(); _segmentNext = 0; _segmentCell = cell; PlannedSegments++;
-            if (Beside) _segment = BesideLeader(_segment);
+            if (Beside) _segment = _segment[..NearRoute.SegmentSteps(_segment.Length)];
             if (_segment.Length == 0) { Finish(RouteFollowStatus.Stopped, "ROUTE_BESIDE"); return ActorIntent.Neutral; }
         }
         // LR5: before a segment's last step the cell it enters is checked for a living critter (Original ends the walk there).
@@ -374,10 +374,6 @@ public sealed class RouteFollower
         if (_waypointNext < corridor.Waypoints.Count) return corridor.Waypoints[_waypointNext];
         return corridor.Outcome == RouteCorridorOutcome.Found ? goal : null;
     }
-
-    // The path is planned to the leader's own tile, cut to 8 steps and then shortened by one, a cut path too (ledger R5879-1).
-    [OriginalFunction(0x427990, OriginalFunctionScope.Partial)]
-    private static NeighborDirection[] BesideLeader(NeighborDirection[] segment) => segment[..^1];
 
     private bool SegmentOver(CellCoord cell) => _segmentCell != cell || _segmentNext == _segment.Length;
 
