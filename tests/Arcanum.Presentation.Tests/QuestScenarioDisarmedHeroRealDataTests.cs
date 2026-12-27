@@ -13,6 +13,7 @@ namespace Arcanum.Presentation.Tests;
 /// <summary>
 /// Opt-in scenario (<c>DAT_ROOT</c>, the game folder) of ledger R5765: an NPC of the Crash Site casts the installed Disarm at the hero, who holds two weapons it did not start with. The wielded one lies on the ground; the other is
 /// wielded in its place when "auto switch weapons" is on, and stays in the pack when it is off.
+/// The weapon wielded in its place may carry item spells.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioDisarmedHeroRealDataTests
@@ -21,11 +22,12 @@ public sealed class QuestScenarioDisarmedHeroRealDataTests
     private static readonly CellCoord CrashSite = new(92958, 82592);
 
     [TestMethod, TestCategory("RealData")]
-    [DataRow(true, false)]
-    [DataRow(false, false)]
-    [DataRow(true, true)]
-    [DataRow(false, true)]
-    public void A_mage_disarms_the_hero(bool autoSwitch, bool spelled)
+    [DataRow(true, false, false)]
+    [DataRow(false, false, false)]
+    [DataRow(true, true, false)]
+    [DataRow(false, true, false)]
+    [DataRow(true, false, true)]
+    public void A_mage_disarms_the_hero(bool autoSwitch, bool spelled, bool spelledSpare)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, CrashSite);
@@ -65,6 +67,14 @@ public sealed class QuestScenarioDisarmedHeroRealDataTests
             Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure} {worn.Refusal}");
             Assert.IsTrue(session.QueryEquipment().Worn.Single(item => item.Entity == made).ItemSpells, "it carries the mark");
         }
+        string? spellPack = null;
+        if (spelledSpare)
+        {
+            // The same weapon lies in the pack, better than the other plain one.
+            var fields = world.Barter.Prototype(SpelledWeapon)!;
+            spellPack = session.CreateItemForHero(session.Version, new(SessionItemType.Weapon, SpelledWeapon, fields.Object.Name, fields.Object.Description), _ => SessionInsertVerdict.Accepted).Item!;
+            Assert.IsTrue(world.Inventory.Wearable(session, spellPack, null)!.HasItemSpells);
+        }
         string? Wielded() => session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon)?.Entity;
         var taken = Wielded()!;
         var spare = weapons.First(weapon => weapon != taken);
@@ -78,6 +88,11 @@ public sealed class QuestScenarioDisarmedHeroRealDataTests
         Assert.IsTrue(Math.Abs(lying.Cell.X - world.HeroCell.X) <= 4 && Math.Abs(lying.Cell.Y - world.HeroCell.Y) <= 4, $"within the drop's tiles: {lying.Cell}");
         Assert.IsFalse(session.QueryMadeItems().Any(item => item.Entity == taken), "and no longer with the hero");
         if (autoSwitch) Assert.IsNotNull(Wielded(), "a weapon the hero still holds is wielded"); else Assert.IsNull(Wielded(), "the setting is off");
+        if (spelledSpare)
+        {
+            Assert.AreEqual(spellPack, Wielded(), "the best weapon left carries item spells and is wielded as any other");
+            Assert.IsTrue(session.QueryEquipment().Worn.Single(item => item.Entity == spellPack).ItemSpells, "it carries the mark");
+        }
         Assert.AreEqual(1, session.QueryMadeItems().Count(item => item.Entity == spare), "the spare is held once");
     }
 

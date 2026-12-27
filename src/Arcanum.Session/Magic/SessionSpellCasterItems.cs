@@ -373,7 +373,7 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
 
     public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default,
         string? runOther = null) =>
-        Played([], _caster.StartItemSpells(eventMask, item, holder, other, tile, runOther));
+        _caster.RunOrDefer(item, holder, () => Played([], _caster.StartItemSpells(eventMask, item, holder, other, tile, runOther)));
 
     public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => _caster.RunOrDefer(item, holder, () =>
     {

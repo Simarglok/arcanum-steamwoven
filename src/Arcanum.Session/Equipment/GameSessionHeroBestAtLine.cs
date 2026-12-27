@@ -10,14 +10,17 @@ public sealed partial class GameSessionOwner
     /// choice in the weapon slot takes the weapon off again), so here each slot's moves are the public <see cref="Unequip"/> and <see cref="Equip"/> made one after the other: every move is made
     /// first and its item scripts run at their lines (ledger IAT23), and the choice of a slot is made over the lists, worn items and values the earlier moves' scripts left, as the original reads them
     /// live. A step the rules or the insert check refuse leaves its slot as it is and the call goes on. A script run refused after lines applied keeps them and never undoes the move (IAD4): the call
-    /// goes on and names the first such failure. A chosen item with item spells is not wielded (their executors need the item trigger host, not given here): its step names it and, when an item was
-    /// taken off first (it failed the wear check, as in the original), the slot stays empty. Difference: the original reads the list's count once before the take-off, this re-reads the list. A failure that leaves the session unable to go on (stale version, no revisions left) ends the call there.
+    /// goes on and names the first such failure. The item spells of what moves run through the host's standing executors (<see cref="StandingItemTriggers"/>), as in a wear of the player's: the wear executor of
+    /// the choice, which is then marked (<see cref="SessionWornItem.ItemSpells"/>), and the unwear of what leaves the slot. Without them a chosen item with item spells is not wielded: its step names it and, when an
+    /// item was taken off first (it failed the wear check, as in the original), the slot stays empty. Difference: the original reads the list's count once before the take-off, this re-reads the list. A failure that leaves the session unable to go on (stale version, no revisions left) ends the call there.
     /// </summary>
-    /// <remarks>Exe: 0x4654F0, 0x465170, 0x464C50 → 0x464C80, 0x464AE0.</remarks>
+    /// <remarks>Exe: 0x4654F0, 0x465170, 0x464C50 → 0x464C80, 0x464AE0; the executors 0x4CB7D0 (inside 0x4677B0) and 0x4CBFC0 (inside 0x467CB0).</remarks>
     private EquipBestResult BestAtLine(SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck, IReadOnlyList<EquipmentSlot> slots, bool emptyOnly,
         SessionWieldTarget? target, ISessionItemScriptHost scripts)
     {
         var started = _revision;
+        var triggers = Asked(StandingItemTriggers, nameof(StandingItemTriggers));
+        ThrowIfDisposed();
         var steps = new List<SessionEquipBestStep>();
         var runs = new List<SessionItemScriptRun>();
         var messages = new List<SessionScriptMessage>();
@@ -56,7 +59,7 @@ public sealed partial class GameSessionOwner
 
         GameSessionFailure TakeOff(EquipmentSlot slot, string occupant, StepRecord step)
         {
-            var result = Unequip(Version, slot, insertCheck, scripts);
+            var result = Unequip(Version, slot, insertCheck, scripts, triggers);
             Absorb(result);
             if (result.Disposition == GameSessionDisposition.Rejected) return Refusal(result, step, occupant);
             if (result.Disposition == GameSessionDisposition.Changed && !_equipment.Worn.ContainsKey(slot)) step.TakenOff = occupant;
@@ -102,7 +105,7 @@ public sealed partial class GameSessionOwner
             var entity = held[index];
             if (occupant?.Entity == entity) return GameSessionFailure.None;
             var facts = plan.Facts[entity];
-            var wield = Equip(Version, entity, slot, facts, (to, item) => artCheck(to, item, plan.WornFacts()), insertCheck, scripts);
+            var wield = Equip(Version, entity, slot, facts, (to, item) => artCheck(to, item, plan.WornFacts()), insertCheck, scripts, triggers);
             Absorb(wield);
             if (wield.Disposition == GameSessionDisposition.Rejected) return Refusal(wield, step, facts.HasItemSpells || occupant is not { ItemSpells: true } ? entity : occupant.Entity);
             if (wield.RolledBack) step.Verdict = wield.Verdict;

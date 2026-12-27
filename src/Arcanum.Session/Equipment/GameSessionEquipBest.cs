@@ -63,7 +63,7 @@ public sealed partial class GameSessionOwner
     /// and the call goes on. One revision when the worn items changed; NoChange otherwise.
     /// ARC-SCRIPT-4412 (ledger IAT38): with <paramref name="scripts"/> that apply at a line (the shown map's use host) the hero's moves are made one slot at a time, the way
     /// the original's best-item call makes them (take-off 0x464C50 → 0x464C80, wield 0x464AE0): see <see cref="Unequip"/> and <see cref="Equip"/>; the item scripts of each move run
-    /// at their lines and the next slot is chosen over what they left. Without such a host (no shown map) the planned policy above stays.
+    /// at their lines and the next slot is chosen over what they left, and the item spells of what moves run through <see cref="StandingItemTriggers"/>. Without such a host (no shown map) the planned policy above stays.
     /// </summary>
     [OriginalFunction(0x4654F0, OriginalFunctionScope.Partial)]
     public EquipBestResult EquipBest(GameSessionVersion expected, SessionWearableLookup items, SessionWieldArtCheck artCheck, SessionInsertCheck insertCheck,

@@ -289,7 +289,7 @@ public sealed class SessionSpellCasterDisarmTests
         var map = new Map(owner, Npc(Rat), Npc(Thug)) { Worn = { [Hero] = new() { [EquipmentSlot.Weapon] = new("kit:1", Sturdy) } } };
         var caster = new SessionSpellCaster(owner, number => records.GetValueOrDefault(number), map, new Events(),
             // As the client's lookup for an item that landed in a junk pile: it is not known once the placement has settled it (its decay runs).
-            id => id == "kit:1" && !owner.QueryItemDecays().Any(lying => lying.Entity == id) ? new SessionItemSpells(id, Hero, (int)SessionItemType.Weapon, [150, 170, 10000, 10000, 10000], -1, 10) : null);
+            id => (id == "kit:1" || owner.QueryMadeItems().Any(made => made.Entity == id)) && !owner.QueryItemDecays().Any(lying => lying.Entity == id) ? new SessionItemSpells(id, Hero, (int)SessionItemType.Weapon, [150, 170, 10000, 10000, 10000], -1, 10) : null);
         var triggers = new SessionItemTriggers(caster, new NoCombat());
         var wielded = owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon, new(Kit[0].Kind, [], true, Blade()), (_, _) => true, Accept, triggers: triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, wielded.Disposition, $"{wielded.Failure}");
@@ -338,6 +338,27 @@ public sealed class SessionSpellCasterDisarmTests
         Assert.AreEqual(hitPoints - 4, owner.QueryHeroLife()!.Status.HitPoints, "the unwear's 2 and the drop's 2");
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual("kit:1", restored.QueryPlacedItems().Single().Entity);
+    }
+
+    [TestMethod]
+    public void The_next_weapon_wielded_at_the_end_of_a_disarm_is_marked_and_its_wear_spell_runs_after_the_lost_ones_steps()
+    {
+        var (owner, caster, triggers, disarm) = SpelledBlade();
+        using var _ = owner;
+        owner.StandingItemTriggers = () => triggers;
+        var next = owner.CreateItemForHero(owner.Version, Kit[0].Kind, Accept).Item!;
+        var facts = new SessionWearableItem(Kit[0].Kind, [], true, Blade());
+        var hitPoints = owner.QueryHeroLife()!.Status.HitPoints;
+        EquipBestResult? switched = null;
+        // The deferred spell steps of the lost weapon strike too and end later: the first end is the Disarm's.
+        caster.DamageStepEnded = _ => switched ??= owner.WieldBestWeapon(owner.Version, entity => entity == next ? facts : null, (_, _, _) => true, Accept, null, new BreakTakeOffTests.Host([]));
+        Cast(owner, caster, disarm, Thug, Hero);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (switched!.Disposition, switched.Failure));
+        var worn = owner.QueryEquipment().Worn.Single();
+        Assert.AreEqual((next, true), (worn.Entity, worn.ItemSpells));
+        var wear = owner.QuerySpellRuns().Runs.Single(run => run.Triggers == (int)ItemSpellTriggerRules.Wear);
+        Assert.AreEqual(next, wear.Source!.Id, "the lost weapon's worn spell ended, the next one's runs");
+        Assert.AreEqual(hitPoints - 4, owner.QueryHeroLife()!.Status.HitPoints, "the lost weapon's unwear and drop");
     }
 
     [TestMethod]
