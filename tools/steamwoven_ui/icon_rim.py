@@ -25,6 +25,7 @@ BEVEL = (1.22, 0.74)                   # the light of the rim's outer edge and o
 SHADE = ((1.9, 0.90), (1.2, 0.72))     # units and strength of the rim's shadow on the stone: under the top, beside the left
 LUMA = np.array([0.299, 0.587, 0.114])
 OLD_SIDE, OLD_CORNER = 3.2, 6.6         # units: how far the pack's own rim of 442 and 443 reaches in on a side, and its notches at the corners
+INWARDS = 1.8                           # units: that stone lies this much further in, clear of the old rim and short of the signs (the new rim hides the outer RIM units)
 ALONG = 4.0                             # units along a side between a px laid over the old rim and the stone it is taken from
 MITRE = 0.6                             # units: how softly two sides of the rim run into each other at a corner
 NAMES = {444: "levelupicon", 442: "exclaimation_icon", 443: "question_icon"}      # art: the pack's frame
@@ -87,16 +88,24 @@ def bare_stone(frame: np.ndarray) -> np.ndarray:
     side = SIDE / K
     near_x, near_y = np.minimum(x, side - x), np.minimum(y, side - y)
 
-    def mirrored(edge: float, along: float = 0.0) -> np.ndarray:
-        """The picture mirrored about a line `edge` units in; `along`: the stone is taken that far further on, so no mark stands beside its own mirror image."""
-        rows, columns = (np.where(at < edge, 2 * edge - at, np.where(at > side - edge, 2 * (side - edge) - at, at)) for at in (y, x))
-        inner = lambda at: at - along * np.sign(at - side / 2) * np.clip((np.abs(at - side / 2) - 12) / 6, 0, 1)      # towards the middle, but not in it: the sign's glow stays in line  # noqa: E731
-        rows, columns = np.where(near_y > near_x, inner(rows), rows), np.where(near_y > near_x, columns, inner(columns))
-        return np.dstack([ndi.map_coordinates(frame[..., c], [rows * K - 0.5, columns * K - 0.5], order=1, mode="nearest") for c in range(3)])
+    def taken(lay) -> np.ndarray:      # noqa: ANN001
+        """The picture read at the place `lay` gives for each unit along x and along y."""
+        return np.dstack([ndi.map_coordinates(frame[..., c], [lay[0] * K - 0.5, lay[1] * K - 0.5], order=1, mode="nearest") for c in range(3)])
+
+    def mirrored(edge: float) -> np.ndarray:
+        """The picture mirrored about a line `edge` units in."""
+        return taken([np.where(at < edge, 2 * edge - at, np.where(at > side - edge, 2 * (side - edge) - at, at)) for at in (y, x)])
+
+    def moved() -> np.ndarray:
+        """The picture moved outwards on the nearest side, and along it towards the middle: no mark stands beside its own mirror image or itself."""
+        out = lambda at: np.clip(at + INWARDS * np.where(at < side / 2, 1, -1), OLD_SIDE + 0.5, side - OLD_SIDE - 0.5)      # noqa: E731
+        on = lambda at: at + ALONG * np.where(at < side / 2, 1, -1)      # noqa: E731
+        flat = near_y < near_x
+        return taken([np.where(flat, out(y), on(y)), np.where(flat, on(x), out(x))])
     at_side = smooth(OLD_SIDE - np.minimum(near_x, near_y), 0.5)[..., None]
     at_corner = smooth(OLD_CORNER - np.maximum(near_x, near_y), 1.0)[..., None]
-    laid = mirrored(OLD_SIDE, ALONG)
-    # A mirrored glow would grow again towards the rim: over the old rim it is no redder than the stone where the rim began, and fades outwards.
+    laid = moved()
+    # The sign's glow comes along with the stone: over the old rim it is no redder than the stone where the rim began, and fades outwards.
     glow = lambda picture: picture[..., 0] - picture[..., 1:].max(2)      # noqa: E731
     line = [np.clip(at, OLD_SIDE + 0.5, side - OLD_SIDE - 0.5) * K - 0.5 for at in (y, x)]
     most = ndi.map_coordinates(ndi.gaussian_filter(glow(frame), 3), line, order=1) * np.clip(np.minimum(near_x, near_y) / OLD_SIDE, 0, 1)
