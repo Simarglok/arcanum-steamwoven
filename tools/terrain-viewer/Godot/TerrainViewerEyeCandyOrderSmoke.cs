@@ -132,6 +132,7 @@ public partial class ViewerToolsApp
                 Require(play.Play(owner.Entity, lasting, 0, tag), $"effect {tag} plays");
                 AreaDrawCommand[] fore = [], back = [];
                 var wanted = tag switch { 9001 => "9001", 9002 => "9002 9001", _ => "9002 9003" };
+                // frames: the effect begins at the next step of the stage's own clock, which each pass moves on
                 for (var i = 0; i < 12; i++)
                 {
                     TechSmokeFrame(); Stand(owner, at);
