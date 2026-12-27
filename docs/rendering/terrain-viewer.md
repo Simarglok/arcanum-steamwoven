@@ -3634,9 +3634,13 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
   request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before; when the hero comes to a part of the world whose tiles were left out, the tiles are named again from there. Another scale or pack drops them.
 - **Whole scales 1 and 2 of a 4× pack (ARC-RENDER-5636).** The settled look there is the mip chain, of which such a scale samples one level (level 2 at 1, level 1 at 2). The worker builds the chain as a draw would,
   or reads it from the [device cache](../workflow/hd-pack.md), and keeps only that level (`InterfaceHd.MipLevel`), so the pixels are the same and all 163 frames fit the 160 MiB, where their whole chains would take about 470 MiB.
-  `HdInterfaceTexture.KeepsChain` marks a texture that needs the whole chain, which the main thread decodes at the draw: the flag-and-race picture of the identify and repair windows, drawn at half its size.
+- **Copies for a frame's place (ARC-RENDER-3085).** At a fractional scale most frames start between two device pixels, so the ordinary copy was filtered a second time at the draw. In the strips and the item windows
+  (`HdFramePlaces.Watch`) a frame that has stood still 3 frames gets a copy made for its place: `InterfaceResample.ResamplePlaced` averages what lies under each device pixel, with the place rounded to 1/16 pixel, and
+  the copy is drawn one texel per pixel. The frame does not move. The scale is read from the control that draws, so no claim is needed; the flag-and-race picture of the identify and repair windows gets one for its half size, at every scale.
+  Until it is made, and while the control moves, the ordinary HD picture draws. A texture keeps up to 16 places; these copies live on the video card only, and with those of the warm-up they stay within the 160 MiB.
+  A control keeps what its last draw shows, because it does not draw again while at rest. Measured at 2560 × 1440 with the kit: 42 copies, 13 MiB, and the ordinary copies fell from 128 to 120 MiB. At the scales 1 and 2 nothing changes.
 - **Not covered.** A scale from the pack's up (4), which draws the whole chain; a window opened before its copies are ready
-  draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
+  draws as before; art drawn premultiplied never uses a copy, art that claims no scale only one made for its place.
 
 `InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
 (`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at 1280 × 800, 800 × 600, 1440 × 810 and 1600 × 1200, and for a change to 800 × 600 and 1600 × 1200 while one of the two is open (a zone of its own that runs only when named: it needs a pack).

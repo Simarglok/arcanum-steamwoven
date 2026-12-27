@@ -314,6 +314,7 @@ public partial class AreaInventoryGridArea : Control
 
     public override void _EnterTree()
     {
+        HdFramePlaces.Watch(this);
         AreaGameBarPanel.KitBackgroundChanged += RedrawForKit;
         InterfaceHd.Changed += RedrawForKit;
     }
@@ -1138,7 +1139,6 @@ public partial class AreaInventoryGridArea : Control
             else if (service.Image is { } image && look.Art.GetValueOrDefault(image) is { } picture)
             {
                 var (ix, iy, iw, ih) = AreaServiceArtLayout.ImageRect(picture.GetWidth(), picture.GetHeight());
-                if (picture is HdInterfaceTexture halved) halved.KeepsChain = true; // drawn at half its size
                 DrawTextureRect(picture, Scaled(ix, iy, iw, ih), false);
             }
             // ARC-UI-2795 (exe 0x576520): the quote line is font 0x682C74 (art 229, white).

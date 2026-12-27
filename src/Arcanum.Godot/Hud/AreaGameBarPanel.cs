@@ -430,6 +430,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _backdropLayer.AddChild(_backdrops[i]);
         }
         AddChild(_backdropLayer);
+        HdFramePlaces.Watch(this);
         GetViewport().SizeChanged += Place;
         InterfaceHd.Changed += Place;
         AreaRoundView.RectsChanged += ApplyBackdropHoles;

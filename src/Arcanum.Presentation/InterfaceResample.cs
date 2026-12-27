@@ -35,15 +35,59 @@ public static class InterfaceResample
         if (sourceWidth < 1 || sourceHeight < 1 || targetWidth < 1 || targetHeight < 1) throw new ArgumentOutOfRangeException(nameof(sourceWidth));
         if (source.Length != sourceWidth * sourceHeight * 4) throw new ArgumentException("source RGBA size", nameof(source));
         if (sourceWidth == targetWidth && sourceHeight == targetHeight) return source.ToArray();
-        var output = new byte[targetWidth * targetHeight * 4];
         double fx = (double)sourceWidth / targetWidth, fy = (double)sourceHeight / targetHeight;
+        var (across, down) = (new (double, double)[targetWidth], new (double, double)[targetHeight]);
+        for (var x = 0; x < targetWidth; x++) across[x] = (x * fx, x * fx + fx);
+        for (var y = 0; y < targetHeight; y++) down[y] = (y * fy, y * fy + fy);
+        return Average(source, sourceWidth, sourceHeight, across, down);
+    }
+
+    /// <summary>How many steps a device pixel is divided into for the place a copy is made for (<see cref="ResamplePlaced"/>).</summary>
+    public const int PlaceSteps = 16;
+
+    /// <summary>The device pixels a part of a frame's axis is drawn on: those whose middle lies in it, as the video card chooses them. <paramref name="at"/> is the frame's start, <paramref name="from"/> and
+    /// <paramref name="to"/> the part in the original's units, so parts that meet in the frame meet on the device.</summary>
+    public static (int First, int End) PlacedPixels(double at, double from, double to, double scale)
+    {
+        // The small number keeps an end that falls on the middle of a pixel from going either way by a rounding error.
+        int Edge(double unit) => (int)Math.Ceiling(at + unit * scale - 0.5 - 1e-4);
+        return (Edge(from), Edge(to));
+    }
+
+    /// <summary>The frame as the device pixels it touches show it when it starts <paramref name="stepX"/> and <paramref name="stepY"/> (<see cref="PlaceSteps"/>) inside a device pixel: each pixel is the area average of what
+    /// lies under it, so the picture keeps its place and is filtered once; the first pixel of the copy is the one the frame starts in. <paramref name="width"/> and <paramref name="height"/> are the original's size, <paramref name="source"/> its redraw.</summary>
+    public static (byte[] Rgba, int Width, int Height) ResamplePlaced(ReadOnlySpan<byte> source, int sourceWidth, int sourceHeight, int width, int height, double scale, int stepX, int stepY)
+    {
+        if (sourceWidth < 1 || sourceHeight < 1 || width < 1 || height < 1 || !double.IsFinite(scale) || scale <= 0 || scale > MaxScale) throw new ArgumentOutOfRangeException(nameof(scale));
+        if (stepX is < 0 or >= PlaceSteps || stepY is < 0 or >= PlaceSteps) throw new ArgumentOutOfRangeException(nameof(stepX));
+        if (source.Length != sourceWidth * sourceHeight * 4) throw new ArgumentException("source RGBA size", nameof(source));
+        (double, double)[] Spans(int step, int units, int pixels)
+        {
+            var ratio = pixels / (units * scale);
+            var spans = new (double, double)[Math.Max(1, (int)Math.Ceiling((double)step / PlaceSteps + units * scale - 1e-4))];
+            for (var i = 0; i < spans.Length; i++)
+            {
+                var at = (i - (double)step / PlaceSteps) * ratio;
+                spans[i] = (Math.Max(0, at), Math.Min(pixels, at + ratio));
+            }
+            return spans;
+        }
+        var (across, down) = (Spans(stepX, width, sourceWidth), Spans(stepY, height, sourceHeight));
+        return (Average(source, sourceWidth, sourceHeight, across, down), across.Length, down.Length);
+    }
+
+    // The area average of the source under each target pixel, given as its span on both axes.
+    private static byte[] Average(ReadOnlySpan<byte> source, int sourceWidth, int sourceHeight, (double From, double To)[] across, (double From, double To)[] down)
+    {
+        int targetWidth = across.Length, targetHeight = down.Length;
+        var output = new byte[targetWidth * targetHeight * 4];
         for (var ty = 0; ty < targetHeight; ty++)
         {
-            double y0 = ty * fy, y1 = y0 + fy;
+            var (y0, y1) = down[ty];
             int sy0 = (int)y0, sy1 = Math.Min(sourceHeight - 1, (int)Math.Ceiling(y1) - 1);
             for (var tx = 0; tx < targetWidth; tx++)
             {
-                double x0 = tx * fx, x1 = x0 + fx;
+                var (x0, x1) = across[tx];
                 int sx0 = (int)x0, sx1 = Math.Min(sourceWidth - 1, (int)Math.Ceiling(x1) - 1);
                 double r = 0, g = 0, b = 0, weight = 0, rawR = 0, rawG = 0, rawB = 0, area = 0;
                 for (var sy = sy0; sy <= sy1; sy++)

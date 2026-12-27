@@ -96,10 +96,7 @@ public static partial class TerrainViewerSelfTest
                 Require(greyed.IsHd && await Settled(greyed) && greyed.AreaImageBytes() is { } greyBytes && greyBytes.AsSpan().SequenceEqual(Level(level, true)), $"scale {whole}: a greyed copy has the level of the greyed chain");
             }
             Require(InterfaceHd.DirectMainDecodes == decodes + 2, $"only the two new greyed textures, with nothing to draw meanwhile, decoded on the main thread ({InterfaceHd.DirectMainDecodes - decodes})");
-            var whole2 = (HdInterfaceTexture)InterfaceHd.Texture(frame);
-            whole2.ScaleSource = () => 2f;
-            whole2.KeepsChain = true;
-            Require(whole2.IsHd && !whole2.IsAreaResampled && whole2.HdScale == 4 && InterfaceHd.DirectPending == 0, "a texture that needs the whole chain keeps it");
+            await AssertPlacedFramesAsync(host, frame);
             device = 4f;
             Require(texture.IsHd && !texture.IsAreaResampled, "the pack's scale draws the frame as it is");
             device = 1.8f;
