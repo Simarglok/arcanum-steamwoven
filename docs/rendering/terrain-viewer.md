@@ -3633,11 +3633,14 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
   the map opens on go first, the others outwards. The inventory step of the [art warm-up](#window-art-warm-up-arc-dev-369) no longer prepares mip chains at such a scale.
 - **Limits.** `DirectFrameWarm` uses the two workers of the draws and starts a batch (4 MiB of copies, or one frame) only when no copy is being made, so a draw's own
   request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before; when the hero comes to a part of the world whose tiles were left out, the tiles are named again from there. Another scale or pack drops them.
-- **Not covered.** A whole scale that divides the pack's (1, 2) draws the mip chain by design and is not warmed here; a window opened before its copies are ready
+- **Whole scales 1 and 2 of a 4× pack (ARC-RENDER-5636).** The settled look there is the mip chain, of which such a scale samples one level (level 2 at 1, level 1 at 2). The worker builds the chain as a draw would,
+  or reads it from the [device cache](../workflow/hd-pack.md), and keeps only that level (`InterfaceHd.MipLevel`), so the pixels are the same and all 163 frames fit the 160 MiB, where their whole chains would take about 470 MiB.
+  `HdInterfaceTexture.KeepsChain` marks a texture that needs the whole chain, which the main thread decodes at the draw: the flag-and-race picture of the identify and repair windows, drawn at half its size.
+- **Not covered.** A scale from the pack's up (4), which draws the whole chain; a window opened before its copies are ready
   draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
 
 `InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
-(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales (a zone of its own that runs only when named: it needs a pack).
+(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at 1280 × 800, 800 × 600, 1440 × 810 and 1600 × 1200, and for a change to 800 × 600 and 1600 × 1200 while one of the two is open (a zone of its own that runs only when named: it needs a pack).
 Measured by that stage on the owner's Mac (Debug viewer, installed 4× pack, 1280 × 800; four runs without and five with, so a ranking): 17–33 and 13 draws of a mip chain and 0 and 7 main-thread
 decodes at the first inventory and world map → 0; first inventory 146–479 → 97–179 ms, world map 147–257 → 102–145 ms; texture memory before the first opening 317 → 198 MiB; peak working set
 1465–1749 → 1638–1925 MiB (equal runs differ by up to 290 MiB); copies waiting 39 MiB, made in about 10 s of worker time. At 3840 × 2160 (3.6) the waiting copies reach 159 MiB and 41 far tiles are left out.
