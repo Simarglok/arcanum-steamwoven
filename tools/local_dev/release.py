@@ -195,7 +195,7 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
               "macOS blocks its first start: then choose System Settings > Privacy & Security > Open Anyway.",
               f"- **Windows 11 x64** (`{of['win'].asset}`): unpack the whole zip into a folder you can write to and start `{package.PLAYER_NAME}.exe`. It is not signed, so "
               "Windows may warn: then choose More info > Run anyway.",
-              f"- [The full instruction]({guide})", "", "The licences of the project and of everything it ships are in the folder `licences` of each package.", "",
+              f"- [The full instruction]({guide})", "", "The licences of the project and of what it ships are in the folders `licences` and `ffmpeg` of each package; FFmpeg's source archive is there too.", "",
               "| File | Bytes | SHA-256 |", "| --- | --- | --- |", *(f"| `{row['file']}` | {row['bytes']} | `{row['sha256']}` |" for row in rows)]
     return "\n".join(lines) + "\n"
 
