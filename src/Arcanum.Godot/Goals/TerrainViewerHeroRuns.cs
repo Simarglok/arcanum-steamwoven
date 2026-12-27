@@ -147,6 +147,7 @@ public partial class TerrainViewerApp
         public void HeroCastInterrupted(int run, string why) => app.HeroCastInterrupted(run, why);
         public bool HeroFaceSkill(string target) => app.HeroFaceSkill(target);
         public void HeroPickPocket(string target, string item, bool plant) => app.HeroPickPocketAsked(target, item, plant);
+        public int? HeroPickPocketClip(string target) => app._pickPocketPending is not null ? null : app._heroSkillClip.Begin(app._areaSession, app.HeroRunsHost()?.SkillRun, app._worldActor, app.WorldMilliseconds());
         public void HeroPickLock(string target, string item) => app.HeroPickLockAsked(target, item);
 
         // ARC-DEV-365 (T-g): the item use goals 39 and 41.

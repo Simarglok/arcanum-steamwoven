@@ -126,10 +126,8 @@ public partial class TerrainViewerApp
             _pickPocketPending = null; _pickPocketTrying = false;
             // ARC-DEV-323 (SL13): the attempt is goal 86's node 4, which makes it whatever the interface shows (0x42A2A0, GT204): the window the press was made in may be closed
             // (F7, Escape, the I key close it and end no goal, 0x573440), or the run may be a restored one that never had a window. Only a window open on the victim shows the outcome.
-            var direction = asked.Plant ? PickPocketDirection.Plant : PickPocketDirection.Steal;
-            if (_worldLifecycleSession is not null || _worldResetPending || _worldReloadPending) { }
-            else if (asked.Npc == _pickPocketVictim) PerformPickPocket(direction, asked.Item);
-            else PerformPickPocket(direction, asked.Item, withoutWindow: asked.Npc);
+            if (_worldLifecycleSession is null && !_worldResetPending && !_worldReloadPending)
+                PerformPickPocket(asked.Plant ? PickPocketDirection.Plant : PickPocketDirection.Steal, asked.Item, withoutWindow: asked.Npc == _pickPocketVictim ? null : asked.Npc);
         }
         else if (_pickPocketTrying && HeroRunsHost() is { SkillRun: null })
         {
@@ -212,10 +210,8 @@ public partial class TerrainViewerApp
     /// <param name="withoutWindow">ARC-DEV-321, ARC-DEV-323: the victim of an attempt made without the steal window of its own (a restored run's, or a run whose window was closed).</param>
     private void PerformPickPocket(PickPocketDirection direction, string item, string? withoutWindow = null)
     {
-        string npc;
-        if (withoutWindow is not null) npc = withoutWindow;
-        else if (!InventoryOpen || _pickPocketVictim is not { } shown || _inventoryPanel!.Holder != shown) return;
-        else npc = shown;
+        var npc = withoutWindow ?? (InventoryOpen && _pickPocketVictim == _inventoryPanel!.Holder ? _pickPocketVictim : null);
+        if (npc is null) return;
         if (_areaSession is not { } session) return;
         if (AreaAiHostNow() is not { } ai || AreaPickPocket.Victim(ai, npc) is not { } victim || PickPocketVictimRow(npc) is not { } row)
         { RenderPickPocket("pick pocket: not ready (no AI host)"); return; }
@@ -245,6 +241,7 @@ public partial class TerrainViewerApp
             }
         }
         _lastPickPocket = (result, caught);
+        _heroSkillClip.AttemptMade(session, HeroRunsHost()?.SkillRun, result.Succeeded);
         GD.Print($"ARC-SKILLS-010 pick-pocket attempt direction={direction} item={item} disposition={result.Disposition} failure={result.Failure} " +
             $"success={result.Check?.Success} critical={result.Check?.Critical} moved={result.Moved} noticed={result.Noticed} die={result.PerceptionRoll?.ToString() ?? "-"} " +
             $"fate={result.FateUsed} caught={caught?.Detail ?? "-"}");

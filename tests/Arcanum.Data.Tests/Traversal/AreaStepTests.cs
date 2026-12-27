@@ -249,6 +249,10 @@ public sealed class AreaStepTests
             Assert.AreEqual((CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.NotApplicable, (CardinalTraversalDisposition?)null, reason),
                 (excluded.Coverage, excluded.Applicability, excluded.Disposition, excluded.Reason), reason);
         }
+        // Night scenery (scenery flag 0x4) stored off that blocks keeps its evidence, since the hour decides whether it stands; one that never blocks, a destroyed one and other scenery do not.
+        Assert.AreEqual((CardinalTraversalDisposition.Blocked, "OBJECT_BLOCKS"), Disposition(Eval(3, Value(18, 0x2), Value(36, 0x24))));
+        foreach (var (flags, scenery) in new[] { (0x402L, 0x24L), (0x3L, 0x24L), (0x2L, 0x20L) })
+            Assert.AreEqual("DESTROYED_OR_OFF_NOT_LISTED", Eval(3, Value(18, flags), Value(36, scenery)).Reason);
         foreach (var (type, fields, reason) in new[] { (0, new[] { Value(18, 0) }, "WALL_SPELL_FLAGS_UNRESOLVED"), (1, [Value(18, 0)], "WALL_OR_PORTAL_UNSUPPORTED"),
             (15, [Value(18, 0)], "PC_RECORD_UNSUPPORTED"), (3, [Value(19, 0)], "FLAGS_UNRESOLVED"), (16, [Value(18, 0)], "CRITTER_STATS_UNRESOLVED") })
         {

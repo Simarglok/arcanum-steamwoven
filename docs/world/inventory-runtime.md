@@ -656,7 +656,7 @@ The AREA viewer draws what the session holds on the ground but no T0 body drew, 
 
 Since ARC-WORLD-063 a junk pile is drawn in place of its items ([junk piles](#junk-piles-arc-world-063)).
 
-**Not ready.** A busted window's busted ART. The items' decay is in since ARC-WORLD-062 (the event pump redraws the ground).
+A busted window has its busted ART since ARC-RENDER-5758 ([object damage](object-damage-runtime.md#not-ready)). The items' decay is in since ARC-WORLD-062 (the event pump redraws the ground).
 
 ## Evidence
 

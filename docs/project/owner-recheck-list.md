@@ -207,7 +207,7 @@ rule modes** use the real radius of the grenade's spell and the original game wi
 Known differences (documented, not bugs):
 
 - Only the first generic item with the grenade flag in the NPC's list is thrown, as in the original; an NPC does not pick the strongest grenade.
-- The NPC's throw animation and the grenade's flight use the viewer's stand-ins; the NPC's own art is not read yet.
+- The grenade's flight uses the viewer's stand-in.
 
 ## ARC-RES-117 — Executable triage of 0x40-0x41 (2026-11-11)
 

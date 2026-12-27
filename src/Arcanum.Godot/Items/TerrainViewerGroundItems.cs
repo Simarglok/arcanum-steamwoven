@@ -116,7 +116,7 @@ public partial class TerrainViewerApp
     private protected AreaExtraFrame? ExtraArtFrame(uint aid, string what)
     {
         if (ExtraArt() is not { } art) return null;
-        var load = art.Load(aid);
+        var load = aid >> 28 == 3 ? art.LoadOrBadArt(aid) : art.Load(aid);
         if (load.Frame is { } frame) { ((AreaFrameOverlay)AreaFrames()).Add(frame.Key, frame.Frame); _extraVisuals[frame.Visual.Key] = frame.Visual; return frame; }
         if (_groundReported.Add($"{what}:{aid}")) GD.Print($"ARC-RENDER-033 extra-art {what} art=0x{aid:X8} status={load.Status} detail={load.Detail}");
         return null;

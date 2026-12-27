@@ -2,6 +2,7 @@ using Arcanum.Data.Content;
 using System.Security.Cryptography;
 using System.Text;
 using Arcanum.Data.Area;
+using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 
 namespace Arcanum.Data.Traversal;
@@ -21,7 +22,7 @@ public static class AreaStepInspector
         [PatchPath] = (5779, "2bed0dfca7dc6620c84a1f5aea286a392e98adf6de9f7b6296fcc2d5a3cadf28"),
     };
     private const int ObjectTypeFlagsSlot = 18, HpPointsSlot = 26, HpAdjustmentSlot = 27, HpDamageSlot = 28, StatBaseSlot = 38, EffectsSlot = 46;
-    private const uint FlagDestroyedOrOff = 0x3, FlagNoBlock = 0x400, FlagInventory = 0x1000, SpellPassWalled = 0x100000;
+    private const uint FlagDestroyedOrOff = 0x3, FlagOff = 0x2, FlagNoBlock = 0x400, FlagInventory = 0x1000, SpellPassWalled = 0x100000;
     private const int SpellFlagsSlot = 19;
 
     /// <summary>Structural construction. Every archive is caller-owned and only read. The patch archive is optional
@@ -330,7 +331,9 @@ public static class AreaStepInspector
             return Number(o, 0) is { } aid && unchecked((uint)aid) >> 28 == 1 ? Excluded(WallEdgeReason) : Unknown("WALL_ART_UNRESOLVED");
         }
         if ((flags & FlagInventory) != 0) return Excluded("INVENTORY_NOT_LISTED");
-        if ((flags & FlagDestroyedOrOff) != 0) return Excluded("DESTROYED_OR_OFF_NOT_LISTED");
+        // Night scenery that blocks keeps its evidence when it is stored off: the hour decides its off flag, and the live overlay takes the evidence away while it is off.
+        var absent = NightScenery.Is(o) && (flags & FlagNoBlock) == 0 ? FlagDestroyedOrOff & ~FlagOff : FlagDestroyedOrOff;
+        if ((flags & absent) != 0) return Excluded("DESTROYED_OR_OFF_NOT_LISTED");
         if (o.Type is >= 5 and <= 14) return Excluded("ITEM_TYPE_NOT_QUERIED");
         if (o.Type == 15) return Unknown("PC_RECORD_UNSUPPORTED");
         if (o.Type == 16)
