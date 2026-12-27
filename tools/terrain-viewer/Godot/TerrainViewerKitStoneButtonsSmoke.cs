@@ -119,11 +119,11 @@ public partial class ViewerToolsApp
             portraits._panelShown = false; ShowStoneFollowers(portraits); await frames(2);
             Look("hidden", true, AreaFollowerPanelRules.HiddenArt);
             portraits._panelShown = true; portraits._offset = 1; ShowStoneFollowers(portraits); await frames(2);
-            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(lit);
+            AreaKitFlatFaces.SuppressedForSelfTest.UnionWith(AreaFollowerPanelRules.ArtNumbers);
             portraits.LayFrames(); await frames(2);
             Look("without the parts", false, lit);
             await HeldArts("without the parts");
-            AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(lit);
+            AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(AreaFollowerPanelRules.ArtNumbers);
             _gameSettings = settings with { HdInterface = false }; SyncInterfaceHd(); await frames(2);
             Look("with the HD option off", false, lit);
             await HeldArts("with the HD option off");
@@ -131,7 +131,7 @@ public partial class ViewerToolsApp
             Look("with the HD option on again", true, lit);
             GD.Print($"ARC-UI-5960 follower-button-looks PASS {tag}");
         }
-        finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(lit); _gameSettings = settings; SyncInterfaceHd(); portraits.QueueFree(); }
+        finally { AreaKitFlatFaces.SuppressedForSelfTest.ExceptWith(AreaFollowerPanelRules.ArtNumbers); _gameSettings = settings; SyncInterfaceHd(); portraits.QueueFree(); }
         await frames(2);
     }
 
