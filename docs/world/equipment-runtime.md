@@ -260,7 +260,7 @@ the session models (stats, maxima, reactions) change values. Not modelled: a sec
 (BD11), the background of any object but the hero.
 
 Out of scope (ledger BG2, BG5–BG8; [characters and skills](../requirements/characters-skills.md)): the character creation screen,
-the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes, Educator and
+the start kit's gold and items, the low-intelligence speech, dark sight, the time- and place-dependent stat changes and
 the container seed.
 
 ## Wield events (ARC-SCRIPT-042)
