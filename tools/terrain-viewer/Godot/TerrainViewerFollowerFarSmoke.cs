@@ -67,8 +67,9 @@ public partial class ViewerToolsApp
                 // Real frames pass here with the stage's simulated focus off (a world frame while the map is open would fault its observation).
                 async Task Shot(string name)
                 {
-                    var simulated = _worldFocusSimulationForSelfTest; var focus = _worldFocused;
-                    _worldFocusSimulationForSelfTest = false; _worldFocused = false;
+                    var simulated = _worldFocusSimulationForSelfTest; var focus = _worldFocused; var bars = _gameBarForSelfTest;
+                    // The interface bars are off in an automated run; the picture shows them, and the message window in them, as a player sees them.
+                    _worldFocusSimulationForSelfTest = false; _worldFocused = false; _gameBarForSelfTest = true;
                     try
                     {
                         for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -76,7 +77,7 @@ public partial class ViewerToolsApp
                         using var image = GetViewport().GetTexture().GetImage();
                         Require(image.SavePng($"{capture}-{name}.png") == Error.Ok, "the capture is saved");
                     }
-                    finally { _worldFocusSimulationForSelfTest = simulated; _worldFocused = focus; }
+                    finally { _worldFocusSimulationForSelfTest = simulated; _worldFocused = focus; _gameBarForSelfTest = bars; }
                 }
                 if (capture is { Length: > 0 })
                 {
