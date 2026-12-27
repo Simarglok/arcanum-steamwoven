@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
         require(_worldActor.Session is AreaGridSession, "map-walk: the hero stands on an area map");
         var (focused, simulatedFocus, testTime) = (_worldFocused, _worldFocusSimulationForSelfTest, _worldTestTime);
         var held = default(Vec2);
-        static SimulationTime Now() => SimulationTime.At(Time.GetTicksUsec(), 1_000_000);
+        static SimulationTime Now() => SimulationTime.At((long)Time.GetTicksMsec() + 1, 1_000); // the next whole millisecond is not behind a live observation
         MovementState State() => _worldActor.Session!.State;
         async Task Frame()
         {
