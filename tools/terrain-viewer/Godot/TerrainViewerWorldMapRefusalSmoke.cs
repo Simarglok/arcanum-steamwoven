@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>Runs <paramref name="refuse"/> with the message window quiet and requires message <paramref name="number"/> in it, not stored.</summary>
-    private async Task WorldMapRefusalAsync(int number, Action refuse)
+    private void RequireWorldMapRefusal(int number, Action refuse)
     {
         void Require(bool value, string why)
         {
@@ -17,8 +17,8 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-UI-6312 native-smoke map-refusal {number} FAIL {why}");
             throw new InvalidOperationException($"ARC-UI-6312 world map refusal {number}: {why}");
         }
-        for (long until = 0; _worldMapArtTask is { IsCompleted: false } && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        var expected = _worldMapArtTask is { IsCompletedSuccessfully: true } read ? read.Result.Refusal(number) : null;
+        // The read is a worker's and needs no frame, so waiting for it here cannot lock.
+        var expected = _worldMapArtTask is { } read && read.Wait(30_000) ? read.Result.Refusal(number) : null;
         Require(expected is not null, "the player's file has the text");
         Require(!_messageLog.PaneMode, "no pane owns the message window");
         var shift = _messageClockShiftForSelfTest;
@@ -29,10 +29,17 @@ public partial class ViewerToolsApp
             var posts = _messageLog.Posts;
             refuse();
             Require(_messageLog.Shown == expected && _messageLog.Posts == posts, $"the message window shows the text and stores nothing: shown {_messageLog.Shown?.Kind} length {_messageLog.Shown?.Title.Length}, posts {posts}->{_messageLog.Posts}");
-            if (System.Environment.GetEnvironmentVariable("ARC_WORLD_MAP_REFUSAL_CAPTURE") is { Length: > 0 } prefix) await CaptureWorldMapRefusalAsync($"{prefix}-{number}.png");
             GD.Print($"ARC-UI-6312 native-smoke map-refusal {number} PASS length={expected!.Title.Length}");
         }
-        finally { _messageLog.ClearHover(); _messageClockShiftForSelfTest = shift; }
+        finally { _messageClockShiftForSelfTest = shift; }
+    }
+
+    /// <summary><see cref="RequireWorldMapRefusal"/> with the optional capture.</summary>
+    private async Task WorldMapRefusalAsync(int number, Action refuse)
+    {
+        RequireWorldMapRefusal(number, refuse);
+        if (System.Environment.GetEnvironmentVariable("ARC_WORLD_MAP_REFUSAL_CAPTURE") is { Length: > 0 } prefix) await CaptureWorldMapRefusalAsync($"{prefix}-{number}.png");
+        _messageLog.ClearHover();
     }
 
     /// <summary>The opener in a sector a script has blocked (0x4D0EE0): 605 and no map; the sector is freed again.</summary>
