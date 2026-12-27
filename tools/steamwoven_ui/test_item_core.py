@@ -100,6 +100,17 @@ class Master(unittest.TestCase):
         self.assertAlmostEqual(core.detail(right) / core.detail(master), 1, delta=0.1)
         self.assertLess(report["capped_share"], 0.1)
 
+    def test_an_item_of_the_ground_s_colour_keeps_it(self):
+        original = np.full((28, 28, 4), 255.0)
+        original[..., :3] = (120, 90, 60)
+        original[8:20, 8:20, :3] = (91, 29, 99)                                  # the violet ornament of a plate
+        places = core.place([(28, 28)], (2, 2), CANVAS)
+        sheet = core.compose_sheet([original], places, "magenta", CANVAS)
+        self.assertGreater(core.key_tint(original, "magenta"), core.KEY_CLASH)
+        master, report = core.make_master(core.cut_apart(sheet, places, CANVAS)[0], places[0], original, CANVAS, "magenta")
+        self.assertEqual(report["cast"], 0)
+        np.testing.assert_allclose(master[52:60, 52:60, :3].mean((0, 1)), (91, 29, 99), atol=8)
+
     def test_a_cast_of_the_ground_goes_and_the_edge_stays(self):
         a = np.zeros((60, 60, 3), np.uint8)
         a[...] = (0, 255, 0)
@@ -154,10 +165,21 @@ class Master(unittest.TestCase):
         master[..., :3] = dull[..., None]
         out = core.raise_glints(master, original)
         top = lambda a: np.percentile(core.boxed(a, core.K)[..., 0], 95)
-        self.assertGreater(top(out), top(master) * 1.25)
-        self.assertLessEqual(top(out), 181)
+        gain = (top(out) - top(master)) / (180 - top(master))
+        self.assertGreater(gain, 0.25)                                          # under `MAIL_GAIN`: a glint of one lone pixel shares its gain with its dark neighbours
+        self.assertLess(gain, 0.9)
         self.assertEqual(out[::4, :, :3].max(), 0)
         self.assertTrue((out[..., :3] >= master[..., :3]).all())
+
+    def test_glints_leave_a_strap_in_the_mail_alone(self):
+        rng = np.random.default_rng(6)
+        original = np.full((24, 24, 4), 255.0)
+        original[..., :3] = np.where(rng.random((24, 24)) < 0.2, 180.0, 20.0)[..., None]
+        original[:, 12, :3] = (170, 130, 60)
+        master = (original * np.array([0.6, 0.6, 0.6, 1])).repeat(core.K, 0).repeat(core.K, 1)
+        out = core.raise_glints(master, original)
+        np.testing.assert_array_equal(out[:, 48:52], master[:, 48:52])
+        self.assertGreater(out[..., 0].sum(), master[..., 0].sum())
 
     def test_glints_leave_cloth_alone(self):
         original = np.zeros((24, 24, 4))

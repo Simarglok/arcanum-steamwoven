@@ -428,7 +428,8 @@ def raise_glints(master: np.ndarray, original: np.ndarray) -> np.ndarray:
     there, goal = np.percentile(have[chosen], ranks), np.percentile(want[chosen], ranks)
     factor = np.where(chosen, np.interp(have, there, goal) / np.maximum(have, 1), 1.0)
     factor = 1 + (np.clip(factor, 1.0, MAIL_SHINE) - 1) * MAIL_GAIN
-    big = np.where(chosen.repeat(K, 0).repeat(K, 1), ndi.zoom(factor, K, order=1, grid_mode=True, mode="nearest"), 1.0)[..., None]
+    soft = lambda a: ndi.zoom(a, K, order=1, grid_mode=True, mode="nearest")
+    big = (1 + (soft(factor) - 1) * np.clip(2 * soft(chosen.astype(float)) - 1, 0, 1))[..., None]      # runs out to nothing at the border of a strap
     out = master.copy()
     out[..., :3] = np.clip(master[..., :3] * big, 0, 255)
     return out
@@ -576,7 +577,7 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     size = (original.shape[1], original.shape[0])
     cut, margin, work, report = cut_out(picture, at, size, canvas)
     tint, own = key_tint(cut, key), key_tint(original, key)
-    if tint > own + TINT_MORE or any(SPILL_INSIDE in f for f in report["gates"]):
+    if tint > own + TINT_MORE or (own <= KEY_CLASH and any(SPILL_INSIDE in f for f in report["gates"])):    # an item of the ground's colour keeps it
         clean, cast = without_cast(picture, key)
         cut, margin, work, report = cut_out(clean, at, size, canvas)
         tint, report["cast"] = key_tint(cut, key), round(cast, 3)
