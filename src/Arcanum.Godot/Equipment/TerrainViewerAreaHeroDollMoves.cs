@@ -102,7 +102,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         // The opening shop's session is not the area's: its wear moves are not built (the item goes back).
-        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { SyncAreaBarter(force: true); return; }
+        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { _sound.PlayReleasedItemSounds(drop.Held.Entity); SyncAreaBarter(force: true); return; }
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)
@@ -138,6 +138,7 @@ public partial class TerrainViewerApp
         }
         var (result, message) = WearHeroItem(session, item, slot, name);
         _barterMessage = message;
+        _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));
     }

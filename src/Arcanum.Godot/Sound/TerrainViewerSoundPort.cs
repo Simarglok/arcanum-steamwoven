@@ -98,7 +98,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected int _dropSounds => _sound._dropSounds;
     private void TickSceneryLoopSounds(AreaSceneryHost host) => _sound.TickSceneryLoopSounds(host);
     private void StopSceneryVoices() => _sound.StopSceneryVoices();
-    private void PlayObjectBreakSounds(AreaObjectRecord row, SessionObjectHostSteps steps) => _sound.PlayObjectBreakSounds(row, steps);
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => _sound.NoteGaitFrame(key, row, action, frame, cell);
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);
     private protected int? AiAlertedSound(string entity) => _sound.AiAlertedSound(entity);
