@@ -1,9 +1,11 @@
 # Arcanum Steamwoven alpha: install and first start
 
 This is the instruction for a player of the packaged alpha build (ARC-DEV-047, Windows ARC-DEV-048). The build is a test build of an unfinished
-reimplementation: it opens the launcher and the original main menu, and much of the game is not there yet
+reimplementation: the game can be played, but it is an alpha and not complete
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
-*Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
+*Arcanum: Of Steamworks and Magick Obscura* at run time and never writes into that folder.
+The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
+1.0.7.4; the Steam copy is less tried.
 
 Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
@@ -33,7 +35,8 @@ it. The folder in it is self-contained too (the .NET runtime is inside); nothing
 
 **Which build is this?** The launcher and the main menu show a line in the bottom right corner:
 `Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-10-28` — the first ten digits of the commit of `main` it was built from
-and that commit's date. `BUILD.txt` has the full commit. A build started from the source instead says
+and that commit's date. For a build from the releases page, the text of its release links the full commit; a build made with
+`./arcanum package` has it in the `BUILD.txt` beside it. A build started from the source instead says
 `not a packaged build`.
 
 ## 2. Install and first start on macOS: "Open Anyway"
@@ -130,7 +133,7 @@ installed elsewhere is found through the registry; if it is not, press **Choose 
   ([ARC-RES-087](../workflow/packaging.md)): the files unpack in seconds with `Arcanum.exe` in the folder
   root, game files byte-identical to a real installation. Such a folder has no `data/proto` (the original writes it at its own
   first start, which cannot run on a Mac): the first **Play** builds those files from your own `Arcanum.exe` (about half a minute,
-  see below). The map's other first-start files are not built yet, so the first map may still refuse on such a folder.
+  see below), and the map files the original writes at its first start.
 - **Other wrappers** (Whisky, a Wineskin-style `.app`): choose the wrapper or its game folder with **Choose folder…**;
   the launcher looks inside a chosen `.app` for its `drive_c`.
 
@@ -196,7 +199,7 @@ the game as on its first run. The game folder of Arcanum is only read.
 
 ## 6. Updating
 
-The build does not update itself. A newer build is made on the developer's Mac as section 1 says. On macOS
+The build does not update itself. Take a newer one from the releases page (section 1). On macOS
 drag the new app from its disk image over the old one and allow it once more (section 2); on Windows delete the old `Arcanum Steamwoven` folder and unpack the new zip in its place (do not unpack over it, or files of
 the old build may stay). Settings and saves stay in the folder above. A newer build loads the saves of older builds (from the first packaged
 build on); an older build refuses a save made by a newer one.

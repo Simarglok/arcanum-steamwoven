@@ -238,6 +238,7 @@ every single task still follows that rule for its own result and components.
 - **Checks.** During the work a task runs only the build, its own tests and the captures it needs. The full set
   of checks runs once, on the joined head, in one [merge turn](../workflow/tasks.md#merge-turn).
 - **PR.** It closes all issues of the group, with one `Closes #N` for each; a task left out is not named so.
+  After the merge the lead deletes the joined tasks' branches on GitHub (`git push origin --delete BRANCH`, each by its name).
 - **Looks.** The owner still accepts every look on its own. A task that is late goes with the next group.
 - **Merge line.** While another epic has priority in the merge line, at most one HD entry waits in it.
 

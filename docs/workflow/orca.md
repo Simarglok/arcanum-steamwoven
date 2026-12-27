@@ -296,8 +296,8 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 - The coordinator does not release these workers before the joined PR has merged ([Release](#cleanup)).
 - **Joining worker**: when all branches are ready, the coordinator starts one more task worker from `origin/main` (a
   stack: from the top branch). For a pair or a stack it may instead send the joining to the worker of the last task. The spec
-  lists each issue, branch, reviewed head and its tests. This worker starts the review of the joined diff, makes the PR, merges
-  and does the checks after the merge.
+  lists each issue, branch, reviewed head and its tests. This worker starts the review of the joined diff, makes the PR, merges,
+  does the checks after the merge and deletes the members' branches.
 - **A fault in a task's code** goes back to its author ([trifles](tasks.md#groups-and-stacks-of-game-tasks) the joining worker repairs itself): the joining worker reports the failure to the coordinator, which
   sends it to the task's own worker with `orca orchestration send --to dispatch:ID --subject "..." --body "..."`. The joining worker does not repair it. The
   coordinator decides when the repair is not quick and the task leaves the group.
