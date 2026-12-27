@@ -446,7 +446,7 @@ public sealed partial class QuestWorld : IDisposable
     private void Observe()
     {
         foreach (var asked in Actions.TalkAsked.ToArray())
-            if ((Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) ?? Talk.Greeters.Named(asked)) is { } speaker) Dialog.Request(speaker);
+            if (Talk.TalkerOf(asked, s => AreaConversationState.EntityId(s.Row), _ => true) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
         OpenAskedContainers();
         OpenHeartbeatTalk();
@@ -540,7 +540,7 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The dialog script of the NPC <paramref name="entity"/> (a speaker of the shown map or a follower added to the party), else its entity id.</summary>
     public string ScriptOf(string entity) =>
         _scriptOf.TryGetValue(entity, out var script) ? script
-        : Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == entity)?.ScriptId.ToString() ?? entity;
+        : Talk.Speakers.FirstOrDefault(s => s.ScriptId > 0 && AreaConversationState.EntityId(s.Row) == entity)?.ScriptId.ToString() ?? entity;
 
     /// <summary>Names the NPC <paramref name="entity"/> in the events by <paramref name="label"/> (a robber has no dialog script to name it by).</summary>
     public void Name(string entity, string label) => _scriptOf[entity] = label;

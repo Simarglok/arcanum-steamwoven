@@ -122,7 +122,8 @@ is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle
 
 **An NPC without a dialog script** (ARC-SCRIPT-6390). The original's click builds the talk goal for every living NPC, whatever scripts it has (0x54ED30, GT115), so the hero
 walks up and the NPC says this greeting. `AreaGreeters` (`AreaConversationHost.Greeters`) holds these NPCs, listed when the pointer or a click first asks for one, each with a
-dialog state of its own. They are never in `AreaConversationHost.Speakers`: what a script or a scripted dialog start answers about an NPC does not depend on whom the player has pointed at. The
+dialog state of its own. They are not in `AreaConversationHost.Speakers`: what a script or a scripted dialog start answers about an NPC does not depend on whom the player has pointed at. A script's own talk
+with such an NPC (ARC-SCRIPT-6421) lists it as a speaker until the host is replaced (`AreaConversationHost.ScriptedTalker`); a click on it still finds the greeter. The start is refused when it can come to an `lf` or `lc` (`DialogSlotUse`). The
 refusals are the can-speak test's (asleep, mute, stunned, unconscious: the empty line; combat focus or flight too); a body is looted as before. The original has no test for an animal or a
 monster. A monster speaks in both modes; an animal without a dialog script speaks under Original only (`DialogRuleProfile.AnimalsGreetInWords`).
 Census of the placed NPCs of the installed maps (`GreeterCensusRealDataTests`, opt-in): 3792 NPCs, 27 of them monster generators, 808 with a dialog script; the other 2957 become talk targets
