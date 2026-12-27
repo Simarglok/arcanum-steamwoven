@@ -279,7 +279,7 @@ public sealed partial class GameSessionOwner
     /// ARC-DEV-295 (B39): the experience steps of one damage step that did not come from a weapon swing or shot, such as a spell's or a
     /// PC-placed trap's. In the original they sit inside the damage function (0x4B4390, XP10) and its death notification (0x45DA20, XP9),
     /// so every damage step with a source object (the packet's +0x30: a spell run's other object, else its parent, DH1) pays them, whoever
-    /// called it; a step with no source (burn, a script's damage) pays nothing. The pool share leaves the NPC's pool whatever the source
+    /// called it; a step with no source (a map fire's burn, a script's damage) pays nothing. The pool share leaves the NPC's pool whatever the source
     /// is, and the hero gets it only when <paramref name="source"/> is the hero; a death gives the kill award to a source that is the
     /// hero or led by the hero. <paramref name="outcome"/> is the life step that was just applied to <paramref name="victim"/>,
     /// <paramref name="maxHitPoints"/> the victim's maximum before the step; <paramref name="deathStopped"/> (ARC-DEV-312: the step's <see cref="SessionLifeResult.DeathStopped"/>) leaves the kill award out. A missing source, a victim that is no NPC or no experience

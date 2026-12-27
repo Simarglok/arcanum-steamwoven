@@ -258,8 +258,6 @@ public sealed class SessionSpellCasterExperienceTests
         Assert.IsTrue(HeroExperience(owner) > before, "the step's pool share was paid after it");
     }
 
-    // ARC-SCRIPT-2859 (LK1–LK3): the kill step's leader-killing loop (0x45DA20, point 20) runs after the award for each direct follower of the hero, for a kill whose killer is the hero or a critter the hero leads.
-
     // A piece of a summoned fire burns in its summoner's name: 0x42A720 writes the burning goal's source into the damage packet's +0x30 (XP9, XP10; ARC-MAGIC-5780).
     private const string Piece = "scenery:1";
     private static readonly DamageByType Deadly = DamageByType.Zero.With(DamageType.Fire, 1000), Scorch = DamageByType.Zero.With(DamageType.Fire, 3);
@@ -348,6 +346,31 @@ public sealed class SessionSpellCasterExperienceTests
         Assert.AreEqual(0, owner.QueryHeroKillLog()!.Total);
         Assert.AreEqual(0, caster.TakeExperienceAwards().Count);
     }
+
+    [TestMethod]
+    public void A_dead_follower_and_one_on_another_map_still_kill_for_the_hero_and_a_dead_hero_earns_nothing()
+    {
+        // The death takes the follower out of its leader's array and writes the leader back on it (0x45DA20: 0x45DFC0, then 0x45DE50), so a dead follower's fire still has its PC leader, as has one's on another map.
+        foreach (var (source, dead) in new[] { (Thug, true), ("oid:away", false) })
+        {
+            var (owner, caster) = Session(Bolt(3), Aligned(200));
+            using var _ = owner;
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, source).Disposition);
+            if (dead) Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyDamage(owner.Version, caster.LifeTarget(source)!, new LifeDamage { HitPoints = 1_000 }).Disposition);
+            var before = HeroExperience(owner);
+            Assert.IsTrue(caster.ApplyBurn(Rat, Deadly, Piece, source).Applied);
+            Assert.AreEqual(before + ExperienceRules.KillAward(160), HeroExperience(owner), source);
+            Assert.AreEqual(1, owner.QueryHeroKillLog()!.Total, source);
+        }
+        var (fallen, fallenCaster) = Session(Bolt(3), Aligned(200));
+        using var __ = fallen;
+        Assert.AreEqual(GameSessionDisposition.Changed, fallen.ApplyDamage(fallen.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = 1_000 }).Disposition);
+        var held = HeroExperience(fallen);
+        Assert.IsTrue(fallenCaster.ApplyBurn(Rat, Deadly, Piece, Hero).Applied);
+        Assert.AreEqual(held, HeroExperience(fallen), "a dead PC gets no experience (XP1)");
+    }
+
+    // ARC-SCRIPT-2859 (LK1–LK3): the kill step's leader-killing loop (0x45DA20, point 20) runs after the award for each direct follower of the hero, for a kill whose killer is the hero or a critter the hero leads.
 
     private const string Cat = "oid:cat";
 
