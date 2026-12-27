@@ -10,6 +10,7 @@ what the pad does today is in [screens](screens.md#what-the-pad-does-today).
 | [Rules](rules.md) | Numbers for text, contrast, safe areas, wheels, focus, prompts, holds and chords | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Screens](screens.md) | Every screen, HUD part and world action of ours: its limits, the original's rules it depends on, keep, adapt or replace | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Concepts](concepts.md) | Three concepts of the whole interface as grey layouts to open in a browser, compared, one recommended | [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419) |
+| [Prototype](prototype.md) | The chosen concept as a page to play with a pad, the map of transitions, two ways for trade, the tests | [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) |
 
 ## What holds for all pages
 
