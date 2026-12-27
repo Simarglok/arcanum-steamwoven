@@ -17,7 +17,7 @@ internal static class LockKeySearch
         return [];
     }
 
-    /// <summary>The follower tree of <paramref name="leader"/> as 0x441260 finds it: a dead follower has left its leader's array at its death (0x45DFC0, ledger CW12), and its own followers with it; the session keeps it in the party order.</summary>
+    // The follower tree of `leader` as 0x441260 finds it: a dead follower has left its leader's array at its death (0x45DFC0, ledger CW12), and its own followers with it; the session keeps it in the party order.
     public static IEnumerable<string> LivingTree(string leader, Func<string, IReadOnlyList<string>> followersOf, Func<string, bool> dead)
     {
         var living = followersOf(leader).Where(follower => !dead(follower)).ToArray();
