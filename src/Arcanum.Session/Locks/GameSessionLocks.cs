@@ -96,9 +96,9 @@ public sealed partial class GameSessionOwner
     /// <paramref name="walker"/> says otherwise (ARC-AI-4169: <see cref="OpenAttemptWalker.FreeNpc"/> passes every portal that is not
     /// always locked, and the party's keys are not its own; ARC-AI-4171: an always locked one it opens with a key of its own, see <paramref name="walkerEntity"/>).
     /// <paramref name="scriptRefused"/> is the host's result of the object's unlock script (SAP 3); <paramref name="leaving"/>
-    /// whether a portal step leaves a building as both of the original's attempts see it (ledger LV5). ARC-WORLD-123: the party's keys
-    /// are the hero's key list (<see cref="QueryHeroKeys"/>, ledger LK9); a key item the original's PC carries loose and the keys of
-    /// followers are not modelled. ARC-AI-4171 (ledger LK9, KY5): a free NPC's keys are the key items in the lists of its holder (its NPC
+    /// whether a portal step leaves a building as both of the original's attempts see it (ledger LV5). The party's keys are the hero's
+    /// key list (<see cref="QueryHeroKeys"/>, ARC-WORLD-123) and the key items in the lists of the hero's whole follower tree (ARC-WORLD-5755, ledger LK9, R5755-1),
+    /// for the hero and every critter whose leader chain ends at it; a follower that waits or is dead is outside the tree. Key ring items are not modelled (R5755-2). ARC-AI-4171 (ledger LK9, KY5): a free NPC's keys are the key items in the lists of its holder (its NPC
     /// leader, else itself) and that holder's follower tree; <paramref name="walkerEntity"/> names the walker for it (null reads none).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x463370, Arcanum.Simulation.OriginalFunctionScope.Partial)]
@@ -108,30 +108,17 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         if (!ValidOpenable(openable, baseline)) throw new ArgumentException("Invalid openable object or baseline.", nameof(openable));
         var (flags, _) = Current(openable, baseline);
-        var keys = walker == OpenAttemptWalker.Player && HeroHoldsKeyRing ? _story.HeroKeys.ToArray()
-            : walker == OpenAttemptWalker.FreeNpc && walkerEntity is not null && (flags & LockRules.AlwaysLockedBit) != 0 && baseline.LockKey != 0 ? FreeNpcKeys(walkerEntity, baseline.LockKey) : Array.Empty<int>();
-        return LockRules.Attempt(new(baseline.Kind, flags, _clock.QueryClockSnapshot().Hour, walker, scriptRefused,
+        var hour = _clock.QueryClockSnapshot().Hour;
+        // The original reads the keys only of a lock it met; a lock key of 0 fits none.
+        var keys = baseline.LockKey == 0 || !LockRules.IsLocked(flags, hour) ? Array.Empty<int>() : walker switch
+        {
+            OpenAttemptWalker.Player or OpenAttemptWalker.LedNpc => LockKeySearch.Find(baseline.LockKey, _story.HeroKeys, LockKeySearch.LivingTree(SessionEventKinds.PlayerEntity, FollowersOf, KilledNpc), QueryHolderItems),
+            OpenAttemptWalker.FreeNpc when (flags & LockRules.AlwaysLockedBit) != 0 && walkerEntity is not null && SessionValidation.Entity(walkerEntity) && (LeaderOf(walkerEntity) ?? walkerEntity) is var holder =>
+                LockKeySearch.Find(baseline.LockKey, [], LockKeySearch.LivingTree(holder, FollowersOf, KilledNpc).Prepend(holder), QueryHolderItems),
+            _ => Array.Empty<int>(),
+        };
+        return LockRules.Attempt(new(baseline.Kind, flags, hour, walker, scriptRefused,
             baseline.LockKey, keys, leaving, baseline.JunkPile));
-    }
-
-    // ARC-AI-4171 (LK9): the holder is the walker's direct leader, else the walker; the keys are the key items of its list and of every follower of its tree (key rings are not listed).
-    // The answer is the first key that fits the lock (a lock key of 0 never fits, so the caller skips it); none allocates nothing for a walker with no list.
-    private int[] FreeNpcKeys(string walker, int lockKey)
-    {
-        if (!SessionValidation.Entity(walker)) return Array.Empty<int>();
-        var holder = LeaderOf(walker) ?? walker;
-        if (FitsIn(holder, lockKey) is { } own) return [own];
-        foreach (var who in FollowerTreeOf(holder))
-            if (FitsIn(who, lockKey) is { } key) return [key];
-        return Array.Empty<int>();
-    }
-
-    private int? FitsIn(string holder, int lockKey)
-    {
-        if (QueryHolderItems(holder) is not { } items) return null;
-        foreach (var item in items)
-            if (item.Facts.Kind.Type == SessionItemType.Key && item.Facts.KeyId is { } key && LockRules.KeyFits(lockKey, key)) return key;
-        return null;
     }
 
     /// <summary>The ART id's frame bits (14..18) hold 0..31.</summary>

@@ -113,8 +113,9 @@ public sealed class AmmoJunkAtLineOrderTests
         CollectionAssert.AreEqual(new[] { new Seen(false, 20, 1) }, seen, "at the line the source still holds its units; the only placed stack is the part dropped before");
         Assert.IsTrue(owner.IsItemDestroyed("made:2"), "the source is deleted after the run");
         var placed = owner.QueryPlacedItems().Where(item => item.Kind == Bullets).ToArray();
-        Assert.AreEqual(2, placed.Length, "the new stack of the whole drop is made after the run");
-        Assert.AreEqual(20, owner.QueryAmmo(dropped.Item!)!.Value.Units, "the new stack holds the dropped count");
+        Assert.AreEqual(part.Item, placed.Single().Entity);
+        Assert.IsTrue(owner.IsItemDestroyed(dropped.Item!), "the new stack of the whole drop is made after the run and joins the part dropped before (R5774-1)");
+        Assert.AreEqual(30, owner.QueryAmmo(part.Item!)!.Value.Units, "with the dropped count");
     }
 
     // Two seed items the hero picks up and drops on one cell (a pile of two): the apple (scripted) and the cup; the cup is taken out, so the close releases the apple.

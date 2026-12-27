@@ -5,9 +5,9 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-UI-081: the PC's key numbers, part of the story domain. The original's PC carries a key ring, an inventory item whose list holds the numbers
 /// of the keys it was given (the logbook's keys tab lists that array in stored order, ledger LB20; the add function 0x466A50 appends a number). The
-/// session keeps the list itself, not the ring item. ARC-WORLD-123: the list feeds the open attempt (<c>AttemptOpen</c>, the match rule is
+/// session keeps the list itself, not the ring item. ARC-WORLD-123: the list feeds the open attempt (<c>AttemptOpen</c>, which reads the followers' key items after it; the match rule is
 /// `LockRules.KeyFits`, 0x463340) and a key item the hero takes (pickup, loot, a dialog's item) is folded into it. NOT READY: key-ring items and keys
-/// that stay loose (the session's hero always holds the ring, <see cref="HeroHoldsKeyRing"/>), keys of followers and keys from other sources.
+/// that stay loose (the session's hero always holds the ring, <see cref="HeroHoldsKeyRing"/>) and keys from other sources.
 /// </summary>
 public sealed partial class GameSessionOwner
 {

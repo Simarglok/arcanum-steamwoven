@@ -165,6 +165,9 @@ public partial class ViewerToolsApp
             gold = session.QueryGold();
         }
         var slotPoint = CentreOf(AreaHeroDollToggle.SlotRects[target]);
+        BarterPointerStill(item);
+        var quote = area.BarterFrame!.Quote;
+        Require(quote.Length > 0, "the resting pointer quotes the ware");
         area.SetHeroDoll(true);
         area.PressAt(CentreOf(AreaBarterArtLayout.ItemRect(pick.Ware, area.LootScroll)!.Value));
         Require(area.Held is { Partner: true } held && held.Entity == item, "a press on the ware holds it");
@@ -172,7 +175,29 @@ public partial class ViewerToolsApp
         // frames: an input event reaches the app within a few frames
         for (var frame = 0; frame < 8 && !session.QueryEquipment().Worn.Any(entry => entry.Slot == target); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && session.QueryGold() == gold - pick.Price,
-            $"the ware released on the empty {target} slot was bought for {pick.Price} and worn: {_barterMessage}");
+            $"the ware released on the empty {target} slot was bought for {pick.Price} and worn: {_barterText.Message}");
+        // ARC_AREA_BARTER_TRADE_CAPTURE saves an in-app readback of the window after the trade to the caller's ignored path (a graphics report, never committed).
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_BARTER_TRADE_CAPTURE") is { Length: > 0 } capture)
+        {
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            Require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
+        }
+        Require(area.BarterFrame!.Quote == quote && _barterText.Message.StartsWith("bought ", StringComparison.Ordinal), $"the finished trade left the merchant's quote '{quote}': '{area.BarterFrame.Quote}'");
+        RequireBarterScriptLine(quote);
+        GD.Print("ARC-SCRIPT-6258 native-smoke barter quote kept after a trade PASS");
+        // The worn item released on a slot it does not fit stays where it is and plays its drop sound once; so it does on its own slot.
+        var wrong = target == EquipmentSlot.Boots ? EquipmentSlot.Helmet : EquipmentSlot.Boots;
+        foreach (var place in new[] { wrong, target })
+        {
+            var dropSounds = _dropSounds;
+            area.PressAt(slotPoint);
+            Require(area.Held is { Partner: false } own && own.Entity == item, "a press on the worn item holds it");
+            area.ReleaseAt(CentreOf(AreaHeroDollToggle.SlotRects[place]));
+            for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && (_audio is null || _dropSounds == dropSounds + 1),
+                $"{item} released on {place} stays on {target} with one drop sound ({_dropSounds - dropSounds}): {_barterText.Message}");
+        }
         // Sell it back: a right release on the worn item.
         area.RightReleaseAt(slotPoint);
         // frames: an input event reaches the app within a few frames

@@ -48,7 +48,7 @@ An NPC and a container take the original's weight and grid room test (ARC-UI-257
 
 ## Left
 
-In the loot window a stack (gold, ammunition) or a junk pile cannot be given to the other side on its picture: it goes back (no issue).
+An item given in the loot window ignores the receiver's weight and room ([#6252](https://github.com/Simarglok/arcanum-steamwoven/issues/6252)).
 
 The message of an Alt move from too far away is not printed (no issue).
 

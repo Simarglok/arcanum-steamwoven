@@ -896,8 +896,8 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// ARC-UI-1328 (QW1, QW5, NT1, AM4, JP5): part of a gold pile and of an ammunition stack taken out of a junk pile through the loot window: the hero drops
-    /// two gold piles and part of its ammunition stack on its tile (a junk pile), the window opens on the pile, a Take button of the pile of 3 coins asks
-    /// (mode 13), keypad 2 and Enter move 2 and leave 1 in the pile, a one-unit line moves at once, the ammunition stack's Take asks too and keeps the rest; what
+    /// coins twice and part of its ammunition stack on its tile (a junk pile, the coins one stack: R5774-1), the window opens on the pile, a Take button of the 5 coins asks
+    /// (mode 13), keypad 4 and Enter move 4 and leave 1 in the pile, a one-unit line moves at once, the ammunition stack's Take asks too and keeps the rest; what
     /// is left is taken by the buttons, the hero holds what it held before, and closing the window dissolves the pile.
     /// </summary>
     private async Task JunkPileStackSmoke()
@@ -928,8 +928,9 @@ public partial class ViewerToolsApp
         var arrows = session.DropHeroAmmo(session.Version, ammo.Entity, 2, ammoKind!.Value);
         Require(coinsA.Disposition == GameSessionDisposition.Changed && coinsB.Disposition == GameSessionDisposition.Changed && arrows.Disposition == GameSessionDisposition.Changed,
             $"the drops: {coinsA.Failure} {coinsB.Failure} {arrows.Failure}");
-        var pile = session.QueryJunkPiles().FirstOrDefault(p => new[] { coinsA.Item, coinsB.Item, arrows.Item }.All(entity => p.Items.Any(item => item.Entity == entity)));
+        var pile = session.QueryJunkPiles().FirstOrDefault(p => new[] { coinsA.Item, arrows.Item }.All(entity => p.Items.Any(item => item.Entity == entity)));
         string[] mine = [coinsA.Item!, coinsB.Item!, arrows.Item!];
+        Require(pile is null || session.IsItemDestroyed(coinsB.Item!), "the second drop of coins joins the first one's stack");
         if (pile is null)
         {
             // The tile makes no junk pile of the three (a drop that did not fit): give the items back and leave the step.
@@ -948,25 +949,19 @@ public partial class ViewerToolsApp
         Require(InventoryOpen && panel.Holder == pile.Entity, "the window opened on the junk pile: " + _inventoryStatus);
         Button Take(string entity) => panel.TakeButtonsForSelfTest()[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
         int Units(string entity) => panel.ViewForSelfTest!.Loot.FirstOrDefault(line => line.Entity == entity)?.Units ?? 0;
-        Require(Units(coinsA.Item!) == 3 && Units(coinsB.Item!) == 2 && Units(arrows.Item!) == 2, "the pile lists the stacks with their units");
+        Require(Units(coinsA.Item!) == 5 && Units(coinsB.Item!) == 0 && Units(arrows.Item!) == 2, "the pile lists the stacks with their units");
         var afterDrops = session.QueryGold();
-        // Three coins: the question asks (mode 13), 2 move and 1 stays in the pile.
+        // Five coins: the question asks (mode 13), 4 move and 1 stays in the pile.
         Take(coinsA.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel._bar == new QuantityBar(0, 3) && TargetModeOpen(InterfaceMode.QuantityPicker), "the pile's coins ask: " + _inventoryStatus);
-        InventoryKey(Key.Kp2); InventoryKey(Key.Enter);
-        Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryGold() == afterDrops + 2 && Units(coinsA.Item!) == 1
-            && session.QueryJunkPiles().Any(p => p.Entity == pile.Entity && p.Items.Any(item => item.Entity == coinsA.Item)) && !panel.Asking, "2 of 3 coins moved, 1 stays: " + _inventoryStatus);
+        Require(panel.Asking && panel._bar == new QuantityBar(0, 5) && TargetModeOpen(InterfaceMode.QuantityPicker), "the pile's coins ask: " + _inventoryStatus);
+        InventoryKey(Key.Kp4); InventoryKey(Key.Enter);
+        Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryGold() == afterDrops + 4 && Units(coinsA.Item!) == 1
+            && session.QueryJunkPiles().Any(p => p.Entity == pile.Entity && p.Items.Any(item => item.Entity == coinsA.Item)) && !panel.Asking, "4 of 5 coins moved, 1 stays: " + _inventoryStatus);
         // The one coin left moves at once (no question); the pile stands with the window.
         Take(coinsA.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(!panel.Asking && session.QueryGold() == afterDrops + 3 && session.IsItemDestroyed(coinsA.Item!) && Units(coinsA.Item!) == 0 && InventoryOpen, "the last coin moved at once: " + _inventoryStatus);
-        // The other pile of 2 coins: the question asks and the whole pile moves (the pile's item is destroyed), then the arrows.
-        Take(coinsB.Item!).EmitSignal(BaseButton.SignalName.Pressed);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel._bar == new QuantityBar(0, 2), "the second pile asks: " + _inventoryStatus);
-        InventoryKey(Key.Kp2); InventoryKey(Key.Enter);
-        Require(session.QueryGold() == afterDrops + 5 && session.IsItemDestroyed(coinsB.Item!), "the whole second pile moved: " + _inventoryStatus);
+        Require(!panel.Asking && session.QueryGold() == afterDrops + 5 && session.IsItemDestroyed(coinsA.Item!) && Units(coinsA.Item!) == 0 && InventoryOpen, "the last coin moved at once: " + _inventoryStatus);
         Require(session.QueryGold() == coins, $"the hero holds the coins it had again: {session.QueryGold()} of {coins}");
         // Two arrows: the question asks, 1 moves into the hero's stack and 1 stays in the pile.
         var heroUnits = session.QueryAmmo(ammo.Entity)!.Value.Units;

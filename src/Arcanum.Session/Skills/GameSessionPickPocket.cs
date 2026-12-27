@@ -47,7 +47,7 @@ public sealed partial class GameSessionOwner
     /// (which forces a critical success).</item>
     /// <item>On a success the item moves (PP3): coins min(quantity, 100) of an NPC's gold pile, ammunition units min(quantity, 20), any
     /// other item whole, through <see cref="TakeGoldFromNpc"/>, <see cref="TakeAmmoFromNpc"/>, <see cref="TakeItemFromNpc"/>,
-    /// <see cref="GiveAmmoToNpc"/> or <see cref="GiveItemToNpc"/>. A move the host's insert check refuses, or that an item script
+    /// <see cref="GiveGoldToNpc"/>, <see cref="GiveAmmoToNpc"/> or <see cref="GiveItemToNpc"/>; a plant of coins names the hero's one pile, <see cref="SessionHeroGrid.GoldEntity"/> (R5776-1). A move the host's insert check refuses, or that an item script
     /// declines, is a failure that is never noticed. ARC-DEV-1338 (PP12): an item the victim wears is stolen too: the move takes it off its slot as the loot of a body does (<c>unwield</c>: the insert check sees it
     /// unwielded, wield-off 25 and remove-item 28 run with the victim as triggerer over <paramref name="npcWearer"/> when the host gives the victim's context, the victim's wear record drops it and it is marked to re-wield, flag 0x40). A theft that moved something lowers the hero's stored alignment
     /// (<see cref="PickPocketRules.AlignmentAfterTheft"/>, the followers armed as for any alignment change) unless the hero summoned the
@@ -57,15 +57,12 @@ public sealed partial class GameSessionOwner
     /// </list>
     /// The rolls come from the session generator (the check's two d100, then the die); the check, the move, the alignment and the fate
     /// share the move's revision (one of their own when nothing moved). Not modelled: the victim's "item stolen" mark (critter flags 2
-    /// bit 0x01, PP6: its one reader found is a PC victim's own inventory window, and the session has no NPC thief), the plant of the
-    /// hero's coins (the hero's gold is a count, not a pile), experience (none on any branch, PP6). Refused before anything is charged
-    /// or rolled: no hero or a dead one (<see cref="GameSessionFailure.PickPocketUnavailable"/>), victim facts outside their bounds, a
+    /// bit 0x01, PP6: its one reader found is a PC victim's own inventory window, and the session has no NPC thief), experience (none on any branch, PP6). Refused before anything is charged or rolled: no hero or a dead one (<see cref="GameSessionFailure.PickPocketUnavailable"/>), victim facts outside their bounds, a
     /// victim no attached map lists as an NPC, one that stands on another map or a dead one (<see cref="GameSessionFailure.InvalidPickPocketVictim"/>), the version, no
     /// seed for the actor's map (<see cref="GameSessionFailure.InventoryUnavailable"/>), an item the victim (steal) or the hero (plant) does
-    /// not hold, or the hero's coins (<see cref="GameSessionFailure.ItemNotAvailable"/>), a gold pile with an insert-item script
+    /// not hold, or coins when it has none (<see cref="GameSessionFailure.ItemNotAvailable"/>), a gold pile with an insert-item script
     /// (<see cref="GameSessionFailure.ItemScriptUnsupported"/>), a key or key ring (<see cref="GameSessionFailure.ItemTypeUnsupported"/>),
-    /// an ammunition move without an ammunition kind for a new stack
-    /// (<see cref="GameSessionFailure.InvalidAmmo"/>). A move refused for any reason but the insert check (a script the session does not
+    /// an ammunition move without an ammunition kind for a new stack (<see cref="GameSessionFailure.InvalidAmmo"/>), a plant of coins without a gold kind (<see cref="GameSessionFailure.InvalidItem"/>). A move refused for any reason but the insert check (a script the session does not
     /// run, a budget, the revision) refuses the attempt after the charge, with nothing rolled or moved.
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x575180, Arcanum.Simulation.OriginalFunctionScope.Partial)]
@@ -110,10 +107,11 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            if (HeroHeld().Where(held => held.Entity == item).Select(held => (SessionItemKind?)held.Kind).FirstOrDefault() is not { } held)
-                return RejectPickPocket(GameSessionFailure.ItemNotAvailable);
-            kind = held.Type == SessionItemType.Ammo ? PickPocketItemKind.Ammunition : PickPocketItemKind.Item;
-            quantity = kind == PickPocketItemKind.Ammunition ? QueryAmmo(item)?.Units ?? 0 : 1;
+            // The hero's coins are the counter's one pile (R5776-1).
+            if ((item != SessionHeroGrid.GoldEntity ? HeldKind(item) : _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : null) is not { } held) return RejectPickPocket(GameSessionFailure.ItemNotAvailable);
+            kind = held.Type switch { SessionItemType.Gold => PickPocketItemKind.Gold, SessionItemType.Ammo => PickPocketItemKind.Ammunition, _ => PickPocketItemKind.Item };
+            quantity = kind switch { PickPocketItemKind.Gold => _inventory.Gold, PickPocketItemKind.Ammunition => QueryAmmo(item)?.Units ?? 0, _ => 1 };
+            if (kind == PickPocketItemKind.Gold && newStackKind.Type != SessionItemType.Gold) return RejectPickPocket(GameSessionFailure.InvalidItem);
             location = _equipment.SlotOf(item) is { } slot ? (int)slot : 0;
             // ARC-UI-055: its inventory art's cells (0x461780) when the art source answers, also for a worn or waiting item.
             (width, height) = ArtCells(item, SeedRow(item)) ?? (_inventory.Grid.TryGetValue(item, out var placed) ? (placed.Width, placed.Height) : GridSize(item));
@@ -194,6 +192,7 @@ public sealed partial class GameSessionOwner
                     (PickPocketDirection.Steal, PickPocketItemKind.Gold) => TakeGoldFromNpc(Version, npc, amount, item, scripts),
                     (PickPocketDirection.Steal, PickPocketItemKind.Ammunition) => TakeAmmoFromNpc(Version, npc, item, amount, newStackKind, insertCheck, scripts),
                     (PickPocketDirection.Steal, _) => TakeItemFromNpc(Version, npc, item, insertCheck, scripts, triggers, unwield: true, npcWearer: npcWearer),
+                    (_, PickPocketItemKind.Gold) => GiveGoldToNpc(Version, npc, amount, newStackKind, insertCheck, scripts),
                     (_, PickPocketItemKind.Ammunition) => GiveAmmoToNpc(Version, npc, item, amount, newStackKind, insertCheck, scripts),
                     _ => GiveItemToNpc(Version, npc, item, insertCheck, triggers, scripts),
                 };

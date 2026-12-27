@@ -11,6 +11,9 @@ public sealed record AreaLootGridItem(string Entity, int Location, int Width, in
 {
     /// <summary>ARC-UI-2766: the coins of a gold pile as the session holds them (the item window's Quantity line); null for any other item.</summary>
     public int? Quantity { get; init; }
+
+    /// <summary>The item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/> (ledger R5763-1).</summary>
+    public bool Broken { get; init; }
 }
 
 /// <summary>ARC-UI-052: a point of the loot window: a cell of the hero's grid (as <see cref="AreaInventoryDrag"/>), a box, a location of the

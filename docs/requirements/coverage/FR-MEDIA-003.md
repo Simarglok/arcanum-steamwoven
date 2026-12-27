@@ -12,7 +12,7 @@ Doors, containers, scenery, steps, barks, hits, items, windows, spells and scrip
 
 ## Left
 
-A drop on a hotkey slot and into the inventory grid is silent (no issue).
+A drop into the inventory grid, on the hero's doll and on a hotkey slot plays the item's drop sound, a refused one too; taken cells are silent (ARC-UI-5762, ledger R5762-1, R5762-2). The sound of lifting an item and the original's sounds of a move between holders are open ([#6260](https://github.com/Simarglok/arcanum-steamwoven/issues/6260)).
 
 Reservation: not checked by ear.
 
