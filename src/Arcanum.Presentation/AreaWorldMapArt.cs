@@ -337,12 +337,16 @@ public sealed record AreaWorldMapArtContent(IReadOnlyDictionary<int, AreaInterfa
     public (int Longitude, int Latitude) Offsets { get; init; }
     public const string TextPath = "mes/worldmap.mes";
     public const int OffsetsEntry = 20;
-    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61) and the area colour 655 (WM45).</summary>
-    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, 655];
-    public const int ActionText = 499, MapViewText = 501, ContinentViewText = 502, ScrollText = 510, ToggleText = 512, AreaColourText = 655;
+    /// <summary>The message numbers read: "Action" 499, the view names 501/502 and the button hints 510, 511, 512 (WM61), the refused teleport 640 (WM28) and the area colour 655 (WM45).</summary>
+    public static IReadOnlyList<int> TextNumbers { get; } = [499, 501, 502, 510, 511, 512, 640, 655];
+    public const int ActionText = 499, MapViewText = 501, ContinentViewText = 502, ScrollText = 510, ToggleText = 512, TeleportRefusedText = 640, AreaColourText = 655;
 
     /// <summary>A message of <see cref="TextPath"/>, or <paramref name="fallback"/>.</summary>
     public string Text(int number, string fallback = "") => Texts.TryGetValue(number, out var text) ? text : fallback;
+
+    /// <summary>What the message window shows when a pick of the teleport mode is refused: message 640 alone, posted as type 4 (WM28, TP4; 0x460610: icon, sound 3004, stored). Null when the
+    /// player's file has no such text; the project adds no words of its own.</summary>
+    public AreaMessageEntry? TeleportRefused => Text(TeleportRefusedText) is { Length: > 0 } text ? AreaMessageEntry.Text(AreaMessageKind.Message, text) : null;
 
     /// <summary>The colour of an area's label: <c>WorldMap.mes</c> 655 "r, g, b" (WM45), else <see cref="AreaWorldMapArtLayout.DefaultAreaColour"/>.</summary>
     public (byte R, byte G, byte B) AreaColour => ParseColour(Text(AreaColourText)) ?? AreaWorldMapArtLayout.DefaultAreaColour;
