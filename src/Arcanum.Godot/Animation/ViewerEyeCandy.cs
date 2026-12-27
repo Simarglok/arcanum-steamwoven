@@ -58,6 +58,8 @@ internal interface IEyeCandyPort
     HashSet<string> GroundReported { get; }
     /// <summary>The decoded frames of the shown map, with those added after the load.</summary>
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames();
+    /// <summary>The bodies on the ground drawn from extra art (what lies away from its data's tile, what the session made), by the key they are drawn under.</summary>
+    Dictionary<AreaObjectKey, AreaDrawCommand> GroundBodies { get; }
     /// <summary>All moving bodies of a frame, those of the eye candy among them.</summary>
     IReadOnlyList<AreaDrawCommand>? AreaMovingCommands();
 }
@@ -295,6 +297,9 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 // The key the owner's body is drawn under: scenery and markers the session created have a row, but are drawn as placed things.
                 var drawnAs = shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel
                     : row is not null && SessionCreatedObject.KindOf(shown.Object) is not (SessionCreatedKind.Scenery or SessionCreatedKind.EyeCandy) ? row.Key : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object);
+                // What only lies on a tile keeps no wading flag: its drawn body tells. The hero and the critters keep one, which the canvas draws them by.
+                if (shown.Object != SessionSpellCaster.Hero && row is not { Type: 16 } && SessionCreatedObject.KindOf(shown.Object) is not SessionCreatedKind.Critter)
+                    flags = AreaWading.OfDrawn(flags, _client.GroundBodies.GetValueOrDefault(drawnAs));
                 foreach (var (variant, placed, place) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Parts.Background, AreaPartPlace.BeforeOwner),
                     (EyeCandyVariant.Foreground, shown.Parts.Foreground, AreaPartPlace.OverAll) })
                 {

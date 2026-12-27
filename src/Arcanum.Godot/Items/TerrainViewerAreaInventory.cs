@@ -188,7 +188,8 @@ public partial class TerrainViewerApp
         // ARC-RENDER-041: a death seen since the last sync leaves its pool of blood first.
         LeaveBloodPoolsForNewDeaths();
         // ARC-RENDER-033: an item picked up or dropped leaves or joins the drawn ground at once.
-        if (SyncAreaGroundBodies()) _canvas.SetAreaMovingBodies(AreaMovingCommands());
+        // The effects on what lies there were placed earlier in the frame, by the bodies before this.
+        if (SyncAreaGroundBodies()) { FollowEyeCandyBodies(); _canvas.SetAreaMovingBodies(AreaMovingCommands()); }
     }
 
     private (ObjectMark Session, long Revision, object Area, SessionObjectStandingStamp Standing)? _goneOnlyStamp;
