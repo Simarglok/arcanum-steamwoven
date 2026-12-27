@@ -191,7 +191,7 @@ public sealed partial class AreaAiHost
         }
         var keeps = KeepsFromWindows(id, request);
         var path = Plan(new(RoundWindows: keeps), out var metWindow);
-        return keeps && JumpsWindows(id) ? ThroughWindowAfterAll(id, request, path, metWindow, windows => Plan(windows, out _)) : path;
+        return keeps && JumpsWindows(id) ? ThroughWindowAfterAll(id, request, to, path, metWindow, windows => Plan(windows, out _)) : path;
     }
 
     private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, WindowPlan windows, out bool metWindow)
@@ -221,7 +221,7 @@ public sealed partial class AreaAiHost
         }
         // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
         if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
-            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
+            && (request.Scripted || windows.RoundFires || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }
 
@@ -243,7 +243,8 @@ public sealed partial class AreaAiHost
 
     private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes, WindowPlan windows)
     {
-        if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
+        // A way round a fire is searched so from nearer too: else the walker would lose it there and turn back into the fire.
+        if (!windows.RoundFires && Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
@@ -254,7 +255,7 @@ public sealed partial class AreaAiHost
             return null;
         }
         FarWalkSearches++;
-        var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
+        var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to), nearToo: windows.RoundFires);
         if (plan is null) _noFarWalk[(id, passes, windows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs, source.MetWindow);
         else _noFarWalk.Remove((id, passes, windows));
         return plan;

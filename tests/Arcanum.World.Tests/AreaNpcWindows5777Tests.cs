@@ -224,6 +224,72 @@ public sealed class AreaNpcWindows5777Tests
         Assert.AreEqual((burns, !burns), (steps.Contains(At(2)), steps.Contains(At(2, 3))));
     }
 
+    // Segment after segment to every target inside: the way is planned anew nearer to the target and still leads in by the window, never outside the wall and never back.
+    [TestMethod]
+    [DataRow(5)]
+    [DataRow(8)]
+    [DataRow(12)]
+    [DataRow(30)]
+    public void A_walk_near_a_target_gets_in_by_the_window_segment_after_segment(int door)
+    {
+        const string Target = "object";
+        var fire = new HashSet<CellCoord> { At(2, door) };
+        foreach (var south in Enumerable.Range(0, Math.Min(door, 26) + 1))
+        {
+            var cell = At(3, south);
+            var scene = Open(Townsman, RuleMode.Steamwoven, door, fires: _ => fire, target: (Target, cell));
+            using var session = scene.Session;
+            var at = At(0, Math.Min(door, 26));
+            Place(scene, at);
+            for (var segment = 0; segment < 12 && !(at.X >= At(2).X && Math.Max(Math.Abs(cell.X - at.X), Math.Abs(cell.Y - at.Y)) <= 1); segment++)
+            {
+                var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.Near, Target, null, 1, false, false) { NearOccupied = true })?.Steps ?? [];
+                Assert.IsFalse(steps.Contains(At(2, door)), $"target {south}, segment {segment}: no step into the fire");
+                foreach (var step in steps.Take(8)) scene.Host.BeginStep(scene.Npc, at = step, false);
+            }
+            Assert.IsTrue(at.X >= At(2).X && Math.Abs(cell.Y - at.Y) <= 1, $"target {south}: ends at {at.X - Start.X},{at.Y - Start.Y}");
+        }
+    }
+
+    private static void Place(AreaAiRouteTests.Scene scene, CellCoord cell)
+    {
+        for (var at = Start; at != cell;) scene.Host.BeginStep(scene.Npc, at = RoutePlanner.Neighbor(at, RoutePlanner.Toward(at, cell)), false);
+    }
+
+    // Somebody stands behind the window and the doorway burns: he is passed as in a doorway, for the burning way is no way round him.
+    [TestMethod]
+    [DataRow(4)]
+    [DataRow(8)]
+    public void A_critter_behind_the_window_holds_no_walk_when_the_doorway_burns(int door)
+    {
+        var fire = new HashSet<CellCoord> { At(2, door) };
+        var scene = Open(Townsman, RuleMode.Steamwoven, door, fires: _ => fire, landing: true);
+        using var session = scene.Session;
+        Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(4)));
+        for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
+        Assert.AreEqual(At(4), scene.Host.Tile(scene.Npc));
+    }
+
+    // The way without fire is a corridor longer than the local search: it is found again on both sides of its reach of 32 tiles, not given up for the fire.
+    [TestMethod]
+    [DataRow(33)]
+    [DataRow(31)]
+    [DataRow(20)]
+    public void A_long_way_without_fire_is_kept_nearer_than_the_local_searchs_reach(int distance)
+    {
+        var home = At(distance);
+        var npc = AreaAiRouteTests.Npc(0, [], 0, (home.X, home.Y), (home.X, home.Y));
+        // Four walls of tiles with their gaps at the far ends, and in each a burning gap on the straight way.
+        var fire = new HashSet<CellCoord>(new[] { 2, 6, 10, 14 }.Select(x => At(x)));
+        var scene = Open(Townsman, RuleMode.Steamwoven, 0, fires: _ => fire, column: 18,
+            wall: cell => fire.Contains(new(cell.X, Start.Y)) && cell.Y != Start.Y && cell.Y != ((cell.X - Start.X) % 8 == 2 ? 62 : 1),
+            row: npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, Townsman, [], null)] });
+        using var session = scene.Session;
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, home, 0, false, false))!.Steps;
+        Assert.IsFalse(steps.Any(fire.Contains));
+        Assert.IsTrue(steps.Length > 100, $"{steps.Length} steps");
+    }
+
     // Off the tile's centre and facing the burning doorway: the walk is not forced a step into it.
     [TestMethod]
     [DataRow(RuleMode.Original, true)]
