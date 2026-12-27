@@ -1044,30 +1044,33 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     public SessionSpellRunResult Act(SessionSpellRunAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        var before = _owner.QuerySpellRuns();
-        var result = _owner.ActOnSpellRun(_owner.Version, this, action);
-        Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
-        FirePendingItems();
-        return result;
+        return EndingItemSteps(() =>
+        {
+            var before = _owner.QuerySpellRuns();
+            var result = _owner.ActOnSpellRun(_owner.Version, this, action);
+            Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
+            FirePendingItems();
+            return result;
+        });
     }
 
     /// <summary>ARC-MAGIC-026: a click on maintain-bar slot <paramref name="slot"/> through this host
     /// (<see cref="GameSessionOwner.StopMaintainedSpell"/>), with its notes applied.</summary>
-    public SessionSpellRunResult StopMaintainedSpell(int slot)
+    public SessionSpellRunResult StopMaintainedSpell(int slot) => EndingItemSteps(() =>
     {
         var before = _owner.QuerySpellRuns();
         var result = _owner.StopMaintainedSpell(_owner.Version, this, slot);
         Apply(result.Notes, id => _owner.QuerySpellRuns()[id] ?? before[id]);
         FirePendingItems();
         return result;
-    }
+    });
 
     /// <summary>
     /// An event pass with this host as the magic world (the magic-tech events run through it) and, when the host's event world is a
     /// script world, that world for deferred SCR calls. The notes of the firings that ran are applied after the pass, so several
     /// ticks of one run in a pass are each checked against the fatigue before the pass.
     /// </summary>
-    public SessionEventPassResult ProcessEvents(int budget = 500)
+    public SessionEventPassResult ProcessEvents(int budget = 500) => EndingItemSteps(() =>
     {
         var before = _owner.QuerySpellRuns();
         ISessionEventWorld world = _events switch
@@ -1085,7 +1088,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         RunTrapDevices(pass);
         FirePendingItems();
         return pass;
-    }
+    });
 
     /// <summary>
     /// ARC-MAGIC-024: fires <paramref name="events"/> (a life step's <see cref="SessionLifeResult.ItemEvents"/> the host made itself:

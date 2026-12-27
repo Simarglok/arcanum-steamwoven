@@ -279,12 +279,12 @@ public sealed class SessionSpellCasterDisarmTests
         with { Areas = [.. Enumerable.Repeat(new SpellArea(0x4, 0, 0, 0, -1), 5)], Cost = 0, MaintainCost = 0, MaintainPeriod = 5, DurationSeconds = 0, DurationStat = -1, DurationTriggerCount = 0,
             ResistStat = -1, NoStack = 0, DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, ItemTriggers = triggers });
 
-    [TestMethod]
-    public void An_npcs_disarm_takes_the_heros_weapon_with_item_spells_whose_worn_spell_ends_and_whose_drop_spell_fires()
+    // The hero wields kit:1, whose worn spell 150 runs and whose spell 170 fires on the drop.
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster, SessionItemTriggers Triggers, SessionSpellRecord Disarm) SpelledBlade()
     {
         var records = new[] { Disarm(), Carried(150, ItemSpellTriggerRules.Wear | ItemSpellTriggerRules.Unwear, ItemSpellTriggerRules.Unwear), Carried(170, ItemSpellTriggerRules.Drop, ItemSpellTriggerRules.Drop) }
             .ToDictionary(record => record.Data.Number);
-        using var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
+        var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
         var map = new Map(owner, Npc(Rat), Npc(Thug)) { Worn = { [Hero] = new() { [EquipmentSlot.Weapon] = new("kit:1", Sturdy) } } };
         var caster = new SessionSpellCaster(owner, number => records.GetValueOrDefault(number), map, new Events(),
@@ -294,17 +294,40 @@ public sealed class SessionSpellCasterDisarmTests
         var wielded = owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon, new(Kit[0].Kind, [], true, Blade()), (_, _) => true, Accept, triggers: triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, wielded.Disposition, $"{wielded.Failure}");
         Assert.AreEqual(1, owner.QuerySpellRuns().Runs.Count(), string.Join(" | ", wielded.ItemSpells.SelectMany(fired => fired.Spells)));
+        return (owner, caster, triggers, records[91]);
+    }
+
+    [TestMethod]
+    public void A_host_that_throws_after_the_drop_leaves_no_spell_step_for_a_later_action()
+    {
+        var (owner, caster, triggers, disarm) = SpelledBlade();
+        using var _ = owner;
+        owner.StandingItemTriggers = () => triggers;
+        var hitPoints = owner.QueryHeroLife()!.Status.HitPoints;
+        caster.DamageStepEnded = _ => throw new InvalidOperationException("the host's answer to the lost weapon");
+        Assert.ThrowsExactly<InvalidOperationException>(() => Cast(owner, caster, disarm, Thug, Hero));
+        caster.DamageStepEnded = null;
+        Assert.AreEqual("kit:1", owner.QueryPlacedItems().Single().Entity);
+        caster.ProcessEvents();
+        Assert.AreEqual(hitPoints, owner.QueryHeroLife()!.Status.HitPoints, "neither the unwear's nor the drop's 2");
+    }
+
+    [TestMethod]
+    public void An_npcs_disarm_takes_the_heros_weapon_with_item_spells_whose_worn_spell_ends_and_whose_drop_spell_fires()
+    {
+        var (owner, caster, triggers, disarm) = SpelledBlade();
+        using var _ = owner;
         var wear = owner.QuerySpellRuns().Runs.Single();
         Assert.AreEqual(("kit:1", (int)ItemSpellTriggerRules.Wear), (wear.Source!.Id, wear.Triggers));
         var hitPoints = owner.QueryHeroLife()!.Status.HitPoints;
 
         // Without a host that runs its spells the weapon stays, and so does its spell.
-        Cast(owner, caster, records[91], Thug, Hero);
+        Cast(owner, caster, disarm, Thug, Hero);
         Assert.AreEqual(SessionCriticalStepOutcome.ItemSpellsUnsupported, caster.TakeDamageSteps().Single().Criticals.Single().Outcome);
         Assert.IsNotNull(owner.QuerySpellRuns()[wear.Id]);
 
         owner.StandingItemTriggers = () => triggers;
-        Cast(owner, caster, records[91], Thug, Hero);
+        Cast(owner, caster, disarm, Thug, Hero);
         var drop = caster.TakeDamageSteps().Single(step => step.Criticals.Count > 0).Criticals.Single();
         Assert.AreEqual(("kit:1", SessionCriticalStepOutcome.Dropped, (CellCoord?)Start.Cell), (drop.Entity, drop.Outcome, drop.Cell));
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);

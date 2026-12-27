@@ -28,7 +28,13 @@ public sealed partial class SessionSpellCaster
         if (_runningDeferred || _owner.SpellRulesActing) return;
         _runningDeferred = true;
         try { while (_deferredItemSteps.TryDequeue(out var step)) step(); }
-        // A step that throws ends them all: nothing left over runs on a later, unrelated action.
-        finally { _runningDeferred = false; _deferredItemSteps.Clear(); }
+        finally { _runningDeferred = false; }
+    }
+
+    // An action or pass that throws (a host's callback, a step) ends the steps it left waiting: nothing left over runs on a later, unrelated action.
+    private T EndingItemSteps<T>(Func<T> act)
+    {
+        try { return act(); }
+        catch { _deferredItemSteps.Clear(); throw; }
     }
 }
