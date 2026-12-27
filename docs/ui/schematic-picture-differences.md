@@ -19,7 +19,7 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 | 709 | Time Bomb | a plain wooden crate | a gift box with a red bow | another item | first look |
 | 767 | Droch's Warbringer | the Hand Crafted Flintlock, the subject of picture 622 | a revolver with several barrels and a green grip | another item | two looks; pictures 767 and 622 are equal pixel by pixel |
 
-The records of #4244 (731, 733 to 741, 743, 768, 769, 807, 821) had a second look: each shows the item it makes. The art of the item of 738, `i_elixir_of_hypnotic_suggestion`, is not in the installed game, so that picture was read alone.
+The records of #4244 (731, 733 to 741, 743, 768, 769, 807, 821) had a second look: each except 738 shows the item it makes. 738 could not be compared, because the art of its item, `i_elixir_of_hypnotic_suggestion`, is not in the installed game.
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
 
