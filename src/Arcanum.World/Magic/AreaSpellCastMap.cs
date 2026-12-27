@@ -420,7 +420,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ArgumentNullException.ThrowIfNull(parent);
         if (_lineOfFire() is not { } map) return new(0, null);
         var (offsetX, offsetY) = ParentOffset?.Invoke(parent.Id) ?? (0, 0);
-        var trace = LineOfFireRules.Trace(new(checked((int)parent.Location.X), checked((int)parent.Location.Y)), offsetX, offsetY,
+        // The cast's own line test (0x456BC0) agrees with the AI's (0x4AE720): a tile beside the caster is read past what stands on the side tiles of the corner.
+        var trace = LineOfFireRules.ReachTrace(new(checked((int)parent.Location.X), checked((int)parent.Location.Y)), offsetX, offsetY,
             new(checked((int)tile.X), checked((int)tile.Y)), map, _session.Rules.Combat);
         var blocker = trace.Blocker is { } row && row.WorldX is { } x && row.WorldY is { } y
             ? new SpellObjectFacts(Id(row), row.Type, new(checked((uint)x), checked((uint)y)), Flags(row, ObjectFlagsSlot), Flags(row, SpellFlagsSlot))

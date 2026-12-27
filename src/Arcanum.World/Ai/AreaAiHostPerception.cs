@@ -49,10 +49,11 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>The line of fire (0x4ADE00) from the critter's tile to the target's: its cost and the first object that stops it (the
-    /// target's own id for its own row), as the AI's spell choice reads it (an attack reads <see cref="AttackLine"/>); no map: cost 0, nothing in the way.</summary>
+    /// target's own id for its own row), as the AI's cast check reads it (0x4AE720): the line of an attack (<see cref="AttackLine"/>), so what stands on a side tile does not
+    /// stop a spell at a target beside the caster; no map: cost 0, nothing in the way.</summary>
     public AiLineOfFire LineOfFire(string critter, string target)
     {
-        if (Line(critter, target, out var targetRow) is not { } line) return new(0, null);
+        if (AttackLine(critter, target, out var targetRow) is not { } line) return new(0, null);
         var blocker = line.Blocker is not { } row ? null
             : ReferenceEquals(row, targetRow) ? target
             : EntityOf(row.Key) ?? row.Key.ToString();

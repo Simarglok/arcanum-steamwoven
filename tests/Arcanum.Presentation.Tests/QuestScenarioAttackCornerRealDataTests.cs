@@ -31,6 +31,15 @@ public sealed class QuestScenarioAttackCornerRealDataTests
         world.StartAi();
         world.Frames(3);
         var host = world.Ai;
+        var (enemy, start) = Beside(world, companion);
+        Assert.IsTrue(Attack(world, companion, enemy), $"{mode}, past a thing on the side tile: {host.TraceOf(companion)?.Step}");
+        Assert.AreEqual(start, host.Tile(companion), $"{mode}: from where he stood");
+    }
+
+    // The companion and the nearest other living NPC, put diagonally beside each other past a thing on the side tile.
+    private static (string Enemy, CellCoord Start) Beside(QuestWorld world, string companion)
+    {
+        var host = world.Ai;
         var followers = host.Scene.Shared.Followers!;
         var beside = new CellCoord(92981, 82591);
         var enemy = world.Session.QueryMapInventory(new(world.MapNumber))!.Holders
@@ -40,8 +49,30 @@ public sealed class QuestScenarioAttackCornerRealDataTests
         host.InterruptAnimations(companion);
         host.PlaceTeleported(enemy, beside);
         Assert.IsTrue(followers.Jump(companion, start));
-        Assert.IsTrue(Attack(world, companion, enemy), $"{mode}, past a thing on the side tile: {host.TraceOf(companion)?.Step}");
-        Assert.AreEqual(start, host.Tile(companion), $"{mode}: from where he stood");
+        return (enemy, start);
+    }
+
+    /// <summary>The same place with a spell (ledger R6294-1, R6294-2): neither the AI's cast check nor the check of the cast itself is stopped by the thing on the side tile.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_companion_diagonally_beside_its_target_casts(RuleMode mode)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, CrashSite);
+        world.UseSpells();
+        world.Session.SelectRules(mode);
+        var companion = world.JoinSpeaker(1324);
+        world.SpendOpeningHeartbeat(companion);
+        world.StartAi();
+        world.Frames(3);
+        var (enemy, start) = Beside(world, companion);
+        var line = world.Ai.LineOfFire(companion, enemy);
+        Assert.IsTrue(line.Blocker is null || line.Blocker == enemy, $"{mode}: the AI's line is stopped by {line.Blocker}");
+        const int harm = 55;
+        var cast = world.SpellCaster.CastByAi(companion, harm, enemy, null);
+        Assert.IsNotNull(cast.RunId, $"{mode}: {cast.Outcome} {cast.Run?.Failure} {cast.Run?.Creation?.Check?.Refusal}");
+        Assert.AreEqual(start, world.Ai.Tile(companion));
     }
 
     // One attack, to its end: whether it struck.
