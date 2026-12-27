@@ -12,7 +12,7 @@ The socketed parts and their centres come from the tools and the viewer that pla
 * the plus and minus of the skills page and the arrows of the options (624, 625, 667, 668, `small_kit`'s `dome` family): the viewer's circle; their states are layers over the plate;
 * the schematic window's list tabs and the dome of its assemble button (6, 357, `ring_button_kit`): the viewer's circle (`schem_rounds.py` made the tab's ring whole inside its art's frame);
 * the loot window's take-all button (808, `BODIES`): its alpha holds a baked shadow, which pulls the alpha centre 1.4 units off the ring, so the face judged is the opaque ring and disc, against the original's ring
-  (`big_button_kit.TAKE_ALL`; the viewer's circle is the centre of the original's ragged alpha and only a reference). Its edge lies on its own shadow and is not judged;
+  (`big_button_kit.TAKE_ALL`; the viewer's circle is that ring's too, and only a reference). Its edge lies on its own shadow and is not judged;
 * the arrow of the quantity pane (art 299, ARC-UI-5993): the middle of the ring the pane's picture has there (`PAINTED_SOCKETS`);
 * the menu strips' NextBut and BackBut of `big_button_kit` (arts 321 and 323, ARC-UI-5203): the art's circle, as the rings;
 * the rings of `ring_kit.RINGS` the viewer's table lacks (the plus and minus, standing on the sheet's sockets, #3321);

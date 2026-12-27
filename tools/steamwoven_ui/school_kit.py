@@ -224,8 +224,27 @@ def _shadow_rule() -> tuple[Shadow, float]:
     return _SHADOW
 
 
-def shadow_of(circle: Circle) -> Shadow:
-    """The run-time shadow of a part (`AreaKitRoundParts.Part`): offset and blur in proportion to the cut's diameter (owner 2026-11-26, #3348), the strength the same."""
+def own_shadows(text: str) -> dict[int, Shadow]:
+    """The arts with a shadow of their own (`AreaKitRoundParts.OwnShadows`). A row that cannot be read is an error."""
+    start = text.find("Dictionary<int, Shadow> OwnShadows = new()")
+    end = text.find("\n    };", start)
+    if start < 0 or end < 0:
+        raise SchoolError("AreaKitRoundParts: no table of own shadows found")
+    found: dict[int, Shadow] = {}
+    for line in (line.strip() for line in text[start:end].splitlines()[1:]):
+        if line in ("", "{") or line.startswith("//"):
+            continue
+        row = re.fullmatch(r"\[([\w.]+)\] = new\(([0-9.]+)f, ([0-9.]+)f, ([0-9.]+)f\),\s*(?://.*)?", line)
+        if row is None:
+            raise SchoolError(f"AreaKitRoundParts: a shadow that cannot be read: {line[:120]}")
+        found[_art_number(row[1])] = Shadow(float(row[2]), float(row[3]), float(row[4]))
+    return found
+
+
+def shadow_of(circle: Circle, art: int | None = None) -> Shadow:
+    """The run-time shadow of a part (`AreaKitRoundParts.Part`): offset and blur in proportion to the cut's diameter (owner 2026-11-26, #3348), the strength the same; for an `art` with a shadow of its own, that one."""
+    if art is not None and (own := own_shadows(_viewer_source()).get(art)) is not None:
+        return own
     base, diameter = _shadow_rule()
     k = 2 * circle.cut / diameter
     return Shadow(base.offset * k, base.sigma * k, base.strength)

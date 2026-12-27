@@ -63,13 +63,13 @@ public sealed class AreaKitRoundPartsTests
         var take = AreaKitRoundParts.Of(808)!.Value;
         Assert.IsTrue(take.Uncut);
         Assert.AreEqual((51, 50), (take.Width, take.Height));
-        // The ragged corner of the wooden ring lies outside the circle and is kept; the original paints no shadow beside Take all (nor the weapon button), so none is cast.
+        // The baked shadow lies outside the ring's circle and is kept; the original paints no shadow beside Take all (nor the weapon button), so none is cast.
         Assert.AreEqual(1f, AreaKitRoundParts.Coverage(take, 1, 1, .3f), "the corner of the art");
         Assert.AreEqual(1f, AreaKitRoundParts.Coverage(take, take.Cx + take.CutRadius + 5, take.Cy, .3f), "beyond the circle");
         Assert.IsTrue(take.Shadowless);
         Assert.IsTrue(AreaKitRoundParts.Of(563)!.Value.Shadowless);
         Assert.AreEqual(0f, AreaKitRoundParts.ShadowAt(take, take.Cx + take.CutRadius + 2, take.Cy + 2, .3f), "no shadow down and right of the circle");
-        foreach (var art in new[] { 813, 139 }) Assert.IsFalse(AreaKitRoundParts.Of(art)!.Value.Shadowless, $"art {art} keeps the runtime shadow beside the original's own");
+        foreach (var art in new[] { 813, 139 }) Assert.IsTrue(AreaKitRoundParts.Of(art)!.Value.Shadowless, $"the map window's picture has the shadow of art {art} already");
         Assert.AreEqual(0f, AreaKitRoundParts.ShadowAt(take, take.Cx, take.Cy, .3f), 1e-6f, "none on the face");
         // A cut part loses its corner as before.
         Assert.AreEqual(0f, AreaKitRoundParts.Coverage(AreaKitRoundParts.Of(139)!.Value, 0, 0, .3f));
@@ -137,6 +137,7 @@ public sealed class AreaKitRoundPartsTests
         foreach (var art in AreaKitRoundParts.ArtNumbers)
         {
             var part = AreaKitRoundParts.Of(art)!.Value;
+            if (part.Own is not null) continue;
             Assert.AreEqual(13f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowOffset, 1e-4f, $"art {art}: offset");
             Assert.AreEqual(16f / 3.6f * 2 * part.CutRadius / 23.5f, part.ShadowSigma, 1e-4f, $"art {art}: sigma");
         }
@@ -150,6 +151,23 @@ public sealed class AreaKitRoundPartsTests
         // The picture of the shadow scales with the part: the same place in diameters has the same darkness.
         var large = new AreaKitRoundParts.Part(48, 48, 24, 24, 23.5f - AreaKitRoundParts.Trim);
         Assert.AreEqual(AreaKitRoundParts.ShadowAt(reference, 12 + 13, 12 + 13, .01f), AreaKitRoundParts.ShadowAt(large, 24 + 26, 24 + 26, .01f), 1e-4f);
+    }
+
+    [TestMethod]
+    public void The_buttons_measured_on_the_original_cast_a_shadow_of_their_own()
+    {
+        var own = AreaKitRoundParts.ArtNumbers.Where(art => AreaKitRoundParts.Of(art)!.Value.Own is not null).ToDictionary(art => art, art => AreaKitRoundParts.Of(art)!.Value);
+        CollectionAssert.AreEquivalent(new[] { 338, 339, 340, 823, 824, AreaSchematicWindowLayout.ListTabArt }, own.Keys);
+        Assert.IsTrue(own.Values.All(part => !part.Shadowless));
+        foreach (var art in new[] { 338, 339, 340 })
+        {
+            var part = own[art];
+            Assert.AreEqual((1.5f, 1.5f, .6f), (part.ShadowOffset, part.ShadowSigma, part.ShadowOpacity));
+            float LowerRight(AreaKitRoundParts.Part of, float past) => AreaKitRoundParts.ShadowAt(of, of.Cx + (of.CutRadius + past) / MathF.Sqrt(2), of.Cy + (of.CutRadius + past) / MathF.Sqrt(2), .3f);
+            Assert.IsTrue(LowerRight(part, 1) > .3f, "dark at the edge");
+            Assert.IsTrue(LowerRight(part, 5) < .06f, "the wood has its full light again five units past the edge");
+            Assert.IsTrue(LowerRight(part with { Own = null }, 5) > .3f, "the shared shadow is far longer");
+        }
     }
 
     [TestMethod]

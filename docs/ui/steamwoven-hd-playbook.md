@@ -75,7 +75,8 @@ In this order (TRD [Asset kit](steamwoven-interface-trd.md#asset-kit) and
    the ring part is retoned to the original's measured profile (`ring_retone.py`), anchored to its
    button and centred by its inner brass edge on the visible dome. Baking the ring into the background
    or into the button part is not an option.
-8. **Shadows.** The shared soft shadow (#3249); it grows with the part's diameter (#3348). Thin parts lying
+8. **Shadows.** The shared soft shadow (#3249); it grows with the part's diameter (#3348), except on
+   the buttons whose own shadow was measured on the original (`AreaKitRoundParts.OwnShadows`, #5924). Thin parts lying
    on a surface (needles, pointers) get a close sharp shadow whose strength is measured on the original
    (the alignment needle: 0.49, #3321).
 

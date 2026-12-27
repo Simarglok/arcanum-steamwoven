@@ -87,6 +87,17 @@ class CircleTests(unittest.TestCase):
         self.assertAlmostEqual(s.strength, 0.7)
         self.assertGreater(sk.margin_of(travel, (travel.width, travel.height))[0], s.offset + s.sigma)
 
+    def test_a_button_with_a_shadow_of_its_own_is_read_from_the_viewers_table(self):
+        circle = sk.circles()[338]
+        self.assertEqual({sk.shadow_of(sk.circles()[art], art) for art in (338, 339, 340)}, {sk.Shadow(1.5, 1.5, 0.6)})
+        self.assertAlmostEqual(sk.shadow_of(circle).offset, 13 / 3.6 * 2 * circle.cut / 23.5, places=4)    # without the art: the shared one
+        self.assertEqual(sk.shadow_of(sk.circles()[11], 11), sk.shadow_of(sk.circles()[11]))
+        head = "Dictionary<int, Shadow> OwnShadows = new()\n    {\n"
+        self.assertEqual(sk.own_shadows(head + "        // a remark\n        [7] = new(1f, 2.5f, 0.5f),   // why\n    };\n"), {7: sk.Shadow(1.0, 2.5, 0.5)})
+        for bad in (head + "        [7] = new(1f, 2.5f),\n    };\n", "no table"):
+            with self.assertRaises(sk.SchoolError, msg=bad):
+                sk.own_shadows(bad)
+
     def test_coverage_is_one_inside_zero_outside_and_half_on_the_edge(self):
         circle = sk.circle_of(TAB)
         master = sk.master_of(TAB.name)
