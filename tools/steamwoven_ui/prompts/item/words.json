@@ -579,8 +579,7 @@
   "inventory:i_nerve_and_brain_pills.art": {
    "subject": "a low long lidded tin box of pills, printed in colours, seen from the front and a little from above",
    "details": "the lid is the pale upper third, the front the dark brown-red lower part, a deep black gap between them; the lid with rounded corners: coral red and cream, a worn print of orange-red curling bands with small bright yellow patches at the left middle and at the right end, a white glint on the lid's lower right corner; the front: a long darker grey-green printed field with a thin border, on it a dim orange-red scroll that runs from a knot with yellow at the left down to a dull yellow patch at the right; the right edge of the front lit pale copper from top to bottom; a thin white light along the lower right edge.",
-   "surface": "machine",
-   "text": "marks"
+   "surface": "machine"
   },
   "inventory:i_perception_booster.art": {
    "subject": "a small chemist's apparatus: an upright glass cylinder of green liquid with a steel head, a small violet glass ball at its left and a larger blue glass drop at its right",
@@ -588,15 +587,13 @@
    "surface": "apparatus"
   },
   "inventory:i_quinine.art": {
-   "subject": "a flat dark bottle lying on its side, the neck to the left, with a coral red printed label, and seven small red pills under it",
-   "details": "the short dark olive-grey neck with its thick lip and a pale soft light along the middle; the dark grey-olive glass of the body as a plain even frame all round the label, with rounded shoulders at the left and square corners at the right; the label: white at its rounded left end, a white line at the right end, coral red between, with rows of tiny darker red print and two pale curved ribbons that run from the upper left down to the right; a dim dark red reflection between the label and the bottom of the bottle, one dull red spot at the lower right; the pills: bright scarlet, small and oval, in the row under the bottle, from left to right two that touch, one, two that touch one above the other, one by itself at the right.",
-   "text": "marks"
+   "subject": "a flat dark bottle lying on its side, the neck to the left, with a coral red label, and seven small red pills under it",
+   "details": "the short dark olive-grey neck with its thick lip and a pale soft light along the middle; the dark grey-olive glass of the body as a plain even frame all round the label, with rounded shoulders at the left and square corners at the right; the label: white at its rounded left end, a white line at the right end, plain coral red between, with two pale curved ribbons that run from the upper left down to the right; the red field above the ribbons at the right and the one below them at the left stay EMPTY plain paper, without the marks of the ORIGINAL; a dim dark red reflection between the label and the bottom of the bottle, one dull red spot at the lower right; the pills: bright scarlet, small and oval, in the row under the bottle, from left to right two that touch, one, two that touch one above the other, one by itself at the right."
   },
   "inventory:i_spirit_of_camphor.art": {
    "subject": "a low round tin of ointment with a printed lid, seen from the front and a little from above",
-   "details": "the round lid as a wide oval: a tan-gold rim, a thin bright yellow ring inside it, a big pale lemon yellow light at the left end, the middle dark brown-violet with a worn ornament of orange-brown curls; the rim's dark shade under it; the side of the tin: covered in worn copper-brown paper, rough and finely mottled, lighter in the middle; at its left a round printed sign cut by the edge: dark with orange-brown ornament, a bright yellow curved border line at its right, a small dull violet corner above it; the left end in deep shade; a thin grey light along the bottom edge.",
-   "surface": "machine",
-   "text": "marks"
+   "details": "the round lid as a wide oval: a tan-gold rim, a thin bright yellow ring inside it, a big pale lemon yellow light at the left end, the middle one EMPTY dark brown-violet field, worn and scratched, without the orange-brown marks of the ORIGINAL; the rim's dark shade under it; the side of the tin: covered in worn copper-brown paper, rough and finely mottled, lighter in the middle; at its left a round printed sign cut by the edge: dark with orange-brown ornament, a bright yellow curved border line at its right, a small dull violet corner above it; the left end in deep shade; a thin grey light along the bottom edge.",
+   "surface": "machine"
   },
   "inventory:i_strength_booster.art": {
    "subject": "a small inhaler: a glass jar of blue liquid with a black rubber face cup on a pipe above it and a grey rubber bulb on a hose at the right",
@@ -605,20 +602,17 @@
   },
   "inventory:i_lyonsrheumatismcure.art": {
    "subject": "a broad bottle of red-brown glass with a wide mustard yellow label round its middle",
-   "details": "the straight neck with a ring near the top, the bottle's top end cut by the frame; the round shoulders with a dark red shade at the right; the glass dull brick red with soft paler upright lights at the left; the label goes round the whole bottle: olive-gold, darker at both ends, one line of tiny dark print near the top, one short broad line of larger dark print in the middle with a thin frame, one short dark blue line below, a bit of print cut by the right edge; the glass below the label with dark red cloudy streaks and folds, as if herbs lay in it.",
-   "text": "marks"
+   "details": "the straight neck with a ring near the top, the bottle's top end cut by the frame; the round shoulders with a dark red shade at the right; the glass dull brick red with soft paler upright lights at the left; the label goes round the whole bottle: olive-gold, darker at both ends, plain EMPTY paper without the marks of the ORIGINAL; the glass below the label with dark red cloudy streaks and folds, as if herbs lay in it."
   },
   "inventory:i_migrainecure.art": {
    "subject": "a small square cardboard box standing with a corner to the viewer, covered in golden yellow paper",
-   "details": "the upright edge in the middle, a little right of it the seam in shade; the narrow top seen as a darker flat roof line; the left side bright golden yellow with fine worn fibres and small pale scratches; the right side in the same paper with a deep blue square label that follows the slant, a thin pale lilac line round it and small pale signs of worn print scattered in lines on it; worn darker corners; the lower edges run up to both sides from the corner at the bottom.",
-   "surface": "paper",
-   "text": "marks"
+   "details": "the upright edge in the middle, a little right of it the seam in shade; the narrow top seen as a darker flat roof line; the left side bright golden yellow with fine worn fibres and small pale scratches; the right side in the same paper with a deep blue square label that follows the slant, a thin pale lilac line round it, the blue field plain and EMPTY, without the pale marks of the ORIGINAL; worn darker corners; the lower edges run up to both sides from the corner at the bottom.",
+   "surface": "paper"
   },
   "inventory:i_tinctureofarnica.art": {
    "subject": "a tall flat packet of grey-brown paper with a red printed label, seen from the front",
-   "details": "a plain upright rectangle that fills the frame; the paper grey, rough, mottled and creased, warmer and paler along the right side and below the label, dark at the left edge; the coral red label, taller than wide, its edges straight: a line of large dark red worn print along its top, a second line of dark red print under it, a line along its bottom, between them faint dark red ornament; over it one bold black sign like a curled snake in the form of the letter S, with a small head at the upper left, a round coil at the top right, a thick lower loop and a faint pale line round it.",
-   "surface": "paper",
-   "text": "marks"
+   "details": "a plain upright rectangle that fills the frame; the paper grey, rough, mottled and creased, warmer and paler along the right side and below the label, dark at the left edge; the coral red label, taller than wide, its edges straight, plain EMPTY paper with a few faint darker red stains, without the dark red marks of the ORIGINAL at its top and bottom; on it only one bold black sign like a curled snake in the form of the letter S, with a small head at the upper left, a round coil at the top right, a thick lower loop and a faint pale line round it.",
+   "surface": "paper"
   },
   "inventory:i_sugar.art": {
    "subject": "a stuffed paper bag of sugar with a gathered wavy top and a printed picture of a smiling lady in a cream turban",
