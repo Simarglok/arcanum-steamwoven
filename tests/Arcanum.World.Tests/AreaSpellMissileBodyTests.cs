@@ -10,7 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-RENDER-6373 (ledger R6373-1 to R6373-3): a spell missile is drawn at the size of its frame, whatever the percent of its art's index.</summary>
+/// <summary>A spell missile is drawn at the size of its frame, whatever the percent of its art's index (ledger R6373-1 to R6373-3).</summary>
 [TestClass]
 public sealed class AreaSpellMissileBodyTests
 {
