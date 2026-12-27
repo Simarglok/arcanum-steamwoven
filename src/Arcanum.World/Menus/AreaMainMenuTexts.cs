@@ -19,6 +19,8 @@ public sealed class AreaMainMenuTexts
     public const int QuitQuestion = 5100;
     /// <summary>ARC-UI-3120 (ledger MW32): the title line of every menu button's hover text (ledger MW32); the hint of a button is its table's hint number (7002, 7003, ...).</summary>
     public const int ButtonHintTitle = 6999;
+    /// <summary>The label of the options window's page Controls. The game's file is not asked: the page is the project's.</summary>
+    public const int ControlsPage = 4004;
     private const int FirstHint = 7000, HintCount = 100;
     private const int MaxLabel = 64;
     private const int MaxQuestion = 256;
@@ -36,6 +38,7 @@ public sealed class AreaMainMenuTexts
         [70] = "Options", [71] = "Quit", [72] = "Continue",
         [80] = "O", [81] = "Q", [82] = "C",
         [4000] = "Game", [4001] = "Video", [4002] = "Sound", [4003] = "Done",
+        [ControlsPage] = "Controls", [ControlsPage + HotkeyOffset] = "C",
         [4010] = "G", [4011] = "V", [4012] = "S", [4013] = "D",
         [QuitQuestion] = "Quit the current game?",
         // ARC-UI-033: the new-character window's default name and its refusal (project texts, not the game's).
@@ -80,7 +83,7 @@ public sealed class AreaMainMenuTexts
             return Project($"{MainMenuPath} not read ({detail})");
         // Only the menu's own numbers are kept (the table is not held).
         var kept = new Dictionary<int, string>();
-        foreach (var number in ProjectText.Keys)
+        foreach (var number in ProjectText.Keys.Where(number => !IsProjectOnly(number)))
             if (table.Find(number) is { } message && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } text }
                 && text.Length <= (number == QuitQuestion ? MaxQuestion : MaxLabel))
                 kept[number] = text;
@@ -92,7 +95,9 @@ public sealed class AreaMainMenuTexts
     }
 
     /// <summary>The text of a message: the game's when it has it, else the project's.</summary>
-    public string Text(int message) => _original(message) is { Length: > 0 } text ? text : ProjectText.GetValueOrDefault(message, $"[{message}]");
+    public string Text(int message) => !IsProjectOnly(message) && _original(message) is { Length: > 0 } text ? text : ProjectText.GetValueOrDefault(message, $"[{message}]");
+
+    private static bool IsProjectOnly(int message) => message is ControlsPage or ControlsPage + HotkeyOffset;
 
     /// <summary>ARC-UI-3120: the game's text of a message with no project text (a button's hover title and hint), or null when the game has none (or no game folder).</summary>
     public string? Original(int message) => _original(message) is { Length: > 0 } text ? text : null;

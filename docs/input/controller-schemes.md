@@ -244,10 +244,10 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`, the Godot-free `ControllerFoundation` and
 `PromptStrip` in `src/Arcanum.Input`):
 
-- **Scheme selector.** One **Controls** line, the Video page's line beside the Prompt style in the Options window (ARC-GPAD-1463 put it on the Game page; ARC-UI-1737 moved it to the Video page for the Violence Filter's room; owner request
+- **Scheme selector.** One **Controls** line, the first line of the Options window's page Controls, before the Prompt style ([the page](#pause-holds-and-sticks-arc-gpad-1375)); owner request
   2026-11-12: one line instead of three), in the main menu and in play, the pattern of the removed HD lines: Original, A Direct, B Pointer,
   C Touch+pad (`ControlChoice`). C uses the pad itself for walking and hotkeys, so it is chosen instead of a pad scheme, not beside one; an
-  old settings file with both on reads as C. The glyph family override is the Video page's `Prompt style` line (Auto, Xbox, PlayStation,
+  old settings file with both on reads as C. The glyph family override is the page's `Prompt style` line (Auto, Xbox, PlayStation,
   Nintendo, Steam Deck). One `AreaOption` each (`ControlScheme`, `PromptStyle`; `AreaGameOptions.cs`), saved with the game settings as the lines `pad scheme`,
   `touch scheme` (the line sets both) and `prompt style` of the one settings file (`ViewerSettingsConfig`; a missing or unknown word is that
   line's default, Off, Off, Auto), applied at once with no restart; the original mouse and keyboard are not a value.
@@ -313,8 +313,11 @@ a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand
 - **Sticks** (`StickTuning`, one for each stick). Deadzone and sensitivity are sliders of 0 to 10; 5 is the normal value (deadzone 0.20, factor 1) and each
   step is 10 %, so the ends are half as much and half as much again. The keys on the same movement keep their speed.
 - **Settings** (`PadPreferences`). They are the player's and in no save: the lines `pad pause` (0 or 1, default 1), `pad holds` (`hold` or `toggle`),
-  `left stick deadzone`, `left stick sensitivity`, `right stick deadzone` and `right stick sensitivity` (0 to 10) of `arcanum.cfg`. The options window has no
-  line for them: its Game and Video pages are full. Where they go is [#6409](https://github.com/Simarglok/arcanum-steamwoven/issues/6409).
+  `left stick deadzone`, `left stick sensitivity`, `right stick deadzone` and `right stick sensitivity` (0 to 10) of `arcanum.cfg`.
+- **Page Controls of the options window** (owner decision 2026-12-27, relayed by the coordinator). A fifth word in the plaque, between Sound and Done, opens
+  it; its letter is C. It holds eight lines: Controls and Prompt style, which left the Video page, then Pad Pause, Pad Holds, Left Deadzone, Left Speed, Right
+  Deadzone and Right Speed. It is the same in both rule modes and with HD on and off, drawn by the window's own code with no new picture. The original has
+  four words at y 221 + 40 × i; five at that step would run over the plaque's lower edge, so they stand at 213 + 34 × i.
 
 What a scheme's slice does with it: it gives `PromptBindings.ForPad` its rows; each frame it calls `Controllers.Actions.Update(Controllers.PadBindings, frame,
 Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `Ended` by action id; it moves its cursor by

@@ -22,6 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -74,9 +75,10 @@ public static class AreaOptionTable
     public const int TestTaskCount = 8;
     /// <summary>ARC-UI-1797: the original registers "text duration" 6 (OP5); the Video page shows it and the settings file keeps it.</summary>
     public const int TextDurationDefault = 6, TextDurationMax = 10;
-    /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the controller scheme controls' values (project lists, no game file): <see cref="ControlChoice"/> (the Game
-    /// page's one Controls line) and <see cref="Arcanum.Input.PromptStyle"/> (the Video page's) in their order.</summary>
-    public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style";
+    /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the controller scheme controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
+    /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
+    public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -103,15 +105,22 @@ public static class AreaOptionTable
         // ARC-GPAD-1463 (concept docs/input/controller-schemes.md §0.1, owner request 2026-11-12): one Controls line, the original or one of the three
         // experimental schemes, switching at run time and saved with the game settings. The original mouse and keyboard are live in every value.
         // ARC-GPAD-1374: the prompt style (the glyph family override) sits beside it. ARC-UI-1737: the Game page holds the original's eight slots (the
-        // seven original lines it shows or will show, and Rules), so the Controls line moved to the Video page, next to the prompt style.
-        new(AreaOption.ControlScheme, AreaOptionsPage.Video, 5, AreaOptionKind.List, 3, 3, ControlSchemes, "control scheme", (int)ControlChoice.Original, null, Project: true),
-        new(AreaOption.PromptStyle, AreaOptionsPage.Video, 6, AreaOptionKind.List, 4, 4, PromptStyles, "prompt style", (int)Arcanum.Input.PromptStyle.Auto, null, Project: true),
+        // seven original lines it shows or will show, and Rules), so the two lines left it; they are the first of the page Controls.
+        new(AreaOption.ControlScheme, AreaOptionsPage.Controls, 0, AreaOptionKind.List, 3, 3, ControlSchemes, "control scheme", (int)ControlChoice.Original, null, Project: true),
+        new(AreaOption.PromptStyle, AreaOptionsPage.Controls, 1, AreaOptionKind.List, 4, 4, PromptStyles, "prompt style", (int)Arcanum.Input.PromptStyle.Auto, null, Project: true),
         // ARC-GPAD-1376: the opt-in evidence log of the controller test (concept §0.8) and the marker of the test script's task (concept §5: the log's task
         // start and end lines, so the summariser can time it); off at every start, never saved. ARC-UI-1737: the original's Violence Filter needs a Game page
         // slot and the page holds eight lines, so the two test lines moved to the Video page; ARC-UI-1797: Text Duration needs the Video page's second slot,
         // so the two lines became one: Off, On, then Task 1 to 8 (the log and the task marker at once).
-        new(AreaOption.EvidenceLog, AreaOptionsPage.Video, 7, AreaOptionKind.List, 1 + TestTaskCount, 1 + TestTaskCount, EvidenceLogValues, "evidence log", 0, null, Project: true),
+        new(AreaOption.EvidenceLog, AreaOptionsPage.Video, 5, AreaOptionKind.List, 1 + TestTaskCount, 1 + TestTaskCount, EvidenceLogValues, "evidence log", 0, null, Project: true),
         // ARC-UI-146: the HD graphics, HD interface and HD pack lines (ARC-UI-089, ARC-UI-095, ARC-DEV-350) moved to the launcher screen (ARC-UI-143).
+        // The switches of the pad schemes; a stick's slider in the middle is the normal value.
+        new(AreaOption.PadPause, AreaOptionsPage.Controls, 2, AreaOptionKind.List, 1, 1, PadPauses, "pad pause", 1, null, Project: true),
+        new(AreaOption.PadHolds, AreaOptionsPage.Controls, 3, AreaOptionKind.List, 1, 1, PadHoldModes, "pad holds", (int)PadHoldMode.Hold, null, Project: true),
+        new(AreaOption.LeftDeadzone, AreaOptionsPage.Controls, 4, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "left stick deadzone", StickTuning.Middle, null, Project: true),
+        new(AreaOption.LeftSensitivity, AreaOptionsPage.Controls, 5, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "left stick sensitivity", StickTuning.Middle, null, Project: true),
+        new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
+        new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
@@ -148,6 +157,12 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.TextDuration => TextDuration,
         AreaOption.ControlScheme => (int)Schemes.Choice,
         AreaOption.PromptStyle => (int)Schemes.Prompts,
+        AreaOption.PadPause => Schemes.Preferences.PauseRealTime ? 1 : 0,
+        AreaOption.PadHolds => (int)Schemes.Preferences.Holds,
+        AreaOption.LeftDeadzone => Schemes.Preferences.LeftStick.Deadzone,
+        AreaOption.LeftSensitivity => Schemes.Preferences.LeftStick.Sensitivity,
+        AreaOption.RightDeadzone => Schemes.Preferences.RightStick.Deadzone,
+        AreaOption.RightSensitivity => Schemes.Preferences.RightStick.Sensitivity,
         AreaOption.Floats => Floats,
         AreaOption.FloatSpeed => FloatSpeed,
         AreaOption.CombatTaunts => CombatTaunts ? 1 : 0,
@@ -214,7 +229,7 @@ public sealed record AreaGameSettings
     public PadScheme Pad { get; init; }
     public TouchScheme Touch { get; init; }
     public PromptStyle Prompts { get; init; }
-    /// <summary>The pause, hold and stick switches of the pad schemes; lines of the settings file only, the options window has no room for them.</summary>
+    /// <summary>The pause, hold and stick switches of the pad schemes, the options window's page Controls.</summary>
     public PadPreferences PadPreferences { get; init; } = PadPreferences.Default;
 
     /// <summary>The three as the foundation core's record (a value outside its enum reads as its default there; a file with both a pad and the touch scheme on is C alone, as the Controls line shows it).</summary>
@@ -363,6 +378,9 @@ public sealed class AreaOptionsTexts
     {
         [AreaOption.Rules] = "Rules", [AreaOption.EvidenceLog] = "Evidence Log",
         [AreaOption.ControlScheme] = "Controls", [AreaOption.PromptStyle] = "Prompt style",
+        [AreaOption.PadPause] = "Pad Pause", [AreaOption.PadHolds] = "Pad Holds",
+        [AreaOption.LeftDeadzone] = "Left Deadzone", [AreaOption.LeftSensitivity] = "Left Speed",
+        [AreaOption.RightDeadzone] = "Right Deadzone", [AreaOption.RightSensitivity] = "Right Speed",
     };
     private static readonly IReadOnlyDictionary<string, string[]> ProjectControlValues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -370,6 +388,8 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.EvidenceLogValues] = ["Off", "On", "Task 1", "Task 2", "Task 3", "Task 4", "Task 5", "Task 6", "Task 7", "Task 8"],
         [AreaOptionTable.ControlSchemes] = ["Original", "A Direct", "B Pointer", "C Touch+pad"],
         [AreaOptionTable.PromptStyles] = ["Auto", "Xbox", "PlayStation", "Nintendo", "Steam Deck"],
+        [AreaOptionTable.PadPauses] = ["Off", "On"],
+        [AreaOptionTable.PadHoldModes] = ["Hold", "Toggle"],
     };
     private readonly Func<string, int, string?> _original;
 
