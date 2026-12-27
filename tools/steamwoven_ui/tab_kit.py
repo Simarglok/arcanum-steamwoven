@@ -25,13 +25,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 try:
-    from . import pngio, prompt_library
+    from . import pinned_source, pngio, prompt_library
 except ImportError:  # run as a script
     sys.path.insert(0, str(HERE))
+    import pinned_source  # type: ignore
     import pngio  # type: ignore
     import prompt_library  # type: ignore
 
 TOOL_VERSION = 1
+PAGE_SOURCE = "schem_page_3474"     # the page the rail's lightness is brought to (`pinned_source.py`, ARC-UI-6101)
 PACK_NAME = "interface-redraw-4x"
 TABS = (("anatomical", 355), ("chemistry", 356), ("electrical", 361), ("explosives", 362), ("gunsmithy", 363), ("mechanical", 364), ("smithy", 368), ("theraputics", 369))
 PACK_SIZE = (108, 160)         # 27 x 40 units at 4 px
@@ -224,8 +226,12 @@ def resize_axis(arr: list[list[list[float]]], new: int, axis: int, scale: float 
     return [[[sum(v * row[i][k] for i, v in t) for k in range(3)] for t in taps] for row in arr]
 
 
+def page_picture(local_root: Path) -> pngio.Image:
+    return pngio.read(pinned_source.path(local_root, PAGE_SOURCE, KitError))
+
+
 def page_tone(master: pngio.Image | None, index: int) -> list[float] | None:
-    """The mean colour of the kit page (`fixture.schem_page`, 3.6 px per unit, laid at 193, 6 units) just left of tab `index` (x 700 to 706 units, the tab's 40 rows), or None without the page master."""
+    """The mean colour of the kit page (`PAGE_SOURCE`, 3.6 px per unit, laid at 193, 6 units) just left of tab `index` (x 700 to 706 units, the tab's 40 rows), or None without the page master."""
     if master is None:
         return None
     total, count = [0.0, 0.0, 0.0], 0
@@ -330,8 +336,7 @@ def part_ids(name: str) -> tuple[str, str]:
 
 def cmd_rule(args: argparse.Namespace) -> int:
     flag, shadow = flag_alpha(), shadow_alpha()
-    page_path = args.local_root / "masters" / "fixture.schem_page.png"
-    page_master = pngio.read(page_path) if page_path.is_file() else None
+    page_master = page_picture(args.local_root)
     for index, (name, art) in enumerate(TABS):
         for frame, part in enumerate(part_ids(name)):
             path = pack_frame(args.pack_root, name, frame)

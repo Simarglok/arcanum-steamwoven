@@ -12,6 +12,16 @@ import schematic_surface as s  # noqa: E402
 
 
 class SchematicSurfaceTests(unittest.TestCase):
+    def test_the_sheet_is_cut_by_the_pinned_page_only(self):
+        """ARC-UI-6101: today's page master does not stand in for the page the accepted sheet was made with."""
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp)
+            (local / "masters").mkdir()
+            for path in (local / "wood.png", local / "paper.png", local / "masters" / "fixture.schem_page.png"):
+                s.save(np.full((4, 4, 3), 100.0), path)
+            with self.assertRaisesRegex(s.SurfaceError, "is missing.*#3474"):
+                s.build(local / "wood.png", local / "paper.png", local, local / "out")
+
     def test_lab_round_trip(self):
         rgb = np.random.default_rng(1).uniform(5, 250, (20, 20, 3))
         self.assertLess(np.abs(s.from_lab(s.to_lab(rgb)) - rgb).max(), 0.5)
