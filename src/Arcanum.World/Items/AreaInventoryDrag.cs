@@ -123,7 +123,6 @@ public static class AreaInventoryDrag
     /// occupant on the cursor adds the occupant's pickup sound (0x5755A0).
     /// </summary>
     /// <param name="result">What the session answered; null when nothing was asked of it (the item goes back).</param>
-    [OriginalFunction(0x5788C0, OriginalFunctionScope.Partial)]
     public static (bool Dropped, string? PickedUp) ReleaseSounds(AreaInventoryDropKind kind, EquipmentMutationResult? result) =>
         (!(kind is AreaInventoryDropKind.GridMove or AreaInventoryDropKind.TakeOffTo && result?.Failure == GameSessionFailure.GridCellsTaken),
             kind == AreaInventoryDropKind.Wear && result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant } ? occupant : null);
