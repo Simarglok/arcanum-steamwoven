@@ -314,13 +314,21 @@ public sealed class AreaBarter
     public bool CanTrade(AreaBarterView view, AreaBarterLine line, bool sell) =>
         Merchant.Follower || line.Quote.Price > 0 && (sell || view.HeroGold >= line.Quote.Price);
 
-    // The text on the quote line as a drop begins (0x575200, 0x575360): that of the rest on this item, or the item is quoted now, before any test, when the pointer never rested on it.
-    // Null without a voice and in a follower's window. A drop ends the rest: the next one, on the same item too, quotes anew.
+    /// <summary>The text on the quote line as a drop begins (0x575200, 0x575360), before any test and before a stack's quantity question: that of the rest on this item, or the item is quoted now when the
+    /// pointer never rested on it. Null without a voice and in a follower's window.</summary>
+    public string? QuoteDrop(AreaBarterView view, string entity)
+    {
+        if (Lines is null || Merchant.Follower) return null;
+        if (_quoted?.Entity != entity) _quoted = QuoteText(view, entity) is { } text ? (entity, text) : null;
+        return _quoted?.Text;
+    }
+
+    // The same as the drop goes on. It ends the rest: the next one, on the same item too, quotes anew.
     private string? DropQuote(AreaBarterView view, string entity)
     {
-        var quoted = _quoted;
+        var quote = QuoteDrop(view, entity);
         _quoted = null;
-        return Lines is null || Merchant.Follower ? null : quoted is { } last && last.Entity == entity ? last.Text : QuoteText(view, entity);
+        return quote;
     }
 
     // 0x413910: what the merchant says to a hero who cannot pay.
@@ -471,13 +479,15 @@ public sealed class AreaBarter
     public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers = null)
     {
         var view = View();
-        var quote = DropQuote(view, entity);
         var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
+        // A filled slot and the wear test come before the drop (0x573850), so a slot that refuses the item draws no quote.
+        if (_session.QueryNpcHolder(Merchant.Entity)?.Holder.Items.Any(item => item.Facts.Worn && item.Facts.InventoryLocation == (int)slot) == true) return Refused("");
         var test = MerchantWearRefusal(wearable, slot);
         // NOT READY: a merchant the host cannot describe (no wearer, a worn item without wear facts) takes nothing, and says so (the original's wear test refusal alone is silent).
         if (test is null) return Refused("the merchant's wear values are not known here");
         if (test != EquipmentRefusal.None) return Refused("");
+        var quote = DropQuote(view, entity);
         if (line.Quote.Price == 0 && !Merchant.Follower) return Refused(quote ?? $"won't buy ({line.Quote.Refusal})");
         var price = Merchant.Follower ? 0 : TradeRules.SalePayment(line.Quote.Price, _session.QueryNpcGold(Merchant.Entity) ?? 0);
         // ARC-UI-2159: the merchant wears it (the wield context gives its scripts their wearer) after the weight test of 0x466510; a merchant the AI host holds no build of takes the diagnostic check.

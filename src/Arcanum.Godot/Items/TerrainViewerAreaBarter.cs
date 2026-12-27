@@ -262,6 +262,7 @@ public partial class TerrainViewerApp
         var view = _barter.View();
         var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, intoLootedHolder: false, takeAll: false) is not null) return false;
+        if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
         var name = line.Text.Replace($" ×{line.Count}", "");
         if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
         {

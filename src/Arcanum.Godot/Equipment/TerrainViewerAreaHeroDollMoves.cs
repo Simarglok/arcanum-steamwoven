@@ -120,6 +120,7 @@ public partial class TerrainViewerApp
             if (!Trade(item, sell: false)) return;
             var (bought, text) = WearHeroItem(session, item, slot, name);
             _barterText.Note($"{_barterText.Message}; {text}");
+            PostBarterLines(bought?.Messages ?? []);
             SyncAreaBarter(force: true);
             if (bought is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced }) _barterPanel!.Hold(new(displaced, null, 0));
             return;

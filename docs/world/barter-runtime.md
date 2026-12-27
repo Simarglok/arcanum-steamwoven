@@ -103,7 +103,7 @@ script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBa
 
 `AreaBarterText` holds two texts of the open window: `Quote`, the quote line of the original look, and `Message`, the project's own last text for the diagnostic window. A finished trade (`AreaBarterTrade.Line` null)
 leaves the quote line, as the transfer 0x578EA0 does; its report `bought NAME for N (reaction +2)` goes to `Message` and the log alone, like the quantity question of a stack and its cancel. A drop of an item the
-pointer never rested on quotes it first, before the price and money tests (0x575200, 0x575360), and that quote stays after the trade. A refusal, the no-money line and a bet's line still take the quote line.
+pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. A refusal, the no-money line and a bet's line still take the quote line.
 
 The lines item scripts print at the window's open, a trade or a won bet go to the message window by their entry types (`AreaScriptMessages`; ledger R6258-1): the game bar's, which stays shown under the barter window
 (the popup when F10 hid the bar), and the menu's bottom one in the opening shop. Smoke stage `barter` holds both on the live window. Tests: `AreaBarterTests`, the viewer self-test.
@@ -320,8 +320,8 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
 
 - **Examine.** In the original look a pointer resting on an item (the hero's or the merchant's) runs the item's examine script with the hero as the
   triggerer and, unless it answered skip default, draws the item window (`TerrainViewerApp.BarterPointerStill`, the same description as the inventory's
-  still pointer), and then makes the quote. The viewer runs it only with its interface on (an automated run without bars stays quiet); it hides its bars while the window is open, so the window is
-  drawn only when they show (a known gap), the script runs either way. A ware with no map row that the session did not make runs no script. The dialog start does the same for the speaker (`DescribeDialogSpeaker`).
+  still pointer), and then makes the quote. The viewer runs it only with its interface on (an automated run without bars stays quiet); the bars stay
+  shown under the window (ARC-UI-3344); with the bar hidden the script runs and no item window is drawn. A ware with no map row that the session did not make runs no script. The dialog start does the same for the speaker (`DescribeDialogSpeaker`).
 - **Cycle.** A follower's window while the hero leads two or more followers (the background 825) has the buttons 757 and 758
   (`AreaBarterArtLayout.CycleHit`, `AreaInventoryGridArea.CycleRequested`); a release over the pressed one asks for the previous or next follower of
   the hero's follower list (`AreaBarterCycle.Step`, wrapping, skipping the followers `BarterCycleSpeaker` refuses), closes the window and opens it again
