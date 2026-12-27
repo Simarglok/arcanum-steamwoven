@@ -324,6 +324,27 @@ public sealed class AreaCombatRoundTests
         Assert.AreEqual(new CellCoord(10, 10), grid.State.CommittedCell);
     }
 
+    // Ledger R6263 (0x4B7C90): the end of the turn inside the hero's own run: no idle test, nothing outside a round or on another's turn.
+    [TestMethod]
+    public void The_refused_orders_turn_end_passes_a_busy_heros_turn_on_and_is_nothing_elsewhere()
+    {
+        using var owner = Owner();
+        var world = Fight(owner);
+        var grid = new AreaGridSession(AreaCritterPassTests.Steps(), SimulationTime.At(0), StepDuration.Of(1), chart: AreaCritterPassTests.Chart, start: new(10, 10));
+        var host = new AreaHeroCombatHost(new ReplanLive(owner, world, grid));
+        var revision = owner.Version.Revision;
+        host.EndTurnOfRefusedOrder();
+        Assert.AreEqual(revision, owner.Version.Revision, "no round");
+        owner.StartCombatRound(owner.Version, world);
+        var starts = owner.QueryCombatSubturnStarts();
+        host.EndTurnOfRefusedOrder();
+        Assert.AreEqual((Wolf, starts), (owner.QueryCombatRound()!.Actor, owner.QueryCombatSubturnStarts()), "another's turn");
+        AreaTurnBased.Step(owner, world, true);
+        Assert.IsTrue(owner.QueryCombatRound() is { Actor.IsHero: true, ActionPoints: > 0 });
+        host.EndTurnOfRefusedOrder();
+        Assert.IsFalse(owner.QueryCombatRound()!.Actor.IsHero, "the hero's turn passed on");
+    }
+
     // ARC-COMBAT-5524: a step taken at once has the admission, the charge and the evidence of a timed step, and no time.
     [TestMethod]
     public void A_step_at_once_stands_on_the_cell_facing_it_or_changes_nothing()
