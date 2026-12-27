@@ -119,7 +119,8 @@ class HardwareTests(unittest.TestCase):
     def test_each_rivet_is_as_light_as_the_originals_at_its_place(self) -> None:
         yy, xx = (np.mgrid[0:30, 0:30] + 0.5) / tp.K
         dome = np.hypot(xx - 15 / tp.K, yy - 12.77 / tp.K) < 2.95                 # the middle SteamwovenKitComposer.TopRivetX, TopRivetY lays on the original's
-        # The means of arts 185 and 336 (ARC-UI-5885, rivet_measure): left end above and below, right end above and below.
+        # Mean RGB of the original's pixels within 2.95 units of each rivet's middle, frame 0 of arts 185 and 336:
+        # left end above and below, right end above and below (ARC-UI-5885).
         for part, mean in (("_left", (79, 56.5, 34)), ("_shade", (53.5, 36.5, 20.5)), ("_right", (85.5, 63.5, 37.5)), ("", (108.5, 85.5, 54.5))):
             picture = tp.rivet(tp.RIVETS["hardware.hud_top_rivet" + part])
             light = picture[..., :3] @ tp.LUMA
