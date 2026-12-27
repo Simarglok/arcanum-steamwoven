@@ -80,7 +80,7 @@ public sealed class AreaAiHostFollowerUnconcealTests
         Assert.IsTrue(host.Mover(f.B).Concealed, "the end node's crouch art is the next run's unconceal test");
     }
 
-    // ARC-AI-6435 (0x4B3F80, ledger R6340-3): the toggle refuses, both ways, an NPC that shows the crouch; the concealment flag alone refuses nothing.
+    // The combat-mode toggle (0x4B3F80, ledger R6340-3) refuses, both ways, an NPC that shows the crouch; the concealment flag alone refuses nothing.
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
