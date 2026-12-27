@@ -10,5 +10,5 @@
 **Where a player meets it:** any enemy knocked down by a critical hit or knocked out by fatigue (a staff, a spell) and killed before it lies: about a second for a human's fall.
 
 **Built** for NPCs in both rule modes: `AiExecutorRules.LeaveLastFrame` (0x42FFE0), the session's fall test at the kill (`GameSessionCritterStates`), the viewer's `ViewerFallenBodies`.
-Before, the body stayed at the frame of its fall the kill came at, and a kill in the same moment as the fall's start kept a fall nobody had seen.
-Not built: the destroy of a critter on a blocking tile (0x4D7110), a kill in the 5 ms between a push's start and its first step (the original refuses the dying goal then), and the hero's fall, which goes on to its end.
+Before, the body stayed at the frame of its fall the kill came at, and a kill in the same moment as the fall's start kept a fall nobody had seen; a view without the AI host played the kept fall a second time.
+Not built: the destroy of a critter on a blocking tile (0x4D7110), a kill in the 5 ms between a push's start and its first step (the original refuses the dying goal then), and the hero's fall, which goes on to its end ([#6322](https://github.com/Simarglok/arcanum-steamwoven/issues/6322)).

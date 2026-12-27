@@ -30,8 +30,9 @@ public sealed partial class GameSessionOwner
         var entity = target.IsHero ? AiSchedulerRules.Pc : target.Entity!;
         var table = _goals;
         var before = LifeRules.Evaluate(outcome.Before, facts);
-        // The art shows the fall once its goal has started it; until then (a fall and a kill between two steps) the critter still stands.
-        var lying = before.IsDead || (table.RunsOf(entity).SelectMany(run => run.Frames).FirstOrDefault(f => f.Goal == GoalType.KnockDown) is { } fall ? AiExecutorRules.FallStarted(fall) : before.IsUnconscious);
+        var fall = table.RunsOf(entity).SelectMany(run => run.Frames).FirstOrDefault(f => f.Goal == GoalType.KnockDown);
+        // A death asks whether the art shows the fall, which it does once the fall's goal has started it (a critter knocked down and killed between two steps still stands); a second knock-down needs no other fall in either case.
+        var lying = before.IsDead || (fall is not null && outcome.Events.HasFlag(LifeEvents.Died) ? AiExecutorRules.FallStarted(fall) : fall is not null || before.IsUnconscious);
         var start = CritterStateRules.Decide(outcome, facts, lying);
         // The damage path drops the stunned bit again when the stun did not start (a knock-down result won, the start was refused): a stun result that starts no stun run leaves no bit behind.
         var stunDropped = outcome.Events.HasFlag(LifeEvents.Stunned) && start.Kind != CritterStateKind.Stun;

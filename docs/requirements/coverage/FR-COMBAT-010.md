@@ -26,7 +26,7 @@ A companion that dies on a map it was carried to and a created critter leave the
 
 ## Left
 
-The death sounds beside the dying line do not play (no issue).
+The death sounds beside the dying line do not play (no issue); a hero killed while it falls goes on falling (#6322); an NPC raised after a plain fall is still drawn lying (#6321).
 
 ## Documents
 

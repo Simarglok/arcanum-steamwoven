@@ -236,6 +236,7 @@ public partial class ViewerToolsApp
             PublishWorldSelection();
             Require(!_fallenBodies.ContainsKey(key), "the body stands again after the low attack");
             await RequireKillInTheFallAsync(session, map.RuntimeMap, target.Holder.Entity, key, target.Build.Combat!.Target);
+            await RequireKillInTheFallWithAiAsync(session, map.RuntimeMap, target.Holder.Entity, key, target.Build.Combat!.Target);
             GD.Print("ARC-COMBAT-005 native-smoke attack PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 map.RuntimeMap, Target = target.Row.PrototypeNumber, MaxHitPoints = LifeRules.MaxHitPoints(target.Build.Combat!.Facts, 0),
                 Walked = walked, Frames = frames, AttackFrames = attackFrames, Weapon = armed, LowAttack = lowFrames > 0 ? lowAction.ToString() : "SKIP", Attacks = maxAttacks, Hover = hover.ToString(), CorpseHover = corpseHover.ToString(),

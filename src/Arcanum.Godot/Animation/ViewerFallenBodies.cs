@@ -137,7 +137,8 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
         if (firstSight) next = new(wanted, dead, deathMs, load, null, 0, null);
         else if (dead && shown is { Dead: false } && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation) && KeepsFall(key.Entity))
         {
-            next = shown with { Wanted = wanted, Dead = true, DeathMs = deathMs, StartMs = null, EndsAtMs = now, FallKept = true };
+            // The kill's animation becomes the fall below, so that is what the next sync asks for: the fall does not start again.
+            next = shown with { Wanted = AreaFallenPoses.FallDown, Dead = true, DeathMs = deathMs, StartMs = null, EndsAtMs = now, FallKept = true };
             _deathAnimations[key] = AreaFallenPoses.FallDown;
         }
         else

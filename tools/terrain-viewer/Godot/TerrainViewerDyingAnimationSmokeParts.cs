@@ -52,7 +52,7 @@ public partial class ViewerToolsApp
         Require(frames.Max == show.Frames - 1 && _fallenBodies[key].Frame.Frame == show.Frames - 1, "the last frame is kept");
     }
 
-    /// <summary>The NPC is knocked out and killed by a head blow at a middle frame of its fall: the body lies on the fall's last frame at once (0x42FFE0) and the kill's own animation is not played; then it is brought back.
+    /// <summary>The NPC is knocked out and killed by a head blow at a middle frame of its fall: the body lies on the fall's last frame at once and the kill's own animation is not played; then it is brought back.
     /// <c>ARC_AREA_FALL_KILL_CAPTURE=PREFIX</c> saves the view at the kill and after it (a windowed run).</summary>
     private async Task RequireKillInTheFallAsync(Arcanum.Session.GameSessionOwner session, int runtimeMap, string npc, Arcanum.Data.Area.AreaObjectKey key, Arcanum.Session.SessionLifeTarget target)
     {
@@ -64,21 +64,31 @@ public partial class ViewerToolsApp
         }
         void Tick()
         {
+            // The AI host's goals run on the session's clock, which the smoke's own frames do not move.
+            if (AreaAiHostNow() is not null) TickAreaClock(_talkSmokeHostMs += 50);
             _areaSmokeTime++;
             WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
         }
         async Task Shot(string name)
         {
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_FALL_KILL_CAPTURE") is not { Length: > 0 } prefix || DisplayServer.GetName() == "headless") return;
+            var point = await HoverPointAsync(this, _fallenBodies[key]);
+            GD.Print($"ARC-COMBAT-5781 smoke capture {name} body={point} host={AreaAiHostNow() is not null}");
+            var hud = _hud?.Visible ?? false;
+            if (_hud is not null) _hud.Visible = false;
             for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
-            Require(image.SavePng($"{prefix}-{name}.png") == Error.Ok, "the view was saved: " + name);
+            if (_hud is not null) _hud.Visible = hud;
+            Require(image.SavePng($"{prefix}-{(_aiHost is null ? "plain" : "ai")}-{name}.png") == Error.Ok, "the view was saved: " + name);
         }
+        // The goals that kills and wakings without an AI host left on the table: no host has stepped them, and a dying one refuses the fall.
+        foreach (var left in session.QueryGoals().RunsOf(npc).ToArray()) session.InterruptGoal(left.Handle, Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel);
         Require(session.ApplyDamage(session.Version, target, new LifeDamage { Fatigue = 1000 }).Disposition != Arcanum.Session.GameSessionDisposition.Rejected, "the NPC takes the fatigue");
         PublishWorldSelection();
         for (var i = 0; i < 200 && !(_fallenBodies.TryGetValue(key, out var body) && _lyingShows[(runtimeMap, npc)].StartMs is not null && body.Frame.Frame is >= 3 and < 8); i++) Tick();
         Require(_lyingShows.TryGetValue((runtimeMap, npc), out var fall) && _fallenBodies[key].Frame.Frame < fall.Frames - 1, "the fall is under way: " + fall);
         var at = _fallenBodies[key].Frame.Frame;
+        Require(_aiHost is null || _aiHost.ArtOf(npc) is (AreaFallenPoses.FallDown, var step) && step == at, "the AI host's goal plays the fall: " + _aiHost?.ArtOf(npc));
         await Shot("kill");
         var killed = session.ApplyDamage(session.Version, target, new LifeDamage { HitPoints = 5000, Location = HitLocation.Head });
         Require(killed.Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the blow kills: " + killed.Failure);
@@ -88,12 +98,33 @@ public partial class ViewerToolsApp
         await Shot("after");
         var show = _lyingShows[(runtimeMap, npc)];
         var last = _fallenBodies[key].Frame.Frame;
-        GD.Print($"ARC-COMBAT-5781 smoke fall-kill npc={npc} killed-at={at} lies-at={last} frames={show.Frames} animation={show.Load.Pose!.Animation} kept={show.FallKept}");
+        GD.Print($"ARC-COMBAT-5781 smoke fall-kill npc={npc} killed-at={at} lies-at={last} frames={show.Frames} animation={show.Load.Pose!.Animation} kept={show.FallKept} host={AreaAiHostNow() is not null}");
         Require(show.FallKept && show.Load.Pose.Animation == AreaFallenPoses.FallDown && last == show.Frames - 1, "the body lies on the last frame of its fall");
         Require(!DyingPending(runtimeMap, npc, WorldMilliseconds()), "the dying goal is over");
         var raised = session.Heal(session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
         Require(raised.Disposition != Arcanum.Session.GameSessionDisposition.Rejected, "the NPC is brought back: " + raised.Failure);
+        // The raise leaves the host's art of a plain fall (#6321), so the smoke stands the NPC up.
+        _aiHost?.ShowArt(npc, 0, 0);
         PublishWorldSelection();
         Require(!_fallenBodies.ContainsKey(key), "the body stands again");
+    }
+
+    /// <summary><see cref="RequireKillInTheFallAsync"/> as in play: with the AI host, whose goals set the art, on the session's clock (it stands still in a window without the focus).</summary>
+    private async Task RequireKillInTheFallWithAiAsync(Arcanum.Session.GameSessionOwner session, int runtimeMap, string npc, Arcanum.Data.Area.AreaObjectKey key, Arcanum.Session.SessionLifeTarget target)
+    {
+        var (aiBefore, simulated, focused) = (_aiForSmoke, _worldFocusSimulationForSelfTest, _worldFocused);
+        _aiForSmoke = _worldFocusSimulationForSelfTest = _worldFocused = true;
+        try
+        {
+            for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (AreaAiHostNow() is null) throw new InvalidOperationException("AREA_FALL_KILL_SMOKE_NO_AI_HOST");
+            TickAreaClock(_talkSmokeHostMs += 50);
+            await RequireKillInTheFallAsync(session, runtimeMap, npc, key, target);
+        }
+        finally
+        {
+            (_aiForSmoke, _worldFocusSimulationForSelfTest, _worldFocused) = (aiBefore, simulated, focused);
+            if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
     }
 }
