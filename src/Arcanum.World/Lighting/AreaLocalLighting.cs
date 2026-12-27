@@ -267,6 +267,13 @@ public sealed class AreaLocalLighting
         // view sweeps) is lit by nothing here: the plain ambient of its art channel, the same colour as a body drawn without a lighting.
         if (!HasTile(command.MapX, command.MapY)) { var plain = Ambient(artChannel, pair); return new(plain, plain); }
         if (visual.RawArt >> 28 == 1) return Wall(command, visual, pair, lit);
+        if (visual.RawArt >> 28 == 3)
+        {
+            var (tileX, tileY, atX, atY) = PortalPoint(command, visual);
+            var start = Ambient(TileChannel(tileX, tileY), pair);
+            var portal = lit ? Sample(atX, atY, start, pair) : start;
+            return new(portal, portal);
+        }
         var color = lit ? Point(command.MapX, command.MapY, visual.ObjectOffsetX + command.StepOffsetX, visual.ObjectOffsetY + command.StepOffsetY, pair)
             : Ambient(TileChannel(command.MapX, command.MapY), pair);
         return new(color, color);
@@ -293,6 +300,12 @@ public sealed class AreaLocalLighting
         if (_carried is null) return basis;
         // ARC-RENDER-1831: a wall whose cell has no core tile in this lighting keeps the colour it has (Wall reads the tile's channel).
         if (visual.RawArt >> 28 == 1) return HasTile(command.MapX, command.MapY) ? Wall(command, visual, pair, true, basis) : basis;
+        if (visual.RawArt >> 28 == 3)
+        {
+            var (_, _, atX, atY) = PortalPoint(command, visual);
+            var portal = Sample(atX, atY, basis.Left, pair, null, true);
+            return new(portal, portal);
+        }
         var tile = TileScreen(command.MapX, command.MapY);
         var color = Sample(checked(tile.X + visual.ObjectOffsetX + command.StepOffsetX + 40L), checked(tile.Y + visual.ObjectOffsetY + command.StepOffsetY + 20L), basis.Left, pair, null, true);
         return new(color, color);
@@ -335,6 +348,17 @@ public sealed class AreaLocalLighting
         ArgumentNullException.ThrowIfNull(placement);
         if (placement.MapX is not { } x || placement.MapY is not { } y) throw new InvalidOperationException("AREA_LIGHT_ACTOR_PLACEMENT");
         return Point(checked(Chart.OriginX + x), checked(Chart.OriginY + y), placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, pair);
+    }
+
+    // The tile and the screen point a door or window is lit from (docs/research/ledger/ARC-RENDER-6385.md). The object's own offsets take no part. Beyond the edge of the map (here also of
+    // the loaded window) the own tile stays.
+    private (long TileX, long TileY, long X, long Y) PortalPoint(AreaDrawCommand command, AreaVisualRecord visual)
+    {
+        var point = PortalLightPoint.Of((int)((visual.RawArt >> 11) & 7));
+        long tileX = command.MapX, tileY = command.MapY;
+        if (HasTile(tileX + point.StepX, tileY + point.StepY)) { tileX += point.StepX; tileY += point.StepY; }
+        var tile = TileScreen(tileX, tileY);
+        return (tileX, tileY, tile.X + 40L + point.FromCentreX, tile.Y + 20L + point.FromCentreY);
     }
 
     // light.c sub_4DC210, wall branch: odd rotations fold to the even one below; the base line starts at a

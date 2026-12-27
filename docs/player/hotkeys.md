@@ -111,7 +111,8 @@ are this project's own.
 | Ctrl+Shift+F9 | Diagnostic palette |
 | Ctrl+Shift+J | Debug mode: the open inventory, loot, barter, identify or repair window changes between the original look and the diagnostic view |
 | Ctrl+Shift+F10 | [Diagnostic panel](alpha-build.md#8-showing-and-hiding-the-diagnostic-panel) shown or hidden |
-| Shift held while the packaged game starts | Opens the launcher (debug mode, settings) |
+| Shift held while the packaged game starts | Opens the launcher (debug mode, settings, updates) |
+| Tab, the arrows, Enter or Space on the launcher | Go through its buttons and press one; a gamepad does the same with its cross and its lower button |
 
 **Not there yet.** These original keys do nothing yet (the diagnostic panel, when shown, names them
 `Reserved: … (NOT IMPLEMENTED)`): V (version), F12 (screenshot). Attacking a follower

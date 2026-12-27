@@ -204,7 +204,7 @@ public partial class TerrainViewerApp
             BindFrameParticipants(driver.Frame);
             _unlitFrame = (CurrentAreaMap, _frameTap);
         }
-        driver.Tick(hostMilliseconds, WorldMenuPause, WorldFrozenFrame);
+        driver.Tick(hostMilliseconds, WorldPause, WorldFrozenFrame);
         LogAreaEvents(driver.Frame);
     }
 
@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
         public void HandleEncounters(long hostMs) => app.HandleEncounterNotices(hostMs);
         public void TickUnlit(long hostMs) => app.TickUnlitFrame(hostMs);
         public void DropUnlit() => app.DropUnlitFrame();
-        public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
+        public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldPause, app.AmbientSector(), app.WorldFrozenFrame);
         public void LogEvents()
         {
             app.LogAreaEvents(_ticked!);
@@ -550,7 +550,7 @@ public partial class TerrainViewerApp
     {
         if (_areaAmbient is not { } driver) return " | lighting: not loaded (unlit)";
         var clock = driver.Clock; var selection = driver.Selection;
-        var flow = driver.MenuPaused ? "PAUSED (the menu is open)" : clock.PauseDisposition.Paused ? $"PAUSED ({clock.PauseDisposition.Reason})"
+        var flow = driver.MenuPaused ? (WorldMenuPause ? "PAUSED (the menu is open)" : "PAUSED (the pad scheme)") : clock.PauseDisposition.Paused ? $"PAUSED ({clock.PauseDisposition.Reason})"
             : $"time flows {GameTimeFlow.GameMillisecondsPerHostMillisecond}x";
         return $" | {clock.Hour:00}:{clock.Minute:00} day {clock.DayIndex + 1} {(clock.IsDay ? "DAY" : "NIGHT")} {flow} | ambient scheme {selection.SchemeId}"
             + $"{(selection.FromMapDefault ? " (map default)" : " (sector)")} hour {selection.Hour} {(driver.Enabled ? "ON" : "OFF (unlit source)")}"

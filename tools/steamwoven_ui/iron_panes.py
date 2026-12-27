@@ -192,14 +192,14 @@ def pack_relief(local_root: Path) -> np.ndarray:
     return relief(np.asarray(Image.open(pack).convert("RGBA")).astype(float))
 
 
-def forged(bare: np.ndarray, known: np.ndarray, forge: np.ndarray, size: tuple[int, int], at: tuple[int, int] = (0, 0)) -> np.ndarray:
+def forged(bare: np.ndarray, known: np.ndarray, forge: np.ndarray, size: tuple[int, int], at: tuple[int, int] = (0, 0), soft_edge: float = 0.55, flow: tuple = FLOW, clear: float = 2.6) -> np.ndarray:
     """The original's iron at the master's size: its tones run over into each other in many steps, as in the original, only a bright worn place has a clear edge, and the forged relief lies over all of it.
-    Brought down to the original's size it is the original again. `at` is where on the relief this plate starts, px."""
+    Brought down to the original's size it is the original again. `at` is where on the relief this plate starts, px; `soft_edge` (units) and `flow`: how soft and how broken the edges of the stains are, `clear`: how much edge a bright worn place gets."""
     units = (bare.shape[1], bare.shape[0])
     k = size[0] / units[0]
     x, y = grid(size, units)
     rng = np.random.default_rng(642298)
-    for soft, far in FLOW:
+    for soft, far in flow:
         for axis in range(2):
             wave = ndi.gaussian_filter(rng.normal(size=x.shape), soft * k / 4)
             wave *= far / wave.std() / 1.5
@@ -207,10 +207,10 @@ def forged(bare: np.ndarray, known: np.ndarray, forge: np.ndarray, size: tuple[i
     whole = np.where(known[..., None], bare, ts.spread(bare, known, 0.3))
     texture = np.roll(np.asarray(Image.fromarray(forge.astype(np.float32)).resize((round(forge.shape[1] * k / 4), round(forge.shape[0] * k / 4)), Image.LANCZOS)), (-at[1], -at[0]), (0, 1))
     texture = np.tile(texture, (2, 1))[:size[1], :size[0]]
-    smooth = np.dstack([ndi.map_coordinates(ndi.gaussian_filter(whole[..., c], 0.55), [y - 0.5, x - 0.5], order=3, mode="nearest") for c in range(3)])
+    smooth = np.dstack([ndi.map_coordinates(ndi.gaussian_filter(whole[..., c], soft_edge), [y - 0.5, x - 0.5], order=3, mode="nearest") for c in range(3)])
     light = smooth @ ts.LUMA
     worn = np.clip((light - ndi.gaussian_filter(light, 4 * k) - WORN[0]) / (WORN[1] - WORN[0]), 0, 1)
-    crisp = light + worn * 2.6 * (light - ndi.gaussian_filter(light, 0.6 * k))
+    crisp = light + worn * clear * (light - ndi.gaussian_filter(light, 0.6 * k))
     out = np.maximum(smooth * (crisp / np.maximum(light, 2))[..., None], 0) * np.maximum(1 + FORGED * np.minimum((45 / np.maximum(light, 1)) ** 0.7, 1) * texture, 0.3)[..., None]
     for _ in range(3):                                  # what the bending and the relief took from the original's figure goes back in, softly: no pixel step comes with it
         lost = whole - ts.resized(out, units, Image.BOX)
@@ -227,8 +227,8 @@ def shadow(iron: np.ndarray, rounds: tuple[Round, ...], x: np.ndarray, y: np.nda
     return iron
 
 
-def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np.ndarray, size: tuple[int, int], grain: np.ndarray) -> np.ndarray:
-    """Ring, dome and sign laid on the iron."""
+def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np.ndarray, size: tuple[int, int], grain: np.ndarray, worked: tuple | None = None) -> np.ndarray:
+    """Ring, dome and sign laid on the iron. `worked` (the wear of the common brass, how dark the ring's two edges are, how bright the thin line on its back is, the share of `drawn_crisp`): a ring with a worked surface, its wear that of its own place, its mean colour the original's."""
     k = size[0] / art.shape[1]
     radius, angle = np.hypot(x - at.x, y - at.y), np.arctan2(y - at.y, x - at.x)
     near = radius < at.outer + 1
@@ -240,7 +240,7 @@ def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np
     light = ring.max(2, keepdims=True)
     ring = np.minimum(ring * (1 + RING_PEAK[bool(at.sign)] * np.clip((light / light.max() - 0.55) / 0.45, 0, 1)), 255)
     cover = np.clip((at.outer - radius) * k + 0.5, 0, 1)
-    ring = brass.worn(ring * (1 + RING_GRAIN * grain[cut])[..., None], cover * np.clip((radius - at.dome) * k + 0.5, 0, 1), strength=RING_WEAR, edge=0.0)
+    ring = brass.worn(ring * (1 + RING_GRAIN * grain[cut])[..., None], cover * np.clip((radius - at.dome) * k + 0.5, 0, 1), strength=RING_WEAR, edge=0.0) if worked is None else worked_ring(art, at, radius, angle, cover, (int(columns[0]), int(rows[0])), k, *worked)
     face = samples(art, at, 0.0, at.dome - 0.3, ~ndi.binary_dilation(marks), 0.34, 0.55, radius, angle)
     light = face.max(2, keepdims=True)
     bright = np.clip((light / light.max() - 0.2) / 0.25, 0, 1)        # the highlight keeps its shape; the dark ball round it is one calm surface
@@ -252,6 +252,27 @@ def button(picture: np.ndarray, art: np.ndarray, at: Round, x: np.ndarray, y: np
         view = over(view, np.median(tone, 0) * (1 + 0.05 * grain[cut])[..., None], sign_cover(art, at, size, x, y)[cut])
     picture[cut] = view
     return picture
+
+
+def drawn_crisp(image: np.ndarray, cover: np.ndarray, share: float | np.ndarray, soft: float = 1.5) -> np.ndarray:
+    """The picture with its fine detail stronger by `share`: the viewer lays a pane between device pixels, and the linear reading takes about that much of it away."""
+    weight = ndi.gaussian_filter(cover, soft) + 1e-6
+    slow = np.dstack([ndi.gaussian_filter(image[..., c] * cover, soft) for c in range(3)]) / weight[..., None]
+    return np.clip(image + (share * cover)[..., None] * (image - slow), 0, 255)
+
+
+def worked_ring(art: np.ndarray, at: Round, radius: np.ndarray, angle: np.ndarray, cover: np.ndarray, corner: tuple[int, int], k: float, wear: float, dark: float, bright: float, crisp: float) -> np.ndarray:
+    """The brass of a narrow ring with its form drawn: both edges fall off dark, a thin crisp line runs on its back, brightest at the upper left, and the common wear lies over it. Its colour is read along the circle only, so no pixel step of the original crosses it."""
+    middle = (at.dome + at.outer) / 2
+    ring = samples(art, at, at.dome + 0.2, at.outer - 0.4, np.ones(art.shape[:2], bool), 0.6, 0.9, np.full_like(radius, middle), angle)
+    across = np.clip((radius - at.dome) / (at.outer - at.dome), 0, 1)
+    lit = 0.5 + 0.5 * np.cos(angle + 0.75 * np.pi)
+    form = 1 - dark * np.maximum(np.clip(1 - across / 0.24, 0, 1), np.clip((across - 0.78) / 0.22, 0, 1)) + bright * (0.35 + 0.65 * lit) * np.exp(-0.5 * ((across - 0.62) / 0.11) ** 2)
+    on = cover * np.clip((radius - at.dome) * k + 0.5, 0, 1)
+    done = drawn_crisp(brass.worn(ring * form[..., None], on, at=corner, strength=wear, edge=0.0), on, crisp)
+    gy, gx = np.mgrid[:art.shape[0], :art.shape[1]] + 0.5
+    band = np.abs(np.hypot(gx - at.x, gy - at.y) - middle) < (at.outer - at.dome) / 2
+    return np.clip(done * art[band][:, :3].mean(0) / ((done * on[..., None]).sum((0, 1)) / on.sum()), 0, 255)
 
 
 def known_iron(art: np.ndarray, rounds: tuple[Round, ...], solid: np.ndarray) -> np.ndarray:
@@ -272,14 +293,14 @@ def carried(art: np.ndarray, known: np.ndarray, wanted: np.ndarray, from_x: int,
     return out
 
 
-def calm(art: np.ndarray, iron: np.ndarray) -> np.ndarray:
+def calm(art: np.ndarray, iron: np.ndarray, speck: tuple[float, float] = SPECK) -> np.ndarray:
     """The iron without the original's 256-colour dither: its hue changes slowly, and where the light differs only by the dither it is evened out. Specks keep their light."""
     rgb = art[..., :3]
     light = np.where(iron, rgb @ ts.LUMA, 0)
     slow = ts.spread(rgb, iron, CALM)
     even = ts.spread(np.repeat(light[..., None], 3, 2), iron, 0.8)[..., 0]
     span = ndi.maximum_filter(np.where(iron, light, -1), 3) - ndi.minimum_filter(np.where(iron, light, 999), 3)
-    keep = np.clip((span - SPECK[0]) / (SPECK[1] - SPECK[0]), 0, 1)
+    keep = np.clip((span - speck[0]) / (speck[1] - speck[0]), 0, 1)
     light = even + (light - even) * keep
     out = art.copy()
     out[..., :3][iron] = np.clip(slow + (light - slow @ ts.LUMA)[..., None], 0, 255)[iron]

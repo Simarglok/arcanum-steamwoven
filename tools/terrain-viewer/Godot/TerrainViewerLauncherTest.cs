@@ -239,6 +239,7 @@ public partial class ViewerToolsApp
         _launcherUnpackerForSelfTest = null;
 
         await LauncherSteamForSelfTest(directory, settingsPath, Require, Start, Play, () => started);
+        await StartUpdateForSelfTest(directory, settingsPath, Require, Start, Play, () => started is not null);
 
         // ARC-DEV-069: an installation without prototype files is prepared on the first Play, off the main thread, with its progress on the screen.
         await Start(true);
@@ -389,6 +390,7 @@ public partial class ViewerToolsApp
             _launcherPanel.HdPackForSelfTest(HdPackSourceMode.GameFolder);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]) && Lines()[11] == "World zoom: Auto", "the choices show and the world zoom row appears with HD On: " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
             await Layout("HD On with the world zoom row");
+            await LauncherUpdateForSelfTest(settingsPath, Require);
             // ARC-UI-4332: a graphics run names a file (ARC_LAUNCHER_HD_SHOT, smoke only) to keep the screen with HD On, the default choice and the drop-down of the HD text font line open.
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } hdShot)
             {

@@ -298,7 +298,7 @@ class ReleaseTests(unittest.TestCase):
     def test_the_text_says_what_ran_what_is_new_and_what_a_player_needs(self) -> None:
         self.release()
         text = self.hub.notes
-        for part in (self.head[:10], "own copy of the game", "GOG release 1.0.7.4", "full map chain and the export checks", "first published build", "Open Anyway", "Run anyway"):
+        for part in (self.head[:10], "own copy of the game", "from GOG or Steam; the launcher can import both", "tested with the GOG release 1.0.7.4; the Steam copy is less tried", "full map chain and the export checks", "first published build", "Open Anyway", "Run anyway"):
             self.assertIn(part, text)
         self.assertNotIn("did not run on this build", text)
         self.hub = FakeGitHub()

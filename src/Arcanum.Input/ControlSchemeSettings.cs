@@ -24,6 +24,17 @@ public sealed record ControlSchemeSettings(int Version = 1, PadScheme Pad = PadS
     public const int CurrentVersion = 1;
     public static ControlSchemeSettings Default => new();
 
+    /// <summary>The pause, hold and stick switches of whichever scheme is chosen.</summary>
+    public PadPreferences Preferences { get; init; } = PadPreferences.Default;
+
+    /// <summary>Whether <paramref name="device"/> plays by a chosen scheme: a pad by scheme A, B or C, the touch screen by C. The mouse and keyboard never do.</summary>
+    public bool PlaysWith(ActiveDevice device) => device switch
+    {
+        ActiveDevice.Pad => Choice != ControlChoice.Original,
+        ActiveDevice.Touch => Touch == TouchScheme.TouchPad,
+        _ => false
+    };
+
     /// <summary>The one Options line's value: a touch scheme wins (a settings file with both on reads as scheme C), else the pad scheme.</summary>
     public ControlChoice Choice => Touch == TouchScheme.TouchPad ? ControlChoice.TouchPad : Pad switch
     {
@@ -49,6 +60,7 @@ public sealed record ControlSchemeSettings(int Version = 1, PadScheme Pad = PadS
     {
         Pad = Enum.IsDefined(Pad) ? Pad : PadScheme.Off,
         Touch = Enum.IsDefined(Touch) ? Touch : TouchScheme.Off,
-        Prompts = Enum.IsDefined(Prompts) ? Prompts : PromptStyle.Auto
+        Prompts = Enum.IsDefined(Prompts) ? Prompts : PromptStyle.Auto,
+        Preferences = Preferences.Validated()
     };
 }

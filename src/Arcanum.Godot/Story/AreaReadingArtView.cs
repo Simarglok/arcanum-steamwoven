@@ -60,12 +60,14 @@ public partial class AreaReadingArtView : Control
     {
         AreaGameBarPanel.KitBackgroundChanged += QueueRedraw;
         AreaKitSheets.Changed += QueueRedraw;
+        InterfaceHd.Changed += ComposeAgain;
     }
 
     public override void _ExitTree()
     {
         AreaGameBarPanel.KitBackgroundChanged -= QueueRedraw;
         AreaKitSheets.Changed -= QueueRedraw;
+        InterfaceHd.Changed -= ComposeAgain;
     }
 
     /// <summary>ARC-UI-3034: the background art of the document on show (a picture's is the picture itself), or null for no document.</summary>
@@ -146,6 +148,15 @@ public partial class AreaReadingArtView : Control
     // The screen factor the text was laid out at: a font under 9 px at it is drawn with Garmond9 (ARC-UI-1462), whose glyphs are wider, so the layout depends on it.
     private int _factor = 1;
 
+    // The document on show laid out again: a new screen factor, or the HD switch changed the text font's widths. A book keeps its spread where it still exists. (ARC-UI-4339)
+    private void ComposeAgain()
+    {
+        if (_view?.Art is not { } document) return;
+        Compose(document);
+        _spread = Math.Clamp(_spread, 0, Spreads - 1);
+        QueueRedraw();
+    }
+
     private void Compose(AreaReadingArtDocument document)
     {
         AreaArtFont FontOf(int number) => Face(number).Font;
@@ -190,12 +201,10 @@ public partial class AreaReadingArtView : Control
         var size = GetViewportRect().Size;
         var factor = AreaGameBarPanel.ScreenFactor(size);
         // ARC-UI-1462: a new screen factor changes which fonts are under 9 px, so the text is laid out again (a book keeps its spread where it still exists).
-        if (_view?.Art is { } document && factor != _factor)
+        if (_view is not null && factor != _factor)
         {
             _factor = factor;
-            Compose(document);
-            _spread = Math.Clamp(_spread, 0, Spreads - 1);
-            QueueRedraw();
+            ComposeAgain();
         }
         var (scale, position) = ReadingScale(size, InterfaceHd.Enabled && InterfaceHd.Pack is not null);
         Scale = new Vector2(scale, scale);

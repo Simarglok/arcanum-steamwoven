@@ -55,7 +55,7 @@ Left for the next inventory slices (each its own task):
 - The doll art's empty box at its top-left (about 18, 14 to 160, 157): the mode-0 redraw draws nothing there (only
   modes 1–6 draw a critter image, 0x553D10, at their own places); whether another path fills it is not read (F0).
 - The two numbers at (80, 358) and (261, 358) of the hero's own window (0x464630, 0x464700; read by ARC-UI-1121 for the body's doll and by ARC-UI-1267 for the hero's own window, [IW41](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)) and the selected-item fill
-  (0x681458, colour from the palette, F0).
+  (0x681458: (64, 0, 0) added to the window's picture, [R6259-1](../research/ledger/ARC-UI-6259.md)).
 
 ## Loot window (done: ARC-UI-052)
 
@@ -304,7 +304,8 @@ keeps its existing behaviour and its diagnostic look for the self-tests, as abov
 are F0 and are read by the slice.
 
 1. **Options** (window 6, `O` in play): background 556 `OptionsMenuBack` (800 × 600, full screen); its four page buttons (Game, Video,
-   Sound, Done; messages 4000–4003) are text buttons with flags 0xD like the main menu's, but at x 130, y 221 + 40 × i. The page's
+   Sound, Done; messages 4000–4003) are text buttons with flags 0xD like the main menu's, but at x 130, y 221 + 40 × i (ours are five with the project's Controls, at
+   y 213 + 34 × i, ARC-GPAD-1375). The page's
    controls (sliders, value arrows, the checkbox look) come from the options window's own open 0x541C70 and close 0x541D70 and its
    control table (OP1–OP8, [options window](../research/ledger/ui-audio.md#options-window-arc-ui-013)); the slice reads their art and
    places the existing controls. Done by ARC-UI-059: the background and the page buttons (`AreaMenuArtView`, MW7) and the slot

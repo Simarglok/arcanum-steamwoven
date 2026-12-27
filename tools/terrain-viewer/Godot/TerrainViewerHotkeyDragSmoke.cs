@@ -35,12 +35,18 @@ public partial class ViewerToolsApp
     private void RequireIconOnPointer(AreaHotkeyBarView view, string name, Action<bool, string> require)
     {
         require(view.PictureShown && view._ghost.Size == new Vector2(32, 32) && view._ghostHot == new Vector2(16, 31), $"the {name}'s icon is 32 x 32 with the pointer at (16, 31): {view._ghost.Size} {view._ghostHot}");
-        // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
-        require(view._ghost.GetParent() == view._ghostLayer && view._ghostLayer.Visible && view._ghostLayer.Layer == AreaHotkeyBarView.PointerIconLayer, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
-        var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
-            && layer.Layer >= AreaHotkeyBarView.PointerIconLayer && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
-        require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
+        RequirePictureOverAll(view, name, require);
         require(_cursorShown is not null && _cursorBlank && !_cursorAtCorner, $"no cursor art is over the {name}'s icon (shown {_cursorShown}, blank {_cursorBlank})");
+    }
+
+    /// <summary>A dragged entry's picture, an item's too, is on the pointer's layer and no layer of the game is over it. (ARC-UI-6382)</summary>
+    private void RequirePictureOverAll(AreaHotkeyBarView view, string name, Action<bool, string> require)
+    {
+        // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
+        require(view._ghost.GetParent() == view._ghostLayer && view._ghostLayer.Visible && view._ghostLayer.Layer == AreaPointerLayer.Number, $"the {name}'s icon is on its own layer (shown {view._ghostLayer.Visible}, layer {view._ghostLayer.Layer})");
+        var above = GetTree().Root.FindChildren("*", nameof(CanvasLayer), true, false).OfType<CanvasLayer>().Where(layer => layer.Visible && layer != view._ghostLayer
+            && layer.Layer >= AreaPointerLayer.Number && layer is (AreaFollowerPortraits or AreaHeroGauges or AreaMessagePopupView or AreaTransitionPanel or AreaInventoryPanel or AreaGameBarPanel)).ToArray();
+        require(above.Length == 0, $"no layer of the game is over the {name}'s icon: {string.Join(",", above.Select(layer => layer.Name))}");
     }
 
     /// <summary>
@@ -123,7 +129,7 @@ public partial class ViewerToolsApp
                 require(view._ghost.Size.IsEqualApprox(picture!.GetSize()) && view._ghost.Position.DistanceTo(pointer - hot) < 0.01f, $"the {name} picture is {picture.GetSize()} with the pointer at {hot} (got {view._ghost.Size} at {view._ghost.Position})");
                 if (name == "large") require(!ReferenceEquals(picture, icon) && picture.GetSize().X * picture.GetSize().Y > HotkeyBarRules.IconSize * HotkeyBarRules.IconSize, $"the large item's picture is not its slot's icon ({picture.GetSize()})");
                 if (!fromPane) require(view.IconForSelfTest(Slot) is null && _hotkeyDrag is not null, "the slot is empty while its entry is dragged");
-                if (item) { require(view._ghost.GetParent() == view && view._ghost.TextureFilter == CanvasItem.TextureFilterEnum.ParentNode, "an item's picture is drawn in the bar with its filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
+                if (item) { RequirePictureOverAll(view, name, require); require(view._ghost.TextureFilter == AreaPointerLayer.FilterOf(view), "an item's picture is drawn with the bar's filter"); if (_cursorShown is not null) require(_cursorAtCorner && !_cursorBlank, $"the cursor art's top-left is on the pointer for the {name} entry"); }
                 else
                 {
                     RequireIconOnPointer(view, name, require);
@@ -141,7 +147,7 @@ public partial class ViewerToolsApp
                         var now = AreaKitFlatFaces.SuppressedForSelfTest.Contains(HotkeyBarRules.SlotArt);
                         view._pointerForSelfTest = view.GetGlobalTransformWithCanvas() * pointer;
                         var centred = now && !item;
-                        view.SetDrag(true, picture, centred ? picture.GetSize() / 2 : hot, asPointer: !item);
+                        view.SetDrag(true, picture, centred ? picture.GetSize() / 2 : hot);
                         var unit = original ? 1 : 1 / view.GetGlobalTransformWithCanvas().Scale.X;
                         cursor.Size = new Vector2(frame.Width, frame.Height) * unit;
                         cursor.Position = pointer - (item ? Vector2.Zero : new Vector2(frame.HotX, frame.HotY) * unit);

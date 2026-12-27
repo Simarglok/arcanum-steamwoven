@@ -213,7 +213,7 @@ public partial class ViewerToolsApp
                 Require(swing is not null && paid == TurnBasedRules.AttackCost(session.QueryHeroAttack()!.WeaponSpeed), $"the attack's start charged its action points: {paid} of {unpaid}");
                 GD.Print($"ARC-COMBAT-020 native-smoke turn-based CT2 PASS map={map.RuntimeMap} charged={paid} of={unpaid}");
             }
-            // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040): with Fast Turn Based the clicked tiles are covered with no step drawn, paid as steps; Original leaves the view where it is, Steamwoven brings it along. The timed walk is the control.
+            // ARC-COMBAT-5524 (0x42E9B0 with 0x4B8040): with Fast Turn Based the clicked tiles are covered with no step drawn, paid as steps; the view stays where it is, as on any walk ordered with the mouse (ARC-INPUT-6383). The timed walk is the control.
             var settings = _gameSettings; var rulesMode = session.Rules.Mode;
             var fastTiles = 0;
             try
@@ -258,7 +258,7 @@ public partial class ViewerToolsApp
                     Require(grid.State.CommittedCell == goal && cost == row.Count * TurnBasedRules.WalkStepCost, $"ARC-COMBAT-5524 {mode} fast={fast}: {from} -> {grid.State.CommittedCell} of {goal}, {cost} points");
                     Require(fast ? drawn == 0 : drawn > 0, $"ARC-COMBAT-5524 {mode} fast={fast}: {drawn} frames of a step");
                     var moved = Math.Abs(_camera.State.X - view.X) + Math.Abs(_camera.State.Y - view.Y) > 1;
-                    Require(!fast || moved == (mode == RuleMode.Steamwoven), $"ARC-COMBAT-5524 {mode}: the view {(moved ? "went along" : "stayed")}");
+                    Require(!moved, $"ARC-COMBAT-5524 {mode} fast={fast}: the view went along with a walk not ordered with the stick");
                     PublishWorldSelection();
                     await HudShot(name + "-3-end");
                     if (fast) fastTiles += row.Count;

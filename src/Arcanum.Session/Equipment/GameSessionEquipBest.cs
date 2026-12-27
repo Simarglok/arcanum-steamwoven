@@ -5,6 +5,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Skills;
+using Arcanum.Simulation.Magic;
 
 namespace Arcanum.Session;
 
@@ -148,7 +149,7 @@ public sealed partial class GameSessionOwner
     [OriginalFunction(0x465170, OriginalFunctionScope.Partial)]
     private static void WieldBest(BestPlan plan, EquipmentSlot slot, SessionWieldTarget? target = null)
     {
-        var step = new StepRecord(slot);
+        var step = new EquipBestStepRecord(slot);
         int? keptWorth = null;
         var start = plan.Worn.GetValueOrDefault(slot);
         if (plan.Worn.TryGetValue(slot, out var current))
@@ -180,18 +181,6 @@ public sealed partial class GameSessionOwner
     }
 
     private EquipBestResult RejectBest(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, [], Version);
-
-    private sealed class StepRecord(EquipmentSlot slot)
-    {
-        internal string? TakenOff { get; set; }
-        internal string? Wielded { get; set; }
-        internal EquipmentRefusal Refusal { get; set; }
-        internal SessionInsertVerdict? Verdict { get; set; }
-        internal string? Unsupported { get; set; }
-        internal GameSessionFailure Failure { get; set; }
-        internal bool Happened => TakenOff is not null || Wielded is not null || Refusal != EquipmentRefusal.None || Verdict is not null || Unsupported is not null;
-        internal SessionEquipBestStep Capture() => new(slot, TakenOff, Wielded, Refusal, Verdict) { Unsupported = Unsupported, Failure = Failure };
-    }
 
     /// <summary>The planned equipment of one <see cref="EquipBest"/> call (the hero's) or of one NPC's wield after a regeneration
     /// (ARC-WORLD-103): the owner's state stays untouched until the call commits. <paramref name="insert"/> is the critter's insert check
@@ -229,7 +218,10 @@ public sealed partial class GameSessionOwner
         /// ARC-SCRIPT-4485 (ledger IAT46): the scripts of the moves this plan decides, in the order the original runs them (point, item), when the plan only decides and the caller makes the move and runs them at their lines (an NPC's best-wield over a host
         /// that applies at a line); null: none are run (an item with a move script is then not moved).
         /// </summary>
-        internal List<(int Point, string Entity)>? Deferred { get; private set; }
+        internal List<BestPlanEvent>? Deferred { get; private set; }
+
+        /// <summary>The item spells of the moves an NPC's plan decides; null: an item with item spells is not moved.</summary>
+        internal NpcWieldSpells? Spells { get; set; }
 
         /// <summary>The plan stopped after taking an occupant off (<see cref="UseDeferred"/> asked for it): the caller makes the take-off and runs its scripts, then reads the slot again, as the original chooses over what the unwield left.</summary>
         internal bool Paused { get; private set; }
@@ -238,7 +230,7 @@ public sealed partial class GameSessionOwner
 
         internal void UseDeferred(HashSet<string> blocked, bool pauseAfterTakeOff = false) => (Deferred, _blocked, _pauseAfterTakeOff) = ([], blocked, pauseAfterTakeOff);
 
-        internal void PauseIfTakenOff(StepRecord step)
+        internal void PauseIfTakenOff(EquipBestStepRecord step)
         {
             if (!_pauseAfterTakeOff || step.TakenOff is null) return;
             Steps.Add(step.Capture());
@@ -248,12 +240,13 @@ public sealed partial class GameSessionOwner
         /// <summary>The chooser the next choice scores with (the caller read the wearer's values as the earlier scripts left them).</summary>
         internal void UseWielder(EquipmentChooser chooser) => Wielder = chooser;
 
-        private void Run(int point, string entity) => Deferred!.Add((point, entity));
+        private void Run(int point, string entity) => Deferred!.Add(new(point, entity));
 
         // IE3: a removal unwields a worn item (wield off) and then runs remove item; IE4: an insertion wields an item put into a wear slot (wield on) and then runs insert item. Only the points the item carries run.
         private void RemovalRuns(string entity, IReadOnlyList<int> points, bool worn)
         {
             if (Deferred is null) return;
+            if (worn) Spells?.Note(Deferred, ItemSpellTriggerRules.Unwear, entity, Facts[entity]); // the unwield 0x467CB0 runs the executor before the point
             if (worn && points.Contains(SessionScriptPoint.WieldOff)) Run(SessionScriptPoint.WieldOff, entity);
             if (points.Contains(SessionScriptPoint.RemoveItem)) Run(SessionScriptPoint.RemoveItem, entity);
         }
@@ -261,6 +254,7 @@ public sealed partial class GameSessionOwner
         private void InsertionRuns(string entity, IReadOnlyList<int> points, bool wield)
         {
             if (Deferred is null) return;
+            if (wield) Spells?.Note(Deferred, ItemSpellTriggerRules.Wear, entity, Facts[entity]); // as the wield 0x4677B0 does
             if (wield && points.Contains(SessionScriptPoint.WieldOn)) Run(SessionScriptPoint.WieldOn, entity);
             if (points.Contains(SessionScriptPoint.InsertItem)) Run(SessionScriptPoint.InsertItem, entity);
         }
@@ -313,13 +307,13 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>Takes the slot's item off unless it cannot leave or has no room (the original's unwield to the grid).</summary>
-        internal void TakeOff(EquipmentSlot slot, StepRecord step)
+        internal void TakeOff(EquipmentSlot slot, EquipBestStepRecord step)
         {
             var current = Worn[slot];
             // ARC-SCRIPT-042: a worn item with item event scripts stays when this plan runs none (ARC-MAGIC-1684: an NPC's plan runs them).
             if (!Runnable(current.Entity, current.ScriptPoints)) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemScriptUnsupported; return; }
-            // ARC-MAGIC-022: nor does it run a marked item's unwear.
-            if (current.ItemSpells) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemEffectUnsupported; return; }
+            // ARC-MAGIC-022: nor does it run a marked item's unwear without the executors.
+            if (current.ItemSpells && Spells is not { Run: true }) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemEffectUnsupported; return; }
             if (EquipmentRules.CheckRemove(current.Item) is var refusal and not EquipmentRefusal.None) { step.Refusal = refusal; return; }
             var verdict = Insert(current);
             if (verdict != SessionInsertVerdict.Accepted) { step.Verdict = verdict; return; }
@@ -331,17 +325,18 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>The original's wield: the wear check again, the item's and the occupant's remove checks, the occupant's insert.</summary>
-        internal void Wield(string entity, EquipmentSlot slot, StepRecord step)
+        internal void Wield(string entity, EquipmentSlot slot, EquipBestStepRecord step)
         {
             Worn.TryGetValue(slot, out var current);
             if (current?.Entity == entity) return;
             var facts = Facts[entity];
             var points = EquipmentDomain.MovePoints(facts.ScriptPoints);
             var unsupported = !Runnable(entity, points) ? GameSessionFailure.ItemScriptUnsupported
-                : facts.HasItemSpells ? GameSessionFailure.ItemEffectUnsupported : GameSessionFailure.None;
+                : facts.HasItemSpells && Spells?.Knows(entity) != true ? GameSessionFailure.ItemEffectUnsupported : GameSessionFailure.None;
+            Fresh();
             if (unsupported != GameSessionFailure.None) { step.Unsupported = entity; step.Failure = unsupported; return; }
             if (current is not null && !Runnable(current.Entity, current.ScriptPoints)) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemScriptUnsupported; return; }
-            if (current?.ItemSpells == true) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemEffectUnsupported; return; }
+            if (current?.ItemSpells == true && Spells is not { Run: true }) { step.Unsupported = current.Entity; step.Failure = GameSessionFailure.ItemEffectUnsupported; return; }
             var worn = Worn.ToDictionary(pair => pair.Key, pair => pair.Value.Item);
             var refusal = EquipmentRules.CheckWear(facts.Item, slot, Wearer, worn);
             if (refusal == EquipmentRefusal.None && EquipmentRules.NeedsArtCheck(facts.Item, slot))
@@ -373,7 +368,7 @@ public sealed partial class GameSessionOwner
             }
             InsertionRuns(entity, points, wield: true);
             if (previous is not null) Worn.Remove(previous.Slot);
-            Worn[slot] = new(slot, entity, facts.Item) { ScriptPoints = points };
+            Worn[slot] = new(slot, entity, facts.Item) { ScriptPoints = points, ItemSpells = facts.HasItemSpells };
             step.Wielded = entity;
         }
 

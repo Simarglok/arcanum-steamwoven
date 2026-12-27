@@ -93,7 +93,7 @@ public partial class LauncherPanel
         ArgumentNullException.ThrowIfNull(screen);
         _steamGuide.Visible = screen.SteamGuideOpen;
         // The panel takes the place of the help text and of the three rarely changed options, so the screen still fits 1280x800 (ARC-UI-3432).
-        _hint.Visible = _holdToQuit.Visible = _renderThread.Visible = _debugMode.Visible = !screen.SteamGuideOpen;
+        _hint.Visible = _quitRow.Visible = _renderThread.Visible = _debugMode.Visible = !screen.SteamGuideOpen;
         _steam.Disabled = _steamImport.Disabled = _steamChooseSource.Disabled = _steamChooseTarget.Disabled = screen.Busy;
         for (var i = 0; i < _steamStages.Count; i++)
             _steamStages[i].Modulate = i != (int)screen.SteamStage ? SteamDim : screen.SteamFailed ? SteamRefused : SteamMarked;
