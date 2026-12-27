@@ -1,6 +1,5 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
-using Arcanum.Simulation;
 using Arcanum.Simulation.Magic;
 
 namespace Arcanum.World;
@@ -25,21 +24,20 @@ public static class AreaPointerPick
     /// <param name="map">The shown map's objects; null: nothing is known of the body, it stays.</param>
     /// <param name="mask">What the pointer asks of an object: <see cref="HoverMask"/> or <see cref="PressMask"/>.</param>
     /// <param name="passable">Whether the pick may name an object of the tile: one the view knows and does not see through.</param>
-    [OriginalFunction(0x4F28A0, OriginalFunctionScope.Partial)]
     public static AreaObjectKey? Settle(AreaObjectKey? found, GameSessionOwner? session, AreaSpellCastMap? map, SpellLocation? tile, ulong mask, Func<AreaObjectKey, bool> passable)
     {
         ArgumentNullException.ThrowIfNull(passable);
         // Asked first, as nearly every body stands unhidden: a body its map data hides is not drawn and so never found, and what else the test refuses (destroyed, switched off) the view does not pick.
         if (found is not { } body || session is null || map?.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0) return found;
-        if (map.Object(id) is not { } candidate || Passes(session, map, candidate, mask)) return found;
+        if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
         if (tile is not { } at) return null;
         foreach (var listed in map.ObjectsAt(at, SpellUiRules.PickTileTypes))
-            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Passes(session, map, listed, mask) && map.Row(listed.Id)?.Key is { } key && passable(key)) return key;
+            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Accepts(session, map, listed, mask) && map.Row(listed.Id)?.Key is { } key && passable(key)) return key;
         return null;
     }
 
     /// <summary>Whether the area test (0x4F2D20) passes <paramref name="candidate"/> with the flags it has now for <paramref name="mask"/>: never one that is destroyed, switched off or hidden (don't-draw) and awake.</summary>
-    public static bool Passes(GameSessionOwner session, AreaSpellCastMap map, SpellTargetObject candidate, ulong mask = HoverMask)
+    public static bool Accepts(GameSessionOwner session, AreaSpellCastMap map, SpellTargetObject candidate, ulong mask = HoverMask)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(candidate);
