@@ -250,7 +250,7 @@ public sealed class AreaConversationHost
         return speaker;
     }
 
-    // The NPCs without a dialog script a scripted start has listed: speakers for the open talk and its ports, never for a click, which goes to the greeter as before.
+    // The NPCs without a dialog script a scripted start has listed: speakers from then on until the host is replaced, never for a click, which goes to the greeter as before.
     private readonly HashSet<AreaSpeaker> _scriptedTalkers = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
@@ -312,7 +312,7 @@ public sealed class AreaConversationHost
         if (_speakers.FirstOrDefault(listed => listed.Row.Key == template.Key || AreaConversationState.EntityId(listed.Row) == template.Entity) is { } known)
         {
             // An NPC a script talked with before it joined the party is the companion from now on.
-            if (_party && _scriptedTalkers.Remove(known)) _visitorFacts[template.Key] = template.Facts;
+            if (_party && _scriptedTalkers.Remove(known)) _visitorFacts[known.Row.Key] = template.Facts;
             return known;
         }
         if (!_party) return null;

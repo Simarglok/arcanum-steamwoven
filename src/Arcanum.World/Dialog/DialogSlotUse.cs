@@ -14,8 +14,8 @@ internal static partial class DialogSlotUse
     // A negative number is a line of the dialog script, not a node.
     [GeneratedRegex("(?<![-0-9])[0-9]+")] private static partial Regex Number();
 
-    // The action operations that name a node: final line, join, unwait, expert teacher.
-    private static readonly string[] Transfers = ["fl", "jo", "uw", "et"];
+    // An action operation that names a node (final line, join, unwait, expert teacher) with its operands: the grammar needs no comma before the next operation, which begins at the next letter.
+    [GeneratedRegex("(?:fl|jo|uw|et)[^a-z]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Transfer();
 
     public static bool Reaches(DlgDocument document, int start)
     {
@@ -33,10 +33,9 @@ internal static partial class DialogSlotUse
             // Only a generated text (a letter and a colon at its very start) names nodes; a number in a spoken line is speech.
             var generated = text.Length > 1 && text[1] == ':' && char.IsAsciiLetter(text[0]);
             if (generated && text[0] is ('q' or 'Q')) return records.Any(Uses);
-            // The replies of an NPC record are the player records that follow it.
-            if (record.Role == DlgRecordRole.Npc)
-                for (var reply = at + 1; reply < records.Count && records[reply].Role == DlgRecordRole.Player; reply++) open.Push(reply);
-            var named = Operations(record.Action).Where(operation => Transfers.Any(code => operation.StartsWith(code, StringComparison.OrdinalIgnoreCase)));
+            // The replies of a node are the player records that follow it; a transfer or a response may name a player record as a node too.
+            for (var reply = at + 1; reply < records.Count && records[reply].Role == DlgRecordRole.Player; reply++) open.Push(reply);
+            var named = Transfer().Matches(Text(record.Action)).Select(operation => operation.Value);
             foreach (Match number in named.Append(generated ? text : string.Empty).Append(Text(record.Response)).SelectMany(part => Number().Matches(part)))
                 if (int.TryParse(number.ValueSpan, out var id))
                     foreach (var next in byId[id]) open.Push(next);
@@ -44,11 +43,9 @@ internal static partial class DialogSlotUse
         return false;
     }
 
-    private static bool Uses(DlgRecord record) => Operations(record.Condition).Concat(Operations(record.Action))
-        .Any(operation => operation.StartsWith("lf", StringComparison.OrdinalIgnoreCase) || operation.StartsWith("lc", StringComparison.OrdinalIgnoreCase));
-
-    // Operations are comma-separated, the opcode their first two letters, case-insensitive, as the conversation grammar reads them.
-    private static IEnumerable<string> Operations(DlgField field) => Text(field).Split(',').Select(operation => operation.TrimStart(' ', '\t'));
+    // The two letters anywhere in the field: the grammar skips what lies between operations, so no separator can be asked for.
+    private static bool Uses(DlgRecord record) => new[] { Text(record.Condition), Text(record.Action) }
+        .Any(field => field.Contains("lf", StringComparison.OrdinalIgnoreCase) || field.Contains("lc", StringComparison.OrdinalIgnoreCase));
 
     private static string Text(DlgField field) => Encoding.Latin1.GetString([.. field.Bytes]);
 }

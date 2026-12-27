@@ -239,6 +239,10 @@ public sealed class AreaGreeterTests
     [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{jo 0 1}", true, DisplayName = "a join")]
     [DataRow("{5}{A.}{}{}{}{}{}{6}{q:1000}{}{1}{}{0}{}", true, DisplayName = "a quest reply")]
     [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{lc 1 2}", true, DisplayName = "its own reply")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{jo 0 10 lf30 1}", true, DisplayName = "a flag behind a join without a comma")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{gf 5 1 lf 2 1}{0}{}", true, DisplayName = "a condition without a comma")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{0}{gf 1 1 fl 1}", true, DisplayName = "a final line without a comma")]
+    [DataRow("{5}{A.}{}{}{}{}{}{6}{B.}{}{1}{}{21}{}{20}{C.}{}{}{}{}{}{21}{D.}{}{1}{}{0}{}{22}{E.}{}{1}{lf 1 0}{0}{}", true, DisplayName = "the records behind a player record taken as a node")]
     public void What_a_start_leads_to_is_followed(string start, bool reaches)
     {
         var read = Arcanum.Data.DlgReader.Read(Encoding.ASCII.GetBytes("{1}{Hello.}{}{}{}{}{}{2}{Flag.}{}{1}{lf 1 0}{0}{}" + start), Arcanum.Data.Scripts.ScriptContent.OriginalDialogs);
