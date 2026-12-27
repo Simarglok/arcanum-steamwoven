@@ -84,8 +84,10 @@ and saves the charges the spells spend. The other events are later slices (see [
   a monster body ends (`EquipBest`) wield an item with item spells as a wear of the player's does: `Equip` and `Unequip` with the standing executors, so the
   choice gets its mark and its wear spells and an occupant its unwear ([R6351-1](../research/ledger/ARC-MAGIC-6351.md)). Without executors, or with ones that do not know the item, the step
   names it (`ItemEffectUnsupported`) and it stays in the pack. At the end of a Disarm the wear fires inside the run rules, so it waits as the drop's
-  steps do (`SessionItemTriggers.Fire` goes through `RunOrDefer`) and comes after them, in the original's order. An NPC's choice still refuses such an item
-  ([#6362](https://github.com/Simarglok/arcanum-steamwoven/issues/6362)).
+  steps do (`SessionItemTriggers.Fire` goes through `RunOrDefer`) and comes after them, in the original's order.
+- **An NPC's best-items choice.** The AI gate's re-wield, the regeneration's wield and the one after a Trait ends (`RewieldNpc`, `WieldNpcBest`) move items with item spells too, over a host that gives
+  the NPC's script context: the standing executors run with the NPC as the holder, the unwear before the wield off 25 and the wear before the wield on 24 (`NpcWieldSpells`, [R6362-1](../research/ledger/ARC-MAGIC-6362.md)).
+  Without executors, or for a chosen item they do not know as the NPC's, the step names it (`ItemEffectUnsupported`) and it stays in the pack; a worn one then stays on.
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks

@@ -129,6 +129,7 @@ public sealed class QuestScenarioCastRealDataTests
     {
         public List<(string Item, string Holder, string? Known)> Calls { get; } = [];
         public bool Supports(string item) => inner.Supports(item);
+        public bool Supports(string item, string holder) => inner.Supports(item, holder);
         public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null)
         {
             Calls.Add((item, holder, caster.Item(item)?.Holder));

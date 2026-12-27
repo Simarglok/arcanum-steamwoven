@@ -88,6 +88,9 @@ public interface ISessionItemTriggers
     /// ARC-MAGIC-022 the session saves the charges its spells spend). The host must cast in the same session as the move that asks.</summary>
     bool Supports(string item);
 
+    /// <summary>Whether <paramref name="item"/>'s spells can run through this host with <paramref name="holder"/> (the hero or an NPC that dresses itself) as the holder.</summary>
+    bool Supports(string item, string holder) => Supports(item);
+
     /// <summary>The executor for one item of <paramref name="holder"/>; <paramref name="other"/> is the event's other object (since
     /// ARC-MAGIC-023: an attack's other party), the aim of <c>Target_Attacker</c>. ARC-MAGIC-025: <paramref name="tile"/> is the aim
     /// of <c>Parent_Atks_Location</c> (0x4CBDB0's tile) and <paramref name="runOther"/> the attacker global 0x5FF618 the executor
@@ -370,6 +373,8 @@ public sealed class SessionItemTriggers(SessionSpellCaster caster, ISessionComba
     private readonly ISessionCombatWorld _combat = combat ?? throw new ArgumentNullException(nameof(combat));
 
     public bool Supports(string item) => _caster.Item(item) is { Holder: SessionSpellCaster.Hero };
+
+    public bool Supports(string item, string holder) => _caster.Item(item)?.Holder == holder;
 
     public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default,
         string? runOther = null) =>
