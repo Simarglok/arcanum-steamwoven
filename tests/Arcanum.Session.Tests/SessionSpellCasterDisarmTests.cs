@@ -288,8 +288,8 @@ public sealed class SessionSpellCasterDisarmTests
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
         var map = new Map(owner, Npc(Rat), Npc(Thug)) { Worn = { [Hero] = new() { [EquipmentSlot.Weapon] = new("kit:1", Sturdy) } } };
         var caster = new SessionSpellCaster(owner, number => records.GetValueOrDefault(number), map, new Events(),
-            // As the client's lookup for an item that landed in a junk pile: it is known only while the hero wears it.
-            id => id == "kit:1" && owner.QueryEquipment().Worn.Any(worn => worn.Entity == id) ? new SessionItemSpells(id, Hero, (int)SessionItemType.Weapon, [150, 170, 10000, 10000, 10000], -1, 10) : null);
+            // As the client's lookup for an item that landed in a junk pile: it is not known once the placement has settled it (its decay runs).
+            id => id == "kit:1" && !owner.QueryItemDecays().Any(lying => lying.Entity == id) ? new SessionItemSpells(id, Hero, (int)SessionItemType.Weapon, [150, 170, 10000, 10000, 10000], -1, 10) : null);
         var triggers = new SessionItemTriggers(caster, new NoCombat());
         var wielded = owner.Equip(owner.Version, "kit:1", EquipmentSlot.Weapon, new(Kit[0].Kind, [], true, Blade()), (_, _) => true, Accept, triggers: triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, wielded.Disposition, $"{wielded.Failure}");
