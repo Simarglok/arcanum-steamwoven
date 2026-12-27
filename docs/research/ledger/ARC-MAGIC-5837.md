@@ -1,0 +1,10 @@
+# A junk pile under a spell, a blow and a destroy (ARC-MAGIC-5837)
+
+2026-12-27, F1: the decompiled C read, the assembly checked at the calls named, the numbers from the installed prototypes and maps, nothing run. Source: [#5837](https://github.com/Simarglok/arcanum-steamwoven/issues/5837). It continues [JP1 to JP9](items.md) and [DD1 to DD6](scripts.md).
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R5837-1 | prototype fill 0x468930, pile creation 0x466EF0 → 0x4ED8B0, damage step 0x4B4390 | Prototype 3043 has the object flags 0x404430, invulnerable (0x400000) among them, the container flags 0x9 and 100 hit points. A new pile keeps the flags, and none of the 21 placed records found is without the invulnerable one. The damage step returns at that flag before it writes hit points, so the break (0x43F1C0, which would only reset the damage) is never reached: pile and things stay as they are | Original |
+| R5837-2 | area test 0x4F2D20, pick 0x4F28A0 | Neither reads the description: a pile is a container with the invulnerable flag. A spell that spares the invulnerable (Disintegrate) refuses it, and the pick then tries the other objects of its tile, then the tile; any other spell takes it. Unseen Force takes it and pushes nothing (UO2). Who made a loose item is not asked either: the dynamic flag 0x2000 is not tested | Original |
+| R5837-3 | lockable test 0x441CF0, lock functions 0x441D40, 0x441DD0, 0x441F10 | The area test reads a pile's lock flags raw (locked), the lock functions answer "not locked" for description 3023. An unlock spell clears the bit and nothing seen changes | Original |
+| R5837-4 | destroy 0x43CCA0 of a filled pile | Not reached: goal 32 is never queued on an invulnerable object, and no installed script destroys a pile. The things would stay in the list of the destroyed pile, the invulnerable ones too (DD2), out of reach; each would still decay at its time, and the dissolve check would lay the last one on the tile again | Original (the end inferred); not built |

@@ -38,24 +38,27 @@ public static class AreaCritterLights
     /// ARC-RENDER-5795 (0x467E80, ledger RM3d): the saved primary lights of the visitors of the shown map: the companions of <paramref name="npcs"/> (<see cref="AreaCompanionGroup.WithCarried"/>) that its
     /// <paramref name="scene"/> does not list, and the <paramref name="fallen"/> (<see cref="AreaInventoryHost.FallenStands"/>), so those whose light only the plan of their home map has. The light belongs to the object, so it comes along:
     /// a companion's at the cell and offsets its pose is counted from (<see cref="Place"/>), a dead one's where the body lies (<c>Lies</c>: no pose moves it). Left out are those whose light the session recalculated
-    /// (<paramref name="recalculated"/>) and the created critters, whose saved light no map draws.
+    /// (<paramref name="recalculated"/>). A critter the session created (<paramref name="created"/>, <see cref="AreaAiHost.CreatedLit"/>) is in no map's plan either, so its light comes from its row, which
+    /// has its prototype's or its generator's fields, and stands where it stands or lies (0x442260, ledger R5857-1, ARC-RENDER-5857).
     /// </summary>
     public static IReadOnlyList<(ObjectLight Light, bool Lies)> Visitors(IReadOnlyList<AreaAiNpc> scene, IReadOnlyList<AreaAiNpc> npcs, IReadOnlyList<(AreaAiNpc Npc, int OffsetX, int OffsetY)> fallen,
-        IEnumerable<string> recalculated)
+        IReadOnlyList<AreaAiNpc> created, IEnumerable<string> recalculated)
     {
-        ArgumentNullException.ThrowIfNull(scene); ArgumentNullException.ThrowIfNull(npcs); ArgumentNullException.ThrowIfNull(fallen); ArgumentNullException.ThrowIfNull(recalculated);
+        ArgumentNullException.ThrowIfNull(scene); ArgumentNullException.ThrowIfNull(npcs); ArgumentNullException.ThrowIfNull(fallen); ArgumentNullException.ThrowIfNull(created); ArgumentNullException.ThrowIfNull(recalculated);
         // WithCarried hands the scene itself back when nobody is carried here.
-        if (ReferenceEquals(scene, npcs) && fallen.Count == 0) return [];
+        if (ReferenceEquals(scene, npcs) && fallen.Count == 0 && created.Count == 0) return [];
         // The carried ones follow the scene's own there, so the scene is not walked: this runs at every revision of the session.
         var known = new HashSet<string>(recalculated, StringComparer.Ordinal);
         var lights = new List<(ObjectLight, bool)>();
         void Add(AreaAiNpc npc, int offsetX, int offsetY, bool lies)
         {
-            if (!known.Add(npc.Entity) || SessionCreatedObject.KindOf(npc.Entity) == SessionCreatedKind.Critter || ObjectLightReader.CritterPrimary(npc.Row) is not { } light) return;
+            if (!known.Add(npc.Entity) || ObjectLightReader.CritterPrimary(npc.Row) is not { } light) return;
             lights.Add((light with { X = npc.Origin.X, Y = npc.Origin.Y, OffsetX = offsetX, OffsetY = offsetY }, lies));
         }
         for (var i = scene.Count; i < npcs.Count; i++) Add(npcs[i], npcs[i].MapOffset.X, npcs[i].MapOffset.Y, false);
         foreach (var (npc, offsetX, offsetY) in fallen) Add(npc, offsetX, offsetY, true);
+        // The movers keep the pose of a created critter that died on this map, so its body is stood by it as a map NPC's is.
+        foreach (var npc in created) Add(npc, npc.MapOffset.X, npc.MapOffset.Y, false);
         return lights;
     }
 

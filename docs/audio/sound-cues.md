@@ -64,7 +64,9 @@ read: `Item` (with a holder's aptitude, the magic weight adjustment scaled by `E
 as the original adds it only for a held item), `Critter` (with the ground tile's class), `HitTarget`
 (a critter's body armour), `LocalPc` (absent or off), `AttackStart` (the use sound) and `Result`, which turns a resolved attack
 (`AttackResolution`) of any attacker on any target into its ordered result cues (SN41): none while its
-projectile flies, and a critical miss's on the attacker.
+projectile flies, and a critical miss's on the attacker. `TrapShotHit` is the strike of a trap's shot (SN42):
+a bare-handed hit on what was struck, heard from the shooter object. The bow of the shot is the fired trap's own
+eye candy entry, which `AreaEyeCandyHost.PlayTrapFired` sounds at the triggerer.
 
 ## Installed data
 

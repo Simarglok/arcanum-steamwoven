@@ -32,7 +32,7 @@ public sealed class AreaDetonatorOriginalTests
         var inventory = new AreaInventoryHost([build.Map!], scripts: content) { EffectRules = AreaInsertDestroyOriginalTests.InstalledEffects(root) };
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var combat = new AreaCombatHost(inventory, session: () => session);
-        var data = AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Arcanum.dat")).Data ?? throw new AssertFailedException("spell data");
+        var data = AreaSpellsPage.LoadData(Path.Combine(root, "modules", "Arcanum.dat"), Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data ?? throw new AssertFailedException("spell data");
         var records = Enumerable.Range(0, SpellRecord.Count).Select(n => SessionSpellRecords.Translate(data.Records[n])!).ToArray();
         var dropped = session.QueryActor().Cell;
         var hero = dropped;

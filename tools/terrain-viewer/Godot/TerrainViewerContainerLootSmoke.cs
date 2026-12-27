@@ -113,6 +113,7 @@ public partial class ViewerToolsApp
         OpenContainer(crate);
         Require(_lastContainerOpen is { Outcome: AreaContainerOpenOutcome.Opened, Generation: null }, "a second open generates nothing");
         RequireArranged("second open after the takes");
+        GD.Print($"ARC-WORLD-101 container give coins={GiveTwoCoinsAndBack(Require)}");
         EndInventory();
 
         string lockedResult = "NONE";

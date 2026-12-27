@@ -642,7 +642,8 @@ with facts joins through the session's forced join, as a script follow does; the
 dialogs that offer a `JO` from their start are rare (see the dialog census). It
 follows the player placed 6 cells away (on a cell it can walk to) to within 2
 and is drawn there,
-unless a roof over its cell hides it (the player outside the building).
+unless a roof over its cell hides it (the player outside the building). The
+stage `follow-town` runs the same follow smoke alone in the town window.
 The transfer smoke then carries it (`ARC-WORLD-037 native-smoke carry PASS`:
 it stands with the player on the destination and is drawn there, or hidden by a
 roof). A companion is covered by a roof at the cell it stands on, not at its T0

@@ -170,21 +170,37 @@ public partial class ViewerToolsApp
             Fated();
             _lastPickPocket = null;
             // The fated plant: a drag from the hero's grid to a free place of the victim's shown rows in the original look, else Plant.
-            var placed = panel.ViewForSelfTest!.Grid.FirstOrDefault(i => i.Entity == item);
-            var spot = Enumerable.Range(grid.LootScroll * AreaLootArtLayout.Columns, AreaLootArtLayout.ShownRows * AreaLootArtLayout.Columns)
-                .Cast<int?>().FirstOrDefault(location => AreaLootArtLayout.ItemAt(panel.ViewForSelfTest!.LootGrid, location!.Value) is null);
-            if (art && placed is not null && spot is { } location)
+            async Task Plant(string entity, string step)
             {
-                grid.PressAt(AreaInventoryGridArea.CellCentre(placed.Slot));
-                Require(grid.Held is { Partner: false } held && held.Entity == item, "the press on the hero's grid holds the stolen item");
-                grid.ReleaseAt(new(AreaLootArtLayout.GridX + (location % AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels,
-                    AreaLootArtLayout.GridY + (location / AreaLootArtLayout.Columns - grid.LootScroll + .5f) * AreaLootArtLayout.CellPixels));
-                await Attempted();
-                dragged += "+plant";
+                var placed = panel.ViewForSelfTest!.Grid.FirstOrDefault(i => i.Entity == entity);
+                var spot = Enumerable.Range(grid.LootScroll * AreaLootArtLayout.Columns, AreaLootArtLayout.ShownRows * AreaLootArtLayout.Columns)
+                    .Cast<int?>().FirstOrDefault(location => AreaLootArtLayout.ItemAt(panel.ViewForSelfTest!.LootGrid, location!.Value) is null);
+                if (art && placed is not null && spot is { } location)
+                {
+                    grid.PressAt(AreaInventoryGridArea.CellCentre(placed.Slot));
+                    Require(grid.Held is { Partner: false } held && held.Entity == entity, "the press on the hero's grid holds " + entity);
+                    grid.ReleaseAt(new(AreaLootArtLayout.GridX + (location % AreaLootArtLayout.Columns + .5f) * AreaLootArtLayout.CellPixels,
+                        AreaLootArtLayout.GridY + (location / AreaLootArtLayout.Columns - grid.LootScroll + .5f) * AreaLootArtLayout.CellPixels));
+                    await Attempted();
+                    dragged += step;
+                }
+                else { _inventoryPanel.EmitPlantForSelfTest(entity); await Attempted(); }
             }
-            else { _inventoryPanel.EmitPlantForSelfTest(item); await Attempted(); }
+            await Plant(item, "+plant");
             Require(_lastPickPocket is { Result: { Moved: 1, FateUsed: true, Alignment: null } }, "a fated plant: " + _inventoryStatus);
             Require(!HeroHolds(item) && VictimHolds(item), "the item moved back to the victim: " + _inventoryStatus);
+            // The hero's coins go the same way, at most 100 of them and with no quantity window (ARC-SKILLS-5776, PP10, R5776-1).
+            if (InventoryOpen && session.QueryGold() is > 0 and var coins)
+            {
+                var victimCoins = session.QueryNpcGold(victim) ?? 0;
+                var planted = Math.Min(coins, 100);
+                Fated();
+                _lastPickPocket = null;
+                await Plant(SessionHeroGrid.GoldEntity, "+coins");
+                Require(_lastPickPocket is { Result: { FateUsed: true, Alignment: null } coin } && coin.Moved == planted, "a fated plant of coins: " + _inventoryStatus);
+                Require(session.QueryGold() == coins - planted && session.QueryNpcGold(victim) == victimCoins + planted, "the coins moved to the victim: " + _inventoryStatus);
+                GD.Print($"ARC-SKILLS-5776 native-smoke plant-coins PASS moved={planted} hero={coins}->{session.QueryGold()} victim={victimCoins}->{session.QueryNpcGold(victim)} status=\"{_inventoryStatus}\"");
+            }
             // ARC-UI-1925 (IW35, IW45): the hero's doll slots: a worn item planted and stolen back by drag, a steal onto an occupied slot refused.
             if (art && InventoryOpen && grid.HeroTogglesShown) GD.Print($"ARC-UI-1925 pickpocket {await HeroDollStealMovesStepAsync(grid, panel, session, Fated, Attempted, HeroHolds, VictimHolds)}");
 

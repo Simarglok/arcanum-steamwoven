@@ -49,7 +49,7 @@ public sealed class QuestScenarioDominatedLightRealDataTests
         var group = there.Group()!;
         Assert.IsTrue(group.Companions.Any(c => c.Entity == entity), "it stands on the destination: " + group.Status());
         IReadOnlyList<AreaAiNpc> scene = [.. there.Area.Snapshot.Objects.Where(o => o.Type == 16 && o.WorldX is not null).Select(o => new AreaAiNpc(AreaConversationState.EntityId(o), o, default))];
-        var light = AreaCritterLights.Visitors(scene, AreaCompanionGroup.WithCarried(scene, group), [], []).Single(one => one.Light.Object == row.Key);
+        var light = AreaCritterLights.Visitors(scene, AreaCompanionGroup.WithCarried(scene, group), [], [], []).Single(one => one.Light.Object == row.Key);
         Assert.IsFalse(light.Lies);
         var pose = group.Poses().Single(p => p.Key == row.Key);
         var stood = AreaCritterLights.Place(light.Light, pose);

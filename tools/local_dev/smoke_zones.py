@@ -185,7 +185,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.World/Interface/AreaCellPicking.cs", (CONTAINER_CLICK,), "cell picking"), ("src/Arcanum.World/*/AreaHover*", (CONTAINER_CLICK,), "hover"),
     ("src/Arcanum.World/Items/AreaContainerLoot.cs", (CONTAINER_CLICK,), "container loot"),
     ("src/Arcanum.World/Locks/AreaLockpicks.cs", (CONTAINER_CLICK,), "locks"), ("src/Arcanum.Simulation/Locks/", (CONTAINER_CLICK,), "locks"),
-    ("src/Arcanum.Session/Locks/GameSessionLocks.cs", (CONTAINER_CLICK,), "locks"), ("src/Arcanum.Session/Skills/GameSessionPickLock.cs", (CONTAINER_CLICK,), "locks"),
+    ("src/Arcanum.Session/Locks/GameSessionLocks.cs", (CONTAINER_CLICK,), "locks"), ("src/Arcanum.Session/Locks/LockKeySearch.cs", (CONTAINER_CLICK,), "locks"), ("src/Arcanum.Session/Skills/GameSessionPickLock.cs", (CONTAINER_CLICK,), "locks"),
     # crash-site: the pinned exterior, the cave, their inputs
     ("src/Arcanum.World/Maps/CrashSiteProfile.cs", (CRASH_SITE,), "Crash Site profile"),
     ("src/Arcanum.World/ChangeOfPlace/AreaTransition.cs", (CRASH_SITE,), "map transitions"), ("src/Arcanum.World/Locks/AreaPortals.cs", (CRASH_SITE,), "portals"),

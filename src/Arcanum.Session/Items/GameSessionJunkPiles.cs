@@ -34,45 +34,35 @@ public sealed record SessionJunkPile(string Entity, SessionMapId Map, CellCoord 
 /// <summary>A junk pile of one map as <see cref="SessionMapInventory.JunkPiles"/> lists it: its entity, cell and items.</summary>
 public sealed record SessionJunkPileInventory(string Entity, CellCoord Cell, IReadOnlyList<SessionInventoryItem> Items);
 
-public sealed partial class GameSessionOwner
+public sealed partial class GameSessionOwner : IDropPort
 {
-    /// <summary>
-    /// ARC-WORLD-063: the drop's placement (0x466E50 → 0x466EF0, ledger JP1–JP3): an item the session laid on the ground at
-    /// <paramref name="cell"/> of <paramref name="map"/> joins the first of the cell's junk piles with room for it, or, when loose items
-    /// lie there, a new pile is made from them (each that fits, in ground order; a loose item whose get or insert-item script the
-    /// session would have to run stays on the ground) and the item joins it when it fits; else it stays loose. The drop's caller then
-    /// schedules its decay. <paramref name="notYetDropped"/> are items the caller lays on the ground after this one (a spill drops
-    /// its items one by one). The session runs no script here: an item with an insert-item script stays loose and makes no pile
-    /// (Not ready). Beyond <see cref="SessionJunkPile.MaxPiles"/> or <see cref="SessionJunkPile.MaxItems"/> nothing is piled (project bound).
-    /// </summary>
-    [Arcanum.Simulation.OriginalFunction(0x466E50, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    internal void SettleDrop(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped = null)
+    /// <inheritdoc cref="DropPlacement.Settle"/>
+    internal void SettleDrop(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped = null) => _drops.Settle(entity, map, cell, notYetDropped);
+
+    // A move between the hero and the pile the loot window shows: what its scripts destroy there does not dissolve the pile (JP5). Null: no pile, the move alone.
+    private T WithLootedPile<T>(string? pile, Func<T> move)
     {
-        if (_inventory.Objects.PileOf(entity) is not null || Scripted(entity, SessionScriptPoint.InsertItem)) return;
-        var (width, height) = GridSize(entity);
-        var piles = _inventory.Objects.Piles.Where(pile => pile.Map == map && pile.Cell == cell).ToArray();
-        var loose = LooseAt(map, cell).Where(item => item != entity && notYetDropped?.Contains(item) != true).ToArray();
-        var placement = JunkPileRules.Place(
-            piles.Select(pile => (IReadOnlyList<bool>)InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows)).ToArray(),
-            loose.Select(item => { var (w, h) = GridSize(item); return new JunkPileLooseItem(w, h, !Scripted(item, SessionScriptPoint.Get) && !Scripted(item, SessionScriptPoint.InsertItem)); }).ToArray(),
-            width, height);
-        switch (placement.Kind)
-        {
-            case JunkPilePlacementKind.JoinPile:
-                if (_inventory.Objects.PileItems >= SessionJunkPile.MaxItems) return;
-                var pile = piles[placement.Pile];
-                _inventory.JoinPile(pile, new(entity, placement.Slot, width, height));
-                break;
-            case JunkPilePlacementKind.NewPile:
-                var items = new List<SessionJunkPileItem>();
-                for (var i = 0; i < loose.Length; i++)
-                    if (placement.Swept[i] >= 0) { var (w, h) = GridSize(loose[i]); items.Add(new(loose[i], placement.Swept[i], w, h)); }
-                if (placement.Slot >= 0) items.Add(new(entity, placement.Slot, width, height));
-                // The original leaves a new pile that took nothing standing; so does the session (an empty pile).
-                if (CreateJunkPile(map, cell, items) is null) return;
-                // The swept items keep their decay events: in a junk pile an item still decays, so the pickup's cancel leaves them (ID4).
-                break;
-        }
+        var outer = _lootedPile;
+        _lootedPile = pile ?? outer;
+        try { return move(); }
+        finally { _lootedPile = outer; }
+    }
+
+    // What the placement asks back (IDropPort).
+    IReadOnlyList<string> IDropPort.LooseAt(SessionMapId map, CellCoord cell) => LooseAt(map, cell);
+    (int Width, int Height) IDropPort.GridSize(string entity) => GridSize(entity);
+    bool IDropPort.HasScript(string entity, int point) => Scripted(entity, point);
+    // The last quarter of each record store is left to the caller: a body's or container's walk checked before its first drop that what it destroys and lays down fits.
+    bool IDropPort.CanMerge(int stacks) => Spare(_durability.Count, _limits.MaxDurabilityRecords) >= stacks && Spare(GoldRecordCount, _limits.MaxGoldRecords) >= stacks && Spare(AmmoRecordCount, _limits.MaxAmmoRecords) >= stacks;
+    private static int Spare(int count, int limit) => limit - limit / 4 - count;
+    SessionJunkPile? IDropPort.CreatePile(SessionMapId map, CellCoord cell, IReadOnlyList<SessionJunkPileItem> items) => CreateJunkPile(map, cell, items);
+    void IDropPort.Destroy(string entity) { CancelDecay(entity); DestroyObject(entity); }
+    long? IDropPort.DropDeadline(string entity) => NoDecay(entity) ? null : _clock.QueryClockSnapshot().GameTimestampMs + Arcanum.Simulation.Items.ItemDecayRules.DelayMs;
+    long? IDropPort.DecayDeadline(string entity) => _events.QueryPending(SessionEventKinds.ItemDecay).Where(e => e.Payload.Entities[0].Code == entity).Select(e => (long?)e.DeadlineMs).FirstOrDefault();
+    void IDropPort.DecayAt(string entity, SessionMapId map, long? deadlineMs)
+    {
+        if (deadlineMs is { } at) ScheduleDecay(entity, map, Math.Max(0, at - _clock.QueryClockSnapshot().GameTimestampMs));
+        else CancelDecay(entity);
     }
 
     /// <summary>
@@ -235,10 +225,7 @@ public sealed partial class GameSessionOwner
     private InventoryMutationResult LootJunkPile(SessionJunkPile pile, string item, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)
     {
         // The window shows the pile while it is looted, so a destroy inside the loot (an ammunition stack that merged) leaves it standing.
-        var outer = _lootedPile;
-        _lootedPile = pile.Entity;
-        try { return LootJunkPileItem(pile, item, insertCheck, scripts); }
-        finally { _lootedPile = outer; }
+        return WithLootedPile(pile.Entity, () => LootJunkPileItem(pile, item, insertCheck, scripts));
     }
 
     private InventoryMutationResult LootJunkPileItem(SessionJunkPile pile, string item, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts)

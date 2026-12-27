@@ -34,7 +34,7 @@ Read in the redraw 0x576520 and the open 0x572340; rows [IW20–IW25](../researc
 | Pack background | 221 `Inventor` 442 × 400 | (358, 0) | grid 10 × 12 cells of 32 from (368, 8) (IW14) |
 | Empty wear slot | 241–249 `CVR_*` | the slot's top-left (table 0x5CAC58) | table 0x5CAF58; a held worn item's slot also shows its cover |
 | Worn item | item art | centred in the slot | weapons and armour draw their paper-doll art (fields 0x71, 0x97), others the inventory art (0x5D) |
-| Grid item | inventory art (0x5D) | centred in its cells | cell size of an item from 0x461780 (its art's size) |
+| Grid item | inventory art (0x5D) | centred in its cells | cell size of an item from 0x461780 (its art's size); a broken item red ([R5763-1](../research/ledger/ARC-UI-5763.md)) |
 | Drop box | 224 off / 225 on, 348 refused | (703, 344), hit area = art 80 × 43 | "on" while a held item is over it |
 | Use box | 342 off / 343 on, 347 refused | (703, 290), hit area = art 80 × 43 | "refused" only in modes 1–3 |
 | Lines | font 0x682C74 | (145, 29), (145, 44), (145, 59), 185 × 15 | `inven_ui.mes` 9 + 6, 10 + `critter.mes` 18 + level, 11 + speed |
@@ -132,13 +132,12 @@ Done in the viewer: the backgrounds, the image, the name and quote line in the o
 wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the hero's grid, counts and boxes, the gamble box in its off art,
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
 session (PROJECT: into the hero's first free cells, a stack whole), and a right release on an item moves it to the other side the same
-way (IW36); the quote line shows a PROJECT quote text (`Buy NAME: N`) on a resting
-pointer and the trade messages; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
+way (IW36); the quote line shows the merchant's own line for the item under a resting
+pointer (ARC-SCRIPT-5756), which a finished trade leaves (ARC-SCRIPT-6258), and the refusals; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,
 IW34; [menu windows plan](#menu-windows-plan-arc-ui-058) item 5).
 
-The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the gamble (check 0x579840, gamble 0x579B60, the box's on and refused arts), the
-generated quote phrases (0x413490 and its neighbours, `gd_*` lines), the count dialog for stacks, the hero's grid moves and drop and use
+The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the gamble (check 0x579840, gamble 0x579B60, the box's on and refused arts), the count dialog for stacks, the hero's grid moves and drop and use
 boxes inside the barter window, the follower's weight lines, the scroll bar's art.
 
 ARC-UI-1917 built the merchant's doll view and its two toggles in the barter window (IW29, IW30): the buttons 338 and 339 at (8, 123) and (46, 123), the toggle clear at every open;

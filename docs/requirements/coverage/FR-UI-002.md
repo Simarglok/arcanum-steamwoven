@@ -38,7 +38,7 @@ The bars, the clock with the Sleep button, the follower panel with its scroll ar
 
 ## Left
 
-A drop on a hotkey slot is silent (no issue), and the slots preview no action points (no issue, FR-COMBAT-011).
+A drop on a hotkey slot plays the item's drop sound (ARC-UI-5762, R5762-2). The slots preview no action points (no issue, FR-COMBAT-011).
 
 A follower without a portrait shows its first letters instead of its body (no issue).
 

@@ -18,11 +18,11 @@ The hero's keys (ARC-WORLD-123, the `heroKeys` list in the session) are read by 
 
 Door runs are saved in the save since ARC-DEV-208 (MIG14 S2).
 
-The unlock script of a door runs at its open attempt (ARC-SCRIPT-2860), a trapped door meets its trap (ARC-WORLD-1581) and an NPC's own keys open an always locked door (ARC-AI-4171).
+The unlock script of a door runs at its open attempt (ARC-SCRIPT-2860), a trapped door meets its trap (ARC-WORLD-1581) and an NPC's own keys open an always locked door (ARC-AI-4171), and a follower's keys open doors for the hero (ARC-WORLD-5755).
 
 ## Left
 
-The keys the followers carry and the key ring as an item (no issue, FR-ITEM-004).
+The key ring as an item ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
 
 ## Documents
 

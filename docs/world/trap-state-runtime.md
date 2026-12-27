@@ -117,7 +117,7 @@ or the triggerer alone for radius 0, none without a triggerer):
   then the victim's taking-damage script is asked with the shooter as the attacker, the damage step takes the amount in the
   normal slot and the hit effect of a PC or NPC victim runs. The victim's result carries the damage step's own outcome and
   the shooter. The player credit of a PC-placed trap is lost in a shot (the result's `Killer` is null: the strike's context
-  names the shooter as the damage source, TT15). The strike also calls the shooter's critter-hits script point (0x4B2F60, not run) and the sound cue draws one random (0x4F0BF0, not drawn: the project draws no sound cues). The hit effect (0x4B6930) runs whatever the damage step did, a veto and an invulnerable target included.
+  names the shooter as the damage source, TT15). The strike also calls the shooter's critter-hits script point (0x4B2F60, not run) and sounds as a bare-handed hit at the shooter object ([SN42](../research/audio-evidence.md), ARC-UI-5865; its one random is drawn by the presentation's generator). The hit effect (0x4B6930) runs whatever the damage step did, a veto and an invulnerable target included.
   ARC-TECHNOLOGY-1635 (the missile): the strike does not follow the dispatcher when the host flies the missile (`SessionSpellCaster.LaunchTrapShot`, set by the viewer and the quest kit; the missile is `AreaProjectileFlights.LaunchTrapShot`, `Arcanum.World`): after the spell the session makes a shot of its own
   (`GameSessionOwner.BeginTrapShot`: shooter object, victim, amount; the 16 shots in flight are shared with the hero's and the NPCs' shots, so a full budget strikes at once and, while trap missiles fly, a hero's own ranged attack or throw can be refused for the budget) and the host launches one projectile of the default art (scenery art 0, faced along its line, drawn)
   from the shooter object's tile to the victim's location. Where the missile meets the victim on the line (`SessionSpellCaster.StrikeTrapShot`) the event and the damage described above run; a victim that left the line is
@@ -293,7 +293,7 @@ A plan goes round a trap its walker knows when the detour costs less: a step ont
   and the drawing of a spotted trap object (the area data resolves no body for a don't-draw
   object yet).
 - The shooter list's exact rectangle around the triggerer (TT12); the floating line and the eye candy of a fired run, and the damage effect (TT14),
-  are the host's presentation.
+  are the host's presentation. The eye candy entries that only sound (30002, 30003) are played (ARC-UI-5865), those with a picture not yet ([#6243](https://github.com/Simarglok/arcanum-steamwoven/issues/6243)).
 - The multiplayer per-player lists. (Trap devices the player places: [placed devices](trap-device-runtime.md).)
 
 ## Census of Bessie Toone's mine (ARC-WORLD-4190)
