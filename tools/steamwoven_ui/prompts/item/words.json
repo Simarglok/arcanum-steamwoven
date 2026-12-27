@@ -591,7 +591,8 @@
   },
   "inventory:i_quinine.art": {
    "subject": "a flat dark bottle lying on its side, the neck to the left, with a coral red label, and seven small red pills under it",
-   "details": "the short dark olive-grey neck with its thick lip and a pale soft light along the middle; the dark grey-olive glass of the body as a plain even frame all round the label, with rounded shoulders at the left and square corners at the right; the label: white at its rounded left end, a white line at the right end, plain coral red between, with two pale curved ribbons that run from the upper left down to the right; the red field above the ribbons at the right and the one below them at the left stay EMPTY plain paper, without the marks of the ORIGINAL; a dim dark red reflection between the label and the bottom of the bottle, one dull red spot at the lower right; the pills: bright scarlet, small and oval, in the row under the bottle, from left to right two that touch, one, two that touch one above the other, one by itself at the right."
+   "details": "the short dark olive-grey neck with its thick lip and a pale soft light along the middle; the dark grey-olive glass of the body as a plain even frame all round the label, with rounded shoulders at the left and square corners at the right; the label: white at its rounded left end, a white line at the right end, plain coral red between, with two pale curved ribbons that run from the upper left down to the right; the red field above the ribbons at the right and the one below them at the left stay EMPTY plain paper, without the marks of the ORIGINAL; a dim dark red reflection between the label and the bottom of the bottle, one dull red spot at the lower right; the pills: bright scarlet, small and oval, in the row under the bottle, from left to right two that touch, one, two that touch one above the other, one by itself at the right.",
+   "text": "blank"
   },
   "inventory:i_spirit_of_camphor.art": {
    "subject": "a low round tin of ointment with a picture printed on the lid and the same picture on the side, seen from the front and a little from above",
@@ -605,17 +606,20 @@
   },
   "inventory:i_lyonsrheumatismcure.art": {
    "subject": "a broad bottle of red-brown glass with a wide mustard yellow label round its middle",
-   "details": "the straight neck with a ring near the top, the bottle's top end cut by the frame; the round shoulders with a dark red shade at the right; the glass dull brick red with soft paler upright lights at the left; the label goes round the whole bottle: olive-gold, darker at both ends, plain EMPTY paper without the marks of the ORIGINAL; the glass below the label with dark red cloudy streaks and folds, as if herbs lay in it."
+   "details": "the straight neck with a ring near the top, the bottle's top end cut by the frame; the round shoulders with a dark red shade at the right; the glass dull brick red with soft paler upright lights at the left; the label goes round the whole bottle: olive-gold, darker at both ends, plain EMPTY paper without the marks of the ORIGINAL; the glass below the label with dark red cloudy streaks and folds, as if herbs lay in it.",
+   "text": "blank"
   },
   "inventory:i_migrainecure.art": {
    "subject": "a small medicine box of thin CARDBOARD, folded and glued, standing with a corner to the viewer, covered in worn golden yellow printed paper",
    "details": "it is light pasteboard, NOT metal, NOT brass, NOT a solid block: matt all over with no shine and no bright line along any edge; the edges are folds of board, soft and a little rounded, rubbed through to grey-brown board in places; the corners slightly crushed and dented; the walls bulge a very little; the narrow top is a tucked-in flap, a darker flat strip with a thin dark gap where the flap goes in; the upright fold in the middle, a little right of it the shaded side; the left side golden yellow paper with visible fibres, faint creases, scuffs and small pale scratches; the right side in the same paper with a deep blue square PAPER label glued on that follows the slant, its own thin edge slightly lifted at one corner, a thin pale lilac printed line round it, the blue field plain and EMPTY, matt, without the pale marks of the ORIGINAL; the lower edges run up to both sides from the corner at the bottom.",
-   "surface": "paper"
+   "surface": "paper",
+   "text": "blank"
   },
   "inventory:i_tinctureofarnica.art": {
    "subject": "a tall flat packet of grey-brown paper with a red printed label, seen from the front",
    "details": "a plain upright rectangle that fills the frame; the paper grey, rough, mottled and creased, warmer and paler along the right side and below the label, dark at the left edge; the coral red label, taller than wide, its edges straight, plain EMPTY paper with a few faint darker red stains, without the dark red marks of the ORIGINAL at its top and bottom; on it only one bold black sign like a curled snake in the form of the letter S, with a small head at the upper left, a round coil at the top right, a thick lower loop and a faint pale line round it.",
-   "surface": "paper"
+   "surface": "paper",
+   "text": "blank"
   },
   "inventory:i_sugar.art": {
    "subject": "a small stuffed CLOTH sack of sugar of about 1900, of coarse unbleached cotton, sewn shut at the top, with a printed picture of a jolly stout cook in a cream cook's cap",
@@ -874,8 +878,8 @@
    "surface": "mixed"
   },
   "inventory:i_kitesword.art": {
-   "subject": "a short thin sword, point down, with a curled handle of dark red lacquered metal and a wavy blade",
-   "details": "the handle of one piece, dark blood red, a little lighter at the edges: the grip bends in an S curve to the right and rolls in at the top to a hook; the guard: two arms like wings that swing down and roll in at their ends, the ground seen inside the rolls; the thin blade, light grey and white, with uneven wavy edges and small notches, tapering to a fine point. The narrow end runs out in two clean even edges that meet in the point, one line each: the steps of the ORIGINAL there are only its pixels, never notches, shelves or a broken tip."
+   "subject": "a short thin sword, point down, with a curled handle of dark red matt metal and a straight blade",
+   "details": "the handle of one piece, dark blood red, matt, with only the few pale points of the ORIGINAL and no long glints: the grip bends in an S curve to the right and rolls in at the top to a hook; the guard: two arms like wings that swing down and roll in at their ends, the ground seen inside the rolls; the thin blade, light grey with one narrow white band right of the middle, with even, nearly straight edges tapering to a fine point. The narrow end runs out in two clean even edges that meet in the point, one line each: the steps of the ORIGINAL there are only its pixels, never notches, shelves or a broken tip."
   },
   "paper:p_kitesword.art": {
    "subject": "a thin sword with a curled handle of bright red lacquered metal and a wavy blade, held at a slant with the point up to the left",

@@ -143,7 +143,10 @@ Common to the first three groups:
 - **Price**: the five-hour limit was shared with other picture batches, so no price of one request can be read from it.
 - **Repairs by script of the task**, no command of the tool: tone pulled to the original's, black scraps of its rim taken off the outline, a straight cut made round.
 
+Medicines and tonics, part 2: moderation refused none; three were drawn again after the owner's remarks (tin 4048, cardboard box 4053, sugar sack 4055), the sack twice.
+
 Daggers and thrown weapons:
 
 - **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
 - **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
+- **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).
