@@ -15,8 +15,13 @@ Settled before and not read again: the order (FO1–FO20 of [npc-ai](npc-ai.md#n
 | R5766-8 | witnesses (0x4AEE50) | They hear a follower too (GW2); a reaction change goes to its PC leader, and one that turns hostile attacks the follower. | Original, built before |
 | R5766-9 | tell followers (0x4A9B80) for the PC's own blow on an object | The PC's direct followers take the object as their focus, without the lock. | Original; not built, [#6341](https://github.com/Simarglok/arcanum-steamwoven/issues/6341) |
 
-Built: `AreaCompanionOrders.Target` names every object of the map by the id the AI host knows it by; `AreaAiObjects` and `AreaSpellCastMap.LyingTarget` add the items on the ground; `GameSessionOwner.AttackObjectByNpc` damages one;
+Built: `AreaCompanionOrders.Target` names every object of the map by the id the AI host knows it by; `AreaAiObjects` and `AreaSpellCastMap.LyingTarget` add the items on the ground; `GameSessionOwner.AttackObjectByNpc` damages one, also one the session laid there (made or dropped);
 `AreaObjectBreakHost.Run` and `AreaTraps.AttackByNpc` take the NPC as breaker and triggerer (any NPC whose blow breaks an object, not only an ordered follower).
+
+Since an item on the ground is known to the AI host, it is also an attacker of the attack event, in both rule modes: a thrown grenade lies on the map and is the first attacker its explosion names (0x450A50, 0x453F20, 0x4A9650), so a
+struck NPC first takes the grenade as its focus, its enter-combat script (slot 13) has the grenade as the other party, and the thrower, told next, replaces it (a critter is preferred to an object, R5766-4) or is fled from.
+
+A map row with no identity of its own (`row:`, `sector:`) is named inside its map only. The original's handle never names another object, so a follower's links to such an object, and its lock, end when it travels to another map (`MapLocalNames`, both modes).
 
 Doubtful for a player, split by the owner's rule of 2026-12-27 (`CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds`): Original strikes for ever; in Steamwoven the follower ends the order at once after a break that left the
 object standing, or after ten blows in a row that did no damage (`FollowerRules.FutileBlows`, a project value), and follows its leader again. A new order begins afresh. The count is not saved.

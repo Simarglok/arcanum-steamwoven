@@ -29,14 +29,14 @@ public sealed class AreaAiObjectFocusFightTests
     private static AreaObjectAttackTarget SceneryTarget(AreaObjectRecord row, int points = 6) => new(Shooter, row, DamageableObjectKind.Scenery,
         new SessionObjectTarget(new SessionMapId(1), Shooter, new SessionObjectBaseline { Kind = DamageableObjectKind.Scenery, Points = points, Material = ObjectMaterial.Cloth, Cell = ShooterCell }), null, null, null);
 
-    // A line-of-fire map with one object on one tile.
-    private sealed class Line(AreaObjectRecord? blocker, CellCoord at) : ILineOfFireMap<AreaObjectRecord>
+    // A line-of-fire map with one object on one tile, or as a piece on every edge of that tile (a door on its edge).
+    private sealed class Line(AreaObjectRecord? blocker, CellCoord at, bool onEdge = false) : ILineOfFireMap<AreaObjectRecord>
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public bool Contains(CellCoord tile) => tile.X >= 0 && tile.Y >= 0 && tile.X < 64 && tile.Y < 64;
         public CellCoord? Step(CellCoord from, int rotation) => new CellCoord(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y) is var next && Contains(next) ? next : null;
-        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => [];
-        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => blocker is not null && tile == at ? [new(blocker, false, 0)] : [];
+        public IEnumerable<LineOfFirePiece<AreaObjectRecord>> Edge(CellCoord tile, int edge) => blocker is not null && onEdge && tile == at ? [new(blocker, LineOfFirePieceKind.Solid, 0)] : [];
+        public IEnumerable<LineOfFireObject<AreaObjectRecord>> Objects(CellCoord tile) => blocker is not null && !onEdge && tile == at ? [new(blocker, false, 0)] : [];
     }
 
     private sealed class World
@@ -222,7 +222,7 @@ public sealed class AreaAiObjectFocusFightTests
         var (f, host, world) = Open(Distant);
         using var _ = f;
         // The object stops the line to itself, as a door on its edge does.
-        host = f.Build(SceneOf(f, world, Distant) with { LineOfFire = () => new Line(world.Target!.Row with { }, ShooterCell) });
+        host = f.Build(SceneOf(f, world, Distant) with { LineOfFire = () => new Line(world.Target!.Row with { }, ShooterCell, onEdge: true) });
         var ordered = Order(f, host);
         Assert.AreEqual((CompanionOrderEffect.AttackLocked, true), (ordered.Effect, ordered.Locked));
         host.UpdateDanger(f.B);
@@ -278,4 +278,16 @@ public sealed class AreaAiObjectFocusFightTests
     {
         Kind = DamageableObjectKind.Container, Points = 500, Material = ObjectMaterial.Metal, Cell = ShooterCell, Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
     }), null, null, null);
+
+    // A thrown grenade that lies on the map is the first attacker its explosion names, its thrower the second (0x453F20): the struck NPC takes the item as its focus and then answers the critter.
+    [TestMethod]
+    public void An_npc_struck_by_an_item_on_the_ground_answers_the_critter_that_threw_it()
+    {
+        var (f, host, _) = Open(Distant, new AreaAiObjectFacts(5, ShooterCell));
+        using var _ = f;
+        host.SpellAttacked(Shooter, f.B);
+        Assert.AreEqual((nameof(AttackEventStop.ObjectAttacker), Shooter), (host.TraceOf(f.B)?.Event, f.Session.QueryDanger(f.B).Focus?.Entity));
+        host.SpellAttacked(f.A, f.B);
+        Assert.AreEqual((DangerState.Flee, f.A), (f.Session.QueryDanger(f.B).State, f.Session.QueryDanger(f.B).FleeingFrom?.Entity), "it answers the thrower (this weak one by flight)");
+    }
 }

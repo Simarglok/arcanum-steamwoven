@@ -275,6 +275,22 @@ public sealed class NpcShotObjectStrikeTests
     }
 
     // A follower ordered to attack an item on the ground (ledger R5766): the hero's own item steps with the NPC as the attacker.
+    // An item the session laid on the ground (made there, or dropped by the hero) is struck as one of the map's data is, until it is destroyed.
+    [TestMethod]
+    public void AnAttackStrikesAnItemTheSessionLaidOnTheGround()
+    {
+        using var owner = ObjectAttackStateTests.Owner();
+        var fighter = Combat("wolf");
+        var laid = owner.CreateGroundItem(owner.Version, new(SessionItemType.Food, 10081, 7001, 10081), Exterior, new(300, 400), new CreatedItemsStateTests.OpenMap()).Item!;
+        var item = new SessionWearItem(laid, new ItemCondition(4, 0, 0, false));
+        var facts = new SessionObjectBaseline { Kind = DamageableObjectKind.Item, Material = ObjectMaterial.Glass };
+        SessionObjectAttackResult Blow() => owner.AttackObjectByNpc(owner.Version, new(fighter) { Item = item, ItemFacts = facts });
+        for (var blow = 0; blow < 100 && owner.QueryItemCondition(laid, item.Baseline) is { Broken: false }; blow++) Assert.AreEqual(GameSessionFailure.None, Blow().Failure);
+        Assert.IsTrue(owner.QueryItemCondition(laid, item.Baseline) is null or { Broken: true });
+        for (var blow = 0; blow < 100 && owner.QueryItemCondition(laid, item.Baseline) is not null; blow++) Blow();
+        Assert.AreEqual(GameSessionFailure.ObjectUnavailable, Blow().Failure, "a destroyed item is no target");
+    }
+
     [TestMethod]
     public void AnNpcBreaksAnItemOnTheGroundInMelee()
     {

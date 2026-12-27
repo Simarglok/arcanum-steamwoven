@@ -30,7 +30,7 @@ public sealed partial class AreaAiHost
     // After a blow on an object: an order on one that cannot be broken is given up (CombatAnomalyProfile.OrderedAttackOnUnbreakableNeverEnds). Only the ordered target counts, not an object that stood in the line.
     private void NoteObjectBlow(string npc, string? struck, SessionObjectAttackResult? result)
     {
-        if (_session.Rules.Combat.OrderedAttackOnUnbreakableNeverEnds || _session.QueryDanger(npc) is not { Focus.Entity: { } focus, Flags: var flags } || (flags & DangerFlags.TargetLocked) == 0) return;
+        if (_session.Rules.Combat.OrderedAttackOnUnbreakableNeverEnds || _session.QueryDanger(npc) is not { Focus.Entity: { } focus, Flags: var flags } || (flags & DangerFlags.TargetLocked) == 0 || focus == Pc || TryNpc(focus, out _)) return;
         if (result is not null && (result.Disposition == GameSessionDisposition.Rejected || result.Resolution?.Refusal != AttackRefusal.None || result.Life is not null
             || struck is null || _scene.ObjectAttackTarget(focus) is { } now && now.Entity != struck)) return;
         var before = _objectOrders.TryGetValue(npc, out var order) && order.Target == focus ? order.Futile : 0;

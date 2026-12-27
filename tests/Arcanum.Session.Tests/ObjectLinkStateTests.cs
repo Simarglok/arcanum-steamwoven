@@ -189,6 +189,34 @@ public sealed class ObjectLinkStateTests
         Assert.AreEqual(3, home.QueryObjectLinks(Wolf).Count);
     }
 
+    // Ledger R5766: a map row with no identity ("row:", "sector:") is named inside its map only, so a follower's links to one end when it travels to another map: there the name may be another object's.
+    [TestMethod]
+    [DataRow("row:Mobile:7", RuleMode.Steamwoven)]
+    [DataRow("sector:12:7", RuleMode.Steamwoven)]
+    [DataRow("row:Mobile:7", RuleMode.Original)]
+    public void AFollowersLockOnAnObjectNamedInsideItsMapEndsWhenItTravelsToAnotherMap(string named, RuleMode rules)
+    {
+        using var owner = Owner(rules);
+        var wreck = SessionCombatant.Critter(named);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Virgil).Disposition);
+        foreach (var holder in new[] { Virgil, Wolf })
+        {
+            Assert.IsTrue(owner.FollowerLock(owner.Version, Focus(holder, wreck)).Locked);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, holder, wreck).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.AttackAddsTeam(owner.Version, holder, SoggHandle).Disposition);
+        }
+
+        Moves(owner, AtCave);
+
+        var danger = owner.QueryDanger(Virgil);
+        Assert.IsNull(danger.Focus);
+        Assert.IsFalse(danger.Flags.HasFlag(DangerFlags.TargetLocked));
+        CollectionAssert.AreEqual(new[] { SoggHandle }, danger.Enemies.ToArray(), "a link to an object with an identity stays");
+        Moves(owner, AtExterior);
+        Assert.IsNull(owner.QueryDanger(Virgil).Focus, "it does not come back");
+        Assert.AreEqual(wreck, owner.QueryDanger(Wolf).Focus, "an NPC that stayed on the map keeps its own");
+    }
+
     [TestMethod]
     public void OnlyTheLinksWrittenOnTheOpeningMapAreJudged()
     {
