@@ -66,8 +66,7 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **Mark.** A worn item that carries item spells and was worn through a trigger host keeps the mark `SessionWornItem.ItemSpells`;
   without a host `Equip` and `Unequip` refuse a move of a marked item or occupant (`ItemEffectUnsupported`), so a loaded game (whose
   runs are not saved, MT9b) still takes the item off through a host and runs its unwear. The other ways a worn item leaves run no
-  executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`) and the best-items start's take-off
-  and wield (it never marks, skipping items with spells). A first break still takes it off without its unwear (not ready).
+  executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`). A first break still takes it off without its unwear (not ready).
 - **A drop the hero did not ask for (ARC-MAGIC-6327).** A critical hit, a crippled arm and a spell's Disarm drop a marked item of the hero as any
   other, through the host's standing executors (`GameSessionOwner.StandingItemTriggers`, `HeroDropRemoval`), in the original's order (0x461AB0 →
   0x466E00 → 0x467860, IU9, PI2): the runs the item is the source of end (`EndRuns`, 0x457450), the unwear fires (0x4CBFC0), the item leaves the
@@ -81,6 +80,12 @@ and saves the charges the spells spend. The other events are later slices (see [
   Reached: seven installed weapons carry item spells, and five of them stand on the maps, on the ground or carried: 6085 (5 times), 6130 (once),
   6132 (9), 6133 (9) and 6134 (16) (`SpelledWeaponCensusRealDataTests`); a main-map mage's Disarm takes 6134 from the hero
   (`QuestScenarioDisarmedHeroRealDataTests`).
+- **The hero's best-items choice.** The automatic weapon switch (`WieldBestWeapon`: a worn-out or lost weapon, no ammunition) and the choice of every slot after
+  a monster body ends (`EquipBest`) wield an item with item spells as a wear of the player's does: `Equip` and `Unequip` with the standing executors, so the
+  choice gets its mark and its wear spells and an occupant its unwear ([R6351-1](../research/ledger/ARC-MAGIC-6351.md)). Without executors, or with ones that do not know the item, the step
+  names it (`ItemEffectUnsupported`) and it stays in the pack. At the end of a Disarm the wear fires inside the run rules, so it waits as the drop's
+  steps do (`SessionItemTriggers.Fire` goes through `RunOrDefer`) and comes after them, in the original's order. An NPC's choice still refuses such an item
+  ([#6362](https://github.com/Simarglok/arcanum-steamwoven/issues/6362)).
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks
@@ -302,7 +307,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
   other's worn weapon or armour stay not ready (no installed record uses them).
 - Hotkeys (0x57C080, IP7–IP9) and spells aimed at an inventory item; the weapon's spell pane (0x57C040) is in the viewer since
   ARC-UI-016 ([spell cast host](spell-cast-host.md#the-weapons-spell-pane-arc-ui-016)).
-- The best-items start (`EquipBest`) skips items with spells, as before: it runs before any cast host exists.
+- The best-items choice at the start of a new game (`EquipBest`, `WieldStartBest`) skips items with spells: it runs before any cast host exists.
 - A first break of a marked worn item takes it off without its unwear (0x4CBFC0), and its runs keep the item as source.
 - The viewer's inventory window (ARC-UI-015) passes `SessionItemTriggers` over the shown map's cast host to `Equip` and `Unequip`;
   the session's runs are not saved (MT9b), so a loaded game wears its items without their runs. The cast host's item lookup
