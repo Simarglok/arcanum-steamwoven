@@ -79,11 +79,17 @@ public partial class ViewerToolsApp
         async Task Shot(string name, SessionEncounterNotice notice)
         {
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_ENCOUNTERS_CAPTURE") is not { Length: > 0 } capture) return;
-            await Pass(2);
+            var hudWas = _hud?.Visible;
+            if (_hud is not null) _hud.Visible = false;
+            _camera!.ZoomWorld(0.5, WorldAnchor, WorldViewport);
+            // Frames alone, no pass of the clock or the AI: the creatures stand as the roll left them.
+            for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var image = GetViewport().GetTexture().GetImage();
+            _camera.ZoomWorld(2, WorldAnchor, WorldViewport);
+            if (_hud is not null) _hud.Visible = hudWas == true;
             Require(image is not null && image.SavePng($"{capture}-{name}.png") == Error.Ok, "the view was not saved: " + name);
-            GD.Print($"{Tag} encounters shot={name} hero=({hero.X},{hero.Y}) critters={string.Join(";", notice.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}:{AreaAiHostNow()?.FacingOf(o.Entity)}"))}");
+            GD.Print($"{Tag} encounters shot={name} hero=({hero.X},{hero.Y}) critters={string.Join(";", notice.Made.Select(o => $"{o.Cell.X},{o.Cell.Y}:{AreaAiHostNow()?.Tile(o.Entity)}:{AreaAiHostNow()?.FacingOf(o.Entity)}"))}");
         }
         var made = new List<SessionCreatedObject>();
         async Task DestroyMade()

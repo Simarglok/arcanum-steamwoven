@@ -230,6 +230,29 @@ public sealed class EncounterStateTests
         }
     }
 
+    // As OpenMap, with the hero on its own tile, where the walk of the search does not stop.
+    private sealed class HeroMap : IDropMap
+    {
+        private readonly OpenMap _open = new();
+        public CellCoord? Step(CellCoord from, int rotation) => _open.Step(from, rotation);
+        public DropPath Path(CellCoord from, CellCoord to, DropOwner who) => _open.Path(from, to, who);
+        public bool HasCritter(CellCoord cell) => cell == Hero;
+    }
+
+    [TestMethod]
+    public void Blocked_creatures_of_one_roll_are_searched_past_each_other()
+    {
+        using var owner = Create();
+        var host = HostWith(Tables("10%, First: 4001, 12"));
+        // The whole ring is blocked; each creature walks from the hero in a drawn direction to the first tile without a critter.
+        host.Site = host.Site! with { DropMap = new HeroMap(), Blocked = cell => cell.X <= 994 + 5 && cell.Y >= 1000 && cell.Y <= 1003 && cell.X >= 994 || cell.Y <= 995 + 3 && cell.X >= 1000 && cell.X <= 1006 && cell.Y >= 994 };
+        var notice = Fire(owner, host);
+        Assert.AreEqual(12, notice.Made.Count + notice.Lost);
+        var steps = notice.Made.Select(m => Math.Max(Math.Abs(m.Cell.X - Hero.X), Math.Abs(m.Cell.Y - Hero.Y))).ToArray();
+        Console.WriteLine($"lost={notice.Lost} cells={string.Join(" ", notice.Made.Select(m => $"{m.Cell.X},{m.Cell.Y}"))}");
+        Assert.IsTrue(steps.Any(s => s == 1) && steps.Any(s => s == 2), "a second creature in the same direction ends one tile further");
+    }
+
     [TestMethod]
     public void No_site_means_no_roll_but_the_chain_goes_on()
     {
