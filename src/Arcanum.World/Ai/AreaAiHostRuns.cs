@@ -341,6 +341,7 @@ public sealed partial class AreaAiHost
 
     // The table's start gate (0x4339A0, 0x4348E0 for the gated starters, TL41): outside a round every starter passes that needs no movement gate; in one only the current participant.
     // The fidget start (0x435BD0), the get-up starter (0x42E590) and the wander starters (0x435E60, 0x436040) go through the same gates (TL41) though their plan is the generic one.
+    [OriginalFunction(0x4339A0, OriginalFunctionScope.Partial)]
     internal bool StartGatePasses(GoalStartRequest request) =>
         (!MovementGated(request) || Active(request.Owner)) && (!(Gated(request.Plan.Kind) || request.Frame.Goal is GoalType.Fidget or GoalType.GetUp or GoalType.Wander or GoalType.WanderSeekDarkness or GoalType.MoveNearTile or GoalType.RunNearTile) || !InRound || RoundActor == request.Owner);
 

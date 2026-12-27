@@ -646,8 +646,10 @@ Read in the retail executable (F1, ARC-DEV-302): the ObjFlag component 0x454A10 
   interrupts the critter's runs whose bottom goal is 3 or whose current goal is 61 at level 6 with their end nodes (0x44E4D0 with the
   author −1, `HoldInterrupt`): the hero's through the hero runs host, an NPC's through the AI host. Stone (spell flag 0x10000) interrupts
   nothing. No goal starts and no turn ends.
-- **The hold's effect.** The step start refuses a paralysed or stoned mover (GT148): an NPC's walk node waits in place with delay 0
-  (`AiStepBlock.Held`), the hero's step node asks again in a frame, and the run resumes toward its old destination when the hold ends. The
+- **The hold's effect.** The step start refuses a paralysed or stoned mover (GT148): an NPC's run ends there
+  (`AiStepBlock.Held`; ARC-AI-5882, [R5882](../research/ledger/ARC-AI-5882.md)): goals 5 and 80 through node 10 with its 2 action points, goal 61 as the node guard ends it, with the
+  subturn. The movement gate starts no new walk while the NPC is held (`AreaAiHost.StartGatePasses`), so its next goal comes from its first AI pass after the hold. The hero's step node asks
+  again in a frame, and its run resumes toward its old destination when the hold ends. The
   path request set-up refuses an entangled PC or NPC (GT149), so a new walk of an entangled critter fails at its plan. An entangled hero
   already running keeps running in **Original** and has its steps held in **Steamwoven** (owner decision D8 of 2026-11-07,
   `NavigationRuleProfile.EntangledPcKeepsMoving`); a Steamwoven far route (the follower walks the goal itself) gives no step while the hero
