@@ -598,7 +598,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     {
         if (_panel is null) return;
         // ARC-UI-018: inside the part the interface bars leave free.
-        var (top, size) = AreaGameBarPanel.FreeArea(GetViewport().GetVisibleRect().Size);
+        var view = GetViewport().GetVisibleRect().Size;
+        var (top, size) = ArtMode ? AreaGameBarPanel.WindowArea(view) : AreaGameBarPanel.FreeArea(view);
         if (ArtMode)
         {
             // ARC-UI-051: the window's 800 × 400 at its place between the bars, scaled to the free part. ARC-UI-2615: the panel holds the frame

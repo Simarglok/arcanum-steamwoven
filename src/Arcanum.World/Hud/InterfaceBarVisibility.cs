@@ -39,7 +39,7 @@ public sealed class InterfaceBarVisibility
         else HideAfterWindow();
     }
 
-    /// <summary>The quantity question brings a bar hidden inside its window back (Steamwoven; ledger IB21); the window's close hides it again.</summary>
+    /// <summary>The quantity question brings a bar hidden inside its window back (Steamwoven; ledger R6394-2); the window's close hides it again.</summary>
     public void QuantityAsked() => ShowForWindow();
 
     [OriginalFunction(0x551F20, OriginalFunctionScope.Full)]

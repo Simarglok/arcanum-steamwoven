@@ -510,6 +510,8 @@ Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
+Godot,AreaQuantityRowHost.cs,Interface
+Godot,AreaQuantityRowRest.cs,Interface
 Godot,AreaQuitPanel.cs,Menus
 Godot,AreaReading*.cs,Story
 Godot,AreaRelight.cs,Lighting

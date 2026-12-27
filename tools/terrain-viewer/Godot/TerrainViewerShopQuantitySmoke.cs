@@ -41,6 +41,14 @@ public partial class ViewerToolsApp
             .FirstOrDefault(pair => pair.Item is not null && _barter.CanTrade(view, pair.Line, false) && AreaBarterArtLayout.ItemRect(pair.Item, area.LootScroll) is not null);
         Require(asked.Item is not null, "the merchant shows a stack of ammunition she can buy");
         var rect = AreaBarterArtLayout.ItemRect(asked.Item!, area.LootScroll)!.Value;
+        // With a kit (ARC_STEAMWOVEN_KIT) its look is asked too, at the size whose step the kit holds; any other size is the run's own.
+        var window = GetWindow();
+        var (scaleMode, scaleAspect, scaleSize, scaleFactor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
+        if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT") is { Length: > 0 })
+        {
+            (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, new Vector2I(2560, 1440), 1);
+            await Frames(4);
+        }
         foreach (var hd in new[] { true, false })
         {
             var (settings, suspended) = (_gameSettings, SteamwovenHud.Suspended);
@@ -89,7 +97,8 @@ public partial class ViewerToolsApp
                 SyncInterfaceHd();
             }
         }
-        await Frames(2);
+        (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor) = (scaleMode, scaleAspect, scaleSize, scaleFactor);
+        await Frames(4);
         GD.Print($"ARC-UI-6394 native-smoke shop quantity PASS stack={asked.Line!.Text}");
     }
 

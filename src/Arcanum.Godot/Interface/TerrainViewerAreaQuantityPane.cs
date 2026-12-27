@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // mode's background art 298, the five buttons (All, up, down, Accept, Cancel), the kind's icon (an item art of place 2) and the count in the roller font. The
 // window's logic is the inventory panel's (QuantityBar, Accept, Cancel); the pane shows its count; up and down act on the press and its repeats (ARC-UI-5598), the rest on a release over the button.
 // Without the pane's art the diagnostic row of the inventory panel stays the question, on the bottom strip's message window (ARC-UI-2615); without the bars it stays above the window's frame.
-// In the opening shop, which has no bars, the same pane stands in the menu's bottom strip; over a bar F10 hid nothing is drawn and the row waits outside the window (ledger IB21, OS11).
+// In the opening shop, which has no bars, the same pane stands in the menu's bottom strip; over a bar F10 hid nothing is drawn and the row waits outside the window (ledger R6394-2, R6394-1).
 public partial class TerrainViewerApp
 {
     /// <summary>ARC-UI-3343: both windows that can hold the question; the asking one shows the pane.</summary>
@@ -24,8 +24,7 @@ public partial class TerrainViewerApp
     private protected PanelContainer? _quantityRowHost;
     private protected int _quantityPanePressesForSelfTest;
 
-    // The diagnostic row's place while the bar is hidden: it lays nothing out in its window, is not seen and keeps the focus for the pad.
-    private Control? _quantityRowRest;
+    private AreaQuantityRowRest? _quantityRowRest;
 
     /// <summary>Per frame while the bars show (after the hotkey bar, whose art the pane shares): the pane over the bottom strip while the quantity window asks and its
     /// background art read; it follows the window's count.</summary>
@@ -64,9 +63,7 @@ public partial class TerrainViewerApp
     {
         if (_quantityRowHost is null)
         {
-            var (x, y, width, height) = AreaMessageLayout.Window;
-            _quantityRowHost = new PanelContainer { Name = "QuantityRowHost", Position = new(x, y - AreaGameBarLayout.BottomTop), Size = new(width, height), Visible = false };
-            _quantityRowHost.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Colors.Black });
+            _quantityRowHost = new AreaQuantityRowHost();
             strip.AddChild(_quantityRowHost);
         }
         if (_quantityRowHost.GetParent() != strip) _quantityRowHost.Reparent(strip, false);
@@ -81,41 +78,20 @@ public partial class TerrainViewerApp
         _quantityRowHost.MouseFilter = paneShown ? Control.MouseFilterEnum.Ignore : Control.MouseFilterEnum.Stop;
     }
 
-    /// <summary>Per frame while the bars do not show: the opening shop's pane stands in the menu's bottom strip, where the original draws it (ledger OS11). Elsewhere no pane is drawn, and the diagnostic row waits
+    /// <summary>Per frame while the bars do not show: the opening shop's pane stands in the menu's bottom strip, where the original draws it (ledger R6394-1). Elsewhere no pane is drawn, and the diagnostic row waits
     /// unseen outside a window in the original look, which it would push down; without bars to hide (a self-test) and in the diagnostic look it is back in its window.</summary>
     private void SyncQuantityOffBar()
     {
         if (ShopArtShown && _mainMenuPanel?.QuantityPlace is { } place) { ReadHotkeyArt(); SyncQuantityPane(place); return; }
-        if (_quantityPaneView is not null) _quantityPaneView.Visible = false;
-        if (_quantityRowHost is not null) _quantityRowHost.Visible = false;
+        _quantityPaneView?.Hide(); _quantityRowHost?.Hide();
         var bars = AreaGameBarRules.BarsOn(_areaSession is not null && _readyMode == TerrainViewerMode.Area, hiddenByPlayer: false, ViewerAutomatedStorage.Automated, _gameBarForSelfTest);
+        AreaGameBarPanel.RoomKept = bars;
+        if (_quantityRowRest is null) AddChild(_quantityRowRest = new());
         foreach (var host in QuantityHosts)
         {
-            var rests = bars && host.ArtMode;
-            host.HostQuantityRow(rests ? QuantityRowRest() : null);
-            host.HideQuantityRow(rests);
+            host.HostQuantityRow(bars && host.ArtMode ? _quantityRowRest.Place : null);
+            host.HideQuantityRow(bars && host.ArtMode);
         }
-    }
-
-    private Control QuantityRowRest()
-    {
-        if (_quantityRowRest is not null) return _quantityRowRest;
-        var layer = new CanvasLayer { Name = "QuantityRowRest" };
-        _quantityRowRest = new Control { Modulate = new Color(1, 1, 1, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        layer.AddChild(_quantityRowRest);
-        AddChild(layer);
-        return _quantityRowRest;
-    }
-
-    /// <summary>Opens the question's interface mode. Steamwoven shows a bar F10 hid with it; under the Original rules it is asked unseen (ledger IB21).</summary>
-    private bool OpenQuantityMode()
-    {
-        if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null)) return false;
-        if (!_interfaceWindows.Bar.Hidden || _areaSession?.Rules.Interface.QuantityAskedInHiddenBar != false) return true;
-        _interfaceWindows.Bar.QuantityAsked();
-        SyncMessagePopup();
-        SyncGameBar();
-        return true;
     }
 
     // The kind's icon (0x551210): gold, or an ammunition type 0..3 (the type of the stack's line); an item art of place 2 read through the content stack.

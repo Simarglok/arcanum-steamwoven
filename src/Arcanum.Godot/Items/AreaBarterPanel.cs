@@ -462,7 +462,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
             // ARC-UI-064: the window's 800 × 400 at its place between the bars, scaled to the free part
             // (as the inventory window's original look).
             if (AreaInventoryGridArea.PlaceInZone(_panel, _area, GetViewport().GetVisibleRect().Size)) return;
-            var (top, free) = AreaGameBarPanel.FreeArea(GetViewport().GetVisibleRect().Size);
+            var (top, free) = AreaGameBarPanel.WindowArea(GetViewport().GetVisibleRect().Size);
             var frameWidth = 0f;
             for (var pass = 0; pass < 2; pass++)
             {

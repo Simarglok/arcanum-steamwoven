@@ -81,7 +81,7 @@ public sealed record InterfaceRuleProfile
     public bool HeldListPressRepeats { get; init; }
 
     /// <summary>
-    /// ARC-UI-6394, ledger IB21: with the bar hidden by F10 inside an item window the original asks a stack's quantity in the hidden strip: nothing is seen, and only the keys answer (a gameplay bug of the
+    /// Ledger R6394-2 (ARC-UI-6394): with the bar hidden by F10 inside an item window the original asks a stack's quantity in the hidden strip: nothing is seen, and only the keys answer (a gameplay bug of the
     /// original, owner rule 2026-10-28). Steamwoven brings the bar back with the question, as the windows do; Original keeps the unseen question.
     /// </summary>
     public bool QuantityAskedInHiddenBar { get; init; }
