@@ -3,8 +3,9 @@ using Arcanum.Simulation.Movement;
 namespace Arcanum.Simulation.Navigation;
 
 /// <summary>What a walk near an object asks of its plan: the walk's <paramref name="Range"/> (1 or more; a walk onto the object's tile is a plain route), whether the target
-/// <paramref name="StepsAside"/> for the search (<see cref="NearRoute.StepsAside"/>), and whether the run <paramref name="EndsBeside"/> a blocked target (the run's flag 0x4000).</summary>
-public readonly record struct NearRouteRequest(int Range, bool StepsAside, bool EndsBeside);
+/// <paramref name="StepsAside"/> for the search (<see cref="NearRoute.StepsAside"/>), and whether the run <paramref name="EndsBeside"/> a blocked target (the run's flag 0x4000).
+/// With <paramref name="OntoOnly"/> the way to the target's own tile alone is asked, and there is none when it fails.</summary>
+public readonly record struct NearRouteRequest(int Range, bool StepsAside, bool EndsBeside, bool OntoOnly = false);
 
 /// <summary>
 /// One segment of a walk near an object, of an NPC the AI host runs and of a companion's own run (ledgers R5879-1 and R6276-1 to R6276-4). The first plan goes to the target's own tile, so its last step is
@@ -27,6 +28,7 @@ public static class NearRoute
         ArgumentOutOfRangeException.ThrowIfLessThan(request.Range, 1);
         if (request.StepsAside && RoutePlanner.Plan(source, from, target, new RouteLimits().WithBudget(RouteLimits.WalkBudget(from, target))) is { Outcome: RouteOutcome.Found, Cells.Count: > 1 } onto)
             return wholeSegments ? [.. onto.Cells.Take(SegmentSteps(onto.Cells.Count))] : UpToRange(onto.Cells, target, request.Range);
+        if (request.OntoOnly) return null;
         // A wall, a portal or an item whose run has no flag 0x4000 is first planned onto its own tile in the original; no goal asks that of a range above 0, so it is not built.
         var beside = RoutePlanner.PlanApproach(source, from, target);
         if (beside.Outcome != RouteOutcome.Found) return null;

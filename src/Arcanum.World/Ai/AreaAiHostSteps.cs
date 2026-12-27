@@ -59,7 +59,7 @@ public sealed partial class AreaAiHost
             // A path planned through a window is asked for a way through one too: with the windows barred none would ever be found.
             var ahead = path.IndexOf(next);
             var window = WindowBetween(from, next, id) || Enumerable.Range(ahead + 1, path.Length - ahead - 1).Any(i => WindowBetween(path[i - 1], path[i], id));
-            return PlanRoute(id, request, from, end, passes: false, !window && KeepsFromWindows(id, request), out _) is null;
+            return PlanRoute(id, request, from, end, passes: false, new(RoundWindows: !window && KeepsFromWindows(id, request)), out _) is null;
         }
         return false;
     }

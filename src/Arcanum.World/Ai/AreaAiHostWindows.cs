@@ -16,11 +16,30 @@ public sealed partial class AreaAiHost
         || AreaNpcWornArt.Now(npc.Row, id, _session, static _ => null) is not { } art || WindowJumpRules.MayJump(art);
 
     /// <summary>
-    /// Whether the plan of this walk goes round every window while there is a way (<see cref="NavigationRuleProfile.CalmNpcJumpsWindows"/> off): the everyday walk of a calm NPC nobody leads. A fight, a flight, a follower
+    /// Whether the plan of this walk goes round every window while there is a way without fire (<see cref="NavigationRuleProfile.CalmNpcJumpsWindows"/> off): the everyday walk of a calm NPC nobody leads. A fight, a flight, a follower
     /// and a script's walk take a window when it is the shorter way.
     /// </summary>
     private bool KeepsFromWindows(string id, AiPathRequest request) => !_session.Rules.Navigation.CalmNpcJumpsWindows && id != Pc && !request.Scripted
         && request.Kind is AiPathKind.ToTile or AiPathKind.Near && !_followers.ContainsKey(id) && Leader(id) is null && !_session.QueryCombatMode(SessionCombatant.Critter(id));
+
+    // What one plan of a walk keeps to: round every window, round every fire the walker minds, and for a walk near an object only the way to the object's own tile (NearRoute's first plan).
+    private readonly record struct WindowPlan(bool RoundWindows = false, bool RoundFires = false, bool OntoTarget = false);
+
+    private bool Burns(string id, CellCoord cell) => _scene.Shared.Fires(id) is { Count: > 0 } fires && fires.Contains(ToChart(cell));
+
+    /// <summary>
+    /// The way of a calm NPC whose body jumps windows, after the plan round them gave <paramref name="round"/> (null: none). It takes the window when there is no other way, not even past a critter in a doorway; when the way
+    /// round ends outside the wall its target stands behind and a window leads in; and when the way round leads over a fire it minds and a way without one is left, by a window or a longer way round.
+    /// </summary>
+    private AiPath? ThroughWindowAfterAll(string id, AiPathRequest request, AiPath? round, bool metWindow, Func<WindowPlan, AiPath?> plan)
+    {
+        var (path, kept) = (round, default(WindowPlan));
+        if (round is null) path = metWindow ? plan(kept) : null;
+        else if (metWindow && request.Kind == AiPathKind.Near && request.Range > 0 && StepsAside(request.Target)
+            && plan(new(RoundWindows: true, OntoTarget: true)) is null && plan(new(OntoTarget: true)) is { } inside)
+            (path, kept) = (inside, new(OntoTarget: true));
+        return path is not null && path.Steps.Any(step => Burns(id, step)) ? plan(kept with { RoundFires = true }) ?? path : path;
+    }
 
     /// <inheritdoc />
     public bool WindowOn(string id, CellCoord next) => Tile(id) is { } from && WindowBetween(from, next, id);

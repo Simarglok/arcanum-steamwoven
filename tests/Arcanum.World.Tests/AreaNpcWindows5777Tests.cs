@@ -25,7 +25,7 @@ public sealed class AreaNpcWindows5777Tests
     }
 
     // A wall along the east edge of the column one tile east of the NPC, over the whole map but for the door (none: no gap), with the window on the NPC's own row; another NPC stands on the window's far tile in the map data.
-    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false, Func<CellCoord?>? hero = null, bool landing = false, int column = 1, AreaObjectRecord? row = null, Func<CellCoord, bool>? wall = null)
+    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false, Func<CellCoord?>? hero = null, Func<string, IReadOnlySet<CellCoord>?>? fires = null, bool landing = false, int column = 1, AreaObjectRecord? row = null, Func<CellCoord, bool>? wall = null, (string Id, CellCoord Cell)? target = null)
     {
         var other = landing ? Row(Townsman) with { Key = AreaAiRouteTests.Key(1) } : null;
         var objects = landing ? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]> { [new(At(2).X, At(2).Y)] = [new(AreaAiRouteTests.Key(1), new(At(2).X, At(2).Y), 16,
@@ -33,7 +33,7 @@ public sealed class AreaNpcWindows5777Tests
         var walls = Enumerable.Range(0, 64).Where(y => door is not { } gap || y != Start.Y + gap).ToDictionary(y => new AreaStepCell(At(column).X, y),
             y => new[] { new AreaStepWallEdge(AreaAiRouteTests.Key(500 + y), new(At(column).X, y), 5, y == Start.Y, y == Start.Y ? AreaStepEdgeRule.WindowJump : AreaStepEdgeRule.Block, "TEST") });
         return AreaAiRouteTests.Open(row ?? Row(art), hero: hero ?? (() => new(1, 1)), wall: wall, objects: objects, second: other, rules: rules, walls: walls, companion: companion, led: companion, size: 64,
-            adjust: (_, scene) => scene with { Npcs = other is null ? scene.Npcs : [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, At(2))], Shared = scene.Shared with { Timing = GaitTiming.HumanFixed } });
+            adjust: (_, scene) => scene with { Npcs = other is null ? scene.Npcs : [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, At(2))], ObjectFacts = target is { } thing ? id => id == thing.Id ? new(2, thing.Cell) : null : scene.ObjectFacts, Shared = scene.Shared with { Timing = GaitTiming.HumanFixed, Fires = fires ?? scene.Shared.Fires } });
     }
 
     private static bool? ThroughTheWindow(AreaAiRouteTests.Scene scene, AiPathKind kind = AiPathKind.ToTile, bool scripted = false)
@@ -166,6 +166,102 @@ public sealed class AreaNpcWindows5777Tests
         Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(3)));
         for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
         Assert.AreEqual(At(3), scene.Host.Tile(scene.Npc), "and it does walk past");
+    }
+
+    // A walker the fire does not hurt is given no fires (ledger R5779-6) and goes by the door; a body that jumps nothing walks through the fire.
+    [TestMethod]
+    [DataRow(Townsman, RuleMode.Steamwoven, 8, true, true)]
+    [DataRow(Townsman, RuleMode.Steamwoven, 2, true, true)]
+    [DataRow(Townsman, RuleMode.Steamwoven, 8, false, false)]
+    [DataRow(Townsman, RuleMode.Steamwoven, 2, false, false)]
+    [DataRow(Unique, RuleMode.Steamwoven, 2, true, false)]
+    [DataRow(Townsman, RuleMode.Original, 2, true, true)]
+    [DataRow(Townsman, RuleMode.Original, 2, false, false)]
+    public void A_burning_doorway_sends_a_calm_npc_through_the_window(uint art, RuleMode rules, int door, bool minds, bool window)
+    {
+        var fire = new HashSet<CellCoord> { At(2, door) };
+        var scene = Open(art, rules, door, fires: id => minds && id == AreaAiRouteTests.Entity(0) ? fire : null);
+        using var session = scene.Session;
+        foreach (var kind in new[] { AiPathKind.ToTile, AiPathKind.Near }) Assert.AreEqual(window, ThroughTheWindow(scene, kind), $"{kind}");
+        if (!window) return;
+        Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(3)));
+        for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++)
+        {
+            scene.Host.Frames().AdvanceHost(50);
+            Assert.AreNotEqual(At(2, door), scene.Host.Tile(scene.Npc));
+        }
+        Assert.AreEqual(At(3), scene.Host.Tile(scene.Npc), "and it arrives");
+    }
+
+    // The window is farther from the way than the fire's price of eight steps: Original's one price walks through the fire, a calm townsman does not.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void A_window_farther_than_the_price_of_the_fire_is_still_taken_in_Steamwoven(RuleMode rules, bool burnt)
+    {
+        var fire = new HashSet<CellCoord> { At(2, 9) };
+        var scene = Open(Townsman, rules, 9, fires: _ => fire);
+        using var session = scene.Session;
+        scene.Host.BeginStep(scene.Npc, At(0, 1), false);
+        for (var south = 2; south <= 9; south++) scene.Host.BeginStep(scene.Npc, At(0, south), false);
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(4, 9), 0, false, false))!.Steps;
+        Assert.AreEqual((burnt, !burnt), (steps.Contains(At(2, 9)), steps.Contains(At(2))));
+    }
+
+    // A walk home beyond one request's reach is planned along a corridor, which goes round the fire by the window as well.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_far_way_home_takes_the_window_when_the_doorway_burns(bool burns)
+    {
+        var home = At(34);
+        var npc = AreaAiRouteTests.Npc(0, [], 0, (home.X, home.Y), (home.X, home.Y));
+        var fire = new HashSet<CellCoord> { At(2, 3) };
+        var scene = Open(Townsman, RuleMode.Steamwoven, 3, fires: _ => burns ? fire : null,
+            row: npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 0), new AreaFieldValue(0, AreaPresence.Value, AreaValueOrigin.Instance, Townsman, [], null)] });
+        using var session = scene.Session;
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, home, 0, false, false))!.Steps;
+        Assert.AreEqual((burns, !burns), (steps.Contains(At(2)), steps.Contains(At(2, 3))));
+    }
+
+    // Off the tile's centre and facing the burning doorway: the walk is not forced a step into it.
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void The_step_along_the_facing_is_no_fire_for_a_calm_npc_in_Steamwoven(RuleMode rules, bool burnt)
+    {
+        var row = Row(Townsman | 5 << 11);
+        row = row with { EffectiveFields = [.. row.EffectiveFields, new AreaFieldValue(2, AreaPresence.Value, AreaValueOrigin.Instance, 8, [], null), new AreaFieldValue(3, AreaPresence.Value, AreaValueOrigin.Instance, -5, [], null)] };
+        var fire = new HashSet<CellCoord> { At(1) };
+        var scene = Open(Townsman, rules, 0, column: 4, row: row, fires: _ => fire);
+        using var session = scene.Session;
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(3), 0, false, false) { FacingFirst = true })!.Steps;
+        Assert.AreEqual(burnt, steps[0] == At(1));
+    }
+
+    [TestMethod]
+    public void A_fire_no_window_leads_round_is_walked_through()
+    {
+        var fire = new HashSet<CellCoord>(Enumerable.Range(0, 64).Select(y => new CellCoord(At(2).X, y)));
+        var scene = Open(Townsman, RuleMode.Steamwoven, 2, fires: _ => fire);
+        using var session = scene.Session;
+        Assert.AreEqual(false, ThroughTheWindow(scene), "it burns behind the window too");
+    }
+
+    // The target stands behind the wall that has a window and no door: the way beside it ends on this side. With a door it is no window, though a critter stands in the doorway.
+    [TestMethod]
+    [DataRow(RuleMode.Original, null, false, true)]
+    [DataRow(RuleMode.Steamwoven, null, false, true)]
+    [DataRow(RuleMode.Steamwoven, 5, false, false)]
+    [DataRow(RuleMode.Steamwoven, 5, true, false)]
+    public void A_walk_near_a_target_behind_the_wall_takes_the_window_that_leads_in(RuleMode rules, int? door, bool held, bool window)
+    {
+        const string Target = "object";
+        var scene = Open(Townsman, rules, door, hero: () => held ? At(2, 5) : new(1, 1), target: (Target, At(2, 3)));
+        using var session = scene.Session;
+        var steps = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.Near, Target, null, 1, false, false) { NearOccupied = true })!.Steps;
+        Assert.AreEqual(window, steps.Contains(At(2)));
+        Assert.IsTrue(window || held || steps[^1].X >= At(2).X, "by the door");
     }
 
     // A way that leads through the only window goes round the critter that came onto it, not through it.
