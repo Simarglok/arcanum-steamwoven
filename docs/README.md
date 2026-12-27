@@ -74,6 +74,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Original look of the inventory, loot, character, logbook and world-map windows (ARC-UI-051: plan; inventory done; ARC-UI-052: loot done; ARC-UI-065: steal done)](ui/original-windows.md)
 - [ARC-UI-001 display/UI validation](input/display-ui-validation.md)
 - [Gamepad prototype evidence](input/gamepad-prototype.md)
+- [Gamepad interface concept](ui/console-interface/README.md): references, rules and the inventory of our screens (ARC-GPAD-6418)
 - [Synthetic movement study](input/gamepad-movement-study.md)
 - [Bounded local-pathfinding study](input/arcanum-pathfinding-study.md)
 

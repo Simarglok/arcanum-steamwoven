@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
         async Task Draw() { await Frame(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-367-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-367-");
         _saveLibraryForSelfTest = new(saves);
         try
         {

@@ -258,7 +258,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         {
             AreaMenuWindow.Main => "Main menu", AreaMenuWindow.InPlay or AreaMenuWindow.InPlayLimited => "Game menu",
             AreaMenuWindow.SinglePlayer => menu.Texts.Text(10), AreaMenuWindow.NewGame => menu.Texts.Text(50),
-            AreaMenuWindow.Options => menu.Texts.Text(12) + ": " + menu.Texts.Text(4000 + (int)menu.Page),
+            AreaMenuWindow.Options => menu.Texts.Text(12) + ": " + menu.Texts.Text(menu.Buttons.First(button => button.Role == AreaMenuRole.OptionsPage && button.Page == menu.Page).Message),
             AreaMenuWindow.NewCharacter => menu.Texts.Text(421), AreaMenuWindow.CharacterEditor => "Character editor",
             AreaMenuWindow.Shop => "Opening shop", _ => menu.Texts.Text(420),
         };

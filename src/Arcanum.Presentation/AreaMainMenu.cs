@@ -167,7 +167,8 @@ public sealed class AreaMainMenu
             new(4000, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Game),
             AreaOptionTable.Offered(AreaOptionsPage.Video) ? new(4001, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Video)
                 : new(4001, AreaMenuRole.Unavailable, Unavailable: AreaOptionTable.NoVideoPage),
-            new(4002, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Sound), new(4003, AreaMenuRole.OptionsDone),
+            new(4002, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Sound),
+            new(AreaMainMenuTexts.ControlsPage, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Controls), new(4003, AreaMenuRole.OptionsDone),
         ],
         _ => [],
     };

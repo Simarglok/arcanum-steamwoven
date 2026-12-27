@@ -176,8 +176,8 @@ public partial class ViewerToolsApp
         }
         var (savedHd, savedSuspended, savedOptions, savedBar) = (_gameSettings.HdInterface, SteamwovenHud.Suspended, SteamwovenHud.Options, _gameBarForSelfTest);
         var (simulatedFocus, focused, hudWasShown) = (_worldFocusSimulationForSelfTest, _worldFocused, _hud?.Visible ?? false);
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-sheet-tabs-kit-").FullName;
-        var lackingRoot = System.IO.Directory.CreateTempSubdirectory("arc-sheet-tabs-kit-lacking-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-sheet-tabs-kit-");
+        var lackingRoot = ViewerAutomatedStorage.TempFolder("arc-sheet-tabs-kit-lacking-");
         try
         {
             _worldFocusSimulationForSelfTest = true; _worldFocused = true;

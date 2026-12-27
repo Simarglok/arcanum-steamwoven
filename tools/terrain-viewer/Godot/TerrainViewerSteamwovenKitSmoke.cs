@@ -297,7 +297,7 @@ public partial class ViewerToolsApp
         if (!firstSize) return;
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own arts whole, and the body stays resident with no owner (SWI-RUN-5);
         // the same set whole is the kit again.
-        var broken = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-save-broken-").FullName;
+        var broken = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-save-broken-");
         try
         {
             WriteSyntheticKitSet(broken, plan.Layout.Step);
@@ -399,7 +399,7 @@ public partial class ViewerToolsApp
         }
         if (!firstSize) return;
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own arts whole and no resident body (SWI-RUN-5); the same set whole is the kit again.
-        var broken = System.IO.Directory.CreateTempSubdirectory($"arc-steamwoven-kit-{art.Name}-broken-").FullName;
+        var broken = ViewerAutomatedStorage.TempFolder($"arc-steamwoven-kit-{art.Name}-broken-");
         try
         {
             WriteSyntheticKitSet(broken, plan.Layout.Step);
@@ -523,7 +523,7 @@ public partial class ViewerToolsApp
         await CheckKitMenuPartsAsync(tag, plan, art, true, true, null, frames, require);
         if (!firstSize) return;
         // ARC-UI-3182: a set that lacks the four page sheets leaves the editor's pages their own art, and a set that lacks one fixture leaves its stand-in in the editor's sheet and the shop's barter frame; the screen's kit body stays.
-        var lacking = System.IO.Directory.CreateTempSubdirectory($"arc-steamwoven-kit-{art.Name}-lacking-").FullName;
+        var lacking = ViewerAutomatedStorage.TempFolder($"arc-steamwoven-kit-{art.Name}-lacking-");
         try
         {
             var bodyWindow = SteamwovenKitTable.Screens[art.Screen].BodyWindow;
@@ -544,7 +544,7 @@ public partial class ViewerToolsApp
         await frames(3);
         // Fallback: a set whose bottom strip file is another size than its manifest says (the body loads first, then the strip does not) gives the screen's own strips whole, the window over it its own backdrop and no resident body (SWI-RUN-5); the same
         // set whole is the kit again.
-        var broken = System.IO.Directory.CreateTempSubdirectory($"arc-steamwoven-kit-{art.Name}-broken-").FullName;
+        var broken = ViewerAutomatedStorage.TempFolder($"arc-steamwoven-kit-{art.Name}-broken-");
         try
         {
             WriteSyntheticKitSet(broken, plan.Layout.Step);
@@ -1865,23 +1865,23 @@ public partial class ViewerToolsApp
 
     private async Task CaptureSteamwovenKitAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-").FullName;
-        var fallbackRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-fallback-").FullName;
-        var sheetlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-sheetless-").FullName;
-        var backdroplessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-backdropless-").FullName;
-        var noMapRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-nomap-").FullName;
-        var markerlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-markerless-").FullName; // ARC-UI-3338
-        var fixturelessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-fixtureless-").FullName;
-        var facelessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-faceless-").FullName;
-        var oneTablessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-onetabless-").FullName;
-        var caplessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-capless-").FullName;
-        var noGlyphRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-noglyph-").FullName;
-        var ringlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-ringless-").FullName;
-        var roundlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-roundless-").FullName;
-        var lenslessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-lensless-").FullName;
-        var socketlessRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-socketless-").FullName;
-        var sourcesRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-sources-").FullName;
-        var noDollRoot = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-nodoll-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-");
+        var fallbackRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-fallback-");
+        var sheetlessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-sheetless-");
+        var backdroplessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-backdropless-");
+        var noMapRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-nomap-");
+        var markerlessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-markerless-"); // ARC-UI-3338
+        var fixturelessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-fixtureless-");
+        var facelessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-faceless-");
+        var oneTablessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-onetabless-");
+        var caplessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-capless-");
+        var noGlyphRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-noglyph-");
+        var ringlessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-ringless-");
+        var roundlessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-roundless-");
+        var lenslessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-lensless-");
+        var socketlessRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-socketless-");
+        var sourcesRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-sources-");
+        var noDollRoot = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-nodoll-");
         var savedHd = _gameSettings.HdInterface;
         var done = new HashSet<(string, SteamwovenStep)>();
         void Ensure(string where, string folder, SteamwovenStep step, params string[] without)
