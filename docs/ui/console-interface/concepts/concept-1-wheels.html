@@ -93,7 +93,7 @@ function quay(o, path = [], target = -1, me = [0, 0]) {
   return ground(o) + block(-8, -9, 6, 4, 120, o) + block(-3, 5, 2, 1, 50, o) + path.map(([i, j], n) => tile(i, j, o, `fill="${n === path.length - 1 ? '#d8d8d8' : '#8d8d8d'}" stroke="#fff" stroke-width="3"`)).join('')
     + (target >= 0 ? ring(...FOES[target], o) : '') + person(2, -5, o, '#3d3d3d') + person(0, -4, o, '#3d3d3d') + person(...me, o, '#d2d2d2') + person(4, -1, o, '#3d3d3d') + person(-3, 1, o, '#8f8f8f') ; }
 
-// ---- invented content: no text of the original ----
+// ---- invented names beside the plain words of the rules ----
 const NEAR = [['Captain Odo Brask', 'Talk', '4 steps'], ['Tobias Fenn', 'Talk, companion', '4 steps'], ['Tar crate', 'Open', '5 steps'], ['Canvas sack', 'Take', '5 steps'], ['Small crate', 'Open, locked', '6 steps'], ['Door to the customs house', 'Open', '6 steps'], ['Ilse Vark', 'Talk, companion', '6 steps'], ['Cold brazier', 'Use', '9 steps']];
 const SLOTS = [['Spark lash', '8 fatigue'], ['Mend flesh', '5 fatigue'], ['Red tonic', '3 left'], ['Sneak', 'skill'], ['Smoke flask', '2 left'], ['Stone skin', '10 fatigue'], ['Pick a pocket', 'skill'], ['Lamp', 'item'], ['Call a hound', '20 fatigue'], ['Blue tonic', '1 left']];
 const LAST = [['Spark lash', 'last used'], ['Disarm a trap', 'used before']];
