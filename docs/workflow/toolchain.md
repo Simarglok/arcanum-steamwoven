@@ -2188,7 +2188,7 @@ python3 -B tools/steamwoven_ui/popup_kit.py build [--only ID,...] [--dry-run] [-
 python3 -B tools/steamwoven_ui/popup_kit.py sheet --out FILE [--only ...] [--zoom 2] [--alt-dir DIR] [--alt-label TEXT]   # composite original | kit master | alternative, English labels (ImageMagick)
 ```
 
-The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565 and 822 (ARC-UI-3335, `AreaKitPanels`); 826 has its master (ARC-UI-5802) and waits for the code of [#5951](https://github.com/Simarglok/arcanum-steamwoven/issues/5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
+The build needs the pinned HUD ring, clock frame and menu window (the brass tone; `python3 -B tools/steamwoven_ui/pinned_source.py` checks every pinned picture, [SWI-PRV-7](../ui/steamwoven-interface-trd.md#provenance-and-storage)) and the census frames. Tests: `python3 -B -m unittest tools.steamwoven_ui.test_popup_kit` (also in `tools/local_dev/run_tests.py`). The runtime lays 292, 565, 822 (ARC-UI-3335, `AreaKitPanels`) and 826 (ARC-UI-5951), the bottom strip's 200, 274, 291, 298, 354 and 564 for [#5803](https://github.com/Simarglok/arcanum-steamwoven/issues/5803); no window of the viewer draws 7, 288, 290, 328, 642 and 842.
 
 ## Steamwoven hardware: rings, slots and small frames, batch B-HARDWARE slice 3 (ARC-UI-3261)
 
@@ -3022,13 +3022,33 @@ Run the first for a new or changed strip or window background, before its compos
 
 It needs the census frames, the kept drawing of the old HD pack's hourglass `archive/ARC-UI-5835/master/hourglass-pack-source.png`, pinned by hash, and the `hardware.hud_plate_left` there is, whose pixels outside the four frames it keeps. Run it after `top_strip_build.py`, which writes that plate without the frames. The tool refuses the kit's `masters/` as `--out`. `fit.py` refuses these parts and `button_kit.py build` needs `--out`. A new run of `popup_kit.py` would take its brass tone from the new `hardware.hud_top_clock`: compare its result before installing it. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_top_strip_parts`.
 
-## Steamwoven message icon rim (ARC-UI-6148)
+## Steamwoven message icon rims (ARC-UI-6148, ARC-UI-6255)
 
 ```sh
 "$SCHEM_PY" -B tools/steamwoven_ui/icon_rim.py --out FILE.png [--pack DIR]     # the HD pack's frame of arts 438 and 444 with the original's rim on all four sides, about 1 s
+"$SCHEM_PY" -B tools/steamwoven_ui/icon_rim.py --art 442 --out FILE.png     # the exclamation mark; 443: the question mark
 ```
 
+The frames of 442 and 443 have a rim of the pack's own with notched corners: the stone inside it is laid over it first (moved outwards on the sides, mirrored in the corners), then the same rim is drawn, with a weaker shadow under the top, where that stone is dark already. A frame made from an already repaired one is not the same picture: take the pack's frames from before the repair (the backup of its `apply`).
+
 It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rim`.
+
+## Steamwoven ring of the magick weapon button (ARC-UI-6256)
+
+```sh
+"$SCHEM_PY" -B tools/steamwoven_ui/weapon_ring.py build --out DIR       # the three faces of art 563, about 5 s
+"$SCHEM_PY" -B tools/steamwoven_ui/weapon_ring.py compare DIR           # the ring's mean luma by sector, original and DIR
+```
+
+The only writer of `plate.magickweapon_butt`, `_hover` and `_pressed`: the dome, the sign and the cut are `big_button_kit.py`'s, the ring is drawn from the original's frame of the same state. `DIR` lies below `local/steamwoven-ui`; `kit_install.py` installs. Tests, in the venv: `tools.steamwoven_ui.test_weapon_ring`.
+
+## Steamwoven looks of the stone buttons (ARC-UI-5960)
+
+```sh
+./arcanum smoke pr --stages bar --env ARC_AREA_BAR_STEAMWOVEN=1 --env ARC_STEAMWOVEN_VARIANTS=stones --env ARC_STEAMWOVEN_BIGBUTTONS=1 --env ARC_STEAMWOVEN_SIZES=2560x1440 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_BAR_CAPTURE=<dir>/t
+```
+
+The variant `stones` saves, in the looks `original` (HD off) and `after` (the run's kit), Add and Remove of the technology and spells pages idle, hovered and held, and the buttons under the portraits of eight followers: in the middle, at the top and at the end of the list, hidden, and with both arrows held. The pictures hold original-derived art: they stay local.
 
 ## Steamwoven clock window sky (ARC-UI-5921)
 

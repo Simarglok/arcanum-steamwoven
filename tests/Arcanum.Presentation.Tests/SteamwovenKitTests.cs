@@ -902,7 +902,7 @@ public sealed class SteamwovenKitTests
         int[] tabs = [355, 356, 361, 362, 363, 364, 368, 369];
         // ARC-UI-5209: and the logbook's seven note tabs (their arts have two frames; the manifest has no hover row).
         tabs = [.. tabs, .. AreaLogbookArtLayout.Tabs.Select(tab => tab.Art)];
-        int[] expected = [568, 827, 828, 317, 318, 372, 373, 272, 273, .. tabs];
+        int[] expected = [568, 827, 828, 317, 318, 647, 648, 372, 373, 272, 273, .. tabs];
         CollectionAssert.AreEquivalent(expected, SteamwovenKitTable.WindowFaces.Keys.ToArray());
         foreach (var (art, spec) in SteamwovenKitTable.WindowFaces)
         {
@@ -919,6 +919,9 @@ public sealed class SteamwovenKitTests
         // The scroll arrows of the schemes page (ARC-UI-5984).
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrllup", 42, 54), SteamwovenKitTable.WindowFaces[317]);
         Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.scrlldwn", 42, 48), SteamwovenKitTable.WindowFaces[318]);
+        // The stone Add and Remove of the technology and spells pages. (ARC-UI-5960)
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.spelltech_add", 114, 114), SteamwovenKitTable.WindowFaces[647]);
+        Assert.AreEqual(new(SteamwovenKitWindow.Character, "plate.spelltech_minus", 114, 114), SteamwovenKitTable.WindowFaces[648]);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[372].Window);
         Assert.AreEqual(SteamwovenKitWindow.Schematic, SteamwovenKitTable.WindowFaces[373].Window);
         // ARC-UI-5216: the logbook's page arrows.
@@ -981,8 +984,10 @@ public sealed class SteamwovenKitTests
         int[] wells = [358, 359, 360];
         // The bottom strip's counter pictures, one look each; the mana store's (469) stays the pack's. (ARC-UI-5928)
         int[] counters = [Arcanum.Presentation.Hud.BarCounterRules.GoldIcon, 250, 251, 252, 253];
+        // The stone buttons under the followers' portraits; only the two scroll arrows have a pressed face. (ARC-UI-5960)
+        int[] followers = [501, 502, 506, 507, 508, 509], still = [501, 502, 507, 509];
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(469));
-        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 503, 676, 677, 804, 805 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 293, 297, 495, 496, 503, 676, 677, 804, 805 }.Concat(icons).Concat(boxes).Concat(plates).Concat(wells).Concat(counters).Concat(followers).Concat(AreaMaintainBarLayout.ArtNumbers).ToArray(), SteamwovenKitTable.FlatFaces.Keys.ToArray());
         Assert.IsFalse(SteamwovenKitTable.FlatFaces.ContainsKey(289));
         // ARC-UI-3189: the maintain bar's slots and plugs, each its own part.
         CollectionAssert.AreEqual(new[] { "splslt1", "splslt2", "splslt3", "splslt4", "splslt5", "sp_plugged1", "sp_plugged2", "sp_plugged3", "sp_plugged4", "sp_plugged5" },
@@ -997,7 +1002,7 @@ public sealed class SteamwovenKitTests
             Assert.AreEqual(art.ToString(System.Globalization.CultureInfo.InvariantCulture), part.GetProperty("source_arts")[0].GetString(), spec.Part);
             Assert.AreEqual(spec.MasterWidth, part.GetProperty("size")[0].GetInt32(), spec.Part + " width");
             Assert.AreEqual(spec.MasterHeight, part.GetProperty("size")[1].GetInt32(), spec.Part + " height");
-            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && art != AreaFollowerFrameLayout.FrameArt && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
+            Assert.AreEqual(!icons.Contains(art) && !boxes.Contains(art) && !plates.Contains(art) && !wells.Contains(art) && !counters.Contains(art) && !still.Contains(art) && art != AreaFollowerFrameLayout.FrameArt && !AreaMaintainBarLayout.ArtNumbers.Contains(art), parts.ContainsKey(spec.Part + "_pressed"), spec.Part + " has its pressed row, an icon, a box, an options plate, a well, a counter picture or a maintain slot none");
         }
         Assert.IsTrue(parts.ContainsKey("plate.endturn_but_hover"));
         Assert.IsFalse(parts.ContainsKey("plate.fatebut_hover"));
@@ -1008,6 +1013,16 @@ public sealed class SteamwovenKitTests
         // The two arts are not drawn through another kit path as well.
         foreach (var art in SteamwovenKitTable.FlatFaces.Keys)
             Assert.IsFalse(SteamwovenKitTable.WindowFaces.ContainsKey(art) || SteamwovenKitTable.RingFaces.ContainsKey(art) || SteamwovenKitTable.RoundFaces.ContainsKey(art) || SteamwovenKitTable.ButtonFaces.ContainsKey(art), $"art {art}");
+    }
+
+    [TestMethod]
+    public void A_follower_panel_button_is_the_kit_s_only_with_its_idle_face_at_the_table_s_size()
+    {
+        // The scroll arrows' pressed face is taken with the idle one; the show button has one look; a face of another size, or a set without it, leaves the art. (ARC-UI-5960)
+        var set = SteamwovenKitSet.FromParts(SteamwovenStep.Half, "/kit/x1-2", [new("plate.follow_scroll_up", 60, 24), new("plate.follow_scroll_up_pressed", 60, 24), new("plate.followerarrow_dwn", 120, 24), new("plate.follow_scroll_dwn", 60, 26)]);
+        Assert.AreEqual("plate.follow_scroll_up_pressed", SteamwovenKitComposer.FlatFace(set, AreaFollowerPanelRules.UpArt)!.Pressed!.Value.Id);
+        Assert.IsNull(SteamwovenKitComposer.FlatFace(set, AreaFollowerPanelRules.ShownArt)!.Pressed);
+        foreach (var art in new[] { AreaFollowerPanelRules.HiddenArt, AreaFollowerPanelRules.UpEndArt, AreaFollowerPanelRules.DownArt, AreaFollowerPanelRules.DownEndArt }) Assert.IsNull(SteamwovenKitComposer.FlatFace(set, art), $"art {art}");
     }
 
     [TestMethod]
