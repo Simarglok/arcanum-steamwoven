@@ -1947,7 +1947,7 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In the inventory hold the arrange button, over a body hold Take all, for about a second, then let go over the button. | A click at once and again about four times a second, then the release click; the items move once, only when you let go. | open |
-| 2 | Lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. | open |
+| 2 | Under the Original rules lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. In Steamwoven the button does not answer (ARC-UI-5667 below). | open |
 | 3 | With two followers open a trade with one and use the arrows by the portrait. | The next or previous follower's window opens once; the arrows click in Steamwoven and are silent under the Original rules. | open |
 
 ## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
