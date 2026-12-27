@@ -695,7 +695,7 @@ public partial class ViewerToolsApp
         await frames(2);
         var zone = SteamwovenWindowZone.ZoneOf(plan);
         require(AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.WorldMap && panel.KitForSelfTest().Background.Count == 1 && view.KitBackgroundShown, $"[{tag}] the open world map takes the kit's map background (window {AreaGameBarPanel.KitBackgroundWindow}, pieces {panel.KitForSelfTest().Background.Count})");
-        require(AreaLensPlace.Surface == AreaKitLens.CornerOf(SteamwovenKitWindow.WorldMap) && AreaWorldMapArtLayout.Lens is (25, 23, _), $"[{tag}] with the kit's map background published the lens stands at the original's ring (ARC-UI-2932; got {AreaWorldMapArtLayout.Lens})");
+        require(AreaLensPlace.Surface == AreaKitLens.CornerOf(SteamwovenKitWindow.WorldMap) && AreaWorldMapArtLayout.Lens is (25, 24, _), $"[{tag}] with the kit's map background published the lens stands at the original's ring (ARC-UI-2932; got {AreaWorldMapArtLayout.Lens})");
         RequireOneLensRing(tag, "world map", true, require);
         var piece = panel.KitForSelfTest().Background.Single();
         require(piece.Rect.X == zone.X && piece.Rect.Right == zone.Right && piece.Rect.Y == zone.Y && piece.Rect.Bottom == zone.Bottom, $"[{tag}] the map background tiles the zone {zone}, got {piece.Rect}");
@@ -1748,7 +1748,7 @@ public partial class ViewerToolsApp
         }
 
         OpenSheet(); await frames(6);
-        int[] sheetFaces = kitFaces ? [568, AreaCharacterSheetArtLayout.CycleLeftArt, AreaCharacterSheetArtLayout.CycleRightArt] : [];
+        int[] sheetFaces = kitFaces ? [AreaCharacterSheetSchemesLayout.UpArrowArt, AreaCharacterSheetSchemesLayout.DownArrowArt, 568, AreaCharacterSheetArtLayout.CycleLeftArt, AreaCharacterSheetArtLayout.CycleRightArt] : [];
         require(SheetOpen && AreaKitSheetsProbes.FacesShownForSelfTest().SequenceEqual(sheetFaces), $"[{tag}] the open sheet publishes {(kitFaces ? "the kit faces of the schematics tab and the follower arrows" : "no kit face")} (got {string.Join(",", AreaKitSheetsProbes.FacesShownForSelfTest())})");
         var sheet = _sheetPanel!._artView!;
         var tab = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Schemes);
@@ -1777,6 +1777,7 @@ public partial class ViewerToolsApp
         require(sheet.PointerArtsForSelfTest() == (null, null), $"[{tag}] the release beside the schematics tab ends its press: {sheet.PointerArtsForSelfTest()}");
         _sheetPanel.SelectTabForSelfTest(AreaSheetTab.Schemes); await frames(4);
         Check("the shown schematics tab", sheet.KitFacesForSelfTest(), sheet.OwnFaceArtsForSelfTest(), tab.Art, 1, tabMiddle, KitFacePressed);
+        await CheckSchemesArrowsAsync(tag, sheet.Schemes, frames, require, kitFaces);
         // ARC-UI-4488: the three tabs of the pages are the kit's domes with their one ring part (never the pack's frames) in every look.
         require(sheet.KitTabsForSelfTest().SequenceEqual([34, 35, 36]), $"[{tag}] the sheet's three tabs are the kit's domes with the ring part, never the pack's frames (got {string.Join(",", sheet.KitTabsForSelfTest())})");
         // ARC-UI-4560: every one of them in each state is the kit's face, symbol, overlay and ring.

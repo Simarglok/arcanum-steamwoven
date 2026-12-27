@@ -56,10 +56,33 @@ public partial class AreaArtBar : Control
         QueueRedraw();
     }
 
+    private (FollowerFrameBox Box, float Scale)? _pixels;
+
+    /// <summary>The bar over the kit's frame: its full place in whole device pixels from the entry's origin, where the bar then stands, and the device pixels a unit; null draws it as the art lies. (ARC-UI-5940)</summary>
+    internal (FollowerFrameBox Box, float Scale)? Pixels
+    {
+        get => _pixels;
+        set { if (_pixels == value) return; _pixels = value; QueueRedraw(); }
+    }
+
+    // The three rows of the bar over the kit's frame: a row the art leaves clear shows the frame's black slot.
+    private void DrawPixels(FollowerFrameBox box, float scale)
+    {
+        for (var row = 0; row < AreaFollowerFrameLayout.BarHeight; row++)
+        {
+            var colour = Art is { } art && AreaThinBarCode.Covers(art) ? AreaThinBarCode.Rows(art)[row].Rgb is { } rgb ? Color.Color8((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) : (Color?)null : _fallback;
+            var place = FollowerFramePixels.BarRow(box, row, Filled);
+            if (colour is not { } fill || place.Width <= 0 || place.Height <= 0) continue;
+            DrawRect(AreaKitFollowerFrame.Units(place, scale), fill);
+            CodeRectsForSelfTest++;
+        }
+    }
+
     public override void _Draw()
     {
         CodeRectsForSelfTest = 0;
         if (Filled <= 0) return;
+        if (_pixels is var (box, scale)) { DrawPixels(box, scale); return; }
         var height = AreaFollowerFrameLayout.BarHeight;
         if (_art is null) { DrawRect(new Rect2(0, 0, Filled, height), _fallback); return; }
         // ARC-UI-3060: the pack has no frame for the bars, so under the HD option they are fills by value, not Legacy pixels.
@@ -95,7 +118,7 @@ public partial class AreaArtBar : Control
 public partial class AreaFollowerPortraits : CanvasLayer
 {
     internal sealed record Entry(int Slot, Button Button, ColorRect Back, TextureRect Frame, TextureRect Portrait, AreaArtLabel Initials, ColorRect Tint,
-        AreaArtBar Health, AreaArtBar Fatigue);
+        AreaArtBar Health, AreaArtBar Fatigue, AreaKitFollowerFrame KitFrame);
 
     // ARC-UI-2795 (exe 0x56B970, fonts built at 0x56A4BD): the rows are art 229 (Flare12Font) in white, mid grey when greyed and (255, 210, 0) under the pointer (the font 0x67BB5C).
     private static readonly (byte R, byte G, byte B) MenuWhite = (255, 255, 255), MenuGrey = (128, 128, 128), MenuBright = (255, 210, 0);
@@ -194,7 +217,11 @@ public partial class AreaFollowerPortraits : CanvasLayer
         }
     }
 
-    public override void _EnterTree() => AreaGameBarPanel.TopScreenChanged += ScreenMoved;
+    public override void _EnterTree()
+    {
+        AreaGameBarPanel.TopScreenChanged += ScreenMoved;
+        InterfaceHd.Changed += LayFrames;
+    }
 
     public override void _Ready()
     {
@@ -285,12 +312,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
             for (var slot = 0; slot < shown.Length; slot++) BuildFrame(slot, shown[slot]);
             // The menu stands at its follower's slot: a rebuild that moved or removed him closes it.
             if (_menuEntity is { } open && (!_entries.TryGetValue(open, out var kept) || kept.Slot != _menuSlot)) CloseMenu();
+            _laid = default;
             BuildChrome();
             Place();
             EdgeChanged?.Invoke();
         }
         // ARC-UI-1994: Suspend() hid the panel and raised EdgeChanged (inset 0); the resume keeps the signature, so no rebuild raises it again here.
         else if (Visible != wasVisible) EdgeChanged?.Invoke();
+        LayFrames();
         foreach (var (entity, _, life, _) in shown)
         {
             var entry = _entries[entity];
@@ -347,12 +376,52 @@ public partial class AreaFollowerPortraits : CanvasLayer
             Material = new CanvasItemMaterial { BlendMode = CanvasItemMaterial.BlendModeEnum.Add },
         };
         var frameRect = new TextureRect { Texture = frame, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var kitFrame = new AreaKitFollowerFrame();
         var health = new AreaArtBar { Name = "Health", Position = new Vector2(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.HealthBarY) };
         var fatigue = new AreaArtBar { Name = "Fatigue", Position = new Vector2(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.FatigueBarY) };
         // The frame (503) first, the image and bars over it, as the original draws them.
-        foreach (Control child in new Control[] { back, frameRect, picture, initials, tint, health, fatigue }) button.AddChild(child);
+        foreach (Control child in new Control[] { back, frameRect, kitFrame, picture, initials, tint, health, fatigue }) button.AddChild(child);
         _root.AddChild(button);
-        _entries[entity] = new(slot, button, back, frameRect, picture, initials, tint, health, fatigue);
+        _entries[entity] = new(slot, button, back, frameRect, picture, initials, tint, health, fatigue, kitFrame);
+    }
+
+    private (Texture2D? Picture, float Scale, int Entries) _laid;
+
+    /// <summary>Lays every entry over the kit's frame in whole device pixels, or as the arts lie without the part, with the HD option off or without the frame's art; does nothing while neither the part nor the screen's scale changed. (ARC-UI-5940)</summary>
+    internal void LayFrames()
+    {
+        if (_root is null || !IsInsideTree()) return;
+        var picture = _art.ContainsKey(AreaFollowerFrameLayout.FrameArt) ? AreaKitFlatFaces.Face(AreaFollowerFrameLayout.FrameArt, 0, GetViewport().GetVisibleRect().Size) : null;
+        var device = AreaThinBarDraw.Device(_root);
+        var now = (picture, device.Scale.X, _entries.Count);
+        if (now == _laid) return;
+        _laid = now;
+        foreach (var entry in _entries.Values) LayFrame(entry, picture);
+    }
+
+    private static void LayFrame(Entry entry, Texture2D? picture)
+    {
+        var image = new Rect2(AreaFollowerFrameLayout.ImageX, AreaFollowerFrameLayout.ImageY, AreaFollowerFrameLayout.PortraitSize, AreaFollowerFrameLayout.PortraitSize);
+        Vector2 health = new(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.HealthBarY), fatigue = new(AreaFollowerFrameLayout.BarX, AreaFollowerFrameLayout.FatigueBarY);
+        FollowerFramePixels? pixels = null;
+        var scale = 1f;
+        if (picture is not null)
+        {
+            scale = AreaThinBarDraw.Device(entry.Button).Scale.X;
+            pixels = FollowerFramePixels.At(scale);
+            // Godot stands a control on a whole unit of its parent, then on a whole device pixel: only what stands at the entry's origin keeps its places, so the frame and the bars stand there and draw where they lie.
+            // The image's four units need no more: they round to the layout's own first pixel.
+            image.Size = AreaKitFollowerFrame.Units(pixels.Portrait, scale).Size;
+            health = fatigue = Vector2.Zero;
+        }
+        entry.KitFrame.Set(picture, pixels, scale);
+        entry.Frame.Visible = pixels is null;
+        // The rounded entry may reach a pixel past the button.
+        entry.Button.ClipContents = pixels is null;
+        foreach (var control in new Control[] { entry.Portrait, entry.Initials, entry.Tint }) (control.Position, control.Size) = (image.Position, image.Size);
+        (entry.Health.Position, entry.Fatigue.Position) = (health, fatigue);
+        entry.Health.Pixels = pixels is null ? null : (pixels.HealthBar, scale);
+        entry.Fatigue.Pixels = pixels is null ? null : (pixels.FatigueBar, scale);
     }
 
     /// <summary>The show/hide button (while there is a follower) and the scroll arrows (panel shown, seven or more followers), FP1, FP5.</summary>
@@ -489,6 +558,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         GetViewport().SizeChanged -= Resized;
         AreaGameBarPanel.InsetsChanged -= PlaceChrome;
         AreaGameBarPanel.TopScreenChanged -= ScreenMoved;
+        InterfaceHd.Changed -= LayFrames;
     }
 
     private void Place()
@@ -513,6 +583,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         }
         PlaceChrome();
         PlaceMenu();
+        LayFrames();
     }
 
     // The menu is a window of its own at the screen's scale, at the open slot's right edge (FP7: no clamp to the screen).
