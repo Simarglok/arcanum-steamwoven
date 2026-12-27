@@ -223,7 +223,7 @@ public partial class TerrainViewerApp
     private bool Trade(string entity, bool sell, int? units = null)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return false;
-        // ARC-UI-3343 (QW1): an ammunition stack of more than one unit asks how many move, in both directions of the barter.
+        // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");

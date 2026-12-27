@@ -431,7 +431,7 @@ public sealed class AreaBarter
 
     /// <summary>
     /// The hero buys a merchant's item at its quote: all units of a stack, or <paramref name="units"/> of it (ARC-UI-3343, ledger QW1, QW5: the barter asks the quantity of
-    /// an ammunition stack of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
+    /// an ammunition stack, or of the coins of a companion's window, of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
     /// </summary>
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
     public AreaBarterTrade Buy(string entity, int? units = null)

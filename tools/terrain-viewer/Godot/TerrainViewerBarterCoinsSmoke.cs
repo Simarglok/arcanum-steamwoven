@@ -16,6 +16,7 @@ public partial class ViewerToolsApp
     private async Task<string> BarterCoinsStepAsync(GameSessionOwner session, AreaConversationHost talk, string entity, int index, bool companion)
     {
         const int Count = 2;
+        const string Released = "(released)"; // stands until the app answers the release
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-6453 barter coins smoke: " + why); }
         if (companion && !session.QueryCompanion(entity).LedByPc && session.ForceJoinParty(session.Version, entity) is { Disposition: GameSessionDisposition.Rejected } join)
             return $"not driven (the speaker did not join: {join.Failure})";
@@ -57,10 +58,12 @@ public partial class ViewerToolsApp
                 foreach (var accept in companion ? new[] { false, true } : [false])
                 {
                     var (gold, lying, whose) = (session.QueryGold(), Lying(), partner ? "companion's" : "hero's");
+                    _barterText.Note(Released);
                     release();
-                    await Frames(() => panel.Asking);
+                    await Frames(() => panel.Asking || _barterText.Message != Released);
                     await BarterCoinsCaptureAsync($"{(companion ? "companion" : "merchant")}-{whose}-{name}");
                     Require(panel.Asking == companion, $"a {name} of the {whose} coins {(companion ? "asks how many" : "asks nothing")}: {_barterText.Message}");
+                    Require(_barterText.Message != Released, $"a {name} of the {whose} coins reached the trade");
                     if (companion)
                     {
                         Require(_quantityMove is { } asked && asked.BarterSell == !partner && asked.Units == (partner ? lying : gold), $"the question is over the whole pile ({name}, {whose})");
@@ -75,7 +78,7 @@ public partial class ViewerToolsApp
                 }
         await BarterCoinsCaptureAsync($"{(companion ? "companion" : "merchant")}-end");
         CloseBarterByPlayer();
-        return companion ? $"PASS companion {Count} there and back by a right release and by a drag, Cancel nothing" : "PASS merchant the coins went back both ways, nothing asked";
+        return companion ? $"PASS companion {Count} there and back by a right release and by a drag, Cancel nothing" : "PASS merchant the hero's coins went back after a right release and after a drag, nothing asked";
     }
 
     // ARC_BARTER_COINS_CAPTURE: a folder for the pictures after each release (never in git).
