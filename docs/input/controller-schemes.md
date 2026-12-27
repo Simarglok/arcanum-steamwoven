@@ -202,7 +202,7 @@ All work items are GitHub issues under the epic [#1371](https://github.com/Simar
 | This document and coverage rows | [#1372](https://github.com/Simarglok/arcanum-steamwoven/issues/1372) |
 | Foundation §0: core, viewer wiring (done), pause and accessibility, evidence log | [#1373](https://github.com/Simarglok/arcanum-steamwoven/issues/1373), [#1374](https://github.com/Simarglok/arcanum-steamwoven/issues/1374), [#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375), [#1376](https://github.com/Simarglok/arcanum-steamwoven/issues/1376) |
 | UI scale on 1280×800 | [#1377](https://github.com/Simarglok/arcanum-steamwoven/issues/1377) ([result](handheld-ui-scale.md)) |
-| Focus layer; radials | [#1378](https://github.com/Simarglok/arcanum-steamwoven/issues/1378), [#1379](https://github.com/Simarglok/arcanum-steamwoven/issues/1379) |
+| Focus layer ([built so far](#focus-layer-arc-gpad-1378)); radials | [#1378](https://github.com/Simarglok/arcanum-steamwoven/issues/1378), [#1379](https://github.com/Simarglok/arcanum-steamwoven/issues/1379) |
 | Scheme B Pointer | [#1380](https://github.com/Simarglok/arcanum-steamwoven/issues/1380), [#1381](https://github.com/Simarglok/arcanum-steamwoven/issues/1381) |
 | Scheme A Direct | [#1382](https://github.com/Simarglok/arcanum-steamwoven/issues/1382), [#1383](https://github.com/Simarglok/arcanum-steamwoven/issues/1383), [#1384](https://github.com/Simarglok/arcanum-steamwoven/issues/1384), [#1385](https://github.com/Simarglok/arcanum-steamwoven/issues/1385) |
 | Scheme C Touch+pad | [#1389](https://github.com/Simarglok/arcanum-steamwoven/issues/1389), [#1390](https://github.com/Simarglok/arcanum-steamwoven/issues/1390) |
@@ -270,6 +270,27 @@ The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`
   of each family is checked by a person (human gate of #1374).
   The evidence log's scheme and device fields follow the foundation (`TerrainViewerEvidence.cs`): the device in hand, and its scheme (a pad
   plays by the Pad line, touch by the Touch line, Off on either and the mouse and keyboard are `original`).
+
+## Focus layer (ARC-GPAD-1378)
+
+§0.5 for the inventory family (own, loot, steal and contents windows), the dialogue's replies and the quantity question. The other
+windows follow in [#1385](https://github.com/Simarglok/arcanum-steamwoven/issues/1385).
+
+- **Places.** A window answers `IFocusSurface` (`src/Arcanum.Godot/Input`): its places now, made of the hit regions the mouse uses. `InventoryFocus`
+  (`src/Arcanum.Presentation/Focus`) makes those of the inventory windows, and a test asks each one back through the window's own hit test. With empty
+  hands the places are the items and the buttons, with an item in hand the cells, the slots and the drop and use boxes.
+- **Neighbours** follow from the rectangles (`FocusMap` in `src/Arcanum.Input`): the nearest place in line, else the nearest beside the line, the same section first.
+  No window writes a table of links. A place no step would reach takes the step back from a place it itself steps to.
+- **The place outlives a redraw** (`FocusNavigator`): a place that is gone leaves the pad on the nearest one, so an item that is lifted leaves it on its cell.
+  New replies and another holder start at the first place.
+- **Input** (`FocusInput`): the D-pad steps in every scheme; the left stick too, except in scheme B, where it moves the pointer. A held direction repeats after 0.4 s every
+  0.12 s. LB and RB change the side of the window, A is the left click, X the right click. B first puts an item in hand back, then does what it did before: it closes the
+  inventory and cancels the quantity question; a dialogue that waits for a reply has no way out but a reply, as in the original.
+- **What the window shows.** The place counts as under the pointer: a button and a reply light up, an item's card stands in the message window, an item in hand lies on the
+  cell. `ViewerFocus.Place` gives the place's rectangle on the screen. **Not built:** the ring of §0.5, whose look waits for the owner; nothing here needs it.
+- **Mouse and keyboard (KM-01).** The layer acts only while the pad is the device in hand. The press that takes the pad in hand does nothing else, except B.
+- **Not reached by the pad yet:** the round view's map drop (it needs a pointer in the game view), a typed number in the quantity question, and the developer's list look of
+  the inventory, which keeps its up/down walk.
 
 ## Evidence log (ARC-GPAD-1376, merged)
 

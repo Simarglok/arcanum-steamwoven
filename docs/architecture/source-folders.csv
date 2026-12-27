@@ -467,6 +467,7 @@ Godot,AreaChunkTextureCache.cs,Rendering
 Godot,AreaClockView.cs,Hud
 Godot,AreaCombatHud.cs,Combat
 Godot,AreaConversationPanel.cs,Dialog
+Godot,AreaConversationPanelFocus.cs,Dialog
 Godot,AreaDeathPanel.cs,Combat
 Godot,AreaDebugBlock.cs,Diagnostics
 Godot,AreaDeviceScale.cs,Hd
@@ -501,6 +502,7 @@ Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
+Godot,AreaQuantityPaneViewFocus.cs,Interface
 Godot,AreaQuitPanel.cs,Menus
 Godot,AreaReading*.cs,Story
 Godot,AreaRelight.cs,Lighting
@@ -528,6 +530,7 @@ Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
+Godot,IFocusSurface.cs,Input
 Godot,InterfaceHd.cs,Hd
 Godot,InventoryItemPictures.cs,Items
 Godot,ItemPictures.cs,Hd
@@ -707,6 +710,7 @@ Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
+Godot,ViewerFocus.cs,Input
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
