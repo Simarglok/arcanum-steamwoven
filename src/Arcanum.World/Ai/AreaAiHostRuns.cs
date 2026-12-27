@@ -339,10 +339,14 @@ public sealed partial class AreaAiHost
         public bool IsDestroyed(string owner) => false;
     }
 
-    // The table's start gate (0x4339A0, 0x4348E0 for the gated starters, TL41): outside a round everything passes; in one only the current participant.
+    // The table's start gate (0x4339A0, 0x4348E0 for the gated starters, TL41): outside a round every starter passes that needs no movement gate; in one only the current participant.
     // The fidget start (0x435BD0), the get-up starter (0x42E590) and the wander starters (0x435E60, 0x436040) go through the same gates (TL41) though their plan is the generic one.
     internal bool StartGatePasses(GoalStartRequest request) =>
-        !(Gated(request.Plan.Kind) || request.Frame.Goal is GoalType.Fidget or GoalType.GetUp or GoalType.Wander or GoalType.WanderSeekDarkness or GoalType.MoveNearTile or GoalType.RunNearTile) || !InRound || RoundActor == request.Owner;
+        (!MovementGated(request) || Active(request.Owner)) && (!(Gated(request.Plan.Kind) || request.Frame.Goal is GoalType.Fidget or GoalType.GetUp or GoalType.Wander or GoalType.WanderSeekDarkness or GoalType.MoveNearTile or GoalType.RunNearTile) || !InRound || RoundActor == request.Owner);
+
+    // ARC-AI-5882: the starters of the walks and runs to a tile go through the movement gate 0x4339A0, which asks that the object can act (0x45D790): a held NPC starts no walk that its first step would end.
+    private static bool MovementGated(GoalStartRequest request) =>
+        request.Frame.Goal is GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile;
 
     internal static bool Gated(GoalStarterKind kind) =>
         kind is GoalStarterKind.Walk or GoalStarterKind.Run or GoalStarterKind.Follow or GoalStarterKind.Attack or GoalStarterKind.Throw or GoalStarterKind.SpreadOut;

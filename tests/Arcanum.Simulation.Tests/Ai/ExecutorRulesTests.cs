@@ -885,14 +885,15 @@ public sealed class ExecutorRulesTests
     }
 
     [TestMethod]
-    public void ARetargetOfAHeldRunnerWithNoChargeKeepsItsRun()
+    public void ARetargetOfAHeldRunnerWithNoChargeEndsItsRunAtTheStepStart()
     {
         var (world, run) = Runner(20, 12);
         var step = AiExecutorRules.Step(run, world, Rolls, Steamwoven);
         world.Movers[Npc] = world.Movers[Npc] with { CannotTurn = true };
-        world.Held = true; // stoned: it waits at the step start
+        world.Held = true; // stoned: node 10 ends the run (ARC-AI-5882), not the retarget's charge
         step = AiExecutorRules.Step(step.Run! with { PathFlags = GoalPathFlags.Replan }, world, Rolls, Steamwoven);
-        Assert.AreEqual((AiRunEnd.Running, AiExecutorReason.StepHeld), (step.End, step.Reason));
+        Assert.AreEqual((AiRunEnd.Running, AiExecutorReason.StepBlocked), (step.End, step.Reason));
+        Assert.AreEqual(AiRunEnd.EndStep, AiExecutorRules.Step(step.Run!, world, Rolls, Steamwoven).End);
     }
 
     [TestMethod]
@@ -1011,24 +1012,36 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(new CellCoord(2, 0), world.At[Npc]);
     }
 
-    // ARC-AI-5715 (GT213, GT231): a paralysed or stoned runner's step cannot start, so node 10 charges its 2 action points and the run near ends; nothing waits for the hold's end.
+    // ARC-AI-5715, ARC-AI-5882 (GT148, GT213, GT231): a paralysed or stoned walker's step cannot start, so node 10 charges its 2 action points and the whole run ends, whichever goal planned the walk; nothing waits for the hold's end.
     [TestMethod]
-    public void AHoldEndsARunNear()
+    [DataRow(GoalType.RunToTile)]
+    [DataRow(GoalType.MoveNearTile)]
+    [DataRow(GoalType.RunNearTile)]
+    [DataRow(GoalType.UseSkill)]
+    [DataRow(GoalType.Flee)]
+    [DataRow(GoalType.RunNear)]
+    public void AHoldEndsAPlainWalk(GoalType parent)
     {
         var world = new World();
-        world.At[Npc] = new(0, 0);
-        world.At[Leader] = new(10, 0);
+        world.At[Npc] = new(10, 10);
+        world.At[Leader] = new(parent == GoalType.Flee ? 11 : 20, 10);
         world.Round = true;
         world.Actor = Npc;
         world.Points[Npc] = 20;
-        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(GoalType.RunNear, Leader, range: 2)), world, Rolls, Steamwoven);
+        var flight = parent == GoalType.Flee ? GoalRunFlags.Flight : GoalRunFlags.None;
+        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(parent, Leader, new CellCoord(20, 10), range: 2), flight), world, Rolls, Steamwoven);
         Assert.AreEqual(GoalType.AttemptMove, step.Run!.Top.Goal);
+        Assert.AreEqual(parent == GoalType.Flee ? GoalType.MoveAway : parent, step.Run.Frames[^2].Goal);
+        var at = world.At[Npc];
+        Assert.AreNotEqual(new CellCoord(10, 10), at, "the walk is under way");
         world.Held = true;
         world.Calls.Clear();
+        var draws = Rolls.Draws;
         for (var i = 0; i < 3 && step.Run is not null; i++) step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
-        Assert.IsNull(step.Run);
-        Assert.AreEqual("ap -2", world.Calls[0]);
-        Assert.AreEqual(new CellCoord(1, 0), world.At[Npc]);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.StepBlocked), (step.End, step.Reason));
+        CollectionAssert.AreEqual(new[] { "ap -2" }, world.Calls);
+        Assert.AreEqual(draws, Rolls.Draws, "no wait drawn");
+        Assert.AreEqual(at, world.At[Npc]);
     }
 
     // ARC-AI-5715: node 4 of goal 69 is goal 24's: the spread-out goal becomes the walk or run near, so a blocked step or the arrival leaves nothing of it.
@@ -1187,23 +1200,44 @@ public sealed class ExecutorRulesTests
         }
     }
 
+    // ARC-AI-5882 (GT148): the ranged approach (80) ends the attack run at node 10; the melee approach (61) pops, plans and is refused again until the node guard ends the subturn and the run.
     [TestMethod]
-    public void AHeldWalkerWaitsInPlaceWithoutCostAndWalksOnWhenTheHoldEnds()
+    [DataRow(10, GoalType.RangedApproach, AiRunEnd.EndStep)]
+    [DataRow(1, GoalType.MeleeApproach, AiRunEnd.Killed)]
+    public void AHoldEndsAnAttackApproach(int range, GoalType walk, AiRunEnd end)
     {
-        // ARC-DEV-302 (GT148): node 9's refusal restarts the node with delay 0: no step, no wait drawn, the run stays.
-        var world = Arena(14);
-        world.Weapon = true;
-        world.Range = 10;
+        foreach (var inRound in new[] { false, true })
+        {
+            var world = Arena(14);
+            world.Weapon = true;
+            world.Range = range;
+            world.Round = inRound;
+            world.Actor = inRound ? Npc : null;
+            world.Points[Npc] = 20;
+            var step = AiExecutorRules.Step(AttackRun(), world, Rolls, Steamwoven);
+            Assert.AreEqual(walk, step.Run!.Top.Goal);
+            var at = world.At[Npc];
+            world.Held = true;
+            world.Calls.Clear();
+            for (var i = 0; i < 3 && step.Run is not null; i++) step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+            Assert.AreEqual(end, step.End);
+            Assert.AreEqual(at, world.At[Npc]);
+            CollectionAssert.AreEqual(!inRound ? [] : walk == GoalType.MeleeApproach ? new[] { "end subturn" } : ["ap -2"], world.Calls);
+        }
+    }
+
+    // ARC-AI-5882: goal 61 under the walk near (8).
+    [TestMethod]
+    public void AHoldEndsAWalkNear()
+    {
+        var world = new World();
+        world.At[Npc] = new(0, 0);
+        world.At[Leader] = new(10, 0);
+        var step = AiExecutorRules.Step(new GoalRun(Npc, default, new GoalFrame(GoalType.MoveNear, Leader, range: 2)), world, Rolls, Steamwoven);
+        Assert.AreEqual(GoalType.MeleeApproach, step.Run!.Top.Goal);
         world.Held = true;
-        var draws = Rolls.Draws;
-        var held = Drive(AttackRun(), world, Steamwoven, limit: 12);
-        Assert.IsTrue(held.All(s => !s.Ended), "the run stays");
-        Assert.AreEqual(new CellCoord(10, 10), world.At[Npc]);
-        Assert.AreEqual((0, AiExecutorReason.StepHeld), (held[^1].DelayMs, held[^1].Reason));
-        Assert.AreEqual(draws, Rolls.Draws, "no wait drawn");
-        world.Held = false;
-        var walked = Drive(held[^1].Run!, world, Steamwoven);
-        Assert.AreNotEqual(new CellCoord(10, 10), world.At[Npc], "the walk goes on");
+        step = AiExecutorRules.Step(step.Run, world, Rolls, Steamwoven);
+        Assert.AreEqual((null, AiRunEnd.Killed, AiExecutorReason.StepHeld), (step.Run, step.End, step.Reason));
     }
 
     [TestMethod]

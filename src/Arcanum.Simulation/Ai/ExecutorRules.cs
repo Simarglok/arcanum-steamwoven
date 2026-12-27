@@ -703,10 +703,12 @@ public static partial class AiExecutorRules
                 // re-planning onto a step that cannot start does not spin within one step.
                 return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
             case AiStepBlock.Held:
-                // ARC-AI-5715 (GT213, GT231): a step that cannot start leads goal 5 to node 10, which ends the run; the run near does so. The other plain walks still wait (issue #5882).
-                if (goal.Goal == GoalType.AttemptMove && frames.Count > 1 && frames[^2].Goal == GoalType.RunNear) return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
-                // ARC-DEV-302 (GT148): node 9's false answer is "restart" with delay 0: the walk stays at this node (no cost, no step) and asks again in the next frame.
-                return new(Move.Wait, goal.Node, Reason: AiExecutorReason.StepHeld);
+                // ARC-AI-5882 (GT148, GT213): the refused step start leads to node 10, which charges its 2 action points and ends the run of goals 5 and 80; no wait is drawn and nothing of the walk is left when the hold ends.
+                if (goal.Goal != GoalType.MeleeApproach) return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
+                // Goal 61's node 10 pops to the goal that planned it (8 or 79), which plans and pushes the same walk again in the same runner call until the node guard ends the owner's subturn and kills the run. The guard's
+                // outcome is taken at once: the repeated plans of the same path change nothing else.
+                if (world.InRound && world.RoundActor == owner) world.EndSubturn(owner);
+                return new(Move.Kill, Reason: AiExecutorReason.StepHeld);
             case AiStepBlock.Replan:
                 // ARC-MAGIC-5460 (Steamwoven): back to the goal that planned the segment, as at the segment's end; its plan sees the piece, and when there is no way the walk ends there as any without a path.
                 return new(Move.Pop, Reason: AiExecutorReason.StepBlocked);
@@ -753,7 +755,7 @@ public static partial class AiExecutorRules
         var count = goal.RunSteps;
         if (Running(world, owner, flags) && world.Mover(owner).Fatigue >= 1)
         {
-            var held = world.Mover(owner).CannotTurn; // a stoned walker waits at its step start: no charge ended its run
+            var held = world.Mover(owner).CannotTurn; // a held walker's run ends at its step start (ARC-AI-5882): no charge ended it here
             count = world.CountRunStep(owner, count, replan: true);
             if (!held && world.Mover(owner).CannotTurn) return false;
         }
