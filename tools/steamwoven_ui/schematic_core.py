@@ -50,7 +50,7 @@ THIN_WIDTH = (4, 8)                     # source px: art at least as wide as the
 HAIR_EDGE = 3                           # source px from wider art where its soft edge ends and a hair-line can begin
 HAIR_LENGTH = 12                        # source px: a shorter piece is a crumb or a corner of wider art
 HAIR_FAINT = 0.15                       # of the way from ground to clear art: what is drawn this strongly and joins a hair-line belongs to it
-HAIR_KNOT = 100                         # source px of area: less art that wide is a swelling of a hair-line, not wider art
+HAIR_KNOT = 100                         # source px of area: less art that wide, no wider than 4, is a swelling of a hair-line, not wider art
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
 RAMP_BINS = 64
@@ -225,7 +225,9 @@ def thin_parts(image: pngio.Image, key: str) -> bytes:
     art = ((rgb - colour) ** 2).sum(-1) >= (max(fit.KEY_LOW_MIN, spread + 2) + fit.KEY_SOFT) ** 2
     held, broad = (ndi.binary_opening(art, np.ones((side, side))) for side in THIN_WIDTH)
     pieces, count = ndi.label(held, np.ones((3, 3)))
-    wide = np.concatenate([[False], np.bincount(pieces.ravel(), minlength=count + 1)[1:] >= HAIR_KNOT])[pieces]     # a hair-line that is 4 px wide for a few px stays one line
+    knot = np.bincount(pieces.ravel(), minlength=count + 1) < HAIR_KNOT
+    knot[pieces[ndi.binary_opening(art, np.ones((THIN_WIDTH[0] + 1,) * 2))]] = False
+    wide = held & ~knot[pieces]                                  # a hair-line that is 4 px wide for a few px stays one line; a short bar or a pin's head does not become one
     beside = ndi.binary_dilation(wide, np.ones((3, 3)), iterations=HAIR_EDGE)
     lines, _ = ndi.label(art & ~beside, np.ones((3, 3)))        # clear art only: the ground's own haze round an object is no line
     long = np.array([False, *(max(rows.stop - rows.start, columns.stop - columns.start) >= HAIR_LENGTH for rows, columns in ndi.find_objects(lines))])

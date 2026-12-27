@@ -105,8 +105,10 @@ KEY_EDGE_ZONE = 2                # px at the source: the width of the mixed edge
 WHOLE_IMAGE_PIXELS = 1_500_000   # up to this many pixels the hf check reads the whole image
 THIN_ART_MIN = 0.4               # a pixel of a thin part with a smaller share of art takes the interior colour like any edge: its own is mostly key
 HAIR = 2                         # the mark of a hair-line in `thin_parts`: a line that is all edge
-HAIR_REACH = 8                   # px at the source: a hair-line's colour is read from its own pixels this near ...
-HAIR_CORE = 0.25                 # ... and of them from this share, the farthest from the key colour
+HAIR_REACH = 6                   # px along a hair-line: its colour is evened over so far to each side ...
+HAIR_ACROSS = 3                  # ... and first read from its own pixels this near (across it)
+HAIR_PIECE = 12                  # px of clear art that make a line of their own; less is a crumb of a pale one
+HAIR_CORE = 0.25                 # the middle of the line: this share of them, the farthest from the key colour
 HAIR_ART_MIN = 0.25              # a hair-line pixel with a smaller share of art says too little of its colour
 HAIR_SHADE = 0.5                 # the colour is that of this share of its art, the darkest: the shaded side of a drawn wire is what shows on paper
 KEY_HUE_MIN = 128                # a key whose channels differ by less has no hue to despill
@@ -394,7 +396,7 @@ def key_background(image: pngio.Image, colour: tuple[int, int, int], spread: flo
     for i in zone:
         alpha[i] = 1
     data[3::4] = alpha
-    hair = {} if thin_parts is None else _hair_colours(data, w, h, [i for i, mark in enumerate(thin_parts) if mark == HAIR and not background[i]], colour, dist2)
+    hair = {} if thin_parts is None else _hair_colours(data, w, h, [i for i, mark in enumerate(thin_parts) if mark == HAIR and not background[i]], colour, dist2, high2)
     refined = kept = 0
     thin: dict[int, int] = {}  # decided after the loop, so a thin pixel is never taken as interior by the pixels after it
     for i in sorted(zone):
@@ -437,29 +439,82 @@ def _art_share(rgb, art, colour) -> float:
     return sum((p - k) * a for p, k, a in zip(rgb, colour, axis)) / norm2 if norm2 > 1e-6 else 1.0
 
 
-def _hair_colours(data: bytearray, w: int, h: int, hair: list[int], colour: tuple[int, int, int], dist2: list[int]) -> dict[int, tuple[tuple[float, ...], tuple[float, ...]]]:
+def _nearest(i: int, w: int, h: int, among, reach: int) -> int:
+    """The pixel of `among` nearest to pixel `i`: within `reach`, else of them all."""
+    y, x = divmod(i, w)
+    near = [j for yy in range(max(0, y - reach), min(h, y + reach + 1)) for j in range(yy * w + max(0, x - reach), yy * w + min(w, x + reach + 1)) if j in among]
+    return min(near or among, key=lambda j: ((j // w - y) ** 2 + (j % w - x) ** 2, j))
+
+
+def _hair_lines(w: int, h: int, marked: set[int], clear: set[int]) -> dict[int, int]:
+    """The number of the hair-line each pixel belongs to: a connected piece of `clear` art of at least `HAIR_PIECE` px is a line, and the soft pixels take the line they touch. A pixel of none (the pale
+    end of a line, broken into crumbs) has no number."""
+    line: dict[int, int] = {}
+    seen: set[int] = set()
+    number = 0
+    for start in sorted(clear):
+        if start in seen:
+            continue
+        piece = [start]
+        seen.add(start)
+        for i in piece:
+            for j in _neighbours(i, w, h):
+                if j in clear and j not in seen:
+                    seen.add(j)
+                    piece.append(j)
+        if len(piece) >= HAIR_PIECE:
+            number += 1
+            line.update((i, number) for i in piece)
+    edge = sorted(line)
+    for _ in range(KEY_EDGE_ZONE):
+        grown = {}
+        for i in edge:
+            for j in _neighbours(i, w, h):
+                if j in marked and j not in line and j not in grown:
+                    grown[j] = line[i]
+        line.update(grown)
+        edge = sorted(grown)
+    return line
+
+
+def _hair_colours(data: bytearray, w: int, h: int, hair: list[int], colour: tuple[int, int, int], dist2: list[int], clear2: float) -> dict[int, tuple[tuple[float, ...], tuple[float, ...]]]:
     """Of each hair-line pixel, the middle of the line, which counts as opaque (the mean of the pixels farthest from the key colour, `HAIR_CORE`), and the colour of the art: the mean of the
-    line's shaded pixels (`HAIR_SHADE`), each less the key it holds (as much as brings the key's tint to nothing) and weighted by the rest. Both are read within `HAIR_REACH`, so the tone runs on along
-    the line. A key without a hue leaves the middle's own colour."""
-    marked, found = set(hair), {}
+    line's shaded pixels (`HAIR_SHADE`), each less the key it holds (as much as brings the key's tint to nothing) and weighted by the rest. Both are read across the line first (`HAIR_ACROSS` steps
+    from pixel to pixel) and then evened along it: the mean of the middle third, by tone, of what lies within `HAIR_REACH` steps, so a line that crosses this one does not colour it. The steps never
+    enter another line (`_hair_lines`). A key without a hue leaves the middle's own colour."""
+    marked = set(hair)
+    line = _hair_lines(w, h, marked, {i for i in hair if dist2[i] >= clear2})
+    beside = {i: [j for j in _neighbours(i, w, h) if j in marked] for i in hair}
     channels = key_channels(colour) if max(colour) - min(colour) >= KEY_HUE_MIN else None
     clean: dict[int, tuple[float, list[float]]] = {}
     for i in hair:
         rgb = data[i * 4:i * 4 + 3]
         share = min(1.0, max(0.0, key_tint(rgb, channels) / key_tint(colour, channels))) if channels else 0.0
         clean[i] = 1 - share, [v - share * k for v, k in zip(rgb, colour)]     # the art's share, and its colour times that share
+
+    def reached(i: int, steps: int) -> list[int]:
+        own, found, ring = line.get(i), {i}, [i]
+        for _ in range(steps):
+            ring = list(dict.fromkeys(j for k in ring for j in beside[k] if j not in found and (own is None or line.get(j, own) == own)))
+            found.update(ring)
+        return sorted(found)
+
+    local = {}
     for i in hair:
-        y, x = divmod(i, w)
-        near = [j for yy in range(max(0, y - HAIR_REACH), min(h, y + HAIR_REACH + 1)) for j in range(yy * w + max(0, x - HAIR_REACH), yy * w + min(w, x + HAIR_REACH + 1)) if j in marked]
-        near.sort(key=lambda j: (-dist2[j], j))
+        near = sorted(reached(i, HAIR_ACROSS), key=lambda j: (-dist2[j], j))
         core = near[:max(1, round(len(near) * HAIR_CORE))]
-        middle = tuple(sum(data[j * 4 + c] for j in core) / len(core) for c in range(3))
         art = sorted((clean[j] for j in (near if channels else core) if clean[j][0] >= HAIR_ART_MIN), key=lambda one: _luma(one[1]) / one[0])
-        art = art[:math.ceil(len(art) * HAIR_SHADE)]
-        art = art or [max((clean[j] for j in core), key=lambda one: one[0])]       # nothing but the pale end of a line: its purest pixel
+        art = art[:math.ceil(len(art) * HAIR_SHADE)] or [max((clean[j] for j in core), key=lambda one: one[0])]     # nothing but the pale end of a line: its purest pixel
         weight = max(sum(a for a, _ in art), 1e-3)
-        found[i] = middle, tuple(max(0.0, sum(rgb[c] for _, rgb in art) / weight) for c in range(3))
-    return found
+        own = [max(0.0, sum(rgb[c] for _, rgb in art) / weight) for c in range(3)]
+        local[i] = _luma(own), [sum(data[j * 4 + c] for j in core) / len(core) for c in range(3)], own
+    own_tone = [i for i in hair if i in line] or hair
+    found: dict[int, tuple[tuple[float, ...], tuple[float, ...]]] = {}
+    for i in own_tone:
+        along = sorted((local[j] for j in reached(i, HAIR_REACH)), key=lambda one: one[0])
+        third = along[len(along) // 3:max(len(along) // 3 + 1, len(along) - len(along) // 3)]
+        found[i] = tuple(tuple(sum(one[k][c] for one in third) / len(third) for c in range(3)) for k in (1, 2))
+    return found | {i: found[_nearest(i, w, h, found, HAIR_REACH)] for i in hair if i not in found}     # soft crumbs beside a line and its pale end: the tone where the line still is one
 
 
 def has_alpha(image: pngio.Image) -> bool:
