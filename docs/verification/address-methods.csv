@@ -849,6 +849,7 @@ Arcanum.TerrainViewer.Tools,RunAreaSummonUndeadSmokeAsync,,exempt,host
 Arcanum.TerrainViewer.Tools,RunAreaWeaponArtStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaWeaponHitStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,StillPointerForSmoke,,pending,
+Arcanum.World,Accepts,AreaPointerPick,exempt,host
 Arcanum.World,ActionFrame,,exempt,host
 Arcanum.World,Active,,pending,
 Arcanum.World,AddCreated,,pending,
