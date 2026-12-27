@@ -16,10 +16,11 @@
 | Caller | Goals | What follows a wall |
 | --- | --- | --- |
 | the range test (0x425130) | 8 and 56 near a leader or an object, 24 and 69 follow, 33 skill, 38 and 81 use, 39 and 40 item, 18 and 79 attack, 25 and 52 flight | the walk is planned again; the attack approaches; the flight ends |
-| the use itself (0x428A10) | 38 and 81 | the use is not done and the run ends. The hero's only; it is not changed here |
+| the use itself (0x428A10) | 38 and 81 (the hero's click) and 12, the opening of a door, by an NPC too ([TT18, TT19](technology.md)) | the use is not done and the run ends. Not changed here |
 
 ## Rule modes
 
 A door the walker opens itself never stood in the way here. One it cannot open (locked, jammed, held) does not count in the original, so a follower stands before it with its leader behind it. Original keeps that; in Steamwoven the
-door counts as a wall (`RangeTestPassesLockedDoors`, [rule modes](../../world/rule-modes.md)). The attack in Steamwoven asks whether the blow reaches instead (`BlockedAttackerStandsStill`), and a companion's own run there asks the
+door counts as a wall (`RangeTestPassesLockedDoors`, [rule modes](../../world/rule-modes.md)), unless it is the target itself, whose lock an NPC or companion picks from outside. A wall or a door whose record cannot be read
+counts as standing in the way (a rule of the project). The attack in Steamwoven asks whether the blow reaches instead (`BlockedAttackerStandsStill`), and a companion's own run there asks the
 distance only; neither changes.

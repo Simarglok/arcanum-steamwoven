@@ -272,7 +272,7 @@ public sealed class AreaStepSnapshot
         };
 
     /// <summary>What the original's step traversal meets first on the step (ledger R6350-2): a diagonal step has four legs, counter-clockwise first, and each leg asks the edges it crosses, then the objects of the tile it enters. A later
-    /// blocker is never seen. No terrain is asked. Inside one tile the edges come first here; the original takes that tile's own order. An edge without evidence counts as blocking.</summary>
+    /// blocker is never seen. No terrain is asked. Inside one tile the edges come first here; the original takes that tile's own order. A wall or portal without evidence, whichever edge of its tile it stands on, counts as blocking.</summary>
     /// <param name="windowsBlock">The walker jumps no window.</param>
     /// <param name="stands">Whether a map object that blocks by its record stands there now.</param>
     /// <param name="held">Whether something the map data does not list there blocks the cell.</param>
@@ -306,6 +306,10 @@ public sealed class AreaStepSnapshot
             if (_walls.TryGetValue(cell, out var walls))
                 foreach (var wall in walls)
                     if (wall.Edge == edge && Stops(wall, legStart)) return wall.RawRotation >= 0 ? AreaStepBlocker.Portal : AreaStepBlocker.Wall;
+            // One whose record cannot be read has no edge in the evidence.
+            if (_objects.TryGetValue(cell, out var evaluations))
+                foreach (var evaluation in evaluations)
+                    if (evaluation.ObjectType is 0 or 1 && evaluation.Coverage != CardinalTraversalCoverage.Supported) return evaluation.ObjectType == 1 ? AreaStepBlocker.Portal : AreaStepBlocker.Wall;
             return AreaStepBlocker.None;
         }
         bool Stops(AreaStepWallEdge wall, AreaStepCell legStart) => Runtime(wall, portals).Rule switch

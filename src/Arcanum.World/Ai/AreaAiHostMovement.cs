@@ -111,11 +111,11 @@ public sealed partial class AreaAiHost
             ProwlingTraining: prowling ? NpcSkill(id, Skill.Prowling)?.Training ?? SkillTraining.None : SkillTraining.None);
     }
 
-    /// <summary>The step half of the range test (0x425840, ledger R6276-4): no wall on the first step toward the target and no blocked terrain under it (<see cref="AreaRouteSource.RangeStepClear"/>). The overlay is the walker's toward the
+    /// <summary>The step half of the range test (0x425840, ledger R6276-4): no wall on the first step toward the target and no blocked terrain under it (<see cref="AreaRouteSource.RangeStepClear"/>). A door that is the target itself never counts, or no lock could be picked from outside. The overlay is the walker's toward the
     /// target (ledger AP1: the target is made no-block for the test). The flight asks the same as every other goal, so <paramref name="ignoreTarget"/> changes nothing here.</summary>
     public bool FirstStepClear(string id, string toward, bool ignoreTarget) =>
         Tile(id) is { } from && Tile(toward) is { } to && new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord)
-            .RangeStepClear(ToChart(from), ToChart(to), _session.Rules.Navigation.RangeTestPassesLockedDoors);
+            .RangeStepClear(ToChart(from), ToChart(to), _session.Rules.Navigation.RangeTestPassesLockedDoors || _scene.ObjectFacts(toward)?.Type == 1);
 
     /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
     public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);

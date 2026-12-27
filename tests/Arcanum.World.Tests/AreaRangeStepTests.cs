@@ -20,7 +20,7 @@ public sealed class AreaRangeStepTests
     private static AreaStepCell At(CellCoord cell) => new(cell.X, cell.Y);
 
     private static AreaRouteSource Source(IEnumerable<(CellCoord Cell, int Edge, AreaStepEdgeRule Rule, bool Portal)>? edges = null, IEnumerable<(CellCoord Cell, int Type)>? objects = null,
-        CellCoord? blockedTile = null, AreaOccupancy? live = null, bool dead = false, AreaPortalPassage? passage = null)
+        CellCoord? blockedTile = null, AreaOccupancy? live = null, bool dead = false, AreaPortalPassage? passage = null, bool unread = false)
     {
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
         for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
@@ -28,8 +28,8 @@ public sealed class AreaRangeStepTests
                 blockedTile == new CellCoord(x, y) ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
         var walls = (edges ?? []).Select((e, i) => new AreaStepWallEdge(Key(100 + i), At(e.Cell), e.Edge, false, e.Rule, "TEST", e.Portal ? e.Edge : -1))
             .GroupBy(w => w.Cell).ToDictionary(g => g.Key, g => g.ToArray());
-        var things = (objects ?? []).Select((o, i) => new AreaStepObjectEvaluation(Key(i), At(o.Cell), o.Type, CardinalTraversalCoverage.Supported,
-            CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST")).GroupBy(o => o.Cell).ToDictionary(g => g.Key, g => g.ToArray());
+        var things = (objects ?? []).Select((o, i) => new AreaStepObjectEvaluation(Key(i), At(o.Cell), o.Type, unread ? CardinalTraversalCoverage.Unknown : CardinalTraversalCoverage.Supported,
+            CardinalTraversalApplicability.Applicable, unread ? null : CardinalTraversalDisposition.Blocked, "TEST")).GroupBy(o => o.Cell).ToDictionary(g => g.Key, g => g.ToArray());
         var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain, things, walls);
         return new(steps, new AreaChart(0, 0, new(0, 0), "TEST"), () => live, passage is { } p ? () => new Dictionary<AreaObjectKey, AreaPortalPassage> { [Key(100)] = p } : null, dead: _ => dead);
     }
@@ -54,6 +54,15 @@ public sealed class AreaRangeStepTests
         Assert.AreEqual((true, false), Clear(Source(door)));
         Assert.AreEqual((true, false), Clear(Source(door, passage: AreaPortalPassage.Blocked)));
         Assert.AreEqual((true, true), Clear(Source(door, passage: AreaPortalPassage.Open)));
+    }
+
+    [TestMethod]
+    public void A_wall_or_a_door_whose_record_cannot_be_read_counts()
+    {
+        Assert.AreEqual((false, false), Clear(Source(objects: [(Walker, 0)], unread: true)));
+        Assert.AreEqual((false, false), Clear(Source(objects: [(Ahead(1), 0)], unread: true)));
+        Assert.AreEqual((true, false), Clear(Source(objects: [(Ahead(1), 1)], unread: true)));
+        Assert.AreEqual((true, true), Clear(Source(objects: [(Ahead(1), 5)], unread: true)), "a thing never does");
     }
 
     [TestMethod]

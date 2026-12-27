@@ -324,7 +324,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
 `AreaAiFollowerTests` (viewer Core, synthetic rows, ARC-WORLD-115): the hero's hit tells its companion, which focuses the victim,
 is held, starts its attack run, walks up through its own walk and strikes through the session in combat mode; an NPC's hit on the hero
 tells the victim's follower; a waiting companion is not told; a peaceful companion's follow is its own walk's; without followers in
-the scene nothing is run; next to the enemy past a corner object there is no first step and no route (AP1, AP2; its blow passes the object, and past a wall Steamwoven walks to a cell that strikes, [ARC-AI-6288](../research/ledger/ARC-AI-6288.md)), while the enemy's
+the scene nothing is run; next to the enemy past a corner object there is no route (AP2; its blow passes the object, and past a wall Steamwoven walks to a cell that strikes, [ARC-AI-6288](../research/ledger/ARC-AI-6288.md)), while the enemy's
 own T0 record on its cell does not block the first step; after the fight (state NONE, no run) the companion is released to its walk;
 its step onto its own home record is not refused; since ARC-DEV-075 a visiting companion (a row of another home map, given or read on demand) is told of both attack events, is in the enemy's
 square, counts in the flee test, strikes and is struck, while one with no record (ARC-DEV-065's case) is told of neither, is not in the square and the flee test runs without it; out of danger a companion holding a healing item heals the hurt hero through the
