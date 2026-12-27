@@ -142,12 +142,12 @@ public partial class TerrainViewerApp
         !TalkMapActive || AreaObjectAtScreen(screen) is not { } identity ? null : PresentSpeaker(identity);
 
     /// <summary>The speaker of the object <paramref name="identity"/> standing in the shown map's world: one of the map's own dialog NPCs, a
-    /// critter the session created there that holds a dialog script (ARC-SCRIPT-4626), or (ARC-DEV-081, MIG5) a companion carried here from
-    /// another map, listed by the one host as it is asked for; null for anything else.</summary>
+    /// critter the session created there that holds a dialog script (ARC-SCRIPT-4626), (ARC-DEV-081, MIG5) a companion carried here from
+    /// another map, listed by the one host as it is asked for, or (ARC-SCRIPT-6390) an NPC without a dialog script, which answers with the generic greeting; null for anything else.</summary>
     private protected AreaSpeaker? PresentSpeaker(AreaObjectKey identity)
     {
         AdmitCompanionSpeakers();
-        return _conversationHost!.Speakers.FirstOrDefault(candidate => candidate.Row.Key == identity && SpeakerPresent(candidate));
+        return _conversationHost!.PresentTalker(identity, SpeakerPresent);
     }
 
     /// <summary>Lists every companion standing here as a speaker of the host (idempotent; a companion of the map's own is already listed).</summary>
@@ -200,7 +200,7 @@ public partial class TerrainViewerApp
     /// only in the host that holds it). The self-test's synthetic map has no dialog NPC, so its stand-in speaker
     /// (<see cref="_selfTestStandInSpeaker"/>) talks through the shown host.</summary>
     private AreaConversationHost? HostOf(AreaSpeaker speaker) =>
-        _conversationHost is { } host && (host.Speakers.Contains(speaker) || (SelfTestBootstrap && ReferenceEquals(speaker, _selfTestStandInSpeaker))) ? host : null;
+        _conversationHost is { } host && (host.Speakers.Contains(speaker) || host.Greeters.Holds(speaker) || (SelfTestBootstrap && ReferenceEquals(speaker, _selfTestStandInSpeaker))) ? host : null;
 
     // The viewer self-test's stand-in speaker (a map row; the synthetic core has no dialog NPC), routed to the shown host.
     private protected AreaSpeaker? _selfTestStandInSpeaker;
@@ -251,11 +251,11 @@ public partial class TerrainViewerApp
 
     /// <summary>The target string a talk goal holds for <paramref name="speaker"/>: its session entity (a creature of the shown map, or a companion carried here), else the speaker's index in the host.</summary>
     private protected string TalkTargetOf(AreaSpeaker speaker) =>
-        (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? "speaker:" + speaker.Index;
+        (_combatHost is not null && _areaSession is not null ? AreaTargetOf(speaker.Row.Key)?.Entity : null) ?? (_conversationHost?.Greeters.Holds(speaker) == true ? AreaConversationState.EntityId(speaker.Row) : "speaker:" + speaker.Index);
 
     /// <summary>The speaker a talk goal's target string names, or null when it is not one the host lists.</summary>
     private AreaSpeaker? SpeakerOfTarget(string target) =>
-        _conversationHost?.Speakers.FirstOrDefault(speaker => TalkTargetOf(speaker) == target);
+        _conversationHost?.TalkerOf(target, TalkTargetOf, SpeakerPresent);
 
     /// <summary>
     /// The old walk-to-talk cancel: the talk goal ends (its walk stops with it) and a dialog still asked for is dropped. The click that replaces the talk with another action interrupts the run

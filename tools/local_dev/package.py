@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -190,6 +191,11 @@ def resolve(root: Path, ref: str) -> tuple[str, str]:
     return commit, git(root, "show", "-s", "--format=%cs", commit)
 
 
+def commit_time(root: Path, commit: str) -> str:
+    """The commit's time in UTC (2026-12-28T01:02:03Z), by which the launcher tells the newer of two builds (ARC-DEV-6399)."""
+    return datetime.fromtimestamp(int(git(root, "show", "-s", "--format=%ct", commit)), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def pinned_sdk(root: Path, commit: str) -> str:
     """The SDK version the packaged commit's own global.json pins (ARC-DEV-3775: not this checkout's, which may differ)."""
     try:
@@ -203,7 +209,7 @@ def dotnet_root(environment: dict[str, str]) -> Path:
     return Path(environment["DOTNET_ROOT"])
 
 
-def build_environment(base: dict[str, str], commit: str, date: str, version: str, profiling: bool = False) -> dict[str, str]:
+def build_environment(base: dict[str, str], commit: str, date: str, version: str, profiling: bool = False, time: str = "") -> dict[str, str]:
     """The canonical toolchain (docs/workflow/toolchain.md: the pinned SDK first, the Godot shell sentinel) and the
     commit stamp the viewer project reads as MSBuild properties (ViewerBuildInfo)."""
     sdk = sdk_folder.folder(base, version=version)
@@ -212,7 +218,7 @@ def build_environment(base: dict[str, str], commit: str, date: str, version: str
     environment = {key: value for key, value in base.items()
                    if key in KEPT_VARIABLES or not key.startswith(DROPPED_PREFIXES)}
     environment.update({"DOTNET_ROOT": str(sdk), "PATH": os.pathsep.join([str(sdk), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
-                        "__GODOT_SHELL_ENV_SET": "1", "ArcanumPackageCommit": commit, "ArcanumPackageDate": date})
+                        "__GODOT_SHELL_ENV_SET": "1", "ArcanumPackageCommit": commit, "ArcanumPackageDate": date, "ArcanumPackageTime": time})
     # MSBuild reads it as a property: the debug export of the profiling package compiles the game as the release export does
     # (Directory.Build.props, the viewer project). Never taken from the caller's shell.
     environment.pop("ArcanumProfiling", None)
@@ -625,7 +631,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
     commit, date = resolve(root, ref)
     say(f"commit {commit} ({date}) from {ref}")
     version = pinned_sdk(root, commit)
-    environment = build_environment(dict(os.environ if base is None else base), commit, date, version, platform.profiling)
+    environment = build_environment(dict(os.environ if base is None else base), commit, date, version, platform.profiling, commit_time(root, commit))
     if runner is run_logged:
         check_tools(environment, version)
     output.mkdir(parents=True, exist_ok=True)
