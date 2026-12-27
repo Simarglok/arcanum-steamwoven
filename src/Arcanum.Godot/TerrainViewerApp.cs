@@ -299,8 +299,7 @@ public partial class TerrainViewerApp : Node
             if (arguments.Mode == TerrainViewerMode.Area)
             {
                 GD.Print("ARC-RENDER-007 frontier=" + SmokeFrontier.Of(exception.Message, exception.GetType().Name));
-                // ARC-DEV-2005: a smoke's failure names its own fault (the closed-vocabulary message and the methods, never paths or bytes), not only the exception's type.
-                if (_nativeSmoke || SelfTestBootstrap) GD.Print("ARC-DEV-2005 frontier-fault " + SmokeFaultDetail(exception));
+                GD.Print("ARC-DEV-2005 frontier-fault " + PublicationFault.Describe(exception, 24)); // In the player's build too
                 // An incomplete area names its first issues (codes and stages, never paths or bytes).
                 if (exception is Arcanum.Data.Area.AreaIncompleteException incomplete)
                     GD.Print($"ARC-RENDER-007 issues={incomplete.Report.Issues.Count} first=[{string.Join(", ", incomplete.Report.Issues.Take(8).Select(issue => $"{issue.Code}/{issue.Stage}#{issue.SourceIndex?.ToString() ?? "-"}"))}]");
@@ -362,6 +361,8 @@ public partial class TerrainViewerApp : Node
         RetireWorldLifecycle();
         if (windowMove) _windows.MapWindowMoved(); else _windows.SceneClosed();
         lap.Step("session");
+        // What the NPCs run ends (a window move: a cast not yet playing) while the hero's walker still stands: without it the scene has no cast host to end the casts' magic runs, and each would keep its slot.
+        if (!windowMove) RetireAiHost(); else if (ReferenceEquals(_aiHost?.Session, _areaSession)) _aiHost?.ReleaseCasts();
         _worldActor.DisposeSession(); _worldGridInput = new();
         // A disposed session's follower must not keep its step snapshot reachable.
         _worldRoute = null; _worldRouteSession = null;
