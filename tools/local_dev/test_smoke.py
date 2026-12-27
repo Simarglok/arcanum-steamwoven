@@ -504,7 +504,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "bed", "bed-blow", "relight", "tech-craft", "tech-products"})
         self.assertEqual(by_name["stages-wild"], {"plants", "sleep", "encounters"})
         self.assertEqual(by_name["stages-main-debug"], {"debug-travel", "follower-far", "inv-carry", "take-return"})
-        self.assertLessEqual({"npc-throw", "fire-order", "talk-teleport"}, by_name["stages-town"])
+        self.assertLessEqual({"npc-throw", "fire-order", "talk-teleport", "follow-town"}, by_name["stages-town"])
         self.assertLessEqual({"critter-fall", "fidget", "dead-window", "teleport-follow"}, by_name["stages-main-alone"])
         self.assertEqual(by_name["stages-main-menu-bar"], {"bar"})
         for step in steps:  # the debug mode only for the stages that need it
@@ -534,7 +534,7 @@ class PlanTests(unittest.TestCase):
 
     def test_the_viewer_puts_the_first_window_back_before_a_stage_that_may_follow_one_that_left_it(self) -> None:  # ARC-DEV-5513
         source = (smoke.ROOT / smoke.VIEWER / "TerrainViewerNativeSmoke.cs").read_text(encoding="utf-8")
-        for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "inv-carry", "take-return"):
+        for stage in ("dead-window", "debug-travel", "follower-far", "teleport-follow", "talk-teleport", "follow-town", "inv-carry", "take-return"):
             self.assertIn(f'only?.Contains("{stage}") == true) {{ await ReturnToSmokeBaselineWindowAsync("{stage}"); ', source)
         # `encounters` ends with the hero landed elsewhere: only stages with the return (or a process of their own) are dispatched after it
         after = source[source.index('Contains("encounters")'):]

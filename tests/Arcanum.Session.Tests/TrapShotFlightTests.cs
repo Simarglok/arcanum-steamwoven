@@ -27,6 +27,24 @@ public sealed class TrapShotFlightTests
         return (owner, caster, launches, events);
     }
 
+    // TT8 (0x4BCB70): the run's own eye candy, a shot's bow, comes before the victims, also when no shooter is found; never for a script that does nothing.
+    [TestMethod]
+    public void A_run_tells_its_host_once_before_the_shot_leaves()
+    {
+        var (owner, caster, launches, _) = Flying();
+        using var __ = owner;
+        var fired = new List<(int Script, string? Triggerer, int Entry, int Launched)>();
+        caster.TrapFires = firing => fired.Add((firing.Run.Script, firing.Triggerer, firing.Run.TriggererEyeCandy, launches.Count));
+        caster.ApplyTrapEffect(Shot());
+        CollectionAssert.AreEqual(new[] { (30002, (string?)Hero, 6, 0) }, fired);
+        fired.Clear();
+        Assert.AreEqual(SessionTrapHit.NoShooter, caster.ApplyTrapEffect(Shot() with { Shooters = [] }).Victims.Single().Hit);
+        Assert.AreEqual(1, fired.Count, "with no shooter the bow is still heard");
+        fired.Clear();
+        caster.ApplyTrapEffect(Firing(30007, 0, 0));
+        Assert.AreEqual(0, fired.Count);
+    }
+
     [TestMethod]
     public void A_shot_flies_from_the_shooters_tile_to_the_victims_and_the_event_and_the_damage_come_at_the_strike()
     {

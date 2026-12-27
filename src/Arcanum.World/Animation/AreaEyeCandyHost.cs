@@ -245,6 +245,14 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         return PlaySounded(owner, reference, 0);
     }
 
+    /// <summary>
+    /// A native trap run fires (ledger TT8, 0x4BCB70): its entry of the trap list that only sounds is heard once at the triggerer; a shot's (30002) is the bow. Nothing without a triggerer. An entry with a picture is not played yet (#6243).
+    /// </summary>
+    public void PlayTrapFired(SessionTrapFiring firing)
+    {
+        if (firing.Triggerer is { } triggerer && EyeCandyEntryRef.Make(EyeCandyList.Trap, firing.Run.TriggererEyeCandy) is { } index && _entry(index) is { Art: null }) Play(triggerer, index, 0, -1);
+    }
+
     /// <summary>ARC-RENDER-4885 (the trap removal stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>
     public int StopTrap(string owner, int entry) =>
         EyeCandyEntryRef.Make(EyeCandyList.Trap, entry) is { } index ? RemoveRuns(owner, index, -1, anyTag: true, firstOnly: false) : 0;

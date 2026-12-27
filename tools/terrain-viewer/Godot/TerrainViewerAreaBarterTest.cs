@@ -291,6 +291,18 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>
+    /// A trade whose item script printed a line, shown by the production path: the line is a stored entry of the message window, the quote line keeps <paramref name="quote"/>.
+    /// The outcome is made here, because no ware of the shown map prints at a trade.
+    /// </summary>
+    private void RequireBarterScriptLine(string quote)
+    {
+        var moved = new InventoryMutationResult(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, _barterSession!.Version) { Messages = [new SessionScriptMessage(1, 1, (int)AreaMessageKind.Message, "The ring hums.")] };
+        ShowTrade(new AreaBarterTrade(moved, 1, 5, 0, "bought ring for 5 — The ring hums."));
+        if (_messageLog.Shown is not { Kind: AreaMessageKind.Message, Title: "The ring hums." } || _barterPanel!._area.BarterFrame!.Quote != quote)
+            throw new InvalidOperationException($"ARC-SCRIPT-6258 barter: a script's line goes to the message window and the quote stays: '{_messageLog.Shown?.Title}' '{_barterPanel!._area.BarterFrame!.Quote}'");
+    }
+
     private static Vector2 SlotCentre(Arcanum.Simulation.Equipment.EquipmentSlot slot)
     {
         var rect = AreaBarterArtLayout.BodySlotRects[slot];
@@ -616,12 +628,17 @@ public partial class ViewerToolsApp
 
             var (gold, merchantGold, sounds) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, _barterSounds.Count);
             var sale = panel.View!.Hero.Single(line => line.Entity == "axe").Quote.Price;
+            area.StillAt(AreaInventoryGridArea.CellCentre(axe.Slot));
+            var quoted = area.BarterFrame!.Quote;
+            Require(quoted.Contains("axe", StringComparison.Ordinal), "the resting pointer quotes the axe: " + quoted);
             area.PressAt(AreaInventoryGridArea.CellCentre(axe.Slot)); area.ReleaseAt(Ware(69));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             var paid = Math.Min(sale, merchantGold);
             Require(owner.QueryGold() == gold + paid && panel.ArtView!.LootGrid.Any(item => item.Entity == "axe") && _barterSounds.Count == sounds + 1,
                 $"the axe dragged onto the merchant's grid sold for {paid}: {area.BarterFrame!.Quote}");
-            Require(area.BarterFrame!.Quote == $"sold axe for {paid}", "the trade message is on the quote line: " + area.BarterFrame.Quote);
+            Require(area.BarterFrame!.Quote == quoted && panel.MessageForSelfTest() == $"sold axe for {paid}",
+                $"the finished trade left the quote and reported in the diagnostic text alone: '{area.BarterFrame.Quote}' '{panel.MessageForSelfTest()}'");
+            RequireBarterScriptLine(quoted); sounds++;
 
             gold = owner.QueryGold();
             var price = panel.View!.Wares.Single(line => line.Entity == "kit:1").Quote.Price;
@@ -651,7 +668,7 @@ public partial class ViewerToolsApp
                 area.SetHeroDoll(true);
                 area.RightReleaseAt(slotPoint);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (owner.QueryEquipment().Worn.Any(entry => entry.Entity == wornItem)) wearMoves = $"worn {wornSlot} sale refused ({_barterMessage})";
+                if (owner.QueryEquipment().Worn.Any(entry => entry.Entity == wornItem)) wearMoves = $"worn {wornSlot} sale refused ({_barterText.Message})";
                 else
                 {
                     Require(panel.ArtView!.LootGrid.Any(item => item.Entity == wornItem), "the sold worn item is among the merchant's wares");

@@ -1159,7 +1159,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 96 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 97 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1170,7 +1170,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
 | `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
-| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport` | start sector |
+| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
 | `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |
@@ -1192,7 +1192,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
-  `teleport-follow`, `talk-teleport`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
+  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry` and `take-return` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
 - **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
@@ -2836,11 +2836,15 @@ Big round buttons (ARC-UI-5204): with `ARC_STEAMWOVEN_BIGBUTTONS=1` and `ARC_ARE
 
 Strip places (ARC-UI-5885, ARC-UI-6148, ARC-UI-5339, ARC-UI-5880): the variant `ARC_STEAMWOVEN_VARIANTS=strips` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes at every size the whole top strip and its four rivets, the message window with each icon 438 to 444, the sheet's three tabs in three states, the magick weapon button 563 in the real strip (the game's own weapon bar; the wielded weapon is lent the facts of a magick weapon's prototype) and the clock at six hours, at the first size also under all eight moons; the looks are `original` (HD off) and `after`. The `menu` stage with `ARC_AREA_MENU_COLUMN=1` and the same two capture switches writes the menu strips and Back and Next.
 
+A few windows alone (ARC-DEV-5929): `./arcanum smoke pr --stages bar --windows inventory,loot,barter --env ARC_AREA_BAR_CAPTURE=<prefix> --env ARC_STEAMWOVEN_VARIANTS=kit --env ARC_STEAMWOVEN_SIZES=2560x1440 --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_STEAMWOVEN_KIT_LOOK=<kit>/x2-3` opens only the named windows and writes the pictures the full stage writes of them open, under the same names (in the variant `kit` not the sheet's single pages, nor the pictures of single buttons, layers and backgrounds). Known windows: `inventory`, `loot`, `barter`, `sheet`, `logbook`, `map`, `schematics`, `reading`; an unknown one is refused with this list before the queue. The option sets `ARC_AREA_BAR_STEAMWOVEN=1` and takes the installed HD pack unless `ARC_HD_PACK` is given. `ARC_STEAMWOVEN_KIT_LOOK` is the baked step of the size (`x2-3` at 2560x1440, `x1-2` at 1920x1080 and 1024x768), so one run takes sizes of one step; without it the parts are flat colours. The variants are `kit` (`-kit-<size>-inventory-kit.png`, `-loot-open.png`, `-barter-window.png`), `column` (the pack without a kit) and `legacy` (the original, at `ARC_STEAMWOVEN_LEGACY_SIZES`). The run ends with `ARC-DEV-5929 bar windows captured:` and is never the `bar` stage: `smoke verify-pr` does not count it. One window at 2560x1440 took 34 s with the start of the viewer (23 s in the stage), the full stage of the same variant and size 680 s (673 s) (2026-12-27).
+
 Logbook looks (ARC-UI-2930): the variant `ARC_STEAMWOVEN_VARIANTS=logbook` of the `bar` stage, with `ARC_STEAMWOVEN_BIGBUTTONS=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>` (no `ARC_STEAMWOVEN_KIT_LOOK`), writes the whole window (`-whole.png`) with each of the logbook's seven tabs at every size of `ARC_STEAMWOVEN_SIZES`; look `original` is HD off, `after` is the kit the run was given (run it once for each kit to compare two). The background and page frame masters: `tools/steamwoven_ui/logbook_backdrop.py build`.
 
 World map looks (ARC-UI-2932): the variant `ARC_STEAMWOVEN_VARIANTS=worldmap` of the `bar` stage, with `ARC_AREA_BAR_STEAMWOVEN=1`, `ARC_AREA_BAR_CAPTURE=<prefix>` and `ARC_STEAMWOVEN_KIT=<kit>`, writes the map, continent and town views (`-worldmap-<size>-<look>-<view>.png`, look `kit` or `original`) at every size of `ARC_STEAMWOVEN_SIZES` and checks the readout wells, the gilt line, the compass letters' places, the lens's place and its click and that the bottom cover is the kit's and meets the frame's lower half (unit row 376) without a line that stands out more than the rows beside it. The masters: `tools/steamwoven_ui/map_backdrop.py build` and, for the bottom cover, `map_cover.py build` (ARC-UI-5674).
 
-Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png`. The master: `"$SCHEM_PY" -B tools/steamwoven_ui/options_backdrop.py build`.
+Options window looks (ARC-UI-2935): `./arcanum smoke pr --stages menu --main-menu` with `ARC_AREA_MENU_COLUMN=1`, `ARC_AREA_MENU_CAPTURE=PATH.png`, `ARC_STEAMWOVEN_SIZES`, `ARC_HD_PACK=<pack>` and `ARC_STEAMWOVEN_KIT=<kit>` writes `PATH-column-options-WxH.png` (the Game page), `PATH-column-options-video-WxH.png` and `PATH-column-options-sound-WxH.png`, and the same three with HD off as `PATH-legacy-options-...` (ARC-DEV-5971). The master: `"$SCHEM_PY" -B tools/steamwoven_ui/options_backdrop.py build`.
+
+The message window in a fight (ARC-DEV-5972): `./arcanum smoke pr --stages life --hero human-male --env ARC_AREA_SMOKE_HD=1 --env ARC_AREA_SMOKE_WINDOW=2560x1440 --env ARC_HD_PACK=<pack> --env ARC_STEAMWOVEN_KIT=<kit> --env ARC_AREA_LIFE_CAPTURE=<prefix>` writes `<prefix>-bars-other-combat.png` with the hit chance. The stages `life` and `turn-based` (its pictures: `ARC_AREA_HUD_CAPTURE=<prefix>` with `ARC_AREA_HUD_BARS=1`) pass with HD on and off: they expect the lamp panel and the vials at the scale of the strips.
 
 Reading window looks (ARC-UI-3034): the variant `ARC_STEAMWOVEN_VARIANTS=reading` of the `bar` stage, with the same switches, writes the whole window (`-whole.png`) with each of the six papers and the nine script-given pictures at every size, looks `original` and `after`. The synthetic kit of the `kit` variant checks every paper, the picture 626, that the picture 627, which has no sheet, keeps the window's own art, and that a set without the side bar, the desk or the book's sheet leaves the window its own art whole.
 
@@ -3133,7 +3137,7 @@ the exact semantics.
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
 | `ARC_IMAGE_ARCHIVE_QUIET` | `1` | `tools/steamwoven_ui/image_archive.py` | silences the temp-folder warning of the image archive (tests that compare stderr) |
 
-The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
+The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BARTER_TRADE,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
 `ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE` (read with `OS.GetEnvironment`), `ARC_SAVE_QUESTION_CAPTURE`,
 `ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by one smoke or test file (usually
 named after them; grep the name) (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the

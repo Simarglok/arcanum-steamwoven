@@ -131,6 +131,7 @@ public partial class ViewerToolsApp
             var after = (await WithAreaSmokeCameraHeld(() => Look(home)))?.CarriedLattice(pair);
             if (recalculated != CarriedLightSize.None) Require(after is not null && Holds(after, home), $"the NPC's light stands at its place after the recalculation (size {recalculated?.ToString() ?? "as saved"})");
             GD.Print("ARC-MAGIC-1561 critter-light recalculated=" + (recalculated?.ToString() ?? "as-saved"));
+            await CheckCreatedCritterLightSmokeAsync(all, Require);
             GD.Print("ARC-DEV-353 native-smoke critter-light PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, CritterLights = all.CritterLights.Count, Tried = tried, Hour = driver.Clock.Hour }));
         }
         finally

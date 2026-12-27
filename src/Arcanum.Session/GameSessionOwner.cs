@@ -68,6 +68,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly CarryDomain _carry;
     private readonly ObjectFlagDomain _writtenFlags;
     private readonly SpellRunDomain _spells;
+    private readonly DropPlacement _drops;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -88,6 +89,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _carry = new(_core, hero, inventory, life, this);
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
+        _drops = new(_core, inventory, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -2061,18 +2063,14 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// One revision. The caller checked the item and the cell. ARC-COMBAT-017: a thrown item is laid down without the drop's decay
     /// (<paramref name="decays"/> false: the throw's plain placement 0x4415C0 schedules none, ledger ID4).
     /// </summary>
-    internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true)
+    internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true, string? into = null)
     {
         var placed = _inventory.TakeFromHero(entity, _actor.Map, cell);
         _equipment.TakeOff(entity);
         _inventory.LayOnGround(placed);
         // ARC-WORLD-063: the drop's placement may put it into a junk pile; ARC-WORLD-062: every drop on the ground then schedules the
         // item's decay (ledger ID4). A thrown item's plain placement does neither.
-        if (decays)
-        {
-            SettleDrop(entity, placed.Map, cell);
-            ScheduleDecay(entity, placed.Map);
-        }
+        if (decays) _drops.Lay(entity, placed.Map, cell, into);
         Revise();
     }
 

@@ -31,7 +31,7 @@ public sealed partial class GameSessionOwner
     /// damage step's hit-point total <paramref name="amount"/> (<see cref="QueryItemCombat"/> gave it the defender) is added to the item's hit-point
     /// damage as armour and weapon wear add theirs (<see cref="DamageItem"/>); at current hit points 0 or less the item breaks (first broken, then
     /// deleted; a worn item leaves its slot at the first break). A negative amount counts as 0. The item is either lying on the ground
-    /// (<paramref name="onGround"/>: the seed's loose items, not taken, deleted or in a junk pile or container) or carried by a critter the session lists, as the
+    /// (<paramref name="onGround"/>: the seed's loose items and those the session placed there, not taken, deleted or in a junk pile or container) or carried by a critter the session lists, as the
     /// caller says it is: the session only refuses an item it does not track (<see cref="GameSessionFailure.ItemNotAvailable"/>).
     /// The state is the item's durability records, so the snapshot needs no schema step. <see cref="SessionItemDamageResult.Host"/> names the trap
     /// (a trapped item that broke), the bust script of an item on the ground and the sounds the host owns (a carried item's bust script runs through <see cref="AttachHeldItemBust"/> with <paramref name="attacker"/> as the breaker). Not modelled: the item's taking-damage script (point 0x17), and the
@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!ValidItemDamage(item, facts)) return RejectItemDamage(GameSessionFailure.InvalidItem);
-        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity)) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
+        if (_durability.Destroyed.Contains(item.Entity) || onGround && !OnGround(item.Entity) && (!_inventory.LiesPlaced(item.Entity) || ItemInFlight(item.Entity))) return RejectItemDamage(GameSessionFailure.ObjectUnavailable);
         var result = DamageItem(expected, item.Entity, item.Baseline, Math.Clamp(amount, 0, ItemDurabilityLimits.MaxDamageStep), destroyPoint: true,
             onGround ? null : new HeldItemBreak(attacker));
         if (result.Disposition == GameSessionDisposition.Rejected) return RejectItemDamage(result.Failure);

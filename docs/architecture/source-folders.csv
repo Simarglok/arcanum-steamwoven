@@ -8,6 +8,7 @@ World,AreaAmbient.cs,Lighting
 World,AreaArtArchives.cs,Rendering
 World,AreaArtButtonFrames.cs,Interface
 World,AreaBarter.cs,Items
+World,AreaBarterText.cs,Items
 World,AreaBedAnswer.cs,Scripts
 World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
@@ -94,6 +95,7 @@ World,AreaLoad*.cs,Maps
 World,AreaLocalLighting.cs,Lighting
 World,AreaLockpicks.cs,Locks
 World,AreaLootArt.cs,Items
+World,AreaLootMoves.cs,Items
 World,AreaMadeItems.cs,Items
 World,AreaMainMenuTexts.cs,Menus
 World,AreaMapChange.cs,ChangeOfPlace
@@ -104,6 +106,7 @@ World,AreaMapStream*.cs,Maps
 World,AreaMapTransfer*.cs,ChangeOfPlace
 World,AreaMapTransitionsStore.cs,ChangeOfPlace
 World,AreaMenu*.cs,Menus
+World,AreaMerchantLines.cs,Items
 World,AreaMessage*.cs,Hud
 World,AreaMissileHost.cs,Magic
 World,AreaMobileCells.cs,Maps
@@ -121,6 +124,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
+World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
 World,AreaPortals.cs,Locks
 World,AreaPrintedLine.cs,Scripts
@@ -243,6 +247,7 @@ Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
 Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
+Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EquipmentDomain.cs,Equipment
@@ -418,6 +423,7 @@ Session,HdTextFontChoice.cs,Launcher
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
+Session,LockKeySearch.cs,Locks
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.

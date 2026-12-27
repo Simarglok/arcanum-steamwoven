@@ -62,6 +62,7 @@ Arcanum.Presentation,Distance,,exempt,reference
 Arcanum.Presentation,Drag,,exempt,reference
 Arcanum.Presentation,Draw,,exempt,reference
 Arcanum.Presentation,DrawnThumbTop,,exempt,reference
+Arcanum.Presentation,DropSoundItem,HotkeyBarRules,exempt,host
 Arcanum.Presentation,EffectsText,,pending,
 Arcanum.Presentation,Exit,,pending,
 Arcanum.Presentation,Facts,,pending,
@@ -109,7 +110,6 @@ Arcanum.Presentation,PluggedPlace,,pending,
 Arcanum.Presentation,PressArrow,,exempt,reference
 Arcanum.Presentation,PressTrack,,exempt,reference
 Arcanum.Presentation,ProgrammaticOpen,,exempt,host
-Arcanum.Presentation,Quote,,pending,
 Arcanum.Presentation,RangeTiles,,exempt,reference
 Arcanum.Presentation,RegionAt,,pending,
 Arcanum.Presentation,Release,,pending,
@@ -442,6 +442,7 @@ Arcanum.Session,TransformPlacedItem,,pending,
 Arcanum.Session,TrapDamageHit,,exempt,host
 Arcanum.Session,TrapFlags,,exempt,reference
 Arcanum.Session,TrapShot,,exempt,host
+Arcanum.Session,TrapShotHit,,exempt,host
 Arcanum.Session,UnwaitNpcLed,,exempt,host
 Arcanum.Session,UseHeroFate,,pending,
 Arcanum.Session,UseItem,,pending,
@@ -848,6 +849,7 @@ Arcanum.TerrainViewer.Tools,RunAreaSummonUndeadSmokeAsync,,exempt,host
 Arcanum.TerrainViewer.Tools,RunAreaWeaponArtStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaWeaponHitStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,StillPointerForSmoke,,pending,
+Arcanum.World,Accepts,AreaPointerPick,exempt,host
 Arcanum.World,ActionFrame,,exempt,host
 Arcanum.World,Active,,pending,
 Arcanum.World,AddCreated,,pending,
@@ -907,6 +909,7 @@ Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
 Arcanum.World,Close,,pending,
 Arcanum.World,CountRunStep,,exempt,host
+Arcanum.World,CreatedLit,,exempt,reference
 Arcanum.World,CrossTile,,pending,
 Arcanum.World,DeadCritter,,exempt,reference
 Arcanum.World,Deals,,pending,
@@ -1008,6 +1011,7 @@ Arcanum.World,Interrupted,,exempt,host
 Arcanum.World,Interrupts,,exempt,reference
 Arcanum.World,IsAnimal,,exempt,host
 Arcanum.World,IsBedArt,,exempt,reference
+Arcanum.World,IsBroken,AreaInventoryHost,exempt,host
 Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
@@ -1116,6 +1120,7 @@ Arcanum.World,PlaceTrapDeviceUse,,pending,
 Arcanum.World,PlacesFree,,pending,
 Arcanum.World,PlainSkillAttempt,,exempt,host
 Arcanum.World,Play,,pending,
+Arcanum.World,PlayTrapFired,,exempt,host
 Arcanum.World,Portal,,pending,
 Arcanum.World,Press,,pending,
 Arcanum.World,PreviewHover,,exempt,host
@@ -1128,6 +1133,7 @@ Arcanum.World,QueueDoorTeleport,,exempt,reference
 Arcanum.World,QueueGoal,AreaHeroRunsHost,exempt,host
 Arcanum.World,QueueGoal,IHeroActions,exempt,host
 Arcanum.World,QuickSaveClosesWindow,,pending,
+Arcanum.World,QuoteDrop,AreaBarter,exempt,reference
 Arcanum.World,RaiseRefuses,,exempt,reference
 Arcanum.World,ReWield,,exempt,host
 Arcanum.World,ReactionOf,,pending,
@@ -1138,6 +1144,7 @@ Arcanum.World,Release,AreaHeroCastGoals,exempt,host
 Arcanum.World,Release,AreaLootArtLayout,pending,
 Arcanum.World,ReleaseCast,AreaAiHost,pending,
 Arcanum.World,ReleaseCast,AreaHeroCastGoals,exempt,host
+Arcanum.World,ReleaseSounds,AreaInventoryDrag,exempt,host
 Arcanum.World,Relocate,,pending,
 Arcanum.World,RelocateAlongPath,,pending,
 Arcanum.World,RelocateToRandomTile,,pending,
@@ -1201,6 +1208,7 @@ Arcanum.World,SeeToward,,pending,
 Arcanum.World,SellOnSlot,,exempt,host
 Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
+Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,

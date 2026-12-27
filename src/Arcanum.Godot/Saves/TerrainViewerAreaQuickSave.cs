@@ -397,6 +397,7 @@ public partial class TerrainViewerApp
     /// with the loaded one, and comes back with the shown map when it is not.</summary>
     private void QuickLoadOtherMap(GameSessionOwner loaded, AreaMapDestination map, string status, AreaLoadMessageRoute messages = AreaLoadMessageRoute.None)
     {
+        if (messages == AreaLoadMessageRoute.Result) CarryMenuSurfacesAcrossLoad(); // the load window or the menu ends once the map is there, or comes back with the failure (ARC-UI-6272)
         StopWorldRoute("QUICK_LOAD");
         CancelAreaUseApproach("quick load"); CancelTalkApproach("quick load"); CancelInventoryApproach("quick load"); CancelAreaAttack("quick load");
         ClearAreaProjectiles("quick load");

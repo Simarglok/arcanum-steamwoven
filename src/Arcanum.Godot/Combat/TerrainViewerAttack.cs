@@ -687,7 +687,7 @@ public partial class TerrainViewerApp
         goal.Player = new AreaAttackPlayer(clip, WorldMilliseconds());
         goal.Animation = animation; goal.Action = action;
         _worldActor.AttackPose = (action, goal.Octant, 0);
-        if (!replay) { PlayAttackStartSounds(sound.Roll?.Value); HeroWeaponEffect(WeaponHitEffectRules.Begin, goal.Octant, _areaSession is { } begun ? HeroWeaponPrototype(begun, null) : null); }
+        if (!replay) { _sound.PlayAttackStartSounds(sound.Roll?.Value); HeroWeaponEffect(WeaponHitEffectRules.Begin, goal.Octant, _areaSession is { } begun ? HeroWeaponPrototype(begun, null) : null); }
         GD.Print($"ARC-COMBAT-005 attack-start target={goal.Entity} weapon={weapon} animation={animation} drawn={action} art=0x{art.Selector:x8} frames={clip.Frames} action={clip.ActionFrame} pause={clip.PauseMs} rate={rate}"
             + $" sound={sound.Roll?.Value.ToString() ?? (replay ? "replay" : sound.Failure.ToString())} aim={goal.Aim?.ToString() ?? "none"}");
         PublishWorldSelection();
@@ -877,7 +877,7 @@ public partial class TerrainViewerApp
         QueueScriptSchematics(host.TakeSchematics());
         NoteScriptCreations(host.TakeCreations());
         // The sounds keep TickAudio's gate: nothing starts under a movie or the death screen (ARC-RENDER-1170, ARC-UI-026); they wait in the host.
-        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) TickScriptSounds();
+        if (_readyMode == TerrainViewerMode.Area && !HeroDeathCovering && !MovieCovering) _sound.TickScriptSounds();
     }
 
     private protected void LevelAreaFollowers(SessionExperienceAward? award)

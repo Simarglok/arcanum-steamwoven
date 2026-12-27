@@ -74,17 +74,13 @@ public partial class TerrainViewerApp : ISoundPort
     private protected (ContentPrototypes? Prototypes, TileSoundTable? Tiles) CueContent() => _sound.CueContent();
     private void ForgetSceneTiles() => _sound.ForgetSceneTiles();
     private protected static PositionalProfile Positional(SoundPositionalProfile profile) => ViewerSound.Positional(profile);
-    private ObjectSoundFields? PrototypeSounds(int prototype) => _sound.PrototypeSounds(prototype);
     private ObjectSoundFields? EntitySounds(string entity, string? holder = null) => _sound.EntitySounds(entity, holder);
     private protected int? TileSoundAt(long x, long y) => _sound.TileSoundAt(x, y);
     private protected void MoveSoundListener(SoundPoint listener, SoundCatalog catalog) => _sound.MoveSoundListener(listener, catalog);
     private protected (int Id, ViewerAudioResult? Result) PlayCueAt(SoundCue cue, long x, long y, PositionalSize size, string kind, bool loop = false) => _sound.PlayCueAt(cue, x, y, size, kind, loop);
     private protected (int Id, ViewerAudioResult? Result)? PlayHeroFootstep(AreaGridSession grid) => _sound.PlayHeroFootstep(grid);
-    private void PlayPickupSound(string item) => _sound.PlayPickupSound(item);
-    private void PlayAttackStartSounds(int? attackSoundRoll) => _sound.PlayAttackStartSounds(attackSoundRoll);
     private void PlayAmmunitionRefusalSound(ObjectSoundFields? weapon, long x, long y) => _sound.PlayAmmunitionRefusalSound(weapon, x, y);
     private void PlayHeroAmmunitionRefusalSound(AttackRefusal? refusal) => _sound.PlayHeroAmmunitionRefusalSound(refusal);
-    private void PlayNpcAmmunitionRefusalSound(string npc, AttackRefusal? refusal) => _sound.PlayNpcAmmunitionRefusalSound(npc, refusal);
     private void PlayStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord? target, string targetEntity, AttackResolution? resolution, bool flies) => _sound.PlayStrikeSounds(attacker, weapon, target, targetEntity, resolution, flies);
     private void PlayObjectStrikeSounds(string? attacker, AreaStrikeWeapon? weapon, AreaObjectRecord struck, SessionObjectAttackResult result) => _sound.PlayObjectStrikeSounds(attacker, weapon, struck, result);
     private void ForgetDyingBarks() => _sound.ForgetDyingBarks();
@@ -99,18 +95,13 @@ public partial class TerrainViewerApp : ISoundPort
     private protected int _npcBarks => _sound._npcBarks;
     private protected int _breakSounds => _sound._breakSounds;
     private protected int _dropSounds => _sound._dropSounds;
-    private void TickSceneryLoopSounds(AreaSceneryHost host) => _sound.TickSceneryLoopSounds(host);
     private void StopSceneryVoices() => _sound.StopSceneryVoices();
-    private void PlayObjectBreakSounds(AreaObjectRecord row, SessionObjectHostSteps steps) => _sound.PlayObjectBreakSounds(row, steps);
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => _sound.NoteGaitFrame(key, row, action, frame, cell);
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);
     private protected int? AiAlertedSound(string entity) => _sound.AiAlertedSound(entity);
     private protected void PlayNpcFidgetBark(string entity) => _sound.PlayNpcFidgetBark(entity);
-    private void PlayHeroFidgetSound() => _sound.PlayHeroFidgetSound();
     private protected void PlayNpcAttackStartSounds(string entity, bool bark) => _sound.PlayNpcAttackStartSounds(entity, bark);
     private protected void PlayNpcSoundId(string entity, int? id, string kind) => _sound.PlayNpcSoundId(entity, id, kind);
-    private SoundItem? DropSoundFacts(string item) => _sound.DropSoundFacts(item);
-    private void PlayDroppedItemSound(SoundItem? sounding) => _sound.PlayDroppedItemSound(sounding);
 
     // Music and ambient sound of the map and of the main menu.
     private protected SchemePlayer? _schemePlayer => _sound._schemePlayer;
@@ -129,7 +120,6 @@ public partial class TerrainViewerApp : ISoundPort
     private void RetireAreaSound() => _sound.RetireAreaSound();
     private void KeepAreaSoundAcrossWindowMove() => _sound.KeepAreaSoundAcrossWindowMove();
     private protected void StopSceneSound() => _sound.StopSceneSound();
-    private void SilenceForMovie() => _sound.SilenceForMovie();
     private protected (int Map, long Sector)? CurrentSoundSector() => _sound.CurrentSoundSector();
     private protected SectorSoundRecord? SectorSound((int Map, long Sector) key) => _sound.SectorSound(key);
     private protected SchemeSounds? SchemeContent(int id) => _sound.SchemeContent(id);
@@ -149,8 +139,6 @@ public partial class TerrainViewerApp : ISoundPort
     private protected string? _voiceNotice => _sound._voiceNotice;
     private protected int _voicesPlayed => _sound._voicesPlayed;
     private protected bool PlayInterfaceSound(int id, string what) => _sound.PlayInterfaceSound(id, what);
-    private void PlayTakenItemSound(string item) => _sound.PlayTakenItemSound(item);
-    private void TickScriptSounds() => _sound.TickScriptSounds();
     private protected (long X, long Y)? PositionInDialog(Arcanum.World.AreaScriptHost scripts, ScrObjectRef target) => _sound.PositionInDialog(scripts, target);
     private protected void PlayScriptSound(ScrSound sound, Func<ScrObjectRef, (long X, long Y)?> where) => _sound.PlayScriptSound(sound, where);
     private bool EyeCandySoundKnown(int id) => _sound.EyeCandySoundKnown(id);

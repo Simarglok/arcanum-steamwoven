@@ -215,4 +215,14 @@ internal sealed partial class ViewerSound
         if (_audio is null || sounding is null || SoundCueRules.Item(ItemSoundAction.Drop, sounding) is not { } cue) return;
         if (PlayInterfaceSound(cue.Id, "item dropped")) _dropSounds++;
     }
+
+    /// <summary>An item released in its window or on the hotkey bar plays its drop sound once, and the occupant a wear move put on the cursor its pickup sound after it
+    /// (<see cref="AreaInventoryDrag.ReleaseSounds"/>). Null plays nothing (a skill or a spell of the bar).</summary>
+    internal void PlayReleasedItemSounds(string? item, AreaInventoryDropKind kind = AreaInventoryDropKind.PutBack, EquipmentMutationResult? result = null)
+    {
+        if (item is null) return;
+        var (dropped, pickedUp) = AreaInventoryDrag.ReleaseSounds(kind, result);
+        if (dropped) PlayDroppedItemSound(DropSoundFacts(item));
+        if (pickedUp is not null) PlayTakenItemSound(pickedUp);
+    }
 }

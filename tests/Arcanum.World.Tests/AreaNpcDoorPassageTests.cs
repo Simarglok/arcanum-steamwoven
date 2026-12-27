@@ -70,7 +70,7 @@ public sealed class AreaNpcDoorPassageTests
         Assert.AreEqual(opens ? AreaPortalPassage.Open : AreaPortalPassage.Blocked, portals.Passages(session, Free)[always.Key]);
         var host = new AreaDoorHost(session, portals, () => [], (_, _) => { });
         Assert.AreEqual(!opens, host.DoorRefusesOpen(Free, "oid:always"));
-        // The hero's party keys are the ring's: the follower does not use the free NPC's key, nor the key its own list holds (below).
+        // The hero's party does not use the free NPC's key.
         Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(session, Follower)[always.Key]);
         Assert.IsTrue(host.DoorRefusesOpen(Follower, "oid:always"));
     }
@@ -82,7 +82,7 @@ public sealed class AreaNpcDoorPassageTests
     [TestMethod]
     [DataRow(RuleMode.Steamwoven)]
     [DataRow(RuleMode.Original)]
-    public void TheKeyHolderIsTheNpcLeaderAndItsFollowerTreeAndAHeroFollowerKeepsToTheRing(RuleMode mode)
+    public void TheKeyHolderIsTheNpcLeaderAndItsFollowerTreeAndAHeroFollowerSharesThePartysKeys(RuleMode mode)
     {
         // ARC-AI-4171 (LK9): holder = the walker's direct leader, else itself; then its follower tree (a sibling, a follower of a follower).
         using var session = Session(mode);
@@ -103,10 +103,14 @@ public sealed class AreaNpcDoorPassageTests
         Assert.AreEqual(AreaPortalPassage.Blocked, Free_(), "no key of the tree fits");
         Keys((Other, 7));
         Assert.AreEqual(AreaPortalPassage.Blocked, Free_(), "an NPC outside the tree");
-        // The hero's follower asks the ring only: its own list's fitting key does not open the door.
+        // The hero's follower and the hero search one set of keys (ARC-WORLD-5755): the follower's own list opens the door for both, and not for a free NPC.
         Keys((Follower, 7));
-        Assert.AreEqual(AreaPortalPassage.Blocked, portals.Passages(session, Follower)[always.Key]);
-        Assert.IsTrue(new AreaDoorHost(session, portals, () => [], (_, _) => { }).DoorRefusesOpen(Follower, "oid:always"));
+        Assert.AreEqual(AreaPortalPassage.Open, portals.Passages(session, Follower)[always.Key]);
+        Assert.AreEqual(AreaPortalPassage.Open, portals.Passages(session, AreaHeroRunsHost.Hero)[always.Key]);
+        Assert.AreEqual(AreaPortalPassage.Blocked, Free_());
+        var doors = new AreaDoorHost(session, portals, () => [], (_, _) => { });
+        Assert.IsFalse(doors.DoorRefusesOpen(Follower, "oid:always"));
+        Assert.IsFalse(doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:always"));
     }
 
     [TestMethod]
