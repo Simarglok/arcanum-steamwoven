@@ -625,7 +625,7 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 Recorded for MT20a-2, which plays the goals (F1, one reader):
 - **Friendly cast.** Goal 73 (the friendly cast) has no end and frees nothing on its refusals.
 - **Queued cast.** A queued cast stores its casting animation in another slot than the one goal 83 plays (no college spell has a
-  casting animation).
+  casting animation; ledger [R6284](../research/ledger/ARC-MAGIC-6284.md)).
 - **Overlay art.** A refused goal's overlay removal is called with art 0.
 
 
