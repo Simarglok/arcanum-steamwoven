@@ -380,7 +380,7 @@ public sealed class AreaConversationHost
     /// <summary>ARC-SCRIPT-2787 (ledger NM1–NM5): the names a line of <paramref name="speaker"/> prints: the hero's player name and the speaker's shown name.</summary>
     internal DialogSpeakerNames NamesFor(AreaSpeaker speaker) => AreaDialogNames.For(_session, Profile.Names, AreaDialogNames.NpcName(_npcName, speaker.Row));
     /// <summary>The map's dialog NPCs in object order, then the companions carried here and the created critters listed (<see cref="AdmitVisitor"/>,
-    /// <see cref="AdmitCreated"/>): a speaker's index is its
+    /// <see cref="AdmitCreated"/>) and the NPCs a script started a talk with (<see cref="ScriptedTalker"/>): a speaker's index is its
     /// position, and means something only in this host (its dialog state is indexed by it).</summary>
     public IReadOnlyList<AreaSpeaker> Speakers => _speakers;
     /// <summary>The shown map's NPCs without a dialog script, which answer a talk with the generic greeting (never in <see cref="Speakers"/>).</summary>
