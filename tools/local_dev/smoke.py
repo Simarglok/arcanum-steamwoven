@@ -252,6 +252,9 @@ STAGE_ALSO_PASS = {
     "stream": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=stream",
     ),
+    "worldmap": (
+        "native-smoke teleport-music PASS",
+    ),
     "roundtrip": (
         "ARC-MAGIC-5467 native-smoke lasting-eye-candy PASS stage=roundtrip",
     ),

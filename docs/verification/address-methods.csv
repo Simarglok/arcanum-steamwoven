@@ -743,6 +743,7 @@ Arcanum.TerrainViewer,ItemAimClick,,pending,
 Arcanum.TerrainViewer,ItemAimInventoryPick,,exempt,host
 Arcanum.TerrainViewer,ItemAimPick,,pending,
 Arcanum.TerrainViewer,ItemUseScript,,pending,
+Arcanum.TerrainViewer,KeepForTeleportWithinMap,,exempt,reference
 Arcanum.TerrainViewer,LeaveBarPane,,exempt,reference
 Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveFollowersCombatMode,,pending,
@@ -853,6 +854,7 @@ Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaSummonUndeadSmokeAsync,,exempt,host
 Arcanum.TerrainViewer.Tools,RunAreaWeaponArtStageAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaWeaponHitStageAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,RunTeleportMusicSmokeAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,StillPointerForSmoke,,pending,
 Arcanum.World,Accepts,AreaPointerPick,exempt,host
 Arcanum.World,ActionFrame,,exempt,host
