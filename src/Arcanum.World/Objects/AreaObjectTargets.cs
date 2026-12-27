@@ -112,6 +112,21 @@ public sealed class AreaObjectTargets
         return _traps.Where(trap => !IsGone(session, trap.Key)).Select(trap => (trap.Cell, session.TrapFlags(new(_map, trap.Entity), trap.Flags)));
     }
 
+    private Dictionary<string, AreaObjectKey>? _sceneries;
+
+    /// <summary>The cell of the map's scenery whose goal runs <paramref name="owner"/> names (its session entity, or the cast id an eye candy's run has), while the session has not destroyed it or switched it off; null for any other owner.</summary>
+    public CellCoord? StandingScenery(GameSessionOwner session, string owner)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(owner);
+        if (_sceneries is null)
+        {
+            _sceneries = new(StringComparer.Ordinal);
+            foreach (var (key, found) in _objects)
+                if (found.Kind == DamageableObjectKind.Scenery) { _sceneries[found.Entity] = key; if (key.Sector is null) _sceneries[AreaSpellCastMap.RowId(found.Row)] = key; }
+        }
+        return _sceneries.TryGetValue(owner, out var scenery) && !IsGone(session, scenery) ? new(checked((int)_objects[scenery].Row.WorldX!.Value), checked((int)_objects[scenery].Row.WorldY!.Value)) : null;
+    }
+
     /// <summary>ARC-DEV-255: the keys of the shown map's attackable portals, containers, scenery and traps, in row order (a smoke picks one).</summary>
     public IReadOnlyCollection<AreaObjectKey> Keys => _objects.Keys;
 

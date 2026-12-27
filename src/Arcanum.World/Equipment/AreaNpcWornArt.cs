@@ -46,6 +46,13 @@ public static class AreaNpcWornArt
         return session.QueryTraitArt(entity) is { } monster ? TraitArt(stored, monster) : Changed(row, entity, session, useArt) ?? stored;
     }
 
+    /// <summary>As the other overload, the use arts read from what the NPC holds in <paramref name="combat"/>.</summary>
+    public static uint? Now(AreaObjectRecord row, string entity, GameSessionOwner session, AreaCombatHost combat)
+    {
+        ArgumentNullException.ThrowIfNull(combat);
+        return Now(row, entity, session, item => combat.HeldItemFields(session, entity, item)?.Item?.UseArtFragment);
+    }
+
     /// <summary>The monster art id of an NPC whose own current art is <paramref name="old"/> (0x452B00 → 0x503CD0): class 12, the species, no armour or shield fields, frame 0, the old art's rotation (0x502880: bits 9 to 11
     /// for the classes 9 and 14, bits 11 to 13 for the others) and animation (0x503E20: bits 6 to 10 for a critter, monster or unique NPC art), the weapon-part bit (1 when the old art's weapon part, bits 0 to 3, is not 0) and the palette.</summary>
     public static uint TraitArt(uint old, SessionTraitArt art) =>

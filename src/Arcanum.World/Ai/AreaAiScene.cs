@@ -195,12 +195,14 @@ public sealed record AreaAiSharedPorts
     public required Func<IReadOnlySet<CellCoord>> Pieces { get; init; }
     /// <summary>ARC-WORLD-5470: the chart cells of the shown map's traps by who knows them (<see cref="AreaPcOverlay.KnownTraps(AreaChart)"/>), read by each plan.</summary>
     public required Func<AreaTrapCells> KnownTraps { get; init; }
+    /// <summary>The burning chart cells a walker keeps out of (<see cref="AreaPcOverlay.Fires"/>), read by each plan; null: none.</summary>
+    public required Func<string, IReadOnlySet<CellCoord>?> Fires { get; init; }
     /// <summary>The AI parameter table; null (the module has none that reads): every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
     public required AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null (the hero's own grid has no timing): <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>
     public required GaitTiming? Timing { get; init; }
-    /// <summary>ARC-WORLD-5468: the timing of the body an NPC is drawn with now, asked at each of its steps; null is <see cref="Timing"/>. Not asked while that is null.</summary>
-    public required Func<string, GaitTiming?> BodyTiming { get; init; }
+    /// <summary>ARC-WORLD-5468: the timing of the body an NPC of this map data's row has now, inside the shown map window or outside it, asked at each of its steps; null is <see cref="Timing"/>. Not asked while that is null.</summary>
+    public required Func<string, AreaObjectRecord, GaitTiming?> BodyTiming { get; init; }
     /// <summary>ARC-WORLD-114: runs an NPC's first-heartbeat or heartbeat script (the NPC as attachee and triggerer) and answers whether
     /// the tick goes on ("run default", or no script that runs).</summary>
     public required Func<AiScriptPoint, string, bool> Heartbeat { get; init; }
