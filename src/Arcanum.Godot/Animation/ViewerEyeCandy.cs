@@ -453,7 +453,9 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         // ARC-SCRIPT-1829: a created critter (where its mover stands, else its created cell) and an item lying on the shown map (made, created or dropped: the placed item's cell); an item nobody has put on the ground has no place to draw.
         if (CreatedCritterCell(owner, obj) is { } critter) return critter;
         if (_client.SpellCastMap?.Row(obj) is { } row) return row.Type is >= 5 and <= 14 ? GroundItemEyeCandyCell(owner, obj, row) : _client.LiveCell(owner, row);
-        return owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(_scene.CurrentMap)) is { } item ? item.Cell : null;
+        if (owner.QueryPlacedItems().FirstOrDefault(i => i.Entity == obj && i.Map == new SessionMapId(_scene.CurrentMap)) is { } item) return item.Cell;
+        // A junk pile the session made, and an item on the ground that is neither a row here nor a placed one (ARC-MAGIC-5837).
+        return _client.SpellCastMap?.Object(obj) is { } lying ? new CellCoord(checked((int)lying.Location.X), checked((int)lying.Location.Y)) : null;
     }
 
     private (ObjectMark Session, long Revision, long Seeds, int Map, IReadOnlyDictionary<string, SessionGroundItem>? Ground)? _eyeCandyGround;

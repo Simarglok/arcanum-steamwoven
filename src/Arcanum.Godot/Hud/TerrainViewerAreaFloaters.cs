@@ -368,7 +368,7 @@ public partial class TerrainViewerApp
         var group = _areaCompanions is { } led && led.Map.RuntimeMap == CurrentAreaMap ? led : null;
         var ai = _aiHost is { } host && ReferenceEquals(host.Session, _areaSession) && host.Scene.RuntimeMap == CurrentAreaMap ? host : null;
         if (AreaBodyStand.Moved(owner, group, ai?.Movers, ai?.NowMs ?? 0) is { } moved) return (moved.CellX, moved.CellY, moved.OffsetX, moved.OffsetY);
-        if (_inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var row) && row.WorldX is not null && row.WorldY is not null) return MapPlace(row);
+        if ((_floaterRows.GetValueOrDefault(owner) is { Type: >= 5 and <= 14 } struck ? struck : _inventoryHost?.Map(CurrentAreaMap) is { } map && map.TryGetRow(owner, out var own) ? own : null) is { WorldX: not null, WorldY: not null } row) return MapPlace(row);
         if (_areaSession?.QueryCreatedObject(owner) is { } made && made.Map.RuntimeMap == CurrentAreaMap)
             return (made.Cell.X, made.Cell.Y, made.OffsetX, made.OffsetY);
         // A companion carried here that died is in no group and on no row of this map; it lies where the session recorded it, so the number that killed it has a place. (ARC-UI-5915.)

@@ -2434,3 +2434,13 @@ The cover itself shows in the game since [#5916](https://github.com/Simarglok/ar
 | --- | --- | --- | --- |
 | 1 | With HD on, open the world map and look at the brass bracket at the bottom of the map with the compass in it, then press Z for the continent view. | It is one piece of metal: no line across it where the map ends, a smooth outline, a round opening. | open |
 | 2 | Look at the bracket's left and right ends. | A small bright pin sits on the gilt line at each end. | open |
+
+## ARC-UI-5865 — a trap's shot is heard (2026-12-27)
+
+A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). Save the game first, turn the music down.
+
+| # | Step | Expected, as in the original | Status |
+| --- | --- | --- | --- |
+| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one dull blow when the arrow arrives. The blow comes from the place the arrow came from, not from the hero. | open |
+| 2 | Load, put on metal body armour and do the same. | The blow is a knock on metal. | open |
+| 3 | Load, step onto the trap and run on out of the arrow's line. | The bow is heard. If the arrow hits nothing, there is no second sound. | open |

@@ -162,6 +162,12 @@ public static class JunkPileRules
     /// <summary>The prototype a new junk pile is created from (description 3023 + 20).</summary>
     public const int Prototype = Description + 20;
 
+    /// <summary>The object flags of a new pile (0x468930 writes them on the prototype, ledger R5837-1): invulnerable (0x400000) among them, so a spell that spares the invulnerable does not take a pile and no damage reaches one.</summary>
+    public const int ObjectFlags = 0x404430;
+
+    /// <summary>The container flags of a new pile, as every container prototype has them (0x9). A spell's area test reads them raw, though the lock functions never count a pile as locked (0x441CF0).</summary>
+    public const int ContainerFlags = 0x9;
+
     /// <summary>
     /// The placement of a dropped item of <paramref name="width"/> × <paramref name="height"/> cells (0x466EF0): the tile's junk
     /// piles, in tile order (each the grid of its items, <see cref="InventoryGridRules.Occupied"/> with container rows), are tried

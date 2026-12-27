@@ -661,7 +661,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         var entity = (struck.Type is 15 or 16 ? null : live.ObjectTargets?.EntityOfKey(struck.Key)) ?? AreaUseScriptHost.EntityId(struck);
         var events = ShotEndEvents(projectile);
         var scripts = projectile.Owner.QueryShotEndScripts(projectile.Shot);
-        // A trap's shot is its shooter object's: no critter-hits script and no sound.
+        // A trap's shot is its shooter object's: no critter-hits script, and its own hit sound.
         var trap = projectile.Owner.QueryTrapShot(projectile.Shot);
         Ended(projectile, ProjectileStrikeKind.Target, entity, "the target is destroyed: no damage");
         var attacker = (projectile.Shooter ?? projectile.Thrower) is { } npc ? AreaConversationState.EntityId(npc) : null;
@@ -674,6 +674,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
                 RunWeaponPoints([Arcanum.Scripting.Scr.ScrPoint.CritterHits], new(live.Map, live.ScriptCodeOfCast(attacker)), new(live.Map, live.ScriptCodeOfCast(entity)), null, $"ARC-MAGIC-5736 critter-hits attacker={attacker} target={entity}");
             live.TakingDamageGoesOn(entity, trap?.Shooter ?? attacker ?? SessionSpellCaster.Hero);
             if (trap is null) live.DestroyedHit(attacker, struck, entity, scripts?.Critical == true, weapon);
+            else TrapShotSounds(trap.Value.Shooter, struck);
         }
         FireShotEnd(projectile, events);
         RunThrownItemScriptAfterStrike();

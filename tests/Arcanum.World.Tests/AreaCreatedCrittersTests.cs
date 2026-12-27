@@ -165,6 +165,40 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter.Entity);
     }
 
+    // The original builds the light in the create (0x442260, ledger R5857-1): the light of the row the critter is built from stands where it stands, dead or alive, until it is destroyed or switched off.
+    [TestMethod]
+    public void The_saved_light_of_a_created_critter_stands_on_its_body_dead_or_alive()
+    {
+        const long SmallLight = 0x90080000, SmallColor = 0xA7583A;
+        static AreaFieldValue Number(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Prototype, value, [], null);
+        static CreatedObjectRowResult Lit(SessionCreatedObject made) => Row(made) is { Row: { } row } built
+            ? built with { Row = row with { EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (12 or 13 or 14)), Number(12, 0), Number(13, SmallLight), Number(14, SmallColor)] } } : throw new AssertFailedException();
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Lit);
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]));
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
+        (long X, long Y)[] Lights(params string[] recalculated) => [.. AreaCritterLights.Visitors(host.Scene.Npcs, host.Scene.Npcs, [], host.CreatedLit(), recalculated)
+            .Select(one => AreaCritterLights.Place(one.Light, !one.Lies && host.Movers.Poses(host.NowMs).Where(p => p.Key == one.Light.Object).Select(p => (AreaCritterPose?)p).FirstOrDefault() is { } pose ? pose : null))
+            .Select(light => (light.X, light.Y))];
+        Assert.AreEqual(0, Lights().Length, "nothing is created yet");
+        var (critter, other) = (Make(f, new(10, 12)), Make(f, new(20, 12)));
+        Sync();
+        CollectionAssert.AreEquivalent(new[] { (10L, 12L), (20L, 12L) }, Lights(), "each is lit on the cell it was made on; the map's own NPC is the plan's");
+        CollectionAssert.AreEqual(new[] { (20L, 12L) }, Lights(critter.Entity), "one whose worn items the session recalculated keeps the recalculated light");
+
+        var npc = host.Scene.Npcs.Single(n => n.Entity == critter.Entity);
+        host.Movers.Restore(critter.Entity, npc.Row.Key, npc.Origin, new(13, 12), NeighborDirection.XPlus);
+        CollectionAssert.AreEquivalent(new[] { (13L, 12L), (20L, 12L) }, Lights(), "the light goes with it");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(critter.Entity, new Arcanum.Simulation.Combat.LifeFacts(), default)).Disposition);
+        Sync();
+        CollectionAssert.AreEquivalent(new[] { (13L, 12L), (20L, 12L) }, Lights(), "a death leaves it where the body lies");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.WriteObjectFlag(f.Session.Version, other.Entity, SessionObjectFlagField.Object, 0x2, true, dataHas: false).Disposition);
+        CollectionAssert.AreEqual(new[] { (13L, 12L) }, Lights(), "a critter switched off has its light off (LT13)");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter.Entity).Disposition);
+        Assert.AreEqual(0, Lights().Length, "destroyed, its light is gone before the next sync");
+    }
+
     // ARC-INPUT-2563 (0x4445A0 tests the type only): the body of a dead created critter is pulled onto the hero's cell as a map NPC's is, and its move tells the cell's tile script.
     [TestMethod]
     public void The_alt_pull_moves_the_body_of_a_dead_created_critter_and_tells_its_tile_script()
