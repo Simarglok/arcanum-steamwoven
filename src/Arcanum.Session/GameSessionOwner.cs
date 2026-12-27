@@ -2175,6 +2175,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (folds && !_durability.Records.ContainsKey(item.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (into is null && !folds && _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
+        var spells = holder is not null && KnownNpc(holder) ? new NpcTakeSpells(_core, Asked(StandingItemTriggers, nameof(StandingItemTriggers)), item.Entity, holder, worn, HasItemRuns(item.Entity)) : null;
+        if (spells?.Refusal is { } unready) return RejectItem(unready);
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         // ARC-WORLD-055: a made item comes from the NPC that holds it (and is in Taken while it does), any other from a seed.
         var npc = _inventory.NpcOf(item.Entity);
@@ -2234,6 +2236,15 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 return RejectItem(GameSessionFailure.BudgetExceeded, shown) with { Scripts = runs?.Runs ?? [] };
         }
 
+        if (!_transferDryRun && spells?.BeforeMove() == true)
+        {
+            // What the executors ran may have moved the item or the hero: then nothing is taken here.
+            ThrowIfDisposed();
+            (revision, flagVersion) = (_revision, _flags.Version);
+            if (Stale() || _durability.Destroyed.Contains(item.Entity) || StackChanged(into) || QueryHolderItems(holder!)?.Any(held => held.Entity == item.Entity && held.Facts.Worn == worn) != true)
+                return RejectItem(GameSessionFailure.StaleVersion, shown) with { Scripts = runs?.Runs ?? [], ItemSpells = spells.Steps };
+        }
+
         void Move(bool destroy)
         {
             if (folds)
@@ -2275,21 +2286,23 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             var moved = _revision;
             ScrRunResult? lineInsert = null;
             if (wieldOff) runs!.Run(SessionScriptPoint.WieldOff, item.Entity, holder!, null);
+            spells?.AfterWieldOff(_durability.Destroyed.Contains(item.Entity));
             if (runs!.Failure == GameSessionFailure.None && parented && facts.HasScript(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(item.Entity)) runs.Run(SessionScriptPoint.RemoveItem, item.Entity, holder!, null);
             if (wearer is not null) runs.NpcTriggerer = false;
             if (runs.Failure == GameSessionFailure.None && !refused && facts.HasScript(SessionScriptPoint.InsertItem) && !_durability.Destroyed.Contains(item.Entity))
                 lineInsert = runs.Run(SessionScriptPoint.InsertItem, item.Entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             if ((folds || into is not null) && !_durability.Destroyed.Contains(item.Entity)) DestroyObject(item.Entity);
-            var ended = AtLineEnded(runs, item.Entity, shown, lineInsert, moved);
+            var ended = AtLineEnded(runs, item.Entity, shown, lineInsert, moved) with { ItemSpells = spells?.Steps ?? [] };
             return noDrop ? ended with { PcMessage = NoDropMessage } : ended;
         }
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item.Entity, shown, Version);
         Move(true);
         if (refused) PlaceHeroItem(item.Entity, _actor.Cell);
         else Revise();
+        spells?.AfterWieldOff(destroyed: false);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, item.Entity, shown, new(_identity, _revision))
-            { PcMessage = noDrop ? NoDropMessage : null };
+            { PcMessage = noDrop ? NoDropMessage : null, ItemSpells = spells?.Steps ?? [] };
     }
 
     /// <summary>ARC-MAGIC-022: the pickup executor (0x4CBAA0, IU10) through <paramref name="triggers"/> for an item that entered the hero's
@@ -2300,7 +2313,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is not { } item || _durability.Destroyed.Contains(item) ||
             result.Verdict is not null and not SessionInsertVerdict.Accepted || result.PcMessage is not null)
             return result;
-        return result with { ItemSpells = [triggers.Fire(Arcanum.Simulation.Magic.ItemSpellTriggerRules.Pickup, item, SessionSpellCaster.Hero)], Version = Version };
+        return result with { ItemSpells = [.. result.ItemSpells, triggers.Fire(Arcanum.Simulation.Magic.ItemSpellTriggerRules.Pickup, item, SessionSpellCaster.Hero)], Version = Version };
     }
 
     private InventoryMutationResult RejectItem(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
