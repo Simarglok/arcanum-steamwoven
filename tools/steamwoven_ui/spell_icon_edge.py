@@ -126,6 +126,11 @@ def icons(local_root: Path, pack: Path) -> list[tuple[str, int, Path, Path]]:
     return found
 
 
+def inside_a_pack(out: Path, packs: tuple[Path, ...]) -> bool:
+    """Whether `out` lies in one of the packs, however its name is spelled (the Mac's disk does not tell letter cases apart)."""
+    return any(pack.exists() and place.exists() and place.samefile(pack) for pack in packs for place in (out.resolve(), *out.resolve().parents))
+
+
 def read(path: Path) -> np.ndarray:
     return np.asarray(Image.open(path).convert("RGB")).astype(float)
 
@@ -143,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "build":
         if args.out is None:
             parser.error("build needs --out")
-        if args.out.resolve().is_relative_to(args.pack.resolve()):
+        if inside_a_pack(args.out, (args.pack, PACK)):
             parser.error("the installed pack is only read; its frames change through tools/hd_pack/hd_pack.py")
         args.out.mkdir(parents=True, exist_ok=True)
     print("icon\tframe\t" + "\t".join(f"{side} original/HD" for side in SIDES) + "\tdiffers")

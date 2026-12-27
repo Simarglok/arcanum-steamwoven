@@ -65,6 +65,16 @@ class SpellIconEdgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             se.main(["build", "--out", folder + "/x", "--pack", folder, "--local-root", folder])
 
+    def test_a_build_from_a_copy_does_not_write_the_installed_pack_either(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            installed, copy = Path(folder, "installed"), Path(folder, "copy")
+            installed.mkdir()
+            copy.mkdir()
+            self.assertTrue(se.inside_a_pack(installed / "interface" / "new", (copy, installed)))
+            self.assertFalse(se.inside_a_pack(Path(folder, "out"), (copy, installed)))
+            other = Path(folder, "INSTALLED", "interface")
+            self.assertEqual(se.inside_a_pack(other, (installed,)), other.parent.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
