@@ -58,7 +58,7 @@ internal static class AreaMapLoadOperation
         RequireSame(mapPlan.Files.Where(f => f.Key.Role == AreaSourceRole.Resource2).Select(f => f.Path), arguments.ResourcePath);
         RequireSame(mapPlan.Files.Where(f => f.Key.Role == AreaSourceRole.Resource1).Select(f => f.Path), arguments.ActorResourcePath!);
         Console.WriteLine($"ARC-RENDER-017 load stage=plan map={mapPlan.Map.Name} catalogue={mapPlan.Plan.CatalogueMap} sectors={mapPlan.Map.SectorFiles.Count}" +
-            (centre is { } shown ? $" window={shown.X},{shown.Y}" : string.Empty));
+            (centre is { } shown ? $" window={shown.X},{shown.Y}" : $" around={mapPlan.Plan.Surround.Count}"));
         token.ThrowIfCancellationRequested();
         lap.Step("transitions");
         // ARC-WORLD-031: the map's transitions and the maps this mode can open, from the same stack.

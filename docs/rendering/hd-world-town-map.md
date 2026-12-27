@@ -251,7 +251,8 @@ in play. A whole map now draws the generated neighbours of its own sectors ([con
 
 ("Before" is worse than the table of 2026-11-24 because the build's grey had become 77, which the stitch did not yet take as filler; "now" is at noon.)
 
-What is left over the limit in three of them is **original content state**: the map data were edited after the tiles were made. The evidence is the shift test of the next section.
+What is left over the limit in three of them is **original content state**: the map data were edited after the tiles were made. The evidence is in [what was left of the light](#what-was-left-of-the-light-arc-render-3180): the shift test for the entrances of Qintarra and Tsen Ang;
+for K'na Tha 4 the map's records, which hold no tree, hidden ones included, where the tile shows one.
 
 ## The hour of the original tiles (ARC-RENDER-3180)
 
@@ -280,7 +281,8 @@ The original's tiles show **noon**. Void-islands, whose light scheme changes mos
 | Qintarra | entrance | (5, -7) | 50.7 | 7.3 |
 | Tsen Ang | entrance | (-8, -25) | 42.2 | 12.5 |
 
-What differs in the towns still over the limit, by town:
+What differs in the towns still over the limit, by town. The towns of the shift table are measured by it. For the others the lamps were compared with the map's list of lights, and the rest was judged by eye on the
+worst windows (original, ours, difference) beside the map's object records; there is no executable check of when a map was edited:
 
 | Town | In the original tile, against the installed map data |
 | --- | --- |
