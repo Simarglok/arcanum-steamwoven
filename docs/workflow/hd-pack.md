@@ -294,6 +294,31 @@ python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interfa
 - To look before touching the installed pack: copy the pack to a folder under `local/` (never inside `hd-packs/`), `apply` into the copy with `--backup-root` under `local/`, and start a smoke with `ARC_HD_PACK=<copy>` and `ARC_AREA_WORLDMAP_HD_VERIFY=generated`
   (`./arcanum smoke map Arcanum1-024-fixed --stages worldmap --sector 503,976 --hero human-male`, the town part of the stage runs in a town-map sector).
 
+### Item pictures (ARC-UI-6180)
+
+The HD pictures of inventory items ([recipe](../ui/item-picture-recipe.md)) are part of this pack and of nothing else: not of the interface kit, not of the repository, not of a package (owner decision 2026-12-27, in the owner's words
+«это часть HD пака, в репозиторий не добавляем.»). They are sprite entries like any other ([format](../formats/hd-pack.md#item-pictures-arc-ui-6180)), built into a staging pack of their own and added with `apply --add-new`. `PICTURES` is a folder with
+accepted masters (a task's `archive/<TASK>/final/`; named by the census number, `inventory-<number>[-pP].png` or `paper-<number>[-pP].png`), `NAME` the staging pack (`interface-items-<issue>`), `WORK` the task's folder under the main checkout's `local/`:
+
+```sh
+python3 -B tools/hd_pack/hd_pack.py items-plan --pictures PICTURES --out WORK/items-plan.json --dry-run
+python3 -B tools/hd_pack/hd_pack.py items-plan --pictures PICTURES --out WORK/items-plan.json
+python3 -B tools/hd_pack/hd_pack.py stage --plan WORK/items-plan.json --staging local/res095/pack-out/NAME --fresh
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/NAME --add-new --no-base-check --task ARC-UI-NNN --dry-run
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/NAME --add-new --no-base-check --task ARC-UI-NNN
+python3 -B tools/hd_pack/hd_pack.py verify --deep
+```
+
+- **Standing permission** (owner, 2026-12-27, relayed by the coordinator word for word): «да, разрешаю ставить принятые картинки предметов в HD-пак». It covers only pictures of inventory items the owner has accepted by word, only through `hd_pack.py`,
+  after a `--dry-run` that names nothing else, with the backup `apply` makes and a check of the pack after it. Every other change of the installed pack still needs the owner's own word.
+- **What the dry run must say**: as many added entries as there are pictures, and no replaced one, unless the task redraws a picture that is installed already.
+- `items-plan` takes the pictures the census table names and lists the other files of the folder; `stage` reads each original from the game, refuses a picture that is not exactly 4 times its size, and cuts what lies outside the original's outline
+  (more than 1 % of the picture outside refuses it).
+- `apply` puts them into `interface/items/pictures/`. The device cache does not convert them. After it, mirror the pack to iCloud when the game reads the iCloud copy ([source](#hd-pack-source-arc-dev-350)).
+- **For a mod maker.** A picture belongs to the exact original: the file's content, the palette and the pixels. When a mod replaces an item's ART, the game draws the mod's picture as it is, without a word in the log; the other items keep their HD pictures.
+  A picture that is missing draws the original too, and a damaged file does so with one line `ARC-UI-6180 ... not usable` in the log.
+- To look before the installed pack is touched: `apply` into a copy of the pack, as described for the town maps above.
+
 ### Back up and roll back
 
 Every `apply` writes `<backup-root>/<TASK>-<old manifest sha12>/` with

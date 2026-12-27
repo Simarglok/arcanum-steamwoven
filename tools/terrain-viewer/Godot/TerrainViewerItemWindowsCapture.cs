@@ -1,0 +1,99 @@
+using System.Diagnostics;
+using Arcanum.Presentation;
+using Arcanum.Session;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Hotkeys;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// The windows with chosen items in them (./arcanum smoke pr --stages bar --windows items): ARC_AREA_ITEM_PICTURES=PROTOTYPE,... names what the hero, the map's trader and its first container get. (ARC-UI-6180)
+public partial class ViewerToolsApp
+{
+    private bool _itemWindowsFilled;
+
+    /// <summary>
+    /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the first given piece of armour or weapon broken. Of every opening one line says how long the
+    /// call and the longest of the next frames took, and how many item pictures showed the original first and for how long (<see cref="ItemPictures.Swaps"/>).
+    /// </summary>
+    private async Task CaptureItemWindowsAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var session = _areaSession;
+        require(session is not null && _inventoryHost is not null, $"[{tag}] the item windows need a session with a hero");
+        for (long until = 0; (_barterData is null || _schematicData is null) && SmokeWaiting(ref until);) { AdoptBarterData(); await frames(1); }
+        var loot = SteamwovenLootTarget();
+        if (!_itemWindowsFilled) { _itemWindowsFilled = true; await FillItemWindowsAsync(session!, loot?.Entity, frames, require); }
+
+        async Task Open(string name, Action open, Func<bool> isOpen, Action close, Func<Task>? inside = null)
+        {
+            if (isOpen()) close();
+            await frames(3);
+            ItemPictures.Swaps = default;
+            var clock = Stopwatch.StartNew();
+            open();
+            var call = clock.Elapsed.TotalMilliseconds;
+            double longest = 0;
+            for (var frame = 0; frame < 12; frame++)
+            {
+                clock.Restart();
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                longest = Math.Max(longest, clock.Elapsed.TotalMilliseconds);
+            }
+            require(isOpen(), $"[{tag}] the {name} window opened");
+            await WaitFramesResampledAsync(frames);
+            await frames(4);
+            GD.Print(FormattableString.Invariant($"ARC-UI-6180 item windows [{tag}] {name}: open {call:F1} ms, longest frame {longest:F1} ms, original shown first {ItemPictures.Swaps.Count} times, at most {ItemPictures.Swaps.LongestMilliseconds:F1} ms, kept {ItemPictures.Bytes / 1024} KB"));
+            await CaptureHudAsync($"items-{tag}-{name}", frames);
+            if (inside is not null) await inside();
+            close();
+            await frames(3);
+        }
+
+        await Open("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, async () =>
+        {
+            var area = _inventoryPanel!._area;
+            if (session!.QueryHeroGrid().Items.LastOrDefault(item => item.Entity != SessionHeroGrid.GoldEntity && item.Width * item.Height > 2) is not { } item) return;
+            area.PressAt(AreaInventoryGridArea.CellCentre(item.Slot));
+            require(area.Held?.Entity == item.Entity, $"[{tag}] the press took {item.Entity} into the hand");
+            var over = area.ScreenPointForSelfTest(new Vector2(AreaInventoryDrag.GridX - 60, AreaInventoryDrag.GridY + 120));
+            GetViewport().PushInput(new InputEventMouseMotion { Position = over, GlobalPosition = over });
+            await WaitFramesResampledAsync(frames);
+            await frames(4);
+            await CaptureHudAsync($"items-{tag}-hand", frames);
+            area.Hold(null);
+        });
+        if (loot is not null) await Open("loot", () => OpenContainerContents(loot), () => ContainerLootOpen, EndInventory);
+        else GD.Print($"ARC-UI-6180 item windows [{tag}] loot SKIP (the map has no container)");
+        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer);
+        else GD.Print($"ARC-UI-6180 item windows [{tag}] barter SKIP (the map has no trader)");
+        await CaptureHudAsync($"items-{tag}-slots", frames);
+    }
+
+    private async Task FillItemWindowsAsync(GameSessionOwner session, string? container, Func<int, Task> frames, Action<bool, string> require)
+    {
+        var data = await TechSmokeDataAsync();
+        var numbers = (System.Environment.GetEnvironmentVariable("ARC_AREA_ITEM_PICTURES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse).ToArray();
+        require(numbers.Length > 0, "ARC_AREA_ITEM_PICTURES names the prototypes to show");
+        var trader = _conversationHost is { } host
+            ? Enumerable.Range(0, host.Speakers.Count).Select(index => (Id: AreaConversationState.EntityId(host.Speakers[index].Row), Index: index))
+                .FirstOrDefault(row => BarterModel(host, row.Id, row.Index, substitute: true, "ARC-UI-6180 item windows").Barter is not null).Id
+            : null;
+        var made = new List<(string Entity, SessionItemKind Kind)>();
+        foreach (var number in numbers)
+        {
+            if (data.Kind(number) is not { } kind) { GD.Print($"ARC-UI-6180 item windows: prototype {number} is no item"); continue; }
+            var own = session.CreateItemForHero(session.Version, kind, _inventoryHost!.InsertCheck, AreaEvents.ItemScriptHost);
+            if (own.Item is { } entity && session.QueryHeroGrid().Items.Any(item => item.Entity == entity)) made.Add((entity, kind));
+            foreach (var holder in new[] { trader, container })
+                if (holder is not null) _ = session.AddItemToNpc(session.Version, holder, kind, AreaInventoryHost.DiagnosticInsertCheck);
+        }
+        GD.Print($"ARC-UI-6180 item windows: the hero holds {made.Count} of {numbers.Length} (trader {trader ?? "none"}, container {container ?? "none"})");
+        var grid = session.QueryHeroGrid().Items.ToDictionary(item => item.Entity);
+        var slot = 1;
+        foreach (var small in made.Where(item => grid[item.Entity] is { Width: 1, Height: 1 }).Take(3)) session.AssignHotkey(session.Version, slot++, HotkeyEntry.ForItem(small.Entity));
+        if (made.FirstOrDefault(item => item.Kind.Type is SessionItemType.Weapon or SessionItemType.Armor).Entity is { } broken)
+            _ = session.DamageItem(session.Version, broken, new ItemCondition(20, 0, 0, false), ItemDurabilityLimits.MaxDamageStep);
+        await frames(3);
+    }
+}

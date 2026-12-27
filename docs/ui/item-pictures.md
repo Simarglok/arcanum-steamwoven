@@ -99,15 +99,15 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 - **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place. An item's
   cells come from the size of its original inventory picture ((pixels - 1) / 32 + 1 a side), so an HD picture must not be measured for them.
 - **Scale.** The windows are drawn at `min(W / 800, H / 600)`: 1.28 at 1024 x 768, 1.8 at 1920 x 1080, 2.4 at 2560 x 1440, 3.6 at 3840 x 2160.
-  The filter is nearest.
+  The original is drawn with the nearest filter, the HD picture with the smooth one.
 - **Master.** The item tool ([recipe](item-picture-recipe.md)) makes 4 px per original pixel, a whole number so that the frame stays exact (the kit has 3.6):
   an item of 32 x 32 is 128 x 128, the largest (232 x 234) 928 x 936. At 2560 x 1440 it is drawn at 0.6 of that, at 1920 x 1080 at 0.45.
 - **Marks.** Nothing is drawn over the picture: no mark for hexed, magickal or unidentified items (the item window colours the name), no
   count. A broken item's picture is multiplied by pure red in the two grids (red stays, green and blue go to 0;
   [R5763-1](../research/ledger/ARC-UI-5763.md)), an HD picture too, so a pack needs no picture of its own for it. Under it lie the dark red fill of a weapon too heavy for the hero and the fill of the item chosen for a service. The schematic window
   shades an ingredient when the skill is too low. The colour variant is the palette in the item's art id, bits 4 and 5.
-- **HD today.** The HD option does nothing with item pictures: the frame carries no HD identity, and the key would write palette 0 for every
-  variant. The lookup is [#6180](https://github.com/Simarglok/arcanum-steamwoven/issues/6180).
+- **HD.** With the HD option on every place of the table above draws the HD pack's picture of the item's file and palette where the pack has one, in the original's rectangle; without one, or with HD off, the original
+  ([how](../formats/hd-pack.md#item-pictures-arc-ui-6180), [installing](../workflow/hd-pack.md#item-pictures-arc-ui-6180)). The system's cursor (an item held outside the windows) keeps the original's size, so there the HD picture is only smoother.
 
 ## Rules of the table
 

@@ -415,6 +415,7 @@ public partial class AreaSchematicWindowView : Control
         if (SlotPicture?.Invoke(component) is { } picture)
         {
             var (x, y, width, height) = AreaSchematicWindowLayout.FitPicture(rect, picture.GetWidth(), picture.GetHeight());
+            ItemPictures.DrawnBy(this, picture, (float)width / picture.GetWidth());
             DrawTextureRect(picture, new Rect2(x, y, width, height), false, component.ExpertiseOk ? Colors.White : ShadeColour);
             if (AreaSourceProbe.On) AreaSourceProbe.Texture(this, new Rect2(x, y, width, height), picture);
         }

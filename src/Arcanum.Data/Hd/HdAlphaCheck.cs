@@ -53,6 +53,24 @@ public static class HdAlphaCheck
         return mode is HdAlphaMode.Legacy or HdAlphaMode.Masked || intersection * 1000 >= union * policy.MinSoftIoUPermille;
     }
 
+    /// <summary>Clears the pixels of <paramref name="hd"/> the masked rule refuses (ink farther than one Legacy texel from the silhouette): how many pixels had ink, and how many of them were cleared.</summary>
+    public static (int Ink, int Cut) CutToMasked(Span<byte> hd, ReadOnlySpan<byte> legacy, int width, int height, int scale)
+    {
+        if (scale < 1 || hd.Length != (long)width * scale * height * scale * 4 || legacy.Length != width * height * 4) throw new ArgumentException("The pictures do not have the sizes given.", nameof(hd));
+        var (ink, cut) = (0, 0);
+        for (var y = 0; y < height * scale; y++)
+        for (var x = 0; x < width * scale; x++)
+        {
+            var at = (y * width * scale + x) * 4;
+            if (hd[at + 3] == 0) continue;
+            ink++;
+            if (NearOpaque(legacy, width, height, x / scale, y / scale)) continue;
+            cut++;
+            hd.Slice(at, 4).Clear();
+        }
+        return (ink, cut);
+    }
+
     // Rules 1 and 2 of the legacy-smooth mode for one HD pixel.
     private static bool SmoothPixelAllowed(ReadOnlySpan<byte> legacy, int width, int height, int scale, int x, int y, int px, int py, byte parent, byte alpha)
     {

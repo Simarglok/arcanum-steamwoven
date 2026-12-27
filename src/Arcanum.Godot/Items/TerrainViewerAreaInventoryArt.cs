@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
         _inventoryItemSizeCache.Clear();
         (_inventoryItemIconsRead, _inventoryItemIconsModule) = (true, module);
         if (SelfTestBootstrap || module is null) _inventoryItemIconsDetail = "not read (self-test: no game folder)";
-        else _inventoryItemIcons = AreaItemIcons.Open(module, out _inventoryItemIconsDetail);
+        else _inventoryItemIcons = ItemPictures.Open(module, out _inventoryItemIconsDetail);
         return _inventoryItemIcons;
     }
 
@@ -122,7 +122,7 @@ public partial class TerrainViewerApp
         if (InventoryItemKind(session, item) is { } kind)
         {
             var (frame, detail) = icons.InventoryFrame(kind, InventoryItemRow(item, session));
-            if (frame is not null) texture = HotkeyTexture(frame);
+            if (frame is not null) texture = ItemPictures.Texture(frame);
             else GD.Print($"ARC-UI-051 inventory item-art item={item} not read: {detail}");
         }
         _inventoryItemArtCache[item] = texture;

@@ -515,6 +515,7 @@ Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
+Godot,ItemPictures.cs,Hd
 Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics

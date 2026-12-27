@@ -40,10 +40,10 @@ public static class HdInterfacePackWriter
     private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static HdInterfaceWriteResult Write(string directory, string packId, int scale, IReadOnlyList<HdBuiltInterfaceFrame> frames, DateTimeOffset now,
-        IReadOnlyList<HdBuiltPortrait>? portraits = null, IReadOnlyList<HdBuiltMapBitmap>? maps = null, IReadOnlyList<HdBuiltTownTile>? townTiles = null)
+        IReadOnlyList<HdBuiltPortrait>? portraits = null, IReadOnlyList<HdBuiltMapBitmap>? maps = null, IReadOnlyList<HdBuiltTownTile>? townTiles = null, IReadOnlyList<HdBuiltItem>? items = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory); ArgumentNullException.ThrowIfNull(frames);
-        portraits ??= []; maps ??= []; townTiles ??= [];
+        portraits ??= []; maps ??= []; townTiles ??= []; items ??= [];
         // ARC-UI-2865: a write of interface frames replaces the pack's interface sprites and leaves its portraits; a write of portraits replaces only the portraits it names (by path)
         // and leaves the sprites and every other portrait.
         // ARC-RENDER-3079: a write of world-map bitmaps likewise replaces only the ones it names, and a write of frames or portraits leaves them.
@@ -51,6 +51,8 @@ public static class HdInterfacePackWriter
         var mapPaths = maps.Select(m => m.Path).ToHashSet(StringComparer.Ordinal);
         // ARC-RENDER-3106: likewise the town-map tiles: a write names the tiles it replaces and leaves every other entry.
         var townPaths = townTiles.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        // Likewise the item pictures: a write names the ones it replaces, by the file's content and the palette, and a write of frames leaves them.
+        var itemKeys = items.Select(i => (i.Legacy.Identity.PayloadSha256, i.Legacy.Palette)).ToHashSet();
         if (!new HdPackOptions().Scales.Contains(scale)) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"scale {scale} is not an accepted pack scale");
         var manifestPath = Path.Combine(directory, HdPack.ManifestFile);
         var written = new List<string>();
@@ -99,7 +101,8 @@ public static class HdInterfacePackWriter
                     "portrait" => portraitPaths.Contains((string?)entries[i]!["portrait"]?["path"] ?? ""),
                     "worldmap" or "map-zoomed" => mapPaths.Contains((string?)entries[i]![entryKind]?["path"] ?? ""),
                     "townmap" => townPaths.Contains((string?)entries[i]!["townmap"]?["path"] ?? ""),
-                    _ => frames.Count > 0 || (portraits.Count == 0 && maps.Count == 0 && townTiles.Count == 0),
+                    _ when HdItemKey.IsPackFile((string)entries[i]!["file"]!) => itemKeys.Contains(((string)entries[i]!["art"]!["sha256"]!, (int)entries[i]!["palette"]!)),
+                    _ => frames.Count > 0 || (portraits.Count == 0 && maps.Count == 0 && townTiles.Count == 0 && items.Count == 0),
                 };
                 if ((string?)entries[i]!["slice"] == SliceName && remove)
                 { oldFiles.Add((string)entries[i]!["file"]!); entries.RemoveAt(i); replaced++; }
@@ -193,6 +196,25 @@ public static class HdInterfacePackWriter
                     ["review"] = "unreviewed",
                 }));
             }
+            foreach (var item in items.OrderBy(i => i.Path, StringComparer.Ordinal).ThenBy(i => i.Legacy.Palette))
+            {
+                if (!HdItemKey.TryPath(item.Path, out var path) || path != item.Path) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"{item.Path} is not an acceptable item picture path");
+                var legacy = item.Legacy;
+                if (!itemKeys.Remove((legacy.Identity.PayloadSha256, legacy.Palette))) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"{path} palette {legacy.Palette} is given twice");
+                if (item.Rgba.Length != (long)legacy.Width * scale * legacy.Height * scale * 4 || legacy.Rgba.Length != legacy.Width * legacy.Height * 4)
+                    return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"{path} has the wrong pixel count for scale {scale}");
+                var png = HdPng.EncodeRgba(legacy.Width * scale, legacy.Height * scale, item.Rgba);
+                var sha = HdPackPath.Sha256(png);
+                var file = $"{HdItemKey.StagedPrefix}{Sanitise(path[HdItemKey.Folder.Length..^4])}-f0{(legacy.Palette > 0 ? $"-p{legacy.Palette}" : "")}-{sha[..8]}.png";
+                files.Add((file, png, new JsonObject
+                {
+                    ["kind"] = "sprite", ["file"] = file, ["sha256"] = sha, ["bytes"] = png.Length, ["slice"] = SliceName,
+                    ["art"] = new JsonObject { ["sha256"] = legacy.Identity.PayloadSha256, ["view"] = legacy.Identity.ViewLength, ["nameSha256"] = legacy.Identity.NameSha256 },
+                    ["group"] = 0, ["frame"] = 0, ["palette"] = legacy.Palette,
+                    ["legacy"] = new JsonObject { ["width"] = legacy.Width, ["height"] = legacy.Height, ["rgbaSha256"] = HdPackPath.Sha256(legacy.Rgba) },
+                    ["review"] = "unreviewed",
+                }.WithMasked(true)));
+            }
             var taken = new HashSet<string>(entries.Select(e => (string)e!["file"]!), StringComparer.Ordinal);
             var fresh = new HashSet<string>(StringComparer.Ordinal);
             if (files.Any(f => taken.Contains(f.File) || !fresh.Add(f.File))) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, "two interface frames would be written to one file");
@@ -226,11 +248,11 @@ public static class HdInterfacePackWriter
                 try { File.Delete(HdPackPath.Full(directory, old)); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
 
             var check = HdPack.Open(directory);
-            if (check.Status != HdPackOpenStatus.Opened) return new(HdInterfaceWriteStatus.VerifyFailed, frames.Count + portraits.Count + maps.Count + townTiles.Count, replaced, $"{check.Status} {check.Detail}");
+            if (check.Status != HdPackOpenStatus.Opened) return new(HdInterfaceWriteStatus.VerifyFailed, frames.Count + portraits.Count + maps.Count + townTiles.Count + items.Count, replaced, $"{check.Status} {check.Detail}");
             var integrity = check.Pack!.VerifyIntegrity();
             return integrity.Intact
-                ? new(HdInterfaceWriteStatus.Written, frames.Count + portraits.Count + maps.Count + townTiles.Count, replaced, $"{check.Pack.Id} {check.Pack.Scale}x manifest {check.Pack.Identity.ManifestSha256}")
-                : new(HdInterfaceWriteStatus.VerifyFailed, frames.Count + portraits.Count + maps.Count + townTiles.Count, replaced, $"{integrity.Valid}/{integrity.Entries} entries intact");
+                ? new(HdInterfaceWriteStatus.Written, frames.Count + portraits.Count + maps.Count + townTiles.Count + items.Count, replaced, $"{check.Pack.Id} {check.Pack.Scale}x manifest {check.Pack.Identity.ManifestSha256}")
+                : new(HdInterfaceWriteStatus.VerifyFailed, frames.Count + portraits.Count + maps.Count + townTiles.Count + items.Count, replaced, $"{integrity.Valid}/{integrity.Entries} entries intact");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {

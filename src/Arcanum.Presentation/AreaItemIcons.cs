@@ -3,6 +3,7 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Audio;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
+using Arcanum.Data.Hd;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
@@ -51,6 +52,9 @@ public sealed class AreaItemIcons : IDisposable
     private readonly Dictionary<AreaMappingRole, IReadOnlyDictionary<int, string>?> _tables = [];
     private bool _disposed;
     private long _rgbaBytes;
+
+    /// <summary>Told of every item picture the first time it is read, which is before a window draws it: the item's cells come from the picture's size.</summary>
+    public Action<AreaInterfaceFrame>? PictureRead { get; set; }
 
     /// <param name="stack">The game's content stack; this object owns it and disposes it.</param>
     public AreaItemIcons(ContentStack stack, AreaItemIconLimits? limits = null)
@@ -279,6 +283,7 @@ public sealed class AreaItemIcons : IDisposable
         var read = _arts.Count >= _limits.MaxArts ? (null, $"more than {_limits.MaxArts} inventory arts") : Read(aid);
         if (read.Frame is { } frame) _rgbaBytes += frame.Rgba.Length;
         _arts[aid] = read;
+        if (read.Frame is { } picture) PictureRead?.Invoke(picture);
         return read;
     }
 
@@ -287,22 +292,11 @@ public sealed class AreaItemIcons : IDisposable
         Func<AreaMappingRole, int, string?> names = (role, key) => Table(role) is { } table && table.TryGetValue(key, out var name) ? name : null;
         var resolved = ((aid >> 12) & 3) == 2 ? AreaObjectArt.ResolveItemPaper(aid, names) : AreaObjectArt.ResolveItemInventory(aid, names);
         if (resolved.Path is not { } selection) return (null, $"inventory art {resolved.Status} {resolved.Detail}");
-        var winner = _stack.Resolve(selection.Path).Winner ?? (AreaObjectArt.CorrectedItemFile(selection.Path) is { } corrected ? _stack.Resolve(corrected).Winner : null);
-        if (winner is null) return (null, $"{selection.Path} missing");
-        if (winner.Length > _limits.MaxFileBytes) return (null, $"{selection.Path} {winner.Length} bytes");
-        var read = _stack.Read(winner);
-        if (read.Status != ContentReadStatus.Read || read.Bytes is not { } bytes) return (null, $"{selection.Path} {read.Status}");
-        try
-        {
-            var options = new ArtDecoderOptions { MaxInputBytes = _limits.MaxFileBytes, MaxEncodedFrameBytes = _limits.MaxFileBytes, AllowTrailingBytes = true };
-            var decoded = ArtDecoder.Decode(bytes, new ArtFrameSelection(selection.Group, selection.Frame, selection.Palette), options);
-            if (_rgbaBytes + decoded.Rgba.Count > _limits.MaxRgbaBytes) return (null, $"{selection.Path}: more than {_limits.MaxRgbaBytes} bytes of pixels");
-            return (UiSourceArtNames.Note(new(decoded.Width, decoded.Height, [.. decoded.Rgba]), "item " + selection.Path[(selection.Path.LastIndexOf('/') + 1)..]), $"{selection.Path} {decoded.Width}×{decoded.Height}");
-        }
-        catch (Exception error) when (error is ArtException or ArgumentException)
-        {
-            return (null, $"{selection.Path} {error.GetType().Name}");
-        }
+        var (picture, detail) = AreaItemPictureArt.Read(_stack, selection.Path, selection.Palette, _limits.MaxFileBytes, _limits.MaxRgbaBytes - _rgbaBytes);
+        if (picture is null) return (null, detail);
+        // The key names the palette, so each colour of one file asks the HD pack for its own picture.
+        var query = HdInterfaceKey.Query(picture.Identity, 0, picture.Width, picture.Height, picture.Rgba, picture.Palette);
+        return (UiSourceArtNames.Note(new(picture.Width, picture.Height, picture.Rgba, Hd: query), "item " + selection.Path[(selection.Path.LastIndexOf('/') + 1)..]), detail);
     }
 
     private IReadOnlyDictionary<int, string>? Table(AreaMappingRole role)
