@@ -146,12 +146,12 @@ def place(sizes: list[tuple[int, int]], grid: tuple[int, int], canvas: tuple[int
     return out
 
 
-def compose_sheet(originals: list[np.ndarray], places: list[dict], key: str, canvas: tuple[int, int]) -> Image.Image:
-    """The shape reference: the originals enlarged by whole pixels at their places on the flat ground."""
+def compose_sheet(originals: list[np.ndarray], places: list[dict], key: str, canvas: tuple[int, int], soft: bool = False) -> Image.Image:
+    """The shape reference: the originals enlarged by whole pixels at their places on the flat ground; `soft` enlarges them smoothly instead, to show the parts."""
     out = Image.new("RGB", canvas, KEYS[key])
     for original, at in zip(originals, places):
         x, y, w, h = at["box"]
-        big = image(original).resize((w, h), Image.NEAREST)
+        big = image(original).convert("RGBa").resize((w, h), Image.BICUBIC).convert("RGBA") if soft else image(original).resize((w, h), Image.NEAREST)
         out.paste(big, (x, y), big)
     return out
 

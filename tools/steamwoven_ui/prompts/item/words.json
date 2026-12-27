@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-6177: the words of the item picture prompt (docs/ui/item-picture-recipe.md). Text only. item_batch.py fills picture.txt: the surface sentence of an item from 'surfaces' by its kind, {ground} and {ground_rule} from 'grounds', the reference lines from 'roles'. 'kinds' are the kinds of the census (#6176); another one is refused. 'alone': never on a sheet with others, because moderation refuses a whole picture. 'items' may hold lines by set:file (lower case): 'subject' replaces the item's name from the game, 'details' names what must be kept, 'ground' overrides the ground chosen by rule. 'drawings_of_other_items': arts of workshop drawings that show another item than the one the schematic makes or other details of it (list of differences, #6174; 523 has spikes the grenade's picture lacks); they are no reference.",
+ "note": "ARC-UI-6177: the words of the item picture prompt (docs/ui/item-picture-recipe.md). Text only. item_batch.py fills picture.txt: the surface sentence of an item from 'surfaces' by its kind, {ground} and {ground_rule} from 'grounds', the reference lines from 'roles'. 'kinds' are the kinds of the census (#6176); another one is refused. 'alone': never on a sheet with others, because moderation refuses a whole picture. 'items' may hold lines by set:file (lower case): 'subject' replaces the item's name from the game, 'details' names what must be kept, 'ground' overrides the ground chosen by rule, 'surface' the surface of its kind, 'text' the rule about writing ('marks' = the line `marks`), 'alone' keeps the item off a shared sheet. 'drawings_of_other_items': arts of workshop drawings that show another item than the one the schematic makes or other details of it (list of differences, #6174; 523 has spikes the grenade's picture lacks); they are no reference.",
  "roles": {
   "original": "ORIGINAL = the game's own small picture, enlarged by whole pixels on the flat ground: the truth for position, size, angle, outline, parts, colours, light and dark.",
   "worn": "WORN = the same item as it is worn, another picture of the game: take only the make and the detail of its parts, never its position, size, angle or outline.",
@@ -9,7 +9,8 @@
   "drawing": "DRAWING = an accepted large drawing of the same item in brown ink: the best source for the construction and the detail of its parts. Take no colour, no pen strokes, no hatching, no position, size, angle or outline from it.",
   "record": "DRAWING = the game's own workshop drawing of the same item: take only the construction of its parts, no colour, paper, grid lines, position or size.",
   "rings": "RINGS = an enlarged sample of the only right way to paint the mail: whole round rings of wire, each closed ring visible as a circle with a dark hole, in level rows. Paint all the mail so, with rings of the size of the glints in the ORIGINAL, much smaller than in this sample; smooth plates, cloth and leather of the ORIGINAL stay what they are. Take nothing else from it.",
-  "accepted": "ACCEPTED = the accepted new painting of the same item in its other view: the same item, the same materials, colours, wear and hand of the painter. Never its position, size, angle or outline."
+  "accepted": "ACCEPTED = the accepted new painting of the same item in its other view: the same item, the same materials, colours, wear and hand of the painter. Never its position, size, angle or outline.",
+  "soft": "SOFT = the ORIGINAL once more, enlarged softly at the same place: it shows the parts and the small lights more clearly. Use it only to read the ORIGINAL; the blur is not a surface."
  },
  "surfaces": {
   "steel": "steel shows scratches along its length, nicks in the edge, grey-blue and warm brown tones and broken highlights.",
@@ -24,7 +25,10 @@
   "machine": "iron and brass show casting marks, scratches, oil stains, rust in the corners and rubbed bright teeth and edges.",
   "paper": "paper is plain old paper, cream and matt, nearly even, with soft faint fibres that run along the sheet and one or two shallow creases, bright where the light falls; no flakes, scales, bark, cracks or crumpling; a ribbon or wax seal keeps its own surface.",
   "nature": "the natural surface is irregular: fine veins, pores, fibres and broken lights, with only the spots the ORIGINAL shows.",
-  "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections."
+  "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections.",
+  "clay": "fired clay is matt and rough, with throwing rings, small pits, chips and dark stains; paper, stone and leaves keep their own surface.",
+  "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
+  "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood."
  },
  "kinds": {
   "sword": {
@@ -184,19 +188,10 @@
    "ground_rule": "Glass and pale parts are painted with their own solid colour; no magenta shows through them or is reflected in them."
   }
  },
+ "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
+ "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint fine flowing pen or type strokes in the same lines, of the same tone, too small and worn to be read; never squares, blocks or a mosaic of the ORIGINAL's pixels. No added labels, frames, grid lines or watermarks.",
  "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
- "drawings_of_other_items": [
-  515,
-  523,
-  530,
-  533,
-  553,
-  619,
-  660,
-  689,
-  709,
-  767
- ],
+ "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
  "items": {
   "inventory:i_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, point down",
@@ -269,6 +264,317 @@
   "inventory:i_mushroom.art": {
    "subject": "a brown boletus mushroom from the side",
    "details": "the wide orange-brown cap with its dark lower edge, the thick pale grey-violet stem with a brown side."
+  },
+  "inventory:i_potion02.art": {
+   "subject": "a many-sided glass flask of violet-blue liquid with a cork",
+   "details": "the flat cork, golden at the left and brown at the right; the neck that widens in straight lines to a sharp corner on each side at half height, then narrows straight to a flat foot; two facets: a wide front one and a narrow side one at the right, bright ultramarine; the level of the liquid is a hard straight line across the front at the widest place; above it a large bright patch that goes from violet at the left to pale pink at its lower right corner; below it the front is very dark indigo."
+  },
+  "inventory:i_potion03.art": {
+   "subject": "a round glass flask of very dark purple, nearly black, liquid",
+   "details": "the narrow neck with a flat lip, the dark glass stopper with one pale blue glint; four separate lights on the belly: a large round white one at the upper left, a smaller pale blue one left of it, a flat pinkish white one low in the middle, a narrow pale blue one at the right edge; the thin pale line of the foot and a grey glass foot rim with a pale glint at each end."
+  },
+  "inventory:i_potion04.art": {
+   "subject": "a small round flask of dark violet glass that hangs in a brass tripod stand",
+   "details": "the narrow neck with a dark ring and a stopper with a brass glint; the brass ring round the middle of the flask with an orange and yellow shine and a little loop at each end; one round white light above the ring, one pale blue light below it at the right; the glass below the ring nearly black; three thin dark legs of worn brass, the middle one in front; the outer two end in curled scroll feet, the left one brown, the right one grey; the ground is seen between the legs."
+  },
+  "inventory:i_potionhealgreater.art": {
+   "subject": "a heart-shaped flask of bright red glass on a round foot",
+   "details": "the cork, tan at the left and nearly black at the right; the red collar with a pale streak that runs down from the neck; the soft notch of the heart between two round shoulders; one small white glint at the left shoulder; one long thin pale line that curves along the lower right side; the waist above the foot, the round foot with one flat white glint at the left."
+  },
+  "inventory:i_potionfatiguelight.art": {
+   "subject": "a pear-shaped flask of blue glass with a wide flared lip",
+   "details": "the tan cork whose lower end is seen through the glass of the neck; the flared lip with a point at each side, darker at the left; an upright pale light on the neck; one round white light on the belly at the left with a faint thin streak to its right; the deep blue belly, darkest at the right and at the bottom."
+  },
+  "inventory:i_potionfatiguegreater.art": {
+   "subject": "a round-bellied jar of bright cobalt glass inside a net of gilded wire, on three small gold feet",
+   "details": "the broad cork, orange-tan at the left and black at the right; the blue glass collar with one pinkish white light; the gilded wires cross each other in slanting lines and leave rows of clear blue diamonds; the wires are pale yellow and white at the left and dull brown at the right; a large white blaze on the belly at the left; three little gold knobs as feet, one at each side and one in the middle below."
+  },
+  "inventory:i_potionhealpoison.art": {
+   "subject": "a green glass bottle in the shape of a skull",
+   "details": "the short neck with a flared lip and a dark cork; the round forehead with one pale light at the upper left; two dark green eye hollows, the right one nearly black, the small dark nose hollow, the narrow jaw with a row of faint teeth, the wide foot; all of yellow-green glass with a dark left edge."
+  },
+  "inventory:i_potionhealall.art": {
+   "subject": "a round flask of crimson and pink glass",
+   "details": "the broad cork, cream at the left and black at the right; the red collar with two small pale lights; the round belly of cloudy pink, crimson and purple, more red along the right side; one large round white light at the upper left and one flat pale light below it to the right."
+  },
+  "inventory:i_potion07.art": {
+   "subject": "a small round flask of amber-brown glass that hangs in a brass ring with short feet",
+   "details": "the narrow neck with a dark ring and a stopper with a pinkish glint; the brass ring round the middle with patches of orange, pink and pale yellow shine and a loop at each end; one round white light above the ring, one small white and yellow light below it at the right; the glass below the ring very dark brown at the left; the short grey rod in the middle, three small dark feet."
+  },
+  "inventory:i_coca_leaf.art": {
+   "subject": "one long pointed green leaf, slanting, its stalk at the upper right",
+   "details": "the pale yellow-green middle rib from the lower left to the stalk; the left half bright green with fine side veins, the right half darker with a black-green fold along the rib; the short dark stalk. In the ORIGINAL the leaf ends at the left and at the bottom in a straight cut, only because its small picture ends there: paint a whole leaf there, its left side one rounded even curve and its lower end a slender natural tip on the middle rib, both just inside the same place and size, with ground left of them."
+  },
+  "inventory:i_poppy_flower.art": {
+   "subject": "one open yellow poppy flower with a bit of green stalk",
+   "details": "four broad petals, one up, one left, one right, one down, with shallow notches between them; the petals pure yellow at the edges and orange towards the middle and the upper petal; a small red-orange heart a little left of and below the middle; the small spiky dark green leaf at the lower left corner."
+  },
+  "inventory:i_tobacco_leaf.art": {
+   "subject": "one dried tobacco leaf, slanting, its thin stalk at the upper right",
+   "details": "the crumpled golden-brown surface with orange and yellow patches between raised slanting veins; the dark curled right edge with a deep fold; the point at the lower left; the thin bent stalk."
+  },
+  "inventory:i_passionroot.art": {
+   "subject": "a thick cut root with thin side roots, slanting from the upper left to the lower right",
+   "details": "the pale cut end at the upper left with a bright cream edge; the grey-brown bark in rings and ridges, a dark olive band along its upper right side; two thin roots that stand out to the right, a fringe of many thin hanging rootlets below; the forked lower end."
+  },
+  "inventory:i_lemon.art": {
+   "subject": "one ripe lemon lying on its side",
+   "details": "the blunt point at the left and the smaller knob at the right; a long pale yellow light along the top, a second soft light at the right; the deep brown-red shade at the lower left; the finely pitted peel."
+  },
+  "inventory:i_potato.art": {
+   "subject": "one raw potato standing upright",
+   "details": "an even oval of pinkish brown skin, light in the middle, dark red-brown round the edge; the small dark eyes and pits of the skin at the places of the ORIGINAL; earthy specks; it is a plain vegetable, not a face."
+  },
+  "inventory:i_earlgreytea.art": {
+   "subject": "a square tin of tea with a printed label",
+   "details": "the pale grey metal lid edge at the top and the grey tin at the sides, the dark shade at the right; the tan frame of the label; its dark blue-black field with three small pale ornaments at the top; the red arched panel in a thin tan border with a pale lilac tea cup on a stem in it and small blue flowers at both sides of its foot; the pale oblong plate below it, empty, without any writing.",
+   "surface": "machine"
+  },
+  "inventory:i_sweet_cakes.art": {
+   "subject": "two small round flat cakes with a peak of whipped cream on each",
+   "details": "the left cake lies flat: a pale tan top and a darker brown side; the right one leans on it, its darker top to the viewer with a thin edge line, its right side in deep shade; on each cake one small pointed peak of cream, white at the left and mauve-grey at the right, with a black shade behind the left one.",
+   "surface": "nature"
+  },
+  "inventory:i_herb01.art": {
+   "subject": "a wild herb: green leaves on a thin twisted brown stem, with loose bits beside it",
+   "details": "the bunch of three crumpled leaves at the top with bright yellow-green edges and dark hollows; two folded leaves one over the other at the left, the lower one very dark; one curled leaf at the right on a short twig; the pale yellow knot in the middle of the stem; the thin stem that runs on to the lower right; the small loose twig with yellow buds at the lower left; the small bit at the bottom."
+  },
+  "inventory:i_herb02.art": {
+   "subject": "a cut plant stem: a dark red pod opened along its length, and a round slice below it",
+   "details": "the pod slants to the upper right; its dark crimson rind is mottled, the open side shows cream-coloured flesh in ragged lumps with dark seeds; the rounded lower end with a paler orange rim; the small dark thorn at the right; the slice: a thin crimson rind round pale cream flesh with rays and one dark red spot in the middle."
+  },
+  "inventory:i_herb03.art": {
+   "subject": "a long brown root, upright, thick above and split into thin roots below",
+   "details": "the rounded top with a pale worn place at the upper left; the thick upper half with long twisted ridges and knots; from the middle down five or six thin roots, of different lengths, with gaps between them; one long thin tip at the bottom right."
+  },
+  "inventory:i_belladonna.art": {
+   "subject": "a sprig of deadly nightshade with three leaves",
+   "details": "the long leaf to the left, the short upright leaf in the middle, the broad leaf to the lower right; each leaf blue-green with a pale middle rib, curved pale veins and dark hollows between them; whitish light along the upper edge of the left leaf; the tiny pale bud right of the upright leaf; the dark gap at the joint; the thin pale stalk down to the lower left."
+  },
+  "inventory:bread.art": {
+   "subject": "a long loaf of white bread, lying",
+   "details": "the crust golden brown with four slanting pale cuts from the upper left to the lower right, their raised edges cream-coloured; one dark deep place in the second cut from the left; the dark baked side along the lower left; reddish brown spots of crust; the right end light."
+  },
+  "inventory:i_bottle_of_wine.art": {
+   "subject": "a tall bottle of dark wine with a pale label",
+   "details": "the blue-green wrapped top with two rings; the clear grey neck; the white paper band at the root of the neck; the round shoulders with one upright pale light at the left; the brownish mauve glass, a nearly black middle, one long pale lilac light down the right side; the wide pale label round the bottle, white at the right and cream at the left, with one dark line of marks near its top, a thin one lower down and small specks.",
+   "text": "marks"
+  },
+  "inventory:i_jug.art": {
+   "subject": "a brown stoneware jug with a small round handle at the right shoulder",
+   "details": "the brown stopper and the flat ring under it; the thin neck; the open ring of the handle, the ground seen through it; the olive-brown clay with a faint slanting mottling, the whole right side in black shade; the label low on the front: a cream edge, a violet line as its frame, greyish pink paper with faint marks, the right part of it lost in the shade.",
+   "surface": "clay",
+   "text": "marks"
+  },
+  "inventory:i_elven_spring_water.art": {
+   "subject": "a slender bottle of blown blue glass with a small bulge under its neck",
+   "details": "the short cork, tan at the left and black at the right; the thin lip; the long clear neck, a hard white streak down its left side and black at the right; the small pinched bulge below it, the narrow waist, the wide shoulders and the belly that narrows to the foot; white lights at the left of the bulge, of the waist and of the shoulder; the deep teal glass with cloudy lighter places at the right and one small light low at the right."
+  },
+  "inventory:i_absinthe.art": {
+   "subject": "a square glass bottle of green spirit with a printed label",
+   "details": "the brass cap with a bright yellow middle; the short neck with a white light; the grey empty glass above the liquid with a violet edge at the right; the narrow left side and the wide front with a pale upright line at the corner between them; the green liquid; the tan label on the front with two dark lines of blurred print at the top, the dark printed bust of a man with long hair in the middle, small print below.",
+   "text": "marks"
+  },
+  "inventory:i_arrows.art": {
+   "subject": "a tall leather quiver full of arrows, one more arrow leaning in front of it",
+   "details": "the long arrow in front runs from the pale steel head at the lower left to the feathers at the upper right; four feathered ends stand out of the quiver: a pale lilac pair at the left, two dark slate-blue ones in the middle and at the right, one pale lilac below them at the right; the pale gold collar of the quiver with a white light and a ragged slate-blue fringe under it; the rough brown hide with dark cracks and seams, the gold band with a boss a third of the way up, the dark lower end.",
+   "surface": "quiver"
+  },
+  "paper:p_arrows.art": {
+   "subject": "a leather quiver with arrows lying at a slant, and one more arrow crossed over it",
+   "details": "the quiver runs from the lower left to the upper right: warm brown leather, a yellow gold cap at the lower end, one small pinkish white glint in its middle, a broad gold collar at the upper end; four dark blue-violet feathered ends stand out of the collar; the single arrow crosses over it from the grey steel head at the upper left to the dark blue feathers at the lower right.",
+   "surface": "quiver"
+  },
+  "paper:p_bullets.art": {
+   "subject": "five old brass cartridges with dark grey lead tips, three standing and two lying",
+   "details": "the count of five; the middle one stands in front of all; the left lying one points its tip to the lower left, the right lying one shows its round dark base to the lower right with a white glint on the case; the outer two stand behind; the brass cases with bright yellow upright streaks and a flat rim."
+  },
+  "paper:p_charges.art": {
+   "subject": "an old black galvanic battery cell of a steam-age laboratory, a metal can",
+   "details": "the grey rolled lid; the small red knob on it at the left and the small black one at the right; the thin pale line under the lid and along the bottom; the black scratched body with a dull yellow sign of a lightning bolt a little left of the middle; the dark foot."
+  },
+  "paper:p_fuel.art": {
+   "subject": "a red oil can with a spout and a handle, seen from the side",
+   "details": "the flat dark grey screw cap; the grey steel cone below it with a white light at the left; the dark red body with a brighter ridge along the spout that points to the upper left; the black mouth of the spout; the seam with four small rivets at the right; the open flat red handle at the right, the ground seen through it; the dark rim at the bottom."
+  },
+  "inventory:i_charges.art": {
+   "subject": "an old black galvanic battery cell of a steam-age laboratory, a metal can",
+   "details": "the grey rolled lid; the small red knob on it at the left and the small dark one at the right; the pale line under the lid and along the bottom; the black scratched body with a dull yellow sign of a lightning bolt at the left; the dark foot."
+  },
+  "inventory:i_fuel.art": {
+   "subject": "a red oil can with a spout and a handle, seen from the side",
+   "details": "the flat dark grey screw cap; the scratched steel cone below it with a broad white light at the left and a smaller one at the right; the dark red enamel body, chipped, with a pink ridge of light along the spout that points to the upper left; the black mouth of the spout with a thin steel ring; the seam with four small steel rivets and their short dark shadows; the open flat handle at the right, pink on top and dark elsewhere, the ground seen through it; the dark rolled rim at the bottom."
+  },
+  "inventory:i_gold.art": {
+   "subject": "stacks of old gold coins, three at the left and two at the right, one coin leaning in front",
+   "details": "every stack is a pile of thin separate coins, their edges seen as level bright and dark lines; at the left one tall stack behind, a low one in front of it at the left, a middle one at the right with one single coin that leans against it, its flat plain face to the viewer; at the right one stack behind and a low one in front; the top coins brown and dull; one small white glint and two orange ones; no faces or signs on the coins."
+  },
+  "paper:p_coins.art": {
+   "subject": "stacks of old gold coins, three at the left and two at the right",
+   "details": "every stack is a pile of thin separate coins, their edges seen as level bright and dark lines; at the left one tall stack behind, a low one in front at the left and a middle one in front at the right; each of the three ends below in the rounded rim of its lowest coin; at the right one stack behind and a low one in front; the top coins brown and dull; dark right sides."
+  },
+  "inventory:bookred.art": {
+   "subject": "a thick closed book bound in dark red leather, lying, the back to the viewer",
+   "details": "the worn leather of the cover with a paler broad worn edge along the back; the back with two pairs of dark raised bands and no writing; the block of yellowed pages with fine lines of leaves at the lower right, a dark gap under the cover; the thin red lower board.",
+   "surface": "leather"
+  },
+  "inventory:bookblue.art": {
+   "subject": "a thick closed book bound in dark blue leather, lying, the back to the viewer",
+   "details": "the worn blue-grey leather of the cover with cloudy paler places; the pale worn edge along the back; three round bosses on the dark back, each with a small light and a black shade below it; the block of yellowed brown pages with fine lines of leaves at the lower right; the thin blue lower board.",
+   "surface": "leather"
+  },
+  "inventory:i_portfolio.art": {
+   "subject": "an old folded leather portfolio with papers in it, closed by a strap with a buckle",
+   "details": "rough speckled brown leather with rust-red and grey spots; the broad flap from the upper left; the right part in long soft folds; the dark cut edges; the brown strap with a brass loop at the left and a bright brass stud at the right; the triangle of yellowed papers in the opening below the strap and a thin line of paper edges along the lower side; the thick rolled lower edge, one small paper edge near its right end.",
+   "surface": "leather"
+  },
+  "inventory:i_newspaper.art": {
+   "subject": "a folded newspaper, lying at a slant",
+   "details": "the grey-white front page with a large dark grey printed picture of a woman's head with a wide hat in its middle; bands of faint unreadable print along the upper right and the lower left edge; the thick rounded fold along the lower right side, white with two grey patches; the grey shade along the upper left edge.",
+   "text": "marks"
+  },
+  "inventory:i_schematic_drawing.art": {
+   "subject": "a sheet of old cream paper with an engineer's drawing",
+   "details": "the bright pale yellow lower part and the tan shaded top; at the upper left a small dark four-leaved ornament and right of it the heading; three short lines of tiny grey print under it; the large ochre toothed wheel with about fourteen teeth, a dark red crescent of shade in it and a pale round hole; the thin ochre line that branches from the wheel to two framed boxes at the right, one above the other, the upper one with two small round brown knobs, the lower one with one; very faint squared lines in the paper.",
+   "text": "The one word that may be read is the heading 'Schematic' in small old print at the upper left; the lines under it are blurred marks that cannot be read. No other text, letters, numbers, frames, grid lines or watermarks."
+  },
+  "inventory:i_note.art": {
+   "subject": "a sheet of cream letter paper written on by hand",
+   "details": "six lines of faint brown slanting handwriting, the first and the last ones short, too blurred to read; a soft grey fold shade at the upper left, a pale bright place at the lower right corner; even edges.",
+   "text": "marks"
+  },
+  "inventory:i_telegraph.art": {
+   "subject": "a telegram form of pale blue-grey paper, turned a little",
+   "details": "the printed head: one dark round crest in the middle with two blurred lines of print across it, a small faint ring at each upper corner; one thin line below and one narrow field; six short lines of dark blurred type on the plain lower part, too blurred to read.",
+   "text": "marks"
+  },
+  "inventory:i_passport.art": {
+   "subject": "a small thin booklet, lying at a slant, blue cloth with a gold border",
+   "details": "the broad worn gold border on all four sides; the dark edges at the lower left and the lower right, thickness of the pages; the grey-blue woven field; in its middle a black and red printed emblem lying in the same slant: a red and black striped shield with a beast in black and red at each side and above it; no writing.",
+   "surface": "cloth"
+  },
+  "inventory:i_deed.art": {
+   "subject": "an old brown parchment deed with a dark red wax seal and a hanging ribbon",
+   "details": "the darker brown border round the lighter mottled field; the dark grey-brown square stamp at the left in the upper half; the small dark sign like a goblet above the seal; the round dark red seal at the lower right edge; the ribbon of the same red that hangs down far below the sheet and ends in two uneven tails."
+  },
+  "inventory:i_poison01.art": {
+   "subject": "a small square bottle of dark blue glass with an orange label",
+   "details": "the wide violet lip and the short neck with a pale lilac light; the broad square shoulders; nearly black blue glass with violet lights along both edges; the square cream label with an orange-red round sign of a grinning skull; a small violet light at the foot under the label.",
+   "alone": true
+  },
+  "inventory:i_cure_all.art": {
+   "subject": "a broad flat round clay loaf with small clay domes on it, seen from the side",
+   "details": "one larger dome in the middle and four small ones round it, each a low rounded clay cone with dark holes, half lost in the rough brown top with its small lumps and dark blue-grey flecks; the pale worn rim at the left; the dark underside with one pale blue light at the lower right.",
+   "surface": "clay"
+  },
+  "inventory:i_cure_poison.art": {
+   "subject": "a small tied sack of coarse grey-brown cloth",
+   "details": "the ruffled mouth above the grey-blue tie, its left lobe tan; the deep folds that run down from the tie; the dark red-brown cord that hangs down at the right side in a loop; the full bottom, yellow-brown with one dark hole-like stain at the lower right.",
+   "surface": "cloth"
+  },
+  "inventory:i_fatigue_limiter.art": {
+   "subject": "a small brown clay censer with a wide belly and a pointed top",
+   "details": "the bunch of thin dark green stalks that stands out of the top; the cone with three dark oval openings, green leaves seen in the middle one; the sharp groove between the cone and the belly; the pale brown light under the cone; the rough reddish clay belly, one pale blue-grey light at the lower right.",
+   "surface": "clay"
+  },
+  "inventory:i_fatigue_restore.art": {
+   "subject": "a small open wooden medicine box with divisions, seen from above at a slant",
+   "details": "the thin pale wooden edges and the dark grey-green inside; the long upper compartment with a bundle of orange-brown dried root in it; three small square compartments below: the left one with pink bits, the middle one with a little grey-brown, the right one with bright yellow-green powder; the thick dark lower side of the box.",
+   "surface": "wood"
+  },
+  "inventory:i_heal_accelerator.art": {
+   "subject": "a small bottle of brown cloudy glass with a dark stopper",
+   "details": "the dark flat stopper; the rounded lip with a pale yellow line; the sloping shoulder with an orange light at the left; the wide lower half mauve-brown at the edges and olive-brown in the middle, mottled; one pale light at the lower right corner."
+  },
+  "inventory:i_heal_lite.art": {
+   "subject": "a round clay mortar with a pestle and herbs in it",
+   "details": "the wide pale rim of the bowl; the pinkish brown inner wall with rings; the pale stone pestle from the bottom of the bowl to beyond the upper right rim, its thick end down; the bits of green leaves at the left, small crimson berries at the right and dark red ones between; the deep shade inside at the right; the dark outer side with a grey-blue light at the lower right.",
+   "surface": "clay"
+  },
+  "inventory:i_venom.art": {
+   "subject": "a small upright glass vial with steel caps, half full of grey-green liquid",
+   "details": "the steel cap at the top with a hard white light and a smaller one at the bottom with a white and pale blue light; the grey empty glass above; the level of the liquid as a straight line at half height; the muted grey-green liquid with a thin broken streak of bright green from its middle down to the right.",
+   "surface": "apparatus",
+   "alone": true
+  },
+  "inventory:i_wonder_drug.art": {
+   "subject": "a round dark metal jar with a lid",
+   "details": "the small pale knob on the lid; the band of worn dark ornament round the lid and another round the foot, with small broken grey and brown glints; the plain dark olive-grey body between them with one long pale light at the upper left and one pale blue light at the lower right.",
+   "surface": "machine"
+  },
+  "inventory:i_hallucinite.art": {
+   "subject": "three small glass ampoules of dark red liquid side by side, upright",
+   "details": "three ampoules of the same make, close to each other with narrow open gaps between them; each has a thin black tip, a stepped black cap with one small grey glint, and a long body of very dark wine-red glass with a paler reddish edge.",
+   "alone": true
+  },
+  "inventory:i_poison.art": {
+   "subject": "a flat black tin flask with a skull and crossed bones on it",
+   "details": "the bright steel edge along the curved top and along the bottom; the row of small steel studs down the right side; the black scratched metal; the skull a little left of the middle: a hard white light on its forehead at the left, blue-grey light on the cheek, black eye hollows; the crossed bones below it, dim grey, only the end at the upper right bright white.",
+   "surface": "machine",
+   "alone": true
+  },
+  "inventory:i_blood_pills.art": {
+   "subject": "a small square cardboard box of pills, seen at an angle",
+   "details": "the bright gold upper edge; the narrow olive left side; the brown front with a dark blue thin frame line and in it a paler tan field with rows of small dark blue marks; the worn corners.",
+   "surface": "paper",
+   "text": "marks"
+  },
+  "inventory:i_boost_all_stats.art": {
+   "subject": "a round glass and steel rack of small phials under a wide steel lid",
+   "details": "the steel knob on the lid with a white light; the thin black wires that rise from the lid and curl over at both sides of it; the wide flat lid with a bright white edge; the drum of glass rods and phials below: from left to right one with bright red liquid, one blue-grey, one olive, one brown-red, one tall dark green; pale upright glints between them; the dark base with small pale dots of light and a pale blue light at the lower right.",
+   "surface": "apparatus"
+  },
+  "inventory:i_boost_mental_faculties.art": {
+   "subject": "a doctor's apparatus: two glass tubes side by side, lying at a slant, with a small bell and a bulb of steel on a bracket above them",
+   "details": "two glass cylinders side by side, the back one with dull pink liquid, the front one with pale olive-yellow liquid; the flared round steel caps at both ends; the pale green light along the lower edge of the front one and the white light along its top; a small steel collar in the middle; above them the round white funnel-shaped bell on a thin black post at the left and the small white knob at the right, joined by a thin copper rod; the dark screw fitting at the right.",
+   "surface": "apparatus"
+  },
+  "inventory:i_dexterity_booster.art": {
+   "subject": "a small apparatus of glass and dark steel with bright blue liquid",
+   "details": "the glass ball in the upper half, blue with a white light at its top left and a cyan light at its lower right; the short steel neck below it; the wide glass jar with a steel dome, the bright sky-blue liquid in it with a level top, mauve at its lower left and cyan along its bottom, the dark steel foot; the thin dark pipe that rises from the ball in an arch and comes down at the left in a jointed zigzag back to the jar, with small grey and brown glints; the ground is seen between the pipe and the glass.",
+   "surface": "apparatus"
+  },
+  "inventory:i_energizer.art": {
+   "subject": "a steel capsule lying on its side, the short neck to the left",
+   "details": "the short brown threaded neck; the round polished steel shoulder with a white light at the upper left and dark below; two long oval glass windows with a riveted steel frame, the upper one pale lilac and white, the lower one dark blue; the band of engraved ornament between them with one hard white slanting glint and small sky-blue flecks above it; the flat closed right end with a pale upright rim, its corners slightly rounded.",
+   "surface": "machine"
+  },
+  "inventory:i_intelligence_booster.art": {
+   "subject": "a chemist's apparatus: five glass tubes that hang on dark steel arms round a small blue flask, joined by bent thin pipes",
+   "details": "from left to right: a tube of deep green liquid with a pale ring and a grey cap; a shorter dark olive tube behind it with a white ring; a long tube of dull wine-red liquid in the middle low; the small round flask of dark violet-blue glass with bright glints in the middle; the thick dark steel cylinder with a long olive-green tube at the right; the thin bent pipes above, one arch at the left, a taller one with a copper light at the right; the small steel tower in the middle; the ground is seen through every arch and gap.",
+   "surface": "apparatus"
+  },
+  "inventory:i_elixr_of_hypnotic_suggestion.art": {
+   "subject": "a glass cylinder of dark red liquid with a brass lid and a thin bent tube",
+   "details": "the pointed brass lid with a pale light; the grey empty glass in the upper half, the dull wine-red liquid in the lower half with a straight level; the brass foot rim with a small cream light; the thin dark tube that rises from the lid, bends over to the right, comes down and ends in a small brown mouthpiece.",
+   "surface": "apparatus"
+  },
+  "inventory:i_snake_oil.art": {
+   "subject": "a square glass bottle of patent medicine with a bright label, a corner towards the viewer",
+   "details": "the pale grey metal cap with a ring; the dark grey-green empty glass above, the dull red liquid with darker level streaks below; the narrow left side and the front with a slanting lower edge; the orange-red label with an arched top and a pale golden border; on it a coiled black snake drawn in one bold line; the rest of the label red mottled print that cannot be read; dark red glass below the label.",
+   "text": "marks"
+  },
+  "inventory:i_animal_lure.art": {
+   "subject": "a square bottle of dark glass with a round glass stopper, one corner towards the viewer",
+   "details": "the round stopper knob, reddish at the top left with a pale light, narrow at its neck; the thin black neck with a small dull violet and olive ring; the sloping shoulders; two sides of the bottle meet at an upright edge: the wide left side dark brown-violet with cloudy lights and nearly black at the bottom, the narrow right side bright cornflower blue in its lower half; the lower edges run up to both sides from the corner at the bottom."
+  },
+  "inventory:i_animal_scent.art": {
+   "subject": "a round-shouldered decanter with a round stopper, half full of green liquid",
+   "details": "the round stopper knob, copper-brown on top above a steel ring, and its narrow lower part; the flat collar round the thin neck; the pale streak on the shoulder; the grey empty glass above with one thin level light; the level of the liquid seen as a pale green oval; the long glass rod of the stopper that dips into the liquid; the murky olive liquid with bright green flecks at the right and a pale blue-green light at the lower right edge."
+  },
+  "inventory:i_cough_syrup.art": {
+   "subject": "a flat bottle of dull red glass with a large printed label",
+   "details": "the thick rounded lip and the short neck in lighter rose; the straight shoulders; the brownish red glass; the tall cream-yellow label with a cut-off arched top, a teal thin frame line inside its edge and a golden brown lower edge; on it many short lines of tiny grey-green print that cannot be read.",
+   "text": "marks"
+  },
+  "inventory:i_lady's_perfume.art": {
+   "subject": "a slender perfume bottle of violet glass with a ball stopper",
+   "details": "the round dark violet stopper with two pinkish lights; the bright pink collar under it; the long neck that widens in one even curve into the drop-shaped belly; two long pink lights that run down the left half from the neck to the belly, joined by soft curved reflections below; deep plum shade between and at the right; a mauve light at the lower right."
+  },
+  "inventory:i_man's_cologne.art": {
+   "subject": "a broad bottle of deep blue glass with a gold label",
+   "details": "the round blue lip with a brighter spot; the short neck with a gold band round its root; the bright cyan light over the whole of the round shoulder; the dark blue body, nearly black at the left; the gold label with a small pale round top and a dark orange edge above; one dark line of blurred print near its top, a small dark sign at its left side, a paler field in the middle with faint print; one thin cyan line of light along the bottom edge.",
+   "text": "marks"
   }
  }
 }
