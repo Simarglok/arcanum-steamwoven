@@ -1402,7 +1402,8 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   hero's pack, grid, counts and boxes as in the own window (no doll, no weight lines). A body's item pressed and released on the hero's
   grid is taken through the same path as its Take button (a stack asks how many; PROJECT: into the first free cells); released on a
   box (which shows the refused art 348 / 347) or elsewhere it goes back; ARC-UI-065: a right release on a body's item takes it the same
-  way (IW36), on a hero's item it does nothing here. The debug mode's diagnostic
+  way (IW36). The hero's item released on the holder's grid, or right-released, goes into the holder; more than one coin or unit of ammunition asks how many
+  (`AreaLootMoves`, R5773), and the picture is no target. The debug mode's diagnostic
   view (ARC-UI-2764) keeps the Take buttons. **Body doll view (ARC-UI-072,** [ledger IW29–IW30](../research/ledger/ui-audio.md)**; bug B30):** the loot and steal windows of a
   critter (not a container) show the toggle buttons 338 (doll) and 339 (bag) at (23, 108) and (74, 108), which act on the press (ARC-UI-3370);
   the doll view draws art 349 at (0, 134) and the body's worn items (`AreaInventoryView.BodyDoll`, by the worn item's inventory location) in the nine slot

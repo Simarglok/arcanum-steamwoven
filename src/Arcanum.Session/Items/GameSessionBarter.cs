@@ -488,7 +488,7 @@ public sealed partial class GameSessionOwner
         return Take(seed, new(item, _inventory.WithAmmo(item, seed.Items[item].Facts)), container, insertCheck, scripts);
     }
 
-    // ARC-WORLD-090: GiveAmmoToNpc's move into an NPC or a container (whose stack lookup follows AMA5).
+    // ARC-WORLD-090: GiveAmmoToNpc's move into an NPC or a container (whose first stack of the prototype grows, R5773-2).
     private InventoryMutationResult GiveAmmoTo(string holder, SessionHolderKind kind, string stack, int count, SessionItemKind newStackKind, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null)
     {
@@ -496,15 +496,16 @@ public sealed partial class GameSessionOwner
         if (newStackKind.Type != SessionItemType.Ammo) return RejectItem(GameSessionFailure.InvalidAmmo);
         if (!HeroHeld().Any(held => held.Entity == stack && held.Kind.Type == SessionItemType.Ammo)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var source = _inventory.Ammo[stack];
+        if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (source.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
         // ARC-SCRIPT-2855 (AM4): the hero's stack's insert-item script runs first with the container as the triggerer (no critter: the hero's reading of a printed line).
-        var into = ContainerStackOfType(holder, source.AmmoType);
+        var into = ContainerStackOf(holder, newStackKind.Prototype);
         if (UnitsRefusal(source, count, into) is { } bad) return RejectItem(bad);
         var sourceFirst = SourceFirst(scripts, holder, hero: false);
         if (DestinationBudgetRefusal(sourceFirst, into is null, holder, kind, hero: false) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { AfterSource = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOfType(holder, source.AmmoType), sourceFirst);
+        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst);
     }
 }

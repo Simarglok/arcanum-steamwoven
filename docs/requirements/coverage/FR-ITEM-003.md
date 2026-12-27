@@ -16,11 +16,13 @@ Gold and ammunition are taken, dropped, thrown, and traded in parts through the 
 
 Gold and ammunition dropped on a tile where other items lie join the stack of their kind in the junk pile (ARC-WORLD-5774, R5774-1).
 
-Evidence: `JunkPileStackMergeStateTests`, `JunkPileStackTakeStateTests`, `HeroGridStateTests`, smoke stages `loot-worn` and `barter`.
+The hero gives gold and ammunition to a body, a container or a junk pile in the loot window, after the question how many (ARC-UI-5773, R5773-2).
+
+Evidence: `LootGiveStackStateTests`, `JunkPileStackMergeStateTests`, `JunkPileStackTakeStateTests`, `HeroGridStateTests`, smoke stages `loot-worn` and `barter`.
 
 ## Left
 
-In the loot window gold or ammunition dragged onto the other side's picture goes back instead of being given (no issue, FR-ITEM-001).
+The loot window asks how many when the hero takes a stack; the original takes it whole ([#6251](https://github.com/Simarglok/arcanum-steamwoven/issues/6251)).
 
 ## Documents
 

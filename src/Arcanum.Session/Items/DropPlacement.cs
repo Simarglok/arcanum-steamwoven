@@ -69,6 +69,43 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
         if (pile is not null && placement.Slot >= 0) Enter(pile, new(entity, placement.Slot, width, height), merges);
     }
 
+    /// <summary>Where the hero's item goes: the hero's own cell, or the cell of the pile it is given to; false when that is no pile of the hero's map.</summary>
+    internal bool CellFor(string? into, out CellCoord cell)
+    {
+        var pile = into is null ? null : _inventory.Objects.Pile(into);
+        cell = pile?.Cell ?? _core.Actor.Cell;
+        return into is null || pile is not null && pile.Map == _core.Actor.Map;
+    }
+
+    /// <summary>The hero's item, laid on the cell, is dropped there and decays two days on, or enters the pile it is given to in the loot window.</summary>
+    internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into)
+    {
+        if (into is not null) { Give(entity, into); return; }
+        Settle(entity, map, cell, null);
+        _session.DecayAt(entity, map, _session.DropDeadline(entity));
+    }
+
+    /// <summary>Whether the pile has a free place for an item the hero gives it (R5773-3: a container asks no weight).</summary>
+    internal bool HasRoom(string entity, string into) =>
+        _inventory.Objects.PileItems < SessionJunkPile.MaxItems && _inventory.Objects.Pile(into) is { } pile && FreeSlot(pile, _session.GridSize(entity)) >= 0;
+
+    /// <summary>
+    /// The hero's item, already laid on the pile's cell, enters this pile, which the loot window shows (R5773-2, R5773-3): coins and ammunition join the first stack of their
+    /// prototype, which needs no place; anything else takes the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
+    /// a new stack has no decay event in Original (<see cref="ItemRuleProfile.StackGivenToPileStays"/>).
+    /// </summary>
+    private void Give(string entity, string into)
+    {
+        var pile = _inventory.Objects.Pile(into)!;
+        var stack = _inventory.StackOf(entity) is not null;
+        var (width, height) = _session.GridSize(entity);
+        Enter(pile, new(entity, FreeSlot(pile, (width, height)), width, height), _session.CanMerge(1));
+        if (!stack || !_core.Rules.Items.StackGivenToPileStays) _session.DecayAt(entity, pile.Map, _session.DropDeadline(entity));
+    }
+
+    private static int FreeSlot(SessionJunkPile pile, (int Width, int Height) size) =>
+        InventoryGridRules.FindSlot(InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows), size.Width, size.Height);
+
     private JunkPileLooseItem Loose(string item, bool merges)
     {
         var (width, height) = _session.GridSize(item);
@@ -88,13 +125,13 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
         return pile;
     }
 
-    // The insertion of the dropped item (0x466640): into the first stack of its prototype, else as the last item at its slot.
+    // The insertion of the dropped item (0x466640): into the first stack of its prototype, else as the last item at its slot; without a slot (-1) it stays loose.
     private void Enter(SessionJunkPile pile, SessionJunkPileItem item, bool merges)
     {
         if (merges && _inventory.StackOf(item.Entity) is { } stack &&
             StackMergeRules.Target(pile.Items.Select(held => _inventory.StackOf(held.Entity)).ToArray(), stack) is >= 0 and var target)
             Merge(pile.Items[target].Entity, item.Entity, pile.Map, _session.DropDeadline(item.Entity));
-        else if (_inventory.Objects.PileItems < SessionJunkPile.MaxItems) _inventory.JoinPile(pile, item);
+        else if (item.Slot >= 0 && _inventory.Objects.PileItems < SessionJunkPile.MaxItems) _inventory.JoinPile(pile, item);
     }
 
     // One stack goes into another: the grown one keeps its decay event (R5774-2), or in Steamwoven takes the later of the two times. `decaysAt` is when the added stack would go; null: never.

@@ -94,6 +94,7 @@ World,AreaLoad*.cs,Maps
 World,AreaLocalLighting.cs,Lighting
 World,AreaLockpicks.cs,Locks
 World,AreaLootArt.cs,Items
+World,AreaLootMoves.cs,Items
 World,AreaMadeItems.cs,Items
 World,AreaMainMenuTexts.cs,Menus
 World,AreaMapChange.cs,ChangeOfPlace

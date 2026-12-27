@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Skills;
@@ -65,21 +66,24 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-1925 (the loot window, mode 2; IW35, IW36): the hero's item, worn or in its pack, released on the holder's grid (or right-released) goes into the holder: the move executor removes it with the
-    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. PROJECT: the item goes to the holder's first free place, not the released cell; a stack
-    /// (ammunition, gold) and a junk pile are NOT READY here and go back.
+    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. PROJECT: the item goes to the holder's first free place, not the released cell. More than one
+    /// coin or unit of ammunition asks how many (QW1), and one goes at once.
     /// </summary>
-    private void GiveToHolder(AreaInventoryDrop drop)
+    private protected void GiveToHolder(AreaInventoryDrop drop)
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder || holder == _pickPocketVictim || _areaSession is not { } session) return;
         var item = drop.Held.Entity;
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
-        var kind = InventoryItemKind(session, item);
-        if (kind is null or { Type: SessionItemType.Gold or SessionItemType.Ammo } || SessionJunkPile.Number(holder) is not null)
-        { RenderHeroDollMove(holder, $"{name} went back to its place ({(kind is null ? "no facts" : "a stack or a pile is NOT READY here")})"); return; }
-        var triggers = ItemTriggersNow();
-        var scripts = _inventoryHost.ItemScripts(session);
-        var result = session.GiveItemToNpc(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts);
-        if (result.Failure == GameSessionFailure.UnknownHolder) result = session.GiveItemToContainer(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts);
+        var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
+        if (kind is null) { RenderHeroDollMove(holder, $"{name} went back to its place (no facts)"); return; }
+        if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
+        {
+            var units = stack.Type == SessionItemType.Gold ? session.QueryGold() : session.QueryAmmo(item)?.Units ?? 0;
+            var move = new AreaQuantityMove(item, name, null, stack, units) { GiveTo = holder };
+            if (QuantityBar.Ask((int)stack.Type, units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count); else AskQuantity(move);
+            return;
+        }
+        var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
         GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
         var message = AreaInventoryHost.Moved(result) ? $"put {name} into the holder{AreaInventoryHost.Printed(result)}" : $"not moved: {AreaInventoryHost.NotMoved(result)}";
         SyncAreaInventory();
@@ -141,8 +145,4 @@ public partial class TerrainViewerApp
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));
     }
-}
-
-public partial class TerrainViewerApp
-{
 }
