@@ -48,6 +48,8 @@ public sealed class HdPack
     public IReadOnlyList<HdPackEntry> Entries { get; }
     internal HdPackOptions Options => _options;
     public int SpriteCount => _sprites.Count;
+    /// <summary>The item pictures among the sprites (<see cref="HdItemKey"/>).</summary>
+    public int ItemPictureCount => Entries.Count(e => HdItemKey.IsPackFile(e.File));
     /// <summary>Terrain chunk entries, bound by <see cref="ResolveTerrainChunk"/> (ARC-RENDER-016).</summary>
     public int TerrainChunkCount => Entries.Count - _sprites.Count;
     /// <summary>Decoded HD RGBA bytes of all sprite entries (scale² · w · h · 4 each).</summary>
@@ -274,13 +276,14 @@ public sealed class HdPack
     }
 
     /// <summary>ARC-DEV-376: the sprite entries of the slices that hold interface art (the ones the viewer draws through the optimized cache). ARC-RENDER-3106: the town-map tiles are left out
-    /// (thousands of them, drawn once per device scale from the area copy, never as a mip chain: converting them would put gigabytes into the cache).</summary>
+    /// (thousands of them, drawn once per device scale from the area copy, never as a mip chain: converting them would put gigabytes into the cache).
+    /// The item pictures are left out for the same reason (<see cref="HdItemKey"/>).</summary>
     public IEnumerable<HdPackEntry> InterfaceSprites
     {
         get
         {
             var slices = Recipe.Slices.Where(s => s.Kinds.Contains(HdSliceKind.Interface)).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-            return Entries.Where(e => e.IsSpriteLike && e.Kind != HdEntryKind.TownMap && slices.Contains(e.Slice));
+            return Entries.Where(e => e.IsSpriteLike && e.Kind != HdEntryKind.TownMap && !HdItemKey.IsPackFile(e.File) && slices.Contains(e.Slice));
         }
     }
 

@@ -364,6 +364,7 @@ public sealed partial class GameSessionOwner
     /// Ends the participant's subturn (the source's end-of-critter-turn: an NPC that is done, a critter knocked out):
     /// action points 0 and the next subturn. NoChange outside its subturn.
     /// </summary>
+    [OriginalFunction(0x4B7C90, OriginalFunctionScope.Partial)]
     public SessionCombatResult EndCombatTurn(GameSessionVersion expected, SessionCombatant combatant, ISessionCombatWorld world)
     {
         ThrowIfDisposed();

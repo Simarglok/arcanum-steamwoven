@@ -97,8 +97,8 @@ public sealed record AreaAiScene
     public required Func<bool> HeroTurnBased { get; init; }
     /// <summary>ARC-COMBAT-3609: the "auto attack" option (0x4B8230), which an attacked hero reads before it attacks back.</summary>
     public required Func<bool> HeroAutoAttack { get; init; }
-    /// <summary>ARC-RENDER-038: the attack ART an NPC's body has for a request (its animation, weapon part and shield), or null when it
-    /// has none the viewer can read: the attack then plays with the fixed human attack ART's timing and is not drawn.</summary>
+    /// <summary>ARC-RENDER-038: the ART an NPC's body has for a request (its animation, weapon part and shield: an attack, a skill, a throw), by the art id it has now, whether or not the shown window holds the NPC;
+    /// <see cref="AreaAiAttackArt.NoFile"/> when it has no such file; null when the file does not read: the clip then has the usual timing and is not drawn.</summary>
     public required Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?> AttackArt { get; init; }
     /// <summary>ARC-RENDER-1126 (0x4AABE0, 0x4A92D0): the sound id of an NPC's alerted bark (its sound base + 5, 0x4F0ED0), or null when it has none. The danger update's setter call
     /// that makes the NPC hostile stores it in the pass record, and the combat approach goal plays it once (<see cref="PlaySound"/>, node 0x4296D0).</summary>

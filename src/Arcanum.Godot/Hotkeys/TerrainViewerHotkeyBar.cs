@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
             _hotkeyItemIconCache.Clear();
             if (!SelfTestBootstrap && module is not null)
             {
-                _hotkeyItemIcons = AreaItemIcons.Open(module, out var detail);
+                _hotkeyItemIcons = ItemPictures.Open(module, out var detail);
                 GD.Print($"ARC-UI-032 hotkey item icons {detail}");
             }
             _hotkeyBarShown = null;
@@ -205,7 +205,7 @@ public partial class TerrainViewerApp
         var icon = icons.Icon(kind, row, identified, session.QueryItemWeight(item));
         (Texture2D[]? Icon, string Detail, int? TypeIcon) shown = icon.Status switch
         {
-            AreaItemIconStatus.InventoryArt => ([HotkeyTexture(icon.Art!)], icon.Detail, null),
+            AreaItemIconStatus.InventoryArt => ([ItemPictures.Texture(icon.Art!)], icon.Detail, null),
             AreaItemIconStatus.TypeIcon => (Art(icon.TypeIcon!.Value), icon.Detail, icon.TypeIcon),
             _ => (null, icon.Detail, null),
         };

@@ -95,13 +95,20 @@ public static class SessionSoundCues
     }
 
     /// <summary>
-    /// The sound of a trap's shot that struck (audio study SN42; 0x4BCDC0, 0x4B2870, 0x4B2F60), on its shooter object: the trap native clears the weapon of the attack, so it is a bare-handed hit on what was struck, whatever
-    /// the damage step did, and never a critical one or a miss. The shot itself has no use sound.
+    /// What a trap's shot strikes with: every installed one (script 30002) is an arrow, and every installed bow is of wood. Its sound base is left out: the bows' hit ids are empty records, silent in the Original setting
+    /// (rule SN23), and the arrow is to be heard in both, so the cue is the material hit itself.
+    /// </summary>
+    private static readonly SoundItem TrapArrow = new(0, WoodMaterial, 0, 0);
+    private const int WoodMaterial = 2;
+
+    /// <summary>
+    /// The sound of a trap's shot that struck (audio study SN42; 0x4BCDC0, 0x4B2870, 0x4B2F60), on its shooter object: the hit of a bow's arrow (<see cref="TrapArrow"/>) on what was struck, whatever the damage step did, and never
+    /// a critical one or a miss. The shot itself has no use sound. The original clears the weapon of the attack and plays a bare-handed hit; the arrow is the owner's decision of 2026-12-27 for both rule modes.
     /// </summary>
     /// <param name="target">What is struck: a critter, an object or a wall (null: its fields do not read, no sound).</param>
     /// <param name="targetArmor">The body armour (wear slot 1006) a critter target wears, if any.</param>
     public static PlacedSoundCue? TrapShotHit(ObjectSoundFields? target, ObjectSoundFields? targetArmor) =>
-        SoundCueRules.AttackResult(AttackSoundOutcome.Hit, null, null, target is null ? null : HitTarget(target, targetArmor), SoundLocalPc.Absent).SingleOrDefault();
+        SoundCueRules.AttackResult(AttackSoundOutcome.Hit, TrapArrow, null, target is null ? null : HitTarget(target, targetArmor), SoundLocalPc.Absent).SingleOrDefault();
 
     /// <summary>
     /// ARC-COMBAT-2710 (the attack dispatcher's no-ammunition branch, ledger TW8): the sound an attack the ammunition check refused (<see cref="AttackRefusal.OutOfAmmunition"/>) plays on the attacker, the weapon's sound base + 7

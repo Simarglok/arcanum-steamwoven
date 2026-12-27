@@ -188,7 +188,7 @@ public sealed partial class AreaAiHost
         RoutePlan plan;
         switch (request.Kind)
         {
-            case AiPathKind.Attack: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
+            case AiPathKind.Attack: plan = AttackRoute(id, request.Target, source, from, to); break;
             case AiPathKind.Near when request.Range <= 0:
                 // ARC-AI-1309: a walk onto the object's own tile (the pickup goal's approach, range 0): the route to the tile itself, where the approach below ends one step short of it (0x4280D0).
                 plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to));

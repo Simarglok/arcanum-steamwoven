@@ -370,6 +370,19 @@ class TaskAndScratchTests(unittest.TestCase):
         self.row("A2", "final", "master/plate.a-2.png")
         self.refused("noted as replaced by T1")
 
+    def test_an_accepted_item_master_goes(self):  # ARC-UI-6297: the HD pack takes it from the archive, the shared masters/ never hold it
+        self.candidate({"inventory-2701-p1.png": "A"})
+        put(self.work / "T1/masters/metrics.json", "{}")  # the numbers item_batch.py writes beside its masters
+        self.refused("masters/inventory-2701-p1.png is not in")
+        self.row("A", "intermediate", "master/inventory-2701-p1.png")
+        self.refused("masters/inventory-2701-p1.png is not in")
+        self.row("A", "final", "final/b-inventory-2701-p1.png", kind="master")
+        (self.archive / "T1/final/b-inventory-2701-p1.png").write_text("B")  # the archive's file changed since
+        self.refused("no file of its archive holds it as final")
+        (self.archive / "T1/final/b-inventory-2701-p1.png").write_text("A")
+        self.assertEqual(self.task(apply=True, strict=True)[0], 0)
+        self.assertTrue((self.archive / "T1/final/b-inventory-2701-p1.png").exists())
+
     def test_copy_of_another_tasks_picture_goes(self):  # ARC-UI-6090: an old copy of a shared master in the task's sets
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
         self.row("A", "final", "final/plate.a.png", task="T3")

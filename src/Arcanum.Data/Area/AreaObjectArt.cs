@@ -142,6 +142,13 @@ public static class AreaObjectArt
         Arcanum.Data.Messages.MesTable.Read(bytes, AreaDataOwner.MappingMesOptions, out var table) == Arcanum.Data.Messages.MesParseStatus.Parsed && table.Count > 0
             ? table : null;
 
+    // The one inventory picture of a real item whose name in item_inven.mes is not its file's name in the installed game (number 4064, the Elixir of Hypnotic Suggestion).
+    private const string MisspelledItemFile = "art/item/i_elixir_of_hypnotic_suggestion.art", MisspelledItemFileReal = "art/item/i_elixr_of_hypnotic_suggestion.art";
+
+    /// <summary>The file to read when no content source holds <paramref name="path"/>: the real name of the one item picture the game's own list misspells, else null. The caller
+    /// asks for <paramref name="path"/> first, so a source that has the listed name wins; no similar name is ever searched for. (ARC-UI-6299)</summary>
+    public static string? CorrectedItemFile(string path) => string.Equals(path, MisspelledItemFile, StringComparison.OrdinalIgnoreCase) ? MisspelledItemFileReal : null;
+
     /// <summary>A table entry the owner admits as a file name: printable ASCII without path characters, not blank or padded.</summary>
     public static bool Safe(string token) =>
         !string.IsNullOrWhiteSpace(token) && token == token.Trim() && !token.Any(c => c < 32 || c >= 127 || c is '/' or '\\' or ':') && token is not "." and not "..";

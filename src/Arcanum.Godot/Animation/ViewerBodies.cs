@@ -338,18 +338,12 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         return load;
     }
 
-    /// <summary>ARC-RENDER-038: the AI host's attack ART of an NPC's body (<see cref="AreaAiScene.AttackArt"/>), or null when the shown map's overlay does not hold its body or the ART does not read;
-    /// <see cref="AreaAiAttackArt.NoFile"/> when no file exists.</summary>
+    /// <summary>ARC-RENDER-038: the ART that times an attack, a skill or a throw of an NPC (<see cref="AreaAiScene.AttackArt"/>), from the header of the file its art id names now (<see cref="AreaNpcWornArt.Now"/>), so an NPC
+    /// outside the shown map window is timed as one inside it. <see cref="AreaAiAttackArt.NoFile"/> when no file exists (ARC-COMBAT-1932: that fails the start); null when it does not read (the usual timing).</summary>
     internal AreaAiAttackArt? NpcAttackArt(AreaAiNpc npc, AreaAiAttackArtRequest wanted)
     {
-        if (_scene.Area is not { } area) return null;
-        _client.AreaFrames();
-        // The body it is drawn with now: a companion's (ARC-COMBAT-2769) with its worn armour or monster body in it, any other NPC's as the shown map draws it.
-        if (BodyVisualOf(area, npc.Entity) is not { } visual) return null;
-        var load = ArmedArt(area, visual, npc.Entity, wanted.Animation, wanted.Weapon, wanted.Shield);
-        // ARC-COMBAT-1932: a file that exists nowhere (after the repair and the fallbacks) fails the attack's start; an unreadable one keeps the fixed timing.
-        if (load.Status == AreaBodyMoveStatus.ArtMissing) return AreaAiAttackArt.NoFile(wanted);
-        return load.Art is { } art ? new(load.Animation, load.Weapon, load.Shield, art.FramesPerGroup, art.ActionFrame, art.FramesPerSecond) : null;
+        if (_scene.Session is not { } session || _client.CombatHost is not { } combat || _client.ExtraArt() is not { } extra) return null;
+        return AreaNpcWornArt.Now(npc.Row, npc.Entity, session, item => combat.HeldItemFields(session, npc.Entity, item)?.Item?.UseArtFragment) is { } art ? extra.CritterArmedArt(art, wanted) : null;
     }
 
     /// <summary>The pose of a fallen body, read from the art archives kept open for the bodies.</summary>
