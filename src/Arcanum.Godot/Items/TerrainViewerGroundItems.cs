@@ -25,6 +25,7 @@ public partial class TerrainViewerApp
     private protected object? _groundStamp;
     private readonly HashSet<string> _groundReported = new(StringComparer.Ordinal);
     private protected const int ItemType = 14, SceneryType = 3, TrapType = 17, DestroyedArtSlot = 24, FlagsSlot = 18, CurrentArtSlot = 0, BlitFlagsSlot = 8, BlitAlphaSlot = 10, ContainerType = 2;
+    private protected const uint FlatFlag = 0x4;
     // ARC-WORLD-063: the junk pile prototype's current art (3043), read when the content stack opens; null when it does not read.
     private protected uint? _junkPileArt;
 
@@ -144,8 +145,9 @@ public partial class TerrainViewerApp
         // ARC-DEV-380: a computation of the ground bodies from nothing (a map's first, and after a reset) is timed (steps print as ground.NAME).
         using var lap = PerfProbe.Enabled && _groundStamp is null ? PerfProbe.Lap("ground") : null;
         lap?.Step("stamp");
+        var tiles = CueContent().Tiles; // which tiles are water
         var stamp = (ObjectMark.Of(area), ObjectMark.Of(session), session.Version.Revision, ObjectMark.Of(_inventoryHost), _areaKitArt, ObjectMark.Of(ObjectTargets()), _schematicData?.Data, BloodPoolFramesStamp(),
-            session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count, _createdPrototypeRead is not null, session.Rules.Navigation.BrokenPieceStillBlocks);
+            session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count, _createdPrototypeRead is not null, session.Rules.Navigation.BrokenPieceStillBlocks, ObjectMark.Of(tiles));
         if (Equals(stamp, _groundStamp)) return false;
         lap?.Step("frames");
         var frames = (AreaFrameOverlay)AreaFrames();
@@ -199,6 +201,8 @@ public partial class TerrainViewerApp
                 {
                     if (written is { } newArt && overlay.Visuals.TryGetValue(itemBody.Visual, out var itemVisual) && newArt != itemVisual.RawArt && Frame(newArt, "object-art") is { } newFrame)
                         bodies[row.Key] = AreaScenePlan.Repose(itemBody, row, itemVisual, newFrame.Key, newFrame.Frame.Width, newFrame.Frame.Height, newFrame.Visual.HotX, newFrame.Visual.HotY);
+                    // One that was taken up and laid down again on the tile of its data is asked there like anywhere else.
+                    if (placedItems.ContainsKey(entity)) bodies[row.Key] = _bodies.Lying(bodies.GetValueOrDefault(row.Key) ?? itemBody, ground.Cell, tiles, Number(row, FlagsSlot) ?? 0);
                     continue;
                 }
                 // ARC-WORLD-070: a made item (an assembly product left on the tile) takes its prototype's art from the schematic data;
@@ -216,16 +220,16 @@ public partial class TerrainViewerApp
                 }
                 if (Frame(art, "ground") is not { } frame) continue;
                 var key = !foreign && row?.Key is { } rowKey && rowKey.RuntimeMap == area.Snapshot.RuntimeMap ? rowKey : PlacedKey(area.Snapshot.RuntimeMap, entity);
-                // An item lies flat when its flags say so (OF_FLAT); the hero's kit items carry no map flags and stand upright.
-                var flat = row is not null && Number(row, FlagsSlot) is { } flags && (flags & 0x4) != 0;
-                bodies[key] = AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, ground.Cell.X, ground.Cell.Y, flat);
+                // An item lies flat when its flags say so (OF_FLAT); one without a row of map data has its prototype's, and every item prototype of the game is flat.
+                var flags = row is not null ? Number(row, FlagsSlot) ?? 0 : placedItem is { } laid && PrototypeItems()?.Fields(laid.Kind.Prototype) is { } proto ? proto.Object.Flags : FlatFlag;
+                bodies[key] = _bodies.Lying(AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, ground.Cell.X, ground.Cell.Y, (flags & FlatFlag) != 0), ground.Cell, tiles, flags);
                 if (row is null || row.Key != key)
                     only[key] = (entity, ground.Cell, new AreaObjectRecord(key, 0, row?.Type ?? ItemType, row?.PrototypeNumber ?? 0, "", "", "", "",
                         AreaScope.Core, null, ground.Cell.X, ground.Cell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
                         row?.EffectiveFields ?? [], true, true, true));
             }
-        // ARC-WORLD-063: each junk pile the session made is drawn at its cell from the pile prototype's art (flat: its object flags carry
-        // OF_FLAT, as every placed pile of the interiors does) and opened as a container; its items are not drawn.
+        // ARC-WORLD-063: each junk pile the session made is drawn at its cell from the pile prototype's art (upright: the prototype has no
+        // OF_FLAT and 0x466EF0 sets none, ledger R6356-3) and opened as a container; its items are not drawn.
         if (current is not null)
             foreach (var pile in current.JunkPiles)
             {
@@ -235,7 +239,7 @@ public partial class TerrainViewerApp
                     continue;
                 }
                 var key = PlacedKey(area.Snapshot.RuntimeMap, pile.Entity);
-                bodies[key] = AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, pile.Cell.X, pile.Cell.Y, true);
+                bodies[key] = _bodies.Lying(AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, pile.Cell.X, pile.Cell.Y, flat: false), pile.Cell, tiles);
                 only[key] = (pile.Entity, pile.Cell, new AreaObjectRecord(key, 0, ContainerType, Arcanum.Simulation.Items.JunkPileRules.Prototype, "", "", "", "",
                     AreaScope.Core, null, pile.Cell.X, pile.Cell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true));
             }
@@ -259,7 +263,7 @@ public partial class TerrainViewerApp
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && _areaKitArt is { } kit && number <= kit.Count ? kit[number - 1] : null;
 
     /// <summary>The key a placed item without a row of the shown map is drawn and picked under (the entity's digest on this map).</summary>
-    private protected static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
+    internal static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
         new("placed", runtimeMap, AreaSourceKind.Mobile, null, 0, 0, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(entity))).ToLowerInvariant(), 0);
 
     private protected static uint? Number(AreaObjectRecord row, int slot) =>

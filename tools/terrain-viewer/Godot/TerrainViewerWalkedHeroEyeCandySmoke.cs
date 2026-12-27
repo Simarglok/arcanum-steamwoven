@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
                 {
                     // The hot spot of a drawn part is in drawn pixels, whatever its scale.
                     double x = part.Destination.X + (part.Hot?.X ?? 0), y = part.Destination.Y + (part.Hot?.Y ?? 0);
-                    if (Math.Abs(x - bodyX) <= 1.5 && Math.Abs(y - bodyY) <= 1.5 && (part.MapX, part.MapY, part.SecondRank) == (worldX, worldY, ranks.Second) && part.FirstRank - ranks.First is -2 or -1 or 1) continue;
+                    if (Math.Abs(x - bodyX) <= 1.5 && Math.Abs(y - bodyY) <= 1.5 && (part.MapX, part.MapY, part.FirstRank, part.SecondRank) == (worldX, worldY, ranks.First, ranks.Second)) continue;
                     failures++;
                     if (worst.Length == 0) worst = $"the part is at ({x:0.0}, {y:0.0}) cell ({part.MapX}, {part.MapY}) ranks ({part.FirstRank}, {part.SecondRank}), the body at ({bodyX}, {bodyY}) cell ({worldX}, {worldY}) ranks ({ranks.First}, {ranks.Second})";
                 }

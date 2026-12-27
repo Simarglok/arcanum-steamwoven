@@ -53,6 +53,12 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// <see cref="WadeRows"/>.</summary>
     public bool Sunk { get; init; }
 
+    /// <summary>The command's place in the view's order when it is an eye candy part (<see cref="AreaPartOrder"/>); its cell and ranks are its owner's then.</summary>
+    public AreaPartPlace Place { get; init; }
+
+    /// <summary>The object an eye candy part belongs to; null for every other command.</summary>
+    public AreaObjectKey? PartOwner { get; init; }
+
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
     public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
@@ -457,7 +463,8 @@ public sealed class AreaScenePlan
     {
         var ranks = SameCellRanks(placement.InstanceOffsetX!.Value, placement.InstanceOffsetY!.Value);
         // ActorIdentity is a reserved session sentinel, never a DATA009 identity.
-        return new AreaDrawCommand(default, default!, actorIdentity, default, actor.Destination, actor.FlipX, false, 4,
+        // The hero is drawn at 100 %, so its rectangle has the size of its picture.
+        return new AreaDrawCommand(default, default!, actorIdentity, new(0, 0, actor.Destination.Width, actor.Destination.Height), actor.Destination, actor.FlipX, false, 4,
             checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false)
         {
             // The anchor inside the rectangle, so a spell's shrink halves the hero's body about it as any other's (ARC-RENDER-5832).

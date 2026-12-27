@@ -116,6 +116,7 @@ public sealed class AreaAiFollowerTests
     {
         public AreaCombatHost Combat { get; init; } = null!;
         public AreaInventoryHost Inventory { get; init; } = null!;
+        public AreaStepSnapshot Steps { get; init; } = null!;
     }
 
     private static Scene Open(bool companionWaits = false, bool followers = true, CellCoord? companionAt = null, CellCoord? corner = null,
@@ -124,7 +125,7 @@ public sealed class AreaAiFollowerTests
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
         uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human,
-        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null)
+        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null, Func<bool>? heroSwitchedOff = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -197,7 +198,7 @@ public sealed class AreaAiFollowerTests
         var scene = empty with
         {
             LineOfFire = line is not null ? () => line : openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
-            ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
+            HeroSwitchedOff = heroSwitchedOff ?? empty.HeroSwitchedOff, ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
             AttackArt = attackArt ?? empty.AttackArt,
             Shared = empty.Shared with
             {
@@ -209,7 +210,7 @@ public sealed class AreaAiFollowerTests
         if (mode != RuleMode.Steamwoven) session.SelectRules(mode);
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), round ?? new AreaCombatWorld(1, () => [], _ => null));
         built = host;
-        return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
+        return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory, Steps = steps };
     }
 
     // ARC-SCRIPT-2008: the healer companion's scene for the conversation host's test: the hero's session, the AI host that runs the companion and its record key.
@@ -2696,6 +2697,36 @@ public sealed class AreaAiFollowerTests
 
         var talking = Open(dialogPartner: Entity(1));
         Assert.IsTrue(talking.Host.PassMissesLoyalty(talking.Companion), "the hero talks with it");
+    }
+
+    // While a journey over the world map switches the hero off, the gate 0x4A8570 ends every pass (R5757-6), so the companions' frame that goes on under the map runs no loyalty step.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_follower_that_no_longer_consents_neither_leaves_nor_speaks_during_a_journey_and_does_both_after_it(RuleMode mode)
+    {
+        var travelling = true;
+        var scene = Open(joinFacts: Consent(100), mode: mode, heroSwitchedOff: () => travelling);
+        var said = Listen(scene);
+        // Its thresholds ask for a reaction no hero reaches: every loyalty step of it refuses the hero.
+        var template = new AreaCompanionTemplate(new(1, Npc(1, CompanionCell), 0, CompanionCell.X, CompanionCell.Y), new(0, 0, Thresholds with { DislikeReaction = 2001 }, 1, 0, 0), new(1),
+            CompanionCell, CompanionCell, [], new Dictionary<AreaVisualKey, AreaVisualRecord>());
+        var group = AreaCompanionGroup.Create([template], scene.Steps, new AreaChart(0, 0, new(0, 0), "TEST"), scene.Session, new(1), SimulationTime.At(0));
+        Assert.AreEqual(scene.Companion, group.Companions.Single().Entity);
+        var pc = new AreaGridSession(scene.Steps, SimulationTime.At(0), StepDuration.Of(1), chart: new AreaChart(0, 0, new(0, 0), "TEST"), start: HeroCell).State;
+        var talk = new AreaConversationState(scene.Session, new(1), [scene.Companion], 50);
+
+        // Twenty seconds of the journey, past the longest delay between two passes.
+        for (var second = 0; second <= 20; second++)
+            Assert.AreEqual(0, AreaCompanionFrame.Loyalty(group, scene.Session, pc, SimulationTime.At(second), talk, scene.Host).Count, $"second {second} of the journey");
+        AssertLeft(scene, left: false);
+        Assert.AreEqual(0, said.Count, "and says nothing on the way");
+
+        travelling = false;
+        var left = AreaCompanionFrame.Loyalty(group, scene.Session, pc, SimulationTime.At(26), talk, scene.Host).Single();
+        Assert.AreEqual(LoyaltyStepKind.Left, left.Result.Step!.Value.Kind, "the first pass after the journey");
+        AssertLeft(scene, left: true);
+        CollectionAssert.AreEqual(new[] { (scene.Companion, new LoyaltyLines(1800, 1899)) }, said);
     }
 
     // ARC-AI-1677 (AC3, 0x4AC380): the loyalty step's own leave (not the hero's hit) says the refusal line of its reason after JILTED is set, when the follower is active.

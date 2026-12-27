@@ -288,7 +288,8 @@ public sealed class AreaAiMovers
             var step = AreaCritterLights.StepOffset(u - pose.CellX, v - pose.CellY);
             // ARC-RENDER-5144: the visual still carries the map data's offset, so the step's part takes it out once the walk dropped it, and the body ranks by the offset it has (SO3).
             var rest = mover.RestPixels(nowMs);
-            var ranks = rest != mover.MapOffset ? AreaScenePlan.SameCellRanks(rest.X, rest.Y) : (command.FirstRank, command.SecondRank);
+            // A corpse lies over what is on its tile, whatever its offset (AreaFlatBodies.LieFlat).
+            var ranks = rest != mover.MapOffset && command.Phase == 4 ? AreaScenePlan.SameCellRanks(rest.X, rest.Y) : (command.FirstRank, command.SecondRank);
             moved.Add(command with
             {
                 Destination = new TerrainRect(checked(command.Destination.X + pose.ShiftX), checked(command.Destination.Y + pose.ShiftY), command.Destination.Width, command.Destination.Height),

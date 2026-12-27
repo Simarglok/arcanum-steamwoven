@@ -170,17 +170,24 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
     {
         string? stamp = null;
         foreach (var (key, show) in _lyingShows)
+        {
             if (show.Playing(now)) stamp += $"{key.Map}:{key.Entity}:{show.FrameAt(now)}|";
+            if (show.Dead && !LiesFlat(key, show, now)) stamp += key.Entity + ":dying|";
+        }
         // ARC-DEV-137: a frame the critter-state goals' steps show is a write of the host's art.
         return _client.AiHost is { } host ? stamp + $"art{host.ArtRevision}" : stamp;
     }
 
+    /// <summary>Whether the body lies as a dead one does: the last step of the dying goal (0x42FF40) gives it the flat flag (0x4) when its hit points are gone, so everybody upright is drawn over it and all of it is see-through in water.
+    /// A critter that still falls, or was only knocked out, is upright.</summary>
+    private bool LiesFlat((int Map, string Entity) key, LyingShow show, long now) => show.Dead && !(show.EndsAtMs > now) && !DyingPending(key.Map, key.Entity, now);
+
     /// <summary>Whether the critter's dying goal has not ended yet: its pool of blood waits (0x42FED0 runs when the frames have played). An NPC with no played dying (its pose does not read, or it is not drawn) ends at once; the hero's
-    /// dying is its fall (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall starts, or falling).</summary>
+    /// dying is its fall (ARC-COMBAT-021), so where the hero's knockdown runs its pool waits until the dead hero lies down (standing before the fall starts, or falling) or is raised.</summary>
     internal bool DyingPending(int map, string critter, long now)
     {
         if (critter == Arcanum.Session.SessionEventKinds.PlayerEntity)
-            return _scene.Mode == TerrainViewerMode.Area && _scene.Actor.Session is AreaGridSession && _client.HeroKnockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
+            return _scene.Mode == TerrainViewerMode.Area && _scene.Actor.Session is AreaGridSession && _client.HeroKnockdown.DyingPending;
         // ARC-DEV-137 (MIG13 S6): an NPC's dying goal is a run on the session's table (goal 31); its pool waits for the run to end, as the pool node (0x42FED0) follows the animation's last frame.
         return _client.AiHost is { } host && host.Scene.RuntimeMap == map ? host.DyingRunning(critter) : _lyingShows.TryGetValue((map, critter), out var show) && show.EndsAtMs is { } end && end > now;
     }
@@ -285,7 +292,7 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
             var pose = show.Load.Frames[art is { } at && at.Animation == anim ? Math.Clamp(at.Frame, 0, show.Frames - 1) : show.FrameAt(now)];
             frames.Add(pose.Key, pose.Frame);
             if (visitor is not null) _fallenVisitorVisuals[visual.Key] = visual;
-            fallen[row.Key] = AreaScenePlan.Repose(command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
+            fallen[row.Key] = AreaScenePlan.Repose(LiesFlat((runtimeMap, entity), show, now) ? AreaFlatBodies.LieFlat(command) : command, row, visual, pose.Key, pose.Frame.Width, pose.Frame.Height, pose.HotX, pose.HotY);
         }
         foreach (var key in _lyingShows.Keys.Where(k => k.Map == map0.RuntimeMap && !lying.Contains(k)).ToArray()) _lyingShows.Remove(key);
         // The shows this sync started are in the stamp, so the next frame does not draw the same frames again.

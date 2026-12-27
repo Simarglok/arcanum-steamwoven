@@ -32,6 +32,8 @@ public partial class TerrainCanvas
     private IReadOnlySet<AreaObjectKey>? _areaHidden;
     // ARC-WORLD-016: bodies drawn where their live actor stands (companions), replacing their T0 command.
     private IReadOnlyList<AreaDrawCommand>? _areaMoving;
+    // The same commands, the eye candy parts told from the bodies.
+    private AreaPartOrder _areaParts = new(null);
     private IReadOnlySet<AreaObjectKey?> _areaMovingKeys = new HashSet<AreaObjectKey?>();
     private int _areaMovingStamp;
     // ARC-WORLD-017: companions of this map standing on another one; their T0 body is not drawn.
@@ -223,7 +225,7 @@ public partial class TerrainCanvas
     {
         if (moving is null or { Count: 0 } && _areaMoving is null or { Count: 0 }) return;
         if (_areaMoving is { } old && moving is { } next && old.SequenceEqual(next)) return;
-        _areaMoving = moving; _areaMovingKeys = (moving ?? []).Select(command => command.Identity).ToHashSet();
+        _areaMoving = moving; _areaParts = new(moving); _areaMovingKeys = (moving ?? []).Select(command => command.Identity).ToHashSet();
         if (_areaHeldLight.Count > _areaMovingKeys.Count + 1) _areaHeldLight.Prune(key => key == ActorSentinel || _areaMovingKeys.Contains(key));
         _areaMovingStamp++; InvalidateAreaView();
     }
@@ -243,6 +245,22 @@ public partial class TerrainCanvas
     }
 
     internal IReadOnlyDictionary<AreaObjectKey, AreaBodyStyle>? AreaBodyStyles => _areaBodyStyles;
+
+    private bool _flatWadingLowestRows;
+    /// <summary>Whether of a flat body in water only the lowest rows are drawn (<see cref="AreaFlatBodies"/>, the rule switch <c>FlatWadingShowsLowestRowsOnly</c>).</summary>
+    internal bool FlatWadingLowestRows
+    {
+        get => _flatWadingLowestRows;
+        set { if (_flatWadingLowestRows != value) { _flatWadingLowestRows = value; InvalidateAreaView(); } }
+    }
+
+    private bool _heroLiesFlat;
+    /// <summary>Whether the hero's body lies flat, as a dead one does (<see cref="AreaHeroKnockdownHost.LiesFlat"/>): under everybody upright, and in water see-through as a whole.</summary>
+    internal bool HeroLiesFlat
+    {
+        get => _heroLiesFlat;
+        set { if (_heroLiesFlat != value) { _heroLiesFlat = value; InvalidateAreaView(); } }
+    }
 
     // The style of a command's body: the actor marker's, or the body's by identity (null: as drawn).
     private AreaBodyStyle? BodyStyleOf(AreaDrawCommand command) =>
@@ -533,16 +551,19 @@ public partial class TerrainCanvas
         int Shift(AreaDrawCommand command) => BodyStyleOf(command) is { } style && style.Wades != command.Sunk ? AreaOverlayPartRules.WadingShift : 0;
         bool Intersects(AreaDrawCommand command) => new Rect2(command.Destination.X, command.Destination.Y - (command.Sunk ? Shift(command) : 0), command.Destination.Width,
             command.Destination.Height + Shift(command)).Intersects(world);
-        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaMoving,
+        var upright = _areaUpright!.With(_areaActorPlacement, _actorPlan.Current, ActorSentinel, _areaParts.Bodies,
             _areaBodyIndex!.Candidates(world.Position.X, world.Position.Y - AreaOverlayPartRules.WadingShift, world.End.X, world.End.Y + AreaOverlayPartRules.WadingShift));
         var flat = _areaIndex!.Candidates(world.Position.X, world.Position.Y, world.End.X, world.End.Y);
         // ARC-RENDER-033: flat moved bodies (an item lying where no T0 body stood) join the flat commands in plan order.
         var flatCommands = flat.Select(index => _areaFlat[index]);
-        var ordered = (_areaMoving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flatCommands, _areaMoving, _areaMovingKeys) : flatCommands).Concat(upright);
+        var ordered = AreaFlatBodies.Order(flatCommands, _areaParts, _areaMovingKeys, upright, _heroLiesFlat ? ActorSentinel : null);
         var visible = ordered.Where(command => Intersects(command) && (command.Identity == ActorSentinel ? _showActor : command.Identity is null || (_showStatics && !AreaHiddenOf(command) && !(HideCritters && command.ArtClass is 2 or 12 or 13 or 14)))).ToArray();
         // ARC-MAGIC-045: a body a spell hid (don't-draw, invisible to the player) is not drawn; a translucent or shrunk one is drawn so (the original's draw list builder and blit set-up).
         if (_areaBodyStyles is not null || _actorBodyStyle is not null)
             visible = visible.Where(command => BodyStyleOf(command) is not { Drawn: false }).Select(command => BodyStyleOf(command) is { } style ? AreaBodyStyleRules.Apply(command, style) : command).ToArray();
+        // The hovered object's second draw takes the whole body also where the body itself is cut (0x43C690 has no such cut).
+        var whole = visible;
+        if (_flatWadingLowestRows && visible.Any(AreaFlatBodies.Is)) visible = visible.Select(AreaFlatBodies.LowestRows).OfType<AreaDrawCommand>().ToArray();
         if (visible.Length > _area.Commands.Count + 1 + (_areaMoving?.Count ?? 0)) throw new InvalidOperationException("AREA_SUBMISSION_BUDGET");
         // Index rows used by this submission stay resident; rows from earlier views are
         // reused across pans or evicted under the shared 16 MiB cap. The original ART
@@ -587,21 +608,22 @@ public partial class TerrainCanvas
         var roofs = (_areaRoofs ?? []).Where(roof => Intersects(roof.Command)).ToArray();
         var terrainCount = draw.TakeWhile(command => command.Identity is null).Count();
         // ARC-UI-057: the hovered object's second draw follows every body (its blit is queued last, 0x43C9DE) and comes before the roofs.
-        var highlight = _areaHighlight is { } lit && visible.LastOrDefault(command => command.Identity == lit) is { } body
+        var highlight = _areaHighlight is { } lit && whole.LastOrDefault(command => command.Identity == lit) is { } body
             ? body with { Additive = true, Alpha = 255, Multiply = false, WadeRows = 0, Unlit = true } : null;
         _areaHighlightDrawn = highlight;
-        // ARC-UI-1117 (OH4): the hovered critter's rings, the under one after the terrain (blit order 99,999,999) and the over one after every body (0x7FFFFFFF).
-        var ringBody = _areaRing is { } ring && visible.LastOrDefault(command => command.Identity == ring.Target) is { } target ? target : null;
+        // ARC-UI-1117 (OH4): the hovered critter's rings, the under one after the terrain and the underlays (blit order 99,999,999) and the over one after every body (0x7FFFFFFF).
+        var ringBody = _areaRing is { } ring && whole.LastOrDefault(command => command.Identity == ring.Target) is { } target ? target : null;
         var ringUnder = ringBody is not null && _areaRing!.Under is { } underFrame ? AreaHoverRingRules.Command(ringBody, underFrame) : null;
         var ringOver = ringBody is not null && _areaRing!.Over is { } overFrame ? AreaHoverRingRules.Command(ringBody, overFrame) : null;
         _areaRingDrawn = (ringUnder, ringOver);
-        draw = draw.Take(terrainCount).Concat(masks).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount))
+        var underlays = draw.Skip(terrainCount).TakeWhile(command => command.Place == AreaPartPlace.UnderAll).Count();
+        draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringUnder is null ? Array.Empty<AreaDrawCommand>() : new[] { ringUnder }).Concat(draw.Skip(terrainCount + underlays))
             .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
             .Concat(roofs.Select(roof => roof.Command)).ToArray();
         var maskStart = terrainCount; var maskEnd = terrainCount + masks.Length; var roofStart = draw.Length - roofs.Length;
         var ringOverIndex = ringOver is null ? -1 : roofStart - 1;
         var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1);
-        var ringUnderIndex = ringUnder is null ? -1 : maskEnd;
+        var ringUnderIndex = ringUnder is null ? -1 : maskEnd + underlays;
         var ringTint = _areaRing is { } tint ? Color.Color8(tint.Colour.R, tint.Colour.G, tint.Colour.B) : Colors.White;
         _areaVisibleRoofFrames = masks.Concat(roofs.Select(roof => roof.Command)).Select(command => command.Frame).ToHashSet();
         // A roof faded out at all four corners leaves the pixels beneath it as they are.
@@ -747,7 +769,8 @@ public partial class TerrainCanvas
     }
     private void ClearArea()
     {
-        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
+        _heroLiesFlat = false;
+        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaParts = new(null); _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;
