@@ -124,7 +124,7 @@ public sealed class AreaAiFollowerTests
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
         uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human,
-        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven)
+        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -207,7 +207,7 @@ public sealed class AreaAiFollowerTests
             },
         };
         if (mode != RuleMode.Steamwoven) session.SelectRules(mode);
-        var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), new AreaCombatWorld(1, () => [], _ => null));
+        var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null), round ?? new AreaCombatWorld(1, () => [], _ => null));
         built = host;
         return new(session, host, walks, Entity(0), Entity(1)) { Combat = combat, Inventory = inventory };
     }
@@ -1258,6 +1258,35 @@ public sealed class AreaAiFollowerTests
                 Run(host, attacker);
                 Assert.AreEqual(start, host.Tile(attacker), name);
             }
+    }
+
+    [TestMethod]
+    public void In_a_round_the_step_round_the_corner_is_paid_and_Original_ends_the_subturn()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            var start = new CellCoord(EnemyCell.X + 1, EnemyCell.Y + 1);
+            var wall = (new CellCoord(EnemyCell.X, EnemyCell.Y + 1), 7);
+            var critter = SessionCombatant.Critter(Entity(1));
+            var world = new AreaCombatWorld(1, () => [new(SessionCombatant.Hero, HeroCell, 0, null), new(critter, start, 0, null), new(SessionCombatant.Critter(Entity(0)), EnemyCell, 0, null)],
+                entity => new SessionCombatantFacts { Speed = entity == Entity(1) ? 20 : 7, Life = new LifeFacts() });
+            var (session, host, walks, enemy, companion) = Open(companionAt: start, line: new CornerLine(wall, null), wall: wall, mode: mode, round: world);
+            Assert.AreEqual(GameSessionFailure.None, session.StartCombatRound(session.Version, world).Failure);
+            for (var i = 0; i < 3 && session.QueryCombatRound()!.Actor != critter; i++) session.EndCombatTurn(session.Version, session.QueryCombatRound()!.Actor, world);
+            Assert.AreEqual(critter, session.QueryCombatRound()!.Actor, "the companion's subturn");
+            var points = session.QueryCombatRound()!.ActionPoints;
+            host.ObserveRound(); // the round's start ends the runs of its participants
+            host.PerformAttack(companion, enemy);
+            var swung = false;
+            for (var frame = 0; frame < 100 && !swung && ActsOn(host, companion); frame++)
+            {
+                host.Frames().AdvanceGame(400);
+                swung = host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Swing && n.Npc == companion);
+            }
+            var left = session.QueryCombatRound() is { } round && round.Actor == critter ? round.ActionPoints : 0;
+            Assert.AreEqual((mode == RuleMode.Steamwoven, mode == RuleMode.Steamwoven ? 1 : 0), (swung, walks.Steps), $"{mode}: {host.TraceOf(companion)?.Perform} {host.TraceOf(companion)?.Step}");
+            Assert.AreEqual(mode == RuleMode.Steamwoven ? points - TurnBasedRules.StepCost(true, 20) - host.AttackCost(companion) : 0, left, $"{mode}: {points} points before");
+        }
     }
 
     [TestMethod]
