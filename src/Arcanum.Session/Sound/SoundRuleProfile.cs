@@ -43,11 +43,25 @@ public sealed record SoundRuleProfile
     /// </summary>
     public bool JourneyLosesSchemes { get; init; }
 
+    /// <summary>
+    /// Ledger R5771-3: the distance to a looping scenery decides its sound only when its loop begins, i.e. when its sector loads
+    /// (0x42DA50), so one that lay beyond its range then stays silent for a player who walks up to it. Steamwoven decides it
+    /// again at every step of the player character: the sound begins within the range and ends beyond it.
+    /// </summary>
+    public bool SceneryLoopSoundDecidedAtBeginOnly { get; init; }
+
+    /// <summary>
+    /// Ledger R5771-5: switching a scenery off leaves its loop and its sound alone, so a street lamp that burnt at night crackles on
+    /// unseen by day (0x43D0E0). Steamwoven lets a scenery sound only while it is there.
+    /// </summary>
+    public bool SwitchedOffSceneryKeepsSounding { get; init; }
+
     public static readonly SoundRuleProfile Steamwoven = new() { Name = "steamwoven" };
     public static readonly SoundRuleProfile Original = new()
     {
         Name = "original", CombatSaveLosesSchemes = true, HourWindowsNeverWrap = true, EmptyHitRecordSilent = true, CombatMovieLosesSchemes = true,
         JourneyLosesSchemes = true,
+        SceneryLoopSoundDecidedAtBeginOnly = true, SwitchedOffSceneryKeepsSounding = true,
     };
     public static IReadOnlyList<SoundRuleProfile> All { get; } = new[] { Steamwoven, Original };
     public static SoundRuleProfile? FromName(string? name) => All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal));

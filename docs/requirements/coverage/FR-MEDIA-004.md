@@ -12,8 +12,6 @@ Combat music and its stinger follow the original's lock rules (ARC-WORLD-3650, -
 
 ## Left
 
-A scenery with one frame or made by the session has no loop sound (no issue).
-
 Reservation: the change of scheme is not checked by ear.
 
 ## Documents
