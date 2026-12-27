@@ -418,7 +418,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
                 button.Pressed += () => Callable.From(() => TakeRequested?.Invoke(entity)).CallDeferred();
                 _loot.AddChild(button); _buttons.Add(button);
             }
-            // ARC-SKILLS-010: steal mode plants the hero's items one by one, its coins as their one pile.
+            // Steal mode plants the hero's items one by one, its coins as their one pile (ARC-SKILLS-010).
             if (view.Steal)
                 foreach (var (entity, text) in view.Pc.Select(line => (line.Entity, line.Text)).Concat(view.Gold > 0 ? [(SessionHeroGrid.GoldEntity, $"gold ×{view.Gold}")] : []))
                 {
