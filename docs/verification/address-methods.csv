@@ -1266,6 +1266,7 @@ Arcanum.World,StepTurn,,pending,
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
 Arcanum.World,SubstituteContainer,,pending,
+Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
 Arcanum.World,Support,,pending,
 Arcanum.World,TakeSoundBegins,,exempt,host
