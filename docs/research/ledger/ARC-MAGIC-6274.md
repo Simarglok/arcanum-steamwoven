@@ -14,7 +14,7 @@ Source: [#6274](https://github.com/Simarglok/arcanum-steamwoven/issues/6274). It
 | What the run waits for | Records | What follows the death |
 | --- | --- | --- |
 | the callback of an eye candy on the target | 34 Disintegrate | the CALLBACK hides the body at the action frame, the last of the effect |
-| the callback of a summoned effect | 22, 166, 175, 176, 179, 185, 198, 199, 201, 205, 219, 220 | the CALLBACK destroys the summoned effect when its animation is over; an area kills one critter after another |
+| the callback of a summoned effect | 22, 175, 176, 179, 185, 198, 199, 201, 205, 219, 220 | the CALLBACK destroys the summoned effect when its animation is over; an area kills one critter after another |
 | maintenance or time | 11, 27, 200 (clouds, which can take their caster), 129, 130 (the MAINTAIN tick hurts), 171 (a poison of 290 with an effect) | the ticks go on and the END comes in its own time |
 
-The other 33 records are over with the action that hurts, or hurt in their CALLBACK or END (36, 58, 59, 99, 109, 194, 195, 207, 221): the scheduler frees the run in the same step, so nothing changes. No record sends a missile on to a next target after a kill. A spell from an item and a trap's or a script's cast (no parent) take the same way.
+The other 34 records are over with the action that hurts, or hurt in their CALLBACK or END (36, 58, 59, 99, 109, 194, 195, 207, 221): the scheduler frees the run in the same step, so nothing changes. Record 166 has a CALLBACK too, but its eye candy does not call back, so it never runs. No record sends a missile on to a next target after a kill. A spell from an item and a trap's or a script's cast (no parent) take the same way.

@@ -170,6 +170,9 @@ public sealed class SessionSpellOwnKillTests
         var record = Spell(Killer, AtTarget, 0, 4, 3, Candy(SpellAction.Begin, 5, add: true), Candy(SpellAction.Maintain, MaintainMark), Hit(SpellAction.Maintain), Candy(SpellAction.End, EndMark));
         var (owner, caster) = Session(record);
         using var _ = owner;
+        var dying = 0; var notices = 0;
+        owner.DyingScript = _ => { dying++; return true; };
+        owner.KillNotice = _ => notices++;
         var run = Begin(owner, caster, record, Hero, Hero, Rat);
         Pass(owner, caster, Tick);
         Assert.IsTrue(Dead(owner, caster, Rat));
@@ -180,6 +183,7 @@ public sealed class SessionSpellOwnKillTests
         Pass(owner, caster, Tick);
         Assert.IsTrue(Marks(caster, run, MaintainMark) > ticks, "the next tick comes");
         for (var tick = 0; tick < 4; tick++) Pass(owner, caster, Tick);
+        Assert.AreEqual((1, 1, 2), (dying, notices, caster.TakeExperienceAwards().Count), "the ticks on the dead target run no script again and pay nothing again");
         Assert.AreEqual(1, Marks(caster, run, EndMark));
         Assert.IsNull(owner.QuerySpellRuns()[run]);
     }

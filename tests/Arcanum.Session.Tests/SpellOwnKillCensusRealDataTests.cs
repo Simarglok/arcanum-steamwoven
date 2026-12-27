@@ -19,12 +19,12 @@ public sealed class SpellOwnKillCensusRealDataTests
         var damaging = Enumerable.Range(0, SpellRecord.Count).Select(n => SessionSpellRecords.Translate(spells.Data!.Records[n])).Where(r => r.Components.Any(c => c.Type == SpellComponentType.Damage)).ToArray();
         // The run waits after its damage: for the callback of an eye candy, for its next tick, or for the end of its time.
         static bool Hurts(SessionSpellRecord r, SpellRunAction action) => r.Of(action).Any(c => c.Type == SpellComponentType.Damage);
-        static bool Goes(SessionSpellRecord r) => Hurts(r, SpellRunAction.Begin) && (r.Of(SpellRunAction.Callback).Any() || r.Run.MaintainPeriod > 0 || !r.Run.Duration.None) || Hurts(r, SpellRunAction.Maintain);
+        static bool Goes(SessionSpellRecord r) => Hurts(r, SpellRunAction.Begin) && (r.Of(SpellRunAction.Begin).Any(c => c.EyeCandy is { Add: true } eye && (eye.Play & SessionSpellCaster.PlayCallback) != 0) || r.Run.MaintainPeriod > 0 || !r.Run.Duration.None) || Hurts(r, SpellRunAction.Maintain);
         int[] Numbers(Func<SessionSpellRecord, bool> which) => [.. damaging.Where(which).Select(r => r.Data.Number)];
         CollectionAssert.AreEqual(GoesOn, Numbers(Goes), string.Join(",", Numbers(Goes)));
         CollectionAssert.AreEqual(Done, Numbers(r => !Goes(r)), string.Join(",", Numbers(r => !Goes(r))));
     }
 
-    private static readonly int[] GoesOn = [11, 22, 27, 34, 129, 130, 166, 171, 175, 176, 179, 185, 198, 199, 200, 201, 205, 219, 220];
-    private static readonly int[] Done = [0, 12, 16, 31, 33, 36, 55, 58, 59, 81, 82, 85, 86, 87, 90, 92, 99, 101, 109, 122, 131, 147, 164, 169, 170, 174, 194, 195, 196, 204, 207, 208, 221];
+    private static readonly int[] GoesOn = [11, 22, 27, 34, 129, 130, 171, 175, 176, 179, 185, 198, 199, 200, 201, 205, 219, 220];
+    private static readonly int[] Done = [0, 12, 16, 31, 33, 36, 55, 58, 59, 81, 82, 85, 86, 87, 90, 92, 99, 101, 109, 122, 131, 147, 164, 166, 169, 170, 174, 194, 195, 196, 204, 207, 208, 221];
 }
