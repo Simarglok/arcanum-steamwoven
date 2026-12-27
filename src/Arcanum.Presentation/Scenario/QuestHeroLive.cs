@@ -158,7 +158,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public GaitTiming? GaitTiming => _actor.AreaGaitTiming;
     public void SetTurnedFacing(int octant, NeighborDirection from) => _actor.TurnedFacing = (octant, from);
     public SimulationTime Now => NowTime;
-    public MovementGait StepGait => MovementGait.Walk; // every step is a walk (the viewer asks its gait rules)
+    public MovementGait StepGait { get; private set; } = MovementGait.Walk; // a walk unless the scenario chose another (the viewer asks its gait rules)
+    /// <summary>The hero steps at <paramref name="gait"/> from its next step on, at the pace of the human body the viewer's hero has (ARC-AI-5879; without this call every step has the grid's fixed duration).</summary>
+    public void UseGait(MovementGait gait)
+    {
+        StepGait = gait;
+        _actor.AreaGaitTiming = Grid.Timing = Arcanum.World.GaitTiming.HumanFixed;
+        _actor.AreaGait = Grid.Gait = () => StepGait;
+    }
     public void NoteGait(bool run, bool held) { }
     public RouteFollower? RouteOf(AreaGridSession grid) => Route();
     public RouteFollower? FollowedRoute => _route;

@@ -8,57 +8,67 @@ namespace Arcanum.Simulation.Party;
 /// ARC-WORLD-020).</summary>
 public enum FollowAction { Hold, Walk, Run, Jump, Separate }
 
+/// <summary>Whether a spell holds the follower: <see cref="Entangled"/> plans no way (0x427990; under Steamwoven it is held), <see cref="Held"/> cannot act (paralysed, stoned, stunned, unconscious): it starts no run and takes no step.</summary>
+public enum FollowHold { None, Entangled, Held }
+
+/// <summary>What <see cref="CompanionFollower.Update"/> asks of the host at one frame.</summary>
+/// <param name="Rules">The session's navigation switches.</param>
+/// <param name="Pass">Whether the follower's AI pass is due at this frame (<see cref="NavigationRuleProfile.FollowWaitsForAiPass"/>).</param>
+/// <param name="LeaderOutpaces">Whether the leader's step under way is one the follower's own walk does not keep up with; null while the leader stands. Asked only where a follower may walk.</param>
+/// <param name="Hold">What holds the follower now. Asked only of one that walks or wants to.</param>
+public readonly record struct FollowFacts(NavigationRuleProfile Rules, bool Pass = true, Func<bool?>? LeaderOutpaces = null, Func<FollowHold>? Hold = null);
+
 /// <summary>
-/// Follow distances of one companion (ARC-RES-024 C7–C10, docs/world/companion-follow-runtime.md,
-/// F0; parity NOT_VERIFIED). Distances are Chebyshev cell distances.
-/// A follower starts approaching when the leader is more than <see cref="StartDistance"/> cells away
-/// (<see cref="SpreadOutStartDistance"/> when spread out), stops once within <see cref="Range"/>
-/// (<see cref="SpreadOutRange"/>), runs beyond range + <see cref="WalkSlack"/>, is moved onto the leader's cell beyond
-/// <see cref="JumpDistance"/> and steps off a cell it shares with the leader.
+/// Follow distances of one companion (ARC-RES-024 C7–C10, docs/world/companion-follow-runtime.md; read in the executable by ARC-AI-5879, ledger R5879). Distances are Chebyshev cell distances.
+/// A follower starts a run when the leader is more than <see cref="StartDistance"/> cells away (<see cref="SpreadOutStartDistance"/> when spread out), which ends by its <see cref="Range"/> (<see cref="SpreadOutRange"/>),
+/// is moved onto the leader's cell beyond <see cref="JumpDistance"/> and steps off a cell it shares with the leader.
 /// </summary>
 public static class FollowDistanceRules
 {
-    public const int StartDistance = 4, SpreadOutStartDistance = 7, Range = 2, SpreadOutRange = 5, WalkSlack = 2, JumpDistance = 30;
+    public const int StartDistance = 4, SpreadOutStartDistance = 7, Range = 2, SpreadOutRange = 5, JumpDistance = 30;
+    /// <summary>Steamwoven (<see cref="NavigationRuleProfile.FollowerAlwaysRuns"/>): how many cells beyond the start distance a walking follower may fall behind before it runs.</summary>
+    public const int WalkSlack = 3;
 
     public static long Distance(CellCoord a, CellCoord b) => Math.Max(Math.Abs((long)a.X - b.X), Math.Abs((long)a.Y - b.Y));
     public static int StartOf(bool spreadOut) => spreadOut ? SpreadOutStartDistance : StartDistance;
+    [OriginalFunction(0x42BF40, OriginalFunctionScope.Partial)]
     public static int RangeOf(bool spreadOut) => spreadOut ? SpreadOutRange : Range;
 
-    /// <summary>The decision for a follower at <paramref name="follower"/>. <paramref name="approaching"/> is true while
-    /// a follow goal is alive: it then holds only within range, otherwise it starts only beyond the start distance.</summary>
-    public static FollowAction Decide(CellCoord follower, CellCoord leader, bool spreadOut, bool approaching)
+    /// <summary>The decision for a follower without a run at <paramref name="follower"/>.</summary>
+    public static FollowAction Decide(CellCoord follower, CellCoord leader, bool spreadOut)
     {
         var distance = Distance(follower, leader);
         if (distance > JumpDistance) return FollowAction.Jump;
         if (distance == 0) return FollowAction.Separate;
-        if (distance <= (approaching ? RangeOf(spreadOut) : StartOf(spreadOut))) return FollowAction.Hold;
-        return distance > RangeOf(spreadOut) + WalkSlack ? FollowAction.Run : FollowAction.Walk;
+        return distance <= StartOf(spreadOut) ? FollowAction.Hold : FollowAction.Run;
     }
+
+    /// <summary>
+    /// The gait of a run, asked at its start (<paramref name="gait"/> is Hold) and at each frame of it. The original's follower runs (0x425340: it walks only within range + 2, where no run starts). Steamwoven's walks
+    /// after a leader its walk keeps up with while it is not too far behind; once it runs, it runs to the end.
+    /// </summary>
+    [OriginalFunction(0x425340, OriginalFunctionScope.Partial)]
+    public static FollowAction GaitOf(FollowAction gait, long distance, bool spreadOut, FollowFacts facts) =>
+        facts.Rules.FollowerAlwaysRuns || gait == FollowAction.Run || distance > StartOf(spreadOut) + WalkSlack || (facts.LeaderOutpaces?.Invoke() ?? gait == FollowAction.Hold) ? FollowAction.Run : FollowAction.Walk;
 }
 
 /// <summary>One decision: the action, and for <see cref="FollowAction.Jump"/> the cell the host moves the follower to.</summary>
 public readonly record struct CompanionFollowUpdate(FollowAction Action, CellCoord? JumpTo);
 
 /// <summary>
-/// Follow movement of one companion (ARC-WORLD-016, slice 3 of ARC-RES-024; project policy over the source distances).
-/// It turns <see cref="FollowDistanceRules"/> into a <see cref="RouteFollower"/> goal toward the leader's cell with the
-/// follow range, so the follower walks through the same bounded planner, exact movement and step evidence as a click
-/// route, and a started step is never cancelled. The host calls <see cref="Update"/> once per frame with the leader's
-/// committed cell, then <see cref="Drive"/> to the same frame boundary. Decisions use the leader cell of that call (a
-/// frame, not the source's 100 ms re-check). A goal the planner cannot reach is not asked again until the follower or
-/// the leader stands on another cell. The jump itself is the host's: it stands the follower settled on
-/// <see cref="CompanionFollowUpdate.JumpTo"/>. Running speed is the host's step duration. No combat, turn-based cost or loyalty check.
-/// ARC-WORLD-075: with <c>segmentEndCritterCheck</c> answering yes the route checks the cell before a segment's last step for a
-/// living critter (the walk goals' step check, ledger EX20 and LR5); the original's approach walk (goal 61) then pops back to its
-/// parent, which plans again, so a goal stopped there (<see cref="SegmentEndCritterReason"/>) is not remembered as unreachable and the
-/// next update goes on approaching from where the follower stands (beyond the range it plans again, whatever the start distance): the
-/// critter is then on the new plan's first step and is passed, so the follower pauses one frame before it (the original's pause is 2
-/// action points and a random 0..300 ms wait, not modelled). An ordered goal (<see cref="WalkTo"/>) stopped there ends, as the walk-here
-/// order's goal 4 does (LR5); the spread-out step's goal 69 would plan again in the original (an approximation).
+/// Follow movement of one companion (ARC-WORLD-016): the original's run near a leader (goals 24, 56 and 5, goal table GT231; ledger R5879) over the project's route planner, exact movement and step evidence, a started step never
+/// cancelled. The host calls <see cref="Update"/> once per frame with the leader's committed cell, then <see cref="Drive"/> to the same frame boundary.
+/// A run starts beyond the start distance and keeps its gait. It walks each planned segment (at most 8 steps) without a look at the leader and plans the next one to the tile the leader stands on then; near the leader it ends.
+/// A step that is refused, a trap on the way and a living critter on a segment's last step (Original, <c>segmentEndCritterCheck</c>, ledger LR5) end the whole run, and only the start distance begins another one.
+/// What Original does otherwise than Steamwoven: <see cref="NavigationRuleProfile.FollowWaitsForAiPass"/>, <see cref="NavigationRuleProfile.FollowRunEndsBesideLeader"/>, <see cref="NavigationRuleProfile.FollowerAlwaysRuns"/>.
+/// A leader the planner cannot reach is not asked again until the follower or the leader stands on another cell. The jump itself is the host's: it stands the follower settled on <see cref="CompanionFollowUpdate.JumpTo"/>.
+/// The gait's speed is the host's step duration. No combat, turn-based cost or loyalty check.
 /// </summary>
 public sealed class CompanionFollower
 {
     public const string NotFollowingReason = "FOLLOW_NOT_FOLLOWING";
+    /// <summary>A follower that cannot act ends its run at the next step (<see cref="FollowHold.Held"/>).</summary>
+    public const string HeldReason = "FOLLOW_HELD";
     /// <summary>The route's stop before a segment's last step onto a living critter (<see cref="RouteFollower"/>, ledger LR5).</summary>
     public const string SegmentEndCritterReason = "ROUTE_SEGMENT_END_CRITTER";
     /// <summary>ARC-WORLD-1582 (ledger TT17): the stop of a walk that ended on a trap object's tile (<see cref="EndWalkOnTrap"/>).</summary>
@@ -70,6 +80,8 @@ public sealed class CompanionFollower
     // ARC-WORLD-5470: the traps known then: one disarmed, fired or spotted since may open a way within the walk's budget.
     private IReadOnlySet<CellCoord>? _unreachableTraps;
     private bool _trapSpotted;
+    // The gait of the run under way (Walk or Run), Hold without one.
+    private FollowAction _gait = FollowAction.Hold;
 
     /// <summary>ARC-MAGIC-5460: the set of created blocking scenery on the map now (one instance while none came or went): a leader found unreachable is tried again when it changed (a wall that is gone). Null: no such set.</summary>
     public Func<object?>? Obstacles { get; set; }
@@ -123,17 +135,25 @@ public sealed class CompanionFollower
     /// Decides at <paramref name="observedAt"/> (the frame boundary the host drives to next). <paramref name="following"/>
     /// is the session standing: a waiting or free NPC drops its goal (a started step still ends at its cell centre).
     /// </summary>
-    public CompanionFollowUpdate Update(MovementState state, CellCoord leader, bool spreadOut, bool following, SimulationTime observedAt)
+    public CompanionFollowUpdate Update(MovementState state, CellCoord leader, bool spreadOut, bool following, SimulationTime observedAt, FollowFacts facts)
     {
-        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(state); ArgumentNullException.ThrowIfNull(facts.Rules);
         if (!observedAt.IsValid) throw new ArgumentException("FOLLOW_TIME_INVALID", nameof(observedAt));
         if (!following)
         {
             Route.Stop(observedAt, NotFollowingReason);
-            Leader = null; _unreachable = null; _stopSeen = true; _ordered = false;
+            Leader = null; _unreachable = null; _stopSeen = true; _ordered = false; _gait = FollowAction.Hold;
             return Done(FollowAction.Hold);
         }
         Leader = leader;
+        var hold = Route.Status == RouteFollowStatus.Following || FollowDistanceRules.Decide(state.CommittedCell, leader, spreadOut) != FollowAction.Hold ? facts.Hold?.Invoke() ?? FollowHold.None : FollowHold.None;
+        if (hold == FollowHold.Held || hold == FollowHold.Entangled && !facts.Rules.EntangledPcKeepsMoving)
+        {
+            Route.Stop(observedAt, HeldReason);
+            _stopSeen = true; _ordered = false; _gait = FollowAction.Hold;
+            return Done(FollowAction.Hold);
+        }
+        Route.PlansNothing = hold == FollowHold.Entangled;
         if (_ordered)
         {
             // An ordered goal is not replaced by the follow decisions; when it ends the follower decides again from where it stands.
@@ -143,30 +163,25 @@ public sealed class CompanionFollower
         }
         var settled = state.Phase == MovementPhase.Settled;
         var cell = state.CommittedCell;
-        // A goal that ended without arriving is remembered for the cells it ended at; an approach stopped before a critter goes on
-        // approaching: its parent plans again (EX20, LR11).
-        var resume = false;
-        if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped && settled)
-        {
-            // A walk ended on a trap's tile is not unreachable either: the follow goal plans again from where the follower stands (TT17).
-            // ARC-WORLD-5470: neither is one that stopped before a trap the follower spotted: the new plan knows it and goes round.
-            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
-            else resume = Route.Range > 0;
-            _stopSeen = true; _trapSpotted = false;
-        }
-        var range = FollowDistanceRules.RangeOf(spreadOut);
+        var acts = facts.Pass || !facts.Rules.FollowWaitsForAiPass;
         if (Route.Status == RouteFollowStatus.Following)
         {
-            var action = FollowDistanceRules.Decide(cell, leader, spreadOut, approaching: true);
-            if (action == FollowAction.Jump && settled) return Jump(observedAt, leader);
-            // A separation goal (range 0) ends by itself; an approach follows the leader's current cell and range.
-            if (Route.Range == 0) return Done(FollowAction.Separate);
-            Retarget(leader, observedAt, range);
-            return Done(action == FollowAction.Run ? FollowAction.Run : FollowAction.Walk);
+            // A step off the shared cell ends by itself.
+            if (_gait == FollowAction.Hold) return Done(FollowAction.Separate);
+            var distance = FollowDistanceRules.Distance(cell, leader);
+            if (distance > FollowDistanceRules.JumpDistance && settled && acts) return Jump(observedAt, leader);
+            Route.Lead(leader);
+            return Done(_gait = FollowDistanceRules.GaitOf(_gait, distance, spreadOut, facts));
         }
-        if (!settled) return Done(FollowAction.Hold);
-        var decision = FollowDistanceRules.Decide(cell, leader, spreadOut, approaching: resume);
-        switch (decision)
+        if (!settled) return Done(_gait); // the last step of a run that ended keeps its gait
+        if (!_stopSeen && Route.Status == RouteFollowStatus.Stopped)
+        {
+            // Remembered for the cells it ended at. A walk that ended on a trap's tile (TT17), before a trap the follower spotted (the new plan goes round it, ARC-WORLD-5470) or before a critter found a way.
+            if (!_trapSpotted && Route.StopReason is not (SegmentEndCritterReason or TrapEndedReason or RouteFollower.EntangledReason)) (_unreachable, _unreachableObstacles, _unreachableTraps) = ((cell, Route.Target ?? leader), Obstacles?.Invoke(), _source.KnownTraps);
+        }
+        _stopSeen = true; _trapSpotted = false; _gait = FollowAction.Hold;
+        if (!acts) return Done(FollowAction.Hold);
+        switch (FollowDistanceRules.Decide(cell, leader, spreadOut))
         {
             case FollowAction.Jump:
                 return Jump(observedAt, leader);
@@ -180,11 +195,11 @@ public sealed class CompanionFollower
                     return Done(FollowAction.Separate);
                 }
                 return Done(FollowAction.Hold);
-            case FollowAction.Walk or FollowAction.Run:
-                if (_unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
+            case FollowAction.Run:
+                if (Route.PlansNothing || _unreachable == (cell, leader) && ReferenceEquals(_unreachableObstacles, Obstacles?.Invoke()) && ReferenceEquals(_unreachableTraps, _source.KnownTraps)) return Done(FollowAction.Hold);
                 _unreachable = null;
-                Retarget(leader, observedAt, range);
-                return Done(decision);
+                Retarget(leader, observedAt, FollowDistanceRules.RangeOf(spreadOut), facts.Rules.FollowRunEndsBesideLeader);
+                return Done(_gait = FollowDistanceRules.GaitOf(FollowAction.Hold, FollowDistanceRules.Distance(cell, leader), spreadOut, facts));
             default:
                 return Done(FollowAction.Hold);
         }
@@ -194,13 +209,13 @@ public sealed class CompanionFollower
     public RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime, IReadOnlyList<InputBatch>, MovementResult> advance)
         => Route.Drive(state, target, advance);
 
-    private void Retarget(CellCoord target, SimulationTime observedAt, int range)
+    private void Retarget(CellCoord target, SimulationTime observedAt, int range, bool beside = false)
     {
-        if (Route.SetTarget(target, observedAt, range)) { _stopSeen = false; _trapSpotted = false; }
+        if (Route.SetTarget(target, observedAt, range, beside)) { _stopSeen = false; _trapSpotted = false; }
     }
 
-    /// <summary>ARC-WORLD-5470 (ledger TT10): the walk check refused the step the follower was about to take because it spotted a trap on the next tile: the stop that follows does not make the leader unreachable, the
-    /// follow goal plans again from where the follower stands (the parent goal 8 at once, the run's owner at its next pass).</summary>
+    /// <summary>ARC-WORLD-5470 (ledger TT10): the walk check refused the step the follower was about to take because it spotted a trap on the next tile: the stop that follows does not make the leader unreachable: the
+    /// next run plans round it.</summary>
     public void TrapSpotted() => _trapSpotted = true;
 
     /// <summary>
@@ -216,8 +231,7 @@ public sealed class CompanionFollower
 
     /// <summary>
     /// ARC-WORLD-1582 (ledger TT17): the step function ended the walk on a trap object's tile (path index := length, flag 0x8): a running goal stops, a
-    /// started step still ends at its cell centre, and the next update goes on approaching from where the follower stands (as after a stop before a critter, an
-    /// approach's parent plans again); an ordered goal ends. False when no goal was running.
+    /// started step still ends at its cell centre, and the start distance begins the next run; an ordered goal ends. False when no goal was running.
     /// </summary>
     public bool EndWalkOnTrap(SimulationTime at)
     {

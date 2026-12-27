@@ -533,9 +533,9 @@ public sealed class AreaCompanionTests
     }
 
     [TestMethod]
-    public void AFarCompanionRunsAndANearOneWalksWithGaitTiming()
+    public void AFarCompanionRunsToTheEndOfItsWayWithGaitTiming()
     {
-        // ARC-WORLD-020: beyond range + 2 the follow decision is a run; with gait timing its steps take the run duration.
+        // ARC-WORLD-020: with gait timing the steps of a run take the run duration, up to the last one (ARC-AI-5879: the gait of a run is chosen once).
         var f = Load();
         using var session = ConversationSessionFixture.Create();
         var group = AreaCompanionGroup.Create(Templates(f), f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0), GaitTiming.HumanFixed);
@@ -551,15 +551,78 @@ public sealed class AreaCompanionTests
         for (var i = 1; i <= 100; i++)
             foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(110 + i, 10)))
                 permits.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!));
-        Assert.AreEqual(FollowAction.Run, FollowDistanceRules.Decide(new(5, 1), pc.State.CommittedCell, false, false));
+        Assert.AreEqual(FollowAction.Run, FollowDistanceRules.Decide(new(5, 1), pc.State.CommittedCell, false));
         var first = permits.First();
         CollectionAssert.Contains(first.Provenance.ToArray(), GaitTiming.RunProvenance);
         Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Run, first.Key.Direction), first.Duration);
-        // The last steps, within range + 2 of the PC, walk; it stops within 2.
+        // The last steps, near the PC, run too; it stops within 2.
         var last = permits.Last();
-        CollectionAssert.Contains(last.Provenance.ToArray(), GaitTiming.WalkProvenance);
-        Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Walk, last.Key.Direction), last.Duration);
+        CollectionAssert.Contains(last.Provenance.ToArray(), GaitTiming.RunProvenance);
+        Assert.AreEqual(GaitTiming.HumanFixed.For(MovementGait.Run, last.Key.Direction), last.Duration);
         Assert.AreEqual(2, FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.State.CommittedCell));
+    }
+
+    // The group of one follower and a PC of its own timing on the open steps of AreaCritterPassTests: Virgil on (10,40), the PC on (20,40).
+    private static (GameSessionOwner Session, AreaCompanionGroup Group, AreaGridSession Pc) OpenGroundFollow(RuleMode rules, MovementGait pcGait = MovementGait.Walk, int pcX = 20)
+    {
+        var f = Load(); var steps = AreaCritterPassTests.Steps(); var chart = AreaCritterPassTests.Chart;
+        var session = ConversationSessionFixture.Create();
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, session.SelectRules(rules));
+        var templates = AreaCompanionTemplate.From([f.Speaker with { WorldX = 10, WorldY = 40 }], AreaScenePlan.Create(f.Area), f.Area.Visuals, chart, new(1));
+        var group = AreaCompanionGroup.Create(templates, steps, chart, session, new(1), SimulationTime.At(0), GaitTiming.HumanFixed);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, group.Companions.Single().Entity).Disposition);
+        return (session, group, new(steps, SimulationTime.At(0), chart: chart, start: new(pcX, 40)) { Occupancy = group.OccupancyForPc, Timing = GaitTiming.HumanFixed, Gait = () => pcGait });
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
+    public void AFollowerStartsAtItsAiPassInOriginalAndAtOnceInSteamwoven(RuleMode rules)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules);
+        using var _ = session;
+        var companion = group.Companions.Single();
+        companion.NextAiTick = SimulationTime.At(1);
+        for (var i = 1; i <= 19; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.AreEqual(rules == RuleMode.Original, companion.Grid.State.CommittedCell == new CellCoord(10, 40), "before the pass");
+        for (var i = 20; i <= 80; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.IsTrue(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, new(20, 40)) <= 2, "after it");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
+    public void AHeldFollowerStandsWhileTheHeroGoesOnAndComesAfterTheHold(RuleMode rules)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules);
+        using var _ = session;
+        var companion = group.Companions.Single();
+        var hold = FollowHold.None;
+        group.HoldOf = entity => entity == companion.Entity ? hold : FollowHold.None;
+        for (var i = 1; i <= 6; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        hold = FollowHold.Held;
+        for (var i = 7; i <= 60; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        var held = companion.Grid.State.CommittedCell;
+        Assert.IsTrue(held.X is > 10 and <= 12, $"the step under way is its last: {held}");
+        Assert.AreEqual(MovementPhase.Settled, companion.Grid.State.Phase);
+        hold = FollowHold.None;
+        for (var i = 61; i <= 140; i++) group.Drive(session, pc.State, SimulationTime.At(i, 20));
+        Assert.IsTrue(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, new(20, 40)) <= 2, "it comes after the hold");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, MovementGait.Walk, true), DataRow(RuleMode.Steamwoven, MovementGait.Walk, false), DataRow(RuleMode.Steamwoven, MovementGait.Run, true)]
+    public void AFollowerKeepsTheGaitOfItsRunBehindAWalkingAndARunningHero(RuleMode rules, MovementGait hero, bool runs)
+    {
+        var (session, group, pc) = OpenGroundFollow(rules, hero, pcX: 14);
+        using var _ = session;
+        var taken = new List<bool>();
+        for (var i = 1; i <= 100; i++)
+        {
+            pc.Advance(SimulationTime.At(i, 20), i == 1 ? [new(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(NeighborDirection.XPlus))])] : []);
+            foreach (var (_, advance) in group.Drive(session, pc.State, SimulationTime.At(i, 20)))
+                taken.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Assessment!.Provenance.Contains(GaitTiming.RunProvenance)));
+        }
+        Assert.IsTrue(taken.Count > 2, "it followed");
+        CollectionAssert.AreEqual(new[] { runs }, taken.Distinct().ToArray(), "one gait on the whole way");
     }
 
     // ARC-RENDER-2564 (0x42EDC0): the gait of a concealed follower the AI host does not hold. The companion is far from the PC (its follow decision is a run).
@@ -789,12 +852,12 @@ public sealed class AreaCompanionTests
     [TestMethod]
     public void A_following_companion_walks_through_an_NPC_record_and_Original_stops_before_it_once()
     {
-        // ARC-WORLD-075 through the group: Virgil stands on (10,30) of the open steps of AreaCritterPassTests, an NPC record on (18,30),
-        // the eighth cell of his first segment toward a PC on (30,30).
+        // ARC-WORLD-075 through the group: Virgil stands on (11,30) of the open steps of AreaCritterPassTests, an NPC record on (18,30),
+        // the seventh cell and so the last of his first segment toward a PC on (30,30) in Original (ARC-AI-5879).
         var f = Load();
         var steps = AreaCritterPassTests.Steps();
         var chart = AreaCritterPassTests.Chart;
-        var speaker = f.Speaker with { WorldX = 10, WorldY = 30 };
+        var speaker = f.Speaker with { WorldX = 11, WorldY = 30 };
         var templates = AreaCompanionTemplate.From([speaker], AreaScenePlan.Create(f.Area), f.Area.Visuals, chart, new(1));
         (HashSet<CellCoord> Visited, List<string?> Stops) Walk(RuleMode mode, bool npcDead)
         {
@@ -803,7 +866,7 @@ public sealed class AreaCompanionTests
             var group = AreaCompanionGroup.Create(templates, steps, chart, session, new(1), SimulationTime.At(0));
             if (npcDead) group.Dead = key => key == AreaCritterPassTests.FarNpc;
             var companion = group.Companions.Single();
-            Assert.AreEqual(new CellCoord(10, 30), companion.Grid.State.CommittedCell);
+            Assert.AreEqual(new CellCoord(11, 30), companion.Grid.State.CommittedCell);
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion.Entity).Disposition);
             var pc = new AreaGridSession(steps, SimulationTime.At(0), Step, chart: chart, start: new(30, 30)) { Occupancy = group.OccupancyForPc };
             var visited = new HashSet<CellCoord>(); var stops = new List<string?>();
@@ -815,7 +878,7 @@ public sealed class AreaCompanionTests
                 if (companion.Follow.Route.Status == RouteFollowStatus.Stopped && stops.LastOrDefault() != companion.Follow.Route.StopReason)
                     stops.Add(companion.Follow.Route.StopReason);
             }
-            Assert.AreEqual(new CellCoord(28, 30), companion.Grid.State.CommittedCell, string.Join(",", stops));
+            Assert.AreEqual(new CellCoord(mode == RuleMode.Original ? 29 : 28, 30), companion.Grid.State.CommittedCell, string.Join(",", stops));
             return (visited, stops);
         }
         var steamwoven = Walk(RuleMode.Steamwoven, npcDead: false);
