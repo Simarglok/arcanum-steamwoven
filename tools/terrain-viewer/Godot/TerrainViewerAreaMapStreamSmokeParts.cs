@@ -116,6 +116,7 @@ public partial class ViewerToolsApp
         "follower-far",
         "teleport-follow",
         "talk-teleport",
+        "follow-town",
         "npc-roof",
         "npc-tile",
         "npc-wander",
