@@ -67,7 +67,13 @@ internal static class ItemPictures
             LastDraw.GetOrCreateValue(canvas).Value = _frame;
         }
 
-        public Transform2D? Device() => Canvas is { } canvas && canvas.IsInsideTree() ? canvas.GetViewport().GetStretchTransform() * canvas.GetGlobalTransformWithCanvas() : null;
+        // The project snaps every control to whole pixels when it draws (snap_2d_transforms_to_pixel), so the control's start is taken rounded.
+        public Transform2D? Device()
+        {
+            if (Canvas is not { } canvas || !canvas.IsInsideTree()) return null;
+            var device = canvas.GetViewport().GetStretchTransform() * canvas.GetGlobalTransformWithCanvas();
+            return new(device.X, device.Y, device.Origin.Round());
+        }
 
         public void Redraw() => Canvas?.QueueRedraw();
 
