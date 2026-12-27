@@ -493,7 +493,9 @@ Arrows/right stick pans the world image and
 immediately selects Manual, even at zero dt or a clamped camera. Simultaneous
 actor/camera intent remains independent. Releasing pan while actor remains
 held stays Manual; both domains neutral arms return without snapping; the next
-actor-only activation selects Follow. Pan cancels stale return. Held opposing
+actor-only activation (the left stick) selects Follow. A reset (a load, a landing, a window that centres
+the view) centres once and then stays until that activation, so a walk ordered with the mouse is not
+followed; a follow the stick started ends with a mouse or touch press (ARC-INPUT-6383). Pan cancels stale return. Held opposing
 keys count as activity even when their net vector is zero. The double camera
 center clamps to a stable envelope of terrain, five statics and **all** actor
 corner/frame/mirror extents, including rounding guard; small maps center at
@@ -504,7 +506,7 @@ inversion applies to the right stick. LMB, drag, wheel and `+`/`-` have no world
 effect (ARC-INPUT-001). HUD/palette consumes pointer input;
 UI keyboard focus blocks world input. Resize clamps the center to viewport
 bounds but never derives actor state from `Camera2D`. Palette **Fit** fits and remains
-Manual/unarmed; **Reset scene** requests explicit safe scene/Follow reset without resetting
+Manual/unarmed; **Reset scene** requests explicit safe scene reset (view centred on the actor) without resetting
 preferences; **Reload current source** requests generation-aware reload. Both enqueue neutral and
 wait for accepted return/finish to reach Settled before replacing the session.
 The successor has a fresh input queue/sequence and snapshot epoch binding;

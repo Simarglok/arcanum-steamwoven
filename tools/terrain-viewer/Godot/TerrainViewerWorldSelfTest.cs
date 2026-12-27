@@ -66,6 +66,7 @@ public static partial class TerrainViewerSelfTest
         var initial = app.GetSelfTestSnapshot();
         if (initial.CameraZoom != 2 || app.WorldFollowForSelfTest.Mode != GamepadLab.Core.CameraMode.Follow)
             throw new InvalidOperationException($"WORLD default-2 ordinary ready framing failed zoom={initial.CameraZoom} follow={app.WorldFollowForSelfTest}");
+        app.RequireViewRests("the diagnostic world's publication");
         var hudOrigin = initial.HudPosition;
         foreach (var ratio in new[] { 1d, 2d, 3d, 1.7 })
         {

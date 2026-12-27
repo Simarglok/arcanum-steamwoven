@@ -104,6 +104,7 @@ public partial class ViewerToolsApp
 
             OpenItemServiceWindow(Model(owner, ItemServiceKind.Identify));
             Require(ItemServiceOpen && WindowOpen(InterfaceMode.InventoryKind5) && WorldModal && WindowPanelsMatchStack && !_worldGate.IsOpen, "the identify window is modal, mode 5 on the stack");
+            RequireViewRests("the item service window");
             var view = _servicePanel!.View!;
             Require(view.Items.Single(line => line.Entity == "kit:2").Quote is { Status: ItemServiceStatus.Quoted, Price: 100 }
                 && view.Items.Single(line => line.Entity == "kit:1").Quote.Status == ItemServiceStatus.AlreadyIdentified, "quotes: the axe costs 100, the sword is identified");

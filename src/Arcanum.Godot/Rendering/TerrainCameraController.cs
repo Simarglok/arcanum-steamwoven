@@ -11,7 +11,7 @@ public sealed class TerrainCameraController
     private CameraState _state;
     private Arcanum.Data.Terrain.TerrainRect? _bounds;
     private readonly CameraFollowEngine _follow = new();
-    private CameraFollowState _followState = new();
+    private CameraFollowState _followState = new(TrackingActor: false);
     private Vec2 _center;
     private bool _world;
     public Vec2 WantedCenter { get; private set; }
@@ -121,6 +121,8 @@ public sealed class TerrainCameraController
         ApplyWorld();
     }
     public void SafetyResetWorld() => _followState = _follow.SafetyReset(_followState);
+    /// <summary>A mouse or touch press, which orders walks the view does not follow, ends a follow the stick started; a stick still held starts it again.</summary>
+    public void EndStickFollow() => _followState = _follow.EndStickFollow(_followState);
     public void UpdateWorld(Vec2 actor, Vec2 pan, bool actorActive, bool manualActive, Vector2 viewport)
     {
         if (_bounds is null || viewport.X <= 0 || viewport.Y <= 0) return;

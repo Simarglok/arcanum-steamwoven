@@ -740,7 +740,7 @@ public partial class TerrainViewerApp
                 _worldGridInput = new(); _worldGate.Close();
                 WriteHeroLocation(_worldActor.Session!);
                 PublishWorldSelection(); _camera?.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
-                _worldPanel?.SetActionStatus("Reset scene done: actor at spawn, Follow; preferences kept.");
+                _worldPanel?.SetActionStatus("Reset scene done: actor at spawn, view centred; preferences kept.");
                 BindWorldPaletteSummary();
                 GD.Print("ARC-WORLD-003 lifecycle=explicit-settled-reset");
             }
