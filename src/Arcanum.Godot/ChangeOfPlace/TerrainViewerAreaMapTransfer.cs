@@ -606,7 +606,7 @@ public partial class TerrainViewerApp
         _arguments = origin;
         await StartLoadAsync(origin, false);
         if (_mapHandoff is { } failed) { ClearTransition(); if (MenuSurfacesCarried) DropCarriedMenuSurfaces("the map did not load"); _mapHandoff = null; failed.Session?.Dispose(); failed.Previous?.Dispose(); }
-        else if (windowTells) { var posts = _messageLog.Posts; ClearTransition(); PostLoadMessages(false, handoff.LoadMessages); MenuLoadFailed(_quickSaveStatus, posts); }
+        else if (windowTells && !MenuSurfacesCarried) { var posts = _messageLog.Posts; ClearTransition(); PostLoadMessages(false, handoff.LoadMessages); MenuLoadFailed(_quickSaveStatus, posts); }
     }
 
     /// <summary>Per advance in map mode: every step the actor started into a tile, in order, for the jump point and tile
