@@ -374,13 +374,13 @@ def day_frame(strip: np.ndarray) -> np.ndarray:
     return finish(canvas, 3)
 
 
-# ARC-UI-5885, ARC-UI-6168: the original's four rivets stand in different light. For each part: the highest light its dome takes (1: the full glint) and its
-# brightness; measured on arts 185 and 336 (the mean and the brightest pixels of each dome).
-RIVETS = {"hardware.hud_top_rivet": None, "hardware.hud_top_rivet_left": (0.92, 0.86), "hardware.hud_top_rivet_right": (0.95, 0.88), "hardware.hud_top_rivet_shade": (0.79, 0.72)}
+# ARC-UI-5885, ARC-UI-6168: the original's four rivets stand in different light: the same metal, a duller glint, a darker body. For each part: the light of its glint (1: the full one) and how
+# fast the light falls from the glint to the body (a power; 1: as on the full one); measured on arts 185 and 336 (the mean and the brightest pixels of each dome).
+RIVETS = {"hardware.hud_top_rivet": None, "hardware.hud_top_rivet_left": (0.95, 1.3), "hardware.hud_top_rivet_right": (0.97, 1.2), "hardware.hud_top_rivet_shade": (0.79, 1.6)}
 
 
 def rivet(tone: tuple[float, float] | None = None) -> np.ndarray:
-    """One dome, 6 units wide, lit from the upper left; its colours are constants measured from the original's four. `tone` (the highest light it takes, the brightness) is the rivet's own of `RIVETS`; None: the full glint."""
+    """One dome, 6 units wide, lit from the upper left; its colours are constants measured from the original's four. `tone` (the glint's light, its fall to the body) is the rivet's own of `RIVETS`; None: the full glint."""
     size = RIVET * SS
     yy, xx = (np.mgrid[0:size, 0:size] + 0.5) / (K * SS)
     middle = RIVET / K / 2
@@ -388,14 +388,12 @@ def rivet(tone: tuple[float, float] | None = None) -> np.ndarray:
     far = np.hypot(x, y)
     z = np.sqrt(np.clip(1 - far ** 2, 0, 1))
     light = np.clip(-0.50 * x - 0.62 * y + 0.60 * z, 0, 1)
-    if tone is not None:                                                              # a dome in shade: the light rolls off before the glint, so none is cut flat
-        light = np.where(light < 0.5, light, 0.5 + (tone[0] - 0.5) * (1 - np.exp(-(light - 0.5) / (tone[0] - 0.5))) / (1 - np.exp(-0.5 / (tone[0] - 0.5))))
+    if tone is not None:
+        light = tone[0] * light ** tone[1]
     stops = np.array([[0.0, 16, 8, 1], [0.25, 40, 22, 9], [0.55, 80, 52, 28], [0.76, 146, 106, 54], [0.88, 206, 164, 94], [0.94, 253, 240, 190], [1.0, 255, 254, 246]])
     colour = np.dstack([np.interp(light, stops[:, 0], stops[:, c]) for c in (1, 2, 3)])
     bounce = np.clip((x * 0.85 + y * 0.1 - 0.55) * 2.2, 0, 1) * np.clip((1 - far) * 6, 0, 1)
     colour = colour + bounce[..., None] * np.array((40, 24, 14))
-    if tone is not None:
-        colour = colour * tone[1]
     body = np.dstack((colour, (far < 1) * 255.0))
     shadow = np.zeros_like(body)
     shadow[..., :3] = (14, 9, 6)
