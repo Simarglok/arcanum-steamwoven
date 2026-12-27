@@ -112,7 +112,7 @@ public sealed partial class GameSessionOwner
     /// <see cref="LifecycleRuleProfile.FoldOnDayChange"/>). The marker runs the tick's wake-up block (check wield, waypoints or standpoints,
     /// script point 10, <see cref="Arcanum.Simulation.Ai.AiSchedulerRules.Tick"/>). Sectors are locked as one batch in the order given (cells of
     /// one sector count once); the folds are reported in ascending sector id. Inside an event pass the first ticks are queued and scheduled
-    /// when the pass ends. Cells outside the map's extent touch nothing; a negative cell is refused. One revision when a tick was scheduled.
+    /// when the pass ends. Cells outside the map's extent touch nothing; a negative cell is refused. One revision when a tick was scheduled or a broken night lamp switched.
     /// </summary>
     [OriginalFunction(0x4F1CD0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x441FC0, OriginalFunctionScope.Partial)]
@@ -158,7 +158,7 @@ public sealed partial class GameSessionOwner
                 (bySector.TryGetValue(resident.Sector!.Value, out var list) ? list : bySector[resident.Sector.Value] = []).Add(resident.Entity);
         var inPass = _passWorld is not null;
         var folds = new List<SectorFold>(loaded.Length);
-        var scheduled = false;
+        var scheduled = BrokenNightScenery.Fold(_maps, map, loaded.Select(o => Sector(o.Sector)).ToHashSet(), hour, _rules.Lifecycle.SectorLoadReturnsBrokenNightScenery);
         foreach (var outcome in loaded)
         {
             var sector = Sector(outcome.Sector);

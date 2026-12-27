@@ -250,6 +250,7 @@ World,WorldMapPress.cs,Travel
 World,WorldMapStand.cs,Travel
 Session,*RuleProfile.cs,Settings
 Session,ArcanumConfig.cs,Settings
+Session,BrokenNightScenery.cs,Objects
 Session,CarryDomain.cs,Items
 Session,CombatDomain.cs,Combat
 Session,DropPlacement.cs,Items

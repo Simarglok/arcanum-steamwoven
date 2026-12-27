@@ -122,7 +122,7 @@ internal static partial class SessionRestore
                 // A respawn event (ARC-COMBAT-008): one scenery the saved map changes record switched off, set no later than the
                 // saved clock, its delay before its deadline.
                 if (pending.Entities.Length != 1 || pending.Entities[0].Code == SessionEventKinds.AbsentRole ||
-                    GameSessionOwner.RecordedObject(mapChanges, new(pending.Entities[0].Map), pending.Entities[0].Code) is not { Condition: SessionObjectCondition.Off } ||
+                    !BrokenNightScenery.AwaitsRespawn(GameSessionOwner.RecordedObject(mapChanges, new(pending.Entities[0].Map), pending.Entities[0].Code)?.Condition) ||
                     pending.Values[0] < 0 || pending.Values[0] > clockMs || pending.Values[1] is < 1 or > SessionEventKinds.MaxRespawnDelayMs ||
                     pending.DeadlineMs != pending.Values[0] + pending.Values[1])
                     return GameSessionFailure.InvalidEvents;
