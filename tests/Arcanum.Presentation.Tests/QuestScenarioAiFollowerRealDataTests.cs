@@ -107,25 +107,34 @@ public sealed class QuestScenarioAiFollowerRealDataTests
                 if (session.QueryDanger(entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = entity, State = DangerState.None });
         }
         // The nearest of them that leaves the follower at peace once the hero stands beside it (an NPC that attacks on sight starts the fight by itself).
-        var chosen = Array.FindIndex(candidates, c =>
+        bool AtPeaceBeside((string Entity, bool Held, Arcanum.Data.Area.AreaObjectRecord Row, SessionCritterCombat? Combat) c)
         {
             Calm();
             if (!PlaceBeside(world, host.Tile(c.Entity) ?? CellOf(c.Row)) || !Frames(world, 600, () => Distance(host.Tile(follower)!.Value, world.HeroCell) <= 4)) return false;
             return !host.Holds(follower) && session.QueryDanger(follower).State == DangerState.None;
-        });
-        Assert.IsTrue(chosen >= 0, "the follower came up to the hero beside an NPC, and before the fight its own walk follows the hero: " + Trace());
-        var victim = candidates[chosen];
-        var enemy = victim.Entity;
-        var enemyLife = victim.Combat!.Target;
-        var start = host.Tile(follower)!.Value;
-        var apart = Distance(start, host.Tile(enemy)!.Value);
-        Assert.IsTrue(apart <= 1 || host.PlanPath(follower, new AiPathRequest(AiPathKind.Attack, enemy, null, 1, false, false)) is not null, "the follower's attack path reaches the NPC");
+        }
+        // The fight may begin in the middle of the follower's step, which then ends on a cell a wall corner or another critter cuts off from the NPC: the attack is impossible there (0x4294F0) and the next NPC is taken.
+        string enemy = ""; SessionLifeTarget enemyLife = default!; CellCoord start = default; int apart = 0; bool swing = false, struck = false; var victim = candidates[0]; var cutOff = new List<string>();
+        for (var next = 0; !struck; next++)
+        {
+            next = Array.FindIndex(candidates, next, AtPeaceBeside);
+            Assert.IsTrue(next >= 0, "the follower came up to the hero beside an NPC, and before the fight its own walk follows the hero: " + Trace() + $" cut off: {string.Join("; ", cutOff)}");
+            victim = candidates[next];
+            enemy = victim.Entity;
+            enemyLife = victim.Combat!.Target;
+            start = host.Tile(follower)!.Value;
+            apart = Distance(start, host.Tile(enemy)!.Value);
+            Assert.IsTrue(apart <= 1 || host.PlanPath(follower, new AiPathRequest(AiPathKind.Attack, enemy, null, 1, false, false)) is not null, "the follower's attack path reaches the NPC");
 
-        host.HeroAttacked(enemy);
-        Assert.IsTrue(session.QueryDanger(follower) is { State: DangerState.CombatFocus, Source.Entity: { } source } && source == enemy, "the follower fights the hero's victim: " + Trace());
-        Assert.IsTrue(host.Holds(follower), "the fighting follower is held by the AI host");
-        var swing = false;
-        Assert.IsTrue(Frames(world, 4000, () => { swing |= host.RunOf(follower)?.Top.Goal == GoalType.AttemptAttack; return host.TraceOf(follower)?.Hit is not null; }), "the follower's blow was resolved: " + Trace());
+            host.HeroAttacked(enemy);
+            Assert.IsTrue(session.QueryDanger(follower) is { State: DangerState.CombatFocus, Source.Entity: { } source } && source == enemy, "the follower fights the hero's victim: " + Trace());
+            Assert.IsTrue(host.Holds(follower), "the fighting follower is held by the AI host");
+            swing = false;
+            struck = Frames(world, 1000, () => { swing |= host.RunOf(follower)?.Top.Goal == GoalType.AttemptAttack; return host.TraceOf(follower)?.Hit is not null; });
+            if (struck) continue;
+            Assert.IsTrue(host.TraceOf(follower)?.Step?.Contains(nameof(AiExecutorReason.AttackImpossible), StringComparison.Ordinal) == true || host.TraceOf(follower)?.Reason == AiExecutorReason.AttackImpossible, "the follower's blow was resolved: " + Trace());
+            cutOff.Add($"{enemy[^6..]} from {host.Tile(follower)}");
+        }
         Assert.IsFalse(host.TraceOf(follower)!.Hit!.StartsWith(nameof(GameSessionDisposition.Rejected), StringComparison.Ordinal), Trace());
         Assert.IsTrue(swing, "its attempt-attack goal ran");
         Assert.IsTrue(apart <= 1 || host.Tile(follower) != start, "it walked up");
