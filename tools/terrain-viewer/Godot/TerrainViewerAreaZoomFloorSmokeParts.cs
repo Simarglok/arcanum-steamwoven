@@ -47,8 +47,8 @@ public partial class ViewerToolsApp
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     return clock.Elapsed.TotalMilliseconds;
                 }
-                // ARC-DEV-6300: a busy machine can hold up one frame for a second. A far frame over the limit is timed again, from a near view, so
-                // that the far view is built anew and a slow drawing is slow again.
+                // A busy machine can hold up one frame for a second. A far frame over the limit is timed again, from a near view, so
+                // that the far view is built anew and a slow drawing is slow again (ARC-DEV-6300).
                 async Task<double> FarFrameAgainAsync()
                 {
                     camera.SetWorldZoom(1, WorldAnchor, viewport);

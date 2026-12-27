@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.TerrainViewer.Tests;
 
-/// <summary>ARC-DEV-6300: one slow frame passes, a drawing that is slow each time does not, and the log names every time measured.</summary>
+/// <summary>One slow frame passes, a drawing that is slow each time does not, and the log names every time measured (ARC-DEV-6300).</summary>
 [TestClass]
 public sealed class RepeatedFrameLimitTests
 {

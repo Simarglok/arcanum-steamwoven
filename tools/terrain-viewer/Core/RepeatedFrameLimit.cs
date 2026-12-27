@@ -1,9 +1,9 @@
 namespace Arcanum.TerrainViewer.Core;
 
 /// <summary>
-/// ARC-DEV-6300: a frame time against a limit that one slow frame of a busy machine does not fail. The limit guards a drawing that takes too long
+/// A frame time against a limit that one slow frame of a busy machine does not fail. The limit guards a drawing that takes too long
 /// every time it is drawn; a process the machine did not run for a second takes one long frame and then an ordinary one. So a frame over the
-/// limit is measured once more, and only a second frame over it is a failure. A first frame within the limit is not repeated.
+/// limit is measured once more, and only a second frame over it is a failure. A first frame within the limit is not repeated (ARC-DEV-6300).
 /// </summary>
 public static class RepeatedFrameLimit
 {
