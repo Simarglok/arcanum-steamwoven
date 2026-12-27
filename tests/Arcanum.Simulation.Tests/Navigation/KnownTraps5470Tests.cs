@@ -119,7 +119,7 @@ public sealed class KnownTraps5470Tests
             };
             for (var t = 1; t <= 120; t++)
             {
-                follow.Update(host.State, new(18, 3), spreadOut: false, following: true, SimulationTime.At(t));
+                follow.Update(host.State, new(18, 3), spreadOut: false, following: true, SimulationTime.At(t), new(NavigationRuleProfile.Steamwoven, Pass: false));
                 follow.Drive(host.State, SimulationTime.At(t), host.Advance);
                 seen.Add(host.State.CommittedCell);
             }
@@ -140,7 +140,7 @@ public sealed class KnownTraps5470Tests
         {
             for (var i = 0; i < count; i++)
             {
-                follow.Update(host.State, new(6, 1), spreadOut: false, following: true, SimulationTime.At(++t));
+                follow.Update(host.State, new(6, 1), spreadOut: false, following: true, SimulationTime.At(++t), new(NavigationRuleProfile.Steamwoven, Pass: false));
                 follow.Drive(host.State, SimulationTime.At(t), host.Advance);
             }
         }

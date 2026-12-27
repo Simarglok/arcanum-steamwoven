@@ -68,10 +68,13 @@ public sealed partial class AreaWorldObjectScriptTests
             var map = new AreaInventoryMap(1, new([], [new SessionSeedItem(item, ItemFacts(SessionItemType.Food, 7006, scriptPoints: [SessionScriptPoint.Get]), new CellCoord(16, 20))]),
                 new Dictionary<string, AreaObjectRecord> { [item] = row });
             Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), map.Seed).Failure);
-            var shown = new AreaUseScriptHost(session, 1, [], [map], content, new HandUpWorld().World());
+            var left = session.QueryLife(SessionLifeTarget.Hero).View!.Status.HitPoints;
+            var told = new List<SessionLifeResult>();
+            var shown = new AreaUseScriptHost(session, 1, [], [map], content, new HandUpWorld().World() with { HeroKilled = told.Add });
             var picked = session.PickUpItem(session.Version, item, _ => SessionInsertVerdict.Accepted, new AreaItemScriptHost(session, [map], content, shownScripts: () => shown));
             Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (picked.Disposition, picked.Failure));
             Assert.IsTrue(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead, "applied at its line");
+            Assert.AreEqual(left, told.Single().Outcome!.StepDamage, "ARC-UI-5915: the host is told the hit points the kill took, for the floaters");
             shown.ApplyItemScriptHandUps();
             Assert.IsTrue(session.QueryLife(SessionLifeTarget.Hero).View!.Status.IsDead);
         });

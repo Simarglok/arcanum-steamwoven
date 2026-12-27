@@ -46,7 +46,7 @@ public sealed class AreaAiCastTests
         var inventory = AreaInventoryMap.Build(snapshot, steps).Map!;
         var combat = new AreaCombatHost(new AreaInventoryHost([inventory]));
         var table = AreaCompanionData.Open(module).Data?.Table ?? throw new AssertFailedException("AI parameter table");
-        var spellData = AreaSpellsPage.LoadData(module).Data ?? throw new AssertFailedException("spell data");
+        var spellData = AreaSpellsPage.LoadData(module, Arcanum.Data.Fixes.DataFixProfile.Steamwoven).Data ?? throw new AssertFailedException("spell data");
         var records = Enumerable.Range(0, SpellRecord.Count).Select(n => SessionSpellRecords.Translate(spellData.Records[n])).ToArray();
         var map = snapshot.RuntimeMap;
 

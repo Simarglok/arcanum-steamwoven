@@ -34,8 +34,8 @@ states what the project implements and what it leaves out.
   AREA publication refuses a profile without the run or vault resource. The stride constants are
   checked against the installed ART's frame offsets (opt-in test). The WORLD diagnostic
   and its closed RENDER-006 human validation keep the 55-key `HumanFixed`.
-- Companions: a follower whose follow decision is a run (farther than range + 2,
-  research L11) steps at the run duration; it steps with its own body's stride
+- Companions: a follower's run after its leader has one gait to its end ([follow rules](companion-follow-runtime.md#follow-rules-arcanumsimulationparty)) and
+  steps at that gait's duration; it steps with its own body's stride
   ([below](#the-bodys-own-stride-arc-world-5468)).
 
 ## Controls (research L1–L4)

@@ -84,6 +84,19 @@ public sealed class SoundCueTests
         }
     }
 
+    // SN42 (0x4BCDC0, 0x4B2F60): a trap's shot has no weapon, so it sounds as a bare hand on what it struck.
+    [TestMethod]
+    public void A_traps_shot_sounds_as_a_bare_hand_on_what_it_struck()
+    {
+        static (int, int, SoundCueSource) Heard(ObjectSoundFields target, ObjectSoundFields? armor = null) =>
+            SessionSoundCues.TrapShotHit(target, armor) is { } cue ? (cue.Cue.Id, cue.Cue.Variants, cue.Source) : default;
+        Assert.AreEqual((7000, 2, SoundCueSource.Attacker), Heard(Object(16, 4500, 4)), "flesh, and no bark");
+        Assert.AreEqual((7006, 2, SoundCueSource.Attacker), Heard(Object(15, 10, 4), Object(7, 0, 5)), "the worn armour's metal");
+        Assert.AreEqual((7012, 2, SoundCueSource.Attacker), Heard(Object(2, 3100, 2)), "a wooden chest");
+        Assert.AreEqual((7009, 2, SoundCueSource.Attacker), Heard(Object(0, 0, 0), Object(7, 0, 5)), "a stone wall wears nothing");
+        Assert.IsNull(SessionSoundCues.TrapShotHit(null, null), "unread fields");
+    }
+
     [TestMethod]
     public void An_attack_that_flies_is_silent_until_its_projectile_strikes()
     {

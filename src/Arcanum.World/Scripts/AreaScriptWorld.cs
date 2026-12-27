@@ -97,6 +97,8 @@ public sealed record AreaScriptWorld
     public required Func<ScrObjectRef, bool>? Kill { get; init; }
     /// <summary>Whether <see cref="Kill"/> can kill the NPC (its combat values read), asked before the run applies anything: a kill of one it cannot kill leaves the run unapplied. (ARC-WORLD-114.)</summary>
     public required Func<ScrObjectRef, bool> CanKill { get; init; }
+    /// <summary>Told the life step of a script's kill (58) of the PC, which the session applies without this host, so its damage floats as an NPC's does. (ARC-UI-5915.)</summary>
+    public required Action<SessionLifeResult> HeroKilled { get; init; }
     /// <summary>A script's damage (60) or unresistable damage (138): victim, amount, damage type, unresistable; answers what happened. (ARC-DEV-243, S14g, GT194.)</summary>
     public required Func<string, int, int, bool, string>? ScriptDamage { get; init; }
     /// <summary>Asks the taking-damage script of an object that is destroyed already and takes no damage; its answer changes nothing. (ARC-DEV-261, GT198.)</summary>

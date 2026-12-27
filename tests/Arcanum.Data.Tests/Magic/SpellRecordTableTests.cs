@@ -332,7 +332,7 @@ public sealed class SpellRecordTableTests
     {
         var list = List((L(0, 1), "  IQ: 14, Cost: 5"), (L(7, 1), "Cost: 2, IQ: 30"), (L(79, 1), "IQ:-2"));
         var willpower = AutoLevelTables.ReadSpellWillpower(list);
-        var table = SpellRecordTable.Read(list, Types, SpellRecordMode.LikeOriginal, fixes: null).Table!;
+        var table = SpellRecordTable.Read(list, Types, SpellRecordMode.LikeOriginal, null).Table!;
         CollectionAssert.AreEqual(willpower.Minima!.ToArray(), table.Records.Take(80).Select(r => r.MinimumWillpower).ToArray());
     }
 
@@ -347,7 +347,7 @@ public sealed class SpellRecordTableTests
         var components = Mes(string.Concat(Enumerable.Range(10, 25).Select(n => $"{{{n}}}{{type {n}}}\n")));
         foreach (var mode in Modes)
         {
-            var load = SpellData.Create(components, Mes(texts.ToString()), List(), mode);
+            var load = SpellData.Create(components, Mes(texts.ToString()), List(), mode, Arcanum.Data.Fixes.DataFixProfile.Original);
             Assert.AreEqual(SpellDataStatus.Read, load.Status, $"{load.Refusal}");
             var data = load.Data!;
             Assert.AreEqual(("type 10", "type 34", 25), (data.ComponentTypeNames[0], data.ComponentTypeNames[24], data.ComponentTypeNames.Count));
@@ -366,14 +366,14 @@ public sealed class SpellRecordTableTests
             Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => data.Texts.CollegeDescription(-1, -1));
         }
         var gap = Mes(texts.ToString().Replace("{9007}{master 7}", ""));
-        Assert.IsNull(SpellData.Create(components, gap, List(), SpellRecordMode.LikeOriginal).Data!.Texts.MasteryDescriptions[7]);
-        var strict = SpellData.Create(components, gap, List(), SpellRecordMode.Strict);
+        Assert.IsNull(SpellData.Create(components, gap, List(), SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Texts.MasteryDescriptions[7]);
+        var strict = SpellData.Create(components, gap, List(), SpellRecordMode.Strict, Arcanum.Data.Fixes.DataFixProfile.Original);
         Assert.AreEqual((SpellDataStatus.MissingText, SpellTexts.Path, (int?)9007), (strict.Status, strict.Refusal!.File, strict.Refusal.Entry));
         foreach (var mode in Modes)
         {
-            var missing = SpellData.Create(Mes("{10}{a}{11}{b}{13}{d}"), Mes(texts.ToString()), List(), mode);
+            var missing = SpellData.Create(Mes("{10}{a}{11}{b}{13}{d}"), Mes(texts.ToString()), List(), mode, Arcanum.Data.Fixes.DataFixProfile.Original);
             Assert.AreEqual((SpellDataStatus.MissingComponentName, (int?)12), (missing.Status, missing.Refusal!.Entry));
-            var record = SpellData.Create(components, Mes(texts.ToString()), List((L(3, 1), "Info: none")), mode);
+            var record = SpellData.Create(components, Mes(texts.ToString()), List((L(3, 1), "Info: none")), mode, Arcanum.Data.Fixes.DataFixProfile.Original);
             Assert.AreEqual((SpellDataStatus.UnknownName, (int?)L(3, 1)), (record.Status, record.Refusal!.Entry));
         }
     }
@@ -391,8 +391,8 @@ public sealed class SpellRecordTableTests
     public void Arguments_are_checked_before_any_read()
     {
         var mes = Mes("{10}{a}");
-        Assert.ThrowsExactly<ArgumentNullException>(() => SpellData.Create(mes, null!, mes, SpellRecordMode.Strict));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellData.Create(mes, mes, mes, (SpellRecordMode)7));
+        Assert.ThrowsExactly<ArgumentNullException>(() => SpellData.Create(mes, null!, mes, SpellRecordMode.Strict, Arcanum.Data.Fixes.DataFixProfile.Original));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellData.Create(mes, mes, mes, (SpellRecordMode)7, Arcanum.Data.Fixes.DataFixProfile.Original));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => SpellRecordTable.Read(mes, Types, (SpellRecordMode)7, fixes: null));
     }
 
@@ -413,27 +413,27 @@ public sealed class SpellRecordTableTests
                 ("rules/spelllist.mes", Encoding.ASCII.GetBytes("{1001}{Cost: 9}"))));
             using (var stack = Stack(root))
             {
-                var load = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+                var load = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
                 Assert.AreEqual(SpellDataStatus.Read, load.Status, $"{load.Refusal}");
                 Assert.AreEqual((3, "base name"), (load.Data!.Records[0].Cost, load.Data.Texts.Names[0]));
-                Assert.AreEqual(SpellDataStatus.MissingText, SpellData.Open(stack, SpellRecordMode.Strict).Status);
+                Assert.AreEqual(SpellDataStatus.MissingText, SpellData.Open(stack, SpellRecordMode.Strict, Arcanum.Data.Fixes.DataFixProfile.Original).Status);
             }
             // Two base sources: the first in search order wins (Arcanum4 before arcanum1).
             File.WriteAllBytes(Path.Combine(root, "Arcanum4.dat"), Dat(("mes/spell.mes", Encoding.ASCII.GetBytes("{0}{first base name}"))));
             using (var stack = Stack(root))
-                Assert.AreEqual("first base name", SpellData.Open(stack, SpellRecordMode.LikeOriginal).Data!.Texts.Names[0]);
+                Assert.AreEqual("first base name", SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!.Texts.Names[0]);
             File.WriteAllBytes(Path.Combine(root, "Arcanum4.dat"), Dat(("mes/spell.mes", Encoding.ASCII.GetBytes("no message here"))));
             using (var stack = Stack(root))
-                Assert.AreEqual((SpellDataStatus.FileEmpty, SpellTexts.Path), (SpellData.Open(stack, SpellRecordMode.LikeOriginal).Status,
-                    SpellData.Open(stack, SpellRecordMode.LikeOriginal).Refusal!.File));
+                Assert.AreEqual((SpellDataStatus.FileEmpty, SpellTexts.Path), (SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Status,
+                    SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Refusal!.File));
             File.WriteAllBytes(Path.Combine(root, "Arcanum4.dat"), Dat(("mes/spell.mes", Encoding.ASCII.GetBytes("{0}{a}{0}{b}"))));
             using (var stack = Stack(root))
-                Assert.AreEqual(SpellDataStatus.FileRefused, SpellData.Open(stack, SpellRecordMode.LikeOriginal).Status);
+                Assert.AreEqual(SpellDataStatus.FileRefused, SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Status);
             File.Delete(Path.Combine(root, "Arcanum4.dat"));
             File.WriteAllBytes(Path.Combine(root, "arcanum1.dat"), Dat(("mes/spell.mes", texts), ("rules/magictech.mes", components)));
             using (var stack = Stack(root))
             {
-                var load = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+                var load = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original);
                 Assert.AreEqual((SpellDataStatus.FileMissing, SpellRecordTable.Path), (load.Status, load.Refusal!.File), "a module copy is never read");
             }
         }

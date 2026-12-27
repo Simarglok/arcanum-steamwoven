@@ -36,6 +36,8 @@ public sealed class AreaCompanionCritterPassTests
                 segmentEndCritterCheck: () => segmentEndCheck);
         }
 
+        internal NavigationRuleProfile Rules { get; init; } = NavigationRuleProfile.Steamwoven;
+
         internal string Describe() => $"{Follow.Route.Status} {Follow.Route.StopReason} at {Grid.State.CommittedCell} {Follow.LastAction} "
             + $"plans {Follow.Route.PlannedSegments} last {Follow.Route.LastPlan?.Outcome} {Follow.Route.LastPlan?.ReasonCode} trace {string.Join(" ", Trace)}";
 
@@ -45,7 +47,7 @@ public sealed class AreaCompanionCritterPassTests
             for (var i = 0; i < count; i++)
             {
                 var frontier = SimulationTime.At(++Time);
-                Follow.Update(Grid.State, leader, spreadOut: false, following: true, frontier);
+                Follow.Update(Grid.State, leader, spreadOut: false, following: true, frontier, new(Rules));
                 var drive = Follow.Drive(Grid.State, frontier, (until, batches) => Grid.Advance(until, batches.ToArray()).Movement);
                 Assert.IsTrue(drive.Completed, drive.FailureCode);
                 Visited.Add(Grid.State.CommittedCell);
@@ -107,14 +109,16 @@ public sealed class AreaCompanionCritterPassTests
     }
 
     [TestMethod]
-    public void An_approach_stopped_before_a_critter_within_the_start_distance_goes_on_approaching()
+    public void A_run_stopped_before_a_critter_within_the_start_distance_is_over()
     {
-        // From (10,30) toward a leader on (21,30): the stop before the NPC on (18,30) leaves it on (17,30), 4 from the leader, where a
-        // fresh decision would hold; the stopped approach goes on to range 2.
+        // From (10,30) toward a leader on (21,30): the stop before the NPC on (18,30) leaves it on (17,30), 4 from the leader: the
+        // whole run of a runner ends there (GT231), and only a leader beyond the start distance begins another one.
         var walker = new Walker(new(10, 30), pass: true, segmentEndCheck: true);
         walker.Frames(20, new(21, 30));
         Assert.IsTrue(walker.Trace.Contains("17:1/0/Stopped"), walker.Describe());
-        Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(19, 30)), (walker.Follow.Route.Status, walker.Grid.State.CommittedCell), walker.Describe());
+        Assert.AreEqual((RouteFollowStatus.Stopped, new CellCoord(17, 30)), (walker.Follow.Route.Status, walker.Grid.State.CommittedCell), walker.Describe());
+        walker.Frames(20, new(22, 30));
+        Assert.AreEqual((RouteFollowStatus.Arrived, new CellCoord(20, 30)), (walker.Follow.Route.Status, walker.Grid.State.CommittedCell), walker.Describe());
     }
 
     [TestMethod]

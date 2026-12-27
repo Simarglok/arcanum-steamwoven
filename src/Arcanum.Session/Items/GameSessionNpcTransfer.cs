@@ -271,7 +271,7 @@ public sealed partial class GameSessionOwner
     /// effect, beyond <see cref="TakeGoldFromNpc"/>'s input, version, holder and hero checks: a kind that is not gold
     /// (<see cref="GameSessionFailure.InvalidItem"/>), fewer coins than the count (<see cref="GameSessionFailure.GoldShort"/>), a sum past 32
     /// bits, a full list, store or record budget, or no free made number (<see cref="GameSessionFailure.BudgetExceeded"/>), the revision. A
-    /// count of 0 changes nothing.
+    /// count of 0 changes nothing. <paramref name="npc"/> may also be a standing container of the shown map (its loot window, R5773-2): its first pile grows.
     /// ARC-SCRIPT-2900: the hero's gold pile (the counter's one pile) runs its insert-item script (21, the NPC as the triggerer) first and, when every coin goes, its remove-item script (28, the hero) through <paramref name="scripts"/> or the standing host; a pile with such a script and no host refuses the move whole.
     /// </summary>
     public InventoryMutationResult GiveGoldToNpc(GameSessionVersion expected, string npc, int count, SessionItemKind pileKind, SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null)
@@ -281,13 +281,14 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || count < 0 || pileKind.Type != SessionItemType.Gold)
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
+        var kind = KnownNpc(npc) ? SessionHolderKind.Npc : SessionHolderKind.Container;
+        if (kind == SessionHolderKind.Container && !ShownContainer(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         if (_inventory.Gold < count) return RejectItem(GameSessionFailure.GoldShort);
         // ARC-SCRIPT-2900 (NT1, IE3; 0x464830 → 0x43CCA0 → 0x466E00 → 0x467860): the hero's gold pile (the counter's one pile, SessionHeroGrid.GoldEntity) runs its insert-item script (21) first with the NPC as the triggerer; the whole pile given destroys it, which
         // then runs its remove-item script (28) with the hero as the triggerer (the destroy script, point 2, comes between and is not run: #2759). One run set, committed with the move; without a host (given or standing) a pile with such a script refuses the move whole.
-        var pile = NpcPile(npc);
+        var pile = NpcPile(npc, kind);
         if (pile is { } known)
         {
             if ((long)known.Quantity + count > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
@@ -299,11 +300,11 @@ public sealed partial class GameSessionOwner
         var held = _inventory.Gold;
         // ARC-SCRIPT-4473 (ledger IAT32): the hero's coins are taken before the NPC's new pile is made, so its get (4) and insert-item (21) see the reduced counter.
         var sourceFirst = SourceFirst(scripts, npc, hero: false);
-        if (DestinationBudgetRefusal(sourceFirst, pile is null, npc, SessionHolderKind.Npc, hero: false) is { } noRoom) return RejectItem(noRoom);
-        var insert = WithHeroGoldObject(() => RunPileInsert(scripts, SessionHeroGrid.GoldEntity, npc, npcTriggerer: true, held == count ? SessionEventKinds.PlayerEntity : null));
+        if (DestinationBudgetRefusal(sourceFirst, pile is null, npc, kind, hero: false) is { } noRoom) return RejectItem(noRoom);
+        var insert = WithHeroGoldObject(() => RunPileInsert(scripts, SessionHeroGrid.GoldEntity, npc, npcTriggerer: kind == SessionHolderKind.Npc, held == count ? SessionEventKinds.PlayerEntity : null));
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         // The destination is looked up after the event (0x464830): a pile the run gave the NPC is the one that grows.
-        if (insert.Line is not null) pile = NpcPile(npc);
+        if (insert.Line is not null) pile = NpcPile(npc, kind);
         // ARC-SCRIPT-4537: the run may have filled the gold record store: refused before the hero's coins are taken (the hero's counter has no record of its own).
         if (sourceFirst && pile is null && GoldRecordsFull()) return insert.Refused(RejectItem(GameSessionFailure.BudgetExceeded));
         // The hero's pile is the source: written (the count read before the event, 0x464830) or, when every coin goes, destroyed with its remove-item inside; then the NPC's pile is credited.
@@ -318,7 +319,7 @@ public sealed partial class GameSessionOwner
             SourceChanged();
             if (!IsItemDestroyed(existing.Entity))
             {
-                var now = insert.Line is not null && NpcPile(npc) is { } fresh && fresh.Entity == existing.Entity ? fresh.Quantity : existing.Quantity;
+                var now = insert.Line is not null && NpcPile(npc, kind) is { } fresh && fresh.Entity == existing.Entity ? fresh.Quantity : existing.Quantity;
                 _inventory.PayIntoPile(existing.Entity, now, Math.Min(count, int.MaxValue - now));
             }
             Revise();
@@ -329,7 +330,7 @@ public sealed partial class GameSessionOwner
         {
             ChangeSourceHolding(gold: true, SourceChanged);
         }
-        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.AddPile(made.Entity, count), recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
+        var created = NewNpcEntry(npc, pileKind, InventoryDomain.MadeFacts(pileKind) with { Quantity = count }, insertCheck, out var refusal, holder: kind, scripts: scripts, report: report, ground: true, record: (made, _) => _inventory.AddPile(made.Entity, count), recordsFull: GoldRecordsFull, sourceMoved: sourceFirst, slotReserved: sourceFirst);
         if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
         if (!sourceFirst) SourceChanged();
         Revise();
@@ -465,10 +466,7 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-085: the host's insert check for the NPC sees the item's weight facts.
         var weights = _inventory.Weights.TryGetValue(item, out var row) ? row : default;
         var facts = _inventory.WithAmmo(item, InventoryDomain.MadeFacts(held.Kind, complexity) with { Weight = weights.Weight, MagicWeight = weights.MagicWeight });
-        // ARC-WORLD-090: a container's stack is found only where its lookup finds one (AMA5, ContainerStackOfType).
-        var into = held.Kind.Type != SessionItemType.Ammo ? null : kind == SessionHolderKind.Container
-            ? _rules.Items.ContainerStackLookupFails ? null
-                : ContainerStacks(npc).Where(pair => pair.Prototype == held.Kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault()
+        var into = held.Kind.Type != SessionItemType.Ammo ? null : kind == SessionHolderKind.Container ? ContainerStackOf(npc, held.Kind.Prototype)
             : NpcStacks(npc).Where(pair => pair.Prototype == held.Kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault();
         if (into is { } stack)
         {
@@ -598,7 +596,7 @@ public sealed partial class GameSessionOwner
     /// Moves <paramref name="count"/> units of the hero's ammunition stack <paramref name="stack"/> to the NPC (0x4658E0 with the NPC as
     /// destination, AM4): the hero's stack goes at its last unit or keeps the rest; the NPC's first stack of the same type grows, or a new
     /// <c>made:n</c> stack of <paramref name="newStackKind"/> enters its list after the host's insert check for the NPC. The refusals are
-    /// <see cref="TakeAmmoFromNpc"/>'s with the hero's stack; with <paramref name="scripts"/> the hero's stack's insert-item script runs first with the NPC as the triggerer (ARC-SCRIPT-2855). A count of 0 changes nothing.
+    /// <see cref="TakeAmmoFromNpc"/>'s with the hero's stack. <paramref name="npc"/> may also be a standing container of the shown map (R5773-2); with <paramref name="scripts"/> the hero's stack's insert-item script runs first with the NPC as the triggerer (ARC-SCRIPT-2855). A count of 0 changes nothing.
     /// </summary>
     public InventoryMutationResult GiveAmmoToNpc(GameSessionVersion expected, string npc, string stack, int count, SessionItemKind newStackKind,
         SessionInsertCheck insertCheck, ISessionItemScriptHost? scripts = null)
@@ -609,7 +607,7 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (count < 0 || newStackKind.Type != SessionItemType.Ammo) return RejectItem(GameSessionFailure.InvalidAmmo);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
+        if (!KnownNpc(npc)) return ShownContainer(npc) ? GiveAmmoTo(npc, SessionHolderKind.Container, stack, count, newStackKind, insertCheck, scripts) : RejectItem(GameSessionFailure.UnknownHolder);
         if (!HeroHeld().Any(held => held.Entity == stack && held.Kind.Type == SessionItemType.Ammo)) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var source = _inventory.Ammo[stack];
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
@@ -959,8 +957,8 @@ public sealed partial class GameSessionOwner
 
     // The NPC's first gold pile in its list order: its seed piles still in its list (in every attached seed that lists it), then the
     // piles the session added to it; with the tracked or seed coins and a seed pile's facts.
-    private (string Entity, int Quantity, SessionItemFacts? Facts)? NpcPile(string npc) =>
-        HolderPiles(npc, SessionHolderKind.Npc).Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault();
+    private (string Entity, int Quantity, SessionItemFacts? Facts)? NpcPile(string npc, SessionHolderKind kind = SessionHolderKind.Npc) =>
+        HolderPiles(npc, kind).Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault();
 
     // The holder's gold piles in its list order (ARC-WORLD-101: a container's too, when it did not spill, with the piles a barter or a
     // regeneration added to it).

@@ -23,9 +23,9 @@ public partial class TerrainViewerApp
     private protected Task<AreaSkillTextsLoad>? _skillTextsTask;
     private string? _skillTextsModule;
     private protected AreaSkillTextsLoad? _skillTexts;
-    private protected Task<AreaSpellDataLoad>? _spellDataTask;
-    private string? _spellDataModule;
-    private protected AreaSpellDataLoad? _spellData;
+    private readonly AreaSpellDataReader _spellReader = new();
+    private protected Task<AreaSpellDataLoad>? _spellDataTask => _spellReader.FirstReading;
+    private protected AreaSpellDataLoad? _spellData => _spellReader.Current;
     private int _sheetCollege;
     private protected string? _sheetStatus;
     private (ObjectMark Session, long Revision)? _sheetStamp;
@@ -156,22 +156,12 @@ public partial class TerrainViewerApp
 
     private protected AreaSkillsPageView? BuildSkillsPage() => AreaSkillsPage.Build(_areaSession!, _skillTexts?.Texts, AreaHoverIndex.TextProfile);
 
-    /// <summary>Starts loading the spell data for this module once, as the skill texts.</summary>
-    private void BindAreaSpellData(TerrainViewerArguments arguments)
-    {
-        if (_spellDataModule == arguments.ModulePath) return;
-        _spellDataModule = arguments.ModulePath; _spellData = null; _spellRecords = null;
-        var module = arguments.ModulePath;
-        _spellDataTask = Task.Run(() => AreaSpellsPage.LoadData(module));
-    }
+    /// <summary>Starts loading the spell data for this module once, as the skill texts, under the data rules of the rules in force.</summary>
+    private void BindAreaSpellData(TerrainViewerArguments arguments) => _spellReader.Bind(arguments.ModulePath, _scene.ActiveRules.Data);
 
     private protected void AdoptSpellData()
     {
-        if (_spellData is not null || _spellDataTask is not { IsCompleted: true } task) return;
-        _spellData = task.IsCompletedSuccessfully ? task.Result
-            : new(AreaSpellDataStatus.DataFailed, null, "load threw " + (task.Exception?.GetBaseException().GetType().Name ?? "cancelled"));
-        _spellDataTask = null;
-        GD.Print($"ARC-MAGIC-008 spell data status={_spellData.Status} detail={_spellData.Detail} {_spellData.EyeCandyDetail}");
+        if (_spellReader.Take(_scene.ActiveRules.Data) is { } load) GD.Print($"ARC-MAGIC-008 spell data status={load.Status} detail={load.Detail} {load.EyeCandyDetail}");
     }
 
     private protected AreaSpellsPageView? BuildSpellsPage() => AreaSpellsPage.Build(_areaSession!, _spellData?.Data, _sheetCollege);

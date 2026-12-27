@@ -218,8 +218,8 @@ public sealed partial class AreaUseScriptHost
         LastTransformed = critter;
         _world.CritterMade(critter.Entity);
         // ARC-SCRIPT-2519 (TI5c, F2, 0x502880 and 0x502930): the made critter takes the old object's art rotation, read now while the old NPC stands. Steamwoven keeps a critter's facing as its recorded place (npc.pos: the AI host
-        // stands a created critter there when it hosts it and a save keeps it), written once nothing can take the critter away again. A follower of the PC has no mover facing of its own in the AI host (its body is the companion's): not carried.
-        var facing = FollowsPc(old) ? null : _world.NpcFacing(old.Code);
+        // stands a created critter there when it hosts it and a save keeps it), written once nothing can take the critter away again. A follower's facing goes over too (0x447E89 has no follower test, ARC-RENDER-5886).
+        var facing = _world.NpcFacing(old.Code);
         void CarryFacing() { if (facing is { } turned) _session.RecordNpcPlace(_session.Version, new SessionMapId(_shownMap), critter.Entity, cell, turned); }
         // The old NPC stays on any refusal below: the made critter goes again (the host's sync of it is the viewer's own, as for any created critter that is destroyed).
         ScrObjectRef? Undo()

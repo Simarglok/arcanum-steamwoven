@@ -78,9 +78,11 @@ public static class AreaSpellsPage
     public const int Colleges = SpellBookRules.Colleges, Ranks = SpellBookRules.Ranks;
 
     /// <summary>Loads the spell data (<c>rules\magictech.mes</c>, <c>mes\spell.mes</c>, <c>rules\spelllist.mes</c>) through the game
-    /// folder's content stack of the module, as the original's magic-tech init reads it; otherwise the page shows the project's labels.</summary>
-    public static AreaSpellDataLoad LoadData(string modulePath)
+    /// folder's content stack of the module, as the original's magic-tech init reads it; otherwise the page shows the project's labels.
+    /// <paramref name="fixes"/> are the data rules of the session's rule mode (data fix DF4). The game reads again when they change: <see cref="AreaSpellDataReader"/>.</summary>
+    public static AreaSpellDataLoad LoadData(string modulePath, Arcanum.Data.Fixes.DataFixProfile fixes)
     {
+        ArgumentNullException.ThrowIfNull(fixes);
         var found = AreaContentRoot.Discover(modulePath);
         if (found.Status != AreaContentRootStatus.Ready)
             return new(found.Status switch
@@ -92,7 +94,7 @@ public static class AreaSpellsPage
         var opened = ContentStack.OpenShared(found.Plan!);
         if (opened.Status != ContentStackStatus.Ready) return new(AreaSpellDataStatus.StackFailed, null, opened.Status.ToString());
         using var stack = opened.Stack!;
-        var loaded = SpellData.Open(stack, SpellRecordMode.LikeOriginal);
+        var loaded = SpellData.Open(stack, SpellRecordMode.LikeOriginal, fixes);
         if (loaded.Status != SpellDataStatus.Read) return new(AreaSpellDataStatus.DataFailed, null, $"{loaded.Status} {loaded.Refusal}");
         // ARC-MAGIC-017: rules\SpellEyeCandy.mes, read by the same init (0x44F07C).
         var eyeCandy = SpellEyeCandyTable.Open(stack);

@@ -46,7 +46,11 @@ public sealed record AreaInventoryLine(string Entity, string Text)
 }
 
 /// <summary>ARC-UI-019: one item of the hero's grid as the window draws it: its entity, slot (row × 10 + column), size in cells and name.</summary>
-public sealed record AreaGridItem(string Entity, int Slot, int Width, int Height, string Name);
+public sealed record AreaGridItem(string Entity, int Slot, int Width, int Height, string Name)
+{
+    /// <summary>The item is broken, so the grid draws its picture in <see cref="AreaInventoryArtLayout.BrokenTint"/> (ledger R5763-1).</summary>
+    public bool Broken { get; init; }
+}
 
 /// <summary>ARC-UI-015: one wear slot of the paper doll: the slot and the worn item's entity and name, or none.</summary>
 public sealed record AreaDollSlot(EquipmentSlot Slot, string? Entity, string? Name)
@@ -245,11 +249,25 @@ public sealed class AreaInventoryHost
         return GameSessionFailure.None;
     }
 
-    /// <summary>ARC-SCRIPT-2911 (what <see cref="Attach"/> hands the session through <see cref="GameSessionOwner.AttachHolderCells"/>): where an NPC or a container of the shown map stands now: <see cref="NpcLiveCell"/>'s (the AI host's tile), else its row's world cell on the actor's map; null when the host has neither.</summary>
+    /// <summary>ARC-SCRIPT-2911 (what <see cref="Attach"/> hands the session through <see cref="GameSessionOwner.AttachHolderCells"/>) and ARC-WORLD-5887 (the item a refused dialog hand-over lays down): where an NPC or a container
+    /// of the shown map stands now: <see cref="NpcLiveCell"/>'s (the AI host's tile), else the cell the session recorded for it on the actor's map, else its row's world cell there; null when none is known.</summary>
     public CellCoord? HolderCell(GameSessionOwner session, string holder)
     {
+        ArgumentNullException.ThrowIfNull(session);
         if (NpcLiveCell?.Invoke(holder) is { } live) return live;
-        return _maps.TryGetValue(session.QueryActor().Map.RuntimeMap, out var map) ? RowCell(map, holder) : null;
+        var shown = session.QueryActor().Map;
+        return RecordedCell(session, shown, holder)
+            ?? (_maps.TryGetValue(shown.RuntimeMap, out var map) ? RowCell(map, holder) : null)
+            ?? (_resolver.CreatedMap(holder) is { } created && created.RuntimeMap == shown.RuntimeMap ? RowCell(created, holder) : null);
+    }
+
+    // The companion's recorded cell, else the place the AI walked the NPC to; neither when it is recorded on another map.
+    private static CellCoord? RecordedCell(GameSessionOwner session, SessionMapId shown, string holder)
+    {
+        var where = AreaCompanionPlacement.Where(session, new(EntityHomes.HomeOf(session, holder) ?? shown.RuntimeMap), holder);
+        if (where.Map != shown) return null;
+        if (where.Placement is { } placed) return placed.World;
+        return session.QueryNpcPlace(holder) is { } place && place.Map == shown ? place.World : null;
     }
 
     private static CellCoord? RowCell(AreaInventoryMap map, string holder) =>
@@ -633,17 +651,8 @@ public sealed class AreaInventoryHost
     /// (every item fits, as the barter's sales do); a follower carried from another map has its home map's seed attached before its list is read.</summary>
     public SessionDialogItemTakePort TakeItemDialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
         new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
-            // ARC-WORLD-5877: a companion carried here has no row of the shown maps; its item is laid where it stands.
-            entity => NpcCell(entity) ?? HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
-
-    // ARC-DEV-238: the cell of an NPC on the shown maps (its map row's), for the item a refused hand-over lays down.
-    private CellCoord? NpcCell(string npc)
-    {
-        foreach (var map in _maps.Values.Concat(_resolver.CreatedMap(npc) is { } created ? [created] : []))
-            if (map.TryGetRow(npc, out var row) && row.WorldX is { } x && row.WorldY is { } y && x is >= int.MinValue and <= int.MaxValue && y is >= int.MinValue and <= int.MaxValue)
-                return new((int)x, (int)y);
-        return null;
-    }
+            // A refused item is laid where the NPC stands now, not on its map data's cell (ARC-WORLD-5887).
+            entity => HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 
     /// <summary>ARC-DEV-194: the dialog's <c>in</c> and <c>ni</c> conditions through the session (<see cref="SessionDialogItemHoldPort"/>); a follower carried from another map has its
     /// home map's seed attached before its list is read, and an NPC's substitute container is the one of <see cref="SubstituteContainer"/>.</summary>
@@ -728,6 +737,20 @@ public sealed class AreaInventoryHost
             && row.EffectiveFields.FirstOrDefault(field => field.Slot == 18) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } flags } && (flags & AreaUseScriptHost.OffObjectFlagBit) != 0;
         return session.QueryItemOff(new(runtimeMap), entity, dataOff);
     }
+
+    /// <summary>
+    /// Whether an item is broken (ledger R5763-1, 0x5045A0): the destroyed bit of its current art, by the session's record of its condition, else by its row (an item without a row is as its
+    /// prototype, and none of those is broken). A master's repair clears it; the bit it leaves on the inventory art is not asked.
+    /// </summary>
+    public bool IsBroken(GameSessionOwner session, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var stored = HeldRow(entity) is { } row && row.EffectiveFields.FirstOrDefault(field => field.Slot == CurrentArtSlot) is { Presence: Arcanum.Data.Area.AreaPresence.Value, Number: { } art }
+            && CombatItemArt.Destroyed(unchecked((uint)art));
+        return session.QueryItemCondition(entity, new ItemCondition(0, 0, 0, stored)) is { Broken: true };
+    }
+
+    private const int CurrentArtSlot = 0;
 
     // ARC-WORLD-5730: RowOf, else the row of a map or window the resolver read already (a companion carried here and its items, listed by its home map): what a window names and draws. It reads no map; RowOf stays the test of which carried rows are still to be kept.
     private AreaObjectRecord? HeldRow(string entity) => RowOf(entity)
@@ -827,7 +850,7 @@ public sealed class AreaInventoryHost
         var carry = session.QueryHeroCarry();
         // ARC-UI-019: the grid in slot order, with the items that found no room.
         var heroGrid = session.QueryHeroGrid();
-        var grid = heroGrid.Items.Where(item => !IsOff(session, runtimeMap, item.Entity)).Select(item => new AreaGridItem(item.Entity, item.Slot, item.Width, item.Height, ItemName(session, item.Entity, catalog))).ToArray();
+        var grid = heroGrid.Items.Where(item => !IsOff(session, runtimeMap, item.Entity)).Select(item => new AreaGridItem(item.Entity, item.Slot, item.Width, item.Height, ItemName(session, item.Entity, catalog)) { Broken = IsBroken(session, item.Entity) }).ToArray();
         var unplaced = heroGrid.Unplaced.Where(entity => !IsOff(session, runtimeMap, entity)).Select(entity => ItemName(session, entity, catalog)).ToArray();
         // ARC-UI-029: the four ammunition counts follow the gold (IW9: the stack each type's critter field names, the first here).
         var heroAmmo = session.QueryHeroAmmo();
@@ -858,7 +881,7 @@ public sealed class AreaInventoryHost
             .Select(pair => (pair.Entry, pair.Pile, Cells: pair.Pile is { } placed ? (placed.Width, placed.Height) : LootCells(session.QueryItemCells(pair.Entry.Entity))))
             .Select(row => new AreaLootGridItem(row.Entry.Entity, row.Pile?.Slot ?? row.Entry.Facts.InventoryLocation, row.Cells.Item1, row.Cells.Item2,
                 Rowless(row.Entry.Entity) is not null ? KindName(row.Entry.Facts.Kind, catalog) : Name(row.Entry.Entity, catalog), row.Entry.Facts.Kind)
-                { Quantity = row.Entry.Facts.Kind.Type == SessionItemType.Gold ? row.Entry.Facts.Quantity : null }).ToArray()).Where(item => !IsOff(session, runtimeMap, item.Entity)).ToArray();
+                { Quantity = row.Entry.Facts.Kind.Type == SessionItemType.Gold ? row.Entry.Facts.Quantity : null, Broken = IsBroken(session, row.Entry.Entity) }).ToArray()).Where(item => !IsOff(session, runtimeMap, item.Entity)).ToArray();
         // ARC-UI-072: the body's worn items by slot (its record over its map data, ARC-WORLD-103: the session's lists show it).
         var bodyDoll = listed is not { } wearer || wearer.Kind != SessionHolderKind.Npc
             ? Array.Empty<AreaDollSlot>()

@@ -25,16 +25,13 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
         if (count == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
         var coins = _inventory.Piles.TryGetValue(item, out var tracked) ? tracked : facts?.Quantity ?? 0;
-        var outer = _lootedPile;
-        _lootedPile = found.Entity;
-        try
+        return WithLootedPile(found.Entity, () =>
         {
             var result = TakeGold((item, coins, facts), count, pile, scripts);
             // The pile the move emptied is destroyed (it left the junk pile), so its decay ends (the whole loot does the same).
             if (result.Disposition == GameSessionDisposition.Changed && coins == count) CancelDecay(item);
             return result;
-        }
-        finally { _lootedPile = outer; }
+        });
     }
 
     /// <summary>
@@ -64,16 +61,13 @@ public sealed partial class GameSessionOwner
         if (DestinationBudgetRefusal(sourceFirst, into is null, SessionEventKinds.PlayerEntity, SessionHolderKind.Npc, hero: true) is { } noRoom) return RejectItem(noRoom);
         var insert = RunPileInsert(scripts, source.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, source.Units == count ? pile : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
-        var outer = _lootedPile;
-        _lootedPile = found.Entity;
-        try
+        return WithLootedPile(found.Entity, () =>
         {
             var report = new CreatedScripts { AfterSource = true };
             var result = MoveUnits(source, count, into, into is null ? () => NewHeroStack(newStackKind, source.AmmoType, count, insertCheck, scripts, report, sourceFirst) : null, insert, report, () => HeroStackOfType(source.AmmoType), sourceFirst);
             if (result.Disposition == GameSessionDisposition.Changed && source.Units == count) CancelDecay(item);
             return result;
-        }
-        finally { _lootedPile = outer; }
+        });
     }
 
     // The stack item of a junk pile of the actor's map as the loot window lists it: the pile and the item's kind (null with the failure

@@ -172,6 +172,9 @@ public sealed partial class QuestWorld
         public void DestroyedHit(string? attacker, AreaObjectRecord struck, string entity, bool critical, AreaStrikeWeapon? weapon) =>
             world.Note(new(attacker is null ? "hero-hit-destroyed" : "npc-hit-destroyed", entity, critical ? "critical" : "hit"));
 
+        public void TrapShotHit(string shooter, CellCoord from, AreaObjectRecord struck) =>
+            world.Note(new("trap-shot-hit", shooter, $"{struck.Type} from {from.X},{from.Y}"));
+
         public void ObjectHit(AreaObjectAttackTarget target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon)
         {
             world.Note(new("hero-object-hit", target.Entity, $"{result.Disposition} {result.Object?.Damage}"));

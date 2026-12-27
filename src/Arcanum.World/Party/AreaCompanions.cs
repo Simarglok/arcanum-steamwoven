@@ -43,6 +43,19 @@ public static class AreaCompanionPlacement
         return result.Disposition == GameSessionDisposition.Rejected ? result.Failure : GameSessionFailure.None;
     }
 
+    /// <summary>
+    /// The place the hero's new companion joined from (ARC-WORLD-5873): where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
+    /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join finds one (or, once, a save from before this rule whose companion stands as its map data has it). Null for a
+    /// free NPC and for a critter the session created, which keeps starting from its template (its walked place is the session's only record of where it stands).
+    /// </summary>
+    internal static (CellCoord World, NeighborDirection Facing)? JoinedFrom(GameSessionOwner session, AreaCompanionTemplate template, SessionMapId map) =>
+        !template.Created && map == template.Home && session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free
+            && Where(session, template.Home, template.Entity) is { Error: null, Placement: null } where && where.Map == map
+            && session.QueryNpcPlace(template.Entity) is { } place && place.Map == map ? (place.World, place.Facing) : null;
+
+    // A companion's own record replaces the place the AI host left it on, so neither a later join nor the host (once the NPC is its own again) goes back to that older place (ARC-WORLD-5873).
+    private static MapChangeEdit NoNpcPlace(SessionMapId home, string entity) => new(home, SessionNpcPlacement.Key(entity), null);
+
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
     public const string MapProperty = Arcanum.World.EntityHomes.AwayProperty;
 
@@ -118,14 +131,14 @@ public static class AreaCompanionPlacement
 
     /// <summary>The changes that record a companion standing on <paramref name="map"/> at <paramref name="world"/>: the placement
     /// (<see cref="Edit"/>) and the stored cell of its home map (<see cref="HomeProperty"/>), which is written whenever the placement is
-    /// written and cleared when it is cleared (ARC-DEV-079).</summary>
+    /// written and cleared when it is cleared (ARC-DEV-079). The place the AI host left the NPC on before it joined goes with it (ARC-WORLD-5873).</summary>
     public static IReadOnlyList<MapChangeEdit> Edits(AreaCompanionTemplate template, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
         ArgumentNullException.ThrowIfNull(template);
         var edit = Edit(template, map, world, facing);
         // ARC-MAGIC-050: a created critter has no home map data to point at: the session holds it on the map it stands on.
         if (template.Created) return [edit];
-        return [edit, new(template.Home, HomeKey(template.Entity), edit.Value is null ? null : Encode(template.HomeWorld, NeighborDirection.XPlus))];
+        return [edit, new(template.Home, HomeKey(template.Entity), edit.Value is null ? null : Encode(template.HomeWorld, NeighborDirection.XPlus)), NoNpcPlace(template.Home, template.Entity)];
     }
 
     /// <summary>The change that records a companion standing on <paramref name="map"/> at <paramref name="world"/>: on its
@@ -142,7 +155,7 @@ public static class AreaCompanionPlacement
     /// The facing of its map data is not known here (ARC-RENDER-5735), so the placement is always written, on its stored cell too.</summary>
     public static IReadOnlyList<MapChangeEdit> Edits(string entity, SessionMapId home, CellCoord homeWorld, SessionMapId map, CellCoord world, NeighborDirection facing)
     {
-        return [new(map, Key(entity), Encode(world, facing)), new(home, HomeKey(entity), Encode(homeWorld, NeighborDirection.XPlus))];
+        return [new(map, Key(entity), Encode(world, facing)), new(home, HomeKey(entity), Encode(homeWorld, NeighborDirection.XPlus)), NoNpcPlace(home, entity)];
     }
 }
 
@@ -230,7 +243,9 @@ public sealed class AreaCompanion
     /// request's flag 0x10 (the approach walks' path step asks the flag builder with its second argument set, as the PC's walk does,
     /// ledger LR2 and LR10) and its steps are admitted like the PC's since ARC-WORLD-074; false keeps the ordinary overlay.</summary>
     public bool PassesCritters { get; internal set; }
-    /// <summary>ARC-WORLD-111: the gait clock of its drawn walk cycle; a rebuilt group starts a fresh one (its body at T0 until it moves).</summary>
+    /// <summary>The way it faces now, the one answer of the group for the drawing, the rules and the travel (the original's art rotation, which travels with the object, 0x4D39A0; ARC-RENDER-5871).</summary>
+    public NeighborDirection Facing => Grid.State.Facing;
+    /// <summary>ARC-WORLD-111: the gait clock of its drawn walk cycle; a rebuilt group starts a fresh one (until it moves or turns, its body is the T0 frame when it faces as its map data).</summary>
     public AreaBodyCycle Cycle { get; } = new();
     /// <summary>ARC-WORLD-115: whether the AI host's last step of it runs (its gait while the host holds it).</summary>
     public bool AiRunning { get; internal set; }
@@ -242,6 +257,17 @@ public sealed class AreaCompanion
     public bool RunRefused { get; internal set; }
     /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
     internal bool FollowRunning { get; set; }
+    // The leader's step last compared, and the answer: a Speed is read once a step.
+    private (ActiveSegment Step, bool Outpaced)? _leaderStep;
+    /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
+    internal bool? OutpacedBy(MovementState leader)
+    {
+        if (leader.Segment is not { } step) return null;
+        if (_leaderStep is { } known && ReferenceEquals(known.Step, step)) return known.Outpaced;
+        var outpaced = Grid.StepTime(MovementGait.Walk, step.Direction) is { } own && own.Value.CompareTo(step.Duration.Value * ExactScalar.Create(5, 4)) > 0;
+        _leaderStep = (step, outpaced);
+        return outpaced;
+    }
     /// <summary>ARC-RENDER-5384: the pixel offset of its map data (object fields 3 and 4), which its T0 body is drawn at.</summary>
     public (int X, int Y) MapOffset => _mapOffset ??= new AreaAiNpc(Entity, Speaker.Row, default).MapOffset;
     private (int X, int Y)? _mapOffset;
@@ -324,7 +350,7 @@ public sealed class AreaCompanionGroup
 
     /// <summary>
     /// The companions of <paramref name="templates"/> the session places on map <paramref name="map"/>, each on its
-    /// recorded placement there, or on its T0 cell on its home map when none is recorded.
+    /// recorded placement there, or on its home map where it joined from (<see cref="AreaCompanionPlacement.JoinedFrom"/>, recorded at once), else on its T0 cell.
     /// </summary>
     /// <param name="timing">ARC-WORLD-020: per-gait step durations; a companion runs while its follow decision is a run
     /// (research ARC-RES-047 L11). Null keeps the fixed step duration.</param>
@@ -358,8 +384,12 @@ public sealed class AreaCompanionGroup
                 if (map == template.Home) absent.Add(template.Key);
                 continue;
             }
-            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it (the place an NPC with a dialog walked or turned to before it joined is not taken over: #5873).
-            if (where.Placement is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
+            var start = template.HomeOrigin; var facing = template.MapFacing; // ARC-RENDER-5735: one without a record stands as its map data draws it.
+            // One that joined after it walked or turned stands where it was. A place this map does not admit is not taken, as the AI host takes none (its map data's cell stands in) (ARC-WORLD-5873).
+            var joined = AreaCompanionPlacement.JoinedFrom(session, template, map) is { } from && Admitted(steps, chart, Chart(chart, from.World.X, from.World.Y)) ? from : ((CellCoord World, NeighborDirection Facing)?)null;
+            // A refused write leaves only the record out: it stands there all the same, and the group's next record tries again.
+            if (joined is not null) AreaCompanionPlacement.SeedFromNpcPlace(session, template, map);
+            if ((where.Placement ?? joined) is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
             if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.
@@ -451,6 +481,9 @@ public sealed class AreaCompanionGroup
     /// walk goes only where the host's steps send it (<see cref="StepTo"/>). Null is none held.</summary>
     public Func<string, bool>? HeldByAi { get; set; }
 
+    /// <summary>Whether a spell or a state keeps the companion from walking after its leader (<see cref="AreaAiHost.FollowHoldOf"/>).</summary>
+    public Func<string, FollowHold>? HoldOf { get; set; }
+
     /// <summary>ARC-RENDER-5384: whether the walk the AI host gives a companion has steps left: its body rests between them, but the walk is not over. Null: none.</summary>
     public Func<string, bool>? WalkGoesOn { get; set; }
     /// <summary>ARC-WORLD-5458: the pace of a companion (<see cref="WalkPaces"/>), asked at each of its steps; null is the middle rate.</summary>
@@ -485,7 +518,7 @@ public sealed class AreaCompanionGroup
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
-    /// and the follow goal plans again from there. False for a companion not here or one with no goal running.</summary>
+    /// and only the start distance begins another run. False for a companion not here or one with no goal running.</summary>
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
@@ -500,6 +533,7 @@ public sealed class AreaCompanionGroup
         var facing = RoutePlanner.Toward(state.CommittedCell, toward);
         if (facing == state.Facing) return;
         companion.Grid = Rebuilt(grid, state.Time, state.CommittedCell, facing);
+        companion.Cycle.Turn();
     }
 
     /// <summary>ARC-DEV-105 (MIG9 S5, the follower catch-up 0x4AD4D0, which ends in the move 0x43E770): the AI host's move of the companion
@@ -513,6 +547,7 @@ public sealed class AreaCompanionGroup
         var grid = companion.Grid;
         companion.Follow.Interrupt(grid.State.Time);
         companion.Grid = Rebuilt(grid, grid.State.Time, cell, facing ?? grid.State.Facing);
+        if (companion.Facing != grid.State.Facing) companion.Cycle.Turn();
         if (!keepOffset) companion.Centre();
         companion.Jumps++;
         return true;
@@ -590,19 +625,28 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions)
         {
             companion.Standing = session.QueryCompanion(companion.Entity).Standing;
-            if (companion.Standing != CompanionStanding.Following) { companion.FollowGoal = false; companion.NextAiTick = null; continue; }
-            // A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
-            if (companion.NextAiTick is { } due && now.Value < due.Value &&
-                due.Value <= now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000)) continue;
+            var following = companion.Standing == CompanionStanding.Following;
+            if (!following) companion.FollowGoal = false;
+            // A map NPC that a critter of the group leads has its passes too (its follow starts at them); it has no loyalty step.
+            if (!following && session.QueryNpcLink(companion.Entity) is null) { companion.NextAiTick = null; continue; }
+            if (!AiPassDue(companion, now)) continue;
             var delay = AreaCompanionLoyalty.AiTickDelayMs(FollowDistanceRules.Distance(companion.Grid.State.CommittedCell, pc.CommittedCell));
             companion.NextAiTick = new SimulationTime(now.Value + ExactScalar.Create(delay, 1000));
-            if (facts(companion) is not { } stepFacts) continue;
+            if (!following || facts(companion) is not { } stepFacts) continue;
             var result = session.RunLoyaltyStep(session.Version, companion.Entity, stepFacts, companion.FollowGoal);
             if (result.Step is { Kind: LoyaltyStepKind.Left }) { companion.Standing = CompanionStanding.Free; companion.FollowGoal = false; }
             results.Add((companion, result));
         }
         return results;
     }
+
+    // Whether the companion's AI pass is due (none scheduled: yes). A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
+    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
+        || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
+
+    // What the follow decision asks of this companion at the frame, with its leader's movement.
+    private FollowFacts FactsOf(GameSessionOwner session, AreaCompanion companion, MovementState leader, SimulationTime frontier) =>
+        new(session.Rules.Navigation, AiPassDue(companion, frontier), () => companion.OutpacedBy(leader), () => HoldOf?.Invoke(companion.Entity) ?? FollowHold.None);
 
     /// <summary>
     /// One frame: the PC stands as <paramref name="pc"/> after its advance to <paramref name="frontier"/>; each
@@ -629,7 +673,7 @@ public sealed class AreaCompanionGroup
             var held = HeldByAi?.Invoke(companion.Entity) == true;
             if (heldOnly && !held) continue;
             var update = held ? new CompanionFollowUpdate(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null)
-                : FollowDecision(session, companion, record, pc.CommittedCell, frontier);
+                : FollowDecision(session, companion, record, pc, frontier);
             // ARC-COMBAT-5726: whether the companion ran up to this frame by its own follow decision (a run under way, for the Original setting).
             var ran = companion.FollowRunning;
             companion.LastUpdate = update;
@@ -675,16 +719,17 @@ public sealed class AreaCompanionGroup
     /// its leader a companion of this group) follows that leader's committed cell, as the original's non-combat perform makes no leader-type test (docs/world/party-runtime.md); one whose leader this group does not hold,
     /// or that waits, holds.
     /// </summary>
-    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, CellCoord pc, SimulationTime frontier)
+    private CompanionFollowUpdate FollowDecision(GameSessionOwner session, AreaCompanion companion, SessionCompanion record, MovementState pc, SimulationTime frontier)
     {
         if (session.QueryNpcLink(companion.Entity) is { } link)
         {
             var leader = _companions.FirstOrDefault(c => c.Entity == link.Leader);
-            return leader is null || record.WaitFlag
-                ? companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, false, frontier)
-                : companion.Follow.Update(companion.Grid.State, leader.Grid.State.CommittedCell, record.SpreadOut, true, frontier);
+            return Decide(leader?.Grid.State ?? pc, leader is not null && !record.WaitFlag);
         }
-        return companion.Follow.Update(companion.Grid.State, pc, record.SpreadOut, record.Standing == CompanionStanding.Following && !record.WaitFlag, frontier);
+        return Decide(pc, record.Standing == CompanionStanding.Following && !record.WaitFlag);
+
+        CompanionFollowUpdate Decide(MovementState leader, bool following) =>
+            companion.Follow.Update(companion.Grid.State, leader.CommittedCell, record.SpreadOut, following, frontier, FactsOf(session, companion, leader, frontier));
     }
 
     /// <summary>
@@ -770,7 +815,7 @@ public sealed class AreaCompanionGroup
         foreach (var companion in _companions)
         {
             if (!travelling.Contains(companion.Entity)) { changes.AddRange(Stay(companion)); continue; }
-            changes.AddRange(Arrive(companion.Template, _map, destination, arrival, companion.Grid.State.Facing));
+            changes.AddRange(Arrive(companion.Template, _map, destination, arrival, companion.Facing));
             carried.Add(companion);
         }
         return (changes.AsReadOnly(), carried.AsReadOnly());
@@ -837,7 +882,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(session);
         return _companions.Where(c => session.QueryCompanion(c.Entity).Standing == CompanionStanding.Following)
-            .Select(c => (c.Template, c.Grid.State.Facing)).ToArray();
+            .Select(c => (c.Template, c.Facing)).ToArray();
     }
 
     /// <summary>
@@ -860,7 +905,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(moveList);
         var travelling = moveList.Travelling.ToHashSet(StringComparer.Ordinal);
-        return _companions.Where(c => travelling.Contains(c.Entity)).Select(c => (c.Template, c.Grid.State.Facing)).ToArray();
+        return _companions.Where(c => travelling.Contains(c.Entity)).Select(c => (c.Template, c.Facing)).ToArray();
     }
 
     /// <summary>The companion of a speaker, if it stands on this map.</summary>
