@@ -8,6 +8,7 @@ World,AreaAmbient.cs,Lighting
 World,AreaArtArchives.cs,Rendering
 World,AreaArtButtonFrames.cs,Interface
 World,AreaBarter.cs,Items
+World,AreaBarterText.cs,Items
 World,AreaBedAnswer.cs,Scripts
 World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai

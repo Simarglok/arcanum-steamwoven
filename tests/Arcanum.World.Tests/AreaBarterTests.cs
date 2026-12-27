@@ -556,6 +556,35 @@ public sealed class AreaBarterTests
 
         var silent = barter.Settle(TradeDirection.PcBuys, line, Result(GameSessionDisposition.Changed, GameSessionFailure.None));
         Assert.IsFalse(silent.Text.Contains('—', StringComparison.Ordinal), "no printed line, no suffix");
+
+        CollectionAssert.AreEqual(new[] { said, also }, bought.Printed.ToArray(), "the message window gets the lines themselves");
+        Assert.AreEqual((null, "the merchant cannot pay"), (bought.Line, refused.Line), "none of them is on the quote line");
+    }
+
+    [TestMethod]
+    public void A_finished_trade_leaves_the_quote_line_as_the_quote_made_it()
+    {
+        using var session = Session();
+        List<int> picks = [];
+        var barter = Barter(session, Data(), [], lines: Voice(picks));
+        var text = new AreaBarterText();
+        text.Say(barter.Hover("kit:1")!);
+        text.Note("how many of kit:1?");
+        text.Take(barter.Sell("kit:1"));
+        Assert.AreEqual(("L1100 55.", "sold kit:1 for 55", 1), (text.Quote, text.Message, picks.Count));
+
+        text.Take(barter.Buy("kit:1"));
+        Assert.IsTrue(text.Message.StartsWith("bought kit:1", StringComparison.Ordinal), text.Message);
+        Assert.IsTrue(text.Quote.StartsWith("L800 ", StringComparison.Ordinal), "a drop without a rest quotes the item first: " + text.Quote);
+        Assert.AreEqual(2, picks.Count);
+
+        text.Take(barter.Buy("vest"));
+        Assert.AreEqual("L900.", text.Quote, "a refusal takes the line");
+
+        var mute = Barter(session, Data(), []);
+        text.Say("kept");
+        text.Take(mute.Sell("kit:1"));
+        Assert.AreEqual("kept", text.Quote, "without a voice the line stays too");
     }
 
     [TestMethod]

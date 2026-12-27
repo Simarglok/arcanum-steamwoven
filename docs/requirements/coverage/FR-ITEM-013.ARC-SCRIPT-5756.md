@@ -4,4 +4,4 @@ The merchant says its own generated lines in the barter window, in play and in t
 
 ## Left
 
-A finished trade writes the project's own text where the original leaves the quote (#6258); the line of a purchase script that refuses (1300) is met by no installed script (#6257).
+The line of a purchase script that refuses (1300) is met by no installed script (#6257).

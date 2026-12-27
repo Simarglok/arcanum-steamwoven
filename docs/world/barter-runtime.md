@@ -60,7 +60,7 @@ Requirements: [FR-ITEM-013](../requirements/items-economy.md#fr-item-013) (trade
 for an item, a total past 32 bits, a payer with fewer coins than the total (`GoldShort`: the original's "not enough money" before the
 move, and its rolled-back stack payment after it), and the payment refusals that do not depend on the move (a pile past 32 bits, a full
 record budget, a full NPC item budget or list, a transfer script or payment pile script that cannot be run at all); the buy's item move runs the
-item's insert-item script through the host, as a loot does. ARC-UI-1824: the lines the move's scripts printed (`InventoryMutationResult.Messages`) follow the window's trade text (bought, sold, a sale onto a slot, refused, and a won or refused bet's text), as the loot window's do. ARC-SCRIPT-4649: a sale's payment whose pile script run fails after the item moved is not refused: the coins are paid and the result names the
+item's insert-item script through the host, as a loot does. ARC-UI-1824: the lines the move's scripts printed (`InventoryMutationResult.Messages`) follow the trade's report in the log and the diagnostic window (bought, sold, a sale onto a slot, refused, and a won or refused bet's); since ARC-SCRIPT-6258 they are posted to the message window, where the original prints them ([after a trade](#after-a-trade-arc-script-6258)). ARC-SCRIPT-4649: a sale's payment whose pile script run fails after the item moved is not refused: the coins are paid and the result names the
 failure (ledger IAT53); only a run that cannot be made at all refuses the sale, with nothing moved. A payment refused after the move (the host's insert check of a new pile for
 the merchant, an exhausted made number, or coins an insert-item script spent) leaves the item moved and reports the payment's failure,
 as the original leaves a moved item whose payment failed. The NPC list and budget checks for a new pile run before the move, so a
@@ -96,8 +96,18 @@ The quote line shows what the merchant says of the item under the resting pointe
 | A refused drop | the text of the rest on that item stays; without one the item is quoted then; a refused or too dear stack does not ask its quantity |
 
 A merchant that fails the can-speak test says nothing (the markup stays). A follower's window has no quotes. One space stands between the parts in Steamwoven, none in Original (`ItemRuleProfile.QuotePartsRunTogether`).
-When no line can be read the window prints the project's own text (`Buy NAME: N`). A finished trade still writes the project's `bought NAME for N`, where the original leaves the quote. Not built: the line 1300 of a purchase
+When no line can be read the window prints the project's own text (`Buy NAME: N`). Not built: the line 1300 of a purchase
 script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBarterTests`, `AreaShopMerchantTests`, `BarterLinesRealDataTests` (opt-in).
+
+### After a trade (ARC-SCRIPT-6258)
+
+`AreaBarterText` holds two texts of the open window: `Quote`, the quote line of the original look, and `Message`, the project's own last text for the diagnostic window. A finished trade (`AreaBarterTrade.Line` null)
+leaves the quote line, as the transfer 0x578EA0 does; its report `bought NAME for N (reaction +2)` goes to `Message` and the log alone, like the quantity question of a stack and its cancel. A drop of an item the
+pointer never rested on quotes it first, before the price and money tests (0x575200, 0x575360), and that quote stays after the trade. A refusal, the no-money line and a bet's line still take the quote line.
+
+The lines item scripts print at the window's open, a trade or a won bet go to the message window by their entry types (`AreaScriptMessages`; ledger R6258-1): the game bar's, which stays shown under the barter window
+(the popup when F10 hid the bar), and the menu's bottom one in the opening shop. Smoke stage `barter` holds both on the live window. Tests: `AreaBarterTests`, the viewer self-test.
+Still the project's own text on the quote line: a refusal of the move, the arrange button and the wear moves of the hero's own doll ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)).
 
 ## Restock rules (ARC-WORLD-093)
 
