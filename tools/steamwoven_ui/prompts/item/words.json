@@ -8,21 +8,22 @@
   "schematic-item": "PARTS = the same item in the game's workshop window: take only the make and the detail of its parts, never its position, size, angle or outline.",
   "drawing": "DRAWING = an accepted large drawing of the same item in brown ink: the best source for the construction and the detail of its parts. Take no colour, no pen strokes, no hatching, no position, size, angle or outline from it.",
   "record": "DRAWING = the game's own workshop drawing of the same item: take only the construction of its parts, no colour, paper, grid lines, position or size.",
+  "rings": "RINGS = an enlarged sample of the only right way to paint the mail: whole round rings of wire, each closed ring visible as a circle with a dark hole, in level rows. Paint all the mail so, with rings of the size of the glints in the ORIGINAL, much smaller than in this sample; smooth plates, cloth and leather of the ORIGINAL stay what they are. Take nothing else from it.",
   "accepted": "ACCEPTED = the accepted new painting of the same item in its other view: the same item, the same materials, colours, wear and hand of the painter. Never its position, size, angle or outline."
  },
  "surfaces": {
   "steel": "steel shows scratches along its length, nicks in the edge, grey-blue and warm brown tones and broken highlights.",
   "plate": "plate steel shows hammer marks, scratches, dents, rubbed bright edges, dark grime in the seams and round every rivet, and broken highlights.",
-  "mail": "mail is rows of many small linked rings that follow the body, each ring a small bright glint with a dark gap, never an even knitted pattern; leather straps are creased, cracked and worn at the edges.",
+  "mail": "mail is made of small round closed iron rings, each a whole little circle with a dark round hole, lying in close straight rows across the body and overlapping like coins, every row shifted by half a ring; the rings are as small as the glints of the ORIGINAL and only their upper left edge shines; never loops, braids, V shapes or stitches, never like knitted wool; leather straps are creased, cracked and worn at the edges.",
   "leather": "leather is creased, scuffed and cracked, with coarse uneven stitches and worn pale edges.",
   "cloth": "cloth shows its weave, seams, uneven folds and worn places, silk with broken soft lights along the folds.",
   "wood": "wood shows its grain in drawn lines, knots, dents and dark worn places; horn, cord and metal fittings keep their own surface.",
   "gun": "gun metal is worn at the edges, scratched and stained, brass is dull with bright rubbed spots, the wood of the grip shows its grain.",
-  "jewel": "metal is hand-made: small dents, scratches, dark tarnish in the recesses and rubbed bright edges; a stone has clear facets with one small light.",
-  "glass": "glass is thick, uneven and hand-blown, with small bubbles, streaks and broken reflections; the liquid is darker at the edge; cork is pitted.",
+  "jewel": "metal is polished by wear and still metal: a crisp bright light, deep dark shade, a few fine scratches and small dents, tarnish in the recesses; a stone has clear facets with one small light.",
+  "glass": "glass is hand-blown and clear, a little uneven, with a few small bubbles and crisp reflections with broken edges; the liquid is one deep even colour, darker at the edge, without streaks; cork is pitted.",
   "machine": "iron and brass show casting marks, scratches, oil stains, rust in the corners and rubbed bright teeth and edges.",
-  "paper": "paper and parchment are uneven, with fibres, creases, stains and frayed edges; a ribbon or wax seal keeps its own surface.",
-  "nature": "the natural surface is irregular: veins, pores, spots, bruises and broken lights, no two parts alike.",
+  "paper": "paper is plain old paper, cream and matt, nearly even, with soft faint fibres that run along the sheet and one or two shallow creases, bright where the light falls; no flakes, scales, bark, cracks or crumpling; a ribbon or wax seal keeps its own surface.",
+  "nature": "the natural surface is irregular: fine veins, pores, fibres and broken lights, with only the spots the ORIGINAL shows.",
   "mixed": "every material keeps its own surface: metal is scratched and stained, wood shows its grain, leather is creased, cloth shows its weave, glass has broken reflections."
  },
  "kinds": {
@@ -92,7 +93,7 @@
    "surface": "plate"
   },
   "armour-chain": {
-   "surface": "mail"
+   "surface": "mixed"
   },
   "armour-leather": {
    "surface": "leather"
@@ -183,6 +184,7 @@
    "ground_rule": "Glass and pale parts are painted with their own solid colour; no magenta shows through them or is reflected in them."
   }
  },
+ "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
  "drawings_of_other_items": [
   515,
   523,
@@ -190,6 +192,7 @@
   533,
   553,
   619,
+  660,
   689,
   709,
   767
@@ -197,15 +200,15 @@
  "items": {
   "inventory:i_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, point down",
-   "details": "the round pommel, the wrapped grip, the gilded cross guard with a round knob at each end, the row of dark engraved signs down the middle of the blade, the bright point."
+   "details": "the gilded round pommel, the thin brown wrapped grip, the gilded cross guard with a round knob at each end, the dark grey-green boss in the middle of the guard with a small gilded triangle that points down the blade, the narrow plain blade: one wide dark grey hollow down its middle between two thin pale bevels, the last part near the point bright."
   },
   "paper:p_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, held at a slant with the point up to the left",
-   "details": "the wide bright blade narrowing to the point, the gilded cross guard with a round knob at each end, the round pommel."
+   "details": "the plain blade: one wide dark grey hollow down its middle between two thin pale bevels, the last quarter to the point bright, the gilded cross guard with a round knob at each end, the dark boss in the middle of the guard with a small gilded triangle that points up the blade, the short gilded brown grip and the round pommel."
   },
   "inventory:i_pistol07.art": {
    "subject": "an old revolver from the side, the barrel to the right",
-   "details": "the thick drum of dull pale metal, the long thin round barrel, the rod below it, the small round trigger guard with its opening, the hammer, the curved grip of dark red-brown wood with two pins."
+   "details": "the thick drum of dull pale metal, the long thin round barrel, the rod below it, the small round trigger guard with its opening, the small hammer at the upper left, the barrel with rust-brown tones, the deep shadow under the drum, the curved grip of dark red-brown wood with two pins."
   },
   "paper:p_pistol07.art": {
    "subject": "an old revolver held with the barrel down to the left",
@@ -213,18 +216,18 @@
   },
   "inventory:i_classicchain_m.art": {
    "subject": "a mail shirt with long sleeves, lying flat, seen from the front, with a blue cloth panel on the chest",
-   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles that hold it, the two narrow openings between the body and the sleeves, the hanging uneven lower edge."
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles that hold it, the two narrow openings between the body and the sleeves, the lower edge that ends in a plain row of rings."
   },
   "paper:p_classicchain_m.art": {
    "subject": "a mail shirt with long sleeves as worn, turned a little to the right, with a blue cloth panel on the chest",
-   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the ragged lower edge."
+   "details": "the blue panel with its thin gold edge and its point at the bottom, four pale leather straps with reddish buckles, the strap over the shoulder, the sleeve at the left in front of the body, the nearly straight lower edge that ends in a plain row of rings."
   },
   "inventory:standardplate_l.art": {
    "subject": "the upper part of a suit of blackened plate armour, turned a little to the left",
-   "details": "the high collar with a row of round holes, the breastplate with its riveted border, the big ribbed shoulder piece at the right with a bright band, the round elbow plate with a spike, three buckled straps at the waist, the studded belt, the skirt of plates."
+   "details": "the high collar with three dark round holes in front, the breastplate with its riveted slanting border, the big shoulder piece at the right with a bright rim along its top, three dark slots and one broad bright band, the round elbow plate with its pointed cone, the narrow far arm at the left with small loose plates below it, three small brown buckled straps at the waist, two rows of studs, the lower edge cut off straight."
   },
   "inventory:i_magenta_dress.art": {
-   "subject": "a folded Victorian lady's dress with puffed sleeves",
+   "subject": "a short Victorian lady's dress seen from the front, empty, with puffed half sleeves",
    "details": "the red-violet patterned bodice and sleeves, the pale violet laced corset with its point at the bottom, the short bell of the dark violet pleated skirt."
   },
   "paper:p_magenta_dress.art": {
@@ -232,12 +235,12 @@
    "details": "the red-violet patterned bodice with long narrow sleeves, the pale edge of the neck, the dark violet laced corset with a thin pale border, the two narrow openings between the waist and the sleeves, the long dark violet pleated skirt down to the ground."
   },
   "inventory:helmetofvision.art": {
-   "subject": "a closed knight's helmet of dark steel with copper bands, turned to the left, the face opening empty",
-   "details": "the copper band over the crown, the raised visor with its slits, the round pivot at the right, the dark empty opening for the face, the ribbed cheek piece, the copper studded rim at the neck."
+   "subject": "an empty knight's helmet of dark steel with copper bands, turned to the left, the visor raised",
+   "details": "the copper bands over the crown and down the back, the raised visor with its three dark upright slits, the pale round pivot with a small spike at the right, the wide black opening for the face with a faint blue-grey light deep at its right, the ribbed cheek piece at the lower left, the copper studded rim at the neck."
   },
   "inventory:ring_general.art": {
-   "subject": "a plain broad finger ring of old gold, seen from slightly above",
-   "details": "the open middle, the dark inner wall at the upper left, one soft light on the front."
+   "subject": "a plain broad finger ring of polished gold, seen from slightly above",
+   "details": "the open middle, the inner wall black at the upper left and golden at the right, the strong pale yellow light along the lower left of the front with one sharp nearly white glint, two small sharp glints at the upper right rim, the deep brown shade at the lower right; clean metal with few fine scratches, no speckles and no pits."
   },
   "inventory:i_potionheallight.art": {
    "subject": "a small round-bellied glass flask full of red liquid with a short neck and a flat lip",
@@ -245,23 +248,23 @@
   },
   "inventory:i_explosive_grenade.art": {
    "subject": "an old fantasy fire pot: a ribbed grey metal can with a bent copper pipe on top",
-   "details": "the upright ribs, the flat rims at the top and at the bottom, the dark ring on the lid, the bent copper pipe that ends in a pale nozzle at the left."
+   "details": "the upright ribs, the dark flat rims at the top and at the bottom, the small dark foot under the can, the small dark upright eyelet with its hole on the lid just right of the pipe, the thin copper pipe that bends in an arch to the left and ends in a pale nozzle, the short grey pin that hangs under the arch."
   },
   "inventory:i_bullets.art": {
-   "subject": "five old brass cartridges with dark lead tips, three standing and two lying in front",
-   "details": "the count of five, the dark round tips, the brass cases with a flat rim, the round base of the one that lies at the right."
+   "subject": "five old brass cartridges with dark grey lead tips, three standing and two lying",
+   "details": "the count of five; the middle one stands in front of all; the two that lie are half hidden behind it, the left one with its tip to the left, the right one with its round base to the viewer at the lower right; the outer two stand behind; the brass cases with a flat pale rim."
   },
   "inventory:i_scroll02.art": {
    "subject": "a rolled parchment tied with a red ribbon, lying at a slant",
-   "details": "the rolled end at the left with its turns, the red band round the middle with a small seal, the hanging ribbon end."
+   "details": "the bright cream upper side and the grey-brown shade along the lower side, the open dark end at the left with a torn uneven lip, the red band round the middle with one tiny bright knot, the hanging ribbon end."
   },
   "inventory:i_old_gear.art": {
-   "subject": "an old thick iron toothed wheel, red-brown with rust, seen at an angle",
-   "details": "the square teeth all round, the thickness of the wheel at the left, the open round hole in the middle with its bright rim, white rubbed spots."
+   "subject": "an old iron toothed wheel, red-brown with rust and rubbed bright, seen at an angle",
+   "details": "two separate parts with a deep black gap between them nearly all round. OUTER part: a thin toothed ring, no wider than one tooth is long; its 17 teeth are small straight pegs with blunt flat ends, clearly apart from each other, each tooth a little different: most rusty brown, one at the left yellow, one at the lower left white, one at the upper right pale yellow; the ring itself flashes hard white along the top, at the upper right and along the bottom, and is olive and brown elsewhere. INNER part: a thick bulging collar, broken into many patches: rust red and pink at the upper left, a broad white rubbed place at the top that runs down the left lip of the hole as a bright yellow-white line, orange and yellow at the right, a pale blue-white glint on the right lip, a white glint on the lower lip, olive, grey-green and dark red-brown below with small chips and scratches. HOLE: open, a clean even oval with a smooth round lip, never wavy or notched; its inner wall black with two small dark blue glints at the left and a rusty edge at the bottom."
   },
   "inventory:i_key01.art": {
    "subject": "an old black iron key lying at a slant, the bow at the upper left",
-   "details": "the square bow with small dents, the thin shaft, the thick rough bit at the lower right."
+   "details": "the solid square bow with three dark round pits, the thin shaft, the thick rough bit at the lower right."
   },
   "inventory:i_mushroom.art": {
    "subject": "a brown boletus mushroom from the side",
