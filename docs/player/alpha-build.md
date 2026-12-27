@@ -127,7 +127,7 @@ installed elsewhere is found through the registry; if it is not, press **Choose 
   ([ARC-RES-087](../workflow/packaging.md)): the files unpack in seconds with `Arcanum.exe` in the folder
   root, game files byte-identical to a real installation. Such a folder has no `data/proto` (the original writes it at its own
   first start, which cannot run on a Mac): the first **Play** builds those files from your own `Arcanum.exe` (about half a minute,
-  see below). The map's other first-start files are not built yet, so the first map may still refuse on such a folder.
+  see below), and the map files the original writes at its first start.
 - **Other wrappers** (Whisky, a Wineskin-style `.app`): choose the wrapper or its game folder with **Choose folder…**;
   the launcher looks inside a chosen `.app` for its `drive_c`.
 
