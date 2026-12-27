@@ -96,7 +96,9 @@ public partial class TerrainViewerApp
                          + $"verifiedRelease={folder.Identity.VerifiedRelease} version={folder.Identity.Version ?? "none"} identityChanged={startup.IdentityChanged} "
                          + $"showLauncher={startup.ShowLauncher}");
             else GD.Print("ARC-DEV-046 game folder not found");
-            var reason = RenderThreadRestart.Reason(LauncherScreen.Decide(read.Settings, startup, requested), restarted);
+            var updates = LauncherUpdates();
+            read = read with { Settings = ForgetInstalledUpdate(read.Settings, updates) };
+            var reason = RenderThreadRestart.Reason(LauncherScreen.Decide(read.Settings, startup, requested, updates?.Running), restarted);
             // ARC-RENDER-3420: the restarted process continues a start the player already let go on, so it does not wait for Shift again.
             if (reason == LauncherShowReason.None && !restarted && !ViewerAutomatedStorage.Automated && await ShiftDuringStart()) reason = LauncherShowReason.Requested;
             GD.Print($"ARC-UI-014 launcher reason={reason}");
@@ -166,10 +168,10 @@ public partial class TerrainViewerApp
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);
             _launcherPanel.CancelInstallRequested += () => { GD.Print("ARC-DEV-074/069 cancel requested (installer unpack, Steam copy or game data)"); _installCancel?.Cancel(); };
             WireSteamInstall(_launcherPanel);
-            LauncherUpdater.Attach(_launcherPanel, LauncherSettingsPath(), screen.Settings.LookForUpdates, on => LauncherChange(launcher => launcher.SetLookForUpdates(on)));
+            LauncherUpdater.Attach(_launcherPanel, LauncherSettingsPath(), screen.Settings, LauncherUpdates(), LauncherChange);
             _launcherPanel.PlayRequested += LauncherPlay;
             _launcherPanel.ResetRequested += () => LauncherChange(LauncherReset);
-            _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); GetTree().Quit(); };
+            _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); if (_quitForSelfTest is { } stand) stand("launcher"); else GetTree().Quit(); };
         }
         LauncherHdLoad();
         _launcherPanel.Render(screen);
@@ -457,6 +459,7 @@ public partial class TerrainViewerApp
                 if (launcher is not null) { _launcher = null; _launcherPanel?.CloseView(); }
                 // ARC-RENDER-3420: only now, so a first start's preparation of the game data shows its progress and can be cancelled.
                 if (RestartForRenderThread()) return;
+                if (launcher is null) LookForUpdateBehindGame(); // the launcher screen has a look of its own (ARC-DEV-6423)
                 StartFromLauncher(folder);
                 return;
             }

@@ -95,7 +95,7 @@ research (deleted) option A, question 2 A) when
 `LauncherScreen.Decide` gives a reason, in this order: on request (`--launcher`, alone or with `--native-smoke`; or
 Shift pressed at the start or during the 0.75 s an ordinary start that would skip the screen waits for it, with the HUD
 saying so; only while the game's window has the focus), the first run (no stored folder, also when the settings file is one this build cannot use), a stored folder
-that is no longer a game folder, a changed installation (the stored identity differs) and "show at start". Without a
+that is no longer a game folder, a changed installation (the stored identity differs), "show at start" and a [newer build](#launcher-screen-arc-ui-014) an earlier start found (ARC-DEV-6423). Without a
 reason the start opens the stored folder at once. `--launcher` with other viewer arguments is a usage error. The developer launcher
 (`./arcanum`) always passes its inputs, so its runs never show the screen; an exported build started with no arguments
 (a double click) or `--launcher`, or a source run `godot_canonical --path tools/terrain-viewer/Godot -- --launcher`, does.
@@ -136,10 +136,14 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   of the row of Play; no answer or a strange one is a log line (`ARC-DEV-6399 look`) and nothing on the screen. "Download and install" fetches the package of the system,
   checks size and SHA-256 and unpacks it into `.arcanum-steamwoven-update` beside the build; "Restart now" starts a helper script (`/bin/sh`, Windows PowerShell), quits, and the helper
   moves the build's own entries to `Arcanum Steamwoven previous build`, the new ones into their place and starts them with `--launcher`; a failed step is undone. Its answer
-  is `update-result.txt` in the user folder, shown by the next launcher. "Look for a new build when this screen opens" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
-  turns the look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
+  is `update-result.txt` in the user folder, shown by the next launcher. "Look for a new build at every start" (`lookForUpdates` of the `launcher` line, on by default, stored at once)
+  turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
   and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
+- **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`TerrainViewerStartUpdate.cs`). A newer build is kept as `updateFound` of the
+  `launcher` line (`answered`, and `build` in the form of `build.json` with this system's package); the next start then opens the screen (`LauncherShowReason.NewBuild`) and shows the offer at once, before the screen's own look
+  confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
+  no answer changes nothing (`LauncherFoundUpdate`). The process restarted for the separate rendering thread does not open the screen for it. Checked by `LauncherFoundUpdateTests` and the launcher self-test.
 - **Keys and gamepad (ARC-DEV-6399).** Every button, box and list of the screen takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press.
 - **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
   (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
