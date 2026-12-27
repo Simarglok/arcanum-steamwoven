@@ -113,6 +113,24 @@ class StripPaneTests(unittest.TestCase):
         self.assertTrue((parts | shades)[102, 20:390].all())
         self.assertFalse((parts | shades)[103:105, 20:390].any())
 
+    def test_the_iron_between_the_college_rings_is_the_originals(self) -> None:
+        parts, shades = sp.hidden_by(sp.PANES[sp.SPELL])
+        gy, gx = np.mgrid[:sp.UNITS[1], :sp.UNITS[0]] + 0.5
+        free = np.minimum.reduce([np.hypot(gx - at.x, gy - at.y) for at in sp.PANES[sp.SPELL].domes]) > 12.5
+        self.assertFalse((parts | shades)[free & (gy < 33) & (gx > 5) & (gx < 405)].any())
+
+    def test_a_college_ring_has_a_worked_surface_of_its_own(self) -> None:
+        # On an even ring of the original the form and the wear are the tool's: dark edges, a bright line, and no two rings alike.
+        picture, rings = self.pictures[sp.SPELL][..., :3] @ ip.ts.LUMA, sp.PANES[sp.SPELL].domes
+        middle, edge, marks = [], [], []
+        for at in rings[4:7]:
+            radius, angle = np.hypot(self.x - at.x, self.y - at.y), np.arctan2(self.y - at.y, self.x - at.x)
+            middle.append(picture[np.abs(radius - 11.2) < 0.2].mean())
+            edge.append(picture[np.abs(radius - 11.85) < 0.12].mean())
+            marks.append([picture[(np.abs(radius - 11.0) < 0.5) & (np.abs(angle - turn) < 0.08)].mean() for turn in np.arange(-3, 3, 0.2)])
+        self.assertGreater(min(middle), 1.2 * max(edge))
+        self.assertLess(np.corrcoef(marks[0], marks[1])[0, 1], 0.95)
+
     def test_a_missing_art_is_named(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(sp.PaneError):

@@ -71,6 +71,9 @@ WEAR = {"hardware.mpwt_rot": 1.3, "hardware.skill_rot": 1.9, "hardware.broadcast
 CRISP, CRISP_SOFT = 0.9, 0.35                         # the share and the width (units) of the edge given back to the bevels, which the reading across the pixels softens
 RING, RING_SIZE = "hardware.pane_ring", 192           # the ring of the panes' round buttons, its middle the canvas's
 RING_IN, RING_FULL = 17.35, 17.75                     # units: where the ring's dim inner bevel begins under the dome and where it is whole
+STAIN_SPECK, STAIN_EDGE, STAIN_FLOW, STAIN_CLEAR = (2.0, 6.0), 0.26, ((9.0, 0.35), (3.2, 0.3), (1.4, 0.22)), 0.6      # of the spell pane's iron: its stains have hard, broken edges, as the original's and no softer than the old pack's
+DOME_RING = 4.0, 0.65, 0.5                            # the wear, the dark edges and the bright line of a college's ring, 2 units wide
+DOME_SHADE = 0.55, 0.9, 0.6                          # units, units, share: the shadow of a college's ring
 SUNK = 2                                             # units: the edge of a well
 SLOT = (0.5, 2.7)                                   # units: half the width and half the length of a screw's cross
 
@@ -137,6 +140,7 @@ def hidden_by(pane: Pane) -> tuple[np.ndarray, np.ndarray]:
         shades |= np.hypot(gx - x - 1, gy - y - 1) < r + 0.7
     for at in pane.sockets + pane.domes:
         parts |= np.hypot(gx - at.x, gy - at.y) < at.outer + 0.4
+    for at in pane.sockets:
         shades |= np.hypot(gx - at.x - ip.SHADOW_AT[0], gy - at.y - ip.SHADOW_AT[1]) < at.outer + 3
     for a, b, c, d in pane.wells:
         edge = (gx > a) & (gx < c) & (gy > b) & (gy < d) & ~((gx > a + SUNK) & (gx < c - SUNK) & (gy > b + SUNK) & (gy < d - SUNK))
@@ -203,8 +207,9 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
     # What the brass and the buttons cover is carried on from the iron beside them; only the button wells' surroundings are ever seen.
     left = gx < 60                                        # there the iron comes from the right, or it would come round the picture's edge
     bare = ip.carried(ip.carried(art, known, ~known & ~left, -48, 0), known, ~known & left, 140, 0)
-    bare = ip.calm(bare, np.ones_like(known))
-    iron = ip.forged(bare[..., :3], np.ones_like(known), forge, SIZE, ip.FORGE_AT)
+    crisp = {"speck": STAIN_SPECK}, {"soft_edge": STAIN_EDGE, "flow": STAIN_FLOW, "clear": STAIN_CLEAR}
+    bare = ip.calm(bare, np.ones_like(known), **(crisp[0] if name == SPELL else {}))
+    iron = ip.forged(bare[..., :3], np.ones_like(known), forge, SIZE, ip.FORGE_AT, **(crisp[1] if name == SPELL else {}))
     iron = mf.lips(iron, art, x, y, fine[:SIZE[1], :SIZE[0]] / fine.std())
     for at in pane.wells:
         iron = well(iron, art, at, x, y, rough)
@@ -213,7 +218,10 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
     for shapes in pane.brasses:
         shade = np.maximum(shade, np.clip(depth_of(shapes, x - right, y - down) / (2 * SHADE_SOFT) + 0.5, 0, 1))
     iron = ip.over(iron, ip.BLACK[None, None], SHADE_DEEP * ndi.gaussian_filter(shade, 0.3 * K))
-    iron = ip.shadow(iron, pane.sockets + pane.domes, x, y, K)
+    iron = ip.shadow(iron, pane.sockets, x, y, K)
+    for at in pane.domes:                                 # in the original a thin dark line at the lower right, no more
+        far = np.hypot(x - at.x - DOME_SHADE[0], y - at.y - DOME_SHADE[0])
+        iron = ip.over(iron, ip.BLACK[None, None], DOME_SHADE[2] * np.clip((at.outer - far) / DOME_SHADE[1] + 0.5, 0, 1))
 
     picture = iron
     for shapes, field in zip(pane.brasses, pane.fields):
@@ -245,7 +253,7 @@ def pane_picture(name: str, art: np.ndarray, forge: np.ndarray, fine: np.ndarray
         picture = ip.button(picture, art, at, x, y, SIZE, grain)
         picture = ip.over(picture, ip.BLACK[None, None], np.clip((at.dome - np.hypot(x - at.x, y - at.y)) * K + 0.5, 0, 1))      # the game lays the marker's dome
     for at in pane.domes:
-        picture = ip.button(picture, art, at, x, y, SIZE, grain)
+        picture = ip.button(picture, art, at, x, y, SIZE, grain, worked=DOME_RING)
     picture = ip.sockets(picture, pane.sockets, x, y, K)
     ends = np.clip((x - mf.END) / 0.9 + 0.5, 0, 1) + np.clip((y - 105.9) / 0.9 + 0.5, 0, 1)
     picture = ip.over(picture, ip.BLACK[None, None], 0.95 * np.clip(ends, 0, 1))
