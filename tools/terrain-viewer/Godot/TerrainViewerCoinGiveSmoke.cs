@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
         var gold = session.QueryGold();
         int Lying() => panel.ViewForSelfTest!.Loot.Where(line => line.StackKind is { Type: SessionItemType.Gold }).Sum(line => line.Units);
         var before = Lying();
+        // frames: a release reaches the app by a deferred call, within a few frames
         async Task Frames(Func<bool> done) { for (var frame = 0; frame < 8 && !done(); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         Vector2 Coins()
         {
