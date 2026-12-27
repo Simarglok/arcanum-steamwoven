@@ -168,7 +168,7 @@ public partial class ViewerToolsApp
             Require(hosted == fourth.Made.Count, $"the AI host of the landing's window holds the made critters: {hosted} of {fourth.Made.Count}");
             // The host may have walked one that saw the hero already: only those still on their tile are asked.
             var faced = fourth.Made.Where(o => landed!.Tile(o.Entity) == o.Cell).ToArray();
-            Require(faced.All(o => (int?)landed.FacingOf(o.Entity) == Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, new(checked((int)marker.X), checked((int)marker.Y)))), $"the critters face the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y} {landed!.FacingOf(o.Entity)}"))}");
+            Require(faced.All(o => (int?)landed!.FacingOf(o.Entity) == Arcanum.Simulation.Combat.LineOfFireRules.Rotation(o.Cell, new(checked((int)marker.X), checked((int)marker.Y)))), $"the critters face the marker: {string.Join(";", fourth.Made.Select(o => $"{o.Cell.X},{o.Cell.Y} {landed!.FacingOf(o.Entity)}"))}");
             GD.Print($"{Tag} encounters journey made={fourth.Made.Count} marker=({marker.X},{marker.Y}) actor-off={off} hosted={hosted} target={target} steps={steps}");
 
             GD.Print("ARC-WORLD-1159 native-smoke encounters PASS " + System.Text.Json.JsonSerializer.Serialize(new { Prototype = prototype, Map = third.Made.Count, LockMs = WorldMapEncounterLockMs }));
