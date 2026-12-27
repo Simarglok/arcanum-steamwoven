@@ -19,6 +19,8 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **Look at every palette before writing the words.** The signs on the blade of the enchanted sword exist only in its other palettes; the prompt had named them for the first one.
 - **One light from the upper left**, light and dark where the original has them.
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
+- **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
+- **The painter invents letters.** See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
 
 ## Steps of a group
@@ -39,6 +41,8 @@ The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its pl
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
+
+Every picture also gets `soft.png`, its original enlarged smoothly: the hard one shows the colours, the soft one the parts.
 
 ## Several items in one picture
 
@@ -77,6 +81,14 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 | `detail_ratio` | fine detail against the original enlarged smoothly | at least 1.2; 0.75 when the original itself has more than 12 |
 
 The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outline_p95` 1.0, `colour` 2.3, `rim` at least 0.5, `detail_ratio` 1.3 to 2.7. An original that is all contrast by itself has the lower limit: four of the pilot, of which two need it (old gears 0.88, the slanting worn sword 1.04).
+
+## Writing
+
+The owner refused invented letters on 2026-12-27. Writing on a label, letter or paper is real English, spelled correctly, from the game's own texts where it has them, with the maker the game names. The places of the lines, print or handwriting and their strength are those of the original.
+
+The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, and the ink takes the light and the wear of the paper. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+
+`sheet --notes FILE.json` prints a line under an item, for example the text used.
 
 ## One drawing, several pictures
 
