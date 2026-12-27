@@ -127,6 +127,7 @@ Accepted pictures are `final` in `archive/ARC-UI-6181/` and are not installed ye
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
 | Potions, herbs, food ([#6181](https://github.com/Simarglok/arcanum-steamwoven/issues/6181)) | 30: 28 drawn (4028 and 4079 by the pilot), 2 by rule | wine 4031, water 4051, tea 4074, absinthe 4075 |
+| Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004. NOT READY: the newspaper 8006 is drawn again | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
 
 Common to these groups:
 
