@@ -133,7 +133,7 @@ public sealed class AreaCompanionLoyaltyTests
     }
 
     [TestMethod]
-    public void A_following_companions_ai_tick_runs_the_loyalty_step_unless_its_follow_goal_lives()
+    public void A_following_companions_ai_tick_runs_the_loyalty_step_unless_a_run_of_its_walk_lives()
     {
         var f = Load();
         using var session = ConversationSessionFixture.Create();
@@ -161,8 +161,9 @@ public sealed class AreaCompanionLoyaltyTests
         Assert.AreEqual(0, group.Loyalty(session, pc.State, SimulationTime.At(99_600, 1000), Facts).Count, "0.8 s back: still waits");
         Assert.AreEqual(1, group.Loyalty(session, pc.State, SimulationTime.At(0), Facts).Count);
 
-        // While its follow goal lives the step does not run (decision D5), and the marks stay.
-        companion.FollowGoal = true;
+        // While a run of its walk lives (here an ordered one) the step does not run (decision D5), and the marks stay.
+        Assert.IsTrue(companion.Follow.WalkTo(new(8, 1), companion.Grid.State.Time));
+        Assert.IsTrue(companion.FollowGoal);
         Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
         var gated = group.Loyalty(session, pc.State, SimulationTime.At(110), Facts).Single();
         Assert.AreEqual((GameSessionDisposition.NoChange, LoyaltyStepKind.GoalRunning), (gated.Result.Disposition, gated.Result.Step!.Value.Kind));
@@ -218,15 +219,17 @@ public sealed class AreaCompanionLoyaltyTests
     }
 
     [TestMethod]
-    public void An_approach_starts_the_follow_goal_and_it_lives_after_arrival()
+    public void The_loyalty_step_waits_for_the_run_after_the_hero_and_runs_again_once_the_companion_has_come_up_to_him()
     {
         var f = Load();
         using var session = ConversationSessionFixture.Create();
         var group = AreaCompanionGroup.Create([f.Template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
         var companion = group.Companions.Single();
-        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, companion.Entity).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
         var pc = new AreaGridSession(f.Steps, SimulationTime.At(0), StepDuration.Of(1)) { Occupancy = group.OccupancyForPc };
+        var state = new AreaConversationState(session, new(1), [companion.Entity], 50);
         var time = 0;
+        var kinds = new List<(bool Alive, LoyaltyStepKind Kind)>();
         void Frames(int count, NeighborDirection? walk = null)
         {
             for (var i = 0; i < count; i++)
@@ -235,18 +238,48 @@ public sealed class AreaCompanionLoyaltyTests
                 var input = walk is { } d && i == 0 ? new[] { new InputBatch(SimulationTime.At(time, 4), [MovementInput.Set(time, ActorIntent.Toward(d))]) } : [];
                 pc.Advance(frontier, input);
                 group.Drive(session, pc.State, frontier);
+                var alive = companion.Follow.Route.Status == RouteFollowStatus.Following || companion.Grid.State.Phase != MovementPhase.Settled;
+                foreach (var (_, result) in group.Loyalty(session, pc.State, frontier, Facts)) kinds.Add((alive, result.Step!.Value.Kind));
             }
         }
+        void Arm() => Assert.AreEqual(GameSessionDisposition.Changed, session.AdjustReaction(session.Version, companion.Entity, state.NpcFactsFor(0), state.PcFacts, -5).Disposition);
         Frames(4);
         Assert.IsFalse(companion.FollowGoal, "next to the PC it holds");
+        Arm();
         Frames(4 * 9 - 1, NeighborDirection.XPlus);
         Frames(1); pc.Advance(SimulationTime.At(++time, 4), [new(SimulationTime.At(time, 4), [MovementInput.Set(time, ActorIntent.Neutral)])]);
         Frames(4 * 14);
         Assert.AreEqual(RouteFollowStatus.Arrived, companion.Follow.Route.Status);
-        Assert.IsTrue(companion.FollowGoal, "the original's follow goal does not end by itself");
+        Assert.IsFalse(companion.FollowGoal, "the arrival ended the whole run");
+        Assert.IsTrue(kinds.Any(k => k.Alive), "setup: a pass came during the run");
+        Assert.IsTrue(kinds.All(k => k.Kind == (k.Alive ? LoyaltyStepKind.GoalRunning : LoyaltyStepKind.Stayed)), string.Join(' ', kinds));
+        Assert.AreEqual(CompanionLoyalty.None, session.QueryCompanion(companion.Entity).Loyalty);
+        // Armed again after the walk: the next pass settles it.
+        Arm();
+        Frames(4);
+        Assert.AreEqual(CompanionLoyalty.None, session.QueryCompanion(companion.Entity).Loyalty, "the step runs at the pass after the arrival");
         Assert.AreEqual(GameSessionDisposition.Changed, session.WaitParty(session.Version, companion.Entity).Disposition);
         Frames(1);
         Assert.IsFalse(companion.FollowGoal, "waiting ends it");
+    }
+
+    // 0x4AC380 asks the follow starter before it tests for a run: beyond the start distance a run was just started, also one that finds no way; a follower that cannot act starts none (0x4348E0).
+    [TestMethod]
+    [DataRow(FollowHold.Entangled, 11, LoyaltyStepKind.GoalRunning), DataRow(FollowHold.Held, 11, LoyaltyStepKind.Left), DataRow(FollowHold.Entangled, 9, LoyaltyStepKind.Left)]
+    public void Beyond_the_start_distance_a_follower_without_a_way_does_not_judge_the_hero_but_one_that_cannot_act_does(FollowHold hold, int hero, LoyaltyStepKind expected)
+    {
+        var f = Load();
+        using var session = ConversationSessionFixture.Create();
+        var group = AreaCompanionGroup.Create([f.Template], f.Steps, AreaChart.Exterior, session, new(1), SimulationTime.At(0));
+        var companion = group.Companions.Single();
+        group.HoldOf = _ => hold;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.JoinParty(session.Version, companion.Entity, Facts(companion)!, false).Disposition);
+        // The companion stands on (5,1): the hero is 6 tiles away, or 4.
+        var pc = MovementState.CreateSettled(new ActorBinding("CHART", "HERO", "TEST", "CAP", "CAP_FP", "PROFILE", "INPUT_FP", 1), new CellCoord(hero, 1), SimulationTime.At(1), NeighborDirection.XPlus);
+        group.Drive(session, pc, SimulationTime.At(1));
+        Assert.IsFalse(companion.FollowGoal, "no run lives");
+        var step = group.Loyalty(session, pc, SimulationTime.At(1), c => AreaCompanionRoster.Facts(c.Facts, 0, -1000)).Single().Result.Step!.Value;
+        Assert.AreEqual(expected, step.Kind);
     }
 
     private sealed class Objects(string entity) : IAreaEventObjects

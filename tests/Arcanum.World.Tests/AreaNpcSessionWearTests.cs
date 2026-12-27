@@ -375,6 +375,8 @@ public sealed class AreaNpcSessionWearTests
         Assert.IsNull(change.Item);
         Assert.AreEqual(BodyArmorArtRules.WornArt(stored, stored, null)!.Value, art);
         Assert.AreNotEqual(stored, art, "the art is no longer the map art");
+        Assert.AreEqual(art, AreaNpcWornArt.Now(row, guard, session, Use), "the art the body has now");
+        Assert.AreEqual(stored, AreaNpcWornArt.Now(row, Entity(5), session, Use), "an NPC that changed nothing has its row's");
 
         var decoded = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture()));
         var snapshot = decoded.Snapshot!;
@@ -383,6 +385,9 @@ public sealed class AreaNpcSessionWearTests
         Assert.AreEqual(GameSessionFailure.None, again.Attach(restored));
         Assert.IsNull(restored.QueryNpcBodyArmorChange(guard)!.Item, "the loaded session still derives the change although the slot equals the data's");
         Assert.AreEqual(art, AreaNpcWornArt.Changed(row, guard, restored, Use), "derived again after a load");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteTraitArt(session.Version, guard, new(5, 1)).Disposition);
+        Assert.AreEqual((12u << 28) | (5u << 23) | (1u << 4), AreaNpcWornArt.Now(row, guard, session, Use)!.Value & 0xFFF007F0u, "a polymorphed NPC has the monster art of its species, whatever it wears");
     }
 
     // ARC-SCRIPT-2351 (AR8): get armor of an NPC the session never dressed whose map-data body armour was taken off since. The removal's wield-off hook sets the art's armour part to 0 (AR2), so the stored part no longer stands;

@@ -147,6 +147,16 @@ public sealed partial class GameSessionOwner
             if (step.Outcome == GoalInterruptOutcome.MarkedDone) _goalMarkedBySession.Add(step.Handle);
     }
 
+    /// <summary>Whether an ended run of <paramref name="owner"/> with one of <paramref name="goals"/> still waits for its host's end nodes (<see cref="DrainGoalEnds"/>): until then the host shows the art from before them.</summary>
+    public bool GoalEndWaits(string owner, params ReadOnlySpan<GoalType> goals)
+    {
+        foreach (var end in _goalEndsUnclaimed)
+            if (end.Run.Owner == owner)
+                foreach (var frame in end.Run.Frames)
+                    if (goals.Contains(frame.Goal)) return true;
+        return false;
+    }
+
     private void Unclaimed(IEnumerable<GoalRunEnd> ended)
     {
         _goalEndsUnclaimed.AddRange(ended);

@@ -1,6 +1,7 @@
 using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
+using Arcanum.World;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
@@ -69,6 +70,7 @@ public partial class ViewerToolsApp
             var centre = view!.SlotCentreForSelfTest(0);
             GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
             Require(_hotkeyDescriptionsForSelfTest == described + 1, "hovering slot 0 described the spell");
+            var mark = await MaintainMarkSmokeAsync(session, at!, centre, Require);
 
             _gameBarSoundsForSelfTest.Clear();
             var stops = _maintainStopsForSelfTest;
@@ -79,9 +81,19 @@ public partial class ViewerToolsApp
                 "the slot played 3000 then 3001: " + string.Join(",", _gameBarSoundsForSelfTest.Select(s => s.Id)));
             Require(_maintainStopsForSelfTest == stops + 1 && session.QuerySpellRuns()[run.Value] is null, "the click ended the spell");
             Require(session.QueryMaintainBar().SameAs(MaintainBar.Empty), "the bar is empty again");
+            // the same for a spell held on the NPC (a run the NPC resists or that ends at once leaves the hero's case alone).
+            if (at == SessionSpellCaster.Hero && StartMaintainedSpellForSmoke(session, npc, [npc]) is { } held)
+            {
+                await Frames(3);
+                GetViewport().PushInput(new InputEventMouseMotion { Position = away, GlobalPosition = away });
+                GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
+                mark += "," + await MaintainMarkSmokeAsync(session, npc, centre, Require);
+                _spellCaster!.Act(new(SessionSpellRunActionKind.ForceEnd, held.Run));
+                await Frames(2);
+            }
             Require(view!.SlotArtForSelfTest(0) is { } empty && empty == _gameBarPanel!.ArtFrame(AreaMaintainBarLayout.SlotArt(0)), "slot 0 shows its slot art again");
             GD.Print($"ARC-MAGIC-026 native-smoke maintain-bar PASS spell={spell.Data.Number} target={(at == SessionSpellCaster.Hero ? "hero" : "npc")} "
-                + $"open={open} run={run}");
+                + $"open={open} run={run} marks={mark}");
         }
         finally
         {
@@ -95,9 +107,57 @@ public partial class ViewerToolsApp
         }
     }
 
+    /// <summary>with the pointer just moved onto the slot at <paramref name="centre"/>, the spell's object <paramref name="held"/> has the hover's two rings and no text
+    /// of its own; they stay when the pointer leaves the slot for the bar (0x54DC80) and go when it meets the world (0x553A70). <c>ARC_AREA_MAINTAIN_MARK_CAPTURE</c>: a prefix for pictures with and without the mark.</summary>
+    private async Task<string> MaintainMarkSmokeAsync(GameSessionOwner session, string held, Vector2 centre, Action<bool, string> require)
+    {
+        async Task Frame()
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
+        var name = held == SessionSpellCaster.Hero ? "hero" : "npc";
+        var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_MAINTAIN_MARK_CAPTURE");
+        async Task Picture(string state)
+        {
+            await Frame();
+            if (!string.IsNullOrWhiteSpace(capture)) require(GetViewport().GetTexture().GetImage().SavePng($"{capture}-{name}-{state}.png") == Error.Ok, "mark capture saved");
+        }
+        var key = held == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel : _spellCastMap?.Row(held)?.Key;
+        await Picture("marked");
+        require(key is not null && _maintainMark.Key == key, $"the slot's hover marks the spell's object {name}: {_maintainMark.Key} expected {key}");
+        require(_canvas!.AreaRing?.Target == key, $"the rings are on the {name}: {_canvas.AreaRing?.Target}");
+        var arts = HoverRingContent() is { } content && content.Art(_ringArts.Under) is not null && content.Art(_ringArts.Over) is not null;
+        require(!arts || _canvas.AreaRingDrawnForSelfTest() is ({ }, { }), $"both rings are drawn at the {name}");
+        require(HoverWindowForSelfTest is null, "no text names the object");
+        // Off the slot, onto a bare part of the top strip.
+        var bare = centre + new Vector2(-60, 0);
+        GetViewport().PushInput(new InputEventMouseMotion { Position = bare, GlobalPosition = bare });
+        await Frame();
+        require(_canvas.AreaRing?.Target == key, "leaving the slot keeps the mark");
+        // The Esc menu's start takes the mark away with the pointer still on the bar; back on the slot it is made again.
+        OpenMainMenu(AreaMainMenuTexts.Project("smoke"), AreaMenuWindow.InPlay);
+        await Frame();
+        require(MainMenuOpen && _maintainMark.Key is null && _canvas.AreaRing is null, "the menu's start takes the mark away");
+        EndMainMenu("maintain mark smoke");
+        await Frame();
+        GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
+        await Frame();
+        require(_canvas.AreaRing?.Target == key, "the slot marks again");
+        // The world view (the self-test's pointer, over a spot that holds no object or another one).
+        HoverAtForSelfTest(GetViewport().GetVisibleRect().Size / 2 + new Vector2(180, 90));
+        require(_maintainMark.Key is null, "the pointer over the world takes the mark away");
+        await Picture("plain");
+        require(HoverKeyForSelfTest == key || _canvas.AreaRing?.Target != key, "and the rings with it");
+        HoverReleaseForSelfTest();
+        // Back onto the slot for the caller's click.
+        GetViewport().PushInput(new InputEventMouseMotion { Position = centre, GlobalPosition = centre });
+        return name;
+    }
+
     // The first maintained college spell (from the data, no spell named: a maintenance period, magic, an icon, no damage at BEGIN) that the hero can start at itself or else at <paramref name="npc"/>, released
     // at once (no casting goal is played) and holding a slot of the maintain bar (its first maintenance tick took it); its run, record and target, or null. Shared by the maintain-bar and the saved-runs stages.
-    private (int Run, SessionSpellRecord Spell, string At)? StartMaintainedSpellForSmoke(GameSessionOwner session, string npc)
+    private (int Run, SessionSpellRecord Spell, string At)? StartMaintainedSpellForSmoke(GameSessionOwner session, string npc, string[]? targets = null)
     {
         var caster = _spellCaster!;
         bool Maintained(SessionSpellRecord r) => r.Run is { MaintainPeriod: > 0, Technology: false } && r.Data.Number < SpellRecord.CollegeSpells
@@ -105,7 +165,7 @@ public partial class ViewerToolsApp
             && !r.Of(SpellRunAction.Begin).Any(c => c.Type == SpellComponentType.Damage);
         foreach (var candidate in _spellRecords!.Where(Maintained))
         {
-            foreach (var target in new[] { SessionSpellCaster.Hero, npc })
+            foreach (var target in targets ?? [SessionSpellCaster.Hero, npc])
             {
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Fatigue = 1000 });
                 var attempt = caster.CastAt(SessionSpellCaster.Hero, candidate.Data.Number, target, SpellLocation.None);

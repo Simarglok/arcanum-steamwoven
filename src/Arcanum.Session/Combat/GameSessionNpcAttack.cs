@@ -732,12 +732,11 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-3975, ARC-WORLD-5002 (AQ3, AQ5): the aptitude adjustment of the sector it stands in, first: the build's own monstrous test then clamps the resistance in every sector.
         npc = WithNpcSector(npc);
         npc = npc.WithUnarmedBody(UnarmedBodyOf(npc.Entity, npc.DataSpellFlags));
-        // ARC-COMBAT-1832: the invulnerable flag a script's toggle wrote (the written object flags over the data's) reaches the combatant the damage step reads.
-        if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } written)
-            npc = npc.WithInvulnerable((written.Object(npc.Facts.Traits.HasFlag(LifeTraits.Invulnerable) ? InvulnerableObjectFlag : 0) & InvulnerableObjectFlag) != 0);
         // ARC-MAGIC-1323: the undead bit (and so the monstrous test) a spell wrote over the data's critter flags.
         if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } writtenCritter)
             npc = npc.WithWrittenMonstrousBits(unchecked((uint)writtenCritter.Critter(unchecked((int)npc.MonstrousBits))));
+        // The stoned, paralysed and invulnerable flags the session wrote over the data's reach the combatant too: the damage step (0x4B4390), the dodge and the checks read the fields as they are now.
+        npc = npc.WithTraits(WithWrittenTraits(npc.Entity, npc.Facts.Traits));
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.
         npc = npc.WithSpeedShift(TempusFugitShiftOf(npc.Entity, npc.DataSpellFlags));
         // No session list and no host rules for the loaded one: its entries have no changes, nothing to apply (the common case, kept cheap).

@@ -32,8 +32,8 @@ internal sealed partial class ViewerSound
         var cycles = host.TakeSoundCycles();
         var loops = host.LoopSounds().ToArray();
         if (_eyeCandyVoices.Count > 0) StopEyeCandyVoices(key => !loops.Any(l => l.Run == key.Run && l.Entry == key.Entry));
-        // A cover (the hero's death, a movie) has the scene's sound locked: the loops start again after it.
-        if (loops.Length == 0 || _audio is null || AreaSoundCatalog() is not { } catalog || _client.HeroDeathCovering || _client.MovieCovering) return;
+        // The hero's death, a movie or a journey has stopped the world's sound: the loops start again after it.
+        if (loops.Length == 0 || _audio is null || AreaSoundCatalog() is not { } catalog || WorldSilent) return;
         foreach (var loop in loops)
         {
             if (!_eyeCandyVoices.TryGetValue((loop.Run, loop.Entry), out var voice))

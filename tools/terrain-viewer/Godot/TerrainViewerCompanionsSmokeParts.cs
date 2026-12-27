@@ -76,13 +76,13 @@ public partial class ViewerToolsApp
             var plans = companion.Follow.Route.PlannedSegments;
             Require(FollowDistanceRules.Distance(cell, pc) <= FollowDistanceRules.Range && companion.Grid.State.Phase == MovementPhase.Settled,
                 $"Virgil followed within 2: {cell} vs PC {pc}; {group()}");
-            // ARC-WORLD-045 (decision D5): his follow goal lives on after he arrived, so the loyalty step does not run; the reaction
+            // ARC-WORLD-045 (ledger OL19): his arrival ended the run, so the loyalty step runs again at his next AI tick; the reaction
             // goes back to what it was before the check.
-            Require(companion.FollowGoal && _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, -5).Disposition
-                == GameSessionDisposition.Changed, "armed again while his follow goal lives");
-            for (var i = 0; i < 8; i++) AreaSmokeFrame();
-            Require(_areaSession.QueryCompanion(companion.Entity).Loyalty == reactionMarks,
-                "no loyalty step while his follow goal lives: " + _areaSession.QueryCompanion(companion.Entity));
+            Require(!companion.FollowGoal && _areaSession.AdjustReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, -5).Disposition
+                == GameSessionDisposition.Changed, "armed again after his arrival");
+            for (var i = 0; i < 8 && _areaSession.QueryCompanion(companion.Entity).Loyalty != CompanionLoyalty.None; i++) AreaSmokeFrame();
+            Require(_areaSession.QueryCompanion(companion.Entity) is { Loyalty: CompanionLoyalty.None, Standing: CompanionStanding.Following },
+                "the loyalty step runs after he came up to the hero: " + _areaSession.QueryCompanion(companion.Entity));
             Require(_areaSession.SetReaction(_areaSession.Version, companion.Entity, state.NpcFactsFor(speaker.Index), state.PcFacts, reactionBefore).Disposition != GameSessionDisposition.Rejected
                 && state.Reaction(speaker.Index) == reactionBefore, "his reaction restored");
             // Frame the PC (an earlier stage may have left the camera elsewhere), then observe the drawn submission.

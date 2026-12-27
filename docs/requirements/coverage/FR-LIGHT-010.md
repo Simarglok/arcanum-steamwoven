@@ -14,7 +14,7 @@ Night scenery itself follows the hour since ARC-RENDER-5759 ([R5759-1 to R5759-5
 
 In the original a sector load at night brings a broken night lamp back before its respawn ([#6292](https://github.com/Simarglok/arcanum-steamwoven/issues/6292)).
 
-The original's errors A1, A2 and the skip of flag 0x400 are not reproduced (owner decision 2026-10-21).
+The original's errors A1 and A2 are not reproduced (owner decision 2026-10-21). Scenery flag 0x400 means broken: such a scenery has no light at any hour until its respawn ([R6293-1](../../research/ledger/ARC-RENDER-6293.md)).
 
 ## Documents
 

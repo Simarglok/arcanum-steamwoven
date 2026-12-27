@@ -283,6 +283,18 @@ public sealed class AreaWorldMapArtTests
     }
 
     [TestMethod]
+    public void A_refused_teleport_is_message_640_of_worldmap_mes_as_a_stored_message_with_no_words_of_ours()
+    {
+        CollectionAssert.Contains(AreaWorldMapArtContent.TextNumbers.ToArray(), 640, "the loader reads the text");
+        var none = AreaWorldMapArtContent.Empty("none");
+        Assert.IsNull(none.TeleportRefused, "a file without the text: nothing is posted");
+        Assert.IsNull((none with { Texts = new Dictionary<int, string> { [640] = "" } }).TeleportRefused, "an empty text: nothing is posted");
+        var entry = (none with { Texts = new Dictionary<int, string> { [610] = "other", [640] = "Synthetic refusal." } }).TeleportRefused;
+        Assert.AreEqual(AreaMessageEntry.Text(AreaMessageKind.Message, "Synthetic refusal."), entry);
+        Assert.IsTrue(entry!.Stored, "type 4 is kept in the message history");
+    }
+
+    [TestMethod]
     public void The_texts_and_colours_of_worldmap_mes_are_read_with_defaults()
     {
         Assert.AreEqual(((byte)254, (byte)248, (byte)236), AreaWorldMapArtContent.ParseColour("254, 248, 236"));

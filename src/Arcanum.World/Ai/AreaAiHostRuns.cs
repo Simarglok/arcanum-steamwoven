@@ -107,6 +107,7 @@ public sealed partial class AreaAiHost
         GoalStepClosed();
         ObserveHeroMode();
         ObserveInserts();
+        RestoreCastClips();
     }
 
     // ARC-RENDER-5144: whether the NPC's walk goes on past the cell it stands on (asked only for one that carries a pixel offset): a live run whose path holds that cell before its end.

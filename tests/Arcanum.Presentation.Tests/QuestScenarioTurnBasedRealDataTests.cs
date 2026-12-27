@@ -244,6 +244,41 @@ public sealed class QuestScenarioTurnBasedRealDataTests
         scene.Session.SelectRules(RuleMode.Steamwoven);
     }
 
+    // Ledger R6263: a Shift use out of reach in the hero's own turn of a real round.
+    [TestMethod, TestCategory("RealData")]
+    public void A_shift_use_out_of_reach_costs_the_turn_under_Original_only()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, combat) = (scene.World, scene.Combat);
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        var cell = world.HeroCell;
+        long Away(AreaInventoryTarget thing) => Math.Max(Math.Abs(thing.Row.WorldX!.Value - (long)cell.X), Math.Abs(thing.Row.WorldY!.Value - (long)cell.Y));
+        var things = world.Containers().Where(thing => Away(thing) > 3).OrderBy(Away).ToArray();
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            scene.Session.SelectRules(mode);
+            // The nearest container more than its use range away that the hero can reach: one with no way there keeps the turn in both.
+            var refused = false;
+            world.Actions.NoWalkEnds.Clear();
+            foreach (var thing in things)
+            {
+                scene.Subturn("the hero's subturn");
+                var (starts, points) = (scene.Session.QueryCombatSubturnStarts(), scene.Round.ActionPoints);
+                if (world.ClickContainer(thing, shift: true).Outcome != HeroRequestOutcome.Done) continue;
+                scene.Until(() => world.Actions.Runs.UseRun is null, 60, "the order ended");
+                refused = world.Actions.NoWalkEnds.Contains(thing.Entity);
+                if (!refused) continue;
+                Assert.AreEqual(cell, world.HeroCell, "no step");
+                Assert.AreEqual(mode == RuleMode.Original, scene.Session.QueryCombatSubturnStarts() > starts, $"{mode}: the turn passed on");
+                if (mode == RuleMode.Steamwoven) Assert.AreEqual((true, points), (scene.HeroTurn, scene.Round.ActionPoints), "the turn and its points are kept");
+                break;
+            }
+            Assert.IsTrue(refused, $"{mode}: a container out of reach in {things.Length}");
+        }
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void A_round_charges_the_walk_and_the_attack_passes_the_turn_and_ends_with_the_setting_or_the_combat_mode()
     {

@@ -1,4 +1,6 @@
+using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
@@ -18,6 +20,37 @@ public partial class ViewerToolsApp
         require(host.ActionPose(npc, host.NowMs) is not null, $"the skill clip began: {host.TraceOf(npc)?.Perform} {host.TraceOf(npc)?.Step}");
         await WatchNpcClipAsync(host, npc, "skill", frame, require);
         return DrawnNpcClip(npc, 12, 8, "skill", require);
+    }
+
+    // Part of the stage "npc-cast": Kerghan's fighting form (prototype file 27388), made beside the hero, casts his Attack Spell (208) at an NPC, and its body, a created critter's, shows the casting animation 14 of its own ART
+    // (ledger R6284). When the spell leaves is the headless QuestScenarioKerghanCastRealDataTests'.
+    private async Task<string> KerghanCastClipAsync(AreaAiHost host, string target, Action frame, Action<bool, string> require)
+    {
+        const int form = 27388, spell = 208;
+        var session = _areaSession!;
+        var at = HeroWorldCell()!.Value;
+        var made = session.CreateObject(session.Version, SessionCreatedKind.Critter, form, new(host.Scene.RuntimeMap), new CellCoord(at.X + 3, at.Y + 3)).Object?.Entity;
+        require(made is not null, "his form is made");
+        try
+        {
+            SyncCreatedCritters(session, host);
+            // frames: the new body is drawn within a few of them
+            for (var i = 0; i < 10; i++) { frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            _bodies.ActionFramesOf = [];
+            await NpcClipShotAsync("cast-stand", require);
+            var answer = host.ScriptCast(made!, target, spell, free: true, unresistable: true);
+            // frames: each iteration is a synthetic world frame of the caller's
+            for (var i = 0; i < 40 && host.ActionPose(made!, host.NowMs) is null; i++) frame();
+            require(host.ActionPose(made!, host.NowMs) is { Play.Clip.Frames: 10 }, $"the casting clip of his own ART began: {answer} {host.TraceOf(made!)?.Cast}");
+            await WatchNpcClipAsync(host, made!, "cast", frame, require);
+            return DrawnNpcClip(made!, 14, 9, "cast", require);
+        }
+        finally
+        {
+            _bodies.ActionFramesOf = null;
+            session.DestroyCreatedObject(session.Version, made!);
+            SyncCreatedCritters(session, host);
+        }
     }
 
     // Runs the clip on the NPC's body to its end, with a picture of each new frame when asked for.
