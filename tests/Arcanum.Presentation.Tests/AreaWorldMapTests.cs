@@ -3,6 +3,7 @@ using Arcanum.Data.Maps;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Travel;
@@ -336,6 +337,61 @@ public sealed class AreaWorldMapTests
         Assert.AreEqual(removal.Landing, map.Landing);
         Assert.AreEqual(0, map.Waypoints.Count);
         Assert.AreEqual(-1, map.Selected);
+    }
+
+    [TestMethod]
+    [DataRow("arrival")]
+    [DataRow("cancel")]
+    [DataRow("last waypoint removed")]
+    [DataRow("next segment refused")]
+    [DataRow("window closed")]
+    public void The_followers_stop_their_attacks_at_the_start_and_every_end_of_the_journey_lifts_it(string end)
+    {
+        const string follower = "oid:follower";
+        using var session = ConversationSessionFixture.Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, follower).Disposition);
+        bool NoAttack() => session.QueryDanger(follower).Flags.HasFlag(DangerFlags.NoAttack);
+        var pass = false; var stops = 0;
+        AreaWorldMap map = null!;
+        map = new AreaWorldMap(Data(), session, Sector(5, 10))
+        {
+            TravelCheck = () => pass,
+            StopPartyAttacks = () =>
+            {
+                stops++;
+                Assert.IsTrue(map.Travelling, "the party is switched off before it stops (0x5615D0)");
+                Assert.AreEqual(GameSessionDisposition.Changed, session.StopAttacking(session.Version, new() { Combatant = SessionCombatant.Hero }).Disposition);
+            },
+        };
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(8, 10), Width)));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(1));
+        Assert.AreEqual(AreaWorldMapRefusal.ActionsRefused, map.Start());
+        Assert.AreEqual((0, false), (stops, NoAttack()), "a refused start stops nobody");
+        pass = true;
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        map.Step(_ => { });
+        Assert.AreEqual((1, true), (stops, NoAttack()), "on the way");
+        switch (end)
+        {
+            case "arrival": while (map.Travelling) { Assert.IsTrue(NoAttack(), "through every waypoint"); map.Step(_ => { }); } break;
+            case "cancel": map.Cancel(); break;
+            case "last waypoint removed": Assert.AreEqual(AreaWorldMapRemoved.RemovedAndLeftTravel, map.RemoveWaypoint().Result); break;
+            case "next segment refused": pass = false; while (map.Travelling) map.Step(_ => { }); break;
+            default: map.Close(); break;
+        }
+        Assert.IsFalse(map.Travelling);
+        Assert.AreEqual((1, false), (stops, NoAttack()), end);
+    }
+
+    [TestMethod]
+    public void Closing_the_map_without_a_journey_leaves_a_back_off_order_in_force()
+    {
+        const string follower = "oid:follower";
+        using var session = ConversationSessionFixture.Create();
+        session.ForceJoinParty(session.Version, follower);
+        session.StopAttacking(session.Version, new() { Combatant = SessionCombatant.Critter(follower) });
+        new AreaWorldMap(Data(), session, Sector(5, 10)).Close();
+        Assert.IsTrue(session.QueryDanger(follower).Flags.HasFlag(DangerFlags.NoAttack));
     }
 
     [TestMethod]

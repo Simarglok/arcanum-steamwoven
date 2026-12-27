@@ -274,7 +274,7 @@ public partial class TerrainViewerApp
         var onStart = _readyArea!.Snapshot.RuntimeMap == _worldMapData!.Data!.StartRuntime && townNumber == 0;
         // ARC-MAGIC-038: the teleport mode picks areas from any map (0x5618B0), so its view takes a position off the start map too, the location of the map's own area, and the picture's clicks reach the pick.
         TravelLocation? start = onStart ? new(cell.X, cell.Y) : teleport ? AreaSpellTeleport.MapAreaLocation(_worldMapData.Data, _readyArea.Snapshot.RuntimeMap) ?? default(TravelLocation) : null;
-        var worldMap = _worldMap = new AreaWorldMap(_worldMapData.Data, _areaSession!, start) { TravelCheck = WorldMapTravelCheck };
+        var worldMap = _worldMap = new AreaWorldMap(_worldMapData.Data, _areaSession!, start) { TravelCheck = WorldMapTravelCheck, StopPartyAttacks = StopPartyForWorldMap };
         if (_worldMapPanel is null) CreateWorldMapPanel();
         _worldMapPanel!.SetArtLook(art);
         StopWorldRoute("ROUTE_STOPPED_BY_WORLD_MAP");
@@ -544,6 +544,12 @@ public partial class TerrainViewerApp
         return true;
     }
 
+    // The followers stop their fights as the journey is entered (0x4AA4A0); the map object lifts it at every end.
+    private void StopPartyForWorldMap()
+    {
+        if (AreaAiHostNow()?.StopPartyAttacks() is { } stop) GD.Print($"world map journey: followers stopped={stop.Steps.Count} result={stop.Disposition} {stop.Failure}");
+    }
+
     private protected void RenderWorldMap(string? message)
     {
         _worldMapMessage = message;
@@ -652,6 +658,7 @@ public partial class TerrainViewerApp
     {
         if (_worldMapPanel is null || !WorldMapOpen) { _worldMap = null; return; }
         GD.Print("ARC-UI-048 world map closed");
+        if (_worldMap is { } map && ReferenceEquals(map.Session, _areaSession)) map.Close();
         // MIG12 S8: a journey that ended any way (landing, cancel, the panel closed) leaves no travel step behind.
         _areaSession?.CancelRealStep(SessionRealStep.WorldMapStep); _sound.StopTravelMusic();
         CloseWindowMode(InterfaceMode.WorldMap); _worldMap = null; _teleportMode = null;

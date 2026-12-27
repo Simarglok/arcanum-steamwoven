@@ -46,13 +46,14 @@ public sealed partial class QuestWorld
         var data = WorldData;
         var onStart = MapNumber == data.StartRuntime;
         TravelLocation? start = onStart ? new(checked((uint)HeroCell.X), checked((uint)HeroCell.Y)) : null;
-        return _openMap = new AreaWorldMap(data, Session, start);
+        return _openMap = new AreaWorldMap(data, Session, start) { StopPartyAttacks = () => _ai?.StopPartyAttacks() };
     }
 
     /// <summary>The world map closes (a journey that ended leaves no travel step behind).</summary>
     public void CloseWorldMap()
     {
         if (_openMap is null) return;
+        _openMap.Close();
         Session.CancelRealStep(SessionRealStep.WorldMapStep);
         _openMap = null;
     }

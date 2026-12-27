@@ -90,6 +90,18 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>
+    /// The start of a journey over the world map (0x5615D0 calls 0x4AA4A0 for the PC, ledger FO5): every NPC of the hero's follower tree makes peace with its focus, leaves combat mode and gets NO_ATTACK
+    /// (<see cref="GameSessionOwner.StopAttacking"/> with this host's <see cref="OrderFacts"/>), then its run is interrupted (<see cref="ApplyStop"/>). The end of the journey lifts NO_ATTACK (<see cref="AreaWorldMap"/>).
+    /// </summary>
+    public SessionPeaceResult StopPartyAttacks()
+    {
+        var facts = _session.QueryFollowerTree(SessionEventKinds.PlayerEntity).ToDictionary(npc => npc, OrderFacts, StringComparer.Ordinal);
+        var stop = _session.StopAttacking(_session.Version, new SessionStopAttackingRequest { Combatant = SessionCombatant.Hero, Facts = facts });
+        foreach (var step in stop.Steps) ApplyStop(step);
+        return stop;
+    }
+
+    /// <summary>
     /// ARC-WORLD-119: the leaves since the last look. The original's removal (0x45E040, ledger FO20) nulls the leader and then interrupts the NPC's animations at priority 5 (0x424070), which ends every
     /// run of this host (its goals are of priority 4 or less); from then on it is run as any leaderless NPC. ARC-COMBAT-4112: the session tells each leave at its write (<see cref="TakeLeave"/>), so the
     /// run is already ended, before whatever the same event starts; what is left to this look is a leader lost without a leave told (a destroyed leader's followers). ARC-COMBAT-4118: a wait that ran out and an unwait whose join refused make no leave in the original; the session tells those handle writes too, and the look forgets the leader without an interrupt. A companion the host runs that the
