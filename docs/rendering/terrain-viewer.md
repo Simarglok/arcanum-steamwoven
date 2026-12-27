@@ -3181,8 +3181,9 @@ The top strip's clock window, as the 1.0.7.4 executable draws and answers it (le
   and "Date" stand in without the game's file), the date with no padding, in the order of the system's short date pattern (the
   original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does); entering it
   writes nothing, and the clock has no name of its own. It opens no menu.
-- **Not modelled.** The original ignores every mouse event on another combatant's turn of a turn-based round, the clock's press
-  too (GB12); the viewer gates none of the bar buttons so. A window made again with the offset it last drew stays blank in the
+- **Another combatant's turn.** In a turn-based round the clock and every other button of the bars only sound then, as in the original
+  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer.
+- **Not modelled.** A window made again with the offset it last drew stays blank in the
   original (GB8); the viewer redraws. The viewer's compact panel (shown while the bars are not drawn) has no clock; whether the original's compact interface keeps one was not read.
 
 Tests `AreaGameClockTests` (layout, moon phases, offsets over a day, slices, the refresh chain, the silent button, the text and date
