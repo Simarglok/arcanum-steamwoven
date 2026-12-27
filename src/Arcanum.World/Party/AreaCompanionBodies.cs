@@ -30,7 +30,7 @@ public interface ICompanionBodiesLive
     bool WalkGoesOn(string entity);
     /// <summary>ARC-WORLD-5458: the pace the companion walks at now, by its Speed (<see cref="WalkPaces"/>).</summary>
     GaitPace PaceOf(string entity);
-    /// <summary>ARC-WORLD-5468: the timing of the body the companion is drawn with (<see cref="AreaBodyMoves.Timing"/>); null when it has none to read.</summary>
+    /// <summary>ARC-WORLD-5468: the timing of the body the companion has now (<see cref="AreaCritterArtFiles.Timing"/>); null when it has none to read.</summary>
     GaitTiming? TimingOf(string entity, AreaObjectRecord row);
     /// <summary>ARC-RENDER-2564 (0x42EDC0): a concealed follower the host does not hold steps the stealth walk below prowling expert; its training is its own sheet's, none reads as untrained.</summary>
     SkillTraining ProwlingTraining(string entity);

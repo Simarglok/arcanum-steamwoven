@@ -126,8 +126,8 @@ that refreshes it, and only at the next path after Tempus Fugit, crippled legs o
 An NPC, a companion and a created critter step with the ARTs of their own body, as the hero does (0x43F7F0 adds each new frame's own offset to the body, whoever walks and whether or not it is seen):
 
 - `AreaCritterArtFiles.Timing` gives the timing from the strides of the walk, run and stealth ART of the art id the body has now (`AreaNpcWornArt.Now`) with the weapon and shield it shows, so an NPC that
-  walks after the shown map window left it keeps its own time ([#6307](https://github.com/Simarglok/arcanum-steamwoven/issues/6307)). Of each file only the header and the frame table are read, once. With the 4
-  frames a second of a critter art of body 1 or 2. A body without a run or stealth ART takes the stride of its walk at the gait's own rate, as it is drawn.
+  walks after the shown map window left it keeps its own time ([#6307](https://github.com/Simarglok/arcanum-steamwoven/issues/6307)). Of each file only the header and the frame table are read, once. A
+  critter art of body 1 or 2 has its 4 frames a second more. A body without a run or stealth ART takes the stride of its walk at the gait's own rate, as it is drawn.
 - It is asked at each step (`AreaAiSharedPorts.BodyTiming`, `AreaCompanionGroup.TimingOf`), so other armour, another shown weapon or a polymorph counts from the next tile. The
   step under way keeps its duration, and the grid keeps the timing it was admitted with for the drawing.
 - An ART that does not read keeps the human timing; an ART without a stride keeps the human's stride for its gait. The original walks such a body on the spot and it never
@@ -150,7 +150,7 @@ An NPC, a companion and a created critter step with the ARTs of their own body, 
 
 (The other bodies beyond a third: `AreaBodyStrideTests.InstalledWalkArtsAndTheirTileTimesAgainstTheHumans`, opt-in.)
 
-**Bounded.** A companion's window jump keeps the human's time.
+**Bounded.** A companion's window jump keeps the human's time. A stealth walk is timed by the ART of the shown weapon and still drawn with the weapon of the map art ([#6340](https://github.com/Simarglok/arcanum-steamwoven/issues/6340)).
 
 ## Checks
 

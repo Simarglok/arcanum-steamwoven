@@ -82,6 +82,9 @@ public sealed class AreaBodyStrideTests
         Assert.AreEqual((16, 80, 8), Strides(3, 1), "the walk clears the shield, the stealth walk keeps it");
         Assert.AreEqual((20, 80, 20), Strides(5, 0), "no walk with that weapon: the walk without it, and the stealth walk is the walk");
         Assert.AreEqual((20, 80, 20), Strides(4, 0), "an armed walk that does not read is no other");
+        files = new(new() { [PathOf(HumanArt, 1)] = Art(20, 10, 40), [PathOf(HumanArt, 3)] = Art(10, 5, 20), [PathOf(HumanArt, 3, 3)] = Art(12, 6, 24) });
+        Assert.AreEqual((20, 20, 12), Strides(3, 1), "no stealth walk with the shield: the one without it");
+        Assert.AreEqual((20, 20, 10), Strides(5, 1), "none with the weapon: the bare one, not the walk");
     }
 
     [TestMethod]
