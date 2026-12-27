@@ -108,6 +108,9 @@ public sealed class RuleModeTests
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);
+        // A window at the end of a Shift order's way ends the order under Original only (R6303-4).
+        Assert.IsTrue(GameRules.Original.Combat.WindowJumpEndsOrder);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.WindowJumpEndsOrder);
         // A follower's run: its start, its end and its gait (R5879).
         Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
         Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });

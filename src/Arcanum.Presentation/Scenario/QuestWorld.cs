@@ -289,6 +289,7 @@ public sealed partial class QuestWorld : IDisposable
                 // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
                 _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
             });
+        Actions.Openings = () => _ai is { } ai ? (_doors, ai) : null;
         BindClickFacts();
         WireHeroBody(); // ARC-DEV-4743: a load keeps the hero's knockdown and fidgets, as the viewer's host does
     }

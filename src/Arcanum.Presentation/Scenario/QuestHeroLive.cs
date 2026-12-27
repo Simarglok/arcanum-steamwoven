@@ -237,6 +237,12 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public List<string> NoWalkEnds { get; } = [];
     void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add(target);
 
+    // ---- IHeroPorts: the doors and windows on a no-walk run's step, as the viewer's ports; null until the world's AI host stands ----
+    internal Func<(AreaDoorHost Doors, AreaAiHost Ai)?>? Openings { get; set; }
+    IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
+    string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
+    bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true;
+
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }
     internal Func<string, CellCoord, bool>? ThrowAction { get; set; }

@@ -44,6 +44,7 @@ public sealed class HeroWalkGoalsTests
         public IAiDoorWorld? Doors => Door is null ? null : new DoorStub();
         public string? ClosedDoorOn(CellCoord from, CellCoord next) => Door;
         public CellCoord? WindowTo;
+        public bool WindowJumpEndsOrder { get; set; } = true;
         public bool WindowOn(CellCoord from, CellCoord next) => WindowTo == next;
         public readonly List<(CellCoord Destination, bool Running, bool Straight)> Plans = [];
 
@@ -420,6 +421,18 @@ public sealed class HeroWalkGoalsTests
         CollectionAssert.AreEqual(new[] { "walk 11,10", "walk 12,10" }, w.Log.Where(l => l.StartsWith("walk") || l.StartsWith("run")).ToArray());
         Assert.AreEqual(new CellCoord(12, 10), w.At);
         Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
+    }
+
+    // Ledger R6303-2: a melee attack's walk that a Shift click stopped tests its range at the armed tile's centre.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnAttacksWalkThatJumpsAWindowStrikesInReachAndIsRefusedOutOfIt(bool inReach)
+    {
+        var w = new World { WindowTo = new(11, 10), Reach = inReach ? new(12, 10) : null };
+        var last = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.MoveToTile, "npc:1", new(14, 10))) { Flags = GoalRunFlags.NoWalk }, w)[^1].Step;
+        Assert.AreEqual(new CellCoord(12, 10), w.At);
+        Assert.AreEqual((inReach ? AiRunEnd.Finished : AiRunEnd.EndStep, inReach ? 0 : 1), (last.End, w.GuardEnds), "in reach the walk pops to its attack goal");
     }
 
     [TestMethod]
