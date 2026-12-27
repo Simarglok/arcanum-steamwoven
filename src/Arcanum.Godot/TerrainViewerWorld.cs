@@ -94,15 +94,6 @@ public partial class TerrainViewerApp
         }
         catch (Exception) { return "unavailable"; }
     }
-    // ARC-DEV-2005: the message of a smoke's fault when it is a plain code or sentence of letters, digits and a few marks (no path separators), and the methods it came through.
-    internal static string SmokeFaultDetail(Exception error)
-    {
-        var message = error.Message.Length <= 160
-            && (error.Message.StartsWith("AREA_", StringComparison.Ordinal) || error.Message.StartsWith("GRID_", StringComparison.Ordinal))
-            && error.Message.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or ' ' or '=' or ',' or '-')
-            ? error.Message : "(withheld)";
-        return $"message={message} {ObservationFaultTrace(error)}";
-    }
     internal static string ObservationFaultTrace(Exception error)
     {
         var type = $"type={error.GetType().FullName}";
