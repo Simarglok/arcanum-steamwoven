@@ -16,7 +16,7 @@ Stacks ask the quantity (ARC-UI-3343), the merchant's worn items are on its doll
 
 ## Left
 
-A merchant with a purchase script (point 17) refuses every sale below Expert Haggle instead of running it (no issue).
+A merchant with a purchase script (point 17) refuses every sale below Expert Haggle instead of running it (#5775, met by no installed script).
 
 ## Documents
 
