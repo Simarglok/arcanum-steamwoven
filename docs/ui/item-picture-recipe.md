@@ -126,7 +126,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC-UI-6184/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/` and `archive/ARC-UI-6189/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -136,6 +136,9 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC
 | Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
 | Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
 | Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
+| Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
+| Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
+| Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 
 Common to the first three groups:
 
@@ -150,3 +153,12 @@ Daggers and thrown weapons:
 - **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
 - **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
 - **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).
+
+Leather armour and chain mail:
+
+- **Order**: the large worn picture first, then the inventory picture with it as the reference `ACCEPTED`, then the smaller sizes and the other colours by rule. The inventory picture has a layout of its own (side of the buckles, band of ornament): the words describe it from the original, or the painter copies the worn one.
+- **Moderation** refused none. 29 requests for the three groups; the inventory picture of the magick leather 2054 took three.
+- **Magic mail is plain mail**: 2066 and 2067 are the renderings of 2060 and 2061 in the original with another panel, sign and stars, so they were made from the accepted plain mail by a script of the task, in all four palettes.
+- **A texture the painter does not give** was added by scripts of the task and named on the sheet: the raised grain of the dark hide 2058 (drawn as scratches at first), the scales of the dragon hide 2049, the black net under the straps of 2052 to 2054. A mesh of the net is open only where the original is open.
+- **Second colours need two curves**: one light-to-colour curve for the whole picture left blue in the buckles and orange seams; leather and trim were told apart by their hue and each got its own.
+- **Copper and gold cords on mail** turn grey when the picture is pulled to the original's colour; their own colour was put back after it.
