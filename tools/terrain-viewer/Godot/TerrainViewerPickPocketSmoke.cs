@@ -295,8 +295,8 @@ public partial class ViewerToolsApp
         require(_worldActor.AttackPose is null, "the hero stands while the attempt is made");
         await Shot("stand");
         var shown = new List<int>();
-        // frames: each iteration is a tenth of a second of the goal's clock and of the body's (the common smoke frame gives the body a whole second)
         var (start, frame) = (_areaSmokeTime * 10L, 0);
+        // frames: each iteration is a tenth of a second of the goal's clock and of the body's (the common smoke frame gives the body a whole second)
         for (; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++)
         {
             SmokeTickHeroRuns(100);
