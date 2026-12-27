@@ -36,5 +36,6 @@
   <ItemGroup Condition="'$(ArcanumPackageCommit)' != ''">
     <AssemblyMetadata Include="ArcanumPackageCommit" Value="$(ArcanumPackageCommit)" />
     <AssemblyMetadata Include="ArcanumPackageDate" Value="$(ArcanumPackageDate)" />
+    <AssemblyMetadata Include="ArcanumPackageTime" Value="$(ArcanumPackageTime)" />
   </ItemGroup>
 </Project>
