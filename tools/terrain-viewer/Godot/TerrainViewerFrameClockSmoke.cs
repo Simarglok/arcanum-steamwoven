@@ -66,7 +66,6 @@ public partial class ViewerToolsApp
             do { Frame(16); waited++; } while (waited < FrameClockSmokeFrames && !FollowersAtRest());
             Require(FollowersAtRest(), "the followers catch up with the placed hero");
         }
-        // Not FollowGoal: the follow goal outlives the walk it started (OL19).
         bool FollowersAtRest() => _areaCompanions?.Companions.All(c => c.Standing != CompanionStanding.Following
             || c.LastUpdate.Action == FollowAction.Hold && c.Follow.Route.Status != RouteFollowStatus.Following && c.Grid.State.Phase == MovementPhase.Settled) != false;
         var prior = session.Rules.Mode;

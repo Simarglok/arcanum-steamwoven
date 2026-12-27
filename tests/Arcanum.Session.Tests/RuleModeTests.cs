@@ -105,6 +105,9 @@ public sealed class RuleModeTests
         // A retargeted walk goes one more tile straight on under Original only (R5747-1).
         Assert.IsTrue(GameRules.Original.Navigation.RetargetWalksOneMoreTile);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.RetargetWalksOneMoreTile);
+        // A Shift order out of reach costs the hero's turn under Original only (R6263).
+        Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);
         // A follower's run: its start, its end and its gait (R5879).
         Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
         Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });

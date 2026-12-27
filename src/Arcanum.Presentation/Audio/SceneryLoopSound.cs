@@ -11,8 +11,8 @@ public enum SceneryLoopSoundDecision { None, Start, Stop }
 /// distance the larger of the two coordinate differences of the object's and the PC's tiles (the Chebyshev distance of AS4). A voice
 /// that exists is left alone within the range and stopped beyond it; with no voice the sound starts within the range. The original
 /// tests this at the begin only: a loop that began far away starts no sound later, and one that began near keeps its voice, whose
-/// volume the positional rules take down to 0 when the listener moves away (there is no further stop). Engine-free; the host keeps the
-/// voices.
+/// volume the positional rules take down to 0 when the listener moves away (there is no further stop). Engine-free; when the decision
+/// is asked is <see cref="SceneryLoopSounds"/>.
 /// </summary>
 public static class SceneryLoopSoundRules
 {

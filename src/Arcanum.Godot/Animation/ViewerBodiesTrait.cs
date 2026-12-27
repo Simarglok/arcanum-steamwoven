@@ -32,11 +32,6 @@ internal sealed partial class ViewerBodies
     }
     private readonly Dictionary<uint, AreaCreatedCritterArtLoad> _traitArtLoads = [];
 
-    /// <summary>The monster art id of an NPC whose own current art is <paramref name="old"/> (0x452B00 → 0x503CD0): class 12, the species, no armour or shield fields, frame 0, the old art's rotation (0x502880: bits 9 to 11
-    /// for the classes 9 and 14, bits 11 to 13 for the others) and animation (0x503E20: bits 6 to 10 for a critter, monster or unique NPC art), the weapon-part bit (1 when the old art's weapon part, bits 0 to 3, is not 0) and the palette.</summary>
-    internal static uint TraitArtId(uint old, SessionTraitArt art) =>
-        (12u << 28) | ((uint)art.Species << 23) | ((uint)AreaScenePlan.ArtRotation(old) << 11) | ((uint)WeaponArtRules.AnimationOf(old) << 6) | ((old & 0xFu) != 0 ? 1u : 0u) | ((uint)art.Palette << 4);
-
     /// <summary>Brings the monster bodies of the shown map up to date with the session's records: built for each hosted NPC that has one, dropped for each that lost it. Returns whether the set or the record of a companion changed (the canvas
     /// is then republished). Cheap when no record exists and none was drawn: one query.</summary>
     internal bool SyncTraitBodies()
@@ -66,7 +61,7 @@ internal sealed partial class ViewerBodies
         {
             if (host!.Scene.Npcs.FirstOrDefault(n => n.Entity == record.Entity) is not { } npc) continue;
             if (npc.Row.WorldX is null || npc.Row.WorldY is null || _client.CurrentArt(npc.Row) is not { } own) continue;
-            var aid = TraitArtId(own, record.Art);
+            var aid = AreaNpcWornArt.TraitArt(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
                 _traitArtLoads[aid] = load = ReadCritterArt(aid, shown, extra);

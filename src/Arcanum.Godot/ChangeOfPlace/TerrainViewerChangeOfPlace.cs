@@ -170,6 +170,7 @@ public partial class TerrainViewerApp
         ClearTransition();
         _worldMapStatus = $"landing refused by the session ({why})";
         GD.Print("ARC-DEV-115 landing refused " + why);
+        _sound.ResumeAfterRefusedLanding();
         RefreshAreaStatus();
     }
 

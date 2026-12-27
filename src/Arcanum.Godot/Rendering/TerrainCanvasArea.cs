@@ -82,7 +82,7 @@ public partial class TerrainCanvas
     /// <summary>Whether terrain can be drawn as chunks at all (plan admitted, not disabled).</summary>
     public bool AreaTerrainChunked => AreaTerrainChunksEnabled && _areaChunks is not null;
 
-    private static readonly AreaObjectKey ActorSentinel = new("controlled-session", 5051, AreaSourceKind.Mobile, null, int.MaxValue, 0, "controlled-session", 0);
+    internal static readonly AreaObjectKey ActorSentinel = new("controlled-session", 5051, AreaSourceKind.Mobile, null, int.MaxValue, 0, "controlled-session", 0);
     public Action<Exception>? AreaFailure { get; set; }
     public int AreaVisibleCount => Current(ref _areaVisibleCount);
     private int _areaVisibleCount;

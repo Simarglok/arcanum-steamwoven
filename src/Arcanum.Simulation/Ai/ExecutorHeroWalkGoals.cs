@@ -107,6 +107,9 @@ public interface IAiHeroWalkWorld
     bool AttackRanged(string target) => false;
     /// <summary>ARC-COMBAT-5524 (0x4B7690): the next participant's turn, which a failed payment started, takes its first decision now, with the hero still on its old tile.</summary>
     void NextTurnDecides() { }
+    /// <summary>The step start of an approach by goal 61 refused the hero's no-walk order (no-walk flag): the original's node guard ends the hero's turn of a round here (ledger R6263), before the run ends. The host applies the
+    /// rule mode (<see cref="Combat.CombatAnomalyProfile.RefusedApproachEndsTurn"/>).</summary>
+    void NoWalkApproachRefused() { }
     /// <summary>ARC-COMBAT-5524 (0x43E770): the jump's one relocation to <paramref name="to"/>, facing as the step from <paramref name="before"/> into it.</summary>
     void JumpTo(CellCoord before, CellCoord to) { }
 
@@ -357,7 +360,7 @@ public static partial class AiExecutorRules
     {
         GoalType.MoveToTile or GoalType.RunToTile => HeroTileNode(goal, state, world),
         GoalType.AttemptMove => HeroStepNode(goal, state, world),
-        GoalType.JumpWindow => HeroJumpNode(goal, world),
+        GoalType.JumpWindow => HeroJumpNode(goal, state, world),
         GoalType.MoveToPause => PauseNode(goal),
         GoalType.Rotate => world.TurnStep(goal.Rotation) is > 0 and var wait ? new(Move.Restart, Delay: wait) : new(Move.Pop),
         GoalType.Talk => HeroTalkNode(goal, state, world),
@@ -458,7 +461,7 @@ public static partial class AiExecutorRules
                     // never walks; Steamwoven's route follower is a walk too, so an approach (not the hero's own walk goals) is not handed the far goal: the run ends as a refused step does.
                     case AiHeroPlanOutcome.Far when state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0:
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
-                        return End(AiExecutorReason.NoWalkStep);
+                        return NoWalkRefused(goal, state, world);
                     case AiHeroPlanOutcome.Far when world.FollowRoute(tile):
                         world.StartRunSegment(goal.RunSteps);
                         state.PathFlags &= ~(GoalPathFlags.Replan | GoalPathFlags.LoadReplan);
@@ -539,11 +542,11 @@ public static partial class AiExecutorRules
         if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.Doors is not null && world.ClosedDoorOn(from, next) is { } door)
             return new(Move.Push, Frame: OpenDoorFrame(door), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
         // ARC-COMBAT-2736 (GT148): an approach's step start refuses run flag 0x100 before anything else, so a held or blocked first step ends the same way (the status line hears of it).
-        if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
+        if (state.Approach && (state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
         var block = world.StepBlocked(from, next, lastOfSegment: index == goal.Path.Length - 1);
         // ARC-DEV-302 (GT148, D8): a held hero takes no step; the walk asks again in a frame and goes on to its destination when the hold ends.
         // ARC-COMBAT-2633 (0x42E9B0, one reader): the step start tests run flag 0x100 before the held test (a door or window on the step is handled before both, which StepBlocked covers), so a no-walk run with a held hero ends at once instead of waiting.
-        if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
+        if (block == AiStepBlock.Held && (state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
         if (block == AiStepBlock.Held) return new(Move.Restart, Delay: HeroRoutePollMs, Reason: AiExecutorReason.StepHeld);
         // ARC-COMBAT-5524: a window is vaulted as on any walk (node 6, 0x427640), in Original the row's first tile alone.
         var fast = world.FastWalk && (state.Flags & GoalRunFlags.NoWalk) == 0 && !world.WindowOn(from, next);
@@ -557,7 +560,7 @@ public static partial class AiExecutorRules
         if (block == AiStepBlock.Replan && !straightRun) return ReplanWalk(state);
         if (block is not (AiStepBlock.Clear or AiStepBlock.Replan)) return BlockedWalk(goal, state);
         // ARC-COMBAT-2561 (GT148, GT213): the step start 0x42E9B0 answers false at once while run flag 0x100 (no-walk, a Shift click) is set, and a refusal ends the whole run (a click that added the flag to a walk run in a round stops it at its next step).
-        if ((state.Flags & GoalRunFlags.NoWalk) != 0) return End(AiExecutorReason.NoWalkStep);
+        if ((state.Flags & GoalRunFlags.NoWalk) != 0) return NoWalkRefused(goal, state, world);
         // ARC-WORLD-3897, ARC-WORLD-3899, ARC-WORLD-3991 (ledger LR12): every walk of the hero's table. The original walks it with goals 5, 61 or 80 (own walk, skill and tile use: 5; goal 8's approaches: 61; attack: 61 or 80), which hold the same step nodes; a cast has no walk (EX13).
         var untested = index < goal.Path.Length - 1 && !straightRun;
         // ARC-COMBAT-5524: no action points are left after a tile of the row: it ends there (the round's own completion passes the turn).
@@ -599,7 +602,7 @@ public static partial class AiExecutorRules
     // window step (the body's vault: the route follower gives it the vault's time), a refused begin ends the run (node 10); node 2 waits until the hero stands on the far tile; the jump then pops, and the walk's step start
     // refuses the run flag 0x100: the run ends there when the window was the path's last step. When the path goes on, node 9 has armed the next step (it passes no 0x100 test), so that one tile is walked (node 3) and the
     // run ends at the step start after it.
-    private static Transition HeroJumpNode(GoalFrame goal, IAiHeroWalkWorld world)
+    private static Transition HeroJumpNode(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
     {
         if (world.Down && !world.HeldOnly || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
         var index = goal.PathIndex;
@@ -622,6 +625,15 @@ public static partial class AiExecutorRules
             var ms = world.BeginStep(at, goal.Path[index], running);
             return ms <= 0 ? End(AiExecutorReason.NoWalkStep) : new(Move.Next, 3, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }
+        // The armed tile is walked and the path goes on: its step start is refused as any other. A jump that ended the path ends the run alone.
+        return goal.Node != 2 && index < goal.Path.Length ? NoWalkRefused(goal, state, world) : End(AiExecutorReason.NoWalkStep);
+    }
+
+    // The step start's refusal of run flag 0x100. A walk by goal 61 (the approach of a use, loot or pickup, a melee attack's walk) runs into the original's node guard, which ends the hero's turn of a round and kills the
+    // run (ledger R6263); goal 5 (the hero's own walk, a skill's) and goal 80 (a ranged attack's) end the run alone. The guard's outcome is taken at once: the repeated plans change nothing else.
+    private static Transition NoWalkRefused(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
+    {
+        if (state.Approach || goal.Target is { } target && !world.AttackRanged(target)) world.NoWalkApproachRefused();
         return End(AiExecutorReason.NoWalkStep);
     }
 

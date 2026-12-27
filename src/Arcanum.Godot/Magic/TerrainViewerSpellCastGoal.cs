@@ -29,17 +29,12 @@ public partial class TerrainViewerApp
 
         public uint? MissileArt(int spell) => app.SpellMissileArt(spell);
 
-        public (CastEyeCandyAnimation Shown, CastEyeCandyAnimation Probe) StartEyeCandy(int run, int spell, long now)
-        {
-            var shown = app.StartCastEyeCandy(run, spell, now, out var probe);
-            return (shown, probe);
-        }
+        public CastEyeCandyAnimation? CastEyeCandy(int spell) => app._eyeCandy.CastEyeCandyOn(SessionSpellCaster.Hero, spell);
 
         public bool LaunchMissile(SessionSpellCaster caster, HeroCastGoal goal, uint art, long now) => app.LaunchSpellMissile(caster, goal, art);
         public void PlayCastSound(int spell) => app.EyeCandyHostNow()?.CastSound(SessionSpellCaster.Hero, spell);
         public void PlaySecondaryEyeCandy(int spell, int run) =>
             app.PlayEyeCandy(SessionSpellCaster.Hero, SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.SecondaryCast), run);
-        public void RemoveCastEyeCandy(int run) => app.EndCastEyeCandy(run);
 
         public bool StartGoalRun(int run, string? target) => app.HeroRequests.Apply(new CastRequest(run, target)).Outcome == HeroRequestOutcome.Done;
 

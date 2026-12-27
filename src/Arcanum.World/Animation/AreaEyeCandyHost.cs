@@ -36,7 +36,6 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     private readonly Func<int, SpellEyeCandyEntry?> _entry;
     private readonly Func<uint, EyeCandyParts, EyeCandyFacts?> _facts;
     private readonly Func<int, int, int> _random;
-    private readonly Func<string, IEnumerable<EyeCandyParts>>? _otherParts;
     private readonly AreaFireBurner? _fire;
     // ARC-MAGIC-1229: the overlay light slots of an owner that hold a saved light (bit i for slot i; ARC-MAGIC-1280: negative while the viewer does not know them yet, a loaded session before its cast host is built), and the slot each shown light run took.
     private readonly Func<string, int> _savedLightSlots;
@@ -52,15 +51,13 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     /// <param name="entry">The eye-candy entry by <see cref="EyeCandyEntryRef"/> (the list and the index in it), or null.</param>
     /// <param name="facts">The ART facts of an entry's art and parts (the header reads), or null when the art does not read.</param>
     /// <param name="random">A number in the inclusive range (0x4CEF00).</param>
-    /// <param name="otherParts">The parts of the owner's other shown eye candies that are not runs of this host (the casting goal's own cast animation), which fill the same overlay lists.</param>
     /// <param name="fire">The burn of the fire-damage eye candy 75/76 (GT94), or null when nothing burns (the damage is counted only).</param>
     /// <param name="savedLightSlots">ARC-MAGIC-1229: the overlay light slots of an owner that already hold a light of its own record (bit i for slot i), or null for none.</param>
     public AreaEyeCandyHost(GameSessionOwner session, Func<int, SpellEyeCandyEntry?> entry, Func<uint, EyeCandyParts, EyeCandyFacts?> facts, Func<int, int, int>? random = null,
-        Func<string, IEnumerable<EyeCandyParts>>? otherParts = null, AreaFireBurner? fire = null, Func<string, int>? savedLightSlots = null)
+        AreaFireBurner? fire = null, Func<string, int>? savedLightSlots = null)
     {
         _fire = fire;
         _savedLightSlots = savedLightSlots ?? (_ => 0);
-        _otherParts = otherParts;
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _entry = entry ?? throw new ArgumentNullException(nameof(entry));
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
@@ -101,7 +98,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     }
 
     /// <summary>
-    /// The cast eye candies the casting goals of NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
+    /// The cast eye candies the casting goals of the hero, NPCs, companions and created critters show on their casters now. The goal's own frame holds the entry from the play's start on, so it is shown
     /// exactly while the goal is in the table (its end, an interrupt, a death, the map's close) and again after a load; the frames follow from the goal's node and the wait left to its next step.
     /// </summary>
     private IEnumerable<ShownOverlay> Casts()
@@ -209,8 +206,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         if (entry.Art is not { } art) { Sound(owner, entryIndex, entry.Sound); return false; }
         if (!PlacesFree(owner, parts)) { Skipped++; return false; }
         // ARC-RENDER-1794 (0x4CCF70, the request's limit word +0x20; the damage effect 0x433020 asks 3): with a limit above 0 an entry with a foreground part is refused once more than that many eye candies with the same art
-        // number (0x502710) already stand in the owner's foreground list: the loop counts them and gives up at the first that goes past the limit, so a fourth one still plays and a fifth does not. The cast animations the
-        // viewer shows besides carry no art here and are not counted.
+        // number (0x502710) already stand in the owner's foreground list: the loop counts them and gives up at the first that goes past the limit, so a fourth one still plays and a fifth does not.
         if (limit > 0 && parts.Foreground && SameArtForeground(owner, art) > limit) { Skipped++; return false; }
         // ARC-MAGIC-1229 (IW2): a lit entry needs a free overlay light slot on the owner; with all four in use the add refuses like a full part list, so no run is built and nothing plays.
         if (entry.Light is not null && !LightSlotFree(owner)) { Skipped++; return false; }
@@ -408,8 +404,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     // The run being stepped is left out of the count when it asks for its own places: a queued eye candy begins in the step that popped the one before it, whose parts the table still shows (the finish 0x431A40 freed them first).
     private bool PlacesFree(string owner, EyeCandyParts parts, int? steppingSlot)
     {
-        var others = _otherParts?.Invoke(owner).ToArray() ?? [];
-        int Count(Func<EyeCandyParts, bool> part) => Shown().Count(s => s.Owner == owner && s.Handle.Slot != steppingSlot && part(s.Parts)) + others.Count(part);
+        int Count(Func<EyeCandyParts, bool> part) => Shown().Count(s => s.Owner == owner && s.Handle.Slot != steppingSlot && part(s.Parts));
         return (!parts.Foreground || Count(p => p.Foreground) < ForegroundPlaces) && (!parts.Background || Count(p => p.Background) < BackgroundPlaces)
             && (!parts.Underlay || Count(p => p.Underlay) < UnderlayPlaces);
     }

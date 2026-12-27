@@ -277,6 +277,20 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool ShotStrikesGoneTarget { get; init; }
 
+    /// <summary>
+    /// The original's attack ends at once when something stands in the line of an attacker already beside its target (a wall at a corner, a critter on the tile the line crosses): its path test counts no step onto the
+    /// target, so none is left, and nothing in the AI notices, so the attacker stands there and starts the same attack at every pass (ledger R6288-1 and R6288-2, 0x4294F0 and 0x426560). Original keeps it; Steamwoven walks to the
+    /// nearest free cell beside the target with a clear line and strikes. The owner's rule for original bugs of 2026-10-28. Read when an attack path is planned and when an approach has arrived.
+    /// </summary>
+    public bool BlockedAttackerStandsStill { get; init; }
+
+    /// <summary>
+    /// An order given with Shift whose target is out of reach begins no step, and in the original it still ends the hero's turn of a round: the approach plans again and again within one call of the goal
+    /// runner until the runner's node guard ends the turn (ledger R6263, 0x423560, 0x423D10, 0x4B7C90). Original keeps it; in Steamwoven the order ends and the hero keeps the turn and its action points, for an
+    /// order that could not begin should cost nothing. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool RefusedApproachEndsTurn { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -325,6 +339,8 @@ public sealed record CombatAnomalyProfile
         TurningTickKeepsStepping = true,
         ActionFramePastLastNeverHits = true,
         ShotStrikesGoneTarget = true,
+        BlockedAttackerStandsStill = true,
+        RefusedApproachEndsTurn = true,
     };
 
     /// <summary>Both settings, default first.</summary>

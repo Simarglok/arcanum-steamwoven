@@ -3,6 +3,7 @@ using Arcanum.Data.Characters;
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Arcanum.World.Tests;
@@ -379,5 +380,23 @@ public sealed class AreaLootArtTests
         Assert.AreEqual(1051, host.HolderPortrait(session, 1, led), "a follower that stores the PC's own portrait shows the next one");
         host.PortraitCatalogueSource = () => Catalogue("{1050}{HUM1}");
         Assert.IsNull(host.HolderPortrait(session, 1, led), "none to take: the art decides");
+    }
+
+    [TestMethod]
+    public void AWornPictureOnTheOtherPartysDollIsTwoThirdsOfItsSizeAroundTheOriginalsCentre()
+    {
+        static (float X, float Y, float Width, float Height) Place(EquipmentSlot slot, int width, int height) => AreaLootArtLayout.WornPlace(AreaLootArtLayout.BodySlotRects[slot], width, height);
+        static void Near(double expected, double actual) => Assert.AreEqual(expected, actual, .001);
+
+        // 24 x 90 is 16 x 60 whole pixels: x 73 + (63 - 16) / 2 = 96, y 223 + (85 - 60) / 2 = 235.
+        var small = Place(EquipmentSlot.Weapon, 24, 90);
+        Near(96, small.X); Near(235, small.Y); Near(16, small.Width); Near(60, small.Height);
+        // 128 x 160 is 85 x 106 there: one more than the slot is wide, half of -1 is 0, so the centre is 136 + 42.5, 224 + 53.
+        var full = Place(EquipmentSlot.Armor, 128, 160);
+        Near(178.5, full.X + full.Width / 2); Near(277, full.Y + full.Height / 2); Near(256 / 3d, full.Width); Near(320 / 3d, full.Height);
+        // The grid's own rule leaves this place as it is.
+        var kept = AreaInventoryArtLayout.Place(full, 128, 160);
+        Near(full.X, kept.X); Near(full.Y, kept.Y); Near(full.Width, kept.Width); Near(full.Height, kept.Height);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => AreaLootArtLayout.WornPlace((0, 0, 10, 10), 0, 5));
     }
 }

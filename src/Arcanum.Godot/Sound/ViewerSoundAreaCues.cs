@@ -75,7 +75,8 @@ internal sealed partial class ViewerSound
     private ObjectSoundFields HeroSounds()
     {
         var hero = _scene.Session?.QueryHero();
-        return SessionSoundCues.Hero(hero, hero is null ? null : PrototypeSounds(hero.Prototype));
+        var fields = SessionSoundCues.Hero(hero, hero is null ? null : PrototypeSounds(hero.Prototype));
+        return _travelling ? fields with { Flags = fields.Flags | SessionSoundCues.OffFlag } : fields;
     }
 
     /// <summary>The sound fields of an item or NPC by entity: a kit item from its prototype, anything else from its map row. ARC-DEV-315: an item the
