@@ -3,7 +3,9 @@
 This is the instruction for a player of the packaged alpha build (ARC-DEV-047, Windows ARC-DEV-048). The build is a test build of an unfinished
 reimplementation: the game can be played, but it is an alpha and not complete
 ([component catalogue](../project/status.md)). It contains **no game content**: it reads the files of your own copy of
-*Arcanum: Of Steamworks and Magick Obscura* (GOG release 1.0.7.4) at run time and never writes into that folder.
+*Arcanum: Of Steamworks and Magick Obscura* at run time and never writes into that folder.
+The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
+1.0.7.4; the Steam copy is less tried.
 
 Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
 `Arcanum Steamwoven.exe`, delivered as one zip).
@@ -33,7 +35,8 @@ it. The folder in it is self-contained too (the .NET runtime is inside); nothing
 
 **Which build is this?** The launcher and the main menu show a line in the bottom right corner:
 `Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-10-28` — the first ten digits of the commit of `main` it was built from
-and that commit's date. `BUILD.txt` has the full commit. A build started from the source instead says
+and that commit's date. For a build from the releases page, the text of its release links the full commit; a build made with
+`./arcanum package` has it in the `BUILD.txt` beside it. A build started from the source instead says
 `not a packaged build`.
 
 ## 2. Install and first start on macOS: "Open Anyway"
