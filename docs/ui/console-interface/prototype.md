@@ -1,0 +1,134 @@
+# The prototype of the gamepad interface
+
+Part of the [gamepad interface concept](README.md), [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431), 2026-12-28. **Concept: nothing here is implemented in the game.** The prototype shows
+[concept 3](concepts.md#concept-3-buttons-and-layers) with the [six changes](concepts.md#decision) as something to play: a town square, a talk, a trade, a fight and all pages.
+
+- **File:** [prototype.html](prototype/prototype.html). Complete in itself: no network, no library, no font to install. Open it in Edge or Chrome, press F11.
+- **For the owner:** how to copy it to the handheld, what to do in ten minutes and what to say: [owner check](../../project/owner-rechecks/ARC-GPAD-6431.md).
+- **What to look for** is a line of the game menu: twelve open questions, and A leads to the place where each can be tried. "Start again" is there too.
+- **Not tried here:** a real pad and the handheld. The tests drive Chrome with a simulated pad, keys and touch.
+
+All boxes are grey, all names invented, the numbers are examples. Only the points of a turn follow the [rules of the round](../../world/turn-based-round-runtime.md): 2 for a step, 4 for a spell, skill or item, an attack by the speed of the weapon,
+and who has too few overreaches for 2 fatigue. A throw takes 2, as in Steamwoven. Running for 1 point a step is not in the prototype.
+
+## Input
+
+| Pad | Keys | Does |
+| --- | --- | --- |
+| Left stick | W A S D, with Shift slowly | Walks, moves the marker, the focus |
+| Right stick, pressed | I J K L, B | Camera, zoom |
+| D-pad | Arrows | See the table in the prototype, "What every button does" |
+| A, B, X, Y | Enter, Esc, F, R | |
+| LB, RB, LT, RT | Q, E, Z, C | |
+| View, Menu, left stick pressed | Tab, M, V | |
+
+Touch: an element is chosen and used at once, a sign at the bottom is its button, the ground is a place to walk to. The signs are those of the pad, or keys when a key was pressed last.
+
+## The map of transitions
+
+"There" is the button that leads to a screen, "back" the one that leaves it. View closes all pages at once.
+
+| Screen of [screens.md](screens.md) | There | Back | In the prototype |
+| --- | --- | --- | --- |
+| World and HUD | | | yes |
+| Slots 1 to 4; 5 to 10, two last actions | X, Y, RB, RT; LT and X, Y, RB, RT, A, B, D-pad left and right | use closes the layer, or LT again | yes |
+| Names or list of what is near | D-pad up (in a turn LT first) | B | yes |
+| Menu of the target, what can be done with it | A held, or D-pad up and X | B | yes; attack on a thing only named |
+| Choice of a target: one, a place on the ground | a slot, Cast on the spell page, Throw in the bag, the order Walk there | A does it, B back | yes |
+| Companions and orders | D-pad down (in a turn LT first) | B | yes |
+| Sheet and belongings of a companion | D-pad down, the companion, the entry | B | yes |
+| Turn: marker, foe, part of the body | a fight begins; left stick, D-pad | ends with the fight | yes |
+| End of the turn | LB, then LB or A | B goes on | yes |
+| Dialogue | A on a person | B goes to the last answer, B again gives it | yes |
+| Trade | the answer that asks for goods | B, back into the talk | yes |
+| Quantity box | A on a pile in trade; Split, Drop, several | B | yes |
+| Gamble | trade, X, Stake coins for it | B | yes, as a question |
+| Loot: body, chest, crate | A on it | B | yes, Y takes all |
+| Stealing | menu of a person, or the slot | B | yes, one attempt for each thing |
+| Inventory | View, LB and RB | B or View | yes |
+| Character sheet, schemes | the same; Y | B; B asks first when points were spent | yes |
+| Spells, kept-up spells | the same | B | yes |
+| Put on a button | Y on a spell or a thing | A or the button itself; B | yes |
+| Schematics, logbook with the messages, map, rest, fate | the same | B | yes; the way over the land ends in the same town |
+| Reading: letter, notice, desk | A on it, or Read in the bag | A or B | yes, as plain large text |
+| Game menu, options, save, load | Menu | B or Menu | yes; saves live as long as the page |
+| Yes/no box | where a step cannot be taken back | B gives the last answer | yes |
+| Death screen | the hero falls | A or B: the fight again | yes |
+| Launcher, main menu | before the game | | no: [kept](screens.md) as they are, with focus |
+| New character: heroes, name, editor | main menu | | no: the first two are kept, the editor is the sheet |
+| Opening shop | new character | | no: it is the trade screen |
+| See Contents, identify and repair by a townsperson | spell, dialogue | | no: the exchange screen without actions, or with the price of the service |
+| Books, newspaper, telegram, plaque | the bag, the world | | no: kept pictures; the letter shows the second view with large text |
+| Spells of the held item | the spell page | | no: a row below the kept-up spells |
+| Slides, movies | the game | | no: kept, A and B skip |
+| Texts over heads, damage numbers | | | yes, on plates |
+| Bug report, check list, palette | Ctrl keys | | no: tools of the project |
+
+Not in it besides: typing a name, text at 125 and 150 %, the margin for a television, real time fights, attacks on townspeople, rounds switched off, other builds of pads (the signs are those of an Xbox pad).
+
+## Trade: two ways on paper
+
+No source shows trade on a pad ([references](references.md#not-found)), so two ways were drawn at full size.
+
+| | 1. Two lists, your bag between them | 2. Two shaped bags side by side |
+| --- | --- | --- |
+| Things with their name in view | all in the rows | 6 of 15 of his, 10 of 20 of yours; a thing one cell wide has room for a count only |
+| Prices in view | one in each row | only that of the thing in focus |
+| What he refuses | the word "no" in the row, the reason in the middle | seen when the focus is on it |
+| Where it will lie | the free place is outlined in the small bag | the same, larger |
+| Way to a thing | up and down one column | in four directions between things of different size |
+| Smallest target | 54 px | 50 px |
+
+**Chosen: the first.** Trade is about names and prices, and a list shows both without asking. The shape matters once, for the question whether there is room, and the bag in the middle answers it. The same screen serves search, belongings and pockets; only the
+words and the question before each theft differ. LT and RT, or left and right, go to a side and to the row where the focus was; LB and RB choose who of the party deals. A buys one thing at once, a pile asks how many. The
+game's rules know no taking back of a sale, so a thing bought by mistake costs the difference.
+
+## Decided while building
+
+Small choices of ours [O]; each is easy to change.
+
+1. A acts when it is let go, since A held for 0.45 s opens the menu of the target. The option "A held" makes it act on the press.
+2. Names that would cover each other move up first; only when that does not help, or with more than six, the list comes. A thing counts as near within 5 steps.
+3. The list has filters on LB and RB (all, people, things, doors); the names use LB and RB for the next in order.
+4. A target dropped with B stays dropped until the hero moves.
+5. In a turn a foe is chosen with the D-pad or by moving the marker onto him; way and blow are counted together, and A does both.
+6. A slot that needs a target asks for it, with the foe in focus chosen; A or the slot's own button confirms.
+7. The hound and the fire ring use one mark for places on the ground: it starts at the nearest foe.
+8. Points spent are kept only after a question when the page is left. B takes them back, so B never spends anything.
+9. In a talk B does not close it: it goes to the answer that ends it, and a second B gives that answer.
+10. A new spell on a button changes places with what was there, when it already had a button.
+11. An empty list keeps a row with the focus, "Nothing of this kind".
+12. After a fight the camera, the weapon and the target start afresh; the party does not heal by itself.
+
+## How it is built
+
+The file has 13 parts, each a script element of its own: data, state, builders, input, focus, world, abilities, fight, HUD, screens, exchange, menus, start. A page is one entry with its drawing, its buttons and its prompts; the frame, the focus and the invented
+data do not know the pages. Another concept would change the HUD, the abilities and the prompts, and leave the rest.
+
+## Tests
+
+```sh
+node docs/ui/console-interface/prototype/check.mjs                      # everything, about half a minute
+node docs/ui/console-interface/prototype/check.mjs --only measure       # measure, faults, monkey, play or touch
+node docs/ui/console-interface/prototype/check.mjs --pictures FOLDER    # a picture of every screen; never into git
+```
+
+It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and not on GitHub. The results of 2026-12-28 in Chrome 159:
+
+| Test | Result | Rule |
+| --- | --- | --- |
+| Screens and states measured | 61 | |
+| Smallest text | 22.1 px | [18, 22 for labels](rules.md#text) |
+| Lowest contrast | 5.2 : 1 | [4.5 : 1](rules.md#contrast) |
+| Smallest touch target | 48 px | [48](rules.md#touch) |
+| Text outside 96 px at the sides and 54 px above and below, cut, covered or on the bare world; targets over each other | 0 | 0 |
+| Elements reached with the D-pad | all 531 | [focus](rules.md#focus) |
+| Screens from which B leads back to the world | all 61 | |
+| Planted faults: a dead direction, a dead B, a lost focus | all 3 found | |
+| Presses by chance, three runs of 2,000 | no error, no state without a focus | |
+| All tasks of the issue played with a simulated pad; keys and touch at 1280 × 800 | pass | |
+
+World covered, measured as in [concepts](concepts.md#compared): exploring 11 % (7 % with the near slots hidden), choosing a slot 10 %, attack in a turn 20 %, dialogue 31 %. The layouts had 5, 14, 17 and 24 %. The near slots, the companions and the text of the target make
+the difference in the world, the taller answers in dialogue.
+
+Not met: the [88 px wanted](rules.md#touch) for answers and tabs. Answers are 72 px high, or 96 with two lines, tabs 56, the buttons of a box 80.

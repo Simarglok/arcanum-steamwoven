@@ -39,6 +39,7 @@ body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #f2f
 /* The focus has two signs: this fill and the frame #ring, which slides to the next element. */
 .fo { background: #f2f2f2 !important; color: #111 !important; border-color: #f2f2f2 !important; z-index: 2; }
 .fo * { color: #111 !important; }
+.tag .fo { outline: 4px solid #f2f2f2; outline-offset: 3px; }
 .fo .nm { background: #f2f2f2 !important; }
 .sel { background: #f2f2f2; color: #111; }
 .was { border-color: #cfcfcf !important; }
@@ -519,7 +520,9 @@ const pressOf = keys => {
 };
 const pill = ([k, s]) => `<div class="r n pl pill" data-press="${pressOf(k)}">${k.split(' ').map(sign).join('')}${t(22, s)}</div>`;
 // The prompts stand in one place on every page, in the order A, X, Y, B; other signs come before them.
-const prompts = (list, x = 96, y = 978, w = 1728, just = 'flex-end') => bx(x, y, w, 48, 'r', each(list.filter(Boolean), pill), `justify-content:${just};gap:12px`);
+// Only the layer on top shows them.
+const prompts = (list, x = 96, y = 978, w = 1728, just = 'flex-end') =>
+  !Draw.top ? '' : bx(x, y, w, 48, 'r', each(list.filter(Boolean), pill), `justify-content:${just};gap:12px`);
 
 const meter = (w, h, part, s, c = '') =>
   `<div class="bar ${c}" style="width:${w}px;height:${h}px"><i style="width:${clamp(part, 0, 100)}%"></i><span class="t22 bo">${s}</span></div>`;
@@ -1035,11 +1038,15 @@ LAYERS.box = {
       bx(x + 30, y + 22, w - 60, 46, 'r ce', t(34, title)) +
       bx(x + 40, y + 78, w - 80, lines * 40, 'ce', t(26, text)) +
       each(answers, ([s], i) =>
-        F('a' + i, x + 30 + i * (each_ + 16), y + h - 108, each_, 80, 'in r ce', (i === answers.length - 1 ? sign('B') : i === 0 && l.data.again ? sign(l.data.again) : '') + t(26, s, 'bo'), {
+        F('a' + i, x + 30 + i * (each_ + 16), y + h - 108, each_, 80, 'in r ce', (i === 0 && l.data.again ? sign(l.data.again) : '') + t(26, s, 'bo'), {
           l: 'a' + ((i + answers.length - 1) % answers.length),
           r: 'a' + ((i + 1) % answers.length),
         }),
-      )
+      ) +
+      prompts([
+        ['A', 'Choose'],
+        ['B', answers[answers.length - 1][0]],
+      ])
     );
   },
   on: {
@@ -1079,16 +1086,10 @@ LAYERS.list = {
         items.map((m, i) => ({ key: 'm' + i, html: t(24, m.name, m.off ? 'off n' : 'bo n') + t(22, m.note ?? '', m.off ? 'off n' : 'd n'), c: 'in' })),
         { x: x + 16, y: y + (sub ? 104 : 70), w: w - 32 - (items.length > show ? 16 : 0), h: 56, show },
       ) +
-      prompts(
-        [
-          ['A', 'Do it'],
-          ['B', 'Back'],
-        ],
-        l.data.bare ? 388 : 96,
-        978,
-        l.data.bare ? 740 : 1728,
-        l.data.bare ? 'flex-start' : 'flex-end',
-      )
+      prompts([
+        ['A', 'Do it'],
+        ['B', 'Back'],
+      ])
     );
   },
   on: {
@@ -1299,6 +1300,13 @@ function walkByStick(dt) {
     h.j = b;
   } else if (canStand(a, h.j)) h.i = a;
   else if (canStand(h.i, b)) h.j = b;
+  if (h.j !== b && !blocked(Math.round(h.i), Math.round(h.j + Math.sign(j) * 0.6))) slip(h, 'i', v * dt);
+  if (h.i !== a && !blocked(Math.round(h.i + Math.sign(i) * 0.6), Math.round(h.j))) slip(h, 'j', v * dt);
+}
+// Beside a door or a gap the hero slips to its middle, so nobody has to hit it exactly.
+function slip(h, axis, most) {
+  const to = h[axis] + clamp(Math.round(h[axis]) - h[axis], -most, most);
+  if (axis === 'i' ? canStand(to, h.j) : canStand(h.i, to)) h[axis] = to;
 }
 // Follow a way tile by tile. Returns true at its end.
 function follow(a, v, dt) {
@@ -1363,7 +1371,7 @@ function stepWorld(dt) {
   if (now() > nextLook) {
     nextLook = now() + 300;
     walkParty();
-    const foe = S.actors.find(a => a.side === 'foe' && alive(a) && steps(a, h) <= 3);
+    const foe = S.actors.find(a => a.side === 'foe' && alive(a) && steps(a, h) <= (S.sneak ? 1 : 3));
     if (foe && !h.path.length) meetFoes(foe);
   }
   if (now() > nextStroll) {
@@ -1407,7 +1415,7 @@ function pickTarget() {
     old = list.find(o => o.id === Aim.id);
   if (Aim.id && !old) setTarget(null);
   if (Aim.byHand && old && Math.hypot(h.i - Aim.at[0], h.j - Aim.at[1]) < 3) return;
-  if (!h.moving && old) return;
+  if (!h.moving && (old || Aim.dropped)) return;
   if (errand) return;
   let best = null,
     low = 9;
@@ -1540,7 +1548,7 @@ function openTargetMenu(o) {
     items.push(
       {
         name: 'Draw it nearer',
-        note: steps(o, hero()) > 1 ? 'one step away at most' : '',
+        note: steps(o, hero()) > 1 ? 'one step away at most' : o.verb !== 'take' ? 'too heavy' : '',
         off: steps(o, hero()) > 1 || o.verb !== 'take',
         run: () => {
           [o.i, o.j] = tileOf(hero());
@@ -1755,7 +1763,10 @@ function drawGround() {
 }
 function drawWorld() {
   drawGround();
-  if (S.fight) drawPlan();
+  if (onTop().name === 'aimer') {
+    drawSmoke();
+    drawArea();
+  } else if (S.fight) drawPlan();
   drawMark();
   const items = BOXES.map(([i, j, w, d, h, c], n) => [n < 3 ? -1 : i + j + (w + d) / 2 - 1, () => drawBox(i, j, w, d, h, SHADES[c])]);
   drawHouse(items);
@@ -1857,7 +1868,7 @@ function perform(key, at) {
   if (a.kind === 'spell') S.fatigue -= a.fatigue;
   else if (a.kind === 'item' && !a.wear && key !== 'lamp') spend(a.item);
   const [i, j] = Array.isArray(at) ? at : tileOf(at),
-    struck = S.actors.filter(x => alive(x) && Math.hypot(x.i - i, x.j - j) <= (a.radius ?? 0) + 0.3);
+    struck = S.actors.filter(x => alive(x) && x.side !== 'town' && Math.hypot(x.i - i, x.j - j) <= (a.radius ?? 0) + 0.3);
   if (a.wear) wear(S.bag.find(b => b.k === a.item));
   else if (a.keep) keepUp(key, a);
   else if (a.sends) sendTo(a.sends, [i, j]);
@@ -1937,9 +1948,12 @@ function hurt(a, n, by) {
     if (S.fight?.aim === a.id) S.fight.aim = null;
   }
 }
+// Who hurts a foe in calm play has begun the fight.
 function afterAct() {
   dirty = true;
-  if (S.fight) checkEnd();
+  if (S.fight) return checkEnd();
+  if (!alive(hero())) return open('dead');
+  if (S.actors.some(a => a.side === 'foe' && alive(a) && a.hp < a.max)) startFight();
 }
 
 function targetNames(all) {
@@ -1959,12 +1973,7 @@ LAYERS.aimer = {
   draw(l) {
     const a = action(l.data.key),
       ground = a.aim === 'ground';
-    return (
-      hud(l) +
-      (ground
-        ? ''
-        : each(targetNames(l.data.list), p => F('t:' + p.o.id, p.x, p.y, p.w, 48, 'pl r ce', t(24, first(p.o), 'bo'))))
-    );
+    return hud(l) + (ground ? '' : each(targetNames(l.data.list), p => F('t:' + p.o.id, p.x, p.y, p.w, 48, 'pl r ce', t(24, first(p.o), 'bo'))));
   },
   nav(dir, l) {
     if (action(l.data.key).aim === 'ground') {
@@ -2312,6 +2321,7 @@ function planWords() {
     short = p.move > f.pts || (p.foe && p.move === f.pts);
   if (short) {
     const n = Math.floor(f.pts / STEP);
+    if (!n) return { label: 'Not enough points', line: `${plural(f.pts, 'point')}, a step takes ${STEP}.`, use: 0 };
     return {
       label: `${steps_}too far: goes ${n}`,
       line: `${f.pts} points. The way takes ${p.move}, so you stop after ${plural(n, 'step')}.`,
@@ -2367,6 +2377,7 @@ function doPlan() {
   if (!p.way) return say('There is no way');
   const n = Math.min(p.way.length, Math.floor(f.pts / STEP)),
     part = f.part;
+  if (!n && p.way.length) return say('Not enough points');
   if (!n && !p.foe) return;
   start(
     (function* () {
@@ -3082,14 +3093,15 @@ function targetTag(o) {
     w = w1 + 8 + w2,
     [x, y] = toScreen(o.i, o.j),
     up = (isPerson(o) && alive(o) ? 190 : 120) * Cam.zoom,
-    at = [clamp(x - w / 2, 104, 1816 - w), clamp(y - up, 146, x + w / 2 > 1130 ? 650 : 780)];
+    at = [clamp(x - w / 2, 104, 1816 - w), clamp(y - up, 190, x + w / 2 > 1130 ? 650 : 780)];
   const html = `<div class="b pl r ce" data-tap="object:${o.id}" style="left:0;top:0;width:${w1}px;height:48px">${t(24, o.name, 'bo n')}</div><div class="b pl r n pill" data-press="A" style="left:${w1 + 8}px;top:0;width:${w2}px;overflow:hidden">${sign('A')}${t(22, v)}<i class="hold"></i></div>`;
   const out = [['target', at, html]];
   if (!hero().moving) {
     const s = lookAt(o),
-      tall = wide(s, 26.4, false) > 330 ? (wide(s, 26.4, false) > 660 ? 120 : 86) : 50,
-      side = x >= 960 ? at[0] + w + 8 : at[0] - 378;
-    if (side >= 104 && side + 370 <= 1816) out.push(['look', [side, at[1]], `<div class="b pl r pad" style="width:370px;height:${tall}px">${t(24, s)}</div>`]);
+      long = wide(s, 26.4, false),
+      box = Math.min(560, long + 40),
+      tall = 16 + 33 * Math.ceil(long / 500);
+    out.push(['look', [clamp(x - box / 2, 104, 1816 - box), at[1] - tall - 8], `<div class="b pl r pad" style="width:${box}px;height:${tall}px">${t(24, s)}</div>`]);
   }
   return out;
 }
@@ -3105,16 +3117,16 @@ function aimTag() {
       ['mark', [clamp(x - wd / 2, 104, 1816 - wd), clamp(y + 44, 190, 860)], `<div class="b pl r ce" style="width:${wd}px;height:48px">${t(24, w.label, 'bo n')}</div>`],
     ];
   }
-  const at = placeBesides(foe, 330, 350);
+  const at = placeBesides(foe, 380, 350);
   return [
     [
       'aim',
       at,
-      `<div class="b pl" style="width:330px;height:350px"></div><div class="b co" style="left:16px;top:10px;width:298px;height:66px">${t(24, cut(foe.name), 'bo')}${t(22, `${foe.hp} of ${foe.max}, ${w.label}`, 'd n')}</div>` +
+      `<div class="b pl" style="width:380px;height:350px"></div><div class="b co" style="left:16px;top:10px;width:348px;height:66px">${t(24, cut(foe.name), 'bo')}${t(22, `${foe.hp} of ${foe.max}, ${w.label}`, 'd n')}</div>` +
         each(
           PARTS,
           ([s, , hint], i) =>
-            `<div class="b r sp pad ${i === f.part ? 'fo' : 'in'}" data-tap="part:${i}" data-sel="${i}" ${i === f.part ? 'data-on' : ''} style="left:16px;top:${84 + i * 64}px;width:298px;height:56px">${t(26, s, 'bo')}${t(26, chance(i) + ' %')}</div>`,
+            `<div class="b r sp pad ${i === f.part ? 'fo' : 'in'}" data-tap="part:${i}" data-sel="${i}" ${i === f.part ? 'data-on' : ''} style="left:16px;top:${84 + i * 64}px;width:348px;height:56px"><span class="r" style="gap:10px">${t(26, s, 'bo')}${t(22, hint, 'd n')}</span>${t(26, chance(i) + ' %', 'n')}</div>`,
         ),
     ],
   ];
@@ -3632,8 +3644,8 @@ page('Character', {
         S.spent = [];
       };
     ask(
-      `Keep the ${plural(n, 'point')} you spent?`,
-      'Once you leave this page they stay spent. B takes them back and leaves.',
+      n === 1 ? 'Keep the point you spent?' : `Keep the ${n} points you spent?`,
+      'After this page nothing can be taken back.',
       [
         'Keep',
         () => {
@@ -3957,7 +3969,7 @@ page('Map', {
       c = l.data.cursor,
       all = places(sc),
       p = all[+(l.focus?.slice(2) ?? 0)];
-    l.data.at = c ? '' : p?.name;
+    l.data.at = c ? placeAt(sc, spotBack(sc, ...c))?.name : p?.name;
     let s = strip(96, 130, 560, 'LT', ['The land', 'The town'], 'RT', partOf(l));
     const rows = [
       ...all.map((q, i) => ({ key: 'p:' + i, html: row(q.name, way.some(w => placeAt(sc, w)?.name === q.name) ? 'on the way' : q.hours ? `${q.hours} hours` : '') })),
@@ -3979,11 +3991,7 @@ page('Map', {
       'gap:4px;border-top:2px solid #4a4a4a',
     );
     if (c) {
-      const [x, y] = c,
-        q = placeAt(sc, spotBack(sc, x, y));
-      s +=
-        F('cursor', x - 26, y - 26, 52, 52, 'r ce', t(34, '+'), { st: 'border-radius:26px' }) +
-        (q ? bx(clamp(x - 120, PIC.x, PIC.x + PIC.w - 240), y - 92, 240, 48, 'pl r ce', t(24, cut(q.name), 'bo')) : '');
+      s += F('cursor', c[0] - 26, c[1] - 26, 52, 52, 'r ce', t(34, '+'), { st: 'border-radius:26px' });
     }
     return frame(
       'Map',
@@ -4301,16 +4309,9 @@ LAYERS.talk = {
       ])
     );
   },
-  tick(l) {
+  tick() {
     Cam.di = Cam.dj = 3;
-    const a = who(TALK[l.data.node].who),
-      h = hero(),
-      sx = toScreen(a.i, a.j)[0];
-    if (Math.round(sx) !== l.data.sx) {
-      l.data.sx = Math.round(sx);
-      dirty = true;
-    }
-    h.moving = false;
+    hero().moving = false;
   },
   leave(l, then) {
     const all = answersOf(l.data.node),
@@ -4362,7 +4363,12 @@ function openExchange(mode, id, name, c) {
   open('exchange', { mode, id, name, c, mine: 'hero' });
 }
 // Who of you can deal: a called creature carries nothing.
-const dealers = () => ['hero', ...party().filter(a => alive(a) && !a.hound).map(a => a.id)];
+const dealers = () => [
+  'hero',
+  ...party()
+    .filter(a => alive(a) && !a.hound)
+    .map(a => a.id),
+];
 const theirs = l => (S.stock[l.data.id] ??= []);
 const ours = l => (l.data.mine === 'hero' ? S.bag : S.stock[l.data.mine]);
 const sideOf = l => l.focus?.[0] ?? 'L';
@@ -4432,7 +4438,7 @@ LAYERS.exchange = {
         56,
         'r sp',
         t(24, { trade: 'What he sells', loot: 'What lies in it', pack: 'What your companion carries', steal: `${d.c} % for each attempt` }[d.mode], 'd') +
-          t(24, trade ? 'price' : 'weight', 'd'),
+          t(24, trade ? 'price of one' : 'weight', 'd'),
       ) +
       (isRing(l)
         ? strip(
@@ -4943,8 +4949,8 @@ LAYERS.dead = {
   first: () => 'again',
   draw: () =>
     bx(0, 0, 1920, 1080, 'pn') +
-    bx(560, 300, 800, 60, 'r ce', t(34, 'You fall on the quay')) +
-    bx(560, 370, 800, 80, 'ce', t(28, 'Hook Sarn takes his toll.')) +
+    bx(560, 300, 800, 60, 'r ce', t(34, 'You fall')) +
+    bx(560, 370, 800, 80, 'ce', t(28, 'The quay stays as it was.')) +
     F('again', 700, 500, 520, 88, 'in r ce', t(28, 'Try the fight again', 'bo'), { u: 'new', d: 'new' }) +
     F('new', 700, 604, 520, 88, 'in r ce', t(28, 'Start again', 'bo'), { u: 'again', d: 'again' }) +
     prompts([
@@ -5005,7 +5011,8 @@ LAYERS.hello = {
 
 let zoomed = 1,
   lastFrame = 0,
-  lastMinute = 0;
+  lastMinute = 0,
+  lastView = '';
 function fit() {
   zoomed = Math.min(innerWidth / 1920, innerHeight / 1080);
   $('#stage').style.transform = `translate(${(innerWidth - 1920 * zoomed) / 2}px,${(innerHeight - 1080 * zoomed) / 2}px) scale(${zoomed})`;
@@ -5027,6 +5034,12 @@ function step(dt) {
     if (onTop() === layers[0]) stepFight(dt);
   } else if (worldRuns()) stepWorld(dt);
   moveCamera(dt);
+  // What a layer writes at things in the world follows the camera.
+  const view = toScreen(0, 0).map(Math.round).join();
+  if (view !== lastView) {
+    lastView = view;
+    if (layers.length > 1 && !covered()) dirty = true;
+  }
   if (Toast.until && now() > Toast.until) {
     Toast.until = 0;
     dirty = true;
