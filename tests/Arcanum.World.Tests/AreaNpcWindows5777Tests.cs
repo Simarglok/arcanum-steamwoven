@@ -25,14 +25,14 @@ public sealed class AreaNpcWindows5777Tests
     }
 
     // A wall along the east edge of the column one tile east of the NPC, over the whole map but for the door (none: no gap), with the window on the NPC's own row; another NPC stands on the window's far tile in the map data.
-    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false, CellCoord? hero = null, bool landing = false, int column = 1, AreaObjectRecord? row = null)
+    private static AreaAiRouteTests.Scene Open(uint art, RuleMode rules, int? door, bool companion = false, Func<CellCoord?>? hero = null, bool landing = false, int column = 1, AreaObjectRecord? row = null, Func<CellCoord, bool>? wall = null)
     {
         var other = landing ? Row(Townsman) with { Key = AreaAiRouteTests.Key(1) } : null;
         var objects = landing ? new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]> { [new(At(2).X, At(2).Y)] = [new(AreaAiRouteTests.Key(1), new(At(2).X, At(2).Y), 16,
             CardinalTraversalCoverage.Supported, CardinalTraversalApplicability.Applicable, CardinalTraversalDisposition.Blocked, "TEST")] } : null;
         var walls = Enumerable.Range(0, 64).Where(y => door is not { } gap || y != Start.Y + gap).ToDictionary(y => new AreaStepCell(At(column).X, y),
             y => new[] { new AreaStepWallEdge(AreaAiRouteTests.Key(500 + y), new(At(column).X, y), 5, y == Start.Y, y == Start.Y ? AreaStepEdgeRule.WindowJump : AreaStepEdgeRule.Block, "TEST") });
-        return AreaAiRouteTests.Open(row ?? Row(art), hero: () => hero ?? new(1, 1), objects: objects, second: other, rules: rules, walls: walls, companion: companion, led: companion, size: 64,
+        return AreaAiRouteTests.Open(row ?? Row(art), hero: hero ?? (() => new(1, 1)), wall: wall, objects: objects, second: other, rules: rules, walls: walls, companion: companion, led: companion, size: 64,
             adjust: (_, scene) => scene with { Npcs = other is null ? scene.Npcs : [.. scene.Npcs, new(AreaAiRouteTests.Entity(1), other, At(2))], Shared = scene.Shared with { Timing = GaitTiming.HumanFixed } });
     }
 
@@ -160,12 +160,40 @@ public sealed class AreaNpcWindows5777Tests
     [TestMethod]
     public void A_critter_in_the_doorway_sends_no_calm_npc_out_of_the_window()
     {
-        var scene = Open(Townsman, RuleMode.Steamwoven, 2, hero: At(2, 2));
+        var scene = Open(Townsman, RuleMode.Steamwoven, 2, hero: () => At(2, 2));
         using var session = scene.Session;
         Assert.AreEqual(false, ThroughTheWindow(scene));
         Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(3)));
         for (var frame = 0; frame < 600 && scene.Host.RunOf(scene.Npc) is not null; frame++) scene.Host.Frames().AdvanceHost(50);
         Assert.AreEqual(At(3), scene.Host.Tile(scene.Npc), "and it does walk past");
+    }
+
+    // A way that leads through the only window goes round the critter that came onto it, not through it.
+    [TestMethod]
+    public void A_critter_before_the_only_window_holds_the_step_while_there_is_a_way_round_it()
+    {
+        CellCoord hero = new(1, 1);
+        var scene = Open(Townsman, RuleMode.Steamwoven, null, hero: () => hero, column: 3);
+        using var session = scene.Session;
+        scene.Host.OrderWalk(scene.Npc, At(5));
+        for (var frame = 0; frame < 40 && scene.Host.RunOf(scene.Npc)?.Top.Path.IsDefaultOrEmpty != false; frame++) scene.Host.Frames().AdvanceHost(10);
+        var path = scene.Host.RunOf(scene.Npc)!.Top.Path;
+        var at = scene.Host.Tile(scene.Npc)!.Value;
+        var next = path[path.IndexOf(at) + 1];
+        Assert.IsTrue(next.X < At(3).X && path.Contains(At(4)), "in the open room, on the way through the window");
+        Assert.AreEqual(AiStepBlock.Clear, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: false));
+        hero = next;
+        Assert.AreEqual(AiStepBlock.Occupied, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: false));
+    }
+
+    // The window is met only past the critter in the inner room's doorway: the way leads by both.
+    [TestMethod]
+    public void A_window_behind_a_held_doorway_is_still_a_way()
+    {
+        var scene = Open(Townsman, RuleMode.Steamwoven, null, hero: () => At(1), column: 2, wall: cell => cell.X == At(1).X && cell != At(1));
+        using var session = scene.Session;
+        var path = scene.Host.PlanPath(scene.Npc, new AiPathRequest(AiPathKind.ToTile, null, At(4), 0, false, false));
+        CollectionAssert.AreEqual(new[] { At(1), At(2), At(3), At(4) }, path?.Steps.ToArray());
     }
 
     // A walk that steps along the facing first, off the tile's centre and facing the window.

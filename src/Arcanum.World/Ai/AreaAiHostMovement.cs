@@ -182,7 +182,11 @@ public sealed partial class AreaAiHost
         AiPath? Plan(bool roundWindows, out bool metWindow)
         {
             var path = PlanRoute(id, request, from, to, passes, roundWindows, out metWindow);
-            if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id)) path = PlanRoute(id, request, from, to, passes: true, roundWindows, out _);
+            if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id))
+            {
+                path = PlanRoute(id, request, from, to, passes: true, roundWindows, out var metPast);
+                metWindow |= metPast;
+            }
             return path;
         }
         var path = Plan(KeepsFromWindows(id, request), out var metWindow);

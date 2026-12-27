@@ -56,7 +56,10 @@ public sealed partial class AreaAiHost
             if (path.IsDefaultOrEmpty || !path.Contains(next)) continue;
             var end = path[^1];
             var request = new AiPathRequest(AiPathKind.ToTile, null, end, 0, false, false);
-            return PlanRoute(id, request, from, end, passes: false, KeepsFromWindows(id, request), out _) is null;
+            // A path planned through a window is asked for a way through one too: with the windows barred none would ever be found.
+            var ahead = path.IndexOf(next);
+            var window = WindowBetween(from, next, id) || Enumerable.Range(ahead + 1, path.Length - ahead - 1).Any(i => WindowBetween(path[i - 1], path[i], id));
+            return PlanRoute(id, request, from, end, passes: false, !window && KeepsFromWindows(id, request), out _) is null;
         }
         return false;
     }
