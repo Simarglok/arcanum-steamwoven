@@ -277,7 +277,7 @@ def load(folder: Path):
             for record in objects:
                 found.place(match[1], record)
     found.finish(table("rules/invensource.mes"), scripts, table("rules/schematic.mes"), table("rules/backgrnd.mes"), read(sources.ENCOUNTERS).decode("latin-1"))
-    tables = {place: table(name) for place, name in items.PLACES.items()}
+    tables = {place: items.corrected(table(name), lambda file: content.find("art/item/" + file) is not None) for place, name in items.PLACES.items()}
     pictures, problems = {}, {}
     for file in sorted({f.lower() for place in SETS for f in tables[place].values()}):
         try:

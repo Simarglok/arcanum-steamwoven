@@ -287,7 +287,8 @@ public sealed class AreaItemIcons : IDisposable
         Func<AreaMappingRole, int, string?> names = (role, key) => Table(role) is { } table && table.TryGetValue(key, out var name) ? name : null;
         var resolved = ((aid >> 12) & 3) == 2 ? AreaObjectArt.ResolveItemPaper(aid, names) : AreaObjectArt.ResolveItemInventory(aid, names);
         if (resolved.Path is not { } selection) return (null, $"inventory art {resolved.Status} {resolved.Detail}");
-        if (_stack.Resolve(selection.Path).Winner is not { } winner) return (null, $"{selection.Path} missing");
+        var winner = _stack.Resolve(selection.Path).Winner ?? (AreaObjectArt.CorrectedItemFile(selection.Path) is { } corrected ? _stack.Resolve(corrected).Winner : null);
+        if (winner is null) return (null, $"{selection.Path} missing");
         if (winner.Length > _limits.MaxFileBytes) return (null, $"{selection.Path} {winner.Length} bytes");
         var read = _stack.Read(winner);
         if (read.Status != ContentReadStatus.Read || read.Bytes is not { } bytes) return (null, $"{selection.Path} {read.Status}");
