@@ -247,10 +247,10 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`, the Godot-free `ControllerFoundation` and
 `PromptStrip` in `src/Arcanum.Input`):
 
-- **Scheme selector.** One **Controls** line, the Video page's line beside the Prompt style in the Options window (ARC-GPAD-1463 put it on the Game page; ARC-UI-1737 moved it to the Video page for the Violence Filter's room; owner request
+- **Scheme selector.** One **Controls** line, the first line of the Options window's page Controls, before the Prompt style ([the page](#pause-holds-and-sticks-arc-gpad-1375)); owner request
   2026-11-12: one line instead of three), in the main menu and in play, the pattern of the removed HD lines: Original, A Direct, B Pointer,
   C Touch+pad (`ControlChoice`). C uses the pad itself for walking and hotkeys, so it is chosen instead of a pad scheme, not beside one; an
-  old settings file with both on reads as C. The glyph family override is the Video page's `Prompt style` line (Auto, Xbox, PlayStation,
+  old settings file with both on reads as C. The glyph family override is the page's `Prompt style` line (Auto, Xbox, PlayStation,
   Nintendo, Steam Deck). One `AreaOption` each (`ControlScheme`, `PromptStyle`; `AreaGameOptions.cs`), saved with the game settings as the lines `pad scheme`,
   `touch scheme` (the line sets both) and `prompt style` of the one settings file (`ViewerSettingsConfig`; a missing or unknown word is that
   line's default, Off, Off, Auto), applied at once with no restart; the original mouse and keyboard are not a value.
@@ -268,8 +268,8 @@ The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`
   `ControllerFoundation.SetRemap` is an internal test seam).
 - **Open, filed as issues:** the near-target prompt next to a highlighted world target needs the scheme's target highlight (with
   [#1380](https://github.com/Simarglok/arcanum-steamwoven/issues/1380) and [#1382](https://github.com/Simarglok/arcanum-steamwoven/issues/1382));
-  the rest of the foundation: hold/toggle, pause rules and stick settings ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)),
-  the evidence log ([#1376](https://github.com/Simarglok/arcanum-steamwoven/issues/1376)). The strip on a real Deck and with a real pad
+  the evidence log ([#1376](https://github.com/Simarglok/arcanum-steamwoven/issues/1376)) and the pause, hold and stick settings
+  ([below](#pause-holds-and-sticks-arc-gpad-1375)) are built. The strip on a real Deck and with a real pad
   of each family is checked by a person (human gate of #1374).
   The evidence log's scheme and device fields follow the foundation (`TerrainViewerEvidence.cs`): the device in hand, and its scheme (a pad
   plays by the Pad line, touch by the Touch line, Off on either and the mouse and keyboard are `original`).
@@ -300,7 +300,31 @@ data folder, shown at start as `user=` in the run log).
   prints, per file and per task, the task time, inputs, wrong targets, cancels, refused actions and pauses, then the session totals. A
   line that does not match the format is counted as rejected and never echoed.
 
-Still open in the foundation: hold/toggle, pause rules and stick settings ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)).
+## Pause, holds and sticks (ARC-GPAD-1375)
+
+The rules are in `src/Arcanum.Input` without Godot (table tests in `PadPreferencesTests`). They act only while a scheme is chosen and its own device is in hand:
+a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand, or with Controls on Original, nothing changes (KM-01).
+
+- **Pause** (`PadPauseRules`, `PadPauseSurface`). While a radial, a target pick (spell, skill, item, follower order) or a window of the game is open, real
+  time stops; it goes on at the close with no time caught up. The answer joins the menu's own reason in `WorldPause`, the one value both frame drivers get,
+  so there is one pause path (FR-UI-008). A turn-based round is left alone. A rest and a world-map journey under way are not stopped, since they are the
+  passing of time, nor is a theft under way in the steal window: the hero walks up and uses the skill in the world before the window answers. The death screen, a movie, the diagnostic palette and the bug report do not count. Taking the mouse while a window is open lets the
+  world run on. The evidence log gets `pause-on` and `pause-off`; the Esc menu writes neither.
+- **Actions, holds and chords** (`PadActions` over `PromptBindings`). A scheme's table has one row for an action: its one button or one trigger, its prompt and
+  whether it is held. A row with two inputs is refused when the table is made, so no action needs a chord. Every held row works in both ways of `PadHoldMode`:
+  on while the input is down, or on from one press to the next. The prompt says "Hold" only in the first. A remap moves the input and the prompt together.
+- **Sticks** (`StickTuning`, one for each stick). Deadzone and sensitivity are sliders of 0 to 10; 5 is the normal value (deadzone 0.20, factor 1) and each
+  step is 10 %, so the ends are half as much and half as much again. The keys on the same movement keep their speed.
+- **Settings** (`PadPreferences`). They are the player's and in no save: the lines `pad pause` (0 or 1, default 1), `pad holds` (`hold` or `toggle`),
+  `left stick deadzone`, `left stick sensitivity`, `right stick deadzone` and `right stick sensitivity` (0 to 10) of `arcanum.cfg`.
+- **Page Controls of the options window** (owner decision 2026-12-27, relayed by the coordinator). A fifth word in the plaque, between Sound and Done, opens
+  it; its letter is C. It holds eight lines: Controls and Prompt style, which left the Video page, then Pad Pause, Pad Holds, Left Deadzone, Left Speed, Right
+  Deadzone and Right Speed. It is the same in both rule modes and with HD on and off, drawn by the window's own code with no new picture. The original has
+  four words at y 221 + 40 × i; five at that step would run over the plaque's lower edge, so they stand at 213 + 34 × i.
+
+What a scheme's slice does with it: it gives `PromptBindings.ForPad` its rows; each frame it calls `Controllers.Actions.Update(Controllers.PadBindings, frame,
+Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `Ended` by action id; it moves its cursor by
+`Settings.Preferences.LeftStick.Apply(raw)`; a radial sets `Controllers.RadialOpen`. No scheme has rows yet, so there is nothing to remap and no remap setting.
 
 ## 5. Test protocol (human test)
 
