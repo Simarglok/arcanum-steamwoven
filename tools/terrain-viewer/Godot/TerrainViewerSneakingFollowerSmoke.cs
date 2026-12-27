@@ -11,12 +11,12 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// Part of the stage ai-follower, while the hero sneaks: its concealed follower steps the stealth walk of the weapon it shows (0x465020), empty-handed out of combat mode and with a given weapon in it, not of its map art.
+    /// Part of the stage ai-follower, while the hero sneaks: its concealed follower steps the stealth walk of the weapon it shows (0x465020), empty-handed out of combat mode and with its own weapon in it, not of its map art.
     /// ARC_AREA_SNEAK_CAPTURE=PREFIX saves the body of one step each time from the map art's stealth walk and from the shown one: PREFIX-bare-before.png, -bare-after.png, -armed-before.png and -armed-after.png (a local, ignored path).
     /// </summary>
     /// <param name="step">One frame of the stage's own clock.</param>
     /// <returns>What was drawn, for the stage's PASS line.</returns>
-    private async Task<string> ObserveSneakingFollowerArtAsync(GameSessionOwner session, AreaMapRuntime map, AreaCompanionTemplate template, AreaAiHost host, Action step, Action<bool, string> require)
+    private string ObserveSneakingFollowerArt(GameSessionOwner session, AreaMapRuntime map, AreaCompanionTemplate template, AreaAiHost host, Action step, Action<bool, string> require)
     {
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_SNEAK_CAPTURE");
         var follower = template.Entity;
@@ -62,20 +62,11 @@ public partial class ViewerToolsApp
             require(frames >= 6, $"{label}: the follower stepped the stealth walk: {frames} frames, {_areaCompanions!.Status()}");
         }
         Walk("bare");
-        for (long until = 0; _barterData is null && SmokeWaiting(ref until);) { AdoptBarterData(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-        string? item = null;
         try
         {
-            foreach (var number in Enumerable.Range(6049, 200))
-            {
-                if (_barterData?.Data?.Prototype(number) is not { Object.Type: (int)SessionItemType.Weapon, Item.UseArtFragment: { } use } fields || WeaponArtRules.WeaponPart(true, use) != 3) continue; // a sword
-                item = session.AddItemToNpc(session.Version, follower, new SessionItemKind(SessionItemType.Weapon, number, fields.Object.Name, fields.Object.Description), _ => SessionInsertVerdict.Accepted).Item;
-                if (item is null) continue;
-                host.EnterCombatMode(follower); host.ReWield(follower, allSlots: true);
-                if (host.ShownWeapon(follower).Weapon > 1) break;
-                session.RemoveItemFromNpc(session.Version, follower, item); item = null;
-            }
-            if (item is null) results.Add("armed=NONE");
+            // Its own weapon: nothing is given to it, so the fight after this part is its own too.
+            host.EnterCombatMode(follower); host.ReWield(follower, allSlots: true);
+            if (host.ShownWeapon(follower).Weapon <= WeaponArtRules.Unarmed) results.Add("armed=NONE");
             else
             {
                 var keep = step;
@@ -83,11 +74,7 @@ public partial class ViewerToolsApp
                 Walk("armed");
             }
         }
-        finally
-        {
-            if (item is not null) session.RemoveItemFromNpc(session.Version, follower, item);
-            host.LeaveCombatMode(follower);
-        }
+        finally { host.LeaveCombatMode(follower); }
         return string.Join(" ", results);
     }
 }

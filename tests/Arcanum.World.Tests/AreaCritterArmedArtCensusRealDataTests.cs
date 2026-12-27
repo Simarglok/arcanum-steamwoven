@@ -104,11 +104,12 @@ public sealed class AreaCritterArmedArtCensusRealDataTests
             {
                 if (arts.Timing(body, weapon, shield) is not { } timing) continue;
                 var shown = moves.Showing(ActorDiagnosticAction.Sneak, weapon, shield, (a, w, s) => loads.TryGetValue((a, w, s), out var load) ? load : loads[(a, w, s)] = AreaBodyMoveArt.LoadArmed(visual, path, a, w, s, archives));
-                if (shown.Sneak is null) { walks++; continue; }
-                var header = ArtDecoder.InspectHeader(Start(shown.Sneak.Name, ArtDecoder.HeaderBytes)!);
-                var stride = header.PhysicalGroupCount > 2 && GaitStride.Of(ArtDecoder.InspectFrameTable(Start(shown.Sneak.Name, ArtDecoder.FrameTableEnd(header))!)) is { IsValid: true } read ? read : GaitTiming.HumanFixed.Sneak;
+                var art = shown.For(ActorDiagnosticAction.Sneak)!;
+                if (shown.Sneak is null) walks++;
+                var header = ArtDecoder.InspectHeader(Start(art.Name, ArtDecoder.HeaderBytes)!);
+                var stride = header.PhysicalGroupCount > 2 && GaitStride.Of(ArtDecoder.InspectFrameTable(Start(art.Name, ArtDecoder.FrameTableEnd(header))!)) is { IsValid: true } read ? read : shown.Sneak is null ? GaitTiming.HumanFixed.Walk : GaitTiming.HumanFixed.Sneak;
                 compared++; own.Add(stride);
-                if (stride != timing.Sneak) differ.Add($"0x{body:X8} weapon {weapon} shield {shield}: {shown.Sneak.Name}");
+                if (stride != timing.Sneak) differ.Add($"0x{body:X8} weapon {weapon} shield {shield}: {art.Name}");
             }
             if (own.Count > 1) strides++;
         }

@@ -178,6 +178,7 @@ public sealed class AreaBodyMoveTests
         Check(["xab", "xdb", "xad", "sdd"], 8, 1, "xad");
         Check(["xab", "xdb", "sdd"], 0, 0, "xab"); // the map art's stealth walk is no other weapon's
         Check(["xab", "xdb"], 3, 1, "xdb");
+        Check(["xab", "xdb"], 5, 0, "xab"); // no walk of that weapon either: the bare one, not the map art's
     }
 
     // The walk keeps the weapon alone, the run its own ART; without one it is the shown walk.

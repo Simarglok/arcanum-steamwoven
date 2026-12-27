@@ -464,7 +464,7 @@ public partial class ViewerToolsApp
                 }
                 sneakFollowerFrames = _sneakFramesOf.TryGetValue(companion.Key, out var sneakDrawn) ? sneakDrawn.Count : 0;
                 _observeStealthDraws = false;
-                sneakFollowerArt = await ObserveSneakingFollowerArtAsync(session, map, template, host!, () =>
+                sneakFollowerArt = ObserveSneakingFollowerArt(session, map, template, host!, () =>
                 {
                     _areaSmokeTime++;
                     TickAreaClock(hostMs += 50);

@@ -387,14 +387,14 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         }
         catch (Exception error) when (error is Arcanum.Data.ArtException or ArgumentException or InvalidOperationException)
         {
-            // ARC-RENDER-1485: the shown walk or stealth walk that decodes no frame for this facing is not drawn again; the body draws its own walk (the move ARTs of the body stay).
-            if (!ReferenceEquals(drawnMoves, moves))
+            // ARC-RENDER-1485: the shown walk or stealth walk that decodes no frame for this facing is not drawn again; the body draws what it has without that ART (the move ARTs of the body stay).
+            var refused = drawnMoves.For(action);
+            var shownKeys = _armedArts.Where(entry => refused is not null && ReferenceEquals(entry.Value.Art, refused)).Select(entry => entry.Key).ToArray();
+            if (!ReferenceEquals(drawnMoves, moves) && shownKeys.Length > 0)
             {
-                var refusedArt = drawnMoves.For(action);
-                foreach (var known in _armedArts.Where(entry => ReferenceEquals(entry.Value.Art, refusedArt)).Select(entry => entry.Key).ToArray())
-                    _armedArts[known] = _armedArts[known] with { Status = AreaBodyMoveStatus.Unreadable, Art = null, Detail = error.Message };
+                foreach (var known in shownKeys) _armedArts[known] = _armedArts[known] with { Status = AreaBodyMoveStatus.Unreadable, Art = null, Detail = error.Message };
                 GD.Print($"ARC-RENDER-1485 npc-armed-walk object={key.SourceIndex} status=Unreadable detail={error.GetType().Name} {error.Message}");
-                return AnimateBody(command, row, visual, action, octant, now, cycle, frameMs, gait: null, shown: null);
+                return AnimateBody(command, row, visual, action, octant, now, cycle, frameMs, gait: null, shown: shown);
             }
             // An ART that decodes no frame for this facing: the body keeps its T0 frame from now on.
             _bodyMoves[(visual.Entry, visual.RequestedPalette)] = moves with { Status = AreaBodyMoveStatus.Unreadable, Detail = error.Message };
