@@ -346,7 +346,7 @@ public sealed partial class AreaAiHost
     internal bool StartGatePasses(GoalStartRequest request) =>
         (!MovementGated(request) || Active(request.Owner)) && (!(Gated(request.Plan.Kind) || request.Frame.Goal is GoalType.Fidget or GoalType.GetUp or GoalType.Wander or GoalType.WanderSeekDarkness or GoalType.MoveNearTile or GoalType.RunNearTile) || !InRound || RoundActor == request.Owner);
 
-    // ARC-AI-5882: the starters of the walks and runs to a tile go through the movement gate 0x4339A0, which asks that the object can act (0x45D790): a held NPC starts no walk that its first step would end.
+    // The starters of the walks and runs to a tile go through the movement gate 0x4339A0, which asks that the object can act (0x45D790): a held NPC starts no walk that its first step would end (ARC-AI-5882).
     private static bool MovementGated(GoalStartRequest request) =>
         request.Frame.Goal is GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.RunNearTile;
 

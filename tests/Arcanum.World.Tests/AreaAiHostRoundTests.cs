@@ -247,7 +247,7 @@ public sealed class AreaAiHostRoundTests
         Assert.IsTrue(Alive(host, walk));
     }
 
-    // ARC-AI-5882 (GT148, GT213): a hold on the current participant ends its walk at the next step, so the round goes on to the next participant while the hold lasts.
+    // A hold on the current participant ends its walk at the next step, so the round goes on to the next participant while the hold lasts (GT148, GT213; ARC-AI-5882).
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -276,7 +276,7 @@ public sealed class AreaAiHostRoundTests
         Assert.IsTrue(stoned ? host.Stoned(f.A) : host.Paralysed(f.A));
     }
 
-    // ARC-AI-5882 (0x4339A0 → 0x45D790): the movement gate refuses a held NPC, so its ended walk is not started again before the hold ends; then the same order starts one.
+    // The movement gate (0x4339A0 → 0x45D790) refuses a held NPC, so its ended walk is not started again before the hold ends; then the same order starts one (ARC-AI-5882).
     [TestMethod]
     public void A_held_npc_starts_no_walk_until_the_hold_ends()
     {

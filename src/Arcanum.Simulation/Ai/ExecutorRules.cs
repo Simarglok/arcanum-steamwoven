@@ -703,7 +703,7 @@ public static partial class AiExecutorRules
                 // re-planning onto a step that cannot start does not spin within one step.
                 return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
             case AiStepBlock.Held:
-                // ARC-AI-5882 (GT148, GT213): the refused step start leads to node 10, which charges its 2 action points and ends the run of goals 5 and 80; no wait is drawn and nothing of the walk is left when the hold ends.
+                // The refused step start leads to node 10, which charges its 2 action points and ends the run of goals 5 and 80; no wait is drawn and nothing of the walk is left when the hold ends (GT148, GT213; ARC-AI-5882).
                 if (goal.Goal != GoalType.MeleeApproach) return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
                 // Goal 61's node 10 pops to the goal that planned it (8 or 79), which plans and pushes the same walk again in the same runner call until the node guard ends the owner's subturn and kills the run. The guard's
                 // outcome is taken at once: the repeated plans of the same path change nothing else.

@@ -1200,7 +1200,7 @@ public sealed class ExecutorRulesTests
         }
     }
 
-    // ARC-AI-5882 (GT148): the ranged approach (80) ends the attack run at node 10; the melee approach (61) pops, plans and is refused again until the node guard ends the subturn and the run.
+    // The ranged approach (80) ends the attack run at node 10; the melee approach (61) pops, plans and is refused again until the node guard ends the subturn and the run (GT148, ARC-AI-5882).
     [TestMethod]
     [DataRow(10, GoalType.RangedApproach, AiRunEnd.EndStep)]
     [DataRow(1, GoalType.MeleeApproach, AiRunEnd.Killed)]
@@ -1226,7 +1226,7 @@ public sealed class ExecutorRulesTests
         }
     }
 
-    // ARC-AI-5882: goal 61 under the walk near (8).
+    // Goal 61 under the walk near (8), ARC-AI-5882.
     [TestMethod]
     public void AHoldEndsAWalkNear()
     {
