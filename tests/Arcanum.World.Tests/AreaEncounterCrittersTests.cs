@@ -44,7 +44,16 @@ public sealed class AreaEncounterCrittersTests
         CollectionAssert.AreEqual(new[] { 0, 2, 11 }, Enumerable.Range(-1, 14).Where(n => site.Critter!(At(n))).ToArray(), "still, dead and moved");
         Assert.IsTrue(site.RollDropMap!.HasCritter(At(0)), "the search round the marker walks past it");
         Assert.IsFalse(AreaEncounterSites.At(live with { Session = null })!.Critter!(At(0)));
-        Assert.IsTrue(AreaEncounterSites.At(live with { DropMap = new Everywhere() })!.Critter!(At(20)), "the window's own answer stands");
+
+        // The window's map keeps a created critter on the tile it was made on; far away only the residency speaks, and without one the window's map.
+        var made = session.CreateObject(session.Version, SessionCreatedKind.Critter, 27337, Map, At(20)).Object!;
+        Assert.IsTrue(site.Critter!(At(20)));
+        Set(SessionNpcPlacement.Key(made.Entity), SessionNpcPlacement.Encode(At(22), NeighborDirection.XPlus));
+        var everywhere = AreaEncounterSites.At(live with { DropMap = new Everywhere() })!;
+        Assert.IsFalse(everywhere.Critter!(At(20)), "it walked off");
+        Assert.IsTrue(everywhere.Critter(At(22)));
+        Assert.IsTrue(everywhere.Critter(At(8)), "the window's own tile");
+        Assert.IsTrue(AreaEncounterSites.At(live with { Session = null, DropMap = new Everywhere() })!.Critter!(At(20)), "no residency");
     }
 
     /// <summary>
@@ -80,7 +89,8 @@ public sealed class AreaEncounterCrittersTests
                     if (new[] { true, false }.Any(west => EncounterRules.Spot(centre, west, n) == (row.Cell!.Value.X, row.Cell.Value.Y))) onSpot.Add((group.Key, row.Cell!.Value, n, power > 0 && chance > 0 && n < size));
         }
         Console.WriteLine($"critters={critters.Length} firingSectorsWithCritters={firing} largestGroup={largest} onSpot={string.Join(" ", onSpot)}");
-        Assert.AreEqual(2, onSpot.Count);
+        Assert.AreEqual((1299, 8), (critters.Length, largest));
+        Assert.AreEqual((new TravelSector(268, 822), new CellCoord(17186, 52636), 5), onSpot.Where(spot => !spot.Met).Select(spot => (spot.Sector, spot.Cell, spot.N)).Single(), "a sixth creature, which no row there makes");
         var met = onSpot.Single(spot => spot.Met);
         Assert.AreEqual((new TravelSector(1545, 656), new CellCoord(98907, 42017), 1), (met.Sector, met.Cell, met.N));
 
@@ -120,7 +130,7 @@ public sealed class AreaEncounterCrittersTests
         public bool RestWindowOpen => false;
         public SessionMapId Map => new(Data!.StartRuntime);
         public IDropMap? DropMap { get; init; }
-        public IReadOnlyList<SessionResident> ResidentsAt(CellCoord cell) => Session?.QueryResidentsInCells(Map, cell, cell).Residents ?? [];
+        public IReadOnlyList<SessionResident>? ResidentsAt(CellCoord cell) => Session?.QueryResidentsInCells(Map, cell, cell) is { Status: ResidencyStatus.Open } open ? open.Residents : null;
         public bool? Blocked(CellCoord cell) => Shown(cell) ? false : null;
     }
 }
