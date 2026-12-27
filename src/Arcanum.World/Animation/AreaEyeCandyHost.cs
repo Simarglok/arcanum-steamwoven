@@ -397,9 +397,9 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     {
         var index = SpellEyeCandyRules.EntryIndex(spell, SpellEyeCandyRules.Cast);
         if (_entry(index) is not { } entry || PartsOf(index) is not { } parts) return true;
-        int? own = null;
-        foreach (var run in _session.QueryGoals().RunsOf(caster)) if (!run.Done && HoldsCast(run.Top)) own = run.Handle.Slot;
-        return PlacesFree(caster, parts, own) && (entry.Light is null || _lightSlots.Keys.Any(h => h.Slot == own) || LightSlotFree(caster));
+        GoalHandle? own = null;
+        foreach (var run in _session.QueryGoals().RunsOf(caster)) if (!run.Done && HoldsCast(run.Top)) own = run.Handle;
+        return PlacesFree(caster, parts, own?.Slot) && (entry.Light is null || own is { } casting && _lightSlots.ContainsKey(casting) || LightSlotFree(caster));
     }
 
     // The owner's shown runs in the foreground list whose art has the same number as the entry's (the limit's count).
