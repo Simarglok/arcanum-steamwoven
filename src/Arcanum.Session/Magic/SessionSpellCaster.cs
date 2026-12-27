@@ -1115,9 +1115,8 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         return FireItemEvents(LifeTarget(critter) is { } target ? _owner.QueryDyingEndItemEvents(target) : []);
     }
 
-    private IReadOnlyList<SessionItemTriggerFiring> FirePendingItems()
+    private IReadOnlyList<SessionItemTriggerFiring> FirePendingItems() => _firingItems ? [] : EndingItemSteps(() =>
     {
-        if (_firingItems) return [];
         TellGoneObjects();
         RunDeferredItemSteps();
         var fired = FireItemLoop();
@@ -1127,7 +1126,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         // ARC-MAGIC-049: the casts the runs' Cast components asked for start once the run rules are idle (the session refuses a run start from inside them).
         StartNestedCasts();
         return fired;
-    }
+    });
 
     private IReadOnlyList<SessionItemTriggerFiring> FireItemLoop()
     {
