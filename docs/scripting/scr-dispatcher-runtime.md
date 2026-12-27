@@ -423,8 +423,10 @@ type (34) and the run's ten object variables as a focus kind (11), as the origin
   roles are its own copy, so a later action sees the new triggerer.
 - **Get object type** writes the object's type into the number store of operand 1 through
   `IScrObjectQueries.ObjectType` (15 for a PC, 16 for an NPC, the type field of any other object); a set with it needs a
-  host with the queries, checked before any event runs. An absent object, or one the host does not know, stops the run
-  (`MissingObject`); a literal store is refused at admission.
+  host with the queries, checked before any event runs. A focus kind that holds one handle and holds none now (no attacker,
+  no extra object, a variable never assigned) reads 0, a wall's type, and the run goes on; as the first object of following (18)
+  it follows nobody (ledger [R6309-1 to R6309-3](../research/ledger/ARC-SCRIPT-6309.md)). The first of an empty list, or an object
+  the host does not know, stops the run (`MissingObject`); a literal store is refused at admission.
 - **Call script** runs the script of operand 0 at once from the line of operand 1, with operands 2 and 3 as triggerer and
   attachee, no extra object, the callee's own header flags and counters and fresh variables. It is admitted from that line
   with the caller's set when the call happens. Its effects join the caller's (one global-flag overlay, one list of

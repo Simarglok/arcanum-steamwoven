@@ -274,7 +274,7 @@ internal sealed class ScrInterpreter
         ScrCatalogue.Condition.LessOrEqual => Get(c, 0) <= Get(c, 1),
         ScrCatalogue.Condition.GlobalFlag => Flag(GlobalFlag(Get(c, 0), line)),
         // Following: the first object's leader is the second object (both single objects in the set).
-        ScrCatalogue.Condition.FollowingPc => FollowsObject(Object(c, 0, line), Object(c, 1, line)),
+        ScrCatalogue.Condition.FollowingPc => FollowsObject(OneObject(c, 0, line), Object(c, 1, line)),
         ScrCatalogue.Condition.Jilted => _host.IsJilted(Object(c, 0, line)),
         // MSC9–MSC11 (0x4451B0 cases 2, 0x17, 0x34): list conditions over operand 0; has gold passes a member whose gold is at least operand 1 (signed, read once).
         ScrCatalogue.Condition.HasGold => HasGoldHolds(c, line),
@@ -606,10 +606,9 @@ internal sealed class ScrInterpreter
             }
             case ScrCatalogue.Action.GetObjectType:
             {
-                // OV3: the object's type field into the number store operand 1 names; an absent object, or one the host does not
-                // know, stops the run (the project rule of the single-object commands).
-                var obj = Object(a, 0, line);
-                var type = Queries.ObjectType(obj) ?? throw new MissingObjectStop(line);
+                // OV3: the object's type field into the number store operand 1 names; an object the host does not know, or the first of an empty list,
+                // stops the run (the project rule of the single-object commands). A null handle reads NullHandleType.
+                var type = OneObject(a, 0, line) is { } obj ? Queries.ObjectType(obj) ?? throw new MissingObjectStop(line) : NullHandleType;
                 Set(a, 1, type, line);
                 return (Step.Next, 0);
             }
@@ -1639,6 +1638,13 @@ internal sealed class ScrInterpreter
 
     private ScrObjectRef Object(ScrClause c, int slot, int line) => OptionalObject(c, slot) ?? throw new MissingObjectStop(line);
 
+    // What the object getter (0x406CA0) reads as the type of a null handle: the handle resolves to slot 0 of the object pool, the first prototype loaded, a wall.
+    private const int NullHandleType = 0;
+
+    // The object an operand names, null for a focus kind that holds one handle and holds none now (no attacker, no extra object, a variable never assigned); any other focus that names no object stops the run.
+    private ScrObjectRef? OneObject(ScrClause c, int slot, int line) => (ScrFocusKind)c.Kind(slot) is ScrFocusKind.Triggerer or ScrFocusKind.Attachee or ScrFocusKind.ExtraObject or ScrFocusKind.LocalObject
+        ? OptionalObject(c, slot) : Object(c, slot, line);
+
     // The original turns the seconds into a 32-bit millisecond count, raises 0 to 1 (sub_45A950) and multiplies by 8, so
     // 0 seconds is 8 game ms. TE1: Original keeps the 32-bit wrap; Steamwoven computes without wrapping and reads a
     // negative count as 0. A product that wraps to 0 still waits 1 ms.
@@ -1709,8 +1715,9 @@ internal sealed class ScrInterpreter
         return [.. DirectFollowers(leader), leader];
     }
 
-    // ARC-SCRIPT-1899: both operands are read first (a missing second object stops the run as before), then the leader is compared with the second object by the host's identity test.
-    private bool FollowsObject(ScrObjectRef critter, ScrObjectRef leader) => _host.Leader(critter) is { } found && _host.SameObject(found, leader);
+    // ARC-SCRIPT-1899: both operands are read first (a missing second object stops the run as before), then the leader is compared with the second object by the host's identity test. A null handle has no leader (0x45DE00 answers none for
+    // any type but an NPC's).
+    private bool FollowsObject(ScrObjectRef? critter, ScrObjectRef leader) => critter is { } one && _host.Leader(one) is { } found && _host.SameObject(found, leader);
 
     // The leader's direct followers from the host (GF2, FK2): the first ScrWorld.VicinityListCap under the Original profile.
     private IEnumerable<ScrObjectRef> DirectFollowers(ScrObjectRef leader)

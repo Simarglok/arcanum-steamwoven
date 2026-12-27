@@ -721,19 +721,25 @@ public sealed class AreaCombatHost : IAreaEventObjects
 
     /// <summary>The NPC's combat values with its map data's worn items (the items its seed lists in a wear slot by their stored
     /// location), read once per entity and map: for the values that do not depend on what it wears (<see cref="Critter(int, string)"/>).</summary>
-    public SessionCritterCombatBuild Build(int runtimeMap, string entity) => Held(runtimeMap, out var map)
+    public SessionCritterCombatBuild Build(int runtimeMap, string entity) => RowsOf(runtimeMap, entity) is { } map
         ? Build(map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
+
+    /// <summary>The rows that list <paramref name="entity"/> on <paramref name="runtimeMap"/>: the held map's own, or the one-row map of a critter the session created there; null for an entity of neither.</summary>
+    private AreaInventoryMap? RowsOf(int runtimeMap, string entity) =>
+        Held(runtimeMap, out var map) && map.TryGetRow(entity, out _) ? map
+        : _resolver.CreatedMap(entity) is { } made && made.RuntimeMap == runtimeMap ? made : null;
 
     /// <summary>
     /// ARC-WORLD-106: the NPC's combat values with the items the session's NPC wears now (<see cref="Worn"/>, each in the slot the session
     /// names: <see cref="SessionCritterCombat.FromWorn"/>), rebuilt when that set changes: what it attacks with, defends with (armour class,
     /// resistances, light) and its life facts. An NPC the session does not list (no inventory for its map yet) keeps its map data's worn
     /// items; a worn item without durability values or two in one slot is <see cref="SessionCritterCombatFailure.InvalidWornItem"/>.
+    /// A critter the session created on the map is an NPC of it as its placed ones are.
     /// </summary>
     public SessionCritterCombatBuild Build(GameSessionOwner session, int runtimeMap, string entity)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return Held(runtimeMap, out var map) ? Build(session, map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
+        return RowsOf(runtimeMap, entity) is { } map ? Build(session, map, entity) : new(SessionCritterCombatFailure.NotAnNpc, null);
     }
 
     private SessionCritterCombatBuild Build(GameSessionOwner session, AreaInventoryMap map, string entity)
