@@ -68,9 +68,8 @@ row, with three pixels.
 
 ## The client
 
-The client draws the same: background 223 without a body, the worn pictures, the covers. One difference: it draws slot by slot, so the three pixels of the Chain Gloves lie over the cover of
-an empty weapon slot instead of under it ([#6459](https://github.com/Simarglok/arcanum-steamwoven/issues/6459)). Known before: the line with the minimum strength
-([#6331](https://github.com/Simarglok/arcanum-steamwoven/issues/6331)).
+The client draws the same in the same order: background 223 without a body, the worn pictures, the covers of the empty slots. The line with the minimum strength lies on a weapon too heavy for its
+wearer ([ledger](ledger/ARC-UI-6331.md)).
 
 ## Not read
 
