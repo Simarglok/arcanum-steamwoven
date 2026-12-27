@@ -89,6 +89,8 @@ public partial class ViewerToolsApp
     // frames parks the engine's pointer off the bars and emits the button's own enter, exit and gui_input signals, so a pointer exit finds no
     // hover of the button to take. This narrows the exposure, it does not close it: a real pointer moving onto the button during such a step
     // and off again still exits it. Every failure of such a step prints the button's state and the trail.
+    // The real mouse is refused by the run's pointer gate (AutomatedPointerGate). The trail names whose event reached the button: the release that ends GuiDragOut is the test's own, at the middle of the view
+    // (285 units right of the Inventory button at every window size). (ARC-DEV-5820)
     private sealed class BarSmokePointer : IDisposable
     {
         private readonly ViewerToolsApp _app;
@@ -98,6 +100,7 @@ public partial class ViewerToolsApp
         private readonly ulong _start = Time.GetTicksMsec();
         private readonly Action _enter, _exit, _focus, _window;
         private readonly Control.GuiInputEventHandler _input;
+        private readonly long _dropped = AutomatedPointerGate.Dropped;
 
         public BarSmokePointer(ViewerToolsApp app, AreaGameBarPanel panel, AreaBarButton button)
         {
@@ -105,7 +108,7 @@ public partial class ViewerToolsApp
             Control = panel.GetNode<TextureRect>($"{AreaGameBarLayout.Spec(button).Strip}Strip/{button}");
             _enter = () => Trail("enter"); _exit = () => Trail("exit");
             _focus = () => Trail("window focus exited"); _window = () => Trail("window mouse exited");
-            _input = input => { if (input is InputEventMouseButton click) Trail($"{(click.Pressed ? "press" : "release")} device={click.Device} at={click.Position}"); };
+            _input = input => { if (input is InputEventMouseButton click) Trail($"{(click.Device == InputEvent.DeviceIdMouse ? "the real mouse's" : "the test's")} {(click.Pressed ? "press" : "release")} reached the button at={click.Position}"); };
             Control.MouseEntered += _enter; Control.MouseExited += _exit; Control.GuiInput += _input;
             app.GetWindow().FocusExited += _focus; app.GetWindow().MouseExited += _window;
         }
@@ -113,7 +116,7 @@ public partial class ViewerToolsApp
         public TextureRect Control { get; }
 
         public string State() =>
-            $"button={_button} frame={_panel.FrameForSelfTest(_button)} held={_app._gameBar.Held} hovered={_app._gameBar.Hovered} bars={_panel.Visible} combat={_app.HeroInCombatMode} window-open={_app.AnyWindowOpen} notice='{_app._gameBarNotice}' trail=[{string.Join("; ", _trail)}]";
+            $"button={_button} frame={_panel.FrameForSelfTest(_button)} held={_app._gameBar.Held} hovered={_app._gameBar.Hovered} bars={_panel.Visible} combat={_app.HeroInCombatMode} window-open={_app.AnyWindowOpen} notice='{_app._gameBarNotice}' real-mouse-events-refused={AutomatedPointerGate.Dropped - _dropped} trail=[{string.Join("; ", _trail)}]";
 
         /// <summary>Parks the engine's pointer in the middle of the view, off the bars.</summary>
         public void Park()
@@ -148,6 +151,23 @@ public partial class ViewerToolsApp
             Trail("test: probe hover drop");
             _app.GetViewport().GuiDisableInput = true;
             _app.GetViewport().GuiDisableInput = false;
+        }
+
+        /// <summary>The real mouse moves onto the button, clicks and presses again, as the system sends it: the run's pointer gate refuses it, so nothing of the step changes and its own press still goes to the button. Fails by name when an event
+        /// gets through: a press the GUI took would hold its mouse focus, and the step's next press would go to that control. (ARC-DEV-5820)</summary>
+        public void ProbeRealMouse(Vector2 at)
+        {
+            Trail("test: probe real mouse");
+            var (dropped, held, hovered) = (AutomatedPointerGate.Dropped, _app._gameBar.Held, _app._gameBar.Hovered);
+            Godot.Input.ParseInputEvent(new InputEventMouseMotion { Device = (int)InputEvent.DeviceIdMouse, Position = at, GlobalPosition = at });
+            foreach (var pressed in new[] { true, false, true })
+                Godot.Input.ParseInputEvent(new InputEventMouseButton
+                {
+                    Device = (int)InputEvent.DeviceIdMouse, ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
+                });
+            Godot.Input.FlushBufferedEvents();
+            if (AutomatedPointerGate.Dropped < dropped + 4 || _app._gameBar.Held != held || _app._gameBar.Hovered != hovered)
+                throw new InvalidOperationException($"ARC-DEV-5820: an event of the real mouse reached the bar ({AutomatedPointerGate.Dropped - dropped} of 4 refused): {State()}");
         }
 
         public void Dispose()
@@ -507,6 +527,7 @@ public partial class ViewerToolsApp
                 pointer.Hover();
                 pointer.Press();
                 pointer.ProbeOutsideEvents();
+                pointer.ProbeRealMouse(at);
                 await Frames(1);
                 var heldFrame = panel.FrameForSelfTest(button);
                 var heldTexture = control.Texture;
@@ -523,6 +544,7 @@ public partial class ViewerToolsApp
                 foreach (var opens in new[] { true, false })
                 {
                     pointer.Park();
+                    pointer.ProbeRealMouse(at);
                     SendButton(at, true);
                     SendButton(at, false);
                     Require(_gameBar.Held is null && isOpen() == opens, $"{button} release immediately {(opens ? "opens" : "closes")} its window: {pointer.State()}");
