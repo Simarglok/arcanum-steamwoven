@@ -1,5 +1,7 @@
 using Arcanum.Data.Magic;
+using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.World;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
@@ -11,6 +13,22 @@ public partial class ViewerToolsApp
 {
     /// <summary>The spell of the critter summon stage (ARC-RES-101): Summon Undead, whose Summon picks from list 5 by the caster's aptitude.</summary>
     private const int SummonUndeadSpell = 57;
+
+    /// <summary>The follower's frame shows its portrait, or without one the icon of its flags and race at half size in the portrait's square, never letters (ledger R5768-1).</summary>
+    private void RequireFollowerPicture(string entity, Action<bool, string> require)
+    {
+        RefreshFollowerPortraits();
+        var companion = _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == entity);
+        require(companion is not null && _followerPortraits is not null, "the follower stands in the group and the panel exists");
+        var row = companion!.Speaker.Row;
+        var frame = _followerPortraits!.FrameForSelfTest(entity);
+        var icon = ShownPortrait(row) is null ? AreaHoverWindow.CritterIcon(_areaSession, row) : null;
+        var expected = icon is { } number ? _followerPortraits!.TextureForSelfTest(number) : FollowerPortrait(companion);
+        require(expected is not null && frame is { Frame: true } shown && ReferenceEquals(shown.Portrait, expected), $"the frame shows icon {icon} or the portrait: {frame}");
+        require(expected!.GetSize() == new Vector2(64, 64) && frame!.Value.PortraitRect.Size.IsEqualApprox(new Vector2(32, 32)), $"64 x 64 drawn in 32 x 32: {expected.GetSize()} {frame!.Value.PortraitRect}");
+        require(!_followerPortraits!.InitialsShownForSelfTest(entity), "no letters stand in the frame");
+        GD.Print($"ARC-UI-5768 follower picture entity={entity} icon={icon?.ToString() ?? "portrait"} hd={(expected as HdInterfaceTexture)?.IsHd == true}");
+    }
 
     /// <summary>
     /// ARC-MAGIC-053 (E1-e) native observation (stage "summon-undead", only when named, with --hero, on a map window with the inventory active; it is the player's bug report 2026-11-08 17:19:23, "no summoning animation and no summoned NPC"):
@@ -133,6 +151,29 @@ public partial class ViewerToolsApp
             Step(2);
             Require(Drawn(entity), "the body is drawn once it shows");
             await Capture("shown");
+            // What the frame does before it drives the group (this stage steps its own clock): the summoned follower gets its body and its frame.
+            SyncCreatedCompanions(session);
+            RefreshFollowerPortraits();
+            await Capture("picture");
+            RequireFollowerPicture(entity, Require);
+            Require(ShownPortrait(CreatedCrittersRow(entity)!) is null && AreaHoverWindow.CritterIcon(session, CreatedCrittersRow(entity)!) == 384, "the summoned undead has no portrait and shows the undead icon");
+            // With a pack given (ARC_HD_PACK) the same icon stands there with the HD option on, from the pack's redraw at half its size.
+            if (InterfaceHd.Pack is not null)
+            {
+                var before = _canvas!.VisualProfile;
+                RequestVisualProfile(VisualProfile.Hd, "summon-undead");
+                try
+                {
+                    await SettleVisualAsync();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    await Capture("picture-hd");
+                    RequireFollowerPicture(entity, Require);
+                    Require(_followerPortraits!.TextureForSelfTest(384) is { IsHd: true }, "the icon draws the pack's redraw");
+                }
+                finally { RequestVisualProfile(before, "summon-undead"); await SettleVisualAsync(); }
+            }
             Step(20);
             await Capture("later");
             Require(session.QuerySpellRuns()[run] is not null, "the maintained run goes on");

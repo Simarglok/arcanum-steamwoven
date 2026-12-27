@@ -107,7 +107,8 @@ public partial class AreaArtBar : Control
 /// ARC-UI-024 (ledger CH9, PA6): the frames are the original's, drawn with its art at its places (<see cref="AreaFollowerFrameLayout"/>:
 /// frame 503, bars 505/616 and 504, the follower's portrait at 32 × 32, the red added over it) on the 800 × 600 screen centred at the
 /// interface bars' whole factor, its top at the window's top. Without the art (no game folder) the frame is a dark rectangle with the
-/// name's first letters and plain bars. NOT READY: the critter art the original draws for a follower without a portrait.
+/// name's first letters and plain bars. A follower without a portrait shows the interface icon of its critter flags or race at half its size
+/// (0x56B290, 0x553D10; <see cref="AreaHoverWindow.CritterIcon"/>).
 /// ARC-UI-1736 (ledger FP1–FP13, <see cref="AreaFollowerPanelRules"/>): the show/hide button (art 501, 502 while hidden) and, from seven
 /// followers, the two scroll arrows (arts 506–509) with the six frames showing <c>offset .. offset + 5</c>; the shown flag and the offset are
 /// session-only (the original saves them, FP2; FR-LIFECYCLE-004 keeps saves for game state). The menu is the original's: art 826 at the
@@ -148,6 +149,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     internal readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     internal readonly List<(FollowerMenuItem Item, Control Row, bool Greyed)> _menuRows = [];
     internal IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> _followers = [];
+    private IReadOnlyDictionary<string, int> _icons = new Dictionary<string, int>();
     internal IReadOnlyDictionary<int, Texture2D> _art = new Dictionary<int, Texture2D>();
     internal bool _panelShown = true;
     internal int _offset;
@@ -251,6 +253,9 @@ public partial class AreaFollowerPortraits : CanvasLayer
         _root is null || !GodotObject.IsInstanceValid(_root) ? 1f
             : _root.IsInsideTree() ? _root.GetGlobalTransformWithCanvas().Scale.X * GetViewport().GetStretchTransform().Scale.X : _root.Scale.X;
 
+    // The icons are drawn at half their size, so their frames are resampled at half the panel's device scale.
+    private float IconScale() => DeviceScale() * AreaFollowerFrameLayout.IconPercent / 100f;
+
     // The frames are painted again when the device scale changes (the textures ask for it at every draw, but a parent's scale change draws nothing by itself).
     private float _drawnScale;
 
@@ -266,7 +271,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         _art = art ?? throw new ArgumentNullException(nameof(art));
         // ARC-UI-1817: the pack's frames are area-resampled at the panel's own device scale (InterfaceResample).
-        foreach (var texture in art.Values.OfType<HdInterfaceTexture>()) texture.ScaleSource = DeviceScale;
+        foreach (var (number, texture) in art)
+            if (texture is HdInterfaceTexture hd) hd.ScaleSource = AreaFollowerFrameLayout.IconNumbers.Contains(number) ? IconScale : DeviceScale;
         // No list matches it: the next Show rebuilds the frames with the new art, an empty list included.
         _signature = "\0";
     }
@@ -290,16 +296,18 @@ public partial class AreaFollowerPortraits : CanvasLayer
 
     /// <summary>Shows the frames of the followers (entity, label, life, portrait) in array order: six at most, from the scroll offset, none while the
     /// panel is hidden; the show/hide button stands while there is a follower and the arrows from seven (FP3, FP5). The frames are rebuilt only when
-    /// the followers, their labels, portraits, the offset or the shown flag change; the bars follow every call.</summary>
-    public void Show(IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> followers)
+    /// the followers, their labels, portraits, icons, the offset or the shown flag change; the bars follow every call. <paramref name="icons"/> holds the
+    /// interface art number drawn for each follower that has no portrait.</summary>
+    public void Show(IReadOnlyList<(string Entity, string Label, AreaLife? Life, Texture2D? Portrait)> followers, IReadOnlyDictionary<string, int>? icons = null)
     {
+        _icons = icons ?? new Dictionary<string, int>();
         _followers = followers.ToArray();
         _offset = AreaFollowerPanelRules.ClampOffset(_offset, _followers.Count);
         var shown = AreaFollowerPanelRules.VisibleIndexes(_panelShown, _offset, _followers.Count).Select(i => _followers[i]).ToArray();
         // ARC-UI-1855: shown before the rebuild raises EdgeChanged, whose listener reads RightEdge (0 while hidden): the diagnostic HUD would not move right of the frames.
         var wasVisible = Visible;
         Visible = _followers.Count > 0;
-        var signature = $"{_panelShown}|{_offset}|{_followers.Count}|" + string.Join("\n", shown.Select(f => f.Entity + "\t" + f.Label + "\t" + f.Portrait?.GetRid().Id));
+        var signature = $"{_panelShown}|{_offset}|{_followers.Count}|" + string.Join("\n", shown.Select(f => f.Entity + "\t" + f.Label + "\t" + f.Portrait?.GetRid().Id + "\t" + _icons.GetValueOrDefault(f.Entity)));
         if (signature != _signature)
         {
             _signature = signature;
@@ -336,6 +344,8 @@ public partial class AreaFollowerPortraits : CanvasLayer
     private void BuildFrame(int slot, (string Entity, string Label, AreaLife? Life, Texture2D? Portrait) follower)
     {
         var (entity, label, _, portrait) = follower;
+        // An icon stands in the portrait's own square: half of its 64 × 64.
+        portrait ??= _icons.TryGetValue(entity, out var icon) ? _art.GetValueOrDefault(icon) : null;
         var (x, y) = AreaFollowerFrameLayout.Slot(slot);
         var size = new Vector2(AreaFollowerFrameLayout.Width, AreaFollowerFrameLayout.Height);
         var button = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Position = new Vector2(x, y), Size = size, CustomMinimumSize = size, ClipContents = true };
@@ -363,10 +373,10 @@ public partial class AreaFollowerPortraits : CanvasLayer
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
             Texture = portrait, Visible = portrait is not null, Position = image.Position, Size = image.Size, MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        // ARC-UI-2940: the initials of a follower without a portrait in the original's text font (art 229; nothing without it), never Godot's default font.
+        // ARC-UI-2940: without the frame's art (no game folder) the initials stand in, in the original's text font (art 229; nothing without it), never Godot's default font.
         var initials = new AreaArtLabel
         {
-            Text = new string(label.Where(char.IsLetter).Take(3).ToArray()), Visible = portrait is null, Position = image.Position, Size = image.Size,
+            Text = new string(label.Where(char.IsLetter).Take(3).ToArray()), Visible = portrait is null && frame is null, Position = image.Position, Size = image.Size,
             Align = AreaArtLabel.Alignment.Centre, Middle = true, Face = MenuFont, Colour = MenuWhite,
         };
         // The original adds pure red to the image's pixels (0x51E0A0).
@@ -481,14 +491,14 @@ public partial class AreaFollowerPortraits : CanvasLayer
     private void Toggle()
     {
         _panelShown = !_panelShown;
-        Show(_followers);
+        Show(_followers, _icons);
     }
 
     private void Scroll(int offset)
     {
         if (offset == _offset) return;
         _offset = offset;
-        Show(_followers);
+        Show(_followers, _icons);
     }
 
     /// <summary>Opens the order menu of a follower at its frame's right edge (FP7; opening the menu of the follower that is open closes it).</summary>

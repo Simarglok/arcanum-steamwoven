@@ -128,34 +128,40 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
 
     /// <summary>ARC-RENDER-040: what an NPC the session knocked out or killed shows now, as the original plays it (ledger DA1–DA6). A body lying when the map and session are first seen holds its last frame (the original's load sets
     /// the dead art's last frame). A new fall or death plays from now: frame 1 at once, one more per 1000 / rate ms, the last kept (<see cref="DyingAnimationRules.Frame"/>); a death's goal ends one delay after its last frame shows. A
-    /// death of an NPC lying in its fall (knocked out) is not played (0x45D730): it keeps the fall (also after a map change or load: the kill's animation becomes the fall) and its goal ends at once. A new death or knockout (another
+    /// death of an NPC in its fall, lying or still falling, is not played (0x45D730): it lies on the fall's last frame at once (0x42FFE0; also after a map change or load: the kill's animation becomes the fall) and its goal ends. A new death or knockout (another
     /// death time, or dead again after standing) plays again. <paramref name="dyingStarts"/> runs where a death's animation starts (ARC-DEV-296: its bark, SN26).</summary>
     private LyingShow ObserveLying((int Map, string Entity) key, int wanted, bool dead, long? deathMs, AreaFallenLoad load, long now, bool firstSight, Action? dyingStarts = null)
     {
         if (_lyingShows.TryGetValue(key, out var shown) && shown.Wanted == wanted && shown.Dead == dead && shown.DeathMs == deathMs) return shown;
         LyingShow next;
         if (firstSight) next = new(wanted, dead, deathMs, load, null, 0, null);
-        else if (dead && shown is { Dead: false } && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation))
+        else if (dead && shown is { Dead: false } && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation) && KeepsFall(key.Entity))
         {
-            next = shown with { Wanted = wanted, Dead = true, DeathMs = deathMs, EndsAtMs = now, FallKept = true };
+            // The kill's animation becomes the fall below, so that is what the next sync asks for: the fall does not start again.
+            next = shown with { Wanted = AreaFallenPoses.FallDown, Dead = true, DeathMs = deathMs, StartMs = null, EndsAtMs = now, FallKept = true };
             _deathAnimations[key] = AreaFallenPoses.FallDown;
         }
         else
         {
             // 0x42BC10 has set frame 0 of the dying animation, so the start (0x42D570) plays it.
             if (dead) dyingStarts?.Invoke();
+            // The host may still show the pose the kill ended (a get-up, a stun), which no corpse lies in.
+            if (dead && wanted is AreaFallenPoses.FallDown or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg)) _deathAnimations[key] = wanted;
             var delay = dead ? DyingAnimationRules.Start(load.Pose!.Animation, 0, load.FramesPerSecond)!.Value : DyingAnimationRules.Delay(load.FramesPerSecond);
             next = new(wanted, dead, deathMs, load, now, delay, dead ? now + DyingAnimationRules.EndMs(load.Frames.Count, delay) : null);
         }
         _lyingShows[key] = next;
         GD.Print($"ARC-RENDER-040 lying entity={key.Entity} wanted={wanted} dead={dead} shows={next.Load.Pose!.Animation} frames={next.Frames}"
-            + $" delay={next.DelayMs} {(next.StartMs is null ? "held" : ReferenceEquals(next.Load, shown?.Load) ? "kept" : "plays")}" + (next.EndsAtMs is { } end ? $" ends-in={end - now}" : ""));
+            + $" delay={next.DelayMs} {(next.FallKept ? "kept" : next.StartMs is null ? "held" : "plays")}" + (next.EndsAtMs is { } end ? $" ends-in={end - now}" : ""));
         return next;
     }
 
     /// <summary>Whether the NPC lies alive in its fall (knocked out or down; by entity, as a created critter's show is keyed by its own one-row map) as the last body sync showed it: its death is then not played and keeps the fall
     /// (<see cref="ObserveLying"/>), so it has no dying bark.</summary>
-    internal bool LyingInFall(string entity) => _lyingShows.Any(p => p.Key.Entity == entity && p.Value is { Dead: false } shown && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation));
+    internal bool LyingInFall(string entity) => _lyingShows.Any(p => p.Key.Entity == entity && p.Value is { Dead: false } shown && DyingAnimationRules.LiesFallen(shown.Load.Pose!.Animation)) && KeepsFall(entity);
+
+    // What the shown map's dying goal will do with the fall the view last showed (a fall that had not started yet is not kept); without a host the fall the view showed is kept.
+    private bool KeepsFall(string entity) => _client.AiHost?.DeathKeepsFall(entity) ?? true;
 
     /// <summary>The frame of each lying body still playing its frames, for the fallen bodies' stamp (null when none plays).</summary>
     private string? LyingFramesStamp(long now)

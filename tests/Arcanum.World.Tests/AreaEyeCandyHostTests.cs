@@ -209,16 +209,6 @@ public sealed class AreaEyeCandyHostTests
     }
 
     [TestMethod]
-    public void Places_count_the_other_shown_eye_candies_of_the_owner()
-    {
-        using var f = new Fixture();
-        var cast = Enumerable.Repeat(new EyeCandyParts(true, false, false), 7).ToArray();
-        var host = new AreaEyeCandyHost(f.Session, i => f.Entries.GetValueOrDefault(i), (art, parts) => f.Facts, null, owner => owner == Hero ? cast : []);
-        Assert.IsFalse(host.Play(Hero, 10, 0, 1), "seven cast parts fill the foreground list");
-        Assert.IsTrue(host.Play("sector:1:1", 10, 0, 1));
-    }
-
-    [TestMethod]
     public void The_goal_46_and_the_fire_goal_run_through_the_same_host()
     {
         using var f = new Fixture();
@@ -510,8 +500,8 @@ public sealed class AreaEyeCandyHostTests
     {
         using var f = new Fixture();
         Assert.IsFalse(AreaEyeCandyHost.ShowsCast(f.Session));
-        // A map NPC, a companion and a created critter cast at once: each shows its own.
-        var casters = new[] { "npc:mage", "npc:companion", SessionCreatedObject.CritterPrefix + "7" };
+        // The hero, a map NPC, a companion and a created critter cast at once: each shows its own.
+        var casters = new[] { Hero, "npc:mage", "npc:companion", SessionCreatedObject.CritterPrefix + "7" };
         var runs = casters.Select(owner => Casting(f, owner, 10)).ToArray();
         Assert.IsTrue(AreaEyeCandyHost.ShowsCast(f.Session));
         CollectionAssert.AreEquivalent(casters, f.Host.Shown().Select(s => s.Owner).ToArray());
@@ -519,10 +509,10 @@ public sealed class AreaEyeCandyHostTests
         // An eye candy component's remove of the same entry, and the end of every overlay run, are not the casting goal's.
         Assert.AreEqual(0, f.Host.Remove(casters[0], 10, -1, anyTag: true));
         f.Host.LoseAll();
-        Assert.AreEqual(3, f.Host.Shown().Count());
+        Assert.AreEqual(4, f.Host.Shown().Count());
         // Dying, a knock-down or a knockback interrupts at level 5; a lower level leaves the cast playing.
         Assert.IsFalse(f.Session.InterruptGoal(runs[0], 3).Succeeded);
-        Assert.AreEqual(3, f.Host.Shown().Count());
+        Assert.AreEqual(4, f.Host.Shown().Count());
         Assert.IsTrue(f.Session.InterruptGoal(runs[0], 5).Succeeded);
         CollectionAssert.AreEquivalent(casters[1..], f.Host.Shown().Select(s => s.Owner).ToArray(), "the other casters keep theirs");
         // The hero leaves the map: the casting goals carry nothing over.

@@ -134,8 +134,9 @@ exterior and cave keep their stationary lights only.
   object (its saved OFF cleared, `FlagsAtLoad`); every other object light keeps its saved flags, so a saved OFF stays off.
 - **Each hour** `AreaLocalLighting.AtHour` picks the form (day = hours 6..17), so the nocturnal lights go on at 18:00
   and off at 6:00 with the lattice the hour change rebuilds. The original's refresh slips A1 and A2 are not emulated:
-  every nocturnal light switches (owner decision 2026-10-21, [rule modes](../world/rule-modes.md)). Nor is the refresh's skip of scenery
-  with scenery flag 0x400 (LT5): such scenery switches with the hour too.
+  every nocturnal light switches (owner decision 2026-10-21, [rule modes](../world/rule-modes.md)). A broken scenery
+  waiting for its respawn (scenery flag 0x400, which the refresh skips, LT5) keeps its lights off at every hour until it is back, and a destroyed one has none
+  (ARC-RENDER-6293, [ledger R6293-1 to R6293-4](../research/ledger/ARC-RENDER-6293.md)).
 - **The scenery itself** (the glow of a street lamp) goes and comes with its light (ARC-RENDER-5759, [ledger R5759-1 to R5759-5](../research/ledger/ARC-RENDER-5759.md)):
   `NightScenery` names it and `AreaObjectTargets.Gone` holds it while it is off, so it is then neither drawn, pointed at, met by a shot nor in the way. The area data keep the body of one stored off.
   The state is derived from the clock and never saved; the sets are read again when the day begins or ends (`GameSessionOwner.ObjectStandingStamp`), not per frame. A broken one stays away until its respawn.

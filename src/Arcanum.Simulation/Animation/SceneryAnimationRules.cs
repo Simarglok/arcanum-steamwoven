@@ -24,11 +24,11 @@ public static class SceneryAnimationRules
     public const uint HiddenFlags = 0x3, NoAutoAnimate = 0x1, Stoned = 0x10000;
 
     /// <summary>Whether the start runs a drawn loop on a scenery: not destroyed or off, no scenery flag 0x1, not stoned (the
-    /// begin node refuses it), an ART of more than one frame (AS1, AS3). A one-frame ART with an ambient sound runs the loop for
-    /// its sound only, which draws nothing.</summary>
+    /// begin node refuses it), an ART of more than one frame (AS1, AS3). A one-frame ART with a sound base (<paramref name="ambientSound"/>;
+    /// no sound list or file is asked, ledger R5771-1) runs the loop for its sound only, which draws nothing.</summary>
     [OriginalFunction(0x43F710, OriginalFunctionScope.Partial)]
-    public static bool Starts(int type, uint objectFlags, uint sceneryFlags, uint spellFlags, int frameCount) =>
-        type == SceneryType && (objectFlags & HiddenFlags) == 0 && (sceneryFlags & NoAutoAnimate) == 0 && (spellFlags & Stoned) == 0 && frameCount > 1;
+    public static bool Starts(int type, uint objectFlags, uint sceneryFlags, uint spellFlags, int frameCount, bool ambientSound = false) =>
+        type == SceneryType && (objectFlags & HiddenFlags) == 0 && (sceneryFlags & NoAutoAnimate) == 0 && (spellFlags & Stoned) == 0 && (frameCount > 1 || frameCount == 1 && ambientSound);
 
     /// <summary>
     /// ARC-DEV-144 (MIG13 S9c, GT78): the restart 0x43F710 that the object-list insert, an art change, a cleared off flag and an object's creation call. A destroyed or off object and anything but scenery is skipped. A scenery with flag 0x1 (no
@@ -71,7 +71,7 @@ public sealed class SceneryLoop
     public SceneryLoop(long x, long y, IReadOnlyList<(int Dx, int Dy)> deltas, int frame, long pauseMs, int offsetX = 0, int offsetY = 0)
     {
         ArgumentNullException.ThrowIfNull(deltas);
-        if (deltas.Count < 2 || frame < 0 || frame >= deltas.Count || pauseMs <= 0) throw new ArgumentOutOfRangeException(nameof(deltas));
+        if (deltas.Count < 1 || frame < 0 || frame >= deltas.Count || pauseMs <= 0) throw new ArgumentOutOfRangeException(nameof(deltas));
         X = x; Y = y; _deltas = deltas; Frame = frame; PauseMs = pauseMs; OffsetX = offsetX; OffsetY = offsetY;
     }
 
@@ -84,9 +84,10 @@ public sealed class SceneryLoop
     public int OffsetY { get; private set; }
     public long Steps { get; private set; }
 
-    /// <summary>Steps to the next frame (the first after the last wraps to 0, AS5) and moves the offset by that frame's delta (AS6). Returns the new frame.</summary>
+    /// <summary>Steps to the next frame (the first after the last wraps to 0, AS5) and moves the offset by that frame's delta (AS6). Returns the new frame. A loop of one frame, run for its sound, changes nothing (ledger R5771-2).</summary>
     public int Step()
     {
+        if (FrameCount == 1) return Frame;
         Frame = SceneryAnimationRules.NextFrame(Frame, FrameCount);
         OffsetX = checked(OffsetX + _deltas[Frame].Dx); OffsetY = checked(OffsetY + _deltas[Frame].Dy);
         Steps++;

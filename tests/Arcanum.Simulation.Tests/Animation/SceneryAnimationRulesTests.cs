@@ -13,6 +13,7 @@ public sealed class SceneryAnimationRulesTests
     {
         Assert.IsTrue(SceneryAnimationRules.Starts(3, 0, 0x10, 0, 2), "a fire (scenery flag 0x10) loops too (goal 77)");
         Assert.IsFalse(SceneryAnimationRules.Starts(3, 0, 0, 0, 1), "one frame: nothing to draw");
+        Assert.IsTrue(SceneryAnimationRules.Starts(3, 0, 0, 0, 1, ambientSound: true), "one frame and a sound base: it loops for its sound");
         Assert.IsFalse(SceneryAnimationRules.Starts(3, 0, 0x1, 0, 8), "no auto-animation");
         Assert.IsFalse(SceneryAnimationRules.Starts(3, 0x1, 0, 0, 8), "destroyed");
         Assert.IsFalse(SceneryAnimationRules.Starts(3, 0x2, 0, 0, 8), "off");
@@ -43,7 +44,9 @@ public sealed class SceneryAnimationRulesTests
         Assert.AreEqual(0, loop.Step(), "the frame after the last is 0");
         Assert.AreEqual(1, loop.Step());
         Assert.AreEqual((1, 1, 2, 3L), (loop.Frame, loop.OffsetX, loop.OffsetY, loop.Steps), "frames 0 and 1: only 1 moves it");
-        Assert.Throws<ArgumentOutOfRangeException>(() => new SceneryLoop(0, 0, [(0, 0)], 0, 100));
+        var still = new SceneryLoop(0, 0, [(3, 4)], 0, 100);
+        Assert.AreEqual((0, 0, 0, 0L), (still.Step(), still.OffsetX, still.OffsetY, still.Steps), "one frame, run for its sound: nothing changes");
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SceneryLoop(0, 0, [], 0, 100));
     }
 
     [TestMethod]

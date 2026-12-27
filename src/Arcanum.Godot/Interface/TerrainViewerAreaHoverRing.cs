@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-UI-1117 (ledger OH2, OH4): the coloured rings under and over the hovered critter or trap. The original's hovered-object setter (0x43C270)
 // decides them once, when the hovered object changes: the arts (467 and 468, both 555 while the local PC is in combat mode) and the colour
-// (white; an NPC's reaction category's from rules\reaction_colors.mes). The two rings then step through their art's frames at the art's own
-// rate while the object stays hovered. The canvas draws them (TerrainCanvasArea.AreaRing); this file owns the decision and the clock.
+// (white; an NPC's reaction category's from rules\reaction_colors.mes). The two rings then step through their art's frames at the art's own rate while the object stays hovered. The canvas draws them
+// (TerrainCanvasArea.AreaRing); this file owns the decision and the clock.
 public partial class TerrainViewerApp
 {
     private AreaHoverRingContent? _ringContent;
@@ -42,14 +42,17 @@ public partial class TerrainViewerApp
         return _ringContent;
     }
 
-    /// <summary>ARC-BUG-1345: the scene is cleared. The ring's overlay wraps the retired map's whole frame repository and the ring's area is its
-    /// load result, so neither may outlive the map: the overlay stayed in its field until a later hovered critter replaced it and kept the retired
-    /// generation alive (the resources smoke stage's RETIRED_GENERATION_ALIVE after any earlier stage had hovered a critter).</summary>
+    /// <summary>ARC-BUG-1345: the scene is cleared. The ring's overlay wraps the retired map's whole frame repository and the ring's area is its load result, so neither may outlive the map: the overlay stayed in
+    /// its field until a later hovered critter replaced it and kept the retired generation alive (the resources smoke stage's RETIRED_GENERATION_ALIVE after any earlier stage had hovered a critter).</summary>
     private void RetireHoverRing()
     {
         _ringOverlay = null; _ringArea = null; _ringTarget = null; _ringAdded.Clear();
         if (_canvas is not null) _canvas.AreaRing = null;
     }
+
+    // The hero's body is no row of the map: it is a PC (type 15), hovered only through a maintain slot (MB6).
+    private static int? RingType(AreaHoverIndex index, AreaObjectKey key) =>
+        key == TerrainCanvas.ActorSentinel ? AreaHoverRingRules.FirstRingType : index.Contains(key) ? index.Row(key).Type : null;
 
     /// <summary>Per frame, after the hover decision: the rings of the hovered critter or trap, none otherwise.</summary>
     private void SyncHoverRing()
@@ -58,7 +61,7 @@ public partial class TerrainViewerApp
         // A new map (or a reloaded one) decides again even for an equal key.
         if (!ReferenceEquals(_ringArea, _readyArea)) { _ringArea = _readyArea; _ringTarget = null; }
         if (HoveredKeyNow is not { } key || _readyArea is null || _readyMode != TerrainViewerMode.Area || _areaSession is null
-            || _hoverIndex is not { } index || !index.Contains(key) || !AreaHoverRingRules.Applies(index.Row(key).Type)
+            || _hoverIndex is not { } index || RingType(index, key) is not { } type || !AreaHoverRingRules.Applies(type)
             || _areaSession.QueryHero() is null)
         {
             _ringTarget = null; _canvas.AreaRing = null;
@@ -70,7 +73,6 @@ public partial class TerrainViewerApp
         {
             // The setter's decision, once per hovered object: PC combat mode and the NPC's reaction are read now (0x43C270).
             _ringTarget = key;
-            var type = index.Row(key).Type;
             int? reaction = type == AreaHoverRingRules.NpcType && HoverEntity(key) is { } entity ? _aiHost?.StandardReaction(entity) : null;
             _ringArts = AreaHoverRingRules.Arts(type, HeroInCombatMode);
             _ringColour = AreaHoverRingRules.Colour(type, reaction, content?.Colours);

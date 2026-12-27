@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
     /// <summary>Hides the tooltip and gives the default cursor back; the loaded names stay for the next publication.</summary>
     private void UnbindAreaHover()
     {
-        _hoverIndex = null; _hoverIndexArea = null; _hoverRoutes = null; _hoverRoutesSession = null; _portraitHoverKey = null; _portraitAllows = null;
+        _hoverIndex = null; _hoverIndexArea = null; _hoverRoutes = null; _hoverRoutesSession = null; _portraitHoverKey = null; _portraitAllows = null; _maintainMark.Clear();
         _hoverOverWorld = false;
         ShowAreaHover(null, AreaHoverAction.None, null, refreshStatus: false);
         _hoverStamp = null;
@@ -172,6 +172,7 @@ public partial class TerrainViewerApp
             return;
         }
         AdoptHoverNames();
+        if (MainMenuOpen) _maintainMark.Clear(); // the menu's start leaves no hovered object (0x541180)
         var index = HoverIndex()!;
         var screen = _hoverPointerForSelfTest ?? GetViewport().GetMousePosition();
         // ARC-UI-3912: over the visible message popup nothing of the hover changes.
@@ -193,7 +194,7 @@ public partial class TerrainViewerApp
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _canvas.AreaHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
             (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true),
-            (_spellTargeting?.Spell, _spellTargeting?.Mask),
+            (_spellTargeting?.Spell, _spellTargeting?.Mask, _maintainMark.Key),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).
             (_itemAiming is not null, _lockpickArmed is not null, PickPocketArmed, DisarmArmed),
             // ARC-INPUT-1356: a body that moves under the resting pointer is picked again where it is drawn now.
@@ -201,6 +202,7 @@ public partial class TerrainViewerApp
         if (Equals(stamp, _hoverStamp)) return;
         _hoverStamp = stamp;
         _hoverOverWorld = visible;
+        if (visible) _maintainMark.Clear();
         // ARC-MAGIC-021: the open spell cursor names what its pick sees, through the objects it spares.
         var key = visible ? AreaObjectAtScreen(screen, spared: SpellPickSpared() ?? PressPickSpared(Godot.Input.IsKeyPressed(Key.Alt)), mask: HeroInCombatMode ? AreaPointerPick.PressMask : AreaPointerPick.HoverMask) : null;
         var action = open ? HoverAction(screen, key) : AreaHoverAction.None;
@@ -282,7 +284,7 @@ public partial class TerrainViewerApp
         // ARC-UI-057: the hovered portal, container, scenery or item is drawn once more, additive (0x43C690).
         // ARC-UI-1281 (HK26): with no object under the pointer, the follower whose portrait it rests on is the hovered one (0x56A9D0 calls 0x57CD60, 0x553BE0 and 0x43C270 for it).
         var hovered = key ?? _portraitHoverKey;
-        if (_canvas is not null) _canvas.AreaHighlight = hovered is { } lit && _hoverIndex is { } rows && rows.Contains(lit) && AreaHoverWindow.Highlighted(rows.Row(lit)) ? lit : null;
+        if (_canvas is not null) _canvas.AreaHighlight = HoveredKeyNow is { } lit && _hoverIndex is { } rows && rows.Contains(lit) && AreaHoverWindow.Highlighted(rows.Row(lit)) ? lit : null;
         // ARC-UI-057: with the interface bars drawn the object is described in the message window, as the original does, and ARC-UI-3912:
         // over a bar F10 hid in the compact popup (the original has no floating text); the floating tooltip is the viewer's without any bars.
         var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden;

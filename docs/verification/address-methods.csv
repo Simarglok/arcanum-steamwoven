@@ -50,6 +50,7 @@ Arcanum.Presentation,ClearPaneName,,pending,
 Arcanum.Presentation,Clip,,pending,
 Arcanum.Presentation,ClosingRuns,,pending,
 Arcanum.Presentation,Colour,,exempt,reference
+Arcanum.Presentation,CritterIcon,AreaHoverWindow,exempt,host
 Arcanum.Presentation,CritterStats,,exempt,host
 Arcanum.Presentation,CritterWindow,,pending,
 Arcanum.Presentation,CycleHit,,exempt,reference
@@ -547,6 +548,7 @@ Arcanum.Simulation,LineRange,,exempt,reference
 Arcanum.Simulation,LineRotation,,pending,
 Arcanum.Simulation,Lower,,pending,
 Arcanum.Simulation,MageBackgroundAdjustment,,pending,
+Arcanum.Simulation,MarkedObject,,exempt,reference
 Arcanum.Simulation,NearDeathOfHit,,pending,
 Arcanum.Simulation,Need,,pending,
 Arcanum.Simulation,Neighbor,,pending,
@@ -669,6 +671,7 @@ Arcanum.TerrainViewer,BedScriptAnswer,,exempt,host
 Arcanum.TerrainViewer,CancelNoteEdit,,exempt,host
 Arcanum.TerrainViewer,CancelSpellCast,,pending,
 Arcanum.TerrainViewer,CancelSpellTargeting,,pending,
+Arcanum.TerrainViewer,CastEyeCandyOn,,pending,
 Arcanum.TerrainViewer,CastSpell,,pending,
 Arcanum.TerrainViewer,Centred,,pending,
 Arcanum.TerrainViewer,Character,,pending,
@@ -808,10 +811,8 @@ Arcanum.TerrainViewer,SpellEndsDialog,,exempt,host
 Arcanum.TerrainViewer,SpellMissileArt,,pending,
 Arcanum.TerrainViewer,SpellTargetAt,,pending,
 Arcanum.TerrainViewer,SpellTargetClick,,pending,
-Arcanum.TerrainViewer,StartCastEyeCandy,,pending,
 Arcanum.TerrainViewer,StartCredits,,exempt,reference
 Arcanum.TerrainViewer,StartHotkeyDrag,,pending,
-Arcanum.TerrainViewer,StopKilledSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopMaintainSlot,,pending,
 Arcanum.TerrainViewer,StopSceneryVoices,,exempt,host
 Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
@@ -842,6 +843,7 @@ Arcanum.TerrainViewer,WeaponBarSlotReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,MaintainMarkSmokeAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionAttackClick,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionOnLineOfFire,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference
