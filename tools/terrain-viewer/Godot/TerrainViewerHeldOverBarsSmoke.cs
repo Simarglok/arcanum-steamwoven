@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>ARC-UI-6382: the item in the hand of an item window is over the bars.</summary>
+/// <summary>The item in the hand of an item window is over the bars. (ARC-UI-6382)</summary>
 public partial class ViewerToolsApp
 {
     /// <summary>

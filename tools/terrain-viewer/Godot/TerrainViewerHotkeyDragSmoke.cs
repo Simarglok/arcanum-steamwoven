@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
         require(_cursorShown is not null && _cursorBlank && !_cursorAtCorner, $"no cursor art is over the {name}'s icon (shown {_cursorShown}, blank {_cursorBlank})");
     }
 
-    /// <summary>ARC-UI-6382: a dragged entry's picture, an item's too, is on the pointer's layer and no layer of the game is over it.</summary>
+    /// <summary>A dragged entry's picture, an item's too, is on the pointer's layer and no layer of the game is over it. (ARC-UI-6382)</summary>
     private void RequirePictureOverAll(AreaHotkeyBarView view, string name, Action<bool, string> require)
     {
         // Nothing the game draws may cover the icon: the followers' portraits and their menu, the gauges, a change of place's veil, a window.
