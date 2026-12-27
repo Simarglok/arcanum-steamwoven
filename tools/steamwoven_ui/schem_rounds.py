@@ -8,7 +8,7 @@
 Both are made from the original's own pixels, read in the window as it is put together (art 365 with arts 6 and 357 in their places). A brass edge is unrolled along its own line (round a circle, along the bar's
 outline) and smoothed only along it, so a step of one pixel leaves no trace and the light keeps its place; outlines are analytic, and the surface is the common wear of `brass.py`.
 
-  - **tab**: the ring is a whole circle that fits the art (centre 18.2, 17.9, outer radius 17.9; the original's is 18.4 and runs over the edge of its art, the window's own picture fills the rest). The dome is the
+  - **tab**: the ring is the original's, a whole circle of 18.4 units; it runs over the edge of the art, so the face has a unit more on every side (ARC-UI-5956). The dome is the
     accepted one of #3269 (`outbox` picture, `ring_button_kit.py`); pressed, the ring's shadow lies on it as in the original: dark at the upper left up to a round edge, the lens below it at its own colour.
   - **dome**: art 357 stays the pack-first dome of #3269 and #3365; only its rim is the original's own, turned round the middle, for the pack's is jagged there.
   - **bar**: a plate with round ends under a cup, three round holes a little narrower than the dome and the wells that stand in them, so no black shows at a rim; one soft short shadow to the lower right.
@@ -47,10 +47,11 @@ class Circle:
 
 
 # Window units (art 365). TAB_AT and the others are the places of AreaSchematicWindowLayout.
-TAB_AT, TAB_UNITS, TAB_MASTER = (29, 160), (37, 36), (132, 132)
+TAB_ART_AT = (29, 160)
+TAB_AT, TAB_UNITS, TAB_MASTER = (28, 159), (39, 38), (138, 138)      # the face has a unit more than the art on every side (ARC-UI-5956)
 TAB_RING = Circle(47.2, 177.95, 18.37)           # the original's ring, fitted on the window: middle and outer edge
 TAB_WIDTH = 2.6                                  # its brass, with the darkened edges
-TAB = Circle(18.2, 17.9, 17.9)                   # the master's, units of the art: the largest whole circle of the viewer's cut (AreaKitRoundParts, art 6)
+TAB = Circle(19.2, 18.95, 18.4)                  # the master's, units of its own canvas: the original's circle, as the viewer cuts it (AreaKitRoundParts, art 6)
 TAB_LIGHT = 6.0                                  # degrees: smoothing round the ring
 LENS = (6.3, 7.3, 14.7)                          # pressed: the lit lens' circle, units from the tab's middle, and its radius
 # the ring's metal by its light, read from the gold pixels of the original's ring: its stray grey pixels at the upper left are no brass
@@ -78,7 +79,7 @@ def frame(local_root: Path, name: str) -> Image.Image:
 def scene(local_root: Path, down: int) -> np.ndarray:
     """The original's window with the tab, float RGB."""
     window = frame(local_root, "365-Schematic_Base/f0.png")
-    window.alpha_composite(frame(local_root, f"6-bgrn_but/f{down}.png"), TAB_AT)
+    window.alpha_composite(frame(local_root, f"6-bgrn_but/f{down}.png"), TAB_ART_AT)
     return np.asarray(window.convert("RGB"), float)
 
 
@@ -121,15 +122,18 @@ def turned(image: np.ndarray, circle: Circle, low: float, high: float, light: fl
 
 # ---------------------------------------------------------------- the tab
 
-def dome_of(local_root: Path) -> np.ndarray:
-    """The accepted dome of #3269, from the picture of its Codex batch: RGB on the fine canvas (its idle face)."""
+def dome_of(local_root: Path, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The accepted dome of #3269, from the picture of its Codex batch (its idle face): RGB at the places (x, y), units from its middle."""
     import pngio, ring_button_kit as kit, school_kit  # noqa: E401
     button = kit.coverage()["plate.bgrn_but"]
     picture = kit.codex_dirs(local_root)[1] / f"{kit.codex_item(button, 'idle')}.png"
     if not picture.is_file():
         raise RoundsError(f"{picture} not found")
-    face = school_kit.round_part(kit.placed_art(pngio.read(picture), button), button.circles[0], (TAB_MASTER[0] * FINE, TAB_MASTER[1] * FINE))
-    return np.frombuffer(bytes(face.data), np.uint8).reshape(face.h, face.w, 4)[..., :3].astype(float)
+    circle, side = button.circles[0], TAB_MASTER[0] * FINE
+    face = school_kit.round_part(kit.placed_art(pngio.read(picture), button), circle, (side, side))
+    face = np.frombuffer(bytes(face.data), np.uint8).reshape(side, side, 4)[..., :3].astype(float)
+    at = [(y + circle.cy) * side / circle.height - 0.5, (x + circle.cx) * side / circle.width - 0.5]
+    return np.dstack([ndi.map_coordinates(face[..., c], at, order=1, mode="nearest") for c in range(3)])
 
 
 def tab(local_root: Path, down: int) -> np.ndarray:
@@ -144,7 +148,7 @@ def tab(local_root: Path, down: int) -> np.ndarray:
     ring *= (0.96 + 0.16 * facing * across - 0.24 * across ** 2)[..., None]
     ring *= (1 - down * 0.09 * smooth(-facing / 0.6))[..., None]              # the lines taken crisp stand brighter than one pixel of the original there
     metal = np.clip((far - inner) / fine + 0.5, 0, 1)
-    dome = dome_of(local_root)
+    dome = dome_of(local_root, x, y)
     if down:
         dome = shaded(dome, x, y)
     dome *= smooth((inner + 0.1 - far) / 1.3)[..., None]
@@ -348,7 +352,7 @@ def check(local_root: Path, found: dict[str, np.ndarray]) -> list[str]:
         for name, where in spots.items():
             if not down and name == "dome, crescent":
                 continue                         # at rest the gloss lies there
-            a, b = old[where].mean(0), new[where & (np.hypot(columns - TAB_AT[0] - TAB.x, rows - TAB_AT[1] - TAB.y) < 17.4)].mean(0)
+            a, b = old[where].mean(0), new[where].mean(0)
             print(f"{ident} {name}: original {np.round(a)}, new {np.round(b)}")
             held(f"{ident} {name}, light against the original", abs(b @ LUMA / (a @ LUMA) - 1) * 100 if a @ LUMA > 40 else abs(b @ LUMA - a @ LUMA) * 3, 15)
     old, new = bare(local_root), np.zeros((400, 800, 3))

@@ -39,6 +39,9 @@ public partial class AreaCharacterSheetSchemesView : Control
     // ARC-UI-3035: the kit's sheet behind this page (the page draws its own panel art only while the kit has none).
     internal readonly AreaKitSheetView _kitSheet = new();
 
+    /// <summary>The two scroll arrows from the kit, over the page's own drawing. (ARC-UI-5984)</summary>
+    internal readonly AreaKitFaceLayer _kitArrows = new() { Name = "KitArrows" };
+
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 
     public override void _ExitTree() => AreaKitSheets.Changed -= QueueRedraw;
@@ -55,6 +58,7 @@ public partial class AreaCharacterSheetSchemesView : Control
         SetProcess(false);
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitSheet);
+        AddChild(_kitArrows);
     }
 
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaCharacterSheetFonts fonts)
@@ -120,6 +124,13 @@ public partial class AreaCharacterSheetSchemesView : Control
 
     public override void _Draw()
     {
+        var arrows = new List<AreaKitFaceLayer.Item>();
+        DrawPage(arrows);
+        _kitArrows.Show(arrows);
+    }
+
+    private void DrawPage(List<AreaKitFaceLayer.Item> arrows)
+    {
         if (_fonts is null) return;
         // ARC-UI-3035: the kit's sheet for this page, if any, stands behind and the page's own panel art is not drawn.
         _kitSheet.Set(AreaCharacterSheetSchemesLayout.BackgroundArt, Size);
@@ -132,10 +143,10 @@ public partial class AreaCharacterSheetSchemesView : Control
             var (x, y, _, _) = AreaCharacterSheetSchemesLayout.Row(row);
             DrawText(entry.Name, x, y, row == _hoverRow && !ReadOnly ? AreaSheetColour.Blue : AreaSheetColour.White, centred: false);
         }
-        if (_bar is { } bar) DrawBar(bar);
+        if (_bar is { } bar) DrawBar(bar, arrows);
     }
 
-    private void DrawBar(AreaSheetScrollBar bar)
+    private void DrawBar(AreaSheetScrollBar bar, List<AreaKitFaceLayer.Item> arrows)
     {
         var top = bar.DrawnThumbTop(bar.Dragging ? _dragOffset : 0);
         var (x, _, width, _) = AreaCharacterSheetSchemesLayout.Bar;
@@ -146,10 +157,23 @@ public partial class AreaCharacterSheetSchemesView : Control
         for (var rest = (float)length - AreaCharacterSheetSchemesLayout.ThumbTopHeight; rest > AreaCharacterSheetSchemesLayout.ThumbBottomHeight; rest -= 1f, y++)
             DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbMiddleArt), x, y, width, 1);
         DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbBottomArt), x, y, width, AreaCharacterSheetSchemesLayout.ThumbBottomHeight);
-        var (ux, uy) = bar.UpArrow;
-        var (dx, dy) = bar.DownArrow;
-        DrawArt(Art(AreaCharacterSheetSchemesLayout.UpArrowArt, ArrowFrame(AreaCharacterSheetSchemesLayout.UpArrowArt, AreaSheetScrollBar.Part.Up)), ux, uy);
-        DrawArt(Art(AreaCharacterSheetSchemesLayout.DownArrowArt, ArrowFrame(AreaCharacterSheetSchemesLayout.DownArrowArt, AreaSheetScrollBar.Part.Down)), dx, dy);
+        DrawArrow(AreaCharacterSheetSchemesLayout.UpArrowArt, AreaSheetScrollBar.Part.Up, bar.UpArrow, arrows);
+        DrawArrow(AreaCharacterSheetSchemesLayout.DownArrowArt, AreaSheetScrollBar.Part.Down, bar.DownArrow, arrows);
+    }
+
+    // The kit's idle plate in the art's rectangle, over it the plate of the state; without the plate the art's own frame.
+    private void DrawArrow(int art, AreaSheetScrollBar.Part part, (int X, int Y) at, List<AreaKitFaceLayer.Item> arrows)
+    {
+        if (Art(art) is not { } own) return;
+        var frame = ArrowFrame(art, part);
+        if (AreaKitSheets.Face(art, 0) is not { } idle)
+        {
+            DrawArt(Art(art, frame), at.X, at.Y);
+            return;
+        }
+        var place = new Rect2(at.X, at.Y, own.GetSize());
+        arrows.Add(new(art, idle, place));
+        if (AreaKitSheets.Face(art, frame) is { } state && state != idle) arrows.Add(new(art, state, place));
     }
 
     private int RowAt(Vector2 at) => ReadOnly || _view is null ? -1 : AreaCharacterSheetSchemesLayout.EntryAt(_view, _scroll, AreaCharacterSheetSchemesLayout.RowAt(at.X, at.Y)) is not null

@@ -98,7 +98,7 @@ public sealed class AreaAiSkillTests
         return new(session, host, Entity(0), Entity(1));
     }
 
-    // Steps the host frame by frame (50 ms, at most 20 s: the pick-locks loops take 13.2 s) until the NPC's run ends; the notices it gave.
+    // Steps the host frame by frame (50 ms, at most 20 s: the pick-locks loops take 14.1 s) until the NPC's run ends; the notices it gave.
     private static List<AreaAiNotice> Run(AreaAiHost host, string npc, ref long now)
     {
         var notices = new List<AreaAiNotice>();
@@ -115,7 +115,7 @@ public sealed class AreaAiSkillTests
     public void An_npcs_heal_skill_on_itself_heals_through_the_session_and_spends_a_use_of_its_item()
     {
         var (session, host, npc, item) = Open();
-        Assert.IsTrue(host.HasSkillArt(npc), "the stand-in skill art");
+        Assert.IsTrue(host.HasSkillArt(npc), "an unread ART is not a missing one");
         var started = session.Version;
         host.PerformSkill(npc, npc, AiPassChoice.HealSkill, item);
         Assert.AreEqual(GoalType.UseSkill, host.RunOf(npc)?.Bottom.Goal, $"perform starts goal 33: {host.TraceOf(npc)?.Perform}");
@@ -278,9 +278,9 @@ public sealed class AreaAiSkillTests
         host.PerformSkill(npc, npc, AiExecutorRules.PickLocksSkill, null);
         host.Frames().StepDue();
         Assert.AreEqual(GoalType.AttemptPickLocks, host.RunOf(npc)?.Top.Goal, "goal 67 replaces goal 33");
-        // The stand-in art's 15 frames per second and 9 frames give 15 x 10 / 7 + 1 = 22 loops of the pick-locks animation (ARC-AI-1524, 0x436220), the attempt after them: 22 x 9 / 15 = 13.2 s.
+        // The usual skill ART's 7 frames per second and 9 frames give 7 x 10 / 7 + 1 = 11 loops of the pick-locks animation (0x436220), the attempt after them: 11 x 1278 ms.
         var swing = host.BeginAction(npc, AiActionAnimation.PickLocks);
-        Assert.AreEqual((AiActionStart.Started, 13200, 0), (swing.Start, swing.ActionFrameMs, swing.RestMs));
+        Assert.AreEqual((AiActionStart.Started, 14058, 0), (swing.Start, swing.ActionFrameMs, swing.RestMs));
         var locks = Run(host, npc, ref now).Single(n => n.Kind == AreaAiNoticeKind.Skill);
         Assert.AreEqual(AiExecutorRules.PickLocksSkill, locks.Skill);
         Assert.AreEqual(before, session.Version, "neither attempt changed the session");
@@ -634,12 +634,12 @@ public sealed class AreaAiSkillTests
     }
 
     [TestMethod]
-    public void The_skill_and_throw_animations_stand_in_with_the_fixed_art()
+    public void A_body_whose_art_cannot_be_read_times_its_clip_by_the_usual_arts_numbers()
     {
         var (_, host, npc, _) = Open();
-        // 9 frames at 15 per second: the action frame 6 at 400 ms, the rest 200 ms; ARC-WORLD-113: the throw's too.
-        Assert.AreEqual(new AiActionSwing(AiActionStart.Started, 400, 200), host.BeginAction(npc, AiActionAnimation.Skill));
-        Assert.AreEqual(new AiActionSwing(AiActionStart.Started, 400, 200), host.BeginAction(npc, AiActionAnimation.Throw));
+        // The usual ART's numbers: skill 9 frames, action frame 8, 7 a second; throw 11, 4, 12.
+        Assert.AreEqual(new AiActionSwing(AiActionStart.Started, 994, 284), host.BeginAction(npc, AiActionAnimation.Skill));
+        Assert.AreEqual(new AiActionSwing(AiActionStart.Started, 249, 664), host.BeginAction(npc, AiActionAnimation.Throw));
         Assert.AreEqual(AiActionStart.CannotStart, host.BeginAction(AiSchedulerRules.Pc, AiActionAnimation.Skill).Start, "the host walks no hero");
         Assert.IsTrue(host.FaceForAction(npc, AiSchedulerRules.Pc, null), "it turns to the hero's cell");
         Assert.AreEqual(NeighborDirection.XPlus, host.Movers.FacingOf(npc, NeighborDirection.YMinus));

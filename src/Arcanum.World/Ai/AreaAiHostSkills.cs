@@ -78,31 +78,6 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>
-    /// An action animation's start (0x42BD40, 0x42CB10, 0x42D300): the skill animation (12) of goals 34 and 86 to its action frame and
-    /// rest; goal 67's pick-locks loops, as many as the pick-locks starter (0x436220, AG12) counts from the art's frame rate (rate × 10 ÷
-    /// max(frames − 2, 1) + 1, halved when the NPC's pick-locks training is apprentice or more), the attempt after the last;
-    /// ARC-WORLD-113: goal 37's throw animation (14) to its action frame, the throw, and rest. The art is the fixed stand-in's (NPC ART
-    /// is not read yet), played at its raw rate. A stoned object (spell flag 0x10000) or a stunned or paralysed critter cannot start.
-    /// </summary>
-    [OriginalFunction(0x42BD40, OriginalFunctionScope.Partial)]
-    [OriginalFunction(0x42CB10, OriginalFunctionScope.Partial)]
-    [OriginalFunction(0x42D300, OriginalFunctionScope.Partial)]
-    public AiActionSwing BeginAction(string id, AiActionAnimation animation)
-    {
-        if (!Walks(id) || !CanAct(id)) return new(AiActionStart.CannotStart);
-        var art = FixedSkillArt;
-        var frameMs = 1000.0 / art.RawFramesPerSecond;
-        if (animation == AiActionAnimation.PickLocks)
-        {
-            var loops = art.RawFramesPerSecond * 10 / Math.Max(art.Frames - 2, 1) + 1;
-            if (NpcSkill(id, Skill.PickLocks)?.Training is { } training && training >= SkillTraining.Apprentice) loops /= 2;
-            return new(AiActionStart.Started, (int)Math.Max(1, Math.Round(loops * art.Frames * frameMs)), 0);
-        }
-        var action = (int)Math.Max(1, Math.Round(art.ActionFrame * frameMs));
-        return new(AiActionStart.Started, action, (int)Math.Max(1, Math.Round(art.Frames * frameMs)) - action);
-    }
-
-    /// <summary>
     /// The skill invocation at the attempt's action frame (0x42A2A0 → 0x4C7090, 0x4C7160; the 4 action points are already paid): the
     /// heal skill (10) is the session's <see cref="GameSessionOwner.HealByNpc"/> with the NPC's tool item (it must be a healing item the
     /// NPC holds; without one the heal is impossible and nothing changes); its answer is the check's success, which sets the run's flag

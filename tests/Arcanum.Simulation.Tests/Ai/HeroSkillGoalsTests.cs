@@ -42,6 +42,9 @@ public sealed class HeroSkillGoalsTests
         public CellCoord? ApproachTile(string target, int range) => new(Npc.X - 1, Npc.Y);
         public bool HeroFaceSkill(string target) { Log.Add("face"); return !CannotTurn; }
         public void HeroPickPocket(string target, string item, bool plant) => Log.Add($"attempt {item} plant={plant}");
+        /// <summary>The answers of the viewer after the attempt, in turn; none left: nothing plays.</summary>
+        public readonly Queue<int?> Clips = [];
+        public int? HeroPickPocketClip(string target) { var clip = Clips.Count == 0 ? 0 : Clips.Dequeue(); Log.Add($"clip {target} {clip?.ToString() ?? "waits"}"); return clip; }
         public void HeroPickLock(string target, string item) => Log.Add($"pick {item}");
     }
 
@@ -64,8 +67,23 @@ public sealed class HeroSkillGoalsTests
     {
         var w = new World();
         var last = Drive(Run(), w);
-        CollectionAssert.AreEqual(new[] { "face", "attempt item:1 plant=False" }, w.Log);
-        Assert.AreEqual(AiRunEnd.Finished, last.End, "a pick pocket pops with no animation (the hero plays none)");
+        CollectionAssert.AreEqual(new[] { "face", "attempt item:1 plant=False", $"clip {Victim} 0" }, w.Log);
+        Assert.AreEqual(AiRunEnd.Finished, last.End, "a won pick pocket pops with no animation");
+    }
+
+    [TestMethod]
+    public void AFailedPickPocketHoldsTheRunForItsClipAfterTheAttempt()
+    {
+        var w = new World();
+        w.Clips.Enqueue(null); w.Clips.Enqueue(1278);
+        // The run waits for the viewer's attempt, then for the clip, then pops: the attempt is made once and before the clip.
+        var waits = new List<int>();
+        var run = Run();
+        AiGoalStepResult step;
+        while (!(step = AiExecutorRules.StepHeroWalk(run, w)).Ended) { run = step.Run!; waits.Add(step.DelayMs); }
+        CollectionAssert.AreEqual(new[] { "face", "attempt item:1 plant=False", $"clip {Victim} waits", $"clip {Victim} 1278" }, w.Log);
+        CollectionAssert.AreEqual(new[] { AiExecutorRules.HeroRoutePollMs, 1278 }, waits);
+        Assert.AreEqual(AiRunEnd.Finished, step.End);
     }
 
     [TestMethod]
@@ -73,7 +91,7 @@ public sealed class HeroSkillGoalsTests
     {
         var w = new World();
         Drive(Run(plant: true), w);
-        CollectionAssert.AreEqual(new[] { "face", "attempt item:1 plant=True" }, w.Log);
+        CollectionAssert.AreEqual(new[] { "face", "attempt item:1 plant=True", $"clip {Victim} 0" }, w.Log);
     }
 
     [TestMethod]
@@ -82,7 +100,7 @@ public sealed class HeroSkillGoalsTests
         var w = new World { Npc = new(14, 10) };
         Drive(Run(), w);
         Assert.AreEqual(new CellCoord(13, 10), w.At, "the approach goal 8 walks the hero next to the victim");
-        Assert.AreEqual("attempt item:1 plant=False", w.Log[^1]);
+        Assert.AreEqual("attempt item:1 plant=False", w.Log[^2]);
     }
 
     [TestMethod]

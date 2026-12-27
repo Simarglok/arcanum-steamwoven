@@ -45,7 +45,8 @@ public partial class ViewerToolsApp
         for (var i = 0; i < rounds.Length; i++)
         {
             var part = AreaKitRoundParts.Of(rounds[i].Art)!.Value;
-            require(parts[i].Rect.IsEqualApprox(new Rect2(rounds[i].Place.X, rounds[i].Place.Y, part.Width, part.Height).Grow(rounds[i].Art == AreaSchematicWindowLayout.AssembleArt ? AreaSchematicWindowView.DomeOverlap : 0)), $"[{tag}] the {rounds[i].Name} button stands at its art's place (got {parts[i].Rect})");
+            var reach = rounds[i].Art == AreaSchematicWindowLayout.ListTabArt ? AreaSchematicWindowView.TabReach : 0;
+            require(parts[i].Rect.IsEqualApprox(new Rect2(rounds[i].Place.X - reach, rounds[i].Place.Y - reach, part.Width, part.Height)), $"[{tag}] the {rounds[i].Name} button stands at its art's place (got {parts[i].Rect})");
         }
         require(window._rings.ShadowsForSelfTest().Select(shadow => shadow.Art).SequenceEqual([AreaSchematicWindowLayout.ListTabArt, AreaSchematicWindowLayout.ListTabArt]), $"[{tag}] the two list tabs alone cast a shadow");
         foreach (var (name, art, place) in rounds)
@@ -264,8 +265,10 @@ public partial class ViewerToolsApp
                         },
                     }, frames, require, ["idle"], whole: true);
                 }
+                await CaptureSchematicRecordsAsync(size, panel, view, shown, frames, require);
                 CloseSchematicsByPlayer();
                 await frames(3);
+                await CaptureMapNoteLooksAsync(size, panel, frames, require);
             }
         }
         finally { if (_hud is not null) _hud.Visible = hudWasShown; }

@@ -117,6 +117,9 @@ class Report:
 
 # ARC-UI-5869: the original's dome and ring stand at 10.55, 10.37 units in the 23 unit art 137 (`top_round_build.CENTRE`; `SteamwovenKitComposer.TopRingDiscShiftX/Y`; a test holds the three equal).
 BALL_SOCKET = (-0.95, -1.13)
+# ARC-UI-5939: the same for the bottom strip's four round buttons, whose domes go with the original's rings (`SteamwovenKitComposer.RingDiscShiftX/Y`; a test holds them equal).
+BAR_SOCKET = (0.68, 0.29)
+BAR_BUTTONS = frozenset(("skills_button", "spells_button", "combat_button", "schematics_button"))
 # ARC-UI-5993: the quantity pane's arrow is drawn at the art's own place, and the ring painted there has its middle at 11.55, 11.40 units of the 23 unit art, not at the art's middle: {art: the dome's circle}
 # (`iron_panes.ROUNDS` less the button's place 168, 56; `pane_faces.SMALL_AT`, `SMALL_RADIUS`; a test holds them equal).
 PAINTED_SOCKETS = {299: school_kit.Circle(23, 23, 11.55, 11.40, 10.9, 0.0)}
@@ -156,7 +159,7 @@ def socketed() -> list[Socketed]:
     for button in (*round_kit.ALL_ROUND, round_kit.BALL):
         units = round_kit.BALL_UNITS if button == round_kit.BALL else round_kit.ROUND_UNITS
         ball = button == round_kit.BALL
-        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art, BALL_SOCKET if ball else (0.0, 0.0), BALL_RING if ball else "")
+        out[button.name] = Socketed(f"plate.{button.name}", (units, units), None, True, button.art, BALL_SOCKET if ball else BAR_SOCKET if button.name in BAR_BUTTONS else (0.0, 0.0), BALL_RING if ball else "")
     ring_units = hardware_kit.RING_WHOLE[0] / 3.6      # the viewer draws the ring's master at 3.6 px a unit (`AreaKitLens.RingSide`)
     for ident in ("hardware.lens_ring", "hardware.lens_ring_filled"):
         out[ident] = Socketed(ident, (ring_units, ring_units), None, False, 0)

@@ -12,7 +12,7 @@ Evidence: `AreaMapCensusRealDataTests` (every map).
 
 Reservation: the hotspot rule is a source reading (F0).
 
-The busted art of a broken window is FR-SCENE-008's.
+The busted art of a broken window is [FR-SCENE-008's](FR-SCENE-008.ARC-RENDER-5758.md).
 
 ## Documents
 

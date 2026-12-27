@@ -654,6 +654,7 @@ public partial class TerrainViewerApp
         ProcessPickPocketPending();
         ProcessAreaAttack();
         ProcessHeroThrow();
+        if (_heroSkillClip.Follow(_worldActor, _areaSession, HeroRunsHost()?.SkillRun, _areaSession?.QueryHeroLife() is { Status.IsActive: true }, WorldMilliseconds())) PublishWorldSelection();
         // ARC-WORLD-092: the NPCs' goal runs step after the hero's attack.
         ProcessAreaAi();
         // ARC-COMBAT-016: projectiles fly and strike after the attack's frame.

@@ -91,6 +91,7 @@ Arcanum.Presentation,LensContains,AreaReadingArtLayout,exempt,reference
 Arcanum.Presentation,LensContains,AreaWorldMapArtLayout,pending,
 Arcanum.Presentation,LineHeight,,pending,
 Arcanum.Presentation,Load,,exempt,reference
+Arcanum.Presentation,LoadOrBadArt,,exempt,reference
 Arcanum.Presentation,LockMessage,,pending,
 Arcanum.Presentation,Looks,,pending,
 Arcanum.Presentation,MakeBar,,exempt,reference
@@ -508,6 +509,7 @@ Arcanum.Simulation,GeneratedOnceSeed,,pending,
 Arcanum.Simulation,GetUpFrame,,pending,
 Arcanum.Simulation,Guard,,pending,
 Arcanum.Simulation,HandsWear,,pending,
+Arcanum.Simulation,HasActionArt,IAiGoalWorld,exempt,host
 Arcanum.Simulation,HeroAttackHit,,pending,
 Arcanum.Simulation,HeroAttackRepeats,,pending,
 Arcanum.Simulation,HeroAttackTauntFacts,,exempt,reference
@@ -688,7 +690,6 @@ Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,ExamineAllows,,pending,
-Arcanum.TerrainViewer,EyeCandySlotsFree,,pending,
 Arcanum.TerrainViewer,EyeCandyStand,,exempt,host
 Arcanum.TerrainViewer,FollowerAimItem,,exempt,reference
 Arcanum.TerrainViewer,FollowerAimLockpick,,exempt,reference
@@ -905,6 +906,7 @@ Arcanum.World,Cast,AreaHeroRunsHost,pending,
 Arcanum.World,CastActionFrame,,pending,
 Arcanum.World,CatchUp,,pending,
 Arcanum.World,CaughtThief,,exempt,host
+Arcanum.World,ChangedArts,,exempt,host
 Arcanum.World,CheckGamble,,exempt,host
 Arcanum.World,ChooseSkillUser,,exempt,host
 Arcanum.World,Close,,pending,
@@ -1212,7 +1214,6 @@ Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
-Arcanum.World,ShrinkPart,,exempt,host
 Arcanum.World,SlotInsertCheck,,exempt,host
 Arcanum.World,SnapFacing,,pending,
 Arcanum.World,SneakExcess,,pending,

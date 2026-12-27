@@ -30,7 +30,12 @@ public sealed record SessionPickPocketVictim(string Npc)
 /// </summary>
 public sealed record SessionPickPocketResult(GameSessionDisposition Disposition, GameSessionFailure Failure, SessionCombatResult? Charge,
     SkillCheckResult? Check, int Moved, InventoryMutationResult? Move, int? PerceptionRoll, bool Noticed, int? Alignment, bool FateUsed,
-    GameSessionVersion Version);
+    GameSessionVersion Version)
+{
+    /// <summary>How the attempt ended for the thief's goal: true when something moved; false for a lost check and for a won one whose move was refused (no room, a no-drop item: the original takes the success back, PP3);
+    /// null when the check was not made.</summary>
+    public bool? Succeeded => Disposition == GameSessionDisposition.Changed && Check is not null ? Moved > 0 : null;
+}
 
 public sealed partial class GameSessionOwner
 {

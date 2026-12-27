@@ -252,7 +252,8 @@ step: the item's damage and its two-step break are the durability records (`Dama
 
 ## Not ready
 
-- **Viewer.** It draws a busted window on frame 0 of its T0 ART (the busted ART is not loaded). Since ARC-RENDER-033 a busted
+- **Viewer.** Since ARC-RENDER-5758 it draws a busted window from its busted ART (`AreaPortals.ChangedArts`,
+  [R5758-1, R5758-2](../research/ledger/ARC-RENDER-5758.md)). Since ARC-RENDER-033 a busted
   scenery or trap is drawn from its destroyed ART (field 24) at its T0 anchor and spilled items at the container's cell
   ([ground items](inventory-runtime.md#ground-items-in-the-viewer-arc-render-033)).
   The viewer passes the trap flag (ARC-COMBAT-011); since ARC-DEV-260 it runs the trap and the BUST script of a broken object
