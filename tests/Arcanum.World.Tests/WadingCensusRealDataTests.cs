@@ -29,7 +29,7 @@ public sealed class WadingCensusRealDataTests
             if (!prototypes.TryGetValue(number, out var prototype)) prototypes[number] = prototype = catalog.ReadPrototype(number).Prototype;
             return prototype is not null && prototype.Fields.TryGetValue(slot, out var held) ? held.Number ?? 0 : 0;
         }
-        var disallowed = 0; var walksOnWater = 0; var wrong = 0;
+        var tiles = new SortedDictionary<string, int>(StringComparer.Ordinal); var disallowed = 0; var walksOnWater = 0; var wrong = 0;
         foreach (var map in catalog.Maps)
         {
             var sinkable = new HashSet<(long, long)>(); var walkable = 0; (long, long)? sample = null;
@@ -60,14 +60,38 @@ public sealed class WadingCensusRealDataTests
                 var key = $"t{item.Type}{(mobile ? "m" : "s")}:{(wades ? "flag" : "none")}/{(wet ? "wet" : "dry")}{((flags & 0x4000000) != 0 ? "/no" : "")}";
                 counts[key] = counts.GetValueOrDefault(key) + 1;
             }
-            if (map.Name.Contains("024")) foreach (var g in sinkable.GroupBy(t => (t.Item1 >> 6, t.Item2 >> 6)).OrderBy(g => g.Key))
-                Console.WriteLine($"SEC {g.Key} {g.Count()} start={map.StartLocation}");
+            if (sinkable.Count > 0) tiles[map.Name] = walkable;
             if (sinkable.Count + counts.Count > 0)
                 Console.WriteLine($"{map.Name}: sinkable={sinkable.Count} name-open={walkable} sample={sample} objects {string.Join(" ", counts.Select(p => $"{p.Key}={p.Value}"))}");
         }
         Console.WriteLine($"disallowed={disallowed} walksOnWater={walksOnWater} creatures-flag-against-tile={wrong}");
         var protos = catalog.PrototypeNumbers.Select(n => (n, P: catalog.ReadPrototype(n).Prototype)).Where(p => p.P is not null)
             .Select(p => (p.n, p.P!.Type, F: unchecked((uint)(p.P.Fields.GetValueOrDefault(18)?.Number ?? 0)))).Where(p => (p.F & 0x4060000) != 0).ToArray();
-        Console.WriteLine("prototypes: " + string.Join(" ", protos.Select(p => $"{p.n}/t{p.Type}/{p.F:X}")));
+        // The installed 1.0.7.4 data (2026-12-27, ledger R6282-2): no name of a sinkable tile closes it, and nothing stores the flag that keeps the wading.
+        CollectionAssert.AreEqual(new[] { 120147, 7935, 1152, 831, 942, 25, 508, 2085, 14169, 5, 1317 }, tiles.Values.ToArray(), string.Join(" ", tiles));
+        Assert.AreEqual((0, 0, 298, 0), (disallowed, walksOnWater, wrong, protos.Length));
+    }
+
+    /// <summary>The steps from dry ground onto a sinkable tile and back that nothing blocks, on the maps a player wades on and in the window of Shrouded Hills.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow("tarant sewers-01", null, true), DataRow("tarant sewers-02", null, true), DataRow("caladons sewers", null, true), DataRow("Arcanum1-024-fixed", "1409,1314", true),
+        DataRow("cave of the bangellian scourge", null, true), DataRow("elven ruins", null, true), DataRow("k'na tha", null, true), DataRow("qintarra", null, false),
+        DataRow("shrouded hills-panarii temple lev 1", null, true), DataRow("tulla interior", null, true)]
+    public void A_walker_can_step_into_the_water(string map, string? sector, bool wades)
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        var arguments = TerrainViewerArguments.Parse([
+            "--mode", "crash-site-area", "--module", Path.Combine(root, "modules", "Arcanum.dat"), "--resource", Path.Combine(root, "arcanum2.dat"),
+            "--source-id", "map-test", "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", map, .. sector is null ? Array.Empty<string>() : ["--area-map-sector", sector]]);
+        var result = AreaLoadOperation.Execute(1, arguments, default);
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var names = TileSoundTable.Open(stack).Table!; var steps = result.AreaStepSnapshot!;
+        var water = result.Area!.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => new Arcanum.Data.Traversal.AreaStepCell(t.WorldX, t.WorldY)).ToHashSet();
+        var open = water.Where(w => AreaMapCensus.Stands(steps, w)).ToArray();
+        var shore = open.SelectMany(w => new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }.Select(d => (Dry: w with { X = w.X + d.Item1, Y = w.Y + d.Item2 }, Wet: w)))
+            .Where(p => !water.Contains(p.Dry) && AreaMapCensus.Stands(steps, p.Dry)).ToArray();
+        Console.WriteLine($"WALK {map} {sector}: water={water.Count} walkable={open.Length} shores={shore.Length} first={(shore.Length == 0 ? "none" : $"{shore[0].Dry} -> {shore[0].Wet}")}");
+        Assert.AreEqual(wades, shore.Length > 0);
     }
 }

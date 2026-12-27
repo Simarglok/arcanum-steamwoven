@@ -191,6 +191,7 @@ World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
 World,AreaTrap*.cs,Traps
 World,AreaUseScript*.cs,Scripts
+World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
 World,AreaWindowRouteSteer.cs,Navigation
@@ -687,6 +688,7 @@ Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
+Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher

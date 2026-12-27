@@ -53,12 +53,13 @@ public partial class ViewerToolsApp
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(capture, $"wading-{name}.png"));
             }
-            // The dry tiles beside the water, nearest first.
-            var shores = area.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => map.Chart.ToChart(new AreaStepCell(t.WorldX, t.WorldY)))
-                .SelectMany(w => new[] { new CellCoord(w.X + 1, w.Y), new(w.X - 1, w.Y), new(w.X, w.Y + 1), new(w.X, w.Y - 1) }).Distinct().Where(c => map.Chart.Contains(c) && !Wet(c))
+            // The dry tiles with open water beside them that a walker can stand on, both of them, nearest first.
+            bool Stands(CellCoord c) => map.Chart.Contains(c) && AreaMapCensus.Stands(map.Steps, map.Chart.ToWorld(c));
+            var shores = area.Snapshot.Terrain.Where(t => names.IsWater(t.RawArt)).Select(t => map.Chart.ToChart(new AreaStepCell(t.WorldX, t.WorldY))).Where(Stands)
+                .SelectMany(w => new[] { new CellCoord(w.X + 1, w.Y), new(w.X - 1, w.Y), new(w.X, w.Y + 1), new(w.X, w.Y - 1) }).Distinct().Where(c => !Wet(c) && Stands(c))
                 .OrderBy(c => Math.Abs(c.X - home.X) + Math.Abs(c.Y - home.Y)).ToArray();
             if (shores.Length == 0) { GD.Print(Name + $"NONE map={_readyMapName} (no shore in this window)"); return; }
-            void Frame(Vec2 stick) { _areaSmokeTime++; WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(stick) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); }
+            void Frame(Vec2 stick) { _areaSmokeTime++; SpellSmokeTick(); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(stick) }, .05, true, SimulationTime.At(_areaSmokeTime, 20)); }
             int sinks = 0, rises = 0, walks = 0; CellCoord shore = default, water = default;
             var sticks = new Vec2[] { new(1, 0), new(0, 1), new(-1, 0), new(0, -1), new(1, 1), new(-1, 1), new(-1, -1), new(1, -1) };
             var opposite = new Dictionary<Vec2, Vec2>();
@@ -68,8 +69,9 @@ public partial class ViewerToolsApp
             {
                 var grid = (AreaGridSession)_worldActor.Session!;
                 Frame(default);
-                // frames: the stick is held for at most four frames of the stage's own clock, then the step runs out (three seconds)
+                // frames: the stick is held for at most four frames of the stage's own clock
                 for (var i = 0; i < 4 && grid.State.Phase == MovementPhase.Settled; i++) { Frame(stick); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                // frames: the frames of one step on the stage's own clock (three seconds)
                 for (var i = 0; i < 60 && grid.State.Phase != MovementPhase.Settled; i++)
                 {
                     Frame(default); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -78,13 +80,12 @@ public partial class ViewerToolsApp
                 }
                 return grid.State.CommittedCell;
             }
-            foreach (var candidate in shores.Take(40))
+            foreach (var candidate in shores.Take(10))
             {
-                CellCoord stand;
-                try { stand = AreaSmokeStandable(map, candidate, 1); AreaSmokePlace(map, stand); } catch (InvalidOperationException) { continue; }
-                if (Wet(stand)) continue;
+                try { AreaSmokePlace(map, candidate); } catch (InvalidOperationException) { continue; }
                 // A placement restarts the smoke clock in tenths of a second; the frames here are twentieths.
                 _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+                for (var i = 0; i < 5; i++) { Frame(default); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                 foreach (var stick in sticks)
                 {
                     if (!Wet(((AreaGridSession)_worldActor.Session!).State.CommittedCell) && Wet(await Walk(stick)))
@@ -94,6 +95,7 @@ public partial class ViewerToolsApp
                         if (!Wet(shore = await Walk(opposite[stick]))) { rises++; _camera!.ResetWorld(WorldAnchor, WorldViewport, 3); await Picture("hero-shore"); }
                         break;
                     }
+                    if (((AreaGridSession)_worldActor.Session!).State.CommittedCell != candidate) await Walk(opposite[stick]);
                 }
                 if (sinks > 0 && rises > 0) break;
             }
@@ -112,7 +114,7 @@ public partial class ViewerToolsApp
                 // frames: the overlay run begins at the next step of the stage's own clock
                 for (var i = 0; i < 40 && parts.Length == 0; i++)
                 {
-                    TickAreaClock(_talkSmokeHostMs += 40); Frame(default); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Frame(default); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     var labels = (ShownEyeCandyHost?.Shown() ?? []).Where(o => o.Owner == SessionSpellCaster.Hero).Select(o => $"r{o.Handle.Slot}.{o.Handle.RunId}:").ToArray();
                     parts = [.. _eyeCandyBodies.Where(b => labels.Any(l => b.Key.ObjectIdSha256.StartsWith(l, StringComparison.Ordinal))).Select(b => b.Value)];
                 }

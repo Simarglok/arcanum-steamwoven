@@ -107,7 +107,6 @@ public sealed class AreaRestockHost
         Facts(map, entity) is { Kind: RestockHolderKind.Npc } facts && RestockRules.Fire(beforeLeader ? facts with { PcLeader = false } : facts, null).Step == RestockStep.Regenerate;
 
     /// <summary>Whether the container's drawn body meets the game window (0x43DFD0 against 0x5E8808..0x5E8814): only on the shown map.</summary>
-    [OriginalFunction(0x43DFD0, OriginalFunctionScope.Partial)]
     public bool OnScreen(SessionMapId map, string entity) =>
         Holder(map.RuntimeMap, entity) is { } found && OnScreen(found.Map, entity);
 

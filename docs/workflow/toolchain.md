@@ -1159,7 +1159,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 97 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 98 stages in 22 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1170,7 +1170,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
 | `main-debug` | 8.2 | `debug-travel`, `follower-far`, `inv-carry`, `take-return` | debug mode |
-| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town` | start sector |
+| `town` | 8.6 | `door-close`, `indoor-fade`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
 | `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |

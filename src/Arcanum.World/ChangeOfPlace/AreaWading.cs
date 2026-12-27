@@ -1,5 +1,4 @@
 using Arcanum.Session;
-using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
@@ -28,7 +27,6 @@ public sealed class AreaWading
     /// </summary>
     /// <param name="stored">The object flags an object's data stores, asked for one that changed its tile.</param>
     /// <param name="sinkable">Whether a tile is sinkable (0x4D71A0); null while it is not loaded: the object is asked again at the next look.</param>
-    [OriginalFunction(0x444270, OriginalFunctionScope.Partial)]
     public bool Follow(GameSessionOwner session, int map, IEnumerable<WadingObject> objects, Func<string, uint> stored, Func<CellCoord, bool?> sinkable)
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(objects); ArgumentNullException.ThrowIfNull(stored); ArgumentNullException.ThrowIfNull(sinkable);

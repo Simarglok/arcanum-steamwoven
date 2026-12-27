@@ -654,7 +654,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "critter-light": _needs(map=LIGHT_MAP),
     "npc-cast": _needs(),
     "walked-offset": _needs(map=SCENE_MAP),
-    "wading": _needs(),
+    "wading": _needs(sector=TOWN),  # the lake of the town; also on a sewer map
     "eye-light": _needs(),
     "summon-flash": _needs(portable=True),
     "summon-wall": _needs(portable=True),
