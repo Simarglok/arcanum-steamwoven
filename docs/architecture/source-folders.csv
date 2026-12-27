@@ -50,6 +50,7 @@ World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
+World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party

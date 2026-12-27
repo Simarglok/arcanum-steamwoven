@@ -19,19 +19,20 @@ public static class AreaFlatBodies
     }
 
     /// <summary>
-    /// The draw order of a view: the flat commands (terrain first) with the flat ones of <paramref name="moving"/> among them (<see cref="AreaScenePlan.WithMovingFlat"/>), then <paramref name="upright"/>. The body <paramref name="lying"/>
-    /// names, the dead hero's, whose marker stands among the upright ones, is taken out of them and lies flat (<see cref="LieFlat"/>).
+    /// The draw order of a view: the flat commands (terrain first) with the flat bodies of <paramref name="moved"/> among them (<see cref="AreaScenePlan.WithMovingFlat"/>), then <paramref name="upright"/>, and the eye candy parts of
+    /// <paramref name="moved"/> in their places (<see cref="AreaPartOrder.Arrange"/>). The body <paramref name="lying"/> names, the dead hero's, whose marker stands among the upright ones, is taken out of them and lies flat (<see cref="LieFlat"/>).
     /// </summary>
-    public static IEnumerable<AreaDrawCommand> Order(IEnumerable<AreaDrawCommand> flat, IReadOnlyList<AreaDrawCommand>? moving, IReadOnlySet<AreaObjectKey?> movingKeys,
+    public static IEnumerable<AreaDrawCommand> Order(IEnumerable<AreaDrawCommand> flat, AreaPartOrder moved, IReadOnlySet<AreaObjectKey?> movingKeys,
         IReadOnlyList<AreaDrawCommand> upright, AreaObjectKey? lying)
     {
-        ArgumentNullException.ThrowIfNull(flat); ArgumentNullException.ThrowIfNull(upright);
+        ArgumentNullException.ThrowIfNull(flat); ArgumentNullException.ThrowIfNull(moved); ArgumentNullException.ThrowIfNull(upright);
+        var bodies = moved.Bodies;
         if (lying is { } key && upright.FirstOrDefault(command => command.Identity == key) is { } corpse)
         {
             upright = upright.Where(command => command.Identity != key).ToArray();
-            moving = [.. moving ?? [], LieFlat(corpse)];
+            bodies = [.. bodies, LieFlat(corpse)];
         }
-        return (moving is { Count: > 0 } ? AreaScenePlan.WithMovingFlat(flat, moving, movingKeys) : flat).Concat(upright);
+        return moved.Arrange(bodies.Count > 0 ? AreaScenePlan.WithMovingFlat(flat, bodies, movingKeys) : flat, upright);
     }
 
     /// <summary>Whether the command is a flat body (not terrain, not upright) that stands in water.</summary>

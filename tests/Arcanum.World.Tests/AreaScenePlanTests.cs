@@ -467,8 +467,8 @@ public sealed class AreaScenePlanTests
         }
     }
 
-    /// <summary>The hero's marker with an upright NPC behind it (one row up the screen) and one before it, the hero's tile holding a pool of blood; the names in draw order.</summary>
-    private static (string Order, AreaDrawCommand Hero) HeroAmongOthers(bool dead)
+    /// <summary>The hero's marker with an upright NPC behind it (one row up the screen) and one before it, the hero's tile holding a pool of blood; the names in draw order. With <paramref name="parts"/> the hero also has the three parts of an eye candy.</summary>
+    private static (string Order, AreaDrawCommand Hero) HeroAmongOthers(bool dead, bool parts = false)
     {
         var placement = AreaCompositionFixture.Placement(AreaCompositionFixture.Cases.Single(item => item.Name == "same-tie"));
         var frame = new TerrainRect(100, 200, 60, 40);
@@ -479,7 +479,9 @@ public sealed class AreaScenePlanTests
         var pool = Npc("pool", 0) with { Phase = 3 };
         var ground = marker with { Identity = null, Phase = 0 };
         var upright = new AreaUprightOrder([behind, before]).With(placement, actor, AreaCompositionFixture.ActorKey);
-        var order = AreaFlatBodies.Order([ground, pool], null, new HashSet<AreaObjectKey?>(), upright, dead ? AreaCompositionFixture.ActorKey : null).ToArray();
+        AreaDrawCommand Part(string name, AreaPartPlace place) => Npc(name, 0) with { Place = place, PartOwner = AreaCompositionFixture.ActorKey };
+        AreaPartOrder moved = new(parts ? [Part("fore", AreaPartPlace.OverAll), Part("back", AreaPartPlace.BeforeOwner), Part("under", AreaPartPlace.UnderAll)] : null);
+        var order = AreaFlatBodies.Order([ground, pool], moved, new HashSet<AreaObjectKey?>(), upright, dead ? AreaCompositionFixture.ActorKey : null).ToArray();
         return (string.Join(',', order.Select(c => c.Identity is not { } key ? "ground" : key == AreaCompositionFixture.ActorKey ? "hero" : key.ObjectIdSha256)),
             order.Single(c => c.Identity == AreaCompositionFixture.ActorKey));
     }
@@ -491,7 +493,14 @@ public sealed class AreaScenePlanTests
         Assert.AreEqual("ground,pool,hero,behind,before", HeroAmongOthers(dead: true).Order);
         // A view that does not hold the hero is ordered as it stands.
         var npc = Drawn(Body(0));
-        CollectionAssert.AreEqual(new[] { npc }, AreaFlatBodies.Order([], null, new HashSet<AreaObjectKey?>(), [npc], AreaCompositionFixture.ActorKey).ToArray());
+        CollectionAssert.AreEqual(new[] { npc }, AreaFlatBodies.Order([], new(null), new HashSet<AreaObjectKey?>(), [npc], AreaCompositionFixture.ActorKey).ToArray());
+    }
+
+    [TestMethod]
+    public void The_parts_of_eye_candy_keep_their_places_around_the_dead_hero_ARC_RENDER_6430_ARC_RENDER_6433()
+    {
+        Assert.AreEqual("ground,under,pool,behind,back,hero,before,fore", HeroAmongOthers(dead: false, parts: true).Order);
+        Assert.AreEqual("ground,under,pool,hero,behind,back,before,fore", HeroAmongOthers(dead: true, parts: true).Order);
     }
 
     [TestMethod]

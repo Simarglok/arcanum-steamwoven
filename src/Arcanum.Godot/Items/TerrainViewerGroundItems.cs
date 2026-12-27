@@ -259,7 +259,7 @@ public partial class TerrainViewerApp
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && _areaKitArt is { } kit && number <= kit.Count ? kit[number - 1] : null;
 
     /// <summary>The key a placed item without a row of the shown map is drawn and picked under (the entity's digest on this map).</summary>
-    private protected static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
+    internal static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>
         new("placed", runtimeMap, AreaSourceKind.Mobile, null, 0, 0, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(entity))).ToLowerInvariant(), 0);
 
     private protected static uint? Number(AreaObjectRecord row, int slot) =>

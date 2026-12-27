@@ -53,6 +53,12 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// <see cref="WadeRows"/>.</summary>
     public bool Sunk { get; init; }
 
+    /// <summary>The command's place in the view's order when it is an eye candy part (<see cref="AreaPartOrder"/>); its cell and ranks are its owner's then.</summary>
+    public AreaPartPlace Place { get; init; }
+
+    /// <summary>The object an eye candy part belongs to; null for every other command.</summary>
+    public AreaObjectKey? PartOwner { get; init; }
+
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
     public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
