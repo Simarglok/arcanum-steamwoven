@@ -10,8 +10,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-UI-6458 (ledger OH15, 0x554F10 with 0x462410): the item window's quantity line names the units of the stack itself, whoever holds it: a merchant's, a container's,
-/// one the session made, one on the ground and the hero's. The prototype's quantity is only a new stack's first value.</summary>
+/// <summary>The item window's quantity line names the units of the stack itself, whoever holds it: a merchant's, a container's,
+/// one the session made, one on the ground and the hero's. The prototype's quantity is only a new stack's first value. Ledger OH15 (0x554F10 with 0x462410), ARC-UI-6458.</summary>
 [TestClass]
 public sealed class AreaItemWindowQuantityTests
 {
