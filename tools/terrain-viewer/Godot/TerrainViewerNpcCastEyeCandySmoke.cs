@@ -62,15 +62,15 @@ public partial class ViewerToolsApp
             AreaAiNpc? npc = null;
             int frames = 0, drawn = 0, lit = 0, off = 0;
             (int Frames, int Drawn, int Lit) own = default;
-            // frames: the play is counted frame by frame on the synthetic world clock
             async Task<(int Frames, int Drawn, int Lit, int Off)> WatchAsync(string caster, string name, Func<AreaDrawCommand?> bodyNow)
             {
                 int played = 0, parted = 0, glowed = 0, strayed = 0, shots = 0;
+                // frames: the play is counted frame by frame on the synthetic world clock
                 for (; Playing(caster) is { } run && played < 400; played++)
                 {
                     var label = $"r{run.Handle.Slot}.{run.Handle.RunId}:";
                     var parts = _eyeCandyBodies.Where(b => b.Key.ObjectIdSha256.StartsWith(label, StringComparison.Ordinal)).Select(b => b.Value).ToArray();
-                    if (capture.Length > 0 && played is 3 or 6 or 9)
+                    if (capture.Length > 0 && played is 2 or 4 or 6)
                     {
                         for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                         using var image = GetViewport().GetTexture().GetImage();
@@ -104,9 +104,10 @@ public partial class ViewerToolsApp
                 (frames, drawn, lit, off) = await WatchAsync(npc.Entity, "npc", () => AiMoverCommands().FirstOrDefault(c => c.Identity == npc.Row.Key) ?? NpcT0Body(npc.Row.Key));
                 // The hero, the NPC's play over: the same spell on itself, by a script's free cast.
                 HeroRunsHost()?.LoseAll("SMOKE_HERO_CAST_EYE_CANDY");
-                var own0 = CastByScriptAsHero(SessionSpellCaster.Hero, cast, free: true, unresistable: true);
+                var asked = CastByScriptAsHero(SessionSpellCaster.Hero, cast, free: true, unresistable: true);
+                // frames: each iteration steps the synthetic world clock
                 for (var i = 0; i < 40 && Playing(SessionSpellCaster.Hero) is null; i++) { TechSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
-                Require(Playing(SessionSpellCaster.Hero) is not null, "the hero casts: " + own0);
+                Require(Playing(SessionSpellCaster.Hero) is not null, "the hero casts: " + asked);
                 var stood = TerrainGeometry.Project(checked((int)(hero.X - area.Plan.Chart.OriginX)), checked((int)(hero.Y - area.Plan.Chart.OriginY)));
                 _camera!.ResetWorld(new GamepadLab.Core.Vec2(stood.X + 40d, stood.Y - 10d), WorldViewport, 2);
                 (own.Frames, own.Drawn, own.Lit, _) = await WatchAsync(SessionSpellCaster.Hero, "hero", () => null);
