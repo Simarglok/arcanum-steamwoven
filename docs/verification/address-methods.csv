@@ -18,6 +18,7 @@ Arcanum.Data,TrapMarker,,exempt,reference
 Arcanum.Executable,InitializeArtLibrary,,pending,
 Arcanum.Executable,InitializeColourTables,,pending,
 Arcanum.Executable,ModuleGuidFromArchiveFooter,,pending,
+Arcanum.Input,BarFilterTakes,,exempt,reference
 Arcanum.Input,CharacterKeySilenced,,pending,
 Arcanum.Presentation,Add,,pending,
 Arcanum.Presentation,AddForObject,,pending,
