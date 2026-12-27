@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Session;
 using Arcanum.World;
 using Godot;
 
@@ -8,8 +9,8 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// ARC-UI-5614 (IW48, IW49, CHW29) over the synthetic art set, a window of its own with no app behind it: the arrange, Take all and cycle buttons (340, 808, 757, 758) play the press sound at the press and at each due
-    /// repeat over them and act once, on the release over them; a press begun on an empty place or on an item presses the button dragged onto at the next due repeat; the item goes back to its place before the action and is
-    /// lifted again by the next press; a press begun on a button lifts no item. Returns a line for the log.
+    /// repeat over them and act once, on the release over them; a press begun on an empty place, on an item or on another button presses the button dragged onto at the next due repeat under the Original rules, and never in
+    /// Steamwoven (ARC-UI-5667); the item goes back to its place before the action and is lifted again by the next press; a press begun on a button lifts no item. Returns a line for the log.
     /// </summary>
     private async Task<string> HeldWindowButtonsForSelfTestAsync(AreaBarterFrame barter)
     {
@@ -40,11 +41,17 @@ public partial class ViewerToolsApp
                 : throw new InvalidOperationException("the loot window's cell is shown");
             static Vector2 BarterCell(int slot) => new(AreaBarterArtLayout.GridX + (slot % 10 + .5f) * AreaBarterArtLayout.CellPixels, AreaBarterArtLayout.GridY + (slot / 10 + .5f) * AreaBarterArtLayout.CellPixels);
 
-            await Run("own", own, null, OwnCell, AreaWindowButton.Arrange);
-            await Run("loot", other, null, LootCell, AreaWindowButton.TakeAll, AreaWindowButton.Arrange);
-            await Run("barter", other, barter with { Background = AreaBarterArtLayout.FollowerArt }, BarterCell, AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange);
+            foreach (var rules in InterfaceRuleProfile.All)
+            {
+                // The cycle buttons' silence has its own check below: here every button clicks.
+                var strays = rules.HeldListPressRepeats;
+                area.InterfaceRules = () => rules with { FollowerCycleButtonsSilent = false };
+                await Run("own", strays, own, null, OwnCell, AreaWindowButton.Arrange);
+                await Run("loot", strays, other, null, LootCell, AreaWindowButton.TakeAll, AreaWindowButton.Arrange);
+                await Run("barter", strays, other, barter with { Background = AreaBarterArtLayout.FollowerArt }, BarterCell, AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange);
+            }
             // The Original rules (FollowerCycleButtonsSilent): the cycle buttons act the same without a sound; the arrange button keeps its sounds.
-            area.CycleButtonsSilent = () => true;
+            area.InterfaceRules = () => InterfaceRuleProfile.Original;
             foreach (var button in new[] { AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange })
             {
                 sounds.Clear(); acts.Clear();
@@ -54,9 +61,9 @@ public partial class ViewerToolsApp
                 if (sounds.Count != (button == AreaWindowButton.Arrange ? 3 : 0) || !acts.SequenceEqual([button.ToString()]))
                     throw new InvalidOperationException($"ARC-UI-5614 Original rules, {button}: sounds [{string.Join(',', sounds)}] acts [{string.Join(',', acts)}]");
             }
-            return "PASS own, loot, barter, silent cycle";
+            return "PASS own, loot, barter in both rule modes, silent cycle";
 
-            async Task Run(string window, AreaInventoryView view, AreaBarterFrame? frame, Func<int, Vector2> cell, params AreaWindowButton[] buttons)
+            async Task Run(string window, bool strays, AreaInventoryView view, AreaBarterFrame? frame, Func<int, Vector2> cell, params AreaWindowButton[] buttons)
             {
                 area.SetBarter(frame);
                 area.ResetLoot();
@@ -66,7 +73,7 @@ public partial class ViewerToolsApp
                 {
                     void Require(bool value, string why)
                     {
-                        if (!value) throw new InvalidOperationException($"ARC-UI-5614 held buttons ({window}, {button}): {why}; sounds [{string.Join(',', sounds)}] acts [{string.Join(',', acts)}] held {area.Held?.Entity ?? "-"}");
+                        if (!value) throw new InvalidOperationException($"ARC-UI-5614 held buttons ({window}, {button}, strays {strays}): {why}; sounds [{string.Join(',', sounds)}] acts [{string.Join(',', acts)}] held {area.Held?.Entity ?? "-"}");
                     }
                     async Task Flush() { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
                     void Clear() { sounds.Clear(); acts.Clear(); drops.Clear(); }
@@ -103,11 +110,13 @@ public partial class ViewerToolsApp
                     due = Due();
                     area.PressAt(empty); area.MoveAt(centre);
                     Require(sounds.Count == 0 && area.ButtonFrame(button) != 1, "dragging onto the button presses nothing by itself");
-                    area.PollHeld(due);
-                    Require(sounds.SequenceEqual([press]) && area.ButtonFrame(button) == 1, "the due repeat presses it");
+                    area.PollHeld(due); area.PollHeld(due + 251);
+                    if (strays) Require(sounds.SequenceEqual([press, press]) && area.ButtonFrame(button) == 1, "the due repeat presses it");
+                    else Require(sounds.Count == 0 && area.ButtonFrame(button) != 1, "in Steamwoven no repeat presses it");
                     area.ReleaseAt(centre);
                     await Flush();
-                    Require(sounds.SequenceEqual([press, release]) && acts.SequenceEqual([button.ToString()]), "and the release acts once");
+                    if (strays) Require(sounds.SequenceEqual([press, press, release]) && acts.SequenceEqual([button.ToString()]), "and the release acts once");
+                    else Require(sounds.Count == 0 && acts.Count == 0, "in Steamwoven the release over it does nothing");
                     Clear();
                     area.PressAt(empty); area.ReleaseAt(centre);
                     await Flush();
@@ -119,17 +128,29 @@ public partial class ViewerToolsApp
                     area.PressAt(onItem);
                     Require(area.Held?.Entity == item.Entity, "the press lifts the item");
                     area.MoveAt(centre); area.PollHeld(due);
-                    Require(sounds.SequenceEqual([press]) && area.Held is not null, "the due repeat presses the button with the item in hand");
+                    if (strays) Require(sounds.SequenceEqual([press]) && area.Held is not null, "the due repeat presses the button with the item in hand");
+                    else Require(sounds.Count == 0 && area.Held is not null && area.ButtonFrame(button) != 1, "in Steamwoven the item in hand presses no button");
                     area.ReleaseAt(centre);
                     Require(area.Held is null, "the release puts the item back");
                     await Flush();
-                    Require(acts.SequenceEqual([button.ToString()]) && drops.Count == 0 && handAtAction == 0, "one action with an empty hand and no drop");
+                    if (strays) Require(acts.SequenceEqual([button.ToString()]) && drops.Count == 0 && handAtAction == 0, "one action with an empty hand and no drop");
+                    else Require(sounds.Count == 0 && acts.Count == 0 && drops is [{ Kind: AreaInventoryDropKind.PutBack }], "in Steamwoven the button does not act and the item goes back");
+                    Clear();
                     area.PressAt(onItem);
                     Require(area.Held?.Entity == item.Entity, "the next press lifts the item again");
                     // Pressed by a repeat, released elsewhere: the ordinary drop.
                     area.MoveAt(centre); area.PollHeld(Due()); area.ReleaseAt(onItem);
                     await Flush();
-                    Require(area.Held is null && acts.Count == 1 && drops.Count == 1, "released elsewhere the item is dropped there and the button does not act");
+                    Require(area.Held is null && acts.Count == 0 && drops.Count == 1, "released elsewhere the item is dropped there and the button does not act");
+                    // Begun on another button of the window, which stays the held one.
+                    if (button != AreaWindowButton.Arrange)
+                    {
+                        Clear();
+                        var arrange = area.ButtonCentreForSelfTest(AreaWindowButton.Arrange);
+                        area.PressAt(arrange); area.MoveAt(centre); area.PollHeld(Due()); area.ReleaseAt(centre);
+                        await Flush();
+                        Require(sounds.SequenceEqual([press]) && acts.Count == 0, "a press begun on another push button presses this one in neither mode");
+                    }
                     // The window closes or changes its holder during the press: nothing is held any more and nothing acts.
                     Clear();
                     area.PressAt(centre); area.ResetLoot(); area.ReleaseAt(centre);

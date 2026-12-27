@@ -1947,7 +1947,7 @@ Known difference: under the Steamwoven rules a held degree or spell button takes
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | In the inventory hold the arrange button, over a body hold Take all, for about a second, then let go over the button. | A click at once and again about four times a second, then the release click; the items move once, only when you let go. | open |
-| 2 | Lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. | open |
+| 2 | Under the Original rules lift an item from a body, carry it onto Take all, wait for the click and let go. | The item goes back and everything that fits is taken once; nothing is lost and the next item can be lifted. In Steamwoven the button does not answer (ARC-UI-5667 below). | open |
 | 3 | With two followers open a trade with one and use the arrows by the portrait. | The next or previous follower's window opens once; the arrows click in Steamwoven and are silent under the Original rules. | open |
 
 ## ARC-UI-4487 — no diagnostic text in a window's lens (2026-12-24)
@@ -2443,3 +2443,14 @@ A trap that shoots an arrow is heard when it goes off and when the arrow strikes
 | 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one knock of wood on the body when the arrow arrives, not a punch. It is the same in Original and Steamwoven. The knock comes from the place the arrow came from, not from the hero. | open |
 | 2 | Load, put on metal body armour and do the same. | The arrow knocks as wood on metal. | open |
 | 3 | Load, step onto the trap and run on out of the arrow's line. | The bow is heard. If the arrow hits nothing, there is no second sound. | open |
+
+## ARC-UI-5667 — a button of the inventory windows answers only its own press (2026-12-27)
+
+Your decision of 2026-12-24 (issue #5667): in Steamwoven a stray drag presses nothing, under the Original rules it presses the button as in the original.
+
+| # | Step | Expected | Status |
+| --- | --- | --- | --- |
+| 1 | In Steamwoven open a body, press the mouse on an empty cell, drag onto Take all, wait a second and let go. Do the same with an item of the body in hand. | No click and no pressed button; nothing is taken, and the item goes back to its place. | open |
+| 2 | In Steamwoven press the bag button by the hero's portrait and drag onto the doll button. | The view does not change. | open |
+| 3 | Do step 1 under the Original rules. | After a moment Take all clicks, and when you let go everything that fits is taken once. | open |
+| 4 | In both, press Take all itself, hold it for a second and let go over it. | It clicks at once and again about four times a second; everything is taken once, when you let go. | open |
