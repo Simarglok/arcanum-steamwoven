@@ -31,12 +31,12 @@ The redraw 0x576520 in mode 0, from the lowest layer to the highest:
 | 4 | damage value, armour value | 0x576EBB, 0x576EF8 |
 | 5 | the five counts: gold and four kinds of ammunition | 0x576F9F |
 | 6 | drop box, use box | 0x577054, 0x5771AC |
-| 7 | the hero's items in the order of his item list, grid and worn items mixed | 0x57727D..0x57782F |
+| 7 | the hero's items in the order of his item list, grid and worn items mixed | 0x577284..0x577831 |
 | 8 | covers of the wear slots that drew no item, in slot order | 0x5778BE |
 | 9 | round view: the copied game picture, then its ring, art 233 | 0x551080, called at 0x57829D |
 
 - A worn item in step 7: the fill of the weapon slot when the weapon is too heavy (0x577401), the picture (0x5774D7), the line with the minimum strength over it (0x577583).
-- Not drawn in step 7: an item on the cursor (item flag 0x10), items at the locations 2000..2009 and items with bit 2 of field 0x13.
+- Not drawn in step 7: an item on the cursor (item flag 0x10), items at the locations 2000..2009 and items with flag 0x2 of field 0x13.
 - The round view is switched on by the open after its own redraw (0x550DA0, called at 0x57336F) and is drawn again after each redraw of the game view (0x558110).
 - An item in the hand is the mouse cursor (0x5755A0), always with its **inventory** picture (field 0x5D), also when it was taken off the doll.
 

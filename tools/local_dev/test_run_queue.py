@@ -1300,9 +1300,11 @@ class OwnTemporaryTests(unittest.TestCase):
         for name in (run_queue.TICKET_ENV, run_queue.KIND_ENV, "NUGET_SCRATCH"):
             os.environ.pop(name, None)
 
+    WRAP = "import sys; from tools.local_dev import run_queue; sys.exit(run_queue.run(sys.argv[1], [sys.executable, *sys.argv[2:]]))"
+
     def run_it(self, kind: str, code: str) -> int:
         """In a process of its own: Python reads TMPDIR once."""
-        return subprocess.run([sys.executable, "-B", "-c", "import sys; from tools.local_dev import run_queue; sys.exit(run_queue.run(sys.argv[1], [sys.executable, *sys.argv[2:]]))",
+        return subprocess.run([sys.executable, "-B", "-c", self.WRAP,
                                kind, "-c", code, str(self.note)], cwd=REPO, stdout=subprocess.DEVNULL).returncode
 
     def test_a_dotnet_run_leaves_nothing_also_when_it_fails(self) -> None:
@@ -1312,6 +1314,35 @@ class OwnTemporaryTests(unittest.TestCase):
         used, scratch = self.note.read_text().splitlines()[0].split("|")
         self.assertEqual(Path(used).parent, self.base)
         self.assertEqual(Path(scratch), self.base / "NuGetScratch", "NuGet's locks are shared with the other runs")
+
+    def test_a_stopped_run_leaves_nothing(self) -> None:
+        code = self.LEAVE + "; import time; time.sleep(60)"
+        wrapper = subprocess.Popen([sys.executable, "-B", "-c", self.WRAP, "dotnet", "-c", code, str(self.note)], cwd=REPO, stdout=subprocess.DEVNULL)
+        self.addCleanup(wrapper.kill)
+        deadline = time.time() + 30
+        while not self.note.exists() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(len(os.listdir(self.base)), 1)
+        wrapper.terminate()
+        self.assertEqual(wrapper.wait(40), 128 + signal.SIGTERM)
+        self.assertEqual(os.listdir(self.base), [])
+
+    def test_a_dotnet_run_inside_another_run_has_its_own_folder_too(self) -> None:
+        with patch.dict(os.environ, {run_queue.TICKET_ENV: "7", run_queue.KIND_ENV: "window"}):
+            self.assertEqual(self.run_it("dotnet", self.LEAVE), 0)
+        self.assertNotEqual(self.note.read_text().split("|")[0], str(self.base))
+        self.assertEqual(os.listdir(self.base), [])
+
+    def test_a_killed_runs_folder_stays_for_a_day(self) -> None:
+        gone = subprocess.Popen([sys.executable, "-c", ""])
+        gone.wait()
+        left = self.base / f"arcanum-run-{gone.pid}-i8kk90o_"
+        left.mkdir()
+        self.assertEqual(self.run_it("dotnet", self.LEAVE), 0)
+        self.assertTrue(left.exists(), "its command may live on")
+        os.utime(left, (1, 1))
+        self.assertEqual(self.run_it("dotnet", self.LEAVE), 0)
+        self.assertFalse(left.exists())
 
     def test_another_kind_keeps_the_temporary_folder_it_was_given(self) -> None:
         self.assertEqual(self.run_it("quick", self.LEAVE), 0)

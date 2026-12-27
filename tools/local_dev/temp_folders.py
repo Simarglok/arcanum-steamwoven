@@ -77,6 +77,14 @@ def _own_folder(path: Path) -> bool:
     return stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid()
 
 
+def _young(path: Path) -> bool:
+    """Changed in the last day. The command of a killed `./arcanum run` lives on without it and still uses the folder of its run."""
+    try:
+        return time.time() - os.lstat(path).st_mtime < IDLE_SECONDS
+    except OSError:
+        return True
+
+
 def clear_dead(kind: str, base: Path) -> None:
     """Remove the folders of `kind` whose name carries the id of a process that is gone; a name without one is left to `sweep`."""
     try:
@@ -85,7 +93,7 @@ def clear_dead(kind: str, base: Path) -> None:
         return
     for name in names:
         match = PATTERNS[kind].fullmatch(name) if name.startswith(kind) else None
-        if match and match["pid"] and not alive(int(match["pid"])) and _own_folder(base / name):
+        if match and match["pid"] and not alive(int(match["pid"])) and _own_folder(base / name) and not (kind == RUN and _young(base / name)):
             shutil.rmtree(base / name, ignore_errors=True)
 
 
