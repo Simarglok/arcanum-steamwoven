@@ -47,8 +47,10 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
+World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party
@@ -192,6 +194,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
+World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace

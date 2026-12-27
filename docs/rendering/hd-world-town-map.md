@@ -45,7 +45,7 @@ picture, decimated to 1/4 and registered against the mosaic of the original tile
   own palette lowers the error from 1.84 to 0.66 (300 Ashbury tiles): the quantisation is most of the texture-level residual. The original's choice of
   index is not plain nearest-in-RGB (48 % exact index match; the rest unexplained).
 - **Lighting.** Consistent with the area's own lighting, not a hand-set scheme: the RGB ratio of our render to the original is 1.03 / 1.03 / 0.96 on average
-  (up to 4 % off; the viewer ran at its default clock, hour 15). Which hour the original tiles were rendered at is **not** determined, nor were other hours tested.
+  (up to 4 % off; the viewer ran at its default clock, hour 15). The original tiles were rendered at **noon** ([ARC-RENDER-3180](#the-hour-of-the-original-tiles-arc-render-3180)).
 - **Drawn:** static objects (buildings, fences, lamps, plants, ships) and roofs, closed. **Not drawn:** NPCs and critters (three NPCs and one ship-deck
   NPC of our render are absent in the original). **No text or labels** anywhere in the difference image.
 - **Differences found.** The hero's own house shows its roof hidden in ours (about 6,800 pixels in Ashbury) but closed in the original: a render path must
@@ -56,7 +56,7 @@ picture, decimated to 1/4 and registered against the mosaic of the original tile
   (about one tile of fringe) are not explained by that rule (an empirical fit of ours; the true rule belongs to the offline tool, see below). Inside a rendered sector nothing is black. Ashbury's rendered sectors: x 503–505 by y 974–977 plus
   (502,976).
 
-Not tested: other towns, interiors, Vormantown, other clock hours (and so the hour of the original render).
+Not tested here: other towns, interiors, Vormantown, other clock hours.
 
 ### Executable check and the open details (ARC-RES-3064)
 
@@ -79,19 +79,22 @@ outside the game** (not in the executable, not in the player's data); its rules 
   - *Ashbury rock* (about 127 strong pixels, cell (32364, 62531), sector (505, 977)): a **mobile record (critter class)**, drawn as a boulder by ours,
     absent in the original, consistent with "the original tiles hold no NPCs or critters" (**original content state, not a bug of ours**; confidence
     about 85 %; the prototype was not looked up).
-  - *Ashbury tuft row* (about 265 strong pixels, cells X 32353–32362 near Y 62527, on the sector 976/977 boundary): the **original is the brighter side**;
-    ours is missing pale tufts. All 217 objects of the box (static grass tuft, one prototype) have draw commands in our plan and none is off or
-    invisible, so it is **not an object our loader skips**. **Unresolved**: a viewer render of window (505, 976) or a capture-window or stitch artefact
-    near the boundary; low confidence in any cause.
-  - *Tarant ship deck* (a difference the first pass did not list): the original shows a tall cage-like structure, ours a low stump. Two static scenery
-    objects at (62201, 65665) and (62205, 65666) carry the **off** flag; our loader suppresses them, so the offline
-    tool either ignores the off flag or the objects are switched on by a script. **Content state (original quirk or script-set state)**, confidence about 70 %; whether an off-flag
-    object is drawn in the original in game is not checked.
-  - *Tarant door (the one of the first pass, open against closed)*: the nearest candidate is a band of wall cells (X 61930–61934, Y 65630–65639,
-    sector (967, 1025)) that is continuous in the original and has a gap in ours; **no door or portal object lies in the gap** and all its objects are
-    drawn by our plan, so it is probably **not a door state**; the gap is more likely a capture-window effect of the probe. **Unresolved**.
-- **What is left** ([#3086](https://github.com/Simarglok/arcanum-steamwoven/issues/3086)): re-render the two places with the committed town render path (#3063) and compare window by window; count
-  off-flag scenery in the three towns against the original tiles.
+  - *Ashbury tuft row*, *Tarant wall band* and *Tarant ship deck*: **artefacts of the first probe**, none is left in the committed render path
+    ([#3086](https://github.com/Simarglok/arcanum-steamwoven/issues/3086), measured below).
+
+**The three details of the first pass (ARC-RES-3086, 2026-12-28).** The towns rendered by the committed path (a lattice of windows, #3063) were compared with the original tiles at the named cells, at 0.25:
+
+| Place | Compared pixels | Mean error | Pixels off by more than 15 |
+| --- | ---: | ---: | ---: |
+| Ashbury tufts, X 32353-32362, Y 62525-62529 | 20,087 | 2.23 | 0.87 % (all of them the rock above) |
+| Tarant wall, X 61930-61934, Y 65630-65639 | 30,327 | 1.98 | 0.02 % |
+| Tarant ship deck, (62201, 65665) and (62205, 65666) | 18,750 | 2.06 | 0.01 % |
+
+- The tufts stand in both pictures and the wall is continuous in both: the probe's 3 x 3 windows drew their outer ring without what lies beyond it.
+- **The off flag is not ignored by the offline tool.** The off scenery on these maps is **night scenery** (scenery flag 0x4, the light cones of lamps, [LT4, LT5](../research/ledger/world.md)): the hour decides it, and by
+  day it is off in the original and in ours. Both objects of the deck are such cones. Of the off scenery Ashbury's picture holds 68 objects, Tarant's 155 and Shrouded Hills' 16, night scenery without exception; at none of them do more than 12 % of the pixels
+  around its foot (28 x 40 at 0.25) differ by more than 15.
+- So none of the three is a render bug of ours and none is a content state of the original.
 
 ## Town maps at a larger scale (AC2)
 
@@ -142,7 +145,7 @@ critters, roofs closed. The pack entry kind, the writer into the pack and the lo
 takes the viewport at camera centres given as picture offsets from the town map's origin location, with the hero not drawn (`SetActorVisibilityForReadback`),
 no critter body (`TerrainCanvas.HideCritters`: art classes 2, 12, 13, 14, so fallen bodies and AI-moved NPCs go too, and spell eye candy, class 14, which a static render has none of; scenery, doors and items stay), every
 roof drawn (`_areaRoofsClosed`: no recalculation at the hero cell, every roof block filled off and faded off, no wall fade), every overlay layer of the
-viewer hidden, the pointer's highlight and rings cleared, and the clock at hour 15. The capture changes the viewer's state for the run (the clock, the hover highlight) and is meant for a throwaway window process. `tools/hd_pack/town_render.py` (numpy and Pillow, the venv `local/res094/venv`;
+viewer hidden, the pointer's highlight and rings cleared, and the clock at noon (hour 15 until ARC-RENDER-3180). The capture changes the viewer's state for the run (the clock, the hover highlight) and is meant for a throwaway window process. `tools/hd_pack/town_render.py` (numpy and Pillow, the venv `local/res094/venv`;
 unit tests `test_town_render.py`) plans the windows, runs them through `./arcanum smoke map`, stitches the captures and cuts the tiles. Everything it writes
 stays under the ignored `local/`.
 
@@ -190,7 +193,7 @@ Measured on Ashbury (2,991 tiles staged, `verify --deep` passes, 88 MB): in the 
 
 ## All town maps (ARC-RENDER-3107)
 
-Status: **render path run on all 114 town maps of the Arcanum module, 2026-11-24** ([#3107](https://github.com/Simarglok/arcanum-steamwoven/issues/3107)); the table of every town (125 with Vormantown) is
+Status: **render path run on all 114 town maps of the Arcanum module, 2026-11-24, and again at noon on 2026-12-28** ([#3107](https://github.com/Simarglok/arcanum-steamwoven/issues/3107)); the table of every town (125 with Vormantown) is
 [hd-world-town-map-all-towns.md](hd-world-town-map-all-towns.md) (generated by `town_render.py report` from the measured run). Slice 3 of #3063; the owner decisions are unchanged (scale 1.0, no NPCs, critters or hero, roofs closed).
 
 **Which map a town map is drawn from (AC1).** The original shows the town map whose number is the first metadata word of the sector the party stands in
@@ -205,8 +208,9 @@ sectors that carry it (`townmap-sectors.tsv`), with every `.tmi` record (`tmi-al
   The picture geometry, the tile list (`AreaTownMapSource.TileExists`) and the stitch are the same as in the main-map path.
 
 **Differences from the main-map path.** The hero starts at the map's own start tile (any cell works: the origin of the picture is found from the hero's foot anchor and the isometric difference of the two cells, as before); the roofs are closed by the same capture code; the `door-close` stage that hosts the capture
-runs the same way in every map. The clock hour has **no effect** in an interior map (Bates Tunnel and Bessie Toones give the same error at hours 0, 3, 15 and 21), so an interior map differs from the original by its light scheme and lights, not by the clock ([#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180)).
-The viewer's void grey (76, 76, 76) shows where a whole map has nothing to draw; the stitch treats grey regions of at least 5 x 5 pixels as filler like the other filler colours (a grey pixel of a stone texture stays), so tile 000000 and the stair-step edge of a town stay black like the original's.
+runs the same way in every map. The clock hour has **no effect** in most interior maps (their light scheme holds one pair of colours for all hours), but
+it does where the scheme changes with the hour (the Void, Qintarra; [ARC-RENDER-3180](#the-hour-of-the-original-tiles-arc-render-3180)).
+The viewer's void grey ((76, 76, 76), or (77, 77, 77) by the Godot build) shows where a whole map has nothing to draw; the stitch treats grey regions of at least 5 x 5 pixels as filler like the other filler colours (a grey pixel of a stone texture stays), so tile 000000 and the stair-step edge of a town stay black like the original's.
 
 **Vormantown (11 towns, [#3176](https://github.com/Simarglok/arcanum-steamwoven/issues/3176)).** The module's 11 town maps (6,677 tiles) are all in one map, `multiplayer-map` (32 x 32 sectors, 78 sector files; the sectors that carry each number were read by running `AreaTownMapScan` and `AreaTownMapSource` on `Vormantown.dat` in a throwaway console host over the Core project, since the viewer cannot start that module; the host is not in git). They cannot be rendered yet:
 `AreaMapLoadOperation` and three other area loads mount the content with the default module Arcanum, so a run on `Vormantown.dat` (`--env ARC_SMOKE_MODULE=Vormantown` of a map smoke, new in this slice) stops at `AREA_MAP_SOURCES_MISMATCH` before a map is read. Their plan is in the table (status `blocked`).
@@ -221,15 +225,81 @@ The viewer's void grey (76, 76, 76) shows where a whole map has nothing to draw;
 | Mean error against the original at 0.25 (all compared pixels) | median over the towns 1.44, highest 25.2 (Bates Tunnel, a dark interior) |
 | 64 x 64 window limit (10) | **78 of 114 pass** (worst window among them 8.7; three tiny maps, Bates Mansion Lev 2, Caladon Mafia Underground and Tulla Interior - Simeons Hallway, have no 64 x 64 window with a quarter of its pixels compared, so only their mean error checks them); 36 fail, classified below |
 
-**The 36 towns over the window limit (AC2).** Classified by looking at the worst window of each (labelled composites, `town_render.py composite`) and at the numbers; the class is in the result column of the table.
+**The 36 towns over the window limit (AC2), as classified on 2026-11-24.** The first two classes are settled since: [what was left of the light](#what-was-left-of-the-light-arc-render-3180) and
+[sectors without a file](#sectors-without-a-file-arc-render-3179). Classified by looking at the worst window of each (labelled composites, `town_render.py composite`) and at the numbers; the class is in the result column of the table.
 
 - **Render difference of ours, light (24; [#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180)).** Objects, walls and floors are the same as in the original tile; the original is darker, warmer or tinted differently (the interior's light scheme and lights, not the clock): 21 interior maps and Dernholm, Vendigroth Ruins and Bedokaan Village.
 - **Render difference of ours, sectors without a file (4; [#3179](https://github.com/Simarglok/arcanum-steamwoven/issues/3179)).** Qintarra, Tsen Ang, K'na Tha 1 and 4: the original holds terrain (water, ground) at the edge of the town where the whole-map load draws nothing for a sector without a file.
-- **Original content state (8).** Black Root, Tulla, Roseborough, Thanatos and K'na Tha 2 show another set of objects than the viewer (a gate where the original has a tree, palms, a cliff where it has grass; the open question of [#3086](https://github.com/Simarglok/arcanum-steamwoven/issues/3086)); Wheel Clan 3, Kree and Iron Clan HQ:
+- **Original content state (8).** Black Root, Tulla, Roseborough, Thanatos and K'na Tha 2 show another set of objects than the viewer (a gate where the original has a tree, palms, a cliff where it has grass); Wheel Clan 3, Kree and Iron Clan HQ:
   the original tile holds its own missing-art placeholder (a red and blue striped square with the text "bad art"), which is not rendered and must not be copied. Judged by eye; there is no executable check of why the objects differ.
 - No **capture artefact** class was left once the void grey was filtered (before it, Void-islands, Dernholm - Castle and Uncharted Cave failed on grey tiles).
 
 The tiles of all towns but Ashbury (already staged by #3106) are staged, one town per plan, into a **test copy** of the pack with the commands of [the pack workflow](../workflow/hd-pack.md#town-map-tiles-arc-render-3106), not into the installed pack; installing them is the owner's call. Result: 57,522 `townmap` entries (114 towns), 1.73 GB of entries, `verify --deep` passes. Three town names are too long for a 64-character path segment in the staging file name (Void-Kerghans Castle Lev Final Chamber, Ashbury Haunted Castle - Ground Floor, Caladon - Panarrii Temple Basement); the pack writer now shortens such a name with a hash (`HdTownMapKey.FileTown`).
+
+## Sectors without a file (ARC-RENDER-3179)
+
+The original makes a sector without a file from the terrain template of its map, on every map, interiors included ([ledger R3179-1](../research/ledger/ARC-RENDER-3179.md)). Our whole maps left the viewer's grey there, in the town pictures and
+in play. A whole map now draws the generated neighbours of its own sectors ([contract](../world/whole-map-plans.md#sectors-drawn-around-a-whole-map-arc-render-3179)). Effect on the four towns of
+[#3179](https://github.com/Simarglok/arcanum-steamwoven/issues/3179), "before" on main of 2026-12-27:
+
+| Town | Before, mean / worst window | Now, mean / worst window | Result |
+| --- | ---: | ---: | --- |
+| Qintarra | 3.983 / 26.98 | 2.445 / 25.6 | original content state: the entrance was moved |
+| Tsen Ang | 3.772 / 30.28 | 1.689 / 14.79 | original content state: the entrance was moved |
+| K'na Tha 1 | 6.912 / 44.2 | 1.905 / 9.65 | pass |
+| K'na Tha 4 | 2.912 / 41.54 | 1.97 / 15.77 | original content state: trees and floor strips differ |
+
+("Before" is worse than the table of 2026-11-24 because the build's grey had become 77, which the stitch did not yet take as filler; "now" is at noon.)
+
+What is left over the limit in three of them is **original content state**: the map data were edited after the tiles were made. The evidence is in [what was left of the light](#what-was-left-of-the-light-arc-render-3180): the shift test for the entrances of Qintarra and Tsen Ang;
+for K'na Tha 4 the map's records, which hold no tree, hidden ones included, where the tile shows one.
+
+## The hour of the original tiles (ARC-RENDER-3180)
+
+The original's tiles show **noon**. Void-islands, whose light scheme changes most from hour to hour, has a mean error of 2.441 at hour 15 and 1.116 at hour 12 (worst window 4.83 and 3.5), Qintarra 2.793 and 2.445. It explains the ratio
+1.03 / 1.03 / 0.96 of the first comparison. `town_render.py` renders at hour 12.
+
+## What was left of the light (ARC-RENDER-3180)
+
+[#3180](https://github.com/Simarglok/arcanum-steamwoven/issues/3180) listed 24 towns as "light differs". Measured again:
+
+- **Bates Tunnel** (25.2 / 40.0, mean / worst, on 2026-11-24) and most of **Bessie Toones** (22.2 / 41.9) were already right on main of 2026-12-27: 1.21 / 1.95 and 1.88 / 21.7. The light rules merged in between fixed them; which one was not looked for.
+- **Dernholm**: a real bug of ours. Its doors were lit by the dark indoor tile under them; the original lights a door by the tile in front of it ([ledger R6385-1](../research/ledger/ARC-RENDER-6385.md), fixed by ARC-RENDER-6385, which this group found on its own as well).
+  Mean / worst window: 1.65 / 12.79 on 2026-11-24 (1.84 / 6.88 on main of 2026-12-27, at hour 15), 1.50 / 4.11 now: pass.
+- **The other towns: original content state, not light.** The map data differ from what the tiles were made of. Two checks, both on the worst windows:
+  - *The lights agree everywhere else.* Of the lamps of a map the neighbourhood matches the original tile (mean error below 5) at 203 of 207 in Tarant Sewers Massive, 13 of 14 in Kryggyrd's Falchion, 24 of 26 in the BMC, 49 of 55 in Wheel Clan 2 and
+    21 of 21 in the Trap Disarm Dungeon. A wrong rule of light would miss at all of them.
+  - *The same picture fits after a whole-pixel shift.* The object of the window is in both pictures, at another place, and the shift differs from object to object, so it is no offset rule:
+
+| Town | Object | Shift at 0.25 (pixels) | Error unshifted | Error shifted |
+| --- | --- | --- | ---: | ---: |
+| Bessie Toones | exit | (4, 1) | 40.1 | 4.8 |
+| Shrouded Hills Panarii Temple | door | (-5, 0) | 27.3 | 3.1 |
+| Caladon Panarii Temple | door | (2, -7) | 32.7 | 2.7 |
+| Trap Disarm Dungeon | door | (-1, -8) | 34.3 | 4.2 |
+| Iron Clan HQ 2 | pillars | (13, -5) | 35 | 15 |
+| K'na Tha 6 | statue | (33, 2) | 47.7 | 10.1 |
+| Qintarra | entrance | (5, -7) | 50.7 | 7.3 |
+| Tsen Ang | entrance | (-8, -25) | 42.2 | 12.5 |
+
+What differs in the towns still over the limit, by town. The towns of the shift table are measured by it. For the others the lamps were compared with the map's list of lights, and the rest was judged by eye on the
+worst windows (original, ours, difference) beside the map's object records; there is no executable check of when a map was edited:
+
+| Town | In the original tile, against the installed map data |
+| --- | --- |
+| BMC 2, Wheel Clan 2, Void-Kerghans Castle final chamber, Ruins of Szabo, Temple of Derian Ka, Crash Site Cave | a lamp stands elsewhere or has another colour |
+| Wheel Clan 1 | the exit stands in the black outdoor void; now one indoor floor tile lies under it, so it takes the indoor ambient too |
+| Kryggyrd's Falchion, Ruins of Szabo 2, Tarant Sewers Massive | rocks, wall pieces and a ladder were added or moved later |
+| The Lair of Bellerogrim | the camp and a skeleton came later, lamps moved |
+| Tulla Interior - Simeons Chamber | another animation frame of the portal, another door |
+| K'na Tha 3, 4, 5 and 6 | strips of floor, wall segments, doors, trees, plants and a statue changed; a tree missing in ours is in no record of the map, hidden ones included |
+| Vendigroth Ruins | a tree and pits moved |
+| Bedokaan Village | the ground of a path was painted again |
+
+**All towns again, 2026-12-28, at noon:** 114 towns, 57,522 tiles, 2.27 GB, 1.17 h of capture (queue waits included). 81 pass (78 before: Dernholm, Bates Tunnel and K'na Tha 1 are new), the worst window among them 9.65;
+the median of the mean errors is 1.50 and the highest 12.86 (Thanatos - LandBridge). 33 are over the limit, every one by original content state: the 25 of this section and of [the sectors without a file](#sectors-without-a-file-arc-render-3179), and the 8 classified on 2026-11-24.
+
+The limit of 10 per window is unchanged; these towns keep `window-fail` with this class in [the table](hd-world-town-map-all-towns.md). An HD tile shows the map the player walks on, so ours is the one to install.
 
 ## World map: one picture, non-generative upscale (AC3)
 

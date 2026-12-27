@@ -122,6 +122,7 @@ public partial class ViewerToolsApp
         "npc-tile",
         "npc-wander",
         "tile-ghost",
+        "surround",
         "container-click",
         "fire-order",
         "indoor-fade",

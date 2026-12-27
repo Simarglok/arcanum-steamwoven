@@ -66,8 +66,8 @@ internal interface IEyeCandyPort
 // through its port; the client's old names for it stand in TerrainViewerEyeCandyPort.cs.
 // A casting goal plays the cast entry (6·spell) on its caster and is timed by it (CastEyeCandyAnimation: the release at the timing part's action frame, the end one pace after the step that finds its last frame);
 // the release plays the secondary cast entry (6·spell + 4) on the hero and the EyeCandy components of the run play or remove their entries on their targets, each as an overlay goal run of its own (goals 45-48, 58, 59,
-// 75, 76, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an extra-art body at its object's tile: the background and the underlay right before the object, the foreground right after it (the
-// object's own draw order), additive when translucent, at the art id's scale. A play needs a free slot of each list it places in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate)
+// 75, 76, AreaEyeCandyHost). Each part (foreground, background, underlay) is drawn as an extra-art body at its object's tile: the underlay under all bodies, the background right before the object, the foreground over all bodies
+// (AreaPartOrder), additive when translucent, at the art id's scale. A play needs a free slot of each list it places in (7 foreground, 7 background, 4 underlay per object, 0x4CCF70). A lit entry (Illuminate)
 // also keeps a live light on its object while its run is shown. The sounds are in ViewerSoundEyeCandy.cs. Not ready: tinting, turning a multi-rotation eye candy to its object's facing, the
 // AGoal hover's raised body (the host keeps its offset).
 internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort client)
@@ -271,8 +271,8 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         SyncEyeCandyBodies();
     }
 
-    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), the background and the underlay ordered right before the object and the foreground right after it
-    /// (0x43B390's lists: the object's own place in the upright order — an NPC's T0 body, the hero's placement — one rank below or above); the foreground and background at the object's own scale times the art id's draw scale
+    /// <summary>The draw commands of the shown parts: at the object's anchor (<see cref="EyeCandyStand"/>), with the cell and ranks of its place in the upright order (an NPC's T0 body, the hero's placement): the underlay under all
+    /// bodies, the background right before the object, the foreground over all bodies (0x43B390, <see cref="AreaPartOrder"/>); the foreground and background at the object's own scale times the art id's draw scale
     /// (0x5A548C), the underlay unscaled; all of a shrunk object at half size and of a wading one lower (<see cref="AreaOverlayPartRules.PlacePart"/>); translucent parts additive and unlit.</summary>
     private void SyncEyeCandyBodies(bool publish = true)
     {
@@ -292,8 +292,11 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 var flags = row is null ? AreaObjectFlags.Of(owner, shown.Object, 0u) : AreaObjectFlags.Of(owner, shown.Object, row);
                 // The hero has no row; its body is drawn at 100 % too.
                 var scale = row is null ? 100 : AreaScenePlan.ScaleOf(row);
-                foreach (var (variant, placed, rank) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, -2), (EyeCandyVariant.Background, shown.Parts.Background, -1),
-                    (EyeCandyVariant.Foreground, shown.Parts.Foreground, 1) })
+                // The key the owner's body is drawn under: scenery and markers the session created have a row, but are drawn as placed things.
+                var drawnAs = shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel
+                    : row is not null && SessionCreatedObject.KindOf(shown.Object) is not (SessionCreatedKind.Scenery or SessionCreatedKind.EyeCandy) ? row.Key : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object);
+                foreach (var (variant, placed, place) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Parts.Background, AreaPartPlace.BeforeOwner),
+                    (EyeCandyVariant.Foreground, shown.Parts.Foreground, AreaPartPlace.OverAll) })
                 {
                     if (!placed) continue;
                     // Animated parts follow the goal; a foreground beside an underlay stays at frame 0 (only the underlay animates).
@@ -316,7 +319,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
-                        FirstRank = order.First + rank, Additive = translucent, Unlit = translucent };
+                        FirstRank = order.First, Place = place, PartOwner = drawnAs, Additive = translucent, Unlit = translucent };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }

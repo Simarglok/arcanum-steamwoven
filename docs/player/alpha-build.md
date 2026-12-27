@@ -199,18 +199,20 @@ the game as on its first run. The game folder of Arcanum is only read.
 
 ## 6. Updating
 
-When the **launcher** screen opens, the game asks GitHub once whether a newer build is published. That is all it does by itself: **nothing is
-downloaded until you press the button.** A line at the bottom of the screen says "This is the newest build." or names the new one with its date and size.
-Without a network, or when GitHub does not answer, the line stays empty and the game starts as usual.
+At every start the game asks GitHub once whether a newer build is published, also when it goes straight to the main menu. That is all it does by
+itself: **nothing is downloaded until you press the button.** The question runs beside the game and does not hold up the start. When it finds a newer
+build, **the next start opens the launcher** with the offer; press **Play** there to go on without it. After **Play** or **Quit** the launcher does not
+open for that build again, only for a newer one. A line at the bottom of the launcher screen says "This is the newest build." or names the new one with its date and size.
+Without a network, or when GitHub does not answer, nothing changes and the game starts as usual.
 
 1. Press **Download and install**. The line shows how much is here; **Cancel** stops it. The game checks the size and the check sum of the file and
    unpacks it beside the build you have. A broken file is thrown away and changes nothing.
 2. Press **Restart now**. The game closes, the new build takes the place of the old one and the launcher opens again (this takes a few seconds).
 
-The launcher opens by itself only on the first start. To see the update line, hold **Shift** while the game starts, or tick **Show this screen at every
-start** and press **Play**; on a handheld without a keyboard tick that box.
+To see the update line at any other time, hold **Shift** while the game starts, or tick **Show this screen at every start** and press **Play**; on a
+handheld without a keyboard tick that box.
 
-- **Turn it off:** untick **Look for a new build when this screen opens**. The choice is kept at once, and the game then asks nobody.
+- **Turn it off:** untick **Look for a new build at every start**. The choice is kept at once; the game then asks nobody, and the launcher does not open by itself for a build.
 - **What is sent:** an ordinary request for a public page of this project on GitHub. It names the program "launcher" and nothing else: no
   name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
 - **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are

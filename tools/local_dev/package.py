@@ -48,13 +48,14 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder
+    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder, temp_folders
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
     import licences  # type: ignore[no-redef]
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
+    import temp_folders  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parents[2]
 # ARC-DEV-4710: the package is exported from the game client's own project; the tool project (tools/terrain-viewer/Godot, with the
@@ -644,6 +645,9 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
     work = Path(tempfile.mkdtemp(prefix="arcanum-package-")).resolve()
     say(f"work {work} logs {logs}")
     try:
+        environment = dict(environment)
+        (work / "tmp").mkdir()
+        temp_folders.isolate(environment, work / "tmp")  # ARC-DEV-6415: the .NET SDK leaves empty folders there, also in Godot's own build
         source = work / "source"
         extract(root, commit, source)
         if platform.profiling:

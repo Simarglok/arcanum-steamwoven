@@ -42,10 +42,10 @@ SECTOR = 64
 MAIN_MAP = "Arcanum1-024-fixed"
 # Terrain the viewer draws as filler beyond the loaded map (ARC-RES-2992): never taken as town pixels.
 FILLER = [(96, 96, 255), (200, 200, 128), (32, 128, 32), (32, 96, 32)]
-# The viewer's grey (76, 76, 76) where a whole map has nothing to draw (no sector file there, or beyond the map): only regions of at least 5 x 5 pixels count as filler, so a grey pixel of a stone texture stays.
-VOID_GREY = (76, 76, 76)
+# The viewer's grey (76 or 77) where a whole map has nothing to draw (no sector file there, or beyond the map): only regions of at least 5 x 5 pixels count as filler, so a grey pixel of a stone texture stays.
+VOID_GREY = ((76, 76, 76), (77, 77, 77))    # 0.3 of 255, rounded either way by the Godot build
 WINDOW_LIMIT = 10.0                    # the worst 64 x 64 window (0.25 sampling) must stay under this mean error (a missing building piece gave 14.4 where the whole town had 1.7)
-HOUR = 15                              # the clock of the viewer's default start (ARC-RES-2992 measured it)
+HOUR = 12                              # noon: the hour the original tiles were rendered at (ARC-RENDER-3180: the void map, whose scheme changes most with the hour, fits at 12 and not at 15)
 
 
 def read_tmi(path: Path, town: str) -> dict:
@@ -98,7 +98,7 @@ def lattice_windows(needed):
 
 def grey_void(image):
     """The pixels of the viewer's void grey that lie in a grey region of at least 5 x 5 pixels (a morphological opening of the grey mask)."""
-    mask = (image == np.array(VOID_GREY, np.uint8)).all(2)
+    mask = np.logical_or.reduce([(image == np.array(grey, np.uint8)).all(2) for grey in VOID_GREY])
     if not mask.any():
         return mask
     h, w = mask.shape

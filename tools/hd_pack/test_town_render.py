@@ -82,9 +82,9 @@ class TownRenderTests(unittest.TestCase):
 
     def test_void_grey_is_filler_only_in_regions_not_single_pixels(self):
         image = np.zeros((20, 20, 3), np.uint8)
-        image[2:12, 2:12] = tr.VOID_GREY                      # a grey region: filler
-        image[15, 15] = tr.VOID_GREY                          # one grey pixel of a texture: content
-        image[2:4, 16:19] = tr.VOID_GREY                      # a strip thinner than 5 pixels: content
+        image[2:12, 2:7] = tr.VOID_GREY[0]; image[2:12, 7:12] = tr.VOID_GREY[1]                      # a grey region: filler
+        image[15, 15] = tr.VOID_GREY[0]                          # one grey pixel of a texture: content
+        image[2:4, 16:19] = tr.VOID_GREY[0]                      # a strip thinner than 5 pixels: content
         void = tr.grey_void(image)
         self.assertTrue(void[2:12, 2:12].all())
         self.assertFalse(void[15, 15])

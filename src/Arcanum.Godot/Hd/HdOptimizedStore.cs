@@ -71,14 +71,25 @@ public static class HdOptimizedStore
     /// <summary>The cached texture of one frame, or null (no cache entry, or the pack's checks do not pass: the caller then resolves the PNG as before).</summary>
     internal static Image? TryBind(HdPack pack, HdSpriteQuery query, byte[] legacyRgba)
     {
+        if (TryChain(pack, query, legacyRgba) is not { } chain) return null;
+        int width = pack.Scale * query.Legacy.Width, height = pack.Scale * query.Legacy.Height;
+        var image = Image.CreateFromData(width, height, true, Image.Format.Rgba8, chain);
+        return image is { } && image.GetWidth() == width && image.GetHeight() == height && image.HasMipmaps() ? image : null;
+    }
+
+    /// <summary>One level of the cached chain (straight RGBA), or null as <see cref="TryBind"/>; any thread.</summary>
+    internal static byte[]? TryLevel(HdPack pack, HdSpriteQuery query, byte[] legacyRgba, int level) =>
+        TryChain(pack, query, legacyRgba) is { } chain ? HdOptimizedCache.Level(chain, pack.Scale * query.Legacy.Width, pack.Scale * query.Legacy.Height, level) : null;
+
+    // The cached chain that passed the pack's checks.
+    private static byte[]? TryChain(HdPack pack, HdSpriteQuery query, byte[] legacyRgba)
+    {
         HdOptimizedCache? cache;
         lock (Gate) cache = ReferenceEquals(pack, _pack) ? _cache : null;
         if (cache is null || pack.SpriteFileSha256(query) is not { } sha) return null;
         int width = pack.Scale * query.Legacy.Width, height = pack.Scale * query.Legacy.Height;
         if (cache.TryRead(sha, width, height) is not { } chain) return null;
-        if (pack.CheckPrepared(query, legacyRgba, chain.AsSpan(0, width * height * 4), cache).Status != HdFrameStatus.Hd) return null;
-        var image = Image.CreateFromData(width, height, true, Image.Format.Rgba8, chain);
-        return image is { } && image.GetWidth() == width && image.GetHeight() == height && image.HasMipmaps() ? image : null;
+        return pack.CheckPrepared(query, legacyRgba, chain.AsSpan(0, width * height * 4), cache).Status == HdFrameStatus.Hd ? chain : null;
     }
 
     internal static void Convert(HdPack pack, HdOptimizedCache cache, CancellationToken token, int startDelayMs)

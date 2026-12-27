@@ -51,6 +51,17 @@ public sealed class LauncherScreenTests
         Assert.AreEqual(LauncherShowReason.None, Decide(stored), "the stored folder, unchanged: straight to the main menu");
         Assert.AreEqual(LauncherShowReason.Requested, Decide(stored, requested: true));
         Assert.AreEqual(LauncherShowReason.ShowAtStart, Decide(stored with { ShowAtStart = true }));
+        // A newer build found by an earlier look opens the screen. (ARC-DEV-6423)
+        var build = new LauncherUpdateManifest("nightly-2026-12-28", new string('a', 40), "2026-12-28", new(2026, 12, 28, 1, 2, 3, TimeSpan.Zero), []);
+        var running = new ViewerBuildInfo(new string('b', 40), "2026-12-27") { Time = build.Time.AddDays(-1) };
+        var found = stored with { FoundUpdate = new(build, false) };
+        LauncherShowReason With(LauncherSettings settings, ViewerBuildInfo? run) => LauncherScreen.Decide(settings, GameFolderStartup.Resolve(settings, Mac()), false, run);
+        Assert.AreEqual(LauncherShowReason.NewBuild, With(found, running));
+        Assert.AreEqual(LauncherShowReason.ShowAtStart, With(found with { ShowAtStart = true }, running), "the box works as before");
+        Assert.AreEqual(LauncherShowReason.None, With(found with { FoundUpdate = new(build, true) }, running), "answered");
+        Assert.AreEqual(LauncherShowReason.None, With(found with { LookForUpdates = false }, running), "the option is off");
+        Assert.AreEqual(LauncherShowReason.None, With(found, null), "a source or automated run");
+        Assert.AreEqual(LauncherShowReason.None, With(found, running with { Commit = build.Commit, Time = build.Time }), "installed");
         Assert.AreEqual(LauncherShowReason.FolderGone, Decide(stored with { GameRoot = Path.Combine(_root, "moved") }));
         Game(detected, terrainBytes: 9);
         Assert.AreEqual(LauncherShowReason.InstallationChanged, Decide(stored));

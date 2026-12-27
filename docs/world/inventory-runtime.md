@@ -570,7 +570,7 @@ deleted item, an item the hero holds or an NPC's added item (`InvalidSnapshot`).
 map that is no placed item (a window seed only when its window holds it), and no seed of another map may (`InventoryMismatch`). Schemas 1..45 are refused, not migrated.
 
 **Viewer.** The AREA viewer draws each pile at its cell from the pile prototype's current art (prototype 3043, read through the
-object field reader; flat, as every placed pile of the interiors carries `OF_FLAT`) instead of its items, picks it as a junk pile
+object field reader; upright, as that prototype is: only the piles the interiors' data place carry `OF_FLAT`; ledger R6356-3) instead of its items, picks it as a junk pile
 (`AreaInventoryTargetKind.JunkPile`; a turn-based round charges the use of an object), opens it in the loot window titled
 `[junk pile]` (a project label: the pile has no map row to name it), takes items from it there and runs `CloseJunkPile` when the window
 closes. While the window shows a pile, the event pump's world reports a container shown (`ISessionLootWindowWorld`), so the items'

@@ -64,6 +64,8 @@ public sealed class RuleModeTests
             Assert.AreSame(rules.Lifecycle, LifecycleRuleProfile.FromName(rules.Name));
             Assert.AreEqual(rules.Name, rules.Interface.Name);
             Assert.AreSame(rules.Interface, InterfaceRuleProfile.FromName(rules.Name));
+            Assert.AreEqual(rules.Name, rules.Scene.Name);
+            Assert.AreSame(rules.Scene, Arcanum.Simulation.Animation.SceneRuleProfile.FromName(rules.Name));
         }
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Steamwoven, GameRules.Steamwoven.Items);
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Original, GameRules.Original.Items);
@@ -114,6 +116,8 @@ public sealed class RuleModeTests
         // A window at the end of a Shift order's way ends the order under Original only (R6303-4).
         Assert.IsTrue(GameRules.Original.Combat.WindowJumpEndsOrder);
         Assert.IsFalse(GameRules.Steamwoven.Combat.WindowJumpEndsOrder);
+        Assert.IsTrue(GameRules.Original.Combat.ProjectileWades);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.ProjectileWades);
         // A follower's run: its start, its end and its gait (R5879).
         Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
         Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });
@@ -154,6 +158,8 @@ public sealed class RuleModeTests
         Assert.IsTrue(GameRules.Original.Lifecycle.LoadKeepsRunningRandom);
         Assert.IsFalse(GameRules.Steamwoven.Lifecycle.LoadKeepsRunningRandom);
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
+        Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
+        Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsTrue(GameRules.Original.Interface.CalledShotCursorsSwapped);
         Assert.IsFalse(GameRules.Steamwoven.Interface.CalledShotCursorsSwapped);
         Assert.IsTrue(GameRules.Original.Interface.TurnOrderListHidden, "CH6: the original shows no turn order");

@@ -62,7 +62,7 @@ public partial class ViewerToolsApp
             var whole = area._view!.Grid.Where(item => !item.Broken).ToArray();
             var doll = DollOfGivenItems(whole);
             var others = DollOfGivenItems([.. whole.Reverse().Where(item => doll.All(slot => slot.Entity != item.Entity))]);
-            area.Render(area._view with { Doll = doll, BodyDoll = others });
+            area.Render(area._view with { Doll = doll, BodyDoll = others, HeroRatings = RatingsOfGivenWeapon(area._view.HeroRatings, doll), BodyRatings = RatingsOfGivenWeapon(area._view.BodyRatings, others) });
             await frames(3);
             await WaitFramesResampledAsync(frames);
             await frames(4);
@@ -105,6 +105,17 @@ public partial class ViewerToolsApp
             () => CheckHeldOverBarsAsync("loot", _inventoryPanel!._area, _inventoryPanel.SetArtLook, true, require));
         else GD.Print($"ARC-UI-6180 item windows [{tag}] loot SKIP (the map has no container)");
         await CaptureHudAsync($"items-{tag}-slots", frames);
+    }
+
+    // What the given weapon asks of the hero's own strength, on either doll: the values of the installed prototype, no lent ones. (ARC-UI-6331)
+    private SessionDollRatings? RatingsOfGivenWeapon(SessionDollRatings? ratings, IReadOnlyList<AreaDollSlot> doll)
+    {
+        var session = _areaSession!;
+        if (ratings is null || doll.FirstOrDefault(slot => slot.Slot == EquipmentSlot.Weapon)?.Entity is not { } entity || session.QueryHeroAttack() is not { } hero
+            || _inventoryHost!.Wearable(session, entity, _areaKitWear)?.Item is not { Weapon: not null } weapon) return ratings;
+        var needed = EquipmentRules.MinimumStrength(weapon, 0, doll.Any(slot => slot is { Slot: EquipmentSlot.Shield, Entity: not null }));
+        GD.Print($"ARC-UI-6331 given weapon {entity} needs strength {needed}, the hero has {hero.Combatant.Strength}");
+        return ratings with { WeaponTooHeavy = DollRatings.TooHeavy(needed, hero.Combatant.Strength), WeaponMinimumStrength = needed };
     }
 
     // The nine slots with the first of the hero's given items that fits each.
