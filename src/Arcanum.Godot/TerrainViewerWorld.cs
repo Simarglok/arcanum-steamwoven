@@ -179,9 +179,7 @@ public partial class TerrainViewerApp
     {
         if (_worldInitialized) return;
         _worldInitialized = true;
-        // WORLD uses actual viewport pixels for bounds/HUD; a fixed virtual
-        // 1280x800 stretch viewport would conceal native resize observations.
-        // Do not change the host window for the isolated SubViewport harness.
+        // WORLD uses actual viewport pixels for bounds/HUD; a fixed virtual 1280x800 stretch viewport would conceal native resize observations. Do not change the host window for the isolated SubViewport harness.
         if (GetViewport() == GetWindow()) GetWindow().ContentScaleMode = Window.ContentScaleModeEnum.Disabled;
         _worldSettings = _worldStore.Load();
         _worldStoredZoom = _worldZoomStore.Load();
