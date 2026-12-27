@@ -136,6 +136,7 @@ public partial class ViewerToolsApp
             // The original Inventory key opens the window (modal) and closes it again; Escape closes it too.
             InventoryKey(Key.I);
             Require(InventoryOpen && WorldModal && WindowPanelsMatchStack && _inventoryPanel!.ViewForSelfTest!.Pc.Count == 1 && _inventoryPanel.Holder is null, "I opened the window");
+            RequireViewRests("the inventory window");
             Require(_inventoryPanel!.PcTextForSelfTest().Contains("name unavailable] (food, weight 1)", StringComparison.Ordinal), "the PC's list names the item: " + _inventoryPanel!.PcTextForSelfTest());
             HoverAtForSelfTest(point);
             Require(HoverActionForSelfTest == AreaHoverAction.None && HoverCursorForSelfTest == Godot.Input.CursorShape.Arrow, "the modal window hides the hover");

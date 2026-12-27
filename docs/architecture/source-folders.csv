@@ -264,6 +264,7 @@ Session,DropPlacement.cs,Items
 Session,DurabilityDomain.cs,Items
 Session,EffectDomain.cs,Character
 Session,EncounterSpots.cs,Travel
+Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
@@ -441,6 +442,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
@@ -502,6 +504,7 @@ Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
+Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuitPanel.cs,Menus

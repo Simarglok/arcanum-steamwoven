@@ -11,8 +11,8 @@ namespace Arcanum.TerrainViewer;
 // ARC-MAGIC-036 (MA-5, MV1–MV3): the spell Movement component's type 0 (the run's target tile, 0x4524C0) is the original's immediate path relocation (0x455350). The cast host logs the request
 // (SpellCastEventKind.Movement); this host asks the path (the drop's request, AreaDropMapNow), walks at most the eight tiles it returns (ImmediatePathWalk), interrupts the walk and places the critter on the last tile.
 // The hero: the tile script of every tile walked runs first (a tile-script-only entry, no jump point; ARC-MAGIC-038 moved it before the placement, as in the original), then the grid actor is put on the last tile at
-// once (as a knockback's push is), the session learns the place, and the last tile's own entry (jump point, tile script, sector script) follows as for any move; the camera follows the hero (the original centres the
-// view on the local player). An NPC or a companion: the AI host's RelocateAlongPath (its scripts before the placement through BeforeRelocationScripts). Other objects are not ready.
+// once (as a knockback's push is), the session learns the place, and the last tile's own entry (jump point, tile script, sector script) follows as for any move; the view is centred on the hero once (0x455350 calls 0x4B8CE0
+// for the local player). An NPC or a companion: the AI host's RelocateAlongPath (its scripts before the placement through BeforeRelocationScripts). Other objects are not ready.
 public partial class TerrainViewerApp
 {
     private readonly HashSet<SpellCastEvent> _movementTaken = new(ReferenceEqualityComparer.Instance);
@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
         // The level-5 interrupt of the hero's goals (0x424070): its walk ends and stops the route; the spell's own cast run is not the walk's.
         HeroRunsHost()?.InterruptForHold();
         if (!_worldActor.Relocate(chart)) return (from, tiles.Count, $"arrival {last.X},{last.Y} refused by the grid");
-        WriteHeroLocation(grid, chart);
+        WriteHeroLocation(grid, chart); CentreGameViewOnHolder();
         // The relocation 0x43E770 then notifies the last tile (jump point, tile script, sector script), as for any move.
         if (_mapTransfers is not null) _mapEntered.Enqueue(new(left, arrival));
         return (from, tiles.Count, $"{from.X},{from.Y} -> {last.X},{last.Y}");

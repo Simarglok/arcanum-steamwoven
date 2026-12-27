@@ -153,6 +153,7 @@ public partial class ViewerToolsApp
             var place = session.QueryActor();
             Require(place.Cell.X == landed.X && place.Cell.Y == landed.Y, $"the session holds the hero's place {place.Cell}: it stands on {landed}");
             Require(_movementsForSelfTest.Count > 0 && _movementsForSelfTest[^1].Target == SessionSpellCaster.Hero && _movementsForSelfTest[^1].Tiles == onTheWay.Count, "the viewer's host took the request: " + string.Join(";", _movementsForSelfTest.Select(m => $"{m.Target}:{m.Tiles}:{m.Result}")));
+            RequireViewRests("a spell's relocation of the hero");
             Require(_mapEntered.Count == 0, "every tile the walk entered was handled by the map-transfer step");
 
             // ---- the hero's own tile is no route; a click walks again ----

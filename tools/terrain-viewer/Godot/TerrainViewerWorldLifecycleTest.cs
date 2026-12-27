@@ -145,6 +145,10 @@ public partial class ViewerToolsApp
         Require(adapter.RefreshControllerLevels(SimulatedPadId,_ => 0,_ => false) && !InputStateReducer.HasAnyLevel(adapter.SampleController(SimulatedPadId,true)!,new()), "full neutral observation");
         WorldIncompleteObservationMatrixForSelfTest();
         ResetWorldScene(); Neutral();
+        RequireViewRests("a scene reset");
+        _camera.UpdateWorld(WorldAnchor, default, true, false, WorldViewport);
+        ObserveControllerInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
+        Require(!_camera.FollowState.TrackingActor, "a mouse press left the stick's follow on");
         GD.Print("ARC-WORLD-001 lifecycle matrix PASS SIMULATION active/inactive disconnect/reconnect/opposing-levels/drag/HUD/zoom/Fit/reset/complete adapter levels/incomplete quarantine; physical NOT_READY");
     }
 

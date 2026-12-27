@@ -27,12 +27,14 @@ public sealed partial class GameSessionOwner
     /// CHECK_WEAPON). Each slot is read as the session holds the NPC then (its list, what it wears, the values the earlier slots' scripts left), decided by the rules of <see cref="WieldBest"/> (WB1–WB8) without running any
     /// script, its move is made (the NPC's worn record, one revision) and the scripts the original runs for it, in its order (the new item out of the pack 28; the occupant out 25 28; the insert check; the occupant into the pack 21; the new item into the slot
     /// 24 21, or both put back and their scripts again after a refusal; a failed occupant's take-off 25 28 21 first), run at their lines with the NPC as the triggerer, every effect group applied as its line runs. A run the session refuses after lines applied
-    /// keeps them and never undoes the move (IAD4); the walk goes on and names the first such failure. Differences kept from the planned path: a choice with item spells stays unsupported (their executors need the item trigger host), an item taken off for
-    /// it stays off (as in the original); the weapon slot's choice reads the NPC's damage bonus, aptitude, intelligence and the stat caps of its weapon skills over its live effect list, but a skill level an effect itself raised is not read.
+    /// keeps them and never undoes the move (IAD4); the walk goes on and names the first such failure. An item with item spells moves through the host's standing executors (<see cref="StandingItemTriggers"/>) with
+    /// the NPC as the holder, each at its place: the unwear before the wield off 25, the wear before the wield on 24. Without them (or for an item they do not know as the NPC's) a choice with item spells stays unsupported, and an item taken off for
+    /// it stays off (as in the original). Difference: the weapon slot's choice reads the NPC's damage bonus, aptitude, intelligence and the stat caps of its weapon skills over its live effect list, but a skill level an effect itself raised is not read.
     /// </summary>
     private NpcBestAtLineResult WieldNpcBestAtLine(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots)
     {
         var started = _revision;
+        var spells = new NpcWieldSpells(Asked(StandingItemTriggers, nameof(StandingItemTriggers)), npc);
         var steps = new List<SessionEquipBestStep>();
         var ran = new List<SessionItemScriptRun>();
         var messages = new List<SessionScriptMessage>();
@@ -52,7 +54,7 @@ public sealed partial class GameSessionOwner
             for (var pass = 0; pass < 2; pass++)
             {
                 ThrowIfDisposed();
-                if (_revision > long.MaxValue - EquipmentMoveRevisions) return End(GameSessionFailure.RevisionExhausted);
+                if (_revision > long.MaxValue - EquipmentMoveRevisions - (spells.Run ? NpcWieldSpells.MostSteps * ExecutorRevisions : 0)) return End(GameSessionFailure.RevisionExhausted);
                 // The host's context is read again for every pass: the stored stats are those the earlier scripts left.
                 var given = world.NpcWieldScripts(map, npc);
                 ThrowIfDisposed();
@@ -66,6 +68,7 @@ public sealed partial class GameSessionOwner
                     var blocked = new HashSet<string>(StringComparer.Ordinal);
                     (plan, before) = ReadNpcPlan(world, map, seed, npc, given.Host, blocked);
                     plan.UseDeferred(blocked, pauseAfterTakeOff: pass == 0);
+                    plan.Spells = spells;
                     wearer = new NpcWearer(npc, given.Target, NpcStatsOverSheet(npc, given.Stored));
                     items = plan.Facts.ToDictionary(pair => pair.Key, pair => pair.Value.Item.MagickTechComplexity, StringComparer.Ordinal);
                     // The values the first choice starts from, and for a weapon choice after scripts applied the values as the NPC's live effect list gives them now (ARC-SCRIPT-4022).
@@ -102,7 +105,7 @@ public sealed partial class GameSessionOwner
                 if (plan.Deferred!.Count > 0)
                 {
                     var runs = new ItemScriptRuns(this, given.Host, map.RuntimeMap, items, wearer) { NpcTriggerer = true };
-                    foreach (var (point, entity) in plan.Deferred) runs.Run(point, entity, npc, null);
+                    applied |= spells.RunAll(plan.Deferred, (point, entity) => runs.Run(point, entity, npc, null), ThrowIfDisposed);
                     var anything = runs.Changes || runs.AppliedAtLine;
                     var failure = runs.FinishAtLine();
                     ThrowIfDisposed();

@@ -66,6 +66,7 @@ public static partial class TerrainViewerSelfTest
         var initial = app.GetSelfTestSnapshot();
         if (initial.CameraZoom != 2 || app.WorldFollowForSelfTest.Mode != GamepadLab.Core.CameraMode.Follow)
             throw new InvalidOperationException($"WORLD default-2 ordinary ready framing failed zoom={initial.CameraZoom} follow={app.WorldFollowForSelfTest}");
+        app.RequireViewRests("the diagnostic world's publication");
         var hudOrigin = initial.HudPosition;
         foreach (var ratio in new[] { 1d, 2d, 3d, 1.7 })
         {
@@ -116,6 +117,7 @@ public static partial class TerrainViewerSelfTest
         // steps reached. At least two screen pixels/source pixel keep the last
         // sparse source column observable next to the 1px diagnostic outline.
         app.WorldZoomForSelfTest(FormerWheelZoom(app));
+        app.WorldCentreForSelfTest(); // the zoom keeps the view where the bounds held it
         await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
         snapshot = app.GetSelfTestSnapshot();
         if (DisplayServer.GetName() != "headless")
@@ -166,6 +168,7 @@ public static partial class TerrainViewerSelfTest
             for (var i = 0; i < 3; i++) app.WorldFrameForSelfTest(none, pad, .1);
             app.WorldFitFollowForSelfTest();
             app.WorldZoomForSelfTest(FormerWheelZoom(app));
+            app.WorldCentreForSelfTest(); // the zoom keeps the view where the bounds held it
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             if (DisplayServer.GetName() != "headless")
             {

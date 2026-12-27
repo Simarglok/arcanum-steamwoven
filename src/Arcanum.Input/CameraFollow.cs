@@ -34,9 +34,13 @@ public sealed record CameraFollowStep(CameraFollowState State, Vec2 Center, stri
 
 public sealed class CameraFollowEngine
 {
-    /// <summary>Initial and explicit reset behavior is Follow centered on the actor.</summary>
+    /// <summary>A reset (a map load, a landing, a window that centres the view) centres on the actor once. The view then stays: only a fresh
+    /// actor movement sample (the stick) follows, a walk ordered with the mouse does not, as in the original (ledger CF2, CF5).</summary>
     public CameraFollowStep ResetCentered(Vec2 actorPosition, CameraBounds bounds) =>
-        new(new CameraFollowState(), bounds.ClampCenter(actorPosition), "reset enters Follow centered on the actor (subject to map bounds)");
+        new(new CameraFollowState(TrackingActor: false), bounds.ClampCenter(actorPosition), "reset centers on the actor once; Follow awaits fresh actor movement");
+
+    /// <summary>A pointer press: a view the stick made follow stops following and stays where it is.</summary>
+    public CameraFollowState EndStickFollow(CameraFollowState previous) => previous.TrackingActor ? SafetyReset(previous) : previous;
 
     /// <summary>
     /// A lifecycle quarantine clears stale right-stick/recenter edges without moving

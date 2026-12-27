@@ -118,7 +118,6 @@ field-written-elsewhere	TerrainViewerApp._heroAttackSeedForSelfTest	1
 field-written-elsewhere	TerrainViewerApp._heroBodyPrefetch	1
 field-written-elsewhere	TerrainViewerApp._homes	1
 field-written-elsewhere	TerrainViewerApp._hotkeyBarShown	1
-field-written-elsewhere	TerrainViewerApp._hotkeyDescriptionsForSelfTest	1
 field-written-elsewhere	TerrainViewerApp._hotkeyItemIcons	1
 field-written-elsewhere	TerrainViewerApp._hotkeyNotice	1
 field-written-elsewhere	TerrainViewerApp._hoverIndex	1
@@ -217,7 +216,7 @@ field-written-elsewhere	TerrainViewerApp._useScriptHost	2
 field-written-elsewhere	TerrainViewerApp._visualKeyNotice	1
 field-written-elsewhere	TerrainViewerApp._visualStore	1
 field-written-elsewhere	TerrainViewerApp._weaponPaneCache	3
-field-written-elsewhere	TerrainViewerApp._worldFitView	8
+field-written-elsewhere	TerrainViewerApp._worldFitView	6
 field-written-elsewhere	TerrainViewerApp._worldGridInput	3
 field-written-elsewhere	TerrainViewerApp._worldLastStepAttempt	1
 field-written-elsewhere	TerrainViewerApp._worldMapFramesTask	1
