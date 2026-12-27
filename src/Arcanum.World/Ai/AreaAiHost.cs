@@ -261,9 +261,10 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     public GameSessionOwner Session => _session;
 
     /// <summary>
-    /// ARC-WORLD-102: ends every NPC's own run as a dropped one (an overlay run beside it goes on, ledger ES11; its end nodes, <see cref="EndDroppedRun"/>: a casting goal's magic run is freed,
+    /// ARC-WORLD-102: ends every NPC's own run as a dropped one (its end nodes, <see cref="EndDroppedRun"/>: a casting goal's magic run is freed,
     /// so no NPC's spell run outlives its goal), then <see cref="Reset"/>. The viewer calls it before it drops or replaces the host of
     /// the same session (a follower joining or leaving, a map change, the AI turned off).
+    /// An overlay run beside them (an eye candy, the hover) goes on (ledger ES11).
     /// </summary>
     public void Retire()
     {
@@ -348,7 +349,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var entity in _created.ToArray())
         {
             if (wanted.ContainsKey(entity)) continue;
-            InterruptRuns(entity, GoalInterruptRules.MaxLevel); // It is gone, so its overlay runs end too.
+            InterruptRuns(entity, GoalInterruptRules.MaxLevel); // Its overlay runs too: it is gone, or it joined the party (#6464).
             _npcs.Remove(entity); _created.Remove(entity); _createdUnticked.Remove(entity); Movers.Remove(entity); _traces.Remove(entity);
             changed = true;
         }
