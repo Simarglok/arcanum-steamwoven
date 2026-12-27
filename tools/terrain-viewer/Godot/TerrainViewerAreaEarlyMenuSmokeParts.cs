@@ -124,6 +124,100 @@ public partial class ViewerToolsApp
         GD.Print("ARC-UI-3503 native-smoke menu-list-load PASS");
     }
 
+    /// <summary>A load that fails before any scene stands (the <c>menu</c> stage, on the smoke's own save folder): the load window stays with its row and says 5001 with
+    /// its icon and sound, for a damaged save and for a save whose map does not load, and takes no input while the map loads; "Last Save" gives the menu back with the same
+    /// message, before a scene and over one. The good save then loads from the same window with no scene behind it. (ARC-UI-6158)</summary>
+    private async Task FailedLoadBeforeSceneForSmoke(Action<bool, string> require, Action<int> choose, AreaMainMenuTexts texts)
+    {
+        const string damaged = "slot0777";
+        var good = _saveLibraryForSelfTest!.AutoSlot;
+        var bad = _saveLibraryForSelfTest.Slot(damaged);
+        var told = AreaSaveMessages.LoadResult(SaveMessageTexts(), false);
+        async Task Settled()
+        {
+            for (long until = 0; (_menuLoadingSave || _sceneFlow is not null) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        void Pick(bool auto)
+        {
+            var row = _saveList!.Rows().ToList().FindIndex(shown => shown.Entry is { } entry && (auto ? entry.IsAuto : entry.Name == damaged));
+            require(row >= 0, $"the load window lists the save (auto {auto})");
+            SaveListCommand(() => { _saveList.Select(row); return AreaSaveCommand.Nothing; });
+        }
+        async Task Failed(string what, int row, int sounds)
+        {
+            await Settled();
+            var panel = _saveListPanel!;
+            require(SaveListOpen && !MainMenuOpen && _mainMenu is not null && _saveList!.Selected == row && !_transitionScreen.Covering, $"{what}: the load window stays with its row");
+            require(panel.FailureForSelfTest() == told.Title && AreaMessageLayout.Draw(told).Icon == 442 && panel._messageView._icon.IsVisibleInTree(),
+                $"{what} is told by the original's message: {panel.FailureForSelfTest()}");
+            require(_interfaceSoundsPlayed == sounds + 1, $"{what}: the message sounds once: {_interfaceSoundsPlayed - sounds}");
+        }
+        async Task Capture(string name)
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_SAVE_CAPTURE") is not { Length: > 0 } capture) return;
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            SaveSmokeReadback(System.IO.Path.ChangeExtension(capture, null) + "-" + name + ".png", require);
+        }
+
+        System.IO.File.WriteAllText(bad.Path, System.IO.File.ReadAllText(good.Path)[..200]);
+        System.IO.File.SetLastWriteTimeUtc(bad.Path, DateTime.UtcNow.AddMinutes(1)); // the newest, so "Last Save" takes it
+        // "Last Save" over a scene, then with none: the menu comes back with the message.
+        foreach (var awaits in new[] { false, true })
+        {
+            OpenMainMenu(texts);
+            _menuAwaitsScene = awaits;
+            choose(10);
+            var before = _interfaceSoundsPlayed;
+            choose(52);
+            var pressed = _interfaceSoundsPlayed;
+            await Settled();
+            require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer && _mainMenu.Notice == told.Title && !_transitionScreen.Covering,
+                $"a failed Last Save gives the menu back with the original's message (no scene {awaits}): {_mainMenu?.Notice}");
+            require(_interfaceSoundsPlayed > before, $"a failed Last Save sounds (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}");
+            await Capture(awaits ? "last-save-failed-before-scene" : "last-save-failed");
+            _menuAwaitsScene = false;
+            EndMainMenu("smoke: failed last save");
+        }
+
+        // The load window with no scene: the damaged save.
+        OpenMainMenu(texts);
+        _menuAwaitsScene = true;
+        choose(10); choose(51);
+        require(SaveListOpen, "the load window opened before a scene: " + _saveListStatus);
+        Pick(auto: false);
+        var chosen = _saveList!.Selected; var played = _interfaceSoundsPlayed;
+        InventoryKey(Key.Enter);
+        require(SaveListOpen && _menuLoadingSave && _transitionScreen is { Loading: true, Picture: AreaLoadPicture.FrozenWindow }, "the load window stands while the save is read");
+        InventoryKey(Key.Escape); InventoryKey(Key.Up);
+        require(SaveListOpen && _saveList.Selected == chosen, "the loading window takes no input");
+        await Failed("a damaged save", chosen, played);
+        await Capture("load-failed-before-scene");
+
+        // The good save's map does not load: the scene is really gone afterwards.
+        Pick(auto: true);
+        chosen = _saveList.Selected; played = _interfaceSoundsPlayed;
+        _sceneLoadForSelfTest = _ =>
+        {
+            PublishFailure(TerrainViewerMode.Area, new(TerrainViewerErrorCode.RenderFailure, Stage: TerrainViewerFailureStage.Upload, Progress: TerrainViewerProgress.Empty));
+            return Task.CompletedTask;
+        };
+        try { InventoryKey(Key.Enter); await Failed("a save whose map does not load", chosen, played); }
+        finally { _sceneLoadForSelfTest = null; }
+        require(_areaSession is null && _menuAwaitsScene && _startLoadPending, "no scene stands and the start map is owed to a new game again");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(SaveListOpen, "the load window outlives the frames after the failure");
+        await Capture("map-failed-before-scene");
+
+        // The same save again, and its map loads: the window and the menu go with the save.
+        InventoryKey(Key.Enter);
+        require(SaveListOpen && _menuLoadingSave, "the save is chosen again in the same window");
+        await Settled();
+        require(!SaveListOpen && !MainMenuOpen && _mainMenu is null && !_menuAwaitsScene && !_transitionScreen.Covering && QuickKeysActive && _areaSession?.QueryHero() is not null,
+            "the save loaded from the window with no scene behind it: " + _quickSaveStatus);
+        System.IO.File.Delete(bad.Path);
+        GD.Print("ARC-UI-6158 native-smoke failed-load-before-scene PASS");
+    }
+
     /// <summary>ARC-DEV-387 (the <c>menu</c> stage, after a game was saved on the start map): Last Save pressed while no scene stands loads the
     /// save's own map and the save into it: the menu stays saying so and takes no input, the map is found by the save's runtime number, the scene
     /// is published and the save's session is the running one, with the menu gone. The "no scene" is the real one: the load clears the shown scene.</summary>

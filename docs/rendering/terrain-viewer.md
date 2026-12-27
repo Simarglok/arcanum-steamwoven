@@ -2194,8 +2194,8 @@ window's frame, buttons and list are the original's with the game's art (below),
 - **Load window.** The saves; Return or **Load** loads the selected save through the quick load's path (every check
   before anything changes; a save of another map loads that map in map mode) and closes the window; a failed load
   keeps the window, its selection and the session and is told by 5001 in the same way. With nothing selected Return and
-  the button do nothing and say nothing (ARC-UI-6149, ledger MW33). A save chosen before any scene stands still closes
-  the window, and its failure is named in the menu ([#6158](https://github.com/Simarglok/arcanum-steamwoven/issues/6158)).
+  the button do nothing and say nothing (ARC-UI-6149, ledger MW33). The same holds for a save chosen before any scene stands,
+  whether the save does not read or its map does not load (ARC-UI-6158).
 - **Delete.** Delete or Backspace on a selected save or **Delete** asks first, then removes the save, its details
   and preview and clears the selection, as the original, without a word whether it worked or not. The auto-save is asked
   for too and then kept, silently, still selected (ledger SL6).
@@ -2402,8 +2402,8 @@ and layout (below), the other windows the project's.
   ARC-UI-3503): for **Last Save** a black screen with the line "Loading Save Game..." (`MainMenu.mes` 5, the font
   `art/morph15font.art` of `tig.dat`, white with its dark shadow, at (340, 210) of the 800 × 600 screen fitted into the window;
   [ledger LS5](../research/ledger/world.md#load-screen-and-transition-presentation-arc-dev-204)), for a save chosen in the load window
-  that window's last frame (LS6). The menu under it takes no input and has no wait note; it goes when the save is in, and the menu comes
-  back with the reason when the save does not load. With HD on the line is the pack's, when the pack carries the font
+  that window's last frame (LS6). The menu or the load window under it takes no input and has no wait note; it goes when the save is in. When the
+  save does not load, the load window stays with its selection and says 5001; after Last Save the menu comes back with the same text and sound (ARC-UI-6158). With HD on the line is the pack's, when the pack carries the font
   ([HD pack](../formats/hd-pack.md)); `ARC_AREA_LOAD_SCREEN_CAPTURE=PATH.png` in the `menu` stage saves both pictures (`PATH` and
   `PATH-list`). A save chosen while the start map is already loading replaces that load. The start map loads when a new game's
   way begins; a choice that needs it is held as above. **The save folder follows the launch map (ARC-DEV-407):** the load window and Last Save read
@@ -2412,7 +2412,8 @@ and layout (below), the other windows the project's.
   holds every choice that needs it (ARC-DEV-381); a smoke takes the player's route (Single Player, New Game) itself to start the load, as its
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
-  held choices as above and then Last Save pressed while no scene stands (`last-save-before-scene`).
+  held choices as above, then loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):
   with the game's art the main, single-player, new-game and in-play windows draw their background (329 `MainMenuBack`, 331
@@ -2475,7 +2476,8 @@ and layout (below), the other windows the project's.
   [HD readbacks](#hd-readbacks-of-the-menu-windows-arc-dev-2293)).
 - **Last Save.** Loads the newest save of the [save list](#save-list-arc-ui-010) (F8's choice) through the load path
   and closes the menu; with no save the window stays (the original says nothing; here the window says "no save to
-  continue from"); a load refused before anything changes keeps the menu and names the reason. A save of another map
+  continue from"); a load refused before anything changes keeps the menu, which says `MainMenu.mes` 5001 with sound 3004 (the
+  original stays on its loading screen until Escape, ledger MM4), and the log names the reason. A save of another map
   (map mode) loads that map: the menu ends as the scene is taken down, and if that map's load then fails the shown map
   comes back without the menu (and keeps the loaded hero's tables and name in its arguments, so a reload starts as that hero).
 - **Hero tables of a load.** The placeholder session has no hero, so a hero save loaded from the menu (Last Save or

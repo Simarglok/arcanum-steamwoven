@@ -22,7 +22,7 @@ namespace Arcanum.TerrainViewer;
 // <see cref="AreaMainMenu.NeedsStartScene"/>), so that only a new game waits for it. Last Save, and a save chosen in the load window,
 // need no start map: the save is read for the map it was made on and that map loads at once as the scene the load runs on
 // (<see cref="AreaSaveLaunch"/>, a <see cref="SceneFlowKind.LoadSave"/> flow), one load instead of the start map's and then the save's;
-// the menu stays, saying the save loads, and goes when the save is in. A load that began while the start map was loading replaces it.
+// the window the save was chosen in stays and goes when the save is in, or tells the failure. A load that began while the start map was loading replaces it.
 // The exterior mode (no --area-map) keeps the start at once and the hold of every choice that needs the scene (ARC-DEV-381).
 public partial class TerrainViewerApp
 {
@@ -69,7 +69,7 @@ public partial class TerrainViewerApp
         if (!_startLoadPending || _arguments is null) return;
         _startLoadPending = false;
         GD.Print($"ARC-DEV-387 start map load begins: {reason} (ms since start {Time.GetTicksMsec()})");
-        _lastLoad = StartLoadAsync(_arguments);
+        _lastLoad = StartLoadAsync(_arguments = _launchArguments ?? _arguments); // not the map of a save that failed to load before
     }
 
     /// <summary>Opens the main menu over the start map's load, right after the load began (the launch's first load only; area mode with
@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-387: a save chosen in the menu (Last Save, a row of the load window) while no scene stands: the save is read for
-    /// its map and that map loads as the scene the load runs on (<see cref="AreaSaveLaunch"/>); the menu stays, saying so, and takes no
+    /// its map and that map loads as the scene the load runs on (<see cref="AreaSaveLaunch"/>); the menu or the load window stays and takes no
     /// input (<see cref="_menuLoadingSave"/>) until <see cref="FinishSaveSceneFlow"/>. Null when it began, else why nothing changed.</summary>
     private string? BeginSaveSceneFlow(string saveName, string prefix, AreaLoadPicture picture)
     {
@@ -182,11 +182,16 @@ public partial class TerrainViewerApp
         return null;
     }
 
-    /// <summary>The menu's windows as they stand while the save's map loads under the load screen (ARC-UI-1362: no wait note, the screen shows the clock).</summary>
-    private void ShowSaveLoadingMenu()
+    /// <summary>A save chosen in the main menu did not load. Its load window stays and says so; after "Last Save" the menu comes back with the same message (5001) and
+    /// sound, where the original leaves its black loading screen up. The log says why; <paramref name="posts"/> is the game log's count before the attempt. (ARC-UI-6158)</summary>
+    private void MenuLoadFailed(string? reason, int posts)
     {
-        if (_mainMenu is null) return;
-        RenderMainMenu();
+        if (_menuLoadingSave) { _menuLoadingSave = false; ClearTransition(); }
+        var told = AreaSaveMessages.LoadResult(SaveMessageTexts(), false);
+        if (SaveListOpen || _mainMenu is not { } menu) { SaveListFailed(told, reason, posts); return; }
+        GD.Print($"ARC-UI-6158 last save failed: {reason}");
+        if (_messageLog.Posts == posts && AreaMessageLog.Sound(told.Kind) is { } sound) PlayInterfaceSound(sound, "last save failure");
+        menu.Notice = told.Title; RenderMainMenu(); RefreshAreaStatus();
     }
 
     private async Task LoadSaveSceneFlowAsync(SceneFlowRequest flow, TerrainViewerArguments launch, GameSessionSaveSlot slot)
@@ -197,12 +202,10 @@ public partial class TerrainViewerApp
         if (_exiting || !ReferenceEquals(_sceneFlow, flow)) return;
         if (resolved.Arguments is not { } next)
         {
-            _sceneFlow = null; _menuLoadingSave = false;
+            _sceneFlow = null;
             // The start map's load that the save flow gave up is owed again: the next New Game window begins it.
             _startLoadPending = true;
-            ClearTransition(); // ARC-UI-1362: the menu comes back with the reason
-            GD.Print("ARC-DEV-387 save refused before any scene: " + resolved.Refusal);
-            if (_mainMenu is { } menu) { menu.Notice = resolved.Refusal; RenderMainMenu(); }
+            MenuLoadFailed(resolved.Refusal, _messageLog.Posts);
             return;
         }
         GD.Print($"ARC-DEV-387 save's map found: {next.AreaMapName} (runtime map {resolved.RuntimeMap}) loads now");
@@ -210,39 +213,38 @@ public partial class TerrainViewerApp
         await LoadSceneFlowAsync(next);
     }
 
-    /// <summary>The save's scene is published under the waiting menu: the save loads into it. A load that did not take gives the
-    /// menu back with the reason.</summary>
+    /// <summary>The save's scene is published under the waiting menu or load window: the save loads into it. A load that did not take gives
+    /// the window back with the original's message.</summary>
     private void FinishSaveSceneFlow(SceneFlowRequest flow)
     {
         _menuAwaitsScene = false; _menuLoadingSave = false;
         if (_mainMenu is null) { ClearTransition(); return; } // ARC-UI-1362: the screen never outlives the menu it began for
-        var name = flow.SaveName!;
+        var name = flow.SaveName!; var posts = _messageLog.Posts;
         if (QuickKeysActive && LoadGame(SaveLibrary.Slot(name), flow.SavePrefix ?? "Load ", MainMenuTables(), AreaLoadMessageRoute.Result, supersedePending: false))
         {
             GD.Print($"ARC-DEV-387 save loaded on its own map save={name} (ms since start {Time.GetTicksMsec()})");
-            EndMainMenu("save " + name);
+            EndMainMenu("save " + name); EndSaveList(finished: true);
             // ARC-UI-1362: the save is in: the clock goes and the black gives the game back (a save that sent the hero to another map keeps it until that map is there).
             if (_mapHandoff is not { Kind: not MapHandoffKind.Stream }) ReleaseTransition();
             return;
         }
-        ClearTransition(); // ARC-UI-1362: the load failed, the menu comes back with the reason
+        ClearTransition();
         var why = QuickKeysActive ? _quickSaveStatus : "the save's scene has no game session";
         // The menu comes back over the scene the save opened on, as an early menu attaches to its scene.
         _menuAwaitsScene = true;
         AttachEarlyMenuToScene();
-        if (_mainMenu is { } menu) { menu.Notice = why; RenderMainMenu(); }
+        MenuLoadFailed(why, posts);
     }
 
     /// <summary>The start scene failed to load under the early menu: the menu closes and the failure's screen is shown.</summary>
     private void EarlyMenuSceneFailed()
     {
-        // ARC-DEV-387: the save's map did not load: the menu stays, saying so (the player can choose again); the failure's screen is shown under it.
+        // ARC-DEV-387: the save's map did not load: the menu or the load window stays, saying so (the player can choose again, or start a new game, whose
+        // start map is owed again); the failure's screen is shown under it.
         if (_menuLoadingSave)
         {
-            _menuLoadingSave = false;
-            ClearTransition(); // ARC-UI-1362
-            GD.Print("ARC-DEV-387 the save's map did not load: the menu stays");
-            if (_mainMenu is { } loading) { loading.Notice = "the save's map did not load (" + _lastPublishedFailure + ")"; RenderMainMenu(); }
+            _startLoadPending = true;
+            MenuLoadFailed("the save's map did not load (" + _lastPublishedFailure + ")", _messageLog.Posts);
             return;
         }
         if (!_menuAwaitsScene) return;
