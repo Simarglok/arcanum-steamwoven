@@ -570,6 +570,19 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return worn;
     }
 
+    /// <summary>The hero's worn items by slot with the values of each, whether it started with the item, took it or was given a made one (<see cref="AreaInventoryHost.HeldItemWear"/>); null when one of them does not read.</summary>
+    public IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? HeroWornNow(GameSessionOwner session, IReadOnlyList<SessionWearItem?>? kit)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        var worn = new Dictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>();
+        foreach (var item in session.QueryEquipment().Worn)
+        {
+            if (_inventory.HeldItemWear(session, item.Entity, kit) is not { } wear) return null;
+            worn[item.Slot] = wear;
+        }
+        return worn;
+    }
+
     /// <summary>
     /// ARC-DEV-072 (MIG1, TM3, FM3): an object's base record by identity alone: its row in the map whose stored objects hold it, wherever
     /// it stands now. It is found among the maps this host holds; otherwise the session names the home map of a travelling NPC

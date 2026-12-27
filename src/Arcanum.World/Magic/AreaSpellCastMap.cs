@@ -463,12 +463,12 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     }
 
     /// <summary>ARC-MAGIC-1232 (DW2): the critter's worn items by slot with their durability values, as the attack path's worn-items lists give them (an item's stored facts are not needed, as for the acid): the NPC's from the combat
-    /// host, the hero's from its starting kit (<see cref="AreaCombatHost.HeroWorn"/>: none while it wears an item that is no kit item, as for an attack). Null when the host has no item data (no kit values, an unknown NPC): the weapon block
+    /// host, the hero's from the item each came from (<see cref="AreaCombatHost.HeroWornNow"/>: a kit item, a taken or a made one). Null when the host has no item data (no kit values, an unknown NPC): the weapon block
     /// then reports an unknown step, not an empty slot.</summary>
     public IReadOnlyDictionary<Arcanum.Simulation.Equipment.EquipmentSlot, SessionWearItem>? WornBySlot(string entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (entity == SessionSpellCaster.Hero) return AreaCombatHost.HeroWorn(_session, _heroKit?.Invoke());
+        if (entity == SessionSpellCaster.Hero) return _combat.HeroWornNow(_session, _heroKit?.Invoke());
         return _combat.Worn(_session, entity) is { } worn ? worn.ToDictionary(item => item.Slot, item => item.Wear) : null;
     }
 

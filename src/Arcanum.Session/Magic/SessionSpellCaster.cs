@@ -1372,12 +1372,13 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 var maxHitPoints = Life(step.Object)?.Status.MaxHitPoints ?? 1;
                 var source = (run.Other ?? run.Parent)?.Id;
                 var applied = _owner.ApplyDamage(_owner.Version, who, life, new(run.Parent?.Id, source));
+                SessionSpellDamageStep? landed = null;
                 if (applied.Outcome is { } outcome)
                 {
                     _log.Add(new(SpellCastEventKind.Damaged, run.Id, outcome.HitPointDamage, step.Object));
                     // ARC-MAGIC-1232 (DW2, XR15): the damage step's weapon block follows the life step (a dead critter takes no step).
                     var criticals = damage.HitEffects.HasFlag(CriticalHitEffects.DropWeapon) && !outcome.Events.HasFlag(LifeEvents.AlreadyDead) ? DropWeapon(run, step.Object, who) : [];
-                    QueueDamageStep(step.Object, damage, outcome, run.Parent?.Id, criticals);
+                    landed = QueueDamageStep(step.Object, damage, outcome, run.Parent?.Id, criticals);
                     // ARC-DEV-295 (XP9, XP10): the same damage function pays the pool share and the kill award, with the source as the killer.
                     RecordDamageExperience(step.Object, outcome, maxHitPoints, source, run.Id, applied.DeathStopped);
                 }
@@ -1385,6 +1386,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
                 var chain = ChainOf(run);
                 _itemEvents.AddRange(chain is null ? applied.ItemEvents : applied.ItemEvents.Select(e => e with { Chain = chain }));
                 Struck(step.Object, applied);
+                if (landed is not null) DamageStepEnded?.Invoke(landed);
                 // ARC-MAGIC-1143 (RH1, RH3): the Damage component's tail (0x4518D0, 0x451AE2) runs the damage effect, so an entangled victim that took the damage asks its save again; a dead victim took nothing.
                 if (applied.Outcome is { Changed: true }) SpellDamageHit(step.Object, step.Damage);
             }

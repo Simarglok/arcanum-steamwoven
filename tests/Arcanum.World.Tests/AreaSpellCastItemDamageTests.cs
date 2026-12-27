@@ -247,6 +247,14 @@ public sealed class AreaSpellCastItemDamageTests
         var bySlot = withKit.WornBySlot(SessionSpellCaster.Hero)!;
         Assert.AreEqual(("kit:1", 1), (bySlot[EquipmentSlot.Weapon].Entity, bySlot.Count));
         Assert.IsNull(new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null).WornBySlot(SessionSpellCaster.Hero), "no kit values: unknown items, not an empty slot");
+        // An item the session made for the hero is listed beside the kit's, with its prototype's no-drop flag: found gear hides no weapon from the spell.
+        var held = new AreaCombatHost(new AreaInventoryHost([], prototypeFields: _ => fields), number => number == 2001 ? fields : null);
+        var helm = session.CreateItemForHero(session.Version, new(SessionItemType.Armor, 2002, 6002, 6003), _ => SessionInsertVerdict.Accepted).Item!;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Equip(session.Version, helm, EquipmentSlot.Helmet, new(new(SessionItemType.Armor, 2002, 6002, 6003), [], false,
+            new EquipmentItem { Kind = EquipmentItemKind.Armor, HitPoints = 10, MaxHitPoints = 10, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Helmet } }), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
+        var all = new AreaSpellCastMap(session, 1, Steps(), rows, held, () => null, () => null, heroKit: () => kit).WornBySlot(SessionSpellCaster.Hero)!;
+        Assert.AreEqual(("kit:1", helm), (all[EquipmentSlot.Weapon].Entity, all[EquipmentSlot.Helmet].Entity));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Unequip(session.Version, EquipmentSlot.Helmet, _ => SessionInsertVerdict.Accepted).Disposition);
         Assert.IsNull(withKit.DropMap, "no drop map given");
         var dropMap = new NoDrops();
         Assert.AreSame(dropMap, new AreaSpellCastMap(session, 1, Steps(), rows, combat, () => null, () => null, dropMap: () => dropMap).DropMap);

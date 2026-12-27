@@ -44,17 +44,20 @@ public partial class TerrainViewerApp
     private protected string? HeroWeaponLostToStrike(SessionAttackResult result, AreaObjectRecord? attacker, bool magneticInversion) =>
         AreaHeroAutoSwitch.LostToStrike(_gameSettings.AutoSwitchWeapons, result) ? HeroWieldBest("struck", attacker, magneticInversion) : null;
 
+    // A spell took the hero's weapon (Disarm), with its caster as the hint; a caster left over from another session asks nothing.
+    private void HeroWeaponLostToSpell(SessionSpellDamageStep step)
+    {
+        if (CasterCurrent && AreaHeroAutoSwitch.LostToSpell(_gameSettings.AutoSwitchWeapons, step)) HeroWieldBest("spell", step.Attacker is { } caster ? EntityRow(caster) : null, false);
+    }
+
     private string? HeroWieldBest(string why, AreaObjectRecord? hint, bool magneticInversion)
     {
         if (_areaSession is not { } owner || _inventoryHost is not { } host) return null;
-        // The hint is read only with a hero cell to measure from.
-        SessionWieldTarget? target = null;
-        if (hint is not null && _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at)
-            target = AreaHeroAutoSwitch.Target(LiveWorldCell(hint), (at.X, at.Y), magneticInversion);
-        var result = owner.WieldBestWeapon(owner.Version, entity => host.Wearable(owner, entity, _areaKitWear), AreaHeroWearArt.Wield(owner, CritterArtFileExists), host.InsertCheck, target, host.ItemScripts(owner));
+        (long X, long Y)? hero = _worldActor.Session is AreaGridSession session && session.Chart.ToWorld(session.State.CommittedCell) is var at ? (at.X, at.Y) : null;
+        var result = AreaHeroAutoSwitch.Wield(owner, host, _areaKitWear, CritterArtFileExists, hint is null ? null : LiveWorldCell(hint), hero, magneticInversion);
         var wielded = result.Steps.FirstOrDefault(step => step.Wielded is not null)?.Wielded;
         ShowEquipBest(result);
-        GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} target={(target is { } t ? $"{t.Distance}/{t.MagneticInversion}" : "none")} disposition={result.Disposition} failure={result.Failure}"
+        GD.Print($"ARC-COMBAT-1720 auto-switch why={why} hint={hint?.Key.ToString() ?? "none"} disposition={result.Disposition} failure={result.Failure}"
             + $" wielded={wielded} unsupported=[{string.Join(",", result.Steps.Where(step => step.Unsupported is not null).Select(step => step.Unsupported))}]");
         return wielded;
     }
