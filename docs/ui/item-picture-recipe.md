@@ -21,6 +21,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A step of one original pixel is no shape**, and the original's dark edge pixels are no outline.
 - **Every material has its own edge and its own light.** The owner refused a cardboard box that looked like a brass cube and a sugar sack with cut-out edges. Name the material and what it is not ("thin cardboard, not metal, no bright line along an edge"); cloth gets a seam, corner ears, loose threads and a soft, uneven outline, cardboard folded, rubbed and slightly dented edges. For an old thing look at photographs of real ones first. Fibres drawn all one way turn cardboard into brushed metal.
 - **A sign that stands twice on an item is the same sign.** The tin 4048 carries one picture on its side and, lying in perspective, on its lid; words on the lid were refused.
+- **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
 - **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
@@ -133,6 +134,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC
 | Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004 | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
 | Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
 | Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
+| Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
 
 Common to the first three groups:
 
