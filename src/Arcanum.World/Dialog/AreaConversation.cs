@@ -263,7 +263,7 @@ public sealed class AreaConversationHost
         return dialog is null || dialog.Words.Count != 3 || dialog.Words[2] is <= 0 or > 99999 ? null : (int)dialog.Words[2];
     }
 
-    /// <summary>ARC-SCRIPT-6390: whether the row's dialog point (9) holds a script.</summary>
+    /// <summary>Whether the row's dialog point (9) holds a script.</summary>
     internal static bool HasDialogScript(AreaObjectRecord row) => DialogScript(row) is not null;
 
     /// <summary>
@@ -350,7 +350,7 @@ public sealed class AreaConversationHost
     /// <see cref="AdmitCreated"/>): a speaker's index is its
     /// position, and means something only in this host (its dialog state is indexed by it).</summary>
     public IReadOnlyList<AreaSpeaker> Speakers => _speakers;
-    /// <summary>ARC-SCRIPT-6390: the shown map's NPCs without a dialog script, which answer a talk with the generic greeting (never in <see cref="Speakers"/>).</summary>
+    /// <summary>The shown map's NPCs without a dialog script, which answer a talk with the generic greeting (never in <see cref="Speakers"/>).</summary>
     public AreaGreeters Greeters { get; }
     /// <summary>The session's global flags: the conversation reads and writes them directly.</summary>
     public IVersionedGlobalFlagOwner GlobalFlags => _session.Flags;
@@ -567,7 +567,7 @@ public sealed class AreaConversationHost
         // one changed nothing more runs from it.
         if (!_content.VerifySeen()) return new(AreaConversationStartStatus.SourceChanged, null, speaker, "a script or dialog file changed since it was first read");
         var slot = AreaScriptHost.LoadedSlot(speaker);
-        // ARC-SCRIPT-6390: an NPC without a dialog script has no slot to bind, and its index is not one of State's.
+        // An NPC without a dialog script has no slot to bind, and its index is not one of State's.
         if (!Greeters.Holds(speaker)) State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
             Scripts.RunOptions(Scripts.RunAdmission, out var talkRun));

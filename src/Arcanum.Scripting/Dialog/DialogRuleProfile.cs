@@ -29,7 +29,7 @@ public sealed record DialogRuleProfile
     public bool ShortPayerPaysNothing { get; init; }
 
     /// <summary>
-    /// ARC-SCRIPT-6390 (0x54ED30, 0x57CC70, 0x4132A0, 0x419260): no function of the talk asks what kind of creature the NPC is, so the hero walks up to an animal without a dialog script and it says the generic greeting,
+    /// No function of the talk asks what kind of creature the NPC is, so the hero walks up to an animal without a dialog script and it says the generic greeting,
     /// a sentence of a person. In Steamwoven such an animal (critter flag 0x8) is no talk target: the click walks on the ground as beside it. Doubtful behaviour (owner rule 2026-12-27): an animal does not speak.
     /// </summary>
     public bool AnimalsGreetInWords { get; init; }

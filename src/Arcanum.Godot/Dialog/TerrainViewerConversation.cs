@@ -151,12 +151,13 @@ public partial class TerrainViewerApp
             ?? (GreeterOf(_conversationHost, identity) is { } greeter && SpeakerPresent(greeter) ? greeter : null);
     }
 
-    /// <summary>ARC-SCRIPT-6390: the NPC without a dialog script <paramref name="identity"/> names: one of the shown map's rows, or a critter the session created there.</summary>
+    /// <summary>The NPC without a dialog script <paramref name="identity"/> names: one of the shown map's rows, or a critter the session created there.</summary>
     private AreaSpeaker? GreeterOf(AreaConversationHost host, AreaObjectKey identity)
     {
         if (host.Greeters.Of(identity) is { } own) return own;
-        if (_areaSession is not { } session || _createdPrototypeRead is not { } read || host.Map.RuntimeMap != CurrentAreaMap) return null;
-        return CreatedCrittersOf(session, read).Npcs(host.Map).FirstOrDefault(npc => npc.Row.Key == identity) is { } created ? host.Greeters.Of(created.Row) : null;
+        // The pointer asks for every object under it, so only a created one goes on.
+        if (identity.SourceSha256 != Arcanum.Data.Objects.CreatedObjectRows.Source || _areaSession is not { } session || _createdPrototypeRead is not { } read || host.Map.RuntimeMap != CurrentAreaMap) return null;
+        return CreatedCrittersOf(session, read).Row(host.Map, "oid:" + identity.ObjectIdSha256) is { } created ? host.Greeters.Of(created) : null;
     }
 
     /// <summary>Lists every companion standing here as a speaker of the host (idempotent; a companion of the map's own is already listed).</summary>

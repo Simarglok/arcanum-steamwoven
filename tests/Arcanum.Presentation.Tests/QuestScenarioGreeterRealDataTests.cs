@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6390: the hero's click on a guard at the entrance of the Dernholm palace (map 1, prototype 17098, a heartbeat script and no dialog script): the talk goal walks to him and he greets, with no window.
+/// The hero's click on a guard at the entrance of the Dernholm palace (map 1, prototype 17098, a heartbeat script and no dialog script): the talk goal walks to him and he greets, with no window.
 /// Opt-in: <c>DAT_ROOT</c>; without it inconclusive.
 /// </summary>
 [TestClass]

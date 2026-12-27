@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>Opt-in ARC-SCRIPT-6390 census (DAT_ROOT = the game folder): the placed NPCs of the installed maps that hold no dialog script and so became talk targets (<see cref="AreaGreeters"/>), by kind. Counts only; no game text.</summary>
+/// <summary>Opt-in census (DAT_ROOT = the game folder): the placed NPCs of the installed maps that hold no dialog script and so became talk targets (<see cref="AreaGreeters"/>), by kind. Counts only; no game text.</summary>
 [TestClass]
 public sealed class GreeterCensusRealDataTests
 {

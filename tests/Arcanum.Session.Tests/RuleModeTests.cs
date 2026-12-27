@@ -79,7 +79,7 @@ public sealed class RuleModeTests
         Assert.AreSame(Arcanum.Scripting.Dialog.DialogRuleProfile.Original, GameRules.Original.Dialog);
         Assert.IsTrue(GameRules.Original.Dialog.GeneratedLinePickSpansGaps);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.GeneratedLinePickSpansGaps);
-        // ARC-SCRIPT-6390: an animal without a dialog script says a greeting under Original only.
+        // An animal without a dialog script says a greeting under Original only.
         Assert.IsTrue(GameRules.Original.Dialog.AnimalsGreetInWords);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.AnimalsGreetInWords);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-SCRIPT-6390 native observation (stage "talk"): a living NPC without a dialog script hovers as a talk; the real left click walks the hero up to it (goal 21) and it says the generic greeting as a bubble, with no
+// A living NPC without a dialog script hovers as a talk; the real left click walks the hero up to it (goal 21) and it says the generic greeting as a bubble, with no
 // window and no conversation slot.
 public partial class ViewerToolsApp
 {
@@ -65,7 +65,8 @@ public partial class ViewerToolsApp
                 Require(answered.Status == AreaConversationStartStatus.GenericGreeting && answered.Conversation is null, $"prototype {row.PrototypeNumber}: {answered.Status} {answered.Detail}");
                 Require(host.ReactionOpen is null && !WorldModal, $"prototype {row.PrototypeNumber}: no conversation slot and no modal window");
                 if (answered.GreetingLine is not { } line) { tried.Add(new { row.PrototypeNumber, Skipped = answered.Detail }); continue; }
-                for (var i = 0; i < 3 && _floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is null; i++) AreaSmokeTalkFrame();
+                // The game's own frame, not a stepped one, takes the floated lines.
+                for (var i = 0; i < 5 && _floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is null; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_floaters?.Bubbles.Of(AreaConversationState.EntityId(row)) is { } bubble && bubble.Text == line, $"prototype {row.PrototypeNumber}: the line is a bubble over the NPC");
                 await CaptureGreeterAsync("after");
                 passed = new { Prototype = row.PrototypeNumber, Hover = hover.ToString(), Frames = frames, Status = answered.Status.ToString() };

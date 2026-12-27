@@ -16,7 +16,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-SCRIPT-6390: an NPC that holds no dialog script is talked to all the same (0x54ED30 builds the talk goal for every living NPC) and answers with the generic greeting, a line over it and no window
+/// An NPC that holds no dialog script is talked to all the same (0x54ED30 builds the talk goal for every living NPC) and answers with the generic greeting, a line over it and no window
 /// (0x57CC70, 0x5681C0). Synthetic rows and texts, no original data.
 /// </summary>
 [TestClass]
