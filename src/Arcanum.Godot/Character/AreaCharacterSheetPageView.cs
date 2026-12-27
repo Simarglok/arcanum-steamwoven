@@ -21,8 +21,8 @@ public partial class AreaCharacterSheetPageView : Control
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private AreaCharacterSheetFonts? _fonts;
     private AreaCharacterSheetTexts _texts = AreaCharacterSheetTexts.Project("not set");
-    private AreaSkillsPageView? _skills;
-    private AreaTechPageView? _tech;
+    internal AreaSkillsPageView? _skills;
+    internal AreaTechPageView? _tech;
     internal Page _page = Page.Skills;
     private int _group, _discipline;
     private Hit? _hovered;
@@ -56,6 +56,9 @@ public partial class AreaCharacterSheetPageView : Control
     // ARC-UI-3101: over the kit's sheet the skill group buttons and the discipline buttons are cut to their gold circle and cast the generated shadow (separate arts with the old stone in their edge pixels).
     internal readonly AreaKitRoundPartsLayer _round = new();
     private readonly List<AreaKitRoundPartsLayer.Item> _rings = [];
+    // The kit's faces of the stone Add and Remove of the technology page. (ARC-UI-5960)
+    internal readonly AreaKitFaceLayer _kitStones = new() { Name = "KitStones" };
+    private readonly List<AreaKitFaceLayer.Item> _stones = [];
 
     public override void _EnterTree() => AreaKitSheets.Changed += QueueRedraw;
 
@@ -74,6 +77,7 @@ public partial class AreaCharacterSheetPageView : Control
         AreaArtTextDraw.Prepare(this);
         AddChild(_kitSheet);
         AddChild(_round);
+        AddChild(_kitStones);
     }
 
     public void SetArt(IReadOnlyDictionary<int, Texture2D[]> art, AreaCharacterSheetFonts fonts, AreaCharacterSheetTexts texts)
@@ -176,12 +180,14 @@ public partial class AreaCharacterSheetPageView : Control
 
     public override void _Draw()
     {
-        if (_fonts is not { } fonts) { _round.Clear(); return; }
+        _stones.Clear();
+        if (_fonts is not { } fonts) { _round.Clear(); _kitStones.Show(_stones); return; }
         // ARC-UI-3035: the kit's sheet for this page, if any, stands behind and the page's own panel art is not drawn.
         _kitSheet.Set(_page == Page.Skills ? AreaCharacterSheetPagesLayout.SkillsBackgroundArt : AreaCharacterSheetPagesLayout.TechBackgroundArt, Size);
         _rings.Clear();
         if (_page == Page.Skills) DrawSkills(fonts); else DrawTech(fonts);
         if (_rings.Count > 0) _round.Show(_rings); else _round.Clear();
+        _kitStones.Show(_stones);
     }
 
     /// <summary>
@@ -282,11 +288,16 @@ public partial class AreaCharacterSheetPageView : Control
             if (i < degree) DrawArt(AreaCharacterSheetPagesLayout.DegreeIcon(_discipline), AreaCharacterSheetPagesLayout.DegreeSlot(i));
         }
         if (!ReadOnly && AreaCharacterSheetPagesLayout.PlusShown(degree))
-            DrawArt(AreaCharacterSheetPagesLayout.TechPlusArt, AreaCharacterSheetPagesLayout.DegreeSlot(degree),
-                Frame(AreaCharacterSheetPagesLayout.TechPlusArt, new(AreaPageHit.TechPlus, degree)));
+            DrawStone(AreaCharacterSheetPagesLayout.TechPlusArt, AreaCharacterSheetPagesLayout.DegreeSlot(degree), new(AreaPageHit.TechPlus, degree));
         if (!ReadOnly && AreaCharacterSheetPagesLayout.MinusShown(degree, row.FloorDegree))
-            DrawArt(AreaCharacterSheetPagesLayout.TechMinusArt, AreaCharacterSheetPagesLayout.DegreeSlot(degree - 1),
-                Frame(AreaCharacterSheetPagesLayout.TechMinusArt, new(AreaPageHit.TechMinus, degree)));
+            DrawStone(AreaCharacterSheetPagesLayout.TechMinusArt, AreaCharacterSheetPagesLayout.DegreeSlot(degree - 1), new(AreaPageHit.TechMinus, degree));
+    }
+
+    // The kit's face of the button's look in the art's rectangle, without it the art's own frame.
+    private void DrawStone(int art, (int X, int Y) place, Hit hit)
+    {
+        if (AreaKitFaceLayer.Of(art, Frame(art, hit), Art(art), place) is { } stone) _stones.Add(stone);
+        else DrawArt(art, place, Frame(art, hit));
     }
 
     public override void _Notification(int what)
