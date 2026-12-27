@@ -414,6 +414,21 @@ class InstallPartsTests(unittest.TestCase):
         self.assertEqual((list(self.root.glob("backup-full-*")), kit_install.tree(full)), ([full], before), "the second install of the day makes none and leaves it")
         self.assertEqual(kit_copies.daily_full_copy(self.root, kit_install.tree(self.root), "2099-01-01"), "backup-full-2099-01-01")
 
+    def test_the_full_copy_can_be_made_alone(self) -> None:
+        def command() -> tuple[int, str]:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                return kit_install.main(["full-copy", "--root", str(self.root)]), out.getvalue()
+        before = kit_install.tree(self.root)
+        self.assertIn("equal to the kit", command()[1])
+        (full,) = self.root.glob("backup-*")
+        self.assertEqual((kit_install.tree(full), kit_install.tree(self.root)), (before, before))
+        code, text = command()
+        self.assertEqual((code, "there already and is whole" in text), (0, True), text)
+        (full / "masters/plate.a.png").write_bytes(b"torn")
+        code, text = command()
+        self.assertEqual((code, text.startswith("KIT full-copy FAIL: ")), (1, True), text)
+
     def test_restore_puts_the_kit_back_and_takes_away_what_was_added(self) -> None:
         self.kit.write_text(json.dumps({"parts": [{"id": i, "size": [36, 24], "size_basis": "units", "status": "master"} for i in [*self.ids, "plate.new"]]}))
         before = kit_install.tree(self.root)

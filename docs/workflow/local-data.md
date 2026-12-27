@@ -299,6 +299,7 @@ Owner decision 2026-12-27, for `local/steamwoven-ui/{masters,baked,provenance}`.
    of `kit_install.py`): the old files, `copy.json` (what is replaced, what is added) and the hashes of the whole kit before and after. Kept 14 days.
 2. **Once a day, before the first write of the day, the whole kit is copied** to `backup-full-<date>/`, compared by hashes. The last three are kept. When this copy
    cannot be made (space, an error, a difference) nothing is written. On APFS the copies are clones, which take space only for what the kit has replaced since.
+   `kit_install.py full-copy` makes the copy of the day alone, with no installation.
 3. **`./arcanum tidy --kit-copies` removes older copies**: a dry run that prints the list; `--apply` removes, under the kit's lock. The coordinator shows the
    owner the list before the first `--apply` (the owner's word on it is recorded in #6405).
 

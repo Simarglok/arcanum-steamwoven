@@ -27,6 +27,8 @@ for the plain run) and notes what it adds, and the first one of a day copies the
 these copies it writes nothing. One command puts the kit back as it was before a run:
 
     kit_install.py restore backup-pre-TASK [--dry-run]
+
+`kit_install.py full-copy` makes the full copy of the day alone, with no install; when today's is there it is compared with its own hashes.
 """
 from __future__ import annotations
 
@@ -327,6 +329,20 @@ def restore_copy(root: Path, name: str, *, timeout: float = LOCK_WAIT_S, dry_run
     return lines + [f"KIT restore PASS: {len(names)} files as they were before {name}"]
 
 
+def full_copy(root: Path, *, timeout: float = LOCK_WAIT_S) -> list[str]:
+    """The full copy of the day without an install, under the lock; today's, when it is there, is read again and compared with its `kit.sha`."""
+    if not (root / "masters").is_dir() or not (root / "baked").is_dir():
+        raise InstallError(f"{root} is no kit (no masters/ or baked/)")
+    with kit_lock(root, timeout):
+        now = tree(root)
+        if made := kit_copies.daily_full_copy(root, now):
+            return [f"KIT full-copy PASS: {root / made} made, {len(now)} files equal to the kit by their hashes"]
+        folder = root / f"backup-full-{time.strftime('%Y-%m-%d')}"
+        if tree(folder) != kit_copies.read_hashes(folder / kit_copies.FULL_HASHES):
+            raise InstallError(f"{folder} is there and differs from its own {kit_copies.FULL_HASHES}: look at it")
+        return [f"KIT full-copy PASS: {folder} is there already and is whole"]
+
+
 def install_shared(root: Path, masters_dir: Path, kit: Path = bake.KIT) -> tuple[bool, list[str]]:
     """The plain run on the shared kit at `root`: `install`, with the copies of what it will bake made first; nothing is copied when nothing is baked."""
     with kit_lock(root):
@@ -446,10 +462,11 @@ def _parts_main(argv: list[str]) -> int:
     restore = commands.add_parser("restore", help="put the kit back as it was before the run that made a copy")
     restore.add_argument("copy", metavar="backup-pre-NAME")
     restore.add_argument("--dry-run", action="store_true", help="check everything and list the files, write nothing")
+    full = commands.add_parser("full-copy", help="make the full copy of the day now, with no install")
     for command in (hashes, parts):
         command.add_argument("--parts", required=True, metavar="ID,ID")
         command.add_argument("--kit", type=Path, default=bake.KIT)
-    for command in (hashes, parts, restore):
+    for command in (hashes, parts, restore, full):
         command.add_argument("--root", type=Path, help="another kit folder, e.g. a copy (default: the main checkout's local/steamwoven-ui)")
         command.add_argument("--timeout", type=float, default=LOCK_WAIT_S, help="seconds to wait for the lock (default 900)")
     args = parser.parse_args(argv)
@@ -457,6 +474,9 @@ def _parts_main(argv: list[str]) -> int:
     try:
         if args.command == "restore":
             print("\n".join(restore_copy(root, args.copy, timeout=args.timeout, dry_run=args.dry_run)))
+            return 0
+        if args.command == "full-copy":
+            print("\n".join(full_copy(root, timeout=args.timeout)))
             return 0
         ids = [part_id.strip() for part_id in args.parts.split(",") if part_id.strip()]
         if args.command == "hashes":
@@ -467,7 +487,7 @@ def _parts_main(argv: list[str]) -> int:
                               timeout=args.timeout, drop_step_pictures=args.drop_step_pictures, dry_run=args.dry_run)
     except (InstallError, OSError, ValueError) as error:
         text = str(error)
-        verdict = "KIT restore FAIL" if args.command == "restore" else "KIT parts FAIL"
+        verdict = f"KIT {'parts' if args.command == 'hashes' else args.command} FAIL"
         print(text if verdict in text else f"{verdict}: {text}", file=sys.stderr if args.command == "hashes" else sys.stdout)
         return 1
     print("\n".join(lines))
@@ -476,7 +496,7 @@ def _parts_main(argv: list[str]) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
-    if argv and argv[0] in ("hashes", "parts", "restore"):
+    if argv and argv[0] in ("hashes", "parts", "restore", "full-copy"):
         return _parts_main(argv)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--masters", type=Path)
