@@ -3,7 +3,7 @@
 2026-12-27, F1: the decompiled C and the goal tables in the data section, read by one Opus reader. The implementer read again the goal tables 0x5AA5D0, 0x5A77D0 and 0x5B01D0, the skill bar 0x57A320 with its slot table 0x5CB240,
 the callers of the skill starter 0x4350F0 and the frame step 0x42CC80. The independent reviewer (Opus) read the player's goals 16, 39, 40 and 86 and the skill bar a second time before seeing these rows and
 contradicted none. The reviewer searched the art change callers for fixed animation numbers and did not read each. Not in that second reading, or read only after seeing the row: R5753-7, the missing-art table and the measured numbers in R5753-8,
-the item spells of R5753-4, the concealed animations of R5753-6, and that a round's start ends the clip and a plain hit does not. The implementer then went through all 34 functions that name the animation setter 0x503E50 and every goal node
+the item spells of R5753-4, the concealed animations of R5753-6, and that a round's start ends the clip and a plain hit does not. The implementer then went through all 33 callers of the animation setter 0x503E50 and every goal node
 0x42BD40: animation 12 is set in goals 34, 67 and 86 and tested by 67's starter 0x436220, nowhere else by a fixed number; the callers with a variable number are the stand nodes, the gait, the attack, dying, a script's own animation (0x4332E0),
 a spell's cast (0x455C30) and the trait art (0x452CD0). Nothing run. Source: [#5753](https://github.com/Simarglok/arcanum-steamwoven/issues/5753).
 It continues HL2, PL3, RP4 and PP11 ([skills](skills.md)), AG8 ([NPC AI](npc-ai.md)) and GT142 to GT144 ([goal table](../../architecture/goal-table.md)).
