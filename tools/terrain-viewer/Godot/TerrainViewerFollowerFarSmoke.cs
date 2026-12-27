@@ -108,7 +108,7 @@ public partial class ViewerToolsApp
                 if (capture is { Length: > 0 }) await Shot("refused");
                 Require(_worldMapArtTask!.Result.TeleportRefused is { } refusal && _messageLog.Posts == posts + 1 && _messageLog.Shown == refusal,
                     $"the refusal posts message 640: posts {posts}->{_messageLog.Posts}, shown length {_messageLog.Shown?.Title.Length}");
-                Require(_worldMapPanel!.MessageForSelfTest() is null or "", "the map itself shows no text of ours: " + _worldMapPanel.MessageForSelfTest());
+                Require(_worldMapPanel!.MessageForSelfTest() is null or "", "the map itself shows no text of ours: " + _worldMapPanel!.MessageForSelfTest());
                 Require(caster.CurrentFatigue(hero) == fatigue, "a refused pick pays nothing");
                 GD.Print($"ARC-MAGIC-5761 refused teleport checked: area {banned}, message 640 posted");
                 Require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
