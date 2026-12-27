@@ -119,6 +119,14 @@ surrendered NPC 3000..3099, any other NPC the reputation greeting or its reactio
 record, the speech sound and the duration of the original's display 0x568540 (GT223); the surrendered flight of 0x57CC70. The can-speak refusal of 0x4132A0
 is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle NPC.
 
+**An NPC without a dialog script** (ARC-SCRIPT-6390). The original's click builds the talk goal for every living NPC, whatever scripts it has (0x54ED30, GT115), so the hero
+walks up and the NPC says this greeting. `AreaGreeters` (`AreaConversationHost.Greeters`) holds these NPCs, listed when the pointer or a click first asks for one, each with a
+dialog state of its own. They are never in `AreaConversationHost.Speakers`: what a script or a scripted dialog start answers about an NPC does not depend on whom the player has pointed at. The
+refusals are the can-speak test's (asleep, mute, stunned, unconscious: the empty line; combat focus or flight too); a body is looted as before. The original has no test for an animal or a
+monster. A monster speaks in both modes; an animal without a dialog script speaks under Original only (`DialogRuleProfile.AnimalsGreetInWords`).
+Census of the placed NPCs of the installed maps (`GreeterCensusRealDataTests`, opt-in): 3792 NPCs, 27 of them monster generators, 808 with a dialog script; the other 2957 become talk targets
+(449 people, 1510 monsters, 940 animals, 36 undead, 22 machines), under Steamwoven 2017.
+
 ## Census
 
 Installed original (`DAT_ROOT`, opt-in `DialogGreetingRealDataTests`, counts only):

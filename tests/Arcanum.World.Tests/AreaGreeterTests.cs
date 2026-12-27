@@ -1,0 +1,170 @@
+using System.Text;
+using Arcanum.Data.Area;
+using Arcanum.Data.Content;
+using Arcanum.Data.Objects;
+using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Reaction;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>
+/// ARC-SCRIPT-6390: an NPC that holds no dialog script is talked to all the same (0x54ED30 builds the talk goal for every living NPC) and answers with the generic greeting, a line over it and no window
+/// (0x57CC70, 0x5681C0). Synthetic rows and texts, no original data.
+/// </summary>
+[TestClass]
+public sealed class AreaGreeterTests
+{
+    private const string Hello = "Good day.";
+    private static readonly CellCoord Spot = new(66, 12);
+
+    private static AreaObjectRecord Npc(char id, int map, int? dialog = null)
+    {
+        var row = AreaAiHostRebindTests.NpcWith(new AreaObjectKey(new string('c', 64), map, AreaSourceKind.Mobile, null, 0, 0, new string(id, 64), 100 + id), Spot, (1, 1));
+        var scripts = dialog is { } script ? new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Dialog, [0, 0, script])], null)
+            : new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Heartbeat, [0, 0, 1230])], null);
+        // The base reaction 50 is neutral, so the line is the class group 10000 of an NPC that has not met the PC.
+        return row with { EffectiveFields = [.. row.EffectiveFields.Where(f => f.Slot is not (31 or 84)), scripts, new AreaFieldValue(84, AreaPresence.Value, AreaValueOrigin.Instance, 50, [], null)] };
+    }
+
+    private static void On(RuleMode mode, Action<AreaConversationHost, GameSessionOwner, AreaObjectRecord, AreaObjectRecord> test)
+    {
+        var root = Directory.CreateTempSubdirectory("arc-script-6390-");
+        try
+        {
+            void Write(string relative, byte[] bytes)
+            {
+                var path = Path.Combine(root.FullName, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, bytes);
+            }
+            Write("tig.dat", AreaOwnerFixture.Dat());
+            Write("modules/Syn.dat", AreaOwnerFixture.Dat());
+            foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_cls_{file}.mes", Encoding.ASCII.GetBytes($"{{10000}}{{{Hello}}}"));
+            Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
+            Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
+            Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));
+            using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
+            using var source = new AreaOwnerFixture(motionBodies: true);
+            var area = source.Owner.LoadStrict();
+            var guard = Npc('a', area.RuntimeMap); var talker = Npc('b', area.RuntimeMap, dialog: 777);
+            var plan = new AreaSourcePlan(area.CatalogueMap, area.RuntimeMap, new(1452, 1290), 2, "maps/test", area.Inputs, []);
+            var snapshot = new AreaSnapshot(new object(), 1, plan, area.Sectors, area.Terrain, [guard, talker, .. area.Objects.Where(o => o.Type != 16)], area.Visuals, area.Reconciliation, area.Endpoints);
+            using var session = ConversationSessionFixture.Create(area.RuntimeMap, mode);
+            test(new AreaConversationHost(snapshot, content, session), session, guard, talker);
+        }
+        finally { root.Delete(true); }
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_talk_with_an_npc_without_a_dialog_script_floats_the_greeting_and_opens_no_window(RuleMode mode) => On(mode, (host, session, guard, _) =>
+    {
+        var speaker = host.Greeters.Of(guard.Key);
+        Assert.IsNotNull(speaker, "a click finds the guard");
+        var start = host.Begin(speaker, startRefused: _ => throw new AssertFailedException("the dialog start was asked"), greetingRefused: _ => false);
+        Assert.AreEqual(AreaConversationStartStatus.GenericGreeting, start.Status, start.Detail);
+        Assert.IsNull(start.Conversation);
+        Assert.AreEqual(Hello, start.GreetingLine, start.Detail);
+        Assert.AreEqual(AreaTalkShows.Greeting, AreaTalkPresentation.Of(start));
+        var line = host.Scripts.TakeFloats().Single();
+        Assert.AreEqual((AreaConversationState.EntityId(guard), Hello), (line.Speaker.Code, line.Text));
+        Assert.IsNull(host.ReactionOpen, "no conversation slot opens");
+        Assert.IsNull(session.QueryReactionRecord(AreaConversationState.EntityId(guard)), "a greeting is no talk to remember");
+    });
+
+    [TestMethod]
+    public void An_animal_without_a_dialog_script_speaks_under_Original_only() => On(RuleMode.Steamwoven, (host, session, guard, _) =>
+    {
+        var animal = guard with
+        {
+            Key = guard.Key with { ObjectIdSha256 = new string('d', 64) },
+            EffectiveFields = [.. guard.EffectiveFields.Where(f => f.Slot != 36), new AreaFieldValue(36, AreaPresence.Value, AreaValueOrigin.Instance, 0x8, [], null)],
+        };
+        Assert.IsNull(host.Greeters.Of(animal), "Steamwoven: the click is no talk");
+        session.SelectRules(RuleMode.Original);
+        Assert.AreEqual(Hello, host.Begin(host.Greeters.Of(animal), greetingRefused: _ => false).GreetingLine, "Original: the switch is read at every click");
+        session.SelectRules(RuleMode.Steamwoven);
+        Assert.IsNull(host.Greeters.Of(animal));
+        Assert.IsNotNull(host.Greeters.Of(guard.Key));
+    });
+
+    [TestMethod]
+    public void A_refused_can_speak_gives_the_empty_line() => On(RuleMode.Steamwoven, (host, _, guard, _) =>
+    {
+        var start = host.Begin(host.Greeters.Of(guard.Key), greetingRefused: _ => true);
+        Assert.IsTrue(start.EmptyLine, start.Detail);
+        Assert.IsNull(start.GreetingLine);
+        Assert.AreEqual(0, host.Scripts.TakeFloats().Count);
+    });
+
+    [TestMethod]
+    public void The_dialog_speakers_stay_the_npcs_with_a_dialog_script() => On(RuleMode.Steamwoven, (host, _, guard, talker) =>
+    {
+        Assert.IsNull(host.Greeters.Of(talker.Key), "an NPC with a dialog script talks as before");
+        Assert.IsNull(host.Greeters.Of(talker));
+        Assert.IsNull(host.Greeters.Of(guard with { Type = 15 }), "a player character");
+        var greeter = host.Greeters.Of(guard.Key)!;
+        Assert.AreSame(greeter, host.Greeters.Of(guard.Key), "listed once");
+        Assert.AreSame(greeter, host.Greeters.Named(AreaConversationState.EntityId(guard)));
+        Assert.IsTrue(host.Greeters.Holds(greeter));
+        Assert.IsFalse(host.Greeters.Holds(host.Speakers.Single()));
+        // What scripts, companions and the dialog window ask does not depend on whom the player has pointed at.
+        Assert.AreEqual(777, host.Speakers.Single().ScriptId);
+        Assert.IsNull(host.Scripts.SpeakerOf(new ScrObjectRef(host.Map.RuntimeMap, AreaConversationState.EntityId(guard))));
+    });
+
+    [TestMethod]
+    [DataRow(0x1000, CanSpeakRules.Resting, DisplayName = "asleep")]
+    [DataRow(0x2000, CanSpeakRules.Unable, DisplayName = "mute")]
+    [DataRow(0x20, CanSpeakRules.Unable, DisplayName = "stunned")]
+    public void An_npc_without_a_dialog_script_that_cannot_speak_is_refused(int critterFlags, int answer) => CanSpeak(critterFlags, (test, speaker, _, _) => Assert.AreEqual(answer, test.DialogStart(speaker)));
+
+    [TestMethod]
+    [DataRow(DangerState.CombatFocus, DisplayName = "hostile")]
+    [DataRow(DangerState.Flee, DisplayName = "fleeing")]
+    public void An_npc_without_a_dialog_script_that_fights_or_flees_is_refused(DangerState state) => CanSpeak(0, (test, speaker, session, entity) =>
+    {
+        Assert.AreEqual(CanSpeakRules.Free, test.DialogStart(speaker));
+        var danger = session.SetDangerState(session.Version, new SessionDangerRequest
+        {
+            Entity = entity, State = state, Target = SessionCombatant.Hero,
+            Reaction = new(new(60, CharacterRace.Human, false, false), new(CharacterRace.HalfElf, 0, 0, [], [], [], false), 30),
+        });
+        Assert.AreEqual(GameSessionDisposition.Changed, danger.Disposition, danger.Failure.ToString());
+        Assert.AreEqual(CanSpeakRules.Fighting, test.DialogStart(speaker));
+    });
+
+    [TestMethod]
+    public void A_dead_npc_without_a_dialog_script_is_refused() => CanSpeak(0, (test, speaker, session, entity) =>
+    {
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(entity, new LifeFacts(), LifeState.Unharmed)).Disposition);
+        Assert.AreEqual(CanSpeakRules.DeadAnswer, test.DialogStart(speaker));
+    });
+
+    // A critter the session created (a monster generator's copy) with no dialog script, in the AI host's scene.
+    private static void CanSpeak(int critterFlags, Action<AreaCanSpeak, AreaSpeaker, GameSessionOwner, string> check)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var made = f.Session.CreateObject(f.Session.Version, SessionCreatedKind.Critter, 28359, new(AreaAiHostRebindTests.Map), Spot).Object!;
+        var key = new AreaObjectKey(CreatedObjectRows.Source, made.Map.RuntimeMap, AreaSourceKind.Mobile, null, 0, 0, CreatedObjectRows.KeyId(made.Entity), 0);
+        var plain = AreaAiHostRebindTests.NpcWith(key, Spot, (1, 1));
+        var row = plain with { EffectiveFields = [.. plain.EffectiveFields.Where(field => field.Slot != 36), new AreaFieldValue(36, AreaPresence.Value, AreaValueOrigin.Instance, critterFlags, [], null)] };
+        var created = new AreaCreatedCritters(f.Session, _ => new(CreatedRowFailure.None, row));
+        f.Inventory.Resolver.SetCreated(created.Maps(made.Map));
+        var steps = Arcanum.Data.Traversal.AreaStepSnapshot.Union([AreaAiHostRebindTests.Sector(0, 0), AreaAiHostRebindTests.Sector(1, 0)]);
+        var host = f.Build(f.Scene(0, steps, []));
+        Assert.AreEqual(1, host.SyncCreated(created.Npcs(made.Map)));
+        Assert.IsTrue(AreaGreeters.IsGreeter(row));
+        var test = new AreaCanSpeak(() => f.Session, () => f.Combat, () => host, speaker => f.Session.QueryNpcDead(AreaConversationState.EntityId(speaker.Row)));
+        check(test, new AreaSpeaker(0, row, 0, Spot.X, Spot.Y), f.Session, made.Entity);
+    }
+}
