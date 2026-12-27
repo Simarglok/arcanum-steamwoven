@@ -189,7 +189,7 @@
   }
  },
  "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
- "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint fine flowing pen or type strokes in the same lines, of the same tone, too small and worn to be read; never squares, blocks or a mosaic of the ORIGINAL's pixels. No added labels, frames, grid lines or watermarks.",
+ "marks": "No readable text, letters or numbers: where the ORIGINAL has blurred writing or print, paint fine strokes in the same lines, of the same tone and weight, handwriting only where the ORIGINAL is written by hand, else upright printed type with the gaps between its words, too small and worn to be read; never squares, blocks or a mosaic of the ORIGINAL's pixels. No added labels, frames, grid lines or watermarks.",
  "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
  "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
  "items": {
