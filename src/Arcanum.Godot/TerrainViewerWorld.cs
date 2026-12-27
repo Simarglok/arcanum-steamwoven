@@ -1147,10 +1147,10 @@ public partial class TerrainViewerApp
             return;
         }
         // R6444: the bar filter's keys do nothing on another participant's turn, whatever window is open.
-        if (input is InputEventKey turnKey && HandleBarKeyOnAnothersTurn(turnKey))
+        if (AnotherHasTheTurn && !ConversationOpen && !PanelOutsideStackOpen && !WorldUiFocus && input is InputEventKey turnKey && BarTurnKeys.Takes(turnKey, AskingQuantityHost is not null))
         {
-            GetViewport().SetInputAsHandled();
-            return;
+            if (turnKey.PhysicalKeycode == Key.O) RouteOptionsKey(turnKey, BarTurnKeys.Decision(turnKey));
+            GetViewport().SetInputAsHandled(); return;
         }
         // ARC-DEV-111 (SA45, SA40, SA44): Escape, the other windows' keys and the number row are global keys of the original's main loop and
         // bar handler, which no open window handles itself.
