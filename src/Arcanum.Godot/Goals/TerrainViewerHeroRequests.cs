@@ -56,6 +56,7 @@ public partial class TerrainViewerApp
         public bool EnteredTileWaits => app._mapEntered.Acts(app._mapTransfers);
         public bool NoticesTrap(CellCoord cell) => app._worldActor.Session is AreaGridSession grid && app.HeroTrapWalkCheck(grid, cell) is not null;
         public void NextTurnDecides() => app.HeroCombat.StepNextTurn();
+        public void EndHeroTurn() => app.HeroCombat.EndTurnOfRefusedOrder();
         public IAreaHeroPush Push => new Arcanum.Presentation.AreaHeroPush(new ViewerHeroPush(app));
         public GaitTiming? GaitTiming => app._worldActor.AreaGaitTiming;
         public void SetTurnedFacing(int octant, NeighborDirection from) { app._worldActor.TurnedFacing = (octant, from); app.PublishWorldSelection(); }

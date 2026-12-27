@@ -176,6 +176,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // queued them did. The facing a start computed is applied in the same step, and a launched run's release lives in the cast host (rebuilt from the session's missiles).
     private void RestoreQueuedCasts()
     {
+        _castClipsDue = true;
         foreach (var run in LiveRuns())
             for (var i = 0; i < run.Frames.Length - 1; i++)
                 if (run.Frames[i] is { Goal: GoalType.CastSpell or GoalType.CastSpellWithAnimation, Node: 1, SpellRun: { } id }) _queuedCasts.Add(id);

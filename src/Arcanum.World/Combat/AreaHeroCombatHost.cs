@@ -281,6 +281,24 @@ public sealed class AreaHeroCombatHost
         _live.Refresh();
     }
 
+    /// <summary>
+    /// The goal runner's guard ends the hero's turn within the step of its own run (ledger R6263-2, <see cref="GameSessionOwner.EndCombatTurn"/>: only in a round, only the current participant; the action points become 0 and the next participant's turn starts), so unlike
+    /// <see cref="EndSubturn"/> it does not ask for an idle hero. The next participant acts at the round's next step.
+    /// </summary>
+    public void EndTurnOfRefusedOrder()
+    {
+        if (!InRound || !_live.HasCombat || _live.Grid is null || _live.Session is not { } session) return;
+        // A loaded round takes its load rule first (GR19), through the session as a charge does: the host's own call would interrupt the run whose step this is.
+        var resumed = session.ResumeLoadedCombatRound(session.Version, _live.World());
+        _live.LogRound(resumed.Events);
+        if (resumed.Disposition == GameSessionDisposition.Rejected || session.QueryCombatRound() is not { Actor.IsHero: true }) return;
+        var result = session.EndCombatTurn(session.Version, SessionCombatant.Hero, _live.World());
+        _live.LogRound(result.Events);
+        _live.TurnBasedNotice(result.Disposition == GameSessionDisposition.Rejected ? $"turn end refused: {result.Failure}" : "Shift: out of reach, the hero's turn ended");
+        _live.Log($"refused-order end-turn disposition={result.Disposition} failure={result.Failure}");
+        _live.Refresh();
+    }
+
     /// <summary>Per frame, before the hero moves: the sector entries, then, while a round runs, the host's frame of the round. ARC-DEV-136 (MIG13 S5b, goal-table.md §3.7, TL39): the turn-based
     /// event (kind 12, 2 ms ahead) is asked for by the animation system's callback, not by the frame: the session's goal table calls the callback
     /// (<see cref="GameSessionOwner.AnimationsDone"/>, 0x4B7080) when a slot is freed with no significant goal left, and the hero, whose actions are no runs yet (S10-S13), calls it through

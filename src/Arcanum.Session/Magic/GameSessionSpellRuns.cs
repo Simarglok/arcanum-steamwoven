@@ -30,6 +30,7 @@ public sealed partial class GameSessionOwner : ISpellRunPort
 
     // For the rest of the session.
     internal SpellRunTable LiveSpellRuns() => _spells.LiveSpellRuns();
+    internal int ProcessedSpellRun() => _spells.ProcessedSpellRun();
     private void RestoreSpellRuns(SpellRunTable runs, MaintainBar bar, int lastCost) => _spells.RestoreSpellRuns(runs, bar, lastCost);
     private void ReportSpellEvents(List<SessionSpellRunFiring> firings) => _spells.ReportSpellEvents(firings);
     private void StopReportingSpellEvents() => _spells.StopReportingSpellEvents();

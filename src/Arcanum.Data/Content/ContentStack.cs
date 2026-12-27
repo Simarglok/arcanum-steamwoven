@@ -164,7 +164,16 @@ public sealed class ContentStack : IDisposable
 
     /// <summary>Reads one candidate's bytes: an archive member through its <see cref="DatArchive"/>
     /// limits, a loose file up to <see cref="ContentStackOptions.MaxLooseFileBytes"/>.</summary>
-    public ContentReadResult Read(ContentCandidate candidate)
+    public ContentReadResult Read(ContentCandidate candidate) => ReadCore(candidate, null);
+
+    /// <summary>The first <paramref name="count"/> bytes of one candidate (all of a shorter file), under the limits of <see cref="Read"/>: for a file whose header alone is asked for.</summary>
+    public ContentReadResult ReadStart(ContentCandidate candidate, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        return ReadCore(candidate, count);
+    }
+
+    private ContentReadResult ReadCore(ContentCandidate candidate, int? count)
     {
         ArgumentNullException.ThrowIfNull(candidate);
         ThrowIfDisposed();
@@ -173,12 +182,12 @@ public sealed class ContentStack : IDisposable
             // Only candidates this stack issued are readable; a copied or edited record is not.
             if (!_issued.Contains(candidate))
                 throw new ArgumentException("The candidate was not issued by this stack.", nameof(candidate));
-            if (candidate.Entry is { } entry) return new(ContentReadStatus.Read, _archives[candidate.Source].ReadEntry(entry));
+            if (candidate.Entry is { } entry) return new(ContentReadStatus.Read, count is { } start ? _archives[candidate.Source].ReadEntryStart(entry, start) : _archives[candidate.Source].ReadEntry(entry));
             using var stream = new FileStream(candidate.FilePath!, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length > _options.MaxLooseFileBytes) return new(ContentReadStatus.TooLarge, null, candidate.FilePath);
-            var bytes = new byte[stream.Length];
+            var bytes = new byte[Math.Min(stream.Length, count ?? stream.Length)];
             stream.ReadExactly(bytes);
-            if (stream.ReadByte() != -1) return new(ContentReadStatus.Unreadable, null, candidate.FilePath);
+            if (count is null && stream.ReadByte() != -1) return new(ContentReadStatus.Unreadable, null, candidate.FilePath);
             return new(ContentReadStatus.Read, bytes);
         }
         catch (DatLimitExceededException) { return new(ContentReadStatus.TooLarge, null, candidate.Source.Path); }

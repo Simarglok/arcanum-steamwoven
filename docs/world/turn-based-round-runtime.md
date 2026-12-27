@@ -138,7 +138,7 @@ ended the mode again. By the owner's answer "GR19 A" (2026-11-04, [gap review](.
 - The viewer applies it before it hands the round's world to any other session call: every frame before the world steps
   (`ResumeLoadedRound`, which also interrupts the hero's walk for a rebuilt round), before the E key, a healing item, a
   pickpocket, a lock pick and a cast start, in every hero charge (`AreaTurnBased.ChargeHero`, whose events then start with
-  the rebuild's) and first in the round frame (`AreaTurnBased.Step`, where a resume that reports events ends the frame, as
+  the rebuild's), before a refused Shift order ends the turn (`EndTurnOfRefusedOrder`) and first in the round frame (`AreaTurnBased.Step`, where a resume that reports events ends the frame, as
   a new round does).
 
 ## Tests

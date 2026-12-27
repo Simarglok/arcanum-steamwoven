@@ -108,36 +108,53 @@ public sealed class DatArchive : IDisposable
     internal byte[] ReadEntry(DatEntry entry, IDatEntryAdmission admission, CancellationToken token = default)
         => ReadEntryCore(entry, admission, token);
 
+    /// <summary>The first <paramref name="count"/> bytes of an entry (all of a shorter one), without reading or inflating the rest: for a file whose header alone is asked for. What lies after them is not checked.</summary>
+    public byte[] ReadEntryStart(DatEntry entry, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        lock (_readGate)
+        {
+            CheckReadable(entry);
+            var output = new byte[Math.Min(count, (int)entry.DeclaredOutputSize)];
+            _stream.Seek(entry.Offset, SeekOrigin.Begin);
+            if (entry.Flags == PlainFlag)
+            {
+                ReadExactly(_stream, output, "entry payload");
+                return output;
+            }
+            var inflater = _inflater ??= new Inflater(noHeader: false);
+            inflater.Reset();
+            var left = (int)entry.StoredSize; var written = 0;
+            try
+            {
+                while (written < output.Length)
+                {
+                    var got = inflater.Inflate(output, written, output.Length - written);
+                    written += got;
+                    if (got > 0) continue;
+                    if (!inflater.IsNeedingInput || left == 0) throw new DatFormatException("Zlib stream ends before the bytes asked for.");
+                    var piece = new byte[Math.Min(left, StartPieceBytes)];
+                    ReadExactly(_stream, piece, "entry payload");
+                    left -= piece.Length;
+                    inflater.SetInput(piece);
+                }
+            }
+            catch (SharpZipBaseException exception)
+            {
+                throw new DatFormatException("Zlib stream is malformed.", exception);
+            }
+            return output;
+        }
+    }
+
+    private const int StartPieceBytes = 1024;
+
     private byte[] ReadEntryCore(DatEntry entry, IDatEntryAdmission? admission, CancellationToken token)
     {
         lock (_readGate)
         {
             token.ThrowIfCancellationRequested();
-            ThrowIfDisposed();
-            ArgumentNullException.ThrowIfNull(entry);
-            if (!ReferenceEquals(entry.Owner, _directory))
-            {
-                throw new ArgumentException("The entry belongs to a different archive.", nameof(entry));
-            }
-            if (entry.Flags == DirectoryFlag)
-            {
-                throw new DatUnsupportedEntryException("Directory metadata records have no supported payload read.");
-            }
-            if (entry.Flags != PlainFlag && entry.Flags != ZlibFlag)
-            {
-                throw new DatUnsupportedEntryException($"Unsupported DAT entry flags 0x{entry.Flags:x8}.");
-            }
-            ValidatePayloadBounds(entry);
-            CheckLimit(entry.StoredSize, _options.MaxStoredEntryBytes, "Stored entry size");
-            CheckLimit(entry.DeclaredOutputSize, _options.MaxDecodedEntryBytes, "Decoded entry size");
-            if (entry.StoredSize > int.MaxValue || entry.DeclaredOutputSize > int.MaxValue)
-            {
-                throw new DatLimitExceededException("Entry size exceeds the supported in-memory array range.");
-            }
-            if (entry.Flags == PlainFlag && entry.StoredSize != entry.DeclaredOutputSize)
-            {
-                throw new DatFormatException("Plain entry stored and declared sizes differ.");
-            }
+            CheckReadable(entry);
 
             admission?.Admit(checked(entry.StoredSize + 32L));
             var stored = new byte[(int)entry.StoredSize];
@@ -154,6 +171,36 @@ public sealed class DatArchive : IDisposable
             }
             token.ThrowIfCancellationRequested();
             return InflateExact(stored, checked((int)entry.DeclaredOutputSize), token);
+        }
+    }
+
+    // What every read of an entry checks before its payload: the archive is open and the entry's own, of a known kind and inside the limits. Called under _readGate.
+    private void CheckReadable(DatEntry entry)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entry);
+        if (!ReferenceEquals(entry.Owner, _directory))
+        {
+            throw new ArgumentException("The entry belongs to a different archive.", nameof(entry));
+        }
+        if (entry.Flags == DirectoryFlag)
+        {
+            throw new DatUnsupportedEntryException("Directory metadata records have no supported payload read.");
+        }
+        if (entry.Flags != PlainFlag && entry.Flags != ZlibFlag)
+        {
+            throw new DatUnsupportedEntryException($"Unsupported DAT entry flags 0x{entry.Flags:x8}.");
+        }
+        ValidatePayloadBounds(entry);
+        CheckLimit(entry.StoredSize, _options.MaxStoredEntryBytes, "Stored entry size");
+        CheckLimit(entry.DeclaredOutputSize, _options.MaxDecodedEntryBytes, "Decoded entry size");
+        if (entry.StoredSize > int.MaxValue || entry.DeclaredOutputSize > int.MaxValue)
+        {
+            throw new DatLimitExceededException("Entry size exceeds the supported in-memory array range.");
+        }
+        if (entry.Flags == PlainFlag && entry.StoredSize != entry.DeclaredOutputSize)
+        {
+            throw new DatFormatException("Plain entry stored and declared sizes differ.");
         }
     }
 
