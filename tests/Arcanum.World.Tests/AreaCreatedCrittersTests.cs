@@ -61,6 +61,26 @@ public sealed class AreaCreatedCrittersTests
         Assert.IsNull(f.Combat.Record(critter.Entity));
     }
 
+    /// <summary>A script asks for the combat values of an NPC of the shown map by the map: a critter the session created there answers as a placed one does, on no other map, and no more once it is destroyed.</summary>
+    [TestMethod]
+    public void A_script_reads_the_combat_values_of_a_created_critter_of_the_shown_map()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var critter = Make(f, Spot);
+        var created = new AreaCreatedCritters(f.Session, Row);
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        var asked = WorldAssembly.ScriptNpcBuild(f.Combat, f.Session, Map, critter.Entity, companion: false);
+        Assert.IsNotNull(asked.Combat, asked.Failure.ToString());
+        Assert.IsTrue(f.Session.QueryLife(asked.Combat.Target).View is { Status: { IsDead: false, MaxHitPoints: > 0 } }, "its hit points read");
+        Assert.AreSame(f.Combat.Build(f.Session, critter.Entity).Combat, asked.Combat, "the same values as by its identity");
+        Assert.IsNotNull(f.Combat.Critter(Map, critter.Entity), "also by the overload without a session");
+        Assert.IsNull(WorldAssembly.ScriptNpcBuild(f.Combat, f.Session, Map + 1, critter.Entity, companion: false).Combat, "it stands on no other map");
+        Assert.IsNotNull(WorldAssembly.ScriptNpcBuild(f.Combat, f.Session, Map, f.A, companion: false).Combat, "a placed NPC as before");
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter.Entity).Disposition);
+        f.Inventory.Resolver.SetCreated(created.Maps(new(Map)));
+        Assert.IsNull(WorldAssembly.ScriptNpcBuild(f.Combat, f.Session, Map, critter.Entity, companion: false).Combat);
+    }
+
     // The placement's map for a generator of cap 1: the copy stands on the generator's own tile, nothing is asked of the map.
     private sealed class NoStepMap : Arcanum.Simulation.Items.IDropMap
     {

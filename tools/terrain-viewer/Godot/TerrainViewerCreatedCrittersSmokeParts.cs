@@ -162,6 +162,15 @@ public partial class ViewerToolsApp
             Require(target2?.Build.Combat is not null, "the combat host reads the second critter as a target");
             var killed = session.Kill(session.Version, target2!.Build.Combat!.Target);
             Require(killed.Outcome is { } died && died.Events.HasFlag(Arcanum.Simulation.Combat.LifeEvents.Died), $"the second critter died: {killed.Disposition} {killed.Failure}");
+            // Its body lies in its own fallen picture, like a map NPC's (ledger R6309).
+            await Settle(6);
+            if (System.Environment.GetEnvironmentVariable("ARC_AREA_CREATED_CRITTER_CAPTURE") is { Length: > 0 } deadPrefix)
+            {
+                for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                Require(image.SavePng(deadPrefix + "-dead.png") == Error.Ok, "the capture was saved");
+            }
+            Require(_fallenBodies.ContainsKey(key2), "the dead critter is drawn fallen");
             var deadline = session.QueryBodyDecays().Where(e => e.Entity == second!.Entity).Select(e => (long?)e.DeadlineMs).FirstOrDefault();
             Require(deadline == session.QueryClockSnapshot().GameTimestampMs + 86_400_000L, "its body's decay event is queued one game day on");
             Require(session.ProcessEvents(AreaEvents).BodyDecays.All(f => f.Entity != second!.Entity), "the event is not due before its day");

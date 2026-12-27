@@ -43,14 +43,42 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 40 && host.ActionPose(made!, host.NowMs) is null; i++) frame();
             require(host.ActionPose(made!, host.NowMs) is { Play.Clip.Frames: 10 }, $"the casting clip of his own ART began: {answer} {host.TraceOf(made!)?.Cast}");
             await WatchNpcClipAsync(host, made!, "cast", frame, require);
-            return DrawnNpcClip(made!, 14, 9, "cast", require);
+            var clip = DrawnNpcClip(made!, 14, 9, "cast", require);
+            return $"{clip} {await KerghanThirdFormAsync(host, made!, frame, require)}";
         }
         finally
         {
             _bodies.ActionFramesOf = null;
-            session.DestroyCreatedObject(session.Version, made!);
+            foreach (var left in KerghanForms(session, host)) session.DestroyCreatedObject(session.Version, left.Entity);
             SyncCreatedCritters(session, host);
         }
+    }
+
+    // His created forms: the fighting one and the third.
+    private static SessionCreatedObject[] KerghanForms(GameSessionOwner session, AreaAiHost host) =>
+        [.. session.QueryCreatedObjects(new(host.Scene.RuntimeMap)).Where(o => o.Kind == SessionCreatedKind.Critter && o.Prototype is 27388 or 27389)];
+
+    // Then damage at the 50 hit points his taking-damage script 3087 asks for makes his third form (prototype file 27389) on his tile, and the view shows that body in place of the last (ledger R6309). The whole fight is the headless
+    // QuestScenarioKerghanFormsRealDataTests'.
+    private async Task<string> KerghanThirdFormAsync(AreaAiHost host, string second, Action frame, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        var life = CombatHost.Build(session, second).Combat!.Target;
+        require(session.QueryLife(life).View is { Status.HitPoints: > 50 } view && session.ApplyDamage(session.Version, life, new() { HitPoints = view.Status.HitPoints - 50 }).Disposition == GameSessionDisposition.Changed, "he is hurt to 50 hit points");
+        for (var i = 0; i < 3; i++) { frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        await NpcClipShotAsync("form-second", require);
+        var (key, cell) = (host.Scene.Npcs.First(n => n.Entity == second).Row.Key, session.QueryCreatedObject(second)!.Cell);
+        var answer = DamageByScript(second, 1, 0, true);
+        // frames: the new body is drawn within a few of them
+        for (var i = 0; i < 10; i++) { frame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+        await NpcClipShotAsync("form-third", require);
+        var forms = KerghanForms(session, host);
+        require(forms is [{ Prototype: 27389 }], $"one more blow makes his third form: {answer}, {string.Join(",", forms.Select(f => $"{f.Entity}:{f.Prototype}"))}");
+        require(forms[0].Cell == cell, $"on his tile {cell}: {forms[0].Cell}");
+        var body = host.Scene.Npcs.FirstOrDefault(n => n.Entity == forms[0].Entity)?.Row.Key;
+        require(body is { } shown && NpcT0Body(shown) is not null, "the third form is drawn");
+        require(NpcT0Body(key) is null && AreaMovingCommands()?.Any(c => c.Identity == key) != true, "and the second is not");
+        return "third form";
     }
 
     // Runs the clip on the NPC's body to its end, with a picture of each new frame when asked for.

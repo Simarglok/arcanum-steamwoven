@@ -251,6 +251,8 @@ public sealed partial class QuestWorld : IDisposable
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,
+            // An item taken on another map runs its use script on the row of its home map, as the viewer's does.
+            OtherMapRow = obj => Inventory.RowOn(obj.Map, obj.Code),
             // ARC-DEV-4734: a script's add blessing and add curse take their effect from the module's tables, as the viewer's does.
             BlessingEffects = (kind, number) => AreaLogbook.BlessingEffect(_logbookTexts ??= AreaLogbook.LoadTexts(Module).Texts, _effects, kind, number),
         };
@@ -427,6 +429,7 @@ public sealed partial class QuestWorld : IDisposable
             if (_round is null) SectorEntriesNow();
             _round?.Frame(); // the viewer's ProcessTurnBasedRound, before the hero moves
             Actions.Frame(++FrameCount);
+            DropEndedAttack();
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
             if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
