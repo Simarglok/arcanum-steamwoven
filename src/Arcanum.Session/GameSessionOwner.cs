@@ -2175,7 +2175,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (folds && !_durability.Records.ContainsKey(item.Entity) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (into is null && !folds && _inventory.Held >= _limits.MaxPcItems) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var spells = holder is not null && KnownNpc(holder) ? new NpcTakeSpells(_core, Asked(StandingItemTriggers, nameof(StandingItemTriggers)), item.Entity, holder, worn, HasItemRuns(item.Entity)) : null;
+        // A dry run does not ask for the executors (a host may build its cast host for the answer): that a host is set is enough.
+        var spells = holder is null || !KnownNpc(holder) || _transferDryRun && StandingItemTriggers is not null ? null
+            : new NpcTakeSpells(_core, Asked(StandingItemTriggers, nameof(StandingItemTriggers)), item.Entity, holder, worn, HasItemRuns(item.Entity));
         if (spells?.Refusal is { } unready) return RejectItem(unready);
         var (revision, map, flagVersion) = (_revision, _actor.Map, _flags.Version);
         // ARC-WORLD-055: a made item comes from the NPC that holds it (and is in Taken while it does), any other from a seed.

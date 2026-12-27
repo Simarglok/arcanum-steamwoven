@@ -115,6 +115,20 @@ public sealed class NpcTakeSpellTests
     }
 
     [TestMethod]
+    public void A_planned_transfer_does_not_ask_for_the_executors_and_the_transfer_makes_the_steps()
+    {
+        using var owner = Owner();
+        var steps = new Steps(owner);
+        var asked = 0;
+        owner.StandingItemTriggers = () => { asked++; return steps; };
+        Assert.AreEqual("ring", owner.QueryNamedItemTransfer(Virgil, null, 2804, null, Accept).Item?.Entity);
+        Assert.AreEqual((0, 0), (asked, steps.Calls.Count));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, Virgil, null, 2804, Accept).Disposition);
+        Assert.AreEqual(1, asked);
+        CollectionAssert.AreEqual(new[] { "end ring virgil worn=False", "drop ring virgil worn=False" }, steps.Calls);
+    }
+
+    [TestMethod]
     public void An_executor_that_moves_the_item_away_ends_the_take()
     {
         using var owner = Owner();

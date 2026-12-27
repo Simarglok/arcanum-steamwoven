@@ -3,7 +3,7 @@ using Arcanum.Simulation.Magic;
 namespace Arcanum.Session;
 
 /// <summary>
-/// The item spells of an item that leaves an NPC's list for the hero (barter, theft, loot, the dialog's negative <c>IN</c>), in the original's order (0x461CA0 → 0x466E00 → 0x467860, ledger R6414-1): the runs the item is the source of end
+/// The item spells of an item that leaves an NPC's list for the hero (barter, theft, loot, the dialog's negative <c>IN</c>, a script's transfer), in the original's order (0x461CA0 → 0x466E00 → 0x467860, ledger R6414-1): the runs the item is the source of end
 /// (0x457450) and a worn item's unwear executor fires with the NPC as the holder (0x467CB0 → 0x4CBFC0) before its wield-off script (25); the drop's withdrawal (0x4CC130) follows before the remove-item script (28).
 /// </summary>
 internal sealed class NpcTakeSpells(SessionCore core, ISessionItemTriggers? triggers, string item, string npc, bool worn, bool runs)
