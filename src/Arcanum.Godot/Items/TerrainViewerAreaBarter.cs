@@ -326,7 +326,7 @@ public partial class TerrainViewerApp
             // read from the shop map's rows are read again).
             (_shopInventoryHost, _shopInventorySession) = (null, null);
             ReleaseShopContent();
-            _inventoryItemArtCache.Clear(); _inventoryItemSizeCache.Clear();
+            _inventoryItemPictures.Forget(); _inventoryItemSizeCache.Clear();
         }
         QuarantineWorld(); RefreshReadyStatus();
     }

@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using Arcanum.Data.Combat;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
@@ -14,7 +16,8 @@ public partial class ViewerToolsApp
     private bool _itemWindowsFilled;
 
     /// <summary>
-    /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the last given piece of armour or weapon broken. Of every opening one line says how long the
+    /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the last given piece of armour or weapon broken; NAME-worn is the same window with
+    /// the first of the given items that fits each slot on every doll of it (in the picture only, nobody wears them). Of every opening one line says how long the
     /// call and the longest of the next frames took, and how many item pictures showed the original first and for how long (<see cref="ItemPictures.Swaps"/>).
     /// </summary>
     private async Task CaptureItemWindowsAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
@@ -52,8 +55,22 @@ public partial class ViewerToolsApp
             await frames(3);
         }
 
+        async Task Dolls(string name, AreaInventoryGridArea area)
+        {
+            area.SetHeroDoll(true); area.SetBodyDoll(true);
+            var doll = DollOfGivenItems(area._view!.Grid);
+            area.Render(area._view with { Doll = doll, BodyDoll = doll });
+            await frames(3);
+            await WaitFramesResampledAsync(frames);
+            await frames(4);
+            require(ReferenceEquals(area._view!.Doll, doll), $"[{tag}] the {name} window still shows the given items as worn");
+            GD.Print($"ARC-UI-6179 worn pictures [{tag}] {name}: " + string.Join(' ', doll.Where(slot => slot.Entity is not null).Select(slot =>
+                $"{slot.Slot}={slot.Name}:{(InventoryItemArt(slot.Entity!, worn: true) is { } art ? $"{art.GetWidth()}x{art.GetHeight()}{(art is HdInterfaceTexture { IsHd: true } ? "hd" : "")}" : "none")}")));
+            await CaptureHudAsync($"items-{tag}-{name}-worn", frames);
+        }
+
         // The trader first: nothing in that window was shown before, the longest wait for the HD pictures.
-        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer);
+        if (SteamwovenBarter() is { } barter) await Open("barter", () => OpenBarterWindow(barter), () => BarterOpen, CloseBarterByPlayer, () => Dolls("barter", _barterPanel!._area));
         else GD.Print($"ARC-UI-6180 item windows [{tag}] barter SKIP (the map has no trader)");
         await Open("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, async () =>
         {
@@ -67,10 +84,29 @@ public partial class ViewerToolsApp
             await frames(4);
             await CaptureHudAsync($"items-{tag}-hand", frames);
             area.Hold(null);
+            await Dolls("inventory", area);
         });
+        if (PartnerDollNpc() is { } npc) await Open("body", () => OpenInventory(npc), () => InventoryOpen, EndInventory, () => Dolls("body", _inventoryPanel!._area));
+        else GD.Print($"ARC-UI-6180 item windows [{tag}] body SKIP (no NPC of the map wears an item)");
         if (loot is not null) await Open("loot", () => OpenContainerContents(loot), () => ContainerLootOpen, EndInventory);
         else GD.Print($"ARC-UI-6180 item windows [{tag}] loot SKIP (the map has no container)");
         await CaptureHudAsync($"items-{tag}-slots", frames);
+    }
+
+    // The nine slots with the first of the hero's given items that fits each.
+    private AreaDollSlot[] DollOfGivenItems(IReadOnlyList<AreaGridItem> grid)
+    {
+        var doll = new Dictionary<EquipmentSlot, AreaDollSlot>();
+        foreach (var item in grid)
+        {
+            if (HeroItemKind(_areaSession!, item.Entity) is not { } kind || _barterData?.Data?.Prototype(kind.Prototype) is not { Item.PaperDollArt: not null } facts) continue;
+            var slot = facts.Object.Type == CombatFieldReader.WeaponType ? EquipmentSlot.Weapon : CombatItemArt.Coverage(facts.Item.InventoryArt) switch
+            {
+                0 => EquipmentSlot.Armor, 1 => EquipmentSlot.Shield, 2 => EquipmentSlot.Helmet, 3 => EquipmentSlot.Gauntlets, 4 => EquipmentSlot.Boots, 5 => EquipmentSlot.Ring1, _ => EquipmentSlot.Medallion,
+            };
+            if (!doll.TryAdd(slot, new(slot, item.Entity, item.Name)) && slot == EquipmentSlot.Ring1) doll.TryAdd(EquipmentSlot.Ring2, new(EquipmentSlot.Ring2, item.Entity, item.Name));
+        }
+        return [.. Enum.GetValues<EquipmentSlot>().Select(slot => doll.GetValueOrDefault(slot) ?? new(slot, null, null))];
     }
 
     private async Task FillItemWindowsAsync(GameSessionOwner session, string? container, Func<int, Task> frames, Action<bool, string> require)

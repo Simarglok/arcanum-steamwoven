@@ -81,6 +81,23 @@ public static class AreaLootArtLayout
             [Arcanum.Simulation.Equipment.EquipmentSlot.Boots] = (156, 330, 42, 42),
         };
 
+    /// <summary>
+    /// The place of a worn item's picture in a slot of the other party's doll: two thirds of the picture, whatever its size, with the centre the original gives it (redraw 0x576520: size × 2 / 3 and
+    /// (slot − size) / 2 in whole pixels, toward zero). PROJECT: the size keeps its thirds of a pixel, so both sides have one scale. (ARC-UI-6179)
+    /// </summary>
+    public static (float X, float Y, float Width, float Height) WornPlace((int X, int Y, int Width, int Height) slot, int artWidth, int artHeight)
+    {
+        if (artWidth <= 0 || artHeight <= 0) throw new ArgumentOutOfRangeException(nameof(artWidth));
+        var ((x, width), (y, height)) = (Side(slot.X, slot.Width, artWidth), Side(slot.Y, slot.Height, artHeight));
+        return (x, y, width, height);
+
+        static (float At, float Size) Side(int at, int slot, int art)
+        {
+            var pixels = art * 2 / 3;
+            return (at + (slot - pixels) / 2 + pixels / 2f - art / 3f, art * 2 / 3f);
+        }
+    }
+
     /// <summary>ARC-UI-1121 (B30, IW29, IW41): the two numbers the doll view prints under the doll (rectangles 0x5CAF38 and 0x5CAF48, x, y, width, height): the displayed
     /// damage rating (0x464630) right-aligned in the first, the displayed armour rating (0x464700) from the left edge of the second.</summary>
     public static readonly (int X, int Y, int Width, int Height) DamageRatingBox = (105, 354, 22, 16), ArmourRatingBox = (227, 354, 22, 16);

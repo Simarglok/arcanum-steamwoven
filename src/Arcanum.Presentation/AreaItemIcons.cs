@@ -29,7 +29,7 @@ public sealed record AreaItemWindowContext(SessionItemViewer Viewer, AreaGameBar
 
 /// <summary>Explicit limits of the inventory art one viewer run reads from one module: distinct art ids, one file's size and the pixels
 /// of all frames kept. An art id past them is refused and kept refused.</summary>
-public sealed record AreaItemIconLimits(int MaxArts = 1024, int MaxFileBytes = 4 * 1048576, long MaxRgbaBytes = 16L * 1048576, int MaxPrototypes = 1024);
+public sealed record AreaItemIconLimits(int MaxArts = 2048, int MaxFileBytes = 4 * 1048576, long MaxRgbaBytes = 32L * 1048576, int MaxPrototypes = 1024);
 
 /// <summary>
 /// ARC-UI-032: the icons of the hotkey bar's item entries (ledger HK12, HK17, HK18). An item's stored fields are its object row's when
@@ -98,6 +98,22 @@ public sealed class AreaItemIcons : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if ((rowFields ?? Prototype(kind.Prototype)) is not { Item: { } item }) return (null, $"prototype {kind.Prototype}: no item fields");
         return InventoryArt(item.InventoryArt);
+    }
+
+    /// <summary>The frame a worn item has on the doll (redraw 0x576520, ledger IW22): a weapon's or a piece of armour's paper-doll art, any other item's inventory art. A paper-doll art that does not read
+    /// falls back to the inventory art, and <c>Failure</c> says why (PROJECT: the original leaves the slot's cover). (ARC-UI-6179)</summary>
+    public (AreaInterfaceFrame? Frame, string Detail, string? Failure) WornFrame(SessionItemKind kind, CombatFields? rowFields)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        string? failure = null;
+        if ((rowFields ?? Prototype(kind.Prototype))?.Item?.PaperDollArt is { } art)
+        {
+            var (worn, read) = InventoryArt(art);
+            if (worn is not null) return (worn, read, null);
+            failure = $"paper-doll art 0x{art:X8}: {read}";
+        }
+        var (frame, detail) = InventoryFrame(kind, rowFields);
+        return (frame, detail, failure);
     }
 
     /// <summary>ARC-UI-1884: the frame of an item art id of place 2 (<c>item_paper.mes</c>, <see cref="AreaObjectArt.ResolveItemPaper"/>), as the quantity pane's

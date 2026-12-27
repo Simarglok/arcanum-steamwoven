@@ -4,4 +4,4 @@ With HD on, the item pictures of the HD pack are drawn in the inventory, on the 
 
 ## Left
 
-The groups of pictures and the worn pictures on the doll ([#6179](https://github.com/Simarglok/arcanum-steamwoven/issues/6179)): [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175).
+The groups of pictures: [#6175](https://github.com/Simarglok/arcanum-steamwoven/issues/6175). The worn pictures on the doll: [ARC-UI-6179](FR-UI-007.ARC-UI-6179.md).
