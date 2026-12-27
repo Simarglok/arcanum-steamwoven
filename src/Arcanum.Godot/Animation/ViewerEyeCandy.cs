@@ -231,6 +231,10 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         _client.Canvas?.SetAreaMovingBodies(_client.AreaMovingCommands());
     }
 
+    /// <summary>Another map or window is shown (a landing, an exit, a window move, the cave). The drawn parts name frames of the scene before, which the new one does not have, so they go; the runs are the session's, and the next eye candy step
+    /// draws those that go on (ARC-WORLD-6380).</summary>
+    internal void RetireParts() => _eyeCandyBodies = [];
+
     /// <summary>ARC-MAGIC-5467: the eye candy entries of the cast host's log nobody posted yet, before the host is replaced or its map left: a spell that ended just then still takes its looping eye candy off (an entry is taken once).</summary>
     internal void TakeUnpostedEyeCandy()
     {

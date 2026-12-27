@@ -17,10 +17,10 @@ beside the build). The sections below name only the keys of their own steps.
 
 ## 1. Get the build
 
-Take the newest build from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases): the disk image (`.dmg`)
-for a Mac with Apple Silicon, the zip for Windows 11 x64. They are nightly test builds.
+The builds are published on GitHub, the newest first: [Releases](https://github.com/Simarglok/arcanum-steamwoven/releases). Take the
+`.dmg` for a Mac or the `.zip` for Windows 11 from **Assets**; dots stand for the spaces of the names below.
 
-You can also make both builds yourself on a Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
+Both builds are made on the developer's Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
 a chosen commit. How to build them, where they land and which commit they come from is in the repository:
 [Packaged builds](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/workflow/packaging.md)
 (a web link, as this instruction is also copied beside the build as its `README.md`, next to `BUILD.txt`).
@@ -28,7 +28,7 @@ a chosen commit. How to build them, where they land and which commit they come f
 **macOS:** copy `Arcanum Steamwoven macOS Apple Silicon.dmg` to the Mac and double-click it. A window opens with the app, a link to the
 Applications folder and a `README.txt` with the steps of section 2. The app is self-contained; nothing else is installed.
 
-**Windows:** copy the zip to the PC (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
+**Windows:** download the zip on the PC, or copy it there (a USB stick, a shared folder or a file transfer). Section 3 says how to unpack and start
 it. The folder in it is self-contained too (the .NET runtime is inside); nothing is installed.
 
 **Which build is this?** The launcher and the main menu show a line in the bottom right corner:
