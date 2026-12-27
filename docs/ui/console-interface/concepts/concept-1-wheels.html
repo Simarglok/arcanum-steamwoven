@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamepad interface, concept 1: Wheels</title>
+<!-- ARC-GPAD-6419. Grey layouts of our own, invented names, no text or art of the original. Opens from the disk, needs nothing else.
+     Left and right: screen. Up and down: the same screen in the next concept. C or Y: caption. M: measured sizes. -->
+<style>
+/* One 1920x1080 stage of grey boxes. The only bright plate on a screen is the focus. */
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+/* Arial and Liberation Sans have the same widths, so the text breaks alike on macOS, Windows and Linux. */
+body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; color: #f2f2f2; }
+#frame { position: absolute; left: 0; top: 0; width: 1920px; transform-origin: 0 0; }
+#caption { height: 100px; padding: 12px 40px; background: #000; display: flex; gap: 40px; align-items: center; }
+#caption b { font-size: 30px; white-space: nowrap; }
+#caption span { font-size: 24px; line-height: 1.25; color: #d0d0d0; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #2a2a2a; }
+body.nocap #caption { position: absolute; z-index: 9; width: 1920px; transition: opacity .2s; opacity: 0; pointer-events: none; }
+body.nocap.flash #caption { opacity: 1; }
+#stage > svg.world { position: absolute; inset: 0; }
+.b { position: absolute; }
+.pl { background: #202020; border: 2px solid #5a5a5a; }
+.pn { background: #262626; }
+.in { background: #333; border: 2px solid #555; }
+.fo { background: #f2f2f2 !important; color: #111 !important; border-color: #f2f2f2 !important; outline: 4px solid #f2f2f2; outline-offset: 4px; z-index: 2; }
+.fo * { color: #111 !important; }
+.r { display: flex; align-items: center; gap: 14px; }
+.sp { justify-content: space-between; }
+.ce { justify-content: center; text-align: center; }
+.co { display: flex; flex-direction: column; }
+.pad { padding: 0 18px; }
+.t20 { font-size: 24.2px; line-height: 1.1; } .t22 { font-size: 24.2px; line-height: 1.2; } .t24 { font-size: 26.4px; line-height: 1.25; }
+.t26 { font-size: 28.5px; line-height: 1.32; } .t28 { font-size: 30px; line-height: 1.38; } .t34 { font-size: 38px; line-height: 1.15; font-weight: 700; } .t44 { font-size: 46px; line-height: 1.1; font-weight: 700; }
+.d { color: #c4c4c4; } .off { color: #a6a6a6; }
+.n { white-space: nowrap; } .bo { font-weight: 700; }
+.g { display: inline-flex; align-items: center; justify-content: center; height: 40px; min-width: 40px; border: 3px solid currentColor; border-radius: 20px; font-size: 24.2px; font-weight: 700; line-height: 1; flex: none; }
+.g.sh { border-radius: 9px; min-width: 56px; } .g.st { font-size: 20px; height: 44px; min-width: 44px; border-radius: 22px; }
+.g svg { width: 30px; height: 30px; } .g.sq { border: 0; min-width: 40px; } .g.sq svg { width: 40px; height: 40px; }
+.x { background: linear-gradient(to top right, transparent calc(50% - 1px), #6a6a6a 50%, transparent calc(50% + 1px)), linear-gradient(to bottom right, transparent calc(50% - 1px), #6a6a6a 50%, transparent calc(50% + 1px)), #3a3a3a; border: 2px solid #6a6a6a; }
+.bar { position: relative; background: #161616; border: 2px solid #777; } .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #5e5e5e; }
+.bar.f i { background: repeating-linear-gradient(90deg, #5e5e5e 0 8px, #474747 8px 12px); }
+.lamp { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #6a6a6a; flex: none; }
+.lamp.on { background: #ededed; border-color: #ededed; } .lamp.sp2 { border-color: #ededed; background: radial-gradient(#ededed 0 5px, #202020 6px); }
+.lamp:nth-child(5n+6) { margin-left: 12px; }
+#measure { position: absolute; z-index: 20; left: 260px; top: 160px; width: 1400px; padding: 30px; background: #000; border: 3px solid #fff; font-size: 24px; line-height: 1.5; white-space: pre-wrap; }
+</style>
+<div id="frame"><div id="caption"></div><div id="stage"></div></div>
+<script>
+const CONCEPT = 'Concept 1: Wheels', FILE = 'concept-1-wheels.html';
+// ---- small builders: every box is placed in stage pixels (1920x1080) ----
+const bx = (x, y, w, h, c, inner = '', st = '', at = '') => `<div class="b ${c}" ${at} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${st}">${inner}</div>`;
+// A box that is also a touch target; the measurement checks its size.
+const hit = (x, y, w, h, c, inner = '', st = '') => bx(x, y, w, h, c, inner, st, 'data-hit');
+const t = (size, s, c = '') => `<span class="t${size} ${c}">${s}</span>`;
+const dpad = on => { const a = { u: 'M11 1h10v11H11z', d: 'M11 20h10v11H11z', l: 'M1 11h11v10H1z', r: 'M20 11h11v10H20z' };
+  return `<svg viewBox="0 0 32 32"><path d="M11 1h10v10h10v10H21v10H11V21H1V11h10z" fill="none" stroke="currentColor" stroke-width="2"/>${[...on].map(k => `<path d="${a[k]}" fill="currentColor"/>`).join('')}</svg>`; };
+const g = k => k.startsWith('D') ? `<span class="g sq">${dpad(k.slice(1))}</span>`
+  : k === 'View' ? '<span class="g"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 5h16v14H4zM12 13h16v14H12z"/></svg></span>'
+  : k === 'Menu' ? '<span class="g"><svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="3"><path d="M5 9h22M5 16h22M5 23h22"/></svg></span>'
+  : `<span class="g ${/^[LR][BT]$/.test(k) ? 'sh' : /^[LR][S3]$/.test(k) ? 'st' : ''}">${k}</span>`;
+// The prompt line: one place on every screen. Each prompt is a touch target of 48 px.
+const prompts = (list, x = 96, y = 978, w = 1728, just = 'flex-end') => bx(x, y, w, 48, 'r', list.map(([k, s]) =>
+  `<div class="r n pl" data-hit style="height:48px;gap:8px;padding:0 14px 0 6px;border-radius:24px">${k.split(' ').map(g).join('')}${t(22, s)}</div>`).join(''), `justify-content:${just};gap:12px`);
+const lamps = (have, spend = 0) => Array.from({ length: 20 }, (_, i) => `<i class="lamp ${i < have - spend ? 'on' : i < have ? 'sp2' : ''}"></i>`).join('');
+const meter = (w, h, part, s, f = '') => `<div class="bar ${f}" style="width:${w}px;height:${h}px"><i style="width:${part}%"></i><span class="t20 bo b" style="inset:0;display:flex;align-items:center;justify-content:center">${s}</span></div>`;
+const face = (x, y, s, name, c = '') => hit(x, y, s, s, 'x r ce ' + c, `<span class="t22 bo" style="background:#202020;padding:1px 5px">${name}</span>`);
+const yes = (list, f) => list.map(f).join('');
+
+// ---- the world: the same grey scene for all three concepts ----
+const P = (i, j, o) => [o.cx + (i - j) * 64, o.cy + (i + j) * 32];
+function person(i, j, o, k = '#8f8f8f', big = 1) { const [x, y] = P(i, j, o), s = big;
+  return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="40" ry="18" fill="#474747"/><path d="M-26 0v-62q0-22 26-22t26 22V0q-26 12-52 0z" fill="${k}" stroke="#2c2c2c" stroke-width="3"/><circle cy="-104" r="22" fill="${k}" stroke="#2c2c2c" stroke-width="3"/></g>`; }
+function block(i, j, w, d, h, o, c = ['#8a8a8a', '#747474', '#666']) { const [ax, ay] = P(i, j, o), [bx_, by] = P(i + w, j, o), [cx, cy] = P(i + w, j + d, o), [dx, dy] = P(i, j + d, o);
+  const q = (p, f) => `<path d="M${p.map(a => a.join(' ')).join('L')}z" fill="${f}" stroke="#3a3a3a" stroke-width="2"/>`;
+  return q([[ax, ay - h], [bx_, by - h], [cx, cy - h], [dx, dy - h]], c[0]) + q([[dx, dy - h], [cx, cy - h], [cx, cy], [dx, dy]], c[1]) + q([[bx_, by - h], [cx, cy - h], [cx, cy], [bx_, by]], c[2]); }
+const tile = (i, j, o, a = '') => { const [x, y] = P(i, j, o); return `<path d="M${x} ${y - 32}L${x + 64} ${y}L${x} ${y + 32}L${x - 64} ${y}z" ${a}/>`; };
+const ring = (i, j, o) => tile(i, j, o, 'fill="none" stroke="#fff" stroke-width="6"');
+const dot = (i, j, o, up = 60) => { const [x, y] = P(i, j, o); return `<circle cx="${x}" cy="${y - up}" r="9" fill="#fff" stroke="#222" stroke-width="4"/>`; };
+function ground(o) { let s = ''; for (let k = -34; k < 36; k++) { const a = P(k, -34, o), b = P(k, 36, o), c = P(-34, k, o), d = P(36, k, o); s += `M${a}L${b}M${c}L${d}`; }
+  return `<rect width="1920" height="1080" fill="#5b5b5b"/><path d="${s}" stroke="#656565" stroke-width="2" transform="translate(0 32)"/>`; }
+const world = s => `<svg class="world" width="1920" height="1080">${s}</svg>`;
+// Harbour street: a house with a door, a captain, crates, a sack, a lever, a dead smuggler.
+const NPC = [4, -1], DOOR = [-1, -4];
+function street(o, marks = true) { const near = [[4, 1, 74], [1, 4, 34], [-3, 2, 142], [-4, 4, 142], [-1, -3.4, 190]];
+  return ground(o) + block(-7, -11, 9, 7, 230, o) + (() => { const [x, y] = P(-1.5, -4, o); return `<path d="M${x} ${y}l56 28v-150l-56 -28z" fill="#4a4a4a" stroke="#2c2c2c" stroke-width="3"/>`; })()
+    + block(6, -8, 3, 3, 90, o) + block(3.6, 0.6, 1, 1, 56, o, ['#a0a0a0', '#8c8c8c', '#7c7c7c']) + block(4.7, 1.0, .8, .8, 40, o, ['#a0a0a0', '#8c8c8c', '#7c7c7c'])
+    + block(.7, 3.7, .7, .7, 26, o, ['#a5a5a5', '#909090', '#808080']) + person(-3, 2, o, '#838383') + person(-4, 4, o, '#838383')
+    + ring(...NPC, o) + person(...NPC, o, '#b4b4b4') + person(0, 0, o, '#d2d2d2') + (marks ? near.map(([i, j, u]) => dot(i, j, o, u)).join('') : ''); }
+// A fight on the quay: the hero, one companion, three foes; the path is a list of tiles.
+const FOES = [[4, -1], [2, -5], [0, -4]];
+function quay(o, path = [], target = -1, me = [0, 0]) {
+  return ground(o) + block(-8, -9, 6, 4, 120, o) + block(-3, 5, 2, 1, 50, o) + path.map(([i, j], n) => tile(i, j, o, `fill="${n === path.length - 1 ? '#d8d8d8' : '#8d8d8d'}" stroke="#fff" stroke-width="3"`)).join('')
+    + (target >= 0 ? ring(...FOES[target], o) : '') + person(2, -5, o, '#3d3d3d') + person(0, -4, o, '#3d3d3d') + person(...me, o, '#d2d2d2') + person(4, -1, o, '#3d3d3d') + person(-3, 1, o, '#8f8f8f') ; }
+
+// ---- invented content: no text of the original ----
+const NEAR = [['Captain Odo Brask', 'Talk', '4 steps'], ['Tobias Fenn', 'Talk, companion', '4 steps'], ['Tar crate', 'Open', '5 steps'], ['Canvas sack', 'Take', '5 steps'], ['Small crate', 'Open, locked', '6 steps'], ['Door to the customs house', 'Open', '6 steps'], ['Ilse Vark', 'Talk, companion', '6 steps'], ['Cold brazier', 'Use', '9 steps']];
+const SLOTS = [['Spark lash', '8 fatigue'], ['Mend flesh', '5 fatigue'], ['Red tonic', '3 left'], ['Sneak', 'skill'], ['Smoke flask', '2 left'], ['Stone skin', '10 fatigue'], ['Pick a pocket', 'skill'], ['Lamp', 'item'], ['Call a hound', '20 fatigue'], ['Blue tonic', '1 left']];
+const LAST = [['Spark lash', 'last used'], ['Disarm a trap', 'used before']];
+const COLLEGES = [['Travel', 1], ['Insight', 0], ['Air', 0], ['Earth', 2], ['Fire', 3], ['Water', 0], ['Force', 4], ['Mind', 0], ['Counter', 0], ['Shape', 1], ['Nature', 0], ['Grave', 0], ['Healing', 3], ['Illusion', 0], ['Calling', 2], ['Time', 0]];
+const SPELLS = ['Leap|Long door|Open way|Far step|Gate', 'Sense magic|Read past|Clear eye|True sight|Foretell', 'Gust|Choke fog|Lift|Whirl|Storm form', 'Mudhold|Stone skin|Sand wall|Quake|Rock form', 'Light touch|Burn|Fire wall|Fire ring|Ember form', 'Cleanse|Rust|Ice hold|Drown|Tide form', 'Spark lash|Ward|Shield wall|Bolt fan|Unmake', 'Calm|Daze|Command|Terror|Puppet', 'Dampen|Unweave|Mirror|Seal|Null field', 'Swell|Dwindle|Change|Stiffen|Remake', 'Soothe beast|Tangle|Rain|Wild call|Oak form', 'Wither|Sap|Speak dead|Raise|Harvest', 'Mend flesh|Cure|Restore|Great mend|Return', 'Glimmer|Haze|Hide|Phantom|Vanish', 'Call rat|Call hound|Call bear|Call ogre|Call fiend', 'Slow|Haste|Hold|Rewind|Stop'].map(s => s.split('|'));
+const TABS = ['Inventory', 'Character', 'Spells', 'Schematics', 'Logbook', 'Map', 'Rest', 'Fate'];
+const BAG = [['Coil rifle', 0, 0, 2, 6], ['Boarding axe', 2, 0, 2, 4], ['Oilskin coat', 4, 0, 3, 4], ['Round shield', 7, 0, 3, 3], ['Red tonic', 2, 4, 1, 2, 3], ['Blue tonic', 3, 4, 1, 2, 1], ['Lamp', 4, 4, 2, 2], ['Copper pipe', 6, 4, 1, 4], ['Gears', 7, 3, 2, 2], ['Plain ring', 9, 3, 1, 1], ['Mirror', 9, 4, 1, 1], ['Sea charts', 0, 6, 2, 2], ['Rope', 2, 6, 2, 2], ['Rifle rounds', 4, 6, 1, 1, 48], ['Spring', 5, 6, 1, 1], ['Tall boots', 7, 5, 2, 2], ['Letter', 9, 5, 1, 2], ['Knives', 0, 8, 1, 2, 6], ['Toolbox', 1, 8, 3, 2]];
+const WORN = ['Hat|Felt cap', 'Neck|empty', 'Armour|Padded vest', 'Hands|Work gloves', 'Weapon|Dock cutlass', 'Shield|empty', 'Ring|empty', 'Ring|Plain ring', 'Feet|Worn boots'].map(s => s.split('|'));
+const COMPARE = [['Damage', '4 to 18', '3 to 14', 'better'], ['Speed', '8', '12', 'worse'], ['Points per attack', '6', '4', 'worse'], ['Strength needed', '11', '9', 'have 13'], ['Weight', '140', '90', 'heavier']];
+const REPLIES = ['I was told you carry passengers who would rather not be listed.', 'Who else has asked you about the customs house this week? I will make it worth your while, and I will not ask how you know.', 'What do you have to sell?', 'Tobias, you know this man. Is he honest?', 'Nothing. Good evening, Captain.'];
+const LINE = 'You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first.';
+const STATS = [['Strength', 13], ['Dexterity', 14], ['Constitution', 10], ['Beauty', 8], ['Intelligence', 12], ['Perception', 11], ['Willpower', 9], ['Charisma', 10]];
+const SKILLS = [['Fighting', [['Bow', 0], ['Dodge', 2], ['Melee', 3], ['Throwing', 1]]], ['Thieving', [['Backstab', 0], ['Pick pocket', 1], ['Sneaking', 2], ['Spot traps', 0]]], ['Social', [['Gambling', 0], ['Haggling', 1], ['Healing', 1], ['Persuasion', 2]]], ['Technical', [['Repair', 1], ['Firearms', 3], ['Pick locks', 2], ['Disarm traps', 1]]]];
+const CRAFTS = [['Herbs', 1], ['Chemistry', 0], ['Electricity', 2], ['Explosives', 0], ['Guns', 3], ['Machines', 1], ['Smithing', 0], ['Cures', 0]];
+const pips = (n, of = 5) => `<span class="r" style="gap:4px">${Array.from({ length: of }, (_, i) => `<i style="width:14px;height:14px;border:2px solid currentColor;background:${i < n ? 'currentColor' : 'none'}"></i>`).join('')}</span>`;
+
+// ---- shared parts of screens ----
+const tabs = on => bx(96, 54, 56, 56, 'r ce', g('LB'), '', 'data-hit') + yes(TABS, (s, i) => hit(164 + i * 200, 54, 194, 56, 'r ce ' + (s === on ? 'in' : ''), t(24, s, s === on ? 'bo' : 'd'), s === on ? 'border-bottom:6px solid #f2f2f2' : '')) + bx(1768, 54, 56, 56, 'r ce', g('RB'), '', 'data-hit');
+const page = (on, body, pr) => bx(0, 0, 1920, 1080, 'pn') + tabs(on) + body + prompts(pr);
+function bag(x, y, c, focus, soft = false) { let s = bx(x, y, c * 10, c * 12, '', '', `background:repeating-linear-gradient(0deg,#444 0 1px,transparent 1px ${c}px),repeating-linear-gradient(90deg,#444 0 1px,transparent 1px ${c}px),#1b1b1b;outline:2px solid #5a5a5a`);
+  for (const [n, i, j, w, h, k] of BAG) { const name = w >= 2 ? `<span style="background:#202020;padding:2px 5px" class="t20">${n}</span>` : k ? `<span style="background:#202020;padding:1px 4px" class="t20 bo">${k}</span>` : '';
+    s += hit(x + i * c + 2, y + j * c + 2, w * c - 4, h * c - 4, 'x r ce ' + (n === focus && !soft ? 'fo' : ''), name.replace(/#202020/, n === focus && !soft ? '#f2f2f2' : '#202020'), n === focus && soft ? 'border:6px solid #f2f2f2' : ''); }
+  return s; }
+const compare = (x, y, w, hgt = 44) => bx(x, y, w, hgt, 'r t22 d', `<span style="flex:0 0 38%"></span><span style="flex:0 0 19%">In bag</span><span style="flex:0 0 19%">Worn</span>`, 'gap:0')
+  + yes(COMPARE, (r, i) => bx(x, y + hgt * (i + 1), w, hgt, 'r t22', `<span style="flex:0 0 38%" class="d n">${r[0]}</span><span style="flex:0 0 19%" class="bo">${r[1]}</span><span style="flex:0 0 19%">${r[2]}</span><span class="n">${r[3]}</span>`, 'gap:0;border-top:2px solid #4a4a4a'));
+const orderbar = (x, y, who, more = '+2') => yes(who, (n, i) => hit(x + i * 80, y, 72, 72, 'x r ce ' + (i ? '' : 'on'), `<span class="t20 bo" style="background:#202020;padding:1px 5px">${n}</span>`, i ? '' : 'border:5px solid #f2f2f2')) + bx(x + who.length * 80, y + 12, 52, 48, 'pl r ce', t(24, more));
+const TURN = ['You', 'Thug', 'Fenn', 'Hook', 'Thug', 'Vark'];
+const label = (x, y, w, name, act, extra = '') => hit(x - w / 2, y, w, 48, 'pl r ce t24 bo', name) + bx(x - w / 2, y + 52, w, 48, 'r ce', act.map(([k, s]) => `<div class="r n pl" data-hit style="height:48px;gap:8px;padding:0 14px 0 6px;border-radius:24px">${g(k)}${t(22, s)}</div>`).join(''), 'gap:8px') + extra;
+// The table of buttons: left hand, right hand; for each input what it does in the world, in a turn, on a screen.
+function buttons(left, right) { const col = (rows, x) => bx(x, 142, 840, 44, 'r t22 d', '<span style="width:110px"></span><span style="flex:1">In the world</span><span style="flex:1">In your turn</span><span style="flex:1">On a screen</span>')
+  + yes(rows, ([k, a, b, c], i) => bx(x, 192 + i * 96, 840, 88, 'pl r', `<span class="r ce" style="width:94px;gap:4px">${k.split(' ').map(g).join('')}</span>` + [a, b, c].map(s => `<span class="t22" style="flex:1;${s === '–' ? 'color:#a6a6a6' : ''}">${s}</span>`).join(''), 'padding:0 8px;gap:12px'));
+  return bx(0, 0, 1920, 1080, 'pn') + bx(96, 54, 1728, 60, 'r', t(34, 'What every button does')) + col(left, 96) + col(right, 984); }
+// Boxes and arrows of the way between the screens.
+const node = (x, y, w, h, s, sub = '', k = '') => bx(x, y, w, h, 'pl r', (k ? `<div class="r ce" style="width:84px;height:100%;border-right:2px solid #5a5a5a">${g(k)}</div>` : '') + `<div class="co ce" style="flex:1;align-items:center">${t(28, s, 'bo')}${sub ? t(22, sub, 'd') : ''}</div>`, 'gap:0');
+const arrow = (x1, y1, x2, y2, two = false) => { const a = Math.atan2(y2 - y1, x2 - x1), h = (x, y, r) => `<path d="M${x} ${y}L${x - 18 * Math.cos(r - .45)} ${y - 18 * Math.sin(r - .45)}L${x - 18 * Math.cos(r + .45)} ${y - 18 * Math.sin(r + .45)}z" fill="#ddd"/>`; return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ddd" stroke-width="4"/>${h(x2, y2, a)}${two ? h(x1, y1, a + Math.PI) : ''}`; };
+const lines = s => `<svg class="b" width="1920" height="1080" style="left:0;top:0">${s}</svg>`;
+// A question that ends the turn: the two answers stand in the box itself.
+const endBox = (x, y, k, two = true) => bx(x, y, 680, 214, 'pl co ce', t(34, 'End the turn with 4 points left?') + t(26, 'They are enough for one more attack or two steps.', 'd') + `<div class="r" style="gap:16px">${[[k, 'End the turn'], ['B', 'Go on']].map(([a, b], i) => `<div class="r in" data-hit style="height:60px;padding:0 24px 0 12px">${g(a)}${t(26, b, i ? '' : 'bo')}</div>`).join('')}</div>`, 'align-items:center;gap:14px;border:4px solid #f2f2f2');
+// Rows with a choice of tabs above them, shared by lists and sheets.
+const strip = (x, y, w, l, names, r_, on = 0, h = 56) => bx(x, y, w, h, 'r', g(l) + yes(names, (s, i) => `<div data-hit class="r ce ${i === on ? 'in bo' : ''}" style="height:${h}px;flex:1;${i === on ? 'border-bottom:6px solid #f2f2f2' : ''}">${t(24, s)}</div>`) + g(r_), 'gap:8px');
+const meterPair = (x, y, w) => bx(x, y, w, 40, '', meter(w, 40, 78, 'Health 62 of 80')) + bx(x, y + 48, w, 40, '', meter(w, 40, 55, 'Fatigue 41 of 74', 'f'));
+
+// ==== Concept 1: wheels ====
+const O = { cx: 960, cy: 560 };
+const party = (y = 846) => yes(['Fenn', 'Vark', 'Pike'], (n, i) => face(96 + i * 84, y, 72, n));
+const hud = () => party() + face(96, 930, 96, 'You') + meterPair(206, 934, 280);
+const wheel = (cx, cy, R, r, items, on, mid, box = [172, 92], place = .69) => { const n = items.length, w = 2 * Math.PI / n, pt = (q, a) => [cx + q * Math.sin(a), cy - q * Math.cos(a)].map(v => v.toFixed(1)).join(' ');
+  return lines(`<circle cx="${cx}" cy="${cy}" r="${R + 14}" fill="#1a1a1a"/>` + items.map((_, i) => { const a = i * w - w / 2 + .012, b = i * w + w / 2 - .012; return `<path d="M${pt(r, a)}L${pt(R, a)}A${R} ${R} 0 0 1 ${pt(R, b)}L${pt(r, b)}A${r} ${r} 0 0 0 ${pt(r, a)}z" fill="${i === on ? '#f2f2f2' : '#333'}" stroke="${i === on ? '#f2f2f2' : '#5a5a5a'}" stroke-width="${i === on ? 10 : 2}"/>`; }).join(''))
+    + yes(items, ([s, sub, off], i) => { const a = i * w, q = R * place, x = cx + q * Math.sin(a), y = cy - q * Math.cos(a); return hit(Math.round(x - box[0] / 2), Math.round(y - box[1] / 2), ...box, 'co ce', t(24, s, 'bo ' + (off ? 'off' : '')) + (sub ? t(22, sub, off ? 'off' : i === on ? '' : 'd') : ''), `align-items:center;background:${i === on ? '#f2f2f2;color:#111' : '#333'}`); })
+    + (mid ? bx(cx - r + 4, cy - r + 4, r * 2 - 8, r * 2 - 8, 'co ce', mid, 'align-items:center;gap:6px;background:#1a1a1a;border-radius:50%') : ''); };
+const turnHud = (have, spend, s) => hud() + orderbar(690, 54, TURN) + bx(565, 862, 790, 100, 'pl co ce', `<div class="r ce" style="gap:7px">${lamps(have, spend)}</div>` + t(24, s), 'gap:10px;align-items:center');
+const reply = (x, w, y0, on, big = 0) => { let y = y0; return yes(REPLIES, (s, i) => { const h = i === 1 ? 84 + big : 56 + big, r = hit(x, y, w, h, 'r pad ' + (i === on ? 'fo' : 'in'), t(26, i + 1, 'bo') + `<span class="t26">${s}</span>`); y += h + 6; return r; }); };
+const STAGES = [
+['explore', 'Exploring, a target in focus', 'The stick walks. The object you face gets one name and A; dots show what else can be chosen with the D-pad. Four prompts, no bar: all the rest opens from a wheel.', () =>
+  world(street(O)) + label(1280, 330, 330, 'Captain Odo Brask', [['A', 'Talk'], ['X', 'More']]) + bx(1424, 54, 400, 48, 'pl r ce', t(24, 'Tue 14:20, 2 spells kept')) + hud()
+  + bx(516, 930, 540, 96, 'pl r pad', t(24, 'The captain coils a rope and watches the customs house.')) + prompts([['Du', 'Nearby'], ['LB', 'Companions'], ['RB', 'Abilities'], ['View', 'Screens']], 1096, 978, 728)],
+['nearby', 'Exploring, the list of nearby objects', 'D-pad up opens the list, nearest first. The chosen row is also ringed in the world, and it stays chosen when the thumb leaves the stick. LB and RB filter.', () =>
+  world(street({ cx: 700, cy: 560 })) + bx(1180, 54, 644, 908, 'pl') + bx(1204, 66, 596, 52, 'r sp', t(34, 'Nearby') + t(22, '8 things', 'd')) + bx(1204, 126, 596, 52, 'r', g('LB') + yes(['All', 'People', 'Things', 'Doors'], (s, i) => `<div data-hit class="r ce ${i ? '' : 'in bo'}" style="height:50px;flex:1;${i ? '' : 'border-bottom:6px solid #f2f2f2'}">${t(24, s)}</div>`) + g('RB'))
+  + yes(NEAR, ([a, b, c], i) => hit(1204, 196 + i * 94, 596, 84, 'r sp pad ' + (i ? 'in' : 'fo'), `<div class="co">${t(26, a, 'bo')}${t(22, b, 'd')}</div>` + t(24, c))) + hud() + prompts([['A', 'Talk'], ['X', 'More'], ['B', 'Back']])],
+['spells', 'Choosing a spell', 'The wheel leads to this page. Colleges in two columns, five spells of the chosen college, the explanation beside them. X puts the spell on the ability wheel.', () =>
+  page('Spells', yes(COLLEGES, ([s, n], i) => hit(96 + (i % 2) * 268, 150 + (i >> 1) * 100, 256, 88, 'co pad ' + (i === 6 ? 'in' : 'pl'), t(26, s, n ? 'bo' : 'off') + (n ? pips(n) : t(20, 'nothing learned', 'off')), 'justify-content:center;gap:8px;' + (i === 6 ? 'border:5px solid #f2f2f2' : '')))
+  + bx(664, 150, 500, 48, 'r sp', t(34, 'Force') + t(24, '4 of 5 learned', 'd')) + yes(SPELLS[6], (s, i) => hit(664, 214 + i * 118, 500, 104, 'r sp pad ' + (i === 1 ? 'fo' : 'pl'), `<div class="co">${t(28, s, 'bo ' + (i > 3 ? 'off' : ''))}${t(22, i > 3 ? 'needs level 15' : [8, 6, 14, 20][i] + ' fatigue', i > 3 ? 'off' : 'd')}</div>` + (i === 0 ? t(22, 'on the wheel, 1') : '')))
+  + bx(664, 812, 500, 142, 'pl co pad', t(24, 'Kept up now: 2 of 5', 'bo') + t(24, 'Stone skin, Light touch', 'd') + t(22, 'Choose one here to end it.', 'd'), 'justify-content:center;gap:6px')
+  + bx(1204, 150, 620, 804, 'pl') + bx(1236, 174, 556, 60, 'r', t(44, 'Ward')) + bx(1236, 246, 556, 34, 'r', t(24, 'Force, second spell', 'd')) + bx(1236, 300, 556, 210, '', t(28, 'A shell of pressed air stops part of every blow until you end it or your strength runs out.'))
+  + yes([['Cost', '6 fatigue'], ['While kept up', '1 fatigue in 10 seconds'], ['In a turn', '4 points'], ['Target', 'you or one ally'], ['Chance to fail', '3 %']], ([a, b], i) => bx(1236, 520 + i * 56, 556, 56, 'r sp t24', `<span class="d">${a}</span><span class="bo">${b}</span>`, 'border-top:2px solid #4a4a4a')),
+  [['A', 'Cast'], ['X', 'To wheel'], ['Y', 'Kept up'], ['B', 'Back']])],
+['slots', 'The ten slots', 'RB opens the wheel and the game waits. Eight slots on the first wheel; RB again turns to slots 9 and 10, the two last used and the pages. Point with the stick, press A. D-pad down repeats the last one without a wheel.', () =>
+  world(street(O, false)) + wheel(800, 540, 440, 170, SLOTS.slice(0, 8), 1, t(34, 'Mend flesh') + t(24, '5 fatigue') + t(24, 'on yourself', 'd') + t(22, 'Slot 2, wheel 1 of 2', 'd'))
+  + bx(1390, 150, 434, 640, 'pl') + bx(1414, 166, 386, 52, 'r', g('RB') + t(26, 'Second wheel', 'bo')) + yes([['9', 'Call a hound'], ['10', 'Blue tonic'], ['', 'Last used: Spark lash'], ['', 'Before: Disarm a trap'], ['', 'All spells'], ['', 'All skills'], ['', 'Powers of the weapon'], ['', 'Spells kept up, 2 of 5']], ([n, s], i) => hit(1414, 230 + i * 68, 386, 60, 'in r pad', (n ? t(24, n, 'bo') : '') + t(24, s)))
+  + prompts([['LS', 'Point'], ['RB', 'Second wheel'], ['A', 'Use'], ['X', 'Change slot'], ['B', 'Close']])],
+['move', 'Your turn: walking', 'The stick moves a marker, not the hero. Before A the path, its cost in points and what is left stand at the marker and in the row of lamps.', () =>
+  world(quay(O, [[1, 0], [2, 0], [3, 0]])) + label(1130, 706, 340, '3 steps, 6 points', [['A', 'Walk here']]) + turnHud(14, 6, '14 points. This walk takes 6, 8 stay: two attacks.') + prompts([['LS', 'Marker'], ['Dlr', 'Next foe'], ['RB', 'Abilities'], ['A', 'Walk'], ['Y', 'End turn']])],
+['attack', 'Your turn: the attack', 'A on a foe is a plain attack at the body. X opens the wheel of the target, laid out like a body, each part with its chance; the middle means nothing and closes it.', () =>
+  world(quay({ cx: 860, cy: 560 }, [], 0, [3, 0]) + `<path d="M1244 656L1360 610" stroke="#fff" stroke-width="6"/>`) + wheel(1588, 590, 236, 88, [['Head', '31 %'], ['Arms', '44 %'], ['Legs', '48 %'], ['Body', '62 %']], 0, '', [118, 84], .7) + world(person(0, 0, { cx: 1588, cy: 640 }, '#8a8a8a', .9)).replace('class="world"', 'class="b" style="left:0;top:0"')
+  + bx(1324, 150, 500, 150, 'pl co pad', t(28, 'Dock thug', 'bo') + t(24, 'Health 22 of 40, next to you', 'd') + t(24, 'Dock cutlass: takes 4 of 8 points'), 'justify-content:center;gap:4px') + turnHud(8, 4, '8 points. One attack takes 4, 4 stay.') + prompts([['LS', 'Where'], ['A', 'Head: 31 %'], ['B', 'Close']])],
+['endturn', 'Your turn: ending it', 'Y asks only while points are left, and says what they are still good for. Y again ends the turn, every other button goes on playing. With no points left the turn ends by itself.', () =>
+  world(quay({ cx: 960, cy: 440 }, [], 0, [3, 0])) + endBox(620, 632, 'Y')
+  + turnHud(4, 0, '4 points left.') + prompts([['LS', 'Marker'], ['Dlr', 'Next foe'], ['RB', 'Abilities']])],
+['party', 'Companions and orders', 'LB opens one wheel with the eight orders of the original menu. LB and RB change who gets the order; everyone comes first. No wheel inside a wheel.', () =>
+  world(street(O, false)) + wheel(960, 590, 356, 136, [['Stay close'], ['Spread out'], ['Attack', 'Brask'], ['Belongings', 'not yet', 1], ['Sheet', 'not yet', 1], ['Wait'], ['Walk', 'there'], ['Back off']], 0, t(28, 'Everyone', 'bo') + t(24, 'Stay close'), [150, 84], .7)
+  + bx(660, 54, 600, 112, 'pl r ce', g('LB') + yes(['All', 'Fenn', 'Vark', 'Pike'], (s, i) => `<div data-hit class="x r ce" style="width:88px;height:88px;${i ? '' : 'border:6px solid #f2f2f2'}"><span class="t22 bo" style="background:#202020;padding:1px 5px">${s}</span></div>`) + g('RB'), 'gap:16px')
+  + prompts([['LS', 'Point'], ['LB RB', 'Who'], ['A', 'Give order'], ['B', 'Close']])],
+['inventory', 'Inventory', 'The shaped bag at full height. Focus goes from item to item; the panel at the right never moves and compares with what is worn. Y shows the same bag as a list, sorting is an entry of X.', () =>
+  page('Inventory', yes([[1, 0, 0], [2, 0, 1], [0, 1, 4], [1, 1, 2], [2, 1, 5], [0, 2, 6], [1, 2, 3], [2, 2, 7], [1, 3, 8]], ([c, r, k]) => hit(96 + c * 114, 146 + r * 144, 106, 134, WORN[k][1] === 'empty' ? 'pl co ce' : 'x co ce', t(20, WORN[k][0], 'd').replace('class="', 'style="background:#202020;padding:1px 4px" class="') + (WORN[k][1] === 'empty' ? '' : `<span class="t20 bo" style="background:#202020;padding:1px 4px">${WORN[k][1]}</span>`), 'align-items:center;gap:6px'))
+  + bx(96, 736, 334, 218, 'pl co pad', t(24, 'Weight 3,240 of 5,000', 'bo') + `<div style="width:296px">${meter(296, 30, 65, 'light burden')}</div>` + t(24, '1,284 coins') + t(22, '48 rounds, 12 charges', 'd'), 'justify-content:center;gap:12px')
+  + bag(462, 150, 66, 'Boarding axe') + bx(1154, 150, 670, 804, 'pl') + bx(1186, 170, 606, 60, 'r', t(44, 'Boarding axe')) + bx(1186, 236, 606, 34, 'r', t(24, 'Weapon for melee, two hands', 'd')) + bx(1186, 290, 190, 190, 'x') + bx(1400, 290, 392, 190, '', t(26, 'Made to cut rigging and open doors. Heavy at the head, slow to turn.'))
+  + bx(1186, 500, 606, 44, 'r', t(28, 'Against the dock cutlass', 'bo')) + compare(1186, 552, 606, 56), [['LT RT', 'Body, bag'], ['A', 'Wear'], ['X', 'More'], ['Y', 'As list'], ['B', 'Back']])],
+['dialogue', 'Dialogue', 'The answers stand in a list under the line, never on a wheel. They take no press for a quarter of a second after a new line, so a quick tap cannot choose.', () =>
+  world(street({ cx: 780, cy: 340 }, false)) + bx(340, 462, 1240, 504, 'pn', '', 'border:2px solid #5a5a5a') + face(364, 486, 140, 'Brask') + bx(528, 480, 1030, 34, 'r', t(24, 'Captain Odo Brask', 'bo')) + bx(528, 516, 1030, 90, '', t(28, LINE)) + reply(528, 1028, 620, 0) + prompts([['Dud', 'Choose'], ['A', 'Answer'], ['X', 'Read back']])],
+['character', 'Character sheet', 'Numbers at the left, the four tabs of the original in the middle, the explanation of whatever has the focus at the right. A adds a point, X takes it back.', () =>
+  page('Character', bx(96, 134, 404, 64, 'r', `<div class="x" style="width:64px;height:64px"></div><div class="co">${t(28, 'Edda Marrow', 'bo')}${t(22, 'Level 9, human', 'd')}</div>`) + bx(532, 134, 760, 56, 'r', g('LT') + yes(['Skills', 'Crafts', 'Spells', 'Schemes'], (s, i) => `<div data-hit class="r ce ${i ? '' : 'in bo'}" style="height:56px;flex:1;${i ? '' : 'border-bottom:6px solid #f2f2f2'}">${t(24, s)}</div>`) + g('RT')) + hit(1324, 134, 500, 56, 'in r sp pad', t(26, 'Points to spend') + t(34, '2'))
+  + yes(STATS, ([s, n], i) => hit(96, 214 + i * 64, 404, 56, 'pl r sp pad', t(26, s) + t(28, n, 'bo'))) + bx(96, 734, 404, 220, 'pl co pad', [['Speed', 14], ['Carries', '5,000'], ['Healing', '3 in a round'], ['Reaction', '+2'], ['Alignment', '+18']].map(([a, b]) => `<div class="r sp">${t(24, a, 'd')}${t(24, b, 'bo')}</div>`).join(''), 'justify-content:center;gap:6px')
+  + yes(SKILLS, ([s, l], k) => bx(532 + (k % 2) * 388, 206 + (k >> 1) * 376, 372, 44, 'r', t(26, s, 'bo')) + yes(l, ([a, n], i) => hit(532 + (k % 2) * 388, 254 + (k >> 1) * 376 + i * 78, 372, 68, 'r sp pad ' + (a === 'Persuasion' ? 'fo' : 'pl'), t(26, a) + pips(n))))
+  + bx(1324, 206, 500, 748, 'pl') + bx(1352, 226, 444, 50, 'r', t(34, 'Persuasion')) + bx(1352, 280, 444, 34, 'r', t(24, '2 of 5, apprentice', 'd')) + bx(1352, 330, 444, 200, '', t(26, 'Opens more answers in talks and lets more companions follow you.')) + bx(1352, 540, 444, 180, '', t(24, 'Next rank', 'bo') + '<br>' + t(24, 'Costs 1 point. Needs charisma 9, you have 10.', 'd'))
+  + yes([['Damage', 12], ['Fire', 5], ['Electricity', 0], ['Poison', 10], ['Magic', 0]], ([a, b], i) => bx(1352, 722 + i * 42, 444, 42, 'r sp t24', `<span class="d">Resists ${a.toLowerCase()}</span><span class="bo">${b} %</span>`, 'border-top:2px solid #4a4a4a')),
+  [['LT RT', 'Tab'], ['A', 'Add point'], ['X', 'Take back'], ['B', 'Back']])],
+['ways', 'The way between the screens', 'Three wheels hang on three buttons. View, a direction and A reach any screen; inside, LB and RB walk through all eight. B always goes one step back to where you were.', () =>
+  bx(0, 0, 1920, 1080, 'pn') + lines([['Dialogue', 218], ['Nearby', 358], ['Comp', 498], ['Abil', 638], ['Scr', 778], ['Esc', 918]].map(([, y]) => arrow(360, 560, 556, y, true)).join('') + arrow(964, 218, 1296, 218, true) + arrow(964, 638, 1296, 530, true) + arrow(964, 778, 1296, 690, true) + arrow(964, 918, 1296, 976, true))
+  + bx(96, 54, 1728, 60, 'r', t(34, 'From the world and back')) + node(96, 490, 260, 140, 'World', 'the stick walks')
+  + node(560, 168, 400, 100, 'Dialogue', 'five answers', 'A') + node(560, 308, 400, 100, 'Nearby list', 'every object in reach', 'Du') + node(560, 448, 400, 100, 'Companion wheel', 'eight orders', 'LB') + node(560, 588, 400, 100, 'Ability wheel', '10 slots, 2 last used', 'RB') + node(560, 728, 400, 100, 'Screens wheel', 'eight pages', 'View') + node(560, 868, 400, 100, 'Game menu', 'stops the clock', 'Menu')
+  + node(1300, 168, 524, 100, 'Trade', 'bag against bag, the page of the inventory') + bx(1300, 300, 524, 580, 'in') + bx(1324, 310, 476, 52, 'r', g('LB') + t(24, 'The eight pages, in a ring') + g('RB'), 'justify-content:space-between') + yes(TABS, (s, i) => bx(1324 + (i % 2) * 242, 374 + (i >> 1) * 122, 234, 110, 'pl r ce', t(26, s, 'bo'))) + node(1300, 926, 524, 100, 'Save, load, options', 'as in the original, with focus')],
+['buttons', 'The button map', 'Shoulders are wheels, triggers are zoom, the D-pad is targets. No action needs two buttons at once or a long hold; whoever likes to hold and release a wheel can switch that on.', () =>
+  buttons([['LT', 'Zoom out', 'Zoom out', 'Previous tab or side'], ['LB', 'Companion wheel', 'Companion wheel', 'Previous page'], ['LS', 'Walk, far push runs', 'Move the marker', 'Move the focus'], ['L3', 'Sneak on or off', 'Marker to the hero', '–'], ['Du', 'Nearby list', 'Nearby list', 'Up'], ['Dlr', 'Previous, next target', 'Previous, next foe', 'Left, right'], ['Dd', 'Repeat the last action', 'Repeat the last action', 'Down'], ['View', 'Screens wheel', 'Screens wheel', 'Close to the world']],
+    [['RT', 'Zoom in', 'Zoom in', 'Next tab or side'], ['RB', 'Ability wheel', 'Ability wheel', 'Next page'], ['Y', 'Weapon ready or away', 'End the turn, asks', 'Other view'], ['X', 'Wheel of the target', 'Wheel of the target, where to hit', 'More, take back'], ['B', 'Drop the target', 'Back one step', 'Back'], ['A', 'Talk, take, open, attack when ready', 'Walk here, attack', 'Do it'], ['RS', 'Camera, press: to the hero', 'Camera, press: to the hero', 'Scroll the text'], ['Menu', 'Game menu', 'Game menu', '–']]) + prompts([['B', 'Back']])],
+];
+
+// ---- the page: arrow keys, a pad or touch step through the stages ----
+const FILES = ['concept-1-wheels.html', 'concept-2-bar.html', 'concept-3-buttons.html'];
+const $ = s => document.querySelector(s);
+let at = Math.max(0, STAGES.findIndex(s => s[0] === location.hash.slice(1))), cap = null, flash;
+function fit() { const room = innerHeight / innerWidth >= 1180 / 1920 - .001, on = cap ?? room, h = on ? 1180 : 1080, k = Math.min(innerWidth / 1920, innerHeight / h);
+  document.body.classList.toggle('nocap', !on); $('#frame').style.transform = `translate(${(innerWidth - 1920 * k) / 2}px,${(innerHeight - h * k) / 2}px) scale(${k})`; }
+function show(n) { at = (n + STAGES.length) % STAGES.length; const [id, name, note, body] = STAGES[at]; $('#stage').innerHTML = body();
+  $('#caption').innerHTML = `<b>${CONCEPT}<br>${name}</b><span>${note}</span>`; history.replaceState(null, '', '#' + id); $('#measure')?.remove(); fit();
+  document.body.classList.add('flash'); clearTimeout(flash); flash = setTimeout(() => document.body.classList.remove('flash'), 2500); }
+const other = d => { location.href = FILES[(FILES.indexOf(FILE) + d + 3) % 3] + '#' + STAGES[at][0]; };
+const caption = () => { cap = document.body.classList.contains('nocap'); fit(); };
+const move = { ArrowRight: () => show(at + 1), ArrowLeft: () => show(at - 1), ArrowDown: () => other(1), ArrowUp: () => other(-1), c: caption, m: () => { const o = $('#measure'); if (o) return o.remove(); const d = document.createElement('div'); d.id = 'measure'; d.textContent = JSON.stringify(measure(), null, 1); $('#stage').append(d); } };
+addEventListener('keydown', e => move[e.key]?.()); addEventListener('resize', fit); addEventListener('hashchange', () => show(STAGES.findIndex(s => s[0] === location.hash.slice(1))));
+let down; addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+addEventListener('pointerup', e => { if (!down) return; const dx = e.clientX - down[0], dy = e.clientY - down[1]; down = null;
+  if (Math.abs(dy) > 80 && Math.abs(dy) > Math.abs(dx)) other(dy < 0 ? 1 : -1); else if (Math.abs(dx) > 80) show(at + (dx < 0 ? 1 : -1)); else show(at + (e.clientX > innerWidth / 2 ? 1 : -1)); });
+let was = '-'; // the first look only records what is held, so a button still down from the last page does nothing
+(function poll() { for (const p of navigator.getGamepads?.() ?? []) { if (!p) continue; const b = i => p.buttons[i]?.pressed, ax = p.axes;
+    const now = b(15) || b(5) || ax[0] > .6 ? 'ArrowRight' : b(14) || b(4) || ax[0] < -.6 ? 'ArrowLeft' : b(13) || ax[1] > .6 ? 'ArrowDown' : b(12) || ax[1] < -.6 ? 'ArrowUp' : b(3) ? 'c' : '';
+    if (now !== was) { if (was !== '-' && now) move[now](); was = now; } break; } requestAnimationFrame(poll); })();
+// Numbers of the current stage in stage pixels: text sizes (from the top of a tall letter to the bottom of a hanging one, as rules.md counts), touch targets, contrast, the inner 90 % and cut text.
+function measure() { const root = $('#stage'), k = root.getBoundingClientRect().width / 1920, o = root.getBoundingClientRect(), sizes = {}, bad = [], pen = document.createElement('canvas').getContext('2d'); let low = 99, minHit = 999, hits = 0;
+  const lum = c => { const [r, g_, b] = c.match(/[\d.]+/g).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g_ + .0722 * b; };
+  // The first solid box under the middle of the text; none means that the text lies on the bare world.
+  const back = (x, y) => { for (const e of document.elementsFromPoint(x, y)) { if (e === root) return null; const c = getComputedStyle(e).backgroundColor; if (root.contains(e) && !/, 0\)$/.test(c)) return c; } return null; };
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, s = n.data.trim(), e = n.parentElement; if (!s || e.closest('#measure')) continue; const cs = getComputedStyle(e), px = (pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, (m => +(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent).toFixed(1))(pen.measureText('hp'))), r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(), x = (q.left - o.left) / k, y = (q.top - o.top) / k, x2 = (q.right - o.left) / k, y2 = (q.bottom - o.top) / k;
+    sizes[px] = (sizes[px] ?? 0) + 1; const bg = back((q.left + q.right) / 2, (q.top + q.bottom) / 2); if (!bg) bad.push('text on the bare world: ' + s); else { const a = lum(cs.color), b = lum(bg), c = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (c < low) low = c; if (c < 4.5) bad.push('contrast ' + c.toFixed(1) + ': ' + s); }
+    if (x < 95 || x2 > 1825 || y < 53 || y2 > 1027) bad.push(`outside the inner 90 %: ${s} ${[x, y, x2, y2].map(Math.round)}`);
+    const box = e.closest('.b'); if (box) { const z = box.getBoundingClientRect(); if (q.left < z.left - 1 || q.right > z.right + 1 || q.top < z.top - 3 * k || q.bottom > z.bottom + 3 * k) bad.push('text leaves its box: ' + s); } }
+  const list = [...root.querySelectorAll('[data-hit]')].map(e => [e, e.getBoundingClientRect()]);
+  for (const [e, r] of list) { hits++; const m = Math.min(r.width, r.height) / k; if (m < minHit) minHit = m; if (m < 47.9) bad.push(`small target ${m.toFixed(0)}: ${e.textContent}`); }
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const [e, a] = list[i], [f, b] = list[j]; if (!e.contains(f) && !f.contains(e) && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(`targets overlap: ${e.textContent.slice(0, 30)} | ${f.textContent.slice(0, 30)}`); }
+  return { stage: STAGES[at][0], smallestText: Math.min(...Object.keys(sizes)), textSizes: sizes, targets: hits, smallestTarget: Math.round(minHit), lowestContrast: +low.toFixed(1), problems: bad }; }
+show(at);
+</script>
+</html>

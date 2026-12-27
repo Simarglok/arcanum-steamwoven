@@ -9,8 +9,7 @@ what the pad does today is in [screens](screens.md#what-the-pad-does-today).
 | [References](references.md) | How fourteen role-playing and tactics games solve each task with a pad, with links to the sources and to pages with screenshots | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Rules](rules.md) | Numbers for text, contrast, safe areas, wheels, focus, prompts, holds and chords | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Screens](screens.md) | Every screen, HUD part and world action of ours: its limits, the original's rules it depends on, keep, adapt or replace | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
-
-The layouts (two or three concepts for the owner's choice) are [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419).
+| [Concepts](concepts.md) | Three concepts of the whole interface as grey layouts to open in a browser, compared, one recommended | [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419) |
 
 ## What holds for all pages
 
