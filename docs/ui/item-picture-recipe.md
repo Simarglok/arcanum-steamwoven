@@ -128,8 +128,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, those of the pi
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
 | Potions, herbs, food ([#6181](https://github.com/Simarglok/arcanum-steamwoven/issues/6181)) | 30: 28 drawn (4028 and 4079 by the pilot), 2 by rule | wine 4031, water 4051, tea 4074, absinthe 4075 |
-| Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004. NOT READY: the newspaper 8006 is drawn again | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
-| Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2. NOT READY: 4042 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
+| Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004 | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
+| Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
 
 Common to these groups:
 
