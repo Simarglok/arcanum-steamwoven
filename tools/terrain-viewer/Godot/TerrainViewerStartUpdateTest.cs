@@ -27,14 +27,13 @@ public partial class ViewerToolsApp
         });
         async Task Straight(string why)
         {
-            _startLook = null;
             await start(false);
             require(started() && _launcher is null, "the start goes straight to the game: " + why);
         }
         async Task Answer(LauncherUpdateLook look)
         {
             answer.SetResult(look);
-            if (_startLook is { } behind) await behind;
+            if (_startUpdate?.Behind is { } behind) await behind;
             await Frames();
             answer = new();
         }
@@ -42,14 +41,14 @@ public partial class ViewerToolsApp
         // A source run, an automated run: nothing is asked, and a build remembered by a package opens nothing.
         Store(settings => settings with { ShowAtStart = false, LookForUpdates = true, FoundUpdate = new(Build(28), false) });
         await Straight("a run that is no player's package");
-        require(_startLook is null && Stored().FoundUpdate is not null, "a source run asks nothing and forgets nothing");
+        require(_startUpdate!.Behind is null && Stored().FoundUpdate is not null, "a source run asks nothing and forgets nothing");
         Store(settings => settings with { FoundUpdate = null });
         DropPanel();
         _launcherUpdatesForSelfTest = Host(27);
 
         await Straight("before the answer came");
         await Frames();
-        require(asked == 1 && _startLook is { IsCompleted: false } && Stored().FoundUpdate is null, $"the look runs behind the game, once: {asked}");
+        require(asked == 1 && _startUpdate!.Behind is { IsCompleted: false } && Stored().FoundUpdate is null, $"the look runs behind the game, once: {asked}");
         await Answer(new(LauncherUpdateStatus.NoAnswer));
         require(asked == 1 && Stored().FoundUpdate is null, "no answer changes nothing");
         await Straight("still nothing found");
@@ -91,7 +90,7 @@ public partial class ViewerToolsApp
         Store(settings => settings with { FoundUpdate = new(Build(29), false), LookForUpdates = false });
         asked = 0;
         await Straight("the option is off");
-        require(asked == 0 && _startLook is null, "with the option off nothing is asked");
+        require(asked == 0 && _startUpdate!.Behind is null, "with the option off nothing is asked");
         Store(settings => settings with { LookForUpdates = true });
         _launcherUpdatesForSelfTest = Host(29);
         await Straight("the build is installed");
@@ -101,6 +100,5 @@ public partial class ViewerToolsApp
 
         DropPanel();
         _launcherUpdatesForSelfTest = null;
-        _startLook = null;
     }
 }

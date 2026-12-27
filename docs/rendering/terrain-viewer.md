@@ -140,7 +140,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   turns every look off. A source run, an automated run, a [candidate](../workflow/packaging.md#candidate-build-arc-dev-3856) and a profiling package never look. The parts without Godot are `LauncherUpdate*.cs` in
   `src/Arcanum.Session/Launcher` and `LauncherUpdateScreen` (the words) in `src/Arcanum.Presentation`. Checked by `LauncherUpdate*Tests` (a local server, temporary folders, the real helper of the system)
   and the launcher self-test. **Not tried:** a Windows 11 device, SmartScreen after an update, macOS App Management for an app in `/Applications`.
-- **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`TerrainViewerStartUpdate.cs`). A newer build is kept as `updateFound` of the
+- **Updates at every start (ARC-DEV-6423, owner 2026-12-27).** A start that goes straight to the game asks once too, behind the game (`LauncherStartUpdate`). A newer build is kept as `updateFound` of the
   `launcher` line (`answered`, and `build` in the form of `build.json` with this system's package); the next start then opens the screen (`LauncherShowReason.NewBuild`) and shows the offer at once, before the screen's own look
   confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
   no answer changes nothing (`LauncherFoundUpdate`). The process restarted for the separate rendering thread does not open the screen for it. Checked by `LauncherFoundUpdateTests` and the launcher self-test.

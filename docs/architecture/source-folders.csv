@@ -677,7 +677,6 @@ Godot,TerrainViewerSoundPort.cs,Sound
 Godot,TerrainViewerSourceOverlay.cs,Diagnostics
 Godot,TerrainViewerSpell*.cs,Magic
 Godot,TerrainViewerStartCheck.cs,Diagnostics
-Godot,TerrainViewerStartUpdate.cs,Launcher
 Godot,TerrainViewerStartupPicture.cs,Menus
 Godot,TerrainViewerStealth.cs,Skills
 Godot,TerrainViewerSteamInstall.cs,Launcher
