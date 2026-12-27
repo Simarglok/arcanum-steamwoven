@@ -203,7 +203,7 @@ public partial class ViewerToolsApp
         };
         try { InventoryKey(Key.Enter); await Failed("a save whose map does not load", chosen, played); }
         finally { _sceneLoadForSelfTest = null; }
-        require(_areaSession is null && _menuAwaitsScene && _startLoadPending, "no scene stands and the start map is owed to a new game again");
+        require(_areaSession is null && _menuAwaitsScene && _startLoadPending && ReferenceEquals(_arguments, _launchArguments), "no scene stands and the start map is owed to a new game again");
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(SaveListOpen, "the load window outlives the frames after the failure");
         await Capture("map-failed-before-scene");

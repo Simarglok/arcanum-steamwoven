@@ -201,6 +201,8 @@ public partial class TerrainViewerApp
                 _sceneFlow = null;
                 // ARC-DEV-387: a save's map that did not publish (superseded or failed) gives the menu its input back.
                 if (flow.Kind == SceneFlowKind.LoadSave && _menuLoadingSave) MenuLoadFailed("the save's map did not load", _messageLog.Posts);
+                // The start map owed again is the launch's, not the map of the save that failed.
+                if (_startLoadPending) _arguments = _launchArguments ?? next;
                 // ARC-UI-038: the opening shop's session the flow carried goes with it.
                 flow.Creation?.DropShop();
                 GD.Print("ARC-UI-012 scene flow: the start scene was not published " + (_lastPublishedFailure ?? "(superseded)"));

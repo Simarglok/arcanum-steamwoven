@@ -69,7 +69,7 @@ public partial class TerrainViewerApp
         if (!_startLoadPending || _arguments is null) return;
         _startLoadPending = false;
         GD.Print($"ARC-DEV-387 start map load begins: {reason} (ms since start {Time.GetTicksMsec()})");
-        _lastLoad = StartLoadAsync(_arguments = _launchArguments ?? _arguments); // not the map of a save that failed to load before
+        _lastLoad = StartLoadAsync(_arguments);
     }
 
     /// <summary>Opens the main menu over the start map's load, right after the load began (the launch's first load only; area mode with
