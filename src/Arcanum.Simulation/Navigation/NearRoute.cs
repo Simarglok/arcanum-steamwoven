@@ -27,6 +27,7 @@ public static class NearRoute
         ArgumentOutOfRangeException.ThrowIfLessThan(request.Range, 1);
         if (request.StepsAside && RoutePlanner.Plan(source, from, target, new RouteLimits().WithBudget(RouteLimits.WalkBudget(from, target))) is { Outcome: RouteOutcome.Found, Cells.Count: > 1 } onto)
             return wholeSegments ? [.. onto.Cells.Take(SegmentSteps(onto.Cells.Count))] : UpToRange(onto.Cells, target, request.Range);
+        // A wall, a portal or an item whose run has no flag 0x4000 is first planned onto its own tile in the original; no goal asks that of a range above 0, so it is not built.
         var beside = RoutePlanner.PlanApproach(source, from, target);
         if (beside.Outcome != RouteOutcome.Found) return null;
         if (!wholeSegments) return UpToRange(beside.Cells, target, request.Range);
