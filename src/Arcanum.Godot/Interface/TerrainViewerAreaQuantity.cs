@@ -88,7 +88,7 @@ public partial class TerrainViewerApp
     {
         // ARC-DEV-110 (MIG16 S3): the question is interface mode 13 (quantity picker), pushed over the inventory window, which keeps its
         // window (mode table); the leave step, from Accept, Cancel or the window's own close, drops the question.
-        if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
+        if (!OpenQuantityMode())
         {
             _inventoryStatus = $"not moved: the quantity window did not open for {move.Name}";
             _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), _inventoryStatus);

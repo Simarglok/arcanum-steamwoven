@@ -21,8 +21,18 @@ internal sealed partial class MenuMessageWindow : Control
         Position = new Vector2(0, AreaGameBarLayout.BottomTop);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_view);
+        var hole = new Control { Name = "PaneHole", Position = new(HoleLeft, 0), Size = new(HoleWidth, AreaGameBarLayout.BottomHeight), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(hole);
+        PanePlace = new Control { Name = "PanePlace", Position = new(-HoleLeft, 0), Size = new(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight), MouseFilter = MouseFilterEnum.Ignore };
+        hole.AddChild(PanePlace);
         SetArt(_art);
     }
+
+    // The menu's strips stand over the bar's bottom window and leave this hole in it (ledger MW32).
+    private const int HoleLeft = 200, HoleWidth = 400;
+
+    /// <summary>The bottom strip's own coordinates for a pane over the message window, cut to the hole between the menu's strips.</summary>
+    internal Control PanePlace { get; }
 
     /// <summary>The kit's bottom strip under the window holds the frame already, so the view draws none over it.</summary>
     public Func<bool>? KitFrame { get; init; }
