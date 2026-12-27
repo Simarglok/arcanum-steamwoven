@@ -1092,7 +1092,8 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   follower's portrait at 4, 4 scaled to 32 × 32, the health bar (505, 616 while poisoned) at 3, 39 and the fatigue bar
   (504) at 3, 44, cropped to the percent (under the HD option, with a pack, the three bars are fills by value in the Legacy frames' row colours, every edge on a whole device pixel, ARC-UI-3060), and pure red added over the portrait below 20 % health. A follower's portrait
   is its stored field 0xE7 (critter slot 49 of its map record), its image the portrait catalogue's small `.bmp`
-  (ARC-DATA-045), read when a follower first needs it. A press on a frame opens the order menu as before; the name is
+  (ARC-DATA-045), read when a follower first needs it. A follower without one shows the interface icon of its critter flags or race at half its
+  size in the same square ([R5768-1](../research/ledger/ARC-UI-5768.md)). A press on a frame opens the order menu as before; the name is
   the frame's tooltip. The diagnostic HUD starts right of the frames while any is shown. Without the art (no game
   folder) a frame is a dark rectangle with the name's first letters and plain bars.
 - **Hovered portrait** (PA6). The original has no fixed PC portrait or name area in its bars: its hovered-object panel
@@ -1108,8 +1109,7 @@ of a critter record; with `DAT_ROOT` the installed frame and vial art and a port
 `life` (map mode, `bates mansion lev 2` with `--hero`): without the bars the compact panel's columns, numbers and place,
 the frame's art, place and portrait, with the bars the vials' art numbers (17 while poisoned) and the hovered follower's
 portrait and name in the message window when it has one (since ARC-UI-057 also the window's bars and another NPC's
-window). NOT READY: frames past six (the original scrolls them with its arrow buttons), the 50 % draw of the critter art
-the window shows for a follower without a portrait (the art by race or flags is drawn since ARC-UI-057), the PC's
+window). NOT READY: frames past six (the original scrolls them with its arrow buttons), the PC's
 portrait (it is not session state, and the PC is not a hover target), the hovered panel's art for anyone else, and the original's hide
 toggle. Original visual parity NOT VERIFIED.
 

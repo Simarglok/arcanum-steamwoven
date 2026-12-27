@@ -90,6 +90,46 @@ public static class RoutePlanner
     }
 
     /// <summary>
+    /// Steamwoven's way to a blow at <paramref name="target"/> (<see cref="Combat.CombatAnomalyProfile.BlockedAttackerStandsStill"/>): the cheapest route to a cell beside the target from which
+    /// <paramref name="strikesFrom"/> holds, at most <see cref="StrikeSteps"/> steps and never over a trap the walker knows. The limit is the same wherever the walker stands, so a walker on its way
+    /// finds the rest of the same way and does not turn back. None when no such cell is reached, or when the walker stands on one.
+    /// </summary>
+    public static RoutePlan PlanStrike(IRouteStepSource source, CellCoord from, CellCoord target, Func<CellCoord, bool> strikesFrom, RouteLimits? limits = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(strikesFrom);
+        limits ??= new RouteLimits();
+        if (!source.Contains(from)) return Refused(from, target, "ROUTE_SOURCE_OUTSIDE_AREA");
+        if (!source.Contains(target)) return Refused(from, target, "ROUTE_TARGET_OUTSIDE_AREA");
+        if (from == target) return Refused(from, target, "ROUTE_APPROACH_ON_TARGET");
+        if (Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) > StrikeSteps + 1) return Refused(from, target, "ROUTE_TARGET_OUT_OF_RANGE");
+        using var map = new SourceMap(source, target);
+        BestFirst.Outcome found;
+        // The step onto the target is the blow, one more than the walk.
+        try { found = BestFirst.Run(new StrikeMap(map, target, strikesFrom), from, target, _ => true, StrikeSteps + 1, null); }
+        catch (OverflowException) { return Refused(from, target, "ROUTE_COORDINATE_OVERFLOW"); }
+        if (found.Path is not { Count: > 1 } path) return map.Done(from, limits, RouteOutcome.NoRoute, null, [], found.Path is null ? "ROUTE_NOT_FOUND" : "ROUTE_APPROACH_ADJACENT", found.Expansions);
+        var steps = path.Take(path.Count - 1).Select(r => (NeighborDirection)r).ToArray();
+        var end = from;
+        foreach (var step in steps) end = Neighbor(end, step);
+        return map.Done(from, limits, RouteOutcome.Found, RouteMethod.LocalSearch, steps, "ROUTE_STRIKE", found.Expansions, end);
+    }
+
+    /// <summary>The most steps of <see cref="PlanStrike"/>.</summary>
+    public const int StrikeSteps = 16;
+
+    // The walker's map with the step onto the target allowed only from a cell that strikes it, and no step onto a known trap.
+    private sealed class StrikeMap(SourceMap map, CellCoord target, Func<CellCoord, bool> strikesFrom) : IOriginalPathMap
+    {
+        public CellCoord? Step(CellCoord from, int rotation) => map.Step(from, rotation);
+        public bool TileBlocked(CellCoord cell) => cell != target && map.EnterCost(cell) != OriginalPathRequest.BaseCost;
+        public OriginalPathTraversal Traverse(CellCoord from, int rotation) =>
+            OriginalPathRequest.Neighbor(from, rotation) != target ? map.Traverse(from, rotation) : strikesFrom(from) ? OriginalPathTraversal.Open : new(true, false, null);
+        public int EnterCost(CellCoord to) => OriginalPathRequest.BaseCost;
+        public bool DestinationOpen(CellCoord to) => true;
+    }
+
+    /// <summary>
     /// The PC's retry after no path (ARC-WORLD-073, ledger LR4, 0x426040 with flags 0x78): a straight line toward the goal, one
     /// <see cref="Toward"/> step at a time, every step accepted and none tested when planned (the walk tests each as it goes and stops
     /// at the first refused one); nothing beyond 32 cells on the larger axis (the direct attempt's limit).

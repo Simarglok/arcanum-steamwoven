@@ -37,6 +37,8 @@ public interface IHeroLive
     bool NoticesTrap(CellCoord cell) => false;
     /// <summary>ARC-COMBAT-5524: the round's next participant decides now (<see cref="AreaHeroCombatHost.StepNextTurn"/>).</summary>
     void NextTurnDecides() { }
+    /// <summary>The hero's turn of a round ends now (<see cref="AreaHeroCombatHost.EndTurnOfRefusedOrder"/>).</summary>
+    void EndHeroTurn() { }
     /// <summary>ARC-COMBAT-5524: the hero's body for the one relocation of a jump (<see cref="IAreaHeroPush.Jump"/>); null without one.</summary>
     IAreaHeroPush? Push => null;
     /// <summary>The step timings of the hero's body (null: the grid's live duration).</summary>
@@ -587,6 +589,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool EnteredTileWaits => _live.EnteredTileWaits;
     public bool NoticesTrap(CellCoord next) => Grid is { } grid && _live.NoticesTrap(Chart(grid, next));
     public void NextTurnDecides() => _live.NextTurnDecides();
+    public void EndHeroTurn() => _live.EndHeroTurn();
     public bool JumpTo(CellCoord before, CellCoord to) => Grid is { } grid && _live.Push?.Jump(to, RoutePlanner.Toward(Chart(grid, before), Chart(grid, to))) == true;
     public bool StepOpen(CellCoord from, CellCoord next) => Grid is { } grid && grid.StepOpen(Chart(grid, from), Chart(grid, next));
 

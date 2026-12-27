@@ -33,6 +33,8 @@ public sealed class HeroWalkGoalsTests
 
     private sealed class World : IAiHeroWalkWorld
     {
+        public int GuardEnds;
+        public void NoWalkApproachRefused() => GuardEnds++;
         public CellCoord At = Start;
         public int Encumbrance, Facing = 5, TurnMs = 30;
         public bool Down, InRound, Settled = true, RefuseStep, Blocked, Far, NoPath, StraightPlan, Following, Queue, Held, HeldOnly;
@@ -352,6 +354,8 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(AiRunEnd.EndStep, steps[^1].Step.End);
         Assert.AreEqual(AiExecutorReason.NoWalkStep, steps[^1].Step.Reason);
         Assert.IsFalse(w.Log.Any(l => l.StartsWith("walk") || l.StartsWith("run")), "no step began");
+
+        Assert.AreEqual(0, w.GuardEnds, "goal 5 ends the run alone: no turn ends (ledger R6263)");
 
         // The flag arrives while the walk is under way (a Shift click in a round): the walk ends at its next step; the step already begun completes.
         var live = new World { Facing = 5 };

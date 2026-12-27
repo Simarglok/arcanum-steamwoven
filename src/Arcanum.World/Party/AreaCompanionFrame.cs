@@ -45,7 +45,7 @@ public static class AreaCompanionFrame
     }
 
     /// <summary>
-    /// ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a turn-based round runs) with the shown area's conversation state as the PC side. A
+    /// ARC-WORLD-045: each following companion's AI tick runs the loyalty step (the original's non-combat pass, so none while a turn-based round runs, nor where <see cref="AreaAiHost.PassMissesLoyalty"/>) with the shown area's conversation state as the PC side. A
     /// follower that left floats the refusal line of its reason (ARC-AI-1677) and one that stayed with a leader-check warning floats the warning (ARC-AI-1685) when it can speak, through <paramref name="ai"/>.
     /// Returns the steps that changed the session or were refused, for the caller's log and notice.
     /// </summary>
@@ -54,7 +54,7 @@ public static class AreaCompanionFrame
     {
         if (owner.QueryCombatRound() is not null) return [];
         var changed = new List<(AreaCompanion, SessionLoyaltyResult)>();
-        foreach (var (companion, result) in group.Loyalty(owner, pc, now, c => AreaCompanionLoyalty.Facts(owner, c, state, ai)))
+        foreach (var (companion, result) in group.Loyalty(owner, pc, now, c => ai?.PassMissesLoyalty(c.Entity) == true ? null : AreaCompanionLoyalty.Facts(owner, c, state, ai)))
         {
             if (result.Disposition == GameSessionDisposition.NoChange) continue;
             changed.Add((companion, result));

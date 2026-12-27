@@ -437,7 +437,7 @@ public partial class TerrainViewerApp
         StopWorldRoute("QUICK_LOAD");
         CancelAreaUseApproach(reason); CancelTalkApproach(reason); CancelInventoryApproach(reason); CancelAreaAttack(reason);
         // ARC-COMBAT-016: the flights of the replaced session are given up.
-        ClearAreaProjectiles(reason);
+        ClearAreaProjectiles(reason); _maintainMark.Clear();
         if (_areaTransitions?.Cancel() is { } dropped) GD.Print($"ARC-WORLD-011 {reason} dropped the queued transfer to=" + dropped.ToMap);
         if (_mapTransfers?.Clear() is { } queued) GD.Print($"ARC-WORLD-038 {reason} dropped the queued transfer to=" + queued.To.Name);
         var actor = loaded.QueryActor();

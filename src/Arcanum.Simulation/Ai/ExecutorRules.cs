@@ -476,9 +476,9 @@ public static partial class AiExecutorRules
     private static Transition Node(string owner, GoalFrame top, ImmutableArray<GoalFrame>.Builder frames, GoalRunFlags flags, GoalPathFlags pathFlags,
         IAiGoalWorld world, IAiRollSource rolls, CombatAnomalyProfile profile) => top.Goal switch
     {
-        GoalType.Attack => AttackNode(owner, top, world),
+        GoalType.Attack => AttackNode(owner, top, world, profile),
         GoalType.AttemptAttack => AttemptAttackNode(owner, top, world),
-        GoalType.CombatApproach => CombatApproachNode(owner, top, flags, world),
+        GoalType.CombatApproach => CombatApproachNode(owner, top, flags, world, profile),
         GoalType.MeleeApproach or GoalType.RangedApproach or GoalType.AttemptMove => WalkNode(owner, top, frames, flags, pathFlags, world, rolls, profile),
         GoalType.Flee => FleeNode(owner, top, flags, world),
         GoalType.MoveAway => MoveAwayNode(owner, top, frames, flags, world, profile),
@@ -560,7 +560,7 @@ public static partial class AiExecutorRules
 
     // ---- the attack (goals 18, 19, 79) ----
 
-    private static Transition AttackNode(string owner, GoalFrame goal, IAiGoalWorld world)
+    private static Transition AttackNode(string owner, GoalFrame goal, IAiGoalWorld world, CombatAnomalyProfile profile)
     {
         var target = goal.Target;
         switch (goal.Node)
@@ -582,13 +582,18 @@ public static partial class AiExecutorRules
             case 6:
                 return new(Move.Next, 7, Top: goal with { Range = 1 });
             case 7:
-                return Within(world, owner, target, goal.Range) && world.FirstStepClear(owner, target!, false)
+                return AttackArrived(world, owner, target!, goal.Range, profile)
                     ? Next(8)
                     : new(Move.Push, Frame: Child(GoalType.CombatApproach, goal), Reason: AiExecutorReason.AttackApproach);
             default:
                 return NoWay(owner, world, AiExecutorReason.AttackBlocked, endsSubturn: false);
         }
     }
+
+    // The approach's arrival test (0x425130, ledger AP1): within the range and a clear step toward the target. Steamwoven asks whether the target can be struck from here instead
+    // (CombatAnomalyProfile.BlockedAttackerStandsStill): a clear step past a blocked line is no arrival, and an open line past an object that stops the step is one.
+    private static bool AttackArrived(IAiGoalWorld world, string owner, string target, int range, CombatAnomalyProfile profile) =>
+        Within(world, owner, target, range) && (profile.BlockedAttackerStandsStill ? world.FirstStepClear(owner, target, false) : InReach(world.Reach(owner, target)));
 
     // Knocked down → get up (goal 63); concealed (not a PC) → unconceal (goal 54). Each is a subgoal after which the goal restarts.
     private static Transition? Readiness(string owner, GoalFrame goal, IAiGoalWorld world)
@@ -626,13 +631,13 @@ public static partial class AiExecutorRules
         }
     }
 
-    private static Transition CombatApproachNode(string owner, GoalFrame goal, GoalRunFlags flags, IAiGoalWorld world)
+    private static Transition CombatApproachNode(string owner, GoalFrame goal, GoalRunFlags flags, IAiGoalWorld world, CombatAnomalyProfile profile)
     {
         var target = goal.Target!;
         switch (goal.Node)
         {
             case 1:
-                return Within(world, owner, target, goal.Range) && world.FirstStepClear(owner, target, false) ? new(Move.Pop) : Next(3);
+                return AttackArrived(world, owner, target, goal.Range, profile) ? new(Move.Pop) : Next(3);
             case 3:
             case 4:
                 return Readiness(owner, goal, world) is { } ready ? ready : Next(goal.Node + 1);

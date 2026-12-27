@@ -15,16 +15,16 @@ public partial class TerrainViewerApp
     // scenery or eye-candy object names, read once per module (null: the prototype does not read).
     private protected Func<int, Arcanum.Data.Characters.PrototypeFile>? _createdPrototypeRead;
     private protected IReadOnlyList<int> _createdPrototypeNumbers = [];
-    private readonly Dictionary<int, (uint Art, bool Flat, uint Flags, uint Blit, int BlitAlpha)?> _createdPrototypes = [];
+    private readonly Dictionary<int, (uint Art, bool Flat, uint Flags, uint Blit, int BlitAlpha, int SoundEffect)?> _createdPrototypes = [];
 
     /// <summary>ARC-DEV-347: the current art, the flat flag (OF_FLAT, 0x4) and the object flags of the object prototype <paramref name="prototype"/> of the module's content stack, or null when it does not read.</summary>
-    private protected (uint Art, bool Flat, uint Flags, uint Blit, int BlitAlpha)? CreatedPrototype(int prototype)
+    private protected (uint Art, bool Flat, uint Flags, uint Blit, int BlitAlpha, int SoundEffect)? CreatedPrototype(int prototype)
     {
         if (_createdPrototypes.TryGetValue(prototype, out var known)) return known;
         if (ExtraArt() is null || _createdPrototypeRead is not { } read) return null;
         var fields = ObjectSoundReader.ReadPrototype(read, prototype).Fields;
         // A wall's or portal's art class (1, 3) is no body AreaScenePlan.Place draws (it refuses it): a save naming such a prototype is said once and the object not drawn.
-        (uint, bool, uint, uint, int)? facts = fields is null || AreaDataOwner.NamesNoArt(fields.CurrentArt) || fields.CurrentArt >> 28 is 1 or 3 ? null : (fields.CurrentArt, (fields.Flags & 0x4) != 0, fields.Flags, fields.BlitFlags, fields.BlitAlpha);
+        (uint, bool, uint, uint, int, int)? facts = fields is null || AreaDataOwner.NamesNoArt(fields.CurrentArt) || fields.CurrentArt >> 28 is 1 or 3 ? null : (fields.CurrentArt, (fields.Flags & 0x4) != 0, fields.Flags, fields.BlitFlags, fields.BlitAlpha, fields.SoundEffect);
         _createdPrototypes[prototype] = facts;
         return facts;
     }

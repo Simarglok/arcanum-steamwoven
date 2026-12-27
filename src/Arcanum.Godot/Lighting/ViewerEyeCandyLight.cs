@@ -17,11 +17,11 @@ internal sealed partial class ViewerEyeCandy
     /// <summary>How many live eye candy lights the shown overlay runs keep now (0 without a host).</summary>
     internal int EyeCandyLightCount() => ShownEyeCandyHost?.Lights().Count() ?? 0;
 
-    /// <summary>A signature of the live eye candy lights (owner, run, slot): it changes when a glow starts, ends or is replaced by another in the same frame (0 for none).</summary>
+    /// <summary>A signature of the live eye candy lights (owner, run, slot, art, colour; a queued cast shows its own in the run and slot of the one before it): it changes when a glow starts, ends or is replaced by another in the same frame (0 for none).</summary>
     internal int EyeCandyLightKey()
     {
         var hash = new HashCode(); var any = false;
-        foreach (var light in ShownEyeCandyHost?.Lights() ?? []) { hash.Add(light.Owner); hash.Add(light.Handle); hash.Add(light.Slot); any = true; }
+        foreach (var light in ShownEyeCandyHost?.Lights() ?? []) { hash.Add(light.Owner); hash.Add(light.Handle); hash.Add(light.Slot); hash.Add(light.ArtNumber); hash.Add(light.Color); any = true; }
         return any ? hash.ToHashCode() | 1 : 0;
     }
 

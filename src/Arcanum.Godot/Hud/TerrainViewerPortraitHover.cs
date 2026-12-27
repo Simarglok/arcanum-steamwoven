@@ -18,8 +18,8 @@ public partial class TerrainViewerApp
     // The examine's answer for the follower hovered by his portrait (true: the description follows), kept so a redraw of his window (the bars shown again) does not run the script a second time.
     private bool? _portraitAllows;
 
-    /// <summary>The object the hover shows now: the one under the pointer, else the follower whose portrait the pointer rests on.</summary>
-    private AreaObjectKey? HoveredKeyNow => _hoverKey ?? _portraitHoverKey;
+    /// <summary>The object the hover shows now: the one under the pointer, else the follower whose portrait the pointer rests on, else the object a maintain slot marked.</summary>
+    private AreaObjectKey? HoveredKeyNow => _hoverKey ?? _portraitHoverKey ?? _maintainMark.Key;
 
     /// <summary>HK26: the pointer entered <paramref name="entity"/>'s portrait with no menu open. A dialog that is active (the dialog window is open)
     /// leaves it alone. The follower's examine script runs once and its description follows unless it answered skip default; the script's
@@ -32,7 +32,7 @@ public partial class TerrainViewerApp
         var row = companion.Speaker.Row;
         var key = row.Key;
         _portraitHoversForSelfTest++;
-        _portraitHoverKey = key;
+        _portraitHoverKey = key; _maintainMark.Clear();
         _portraitAllows = ExamineAllows(row);
         if (_gameBarPanel is { Visible: true } && _hoverIndex is { } index && index.Contains(key)) { _hoverWindowKey = null; SyncHoverWindow(key); }
         // 0x43C270: the highlight, whatever the script answered.

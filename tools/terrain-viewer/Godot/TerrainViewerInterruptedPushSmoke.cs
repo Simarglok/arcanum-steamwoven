@@ -218,6 +218,8 @@ public partial class ViewerToolsApp
             for (; frames < 400 && session.QueryGoals().RunsOf(pc).Any(r => r.Bottom.Goal == Arcanum.Simulation.Goals.GoalType.AnimateStunned); frames++)
             {
                 Require(_worldActor.Rest == offset, "the offset was dropped while the stun plays");
+                // The bandits around the hero strike through the whole stun: a dead one would neither end it nor walk.
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { HitPoints = 1000 });
                 await Frame();
             }
             await Frame();

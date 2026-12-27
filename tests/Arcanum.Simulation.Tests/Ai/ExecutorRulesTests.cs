@@ -480,9 +480,17 @@ public sealed class ExecutorRulesTests
     {
         var world = Arena(1);
         world.LineClosed = true;
-        var steps = Drive(AttackRun(), world, Steamwoven);
+        var steps = Drive(AttackRun(), world, Original);
         Assert.AreEqual(AiExecutorRules.NoPathPauseMs, steps[0].DelayMs);
         Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.AttackBlocked), (steps[^1].End, steps[^1].Reason));
+        CollectionAssert.AreEqual(Array.Empty<string>(), world.Calls, "a clear step toward the target is an arrival: no path is asked");
+        // Steamwoven asks for a way to a cell that strikes; without one it pauses the same.
+        world = Arena(1);
+        world.LineClosed = true;
+        steps = Drive(AttackRun(), world, Steamwoven);
+        Assert.AreEqual(AiExecutorRules.NoPathPauseMs, steps[0].DelayMs);
+        Assert.AreEqual((AiRunEnd.EndStep, AiExecutorReason.AttackNoPath), (steps[^1].End, steps[^1].Reason));
+        CollectionAssert.AreEqual(new[] { "plan Attack" }, world.Calls);
     }
 
     [TestMethod]

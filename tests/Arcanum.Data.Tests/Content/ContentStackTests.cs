@@ -204,7 +204,11 @@ public sealed class ContentStackTests
         Assert.AreEqual(ContentReadStatus.TooLarge, stack.Read(stack.Resolve("a").Winner!).Status);
         Assert.AreEqual("1", Text(stack.Read(stack.Resolve("b").Winner!)));
 
+        Assert.AreEqual(ContentReadStatus.TooLarge, stack.ReadStart(stack.Resolve("a").Winner!, 2).Status, "the start of a file is read under the limits of the whole");
+
         using var other = Open("Mod");
+        Assert.AreEqual("12", Text(other.ReadStart(other.Resolve("a").Winner!, 2)));
+        Assert.AreEqual("12345", Text(other.ReadStart(other.Resolve("a").Winner!, 9)), "all of a shorter file");
         Assert.ThrowsExactly<ArgumentException>(() => stack.Read(other.Resolve("b").Winner!));
         var issued = stack.Resolve("b").Winner!;
         Assert.ThrowsExactly<ArgumentException>(() => stack.Read(issued with { FilePath = Path.Combine(_root, "tig.dat") }));

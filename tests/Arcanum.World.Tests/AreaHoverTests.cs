@@ -47,6 +47,28 @@ public sealed class AreaHoverTests
     }
 
     [TestMethod]
+    public void AMaintainSlotMarksTheBodyOfTheSpellsObjectUntilItIsCleared()
+    {
+        // key 9 is the hero's body, key 5 a dropped item drawn under a key of its own, key 1 an NPC's row.
+        var mark = new AreaMaintainMark();
+        void Mark(string? entity) => mark.Mark(entity, Key(9), [(Key(5), "sword")], id => id switch { "npc" => Row(1, 16), "sword" => Row(2, 5), _ => null });
+        Mark(null);
+        Assert.IsNull(mark.Key);
+        Mark("npc");
+        Assert.AreEqual(Key(1), mark.Key, "a critter by its row");
+        Mark("sword");
+        Assert.AreEqual(Key(5), mark.Key, "an item where it is drawn now, before its map row");
+        Mark(null);
+        Assert.AreEqual(Key(5), mark.Key, "a slot that shows no run keeps the mark");
+        Mark(SessionSpellCaster.Hero);
+        Assert.AreEqual(Key(9), mark.Key, "a tile cast: the caster");
+        Mark("gone");
+        Assert.IsNull(mark.Key, "an object this map does not draw");
+        Mark("npc"); mark.Clear();
+        Assert.IsNull(mark.Key);
+    }
+
+    [TestMethod]
     public void AnAdmittedRowIsPickedOnlyWhereAMovingCommandDrawsIt()
     {
         // ARC-RENDER-033: a placed item without a row of the map is admitted; it is picked where its moving command is drawn.
