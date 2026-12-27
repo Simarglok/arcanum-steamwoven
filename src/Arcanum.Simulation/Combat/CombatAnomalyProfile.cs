@@ -284,6 +284,13 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool BlockedAttackerStandsStill { get; init; }
 
+    /// <summary>
+    /// An order given with Shift whose target is out of reach begins no step, and in the original it still ends the hero's turn of a round: the approach plans again and again within one call of the goal
+    /// runner until the runner's node guard ends the turn (ledger R6263, 0x423560, 0x423D10, 0x4B7C90). Original keeps it; in Steamwoven the order ends and the hero keeps the turn and its action points, for an
+    /// order that could not begin should cost nothing. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool RefusedApproachEndsTurn { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -333,6 +340,7 @@ public sealed record CombatAnomalyProfile
         ActionFramePastLastNeverHits = true,
         ShotStrikesGoneTarget = true,
         BlockedAttackerStandsStill = true,
+        RefusedApproachEndsTurn = true,
     };
 
     /// <summary>Both settings, default first.</summary>

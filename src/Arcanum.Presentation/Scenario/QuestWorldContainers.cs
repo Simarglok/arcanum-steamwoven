@@ -28,12 +28,12 @@ public sealed partial class QuestWorld
     private readonly Dictionary<string, AreaInventoryTarget> _lootTargets = new(StringComparer.Ordinal);
 
     /// <summary>ARC-DEV-4551: the hero's click on a container: the click rules make it the use goal 81, the hero walks within reach and the goal's use opens the loot (the viewer's <c>TryAreaInventoryClick</c>).</summary>
-    public HeroRequestResult ClickContainer(AreaInventoryTarget target)
+    public HeroRequestResult ClickContainer(AreaInventoryTarget target, bool shift = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Kind != AreaInventoryTargetKind.Container) throw new ArgumentException("QUEST_NOT_A_CONTAINER", nameof(target));
         _lootTargets[target.Entity] = target;
-        return Actions.Requests.Apply(new ObjectClickRequest(target.Entity));
+        return Actions.Requests.Apply(new ObjectClickRequest(target.Entity, Shift: shift));
     }
 
     // The frame's safe point of the use goal (the viewer's ProcessUsePending and ActOnInventoryTarget).
