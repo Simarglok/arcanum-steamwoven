@@ -1,4 +1,5 @@
 using Arcanum.Data.Traversal;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
@@ -52,6 +53,25 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
             return (open, open && AreaOccupancyRules.Route(AreaOccupancyRules.Apply(assessment, from, direction, live, dead)) != RouteStepVerdict.Open);
         }
         finally { Release(outer); }
+    }
+
+    /// <summary>The step half of the range test: the target's own tile is not blocked by terrain and the first thing on the first step toward it is no wall. An object or a critter there does not count, and hides a wall behind it; a door
+    /// the walker cannot open counts unless <paramref name="passesDoors"/> (<see cref="NavigationRuleProfile.RangeTestPassesLockedDoors"/>). What stands on the target's tile is not asked. Ledger R6276-4 and R6350.</summary>
+    [OriginalFunction(0x425840, OriginalFunctionScope.Partial)]
+    public bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors)
+    {
+        if (from == target) return true;
+        var there = Chart.ToWorld(target);
+        if (!Contains(from) || Snapshot.Terrain(there)?.Disposition != CardinalTraversalDisposition.Open) return false;
+        var live = occupancy?.Invoke();
+        return Snapshot.FirstBlocker(Chart.ToWorld(from), GridReplay.MapDirection(RoutePlanner.Toward(from, target)), live?.WindowsBlock == true, portals?.Invoke(),
+            o => o.Cell != there && live?.Moved.Contains(o.Key) != true && !(o.ObjectType is AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType && dead?.Invoke(o.Key) == true),
+            cell => cell != there && live is not null && Chart.ToChart(cell) is var at && (live.Occupied.Contains(at) || live.Pieces.Contains(at))) switch
+        {
+            AreaStepBlocker.Wall => false,
+            AreaStepBlocker.Portal => passesDoors,
+            _ => true,
+        };
     }
 
     /// <summary>ARC-WORLD-073 (ledger DC4): a refused step whose deciding blocker is an object other than a wall or portal (a container,
