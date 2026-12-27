@@ -94,9 +94,9 @@ For the admitted isometric source route, the caller supplies map cell,
 camera/view origin, direct instance offsets, action/facing/frame, and render
 state. The source hotspot relation is admitted only when
 `ORF_08000000` is clear: `topLeft = locationXy(mapCell) + instanceOffset +
-(40,20) - effectiveHotspot`, after the source's mirror, binary-float scale,
-cast-to-int truncation toward zero, and (when shrunk) signed `/ 2` truncation
-toward zero transforms; see the [placement evidence](../research/actor-placement-evidence.md)
+(40,20) - effectiveHotspot`, after the original's mirror, single-precision
+scale rounded to the nearest whole number (halves to the even one), and (when
+shrunk) shift right by one ([R6290-1](../research/ledger/ARC-RENDER-6290.md)); see the [placement evidence](../research/actor-placement-evidence.md)
 for domains and operation order. With `ORF_08000000` set, the source instead
 uses cached `RENDER_X/Y/WIDTH/HEIGHT` and returns before current-ART frame
 lookup/hotspot placement. The selected metadata evidence does not establish

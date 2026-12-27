@@ -58,8 +58,10 @@ X is projected X + 1; tiles are at most 78×40 and facades 80×40, cropped to th
 selected frame. There is no sector-edge clip or seam-specific nudge.
 
 An area body uses projected cell corner plus its DATA-selected object offsets
-and `(40,20)`, minus the selected signed hotspot. Serialized scale is checked
-and truncated toward zero before optional shrunk division by two. ART frame
+and `(40,20)`, minus the selected signed hotspot. Serialized scale is checked;
+the scaled size and hotspot are rounded to the nearest whole pixel (halves to the
+even one), then shifted right by one for a shrunk body
+([R6290-1](../research/ledger/ARC-RENDER-6290.md)). ART frame
 offsets remain metadata, not another position correction. Descriptor mirror XOR
 serialized blit-X and independent blit-Y reflect sampling within that rectangle.
 They do not change map-cell depth or grant a different footprint. This is the
