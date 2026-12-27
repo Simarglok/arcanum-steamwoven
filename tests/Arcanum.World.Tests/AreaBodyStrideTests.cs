@@ -67,6 +67,23 @@ public sealed class AreaBodyStrideTests
         }
     }
 
+    // Ledger R5777-3, R5777-4: the jump's time is the body's own vault ART's whatever weapon it shows, by its header alone; a body that jumps no window asks for none.
+    [TestMethod]
+    public void AWindowJumpTakesTheTimeOfTheBodysOwnVaultArt()
+    {
+        Files With(uint art, byte[]? vault) => new(new() { [PathOf(art, 1)] = Art(20, 10, 40), [PathOf(art, AreaBodyMoveArt.Vault)] = vault });
+        var files = With(HumanArt, AreaBodyMoveTests.Art(9, 8, 6, 2, action: 8));
+        var own = files.Arts.Timing(HumanArt, 3, 1)!;
+        Assert.AreEqual((StepDuration.Of(9, 8), StepDuration.Of(7, 8), 125), (own.Vault!.Value, own.VaultEntry!.Value, own.VaultFrameMs));
+        Assert.AreEqual(1, files.Read.Count(read => read == (PathOf(HumanArt, AreaBodyMoveArt.Vault), ArtDecoder.HeaderBytes)));
+        Assert.AreEqual((Human.Vault, Human.VaultEntry), (With(HumanArt, null).Arts.Timing(HumanArt, 0, 0)!.Vault, With(HumanArt, null).Arts.Timing(HumanArt, 0, 0)!.VaultEntry), "a vault that does not read");
+        Assert.AreEqual(StepDuration.Of(7, 8), With(MonsterArt, AreaBodyMoveTests.Art(9, 8, 6, 2, action: 8)).Arts.Timing(MonsterArt, 0, 0)!.VaultEntry, "the monster species that jumps");
+        const uint beast = MonsterArt + (1u << 23);
+        var other = With(beast, AreaBodyMoveTests.Art(9, 8, 6, 2, action: 8));
+        Assert.AreEqual(Human.VaultEntry, other.Arts.Timing(beast, 0, 0)!.VaultEntry);
+        Assert.IsFalse(other.Read.Any(read => read.Path == PathOf(beast, AreaBodyMoveArt.Vault)));
+    }
+
     [TestMethod]
     public void AMissingRunOrStealthArtIsTheWalkAndTheShownWeaponGivesTheStrides()
     {

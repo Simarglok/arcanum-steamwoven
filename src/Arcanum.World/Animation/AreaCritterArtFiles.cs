@@ -1,6 +1,7 @@
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Navigation;
 
 namespace Arcanum.World;
 
@@ -67,7 +68,7 @@ public sealed class AreaCritterArtFiles
     /// The step timing of the body <paramref name="art"/> showing this weapon part and shield (ledger WP1, WP5, HB2; the original's frame step adds the offsets of the file the critter's art id names, whether or not the critter is
     /// seen): the strides of its walk, run and stealth walk, and 4 more frames a second for a dwarf or halfling body (a critter art, class 2, of body 1 or 2; monster and unique NPC arts have no such bonus). The walk has no shield, the
     /// run neither shield nor weapon (MA2). A walk with the weapon that does not read is the walk without it, a stealth walk the one without the shield, then without the weapon; a run or stealth walk the body lacks is its walk at the gait's own rate (MA1); an ART without a stride keeps the
-    /// human's for its gait, and the window jump the human's time. Null when no walk reads or the id is no critter's (the human timing whole). A file is read once and an answer kept.
+    /// human's for its gait. The window jump takes the time and the action frame of the body's own vault ART (ledger R5777-3, R5777-4), the human's without one. Null when no walk reads or the id is no critter's (the human timing whole). A file is read once and an answer kept.
     /// </summary>
     public GaitTiming? Timing(uint art, int weapon, int shield)
     {
@@ -78,7 +79,7 @@ public sealed class AreaCritterArtFiles
     }
 
     // One timing per set of strides and rate bonus, shared by every body that has them: a timing keeps its paces, so a step builds nothing.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(GaitStride Walk, GaitStride Run, GaitStride Sneak, int RateBonus), GaitTiming> Timings = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(GaitStride Walk, GaitStride Run, GaitStride Sneak, (int Frames, int Fps, int Action) Vault, int RateBonus), GaitTiming> Timings = new();
 
     private GaitTiming? ReadTiming((uint Body, int Weapon, int Shield) key)
     {
@@ -92,8 +93,20 @@ public sealed class AreaCritterArtFiles
         if (!sneaked.Reads) sneaked = Stride(key.Body, AreaBodyMoveArt.Sneak, key.Weapon, 0);
         if (!sneaked.Reads) sneaked = Stride(key.Body, AreaBodyMoveArt.Sneak, 0, 0);
         var sneak = sneaked.Reads ? sneaked.Stride ?? human.Sneak : walk;
-        var vault = ActorDiagnosticProfile.HumanFixedArea.Vault!;
-        return Timings.GetOrAdd((walk, run, sneak, HeroBody.RateBonusOf(key.Body)), key => new(key.Walk, key.Run, GaitTiming.BaseSpeed, vault.FramesPerGroup, vault.RawFramesPerSecond, key.RateBonus, key.Sneak));
+        return Timings.GetOrAdd((walk, run, sneak, VaultOf(key.Body), HeroBody.RateBonusOf(key.Body)),
+            static key => new(key.Walk, key.Run, GaitTiming.BaseSpeed, key.Vault.Frames, key.Vault.Fps, key.RateBonus, key.Sneak, key.Vault.Action));
+    }
+
+    // The frames, rate and action frame of the body's vault ART, which clears weapon and shield as every animation 6 to 19 (MA2); the human's for a body that jumps no window or has none that reads.
+    private (int Frames, int Fps, int Action) VaultOf(uint body)
+    {
+        var human = ActorDiagnosticProfile.HumanFixedArea.Vault!;
+        var fallback = (human.FramesPerGroup, human.RawFramesPerSecond, human.ActionFrame);
+        if (!WindowJumpRules.MayJump(body)) return fallback;
+        string path;
+        try { path = AreaDataOwner.CritterArtPath(body | ((uint)AreaBodyMoveArt.Vault << 6), _name); }
+        catch (AreaException) { return fallback; }
+        return _holds(path) && Header(path) is { FramesPerGroup: > 1, FramesPerSecond: > 0 and <= 1000 } own ? (own.FramesPerGroup, own.FramesPerSecond, own.ActionFrame) : fallback;
     }
 
     // Whether the ART file reads, and the way one cycle of it covers (research L7): null when its frames carry no offsets on an axis or a diagonal, or it has no such rotation.

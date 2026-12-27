@@ -258,7 +258,7 @@ public sealed class AreaGridSession : IGridSession
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
             var duration = vault ?? Timing?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, key.Direction) ?? Duration;
             return (GridReplay.Permit(key, live.Coverage, live.Disposition, live.ReasonCode, assessment.EvidenceSha256, duration,
-                    Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait)),
+                    Timing is null ? null : vault is not null ? GaitTiming.VaultProvenance : GaitTiming.Provenance(gait), vault is null ? null : Timing!.VaultEntry),
                 new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait });
         }, validatePresentation);
         if (result.Movement.Status != MovementStatus.Completed) return result;
@@ -311,7 +311,7 @@ internal static class GridReplay
     // Full components, ALL records and gaps remain in evidence. Bounded Simulation
     // codes reference that exact-key record, never truncate it.
     internal static StepAssessmentTiming Permit(AdmissionKey key, CardinalTraversalCoverage coverage, CardinalTraversalDisposition? disposition,
-        string reason, string evidenceSha256, StepDuration duration, string? gait = null)
+        string reason, string evidenceSha256, StepDuration duration, string? gait = null, StepDuration? entry = null)
     {
         var mappedCoverage = coverage switch
         {
@@ -328,7 +328,7 @@ internal static class GridReplay
             _ => throw new InvalidOperationException("GRID_DISPOSITION_INVALID")
         };
         return new(key, mappedCoverage, mappedDisposition, mappedDisposition == AssessmentDisposition.Open ? duration : null,
-            [reason], gait is null ? ["GRID_FULL_DATA_RECORD", evidenceSha256] : ["GRID_FULL_DATA_RECORD", evidenceSha256, gait]);
+            [reason], gait is null ? ["GRID_FULL_DATA_RECORD", evidenceSha256] : ["GRID_FULL_DATA_RECORD", evidenceSha256, gait], mappedDisposition == AssessmentDisposition.Open ? entry : null);
     }
 
     // Deliberate semantic mapping, not an enum cast or compass/ART alias.

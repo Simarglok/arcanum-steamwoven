@@ -733,7 +733,8 @@ public static partial class AiExecutorRules
         if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         // ARC-COMBAT-5628 (0x4B8040, GT230): the current participant's walk covers its tiles at once: one jump over the stored path in Original.
         var at = world.Tile(owner) ?? next;
-        var fast = world.FastWalk(owner);
+        // A window (node 6, 0x427640) comes before the walk of a turn at once, so it is jumped as on any walk; in Original a later tile of the row is not asked.
+        var fast = world.FastWalk(owner) && !world.WindowOn(owner, next);
         if (fast && world.FastWalkIsOneJump) return NpcJump(owner, goal, at, frames, flags, world);
         Consume(world, owner, cost);
         if (fast)
