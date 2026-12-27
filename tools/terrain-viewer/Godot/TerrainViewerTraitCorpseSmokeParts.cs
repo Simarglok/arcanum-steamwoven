@@ -33,6 +33,7 @@ public partial class ViewerToolsApp
 
             var monster = await Polymorph();
             require(_areaSession.Kill(_areaSession.Version, target).Outcome is not null, "the monster is killed");
+            // frames: each iteration steps the synthetic world clock the fall plays on
             for (var i = 0; i < 200 && !(_lyingShows.TryGetValue((map, entity), out var fall) && !DyingPending(map, entity, WorldMilliseconds()) && !fall.Playing(WorldMilliseconds())); i++) await settle(1);
             require(_areaSession.QueryTraitArt(entity) is null, "the death ended Polymorph");
             Lies(own, "killed as a monster", last: true);
@@ -84,8 +85,9 @@ public partial class ViewerToolsApp
 
         async Task<AreaVisualRecord> Polymorph()
         {
-            for (var i = 0; i < 60 && SpellCasterNow() is null; i++) await settle(1);
+            for (long until = 0; SpellCasterNow() is null && SmokeWaiting(ref until);) await settle(1);
             require(SpellCasterNow()?.CastByScript(null, 49, entity, free: true, unresistable: true).Outcome == SpellCastAttemptOutcome.Started, "Polymorph starts on the NPC");
+            // frames: each iteration steps the synthetic world clock the spell begins on
             for (var i = 0; i < 120 && _areaSession!.QueryTraitArt(entity) is null; i++) await settle(1);
             await settle(4);
             require(_areaSession!.QueryTraitArt(entity) is not null && Drawn().RawArt >> 28 == 12, "the NPC is drawn as a monster");

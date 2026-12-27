@@ -57,10 +57,10 @@ internal sealed partial class ViewerBodies
         var extra = _client.ExtraArt()!;
         var frames = (AreaFrameOverlay)_client.AreaFrames();
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
-        var npcs = host?.Scene.Npcs ?? _client.MapNpcs();
+        var mapNpcs = host is null ? _client.MapNpcs() : [];
         foreach (var record in records)
         {
-            if (npcs.FirstOrDefault(n => n.Entity == record.Entity) is not { } npc) continue;
+            if ((host is null ? mapNpcs.FirstOrDefault(n => n.Entity == record.Entity) : host.Scene.Npcs.FirstOrDefault(n => n.Entity == record.Entity)) is not { } npc) continue;
             if (npc.Row.WorldX is null || npc.Row.WorldY is null || _client.CurrentArt(npc.Row) is not { } own) continue;
             var aid = AreaNpcWornArt.TraitArt(own, record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
