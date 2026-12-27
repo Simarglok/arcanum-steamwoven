@@ -147,6 +147,7 @@ public partial class ViewerToolsApp
                 $"the world runs behind the open inventory ({WorldMilliseconds() - open} ms for ten frames, paused {tap.Flags.Paused})");
             InventoryKey(Key.I);
             Require(!InventoryOpen, "I closed the inventory again");
+            RunPadPauseSmoke(Production, () => tap.Flags.Paused, Require);
             OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay);
             Require(MainMenuOpen && WorldMenuPause, "the Esc menu is open and is the pause source");
             Production(16);

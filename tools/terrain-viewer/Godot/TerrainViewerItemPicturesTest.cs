@@ -27,7 +27,7 @@ public static partial class TerrainViewerSelfTest
             for (var i = 0; i < hd.Length; i += 4) if (hd[i + 3] > 0) hd[i + 1] = green;
             return new("art/item/i_test.art", new(HdInterfaceKey.Identity("art/item/i_test.art", new byte[160]), palette, W, H, frame.Rgba), hd, 0);
         }
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-6180-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-6180-selftest-");
         var control = new Control { Size = new(64, 64) };
         try
         {

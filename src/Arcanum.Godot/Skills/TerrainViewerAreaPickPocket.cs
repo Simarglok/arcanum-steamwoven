@@ -53,7 +53,7 @@ public partial class TerrainViewerApp
     // ARC-DEV-184 (MIG13 S12d): a Steal or Plant is the skill goal 33 → 86 of the table; the attempt it asks for waits here for the frame's next safe point.
     private (string Npc, string Item, bool Plant)? _pickPocketPending;
     // A Steal or Plant press whose attempt has not been made yet (the status line says "trying" meanwhile).
-    private bool _pickPocketTrying;
+    private protected bool _pickPocketTrying;
 
     private string PickPocketTargetOf(string npc) => "pp:" + npc;
 

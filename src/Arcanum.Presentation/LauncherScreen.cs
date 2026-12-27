@@ -116,6 +116,9 @@ public sealed class LauncherScreen
     /// <summary>ARC-UI-3453: the three start-up movies skipped (off by default), stored by Play.</summary>
     public void SetSkipStartupMovies(bool on) { Settings = Settings with { SkipStartupMovies = on }; Notice = null; }
 
+    /// <summary>Whether the launcher looks for a newer build at its start. (ARC-DEV-6399)</summary>
+    public void SetLookForUpdates(bool on) { Settings = Settings with { LookForUpdates = on }; Notice = null; }
+
     /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by Play and used from that start on.</summary>
     public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
 

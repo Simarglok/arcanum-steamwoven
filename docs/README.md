@@ -62,7 +62,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Crash Site day/night ambient and cave lighting (ARC-RENDER-010, ARC-RENDER-012)](rendering/area-lighting.md)
 - [Actor anchor and original wall fade (ARC-RENDER-011)](rendering/terrain-viewer.md#actor-anchor-and-wall-fade-arc-render-011)
 - [ARC-RENDER-008 passability overlay](rendering/passability-overlay.md)
-- [HD presentation contract: scaled crop, Legacy anchors, per-frame fallback, toggle (ARC-RENDER-013) — no HD runtime yet](rendering/hd-presentation-contract.md)
+- [HD presentation contract: scaled crop, Legacy anchors, per-frame fallback, toggle (ARC-RENDER-013)](rendering/hd-presentation-contract.md)
 - [HD interface art: U1/U2 methods and rules](rendering/hd-interface-art.md)
 - [HD pack gap census: interface arts, fonts, portraits and bitmaps the installed pack still lacks (ARC-RES-2946)](rendering/hd-pack-gap-census.md)
 - [HD pack quality audit of icons and pictures per category: spells, icons, schematics, cursors, portraits, with a recommended source each (ARC-RES-3144)](rendering/hd-pack-picture-quality-audit.md)
@@ -74,6 +74,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Original look of the inventory, loot, character, logbook and world-map windows (ARC-UI-051: plan; inventory done; ARC-UI-052: loot done; ARC-UI-065: steal done)](ui/original-windows.md)
 - [ARC-UI-001 display/UI validation](input/display-ui-validation.md)
 - [Gamepad prototype evidence](input/gamepad-prototype.md)
+- [Gamepad interface concept](ui/console-interface/README.md): references, rules and the inventory of our screens (ARC-GPAD-6418)
 - [Synthetic movement study](input/gamepad-movement-study.md)
 - [Bounded local-pathfinding study](input/arcanum-pathfinding-study.md)
 

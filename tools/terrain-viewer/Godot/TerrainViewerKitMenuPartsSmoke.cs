@@ -230,7 +230,7 @@ public partial class ViewerToolsApp
     private async Task WithoutMenuPartAsync(string tag, SteamwovenFullScreenPlan plan, string part, Action redraw, Func<bool> ownArts, string kitRoot, Func<int, Task> frames, Action<bool, string> require)
     {
         // The whole set with one record less: only the manifest is written anew, the pictures are links to the smoke's set.
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-without-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-without-");
         try
         {
             var name = SteamwovenKitSet.FolderName(plan.Layout.Step);

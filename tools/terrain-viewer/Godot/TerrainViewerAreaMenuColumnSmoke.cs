@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
     // to edge, black beside it), at each size of ARC_STEAMWOVEN_SIZES (default: the AC5 sizes, 2560x1440, 1920x1080, 2560x1600, 1920x1200, 3440x1440, 1280x800): the plate's scale and place, the black rectangles,
     // the pointer hitting the labels where they are drawn (the full-screen windows) and not on the black, the pixels of the black side. ARC_AREA_MENU_CAPTURE=PATH.png also saves
     // PATH-column-WINDOW-WxH.png and, ARC-DEV-2672, the main and options windows in the Original look (the HD option off, no plan) as PATH-legacy-WINDOW-WxH.png, with no layout checks (local, never in git).
-    // The options window's Video and Sound pages are saved in both looks too, as PATH-column-options-video-WxH.png and -sound- (the Game page is the window's own picture). (ARC-DEV-5971)
+    // The options window's Video, Sound and Controls pages are saved in both looks too, as PATH-column-options-video-WxH.png, -sound- and -controls- (the Game page is the window's own picture). (ARC-DEV-5971)
     // The window is not resized: the root viewport takes the size as its logical render target.
     private static bool ColumnMenuSmokeOn() => System.Environment.GetEnvironmentVariable("ARC_AREA_MENU_COLUMN") is { Length: > 0 } value && value != "0";
 
@@ -43,7 +43,7 @@ public partial class ViewerToolsApp
         async Task SaveOptionsPagesAsync(string look, Vector2I size)
         {
             if (capture is null) return;
-            foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound })
+            foreach (var page in new[] { AreaOptionsPage.Video, AreaOptionsPage.Sound, AreaOptionsPage.Controls })
             {
                 ShowOptionsPageForSmoke(page, require);
                 await SaveAsync($"{look}-options-{page.ToString().ToLowerInvariant()}-{size.X}x{size.Y}");
@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
                 if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
                 {
                     // ARC-UI-2461: every step the sizes need, written before the store reads any (a step is read once).
-                    syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-menu-").FullName;
+                    syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-menu-");
                     foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, options)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                     SteamwovenKitStore.UseRoot(syntheticKit);
                 }
@@ -249,7 +249,7 @@ public partial class ViewerToolsApp
             if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
             {
                 // ARC-UI-3038: every step the sizes need, written before the store reads any (a step is read once).
-                syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-save-").FullName;
+                syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-save-");
                 foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, SteamwovenLayoutOptions.ColumnOriginal)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                 SteamwovenKitStore.UseRoot(syntheticKit);
             }
@@ -410,7 +410,7 @@ public partial class ViewerToolsApp
             SteamwovenHud.Options = options;
             if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_KIT_SYNTHETIC") == "1")
             {
-                syntheticKit = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-menu-").FullName;
+                syntheticKit = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-menu-");
                 foreach (var step in ColumnMenuSizes().Select(size => SteamwovenColumnMenu.Plan(size.X, size.Y, options)!.Layout.Step).Distinct()) WriteSyntheticKitSet(syntheticKit, step);
                 SteamwovenKitStore.UseRoot(syntheticKit);
             }

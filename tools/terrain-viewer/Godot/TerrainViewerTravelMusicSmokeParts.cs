@@ -73,6 +73,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            _keptWorldRoute.Clear(); // the journey broken off here is not the next stage's
             session.SelectRules(rules);
             if (CurrentSoundSector() is { } at) _sound.EnterAreaMapSound(at.Map);
         }

@@ -71,10 +71,23 @@ public static class AreaOptionChange
                 return Save(current with { Pad = chosen.Pad, Touch = chosen.Touch });
             case AreaOption.PromptStyle:
                 return Enum.IsDefined((PromptStyle)value) ? Save(current with { Prompts = (PromptStyle)value }) : Refused("no such prompt style");
+            case AreaOption.PadPause: return Switch(value, () => Pads(current, pads => pads with { PauseRealTime = value == 1 }));
+            case AreaOption.PadHolds:
+                return Enum.IsDefined((PadHoldMode)value) ? Save(Pads(current, pads => pads with { Holds = (PadHoldMode)value })) : Refused("no such way to hold");
+            case AreaOption.LeftDeadzone or AreaOption.LeftSensitivity or AreaOption.RightDeadzone or AreaOption.RightSensitivity:
+                if (value < 0 || value > StickTuning.Max) return OutOfRange;
+                return Save(Pads(current, pads => option switch
+                {
+                    AreaOption.LeftDeadzone => pads with { LeftStick = pads.LeftStick with { Deadzone = value } },
+                    AreaOption.LeftSensitivity => pads with { LeftStick = pads.LeftStick with { Sensitivity = value } },
+                    AreaOption.RightDeadzone => pads with { RightStick = pads.RightStick with { Deadzone = value } },
+                    _ => pads with { RightStick = pads.RightStick with { Sensitivity = value } },
+                }));
             default: return Refused(option + " is not offered");
         }
     }
 
+    private static AreaGameSettings Pads(AreaGameSettings current, Func<PadPreferences, PadPreferences> changed) => current with { PadPreferences = changed(current.PadPreferences) };
     private static AreaOptionPlan OutOfRange => Refused("out of range");
     private static AreaOptionPlan Refused(string why) => new(AreaOptionRoute.Refused, why);
     private static AreaOptionPlan Save(AreaGameSettings settings) => new(AreaOptionRoute.Settings, Settings: settings);

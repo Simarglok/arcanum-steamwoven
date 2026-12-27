@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
         async Task Draw() { await Frame(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-1398-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-1398-");
         _saveLibraryForSelfTest = new(saves);
         var aiBefore = _aiForSmoke;
         try

@@ -159,6 +159,8 @@ public partial class TerrainViewerApp
     private protected bool WorldModal => PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
     // ARC-DEV-126: the one raiser of the pause is the Esc menu and a save or load list (TL23); the options screen the menu leads to is under it. `_mainMenu` covers the frames in which the menu's panel is hidden while it waits for the save list to open.
     private protected bool WorldMenuPause => QuitAsking || ((MainMenuOpen || SaveListOpen || _mainMenu is not null) && _mainMenu is not { OpenedByOptionsKey: true }); // ARC-DEV-2270: the quit box freezes the clocks as the original's modal loop does (exe 0x51EA60 runs no ping) // ARC-UI-2026: the O key's options window does not pause (0x541180 kind 4)
+    // The one pause of the frame drivers: the menu's, or a pad scheme's while the player looks at a window or picks a target.
+    private protected bool WorldPause => WorldMenuPause || PadPauseHeld;
     // ARC-DEV-126: the death cover and its slide show are frames in which the original does not ping (TL25): no stamp is observed and no clock moves.
     // ARC-RENDER-1170: a movie is such a frame too (TL25).
     private protected bool WorldFrozenFrame => HeroDeathCovering || MovieCovering;
@@ -221,12 +223,12 @@ public partial class TerrainViewerApp
         QuarantineWorld();
     }
     private protected void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
-    private protected InputContext WorldContext(double delta = 0, bool advance = false) => new(
+    private protected InputContext WorldContext(double delta = 0, bool advance = false) => Controllers.Tune(new(
         CameraDeadzone: _worldSettings.CameraDeadzone, ActorDeadzone: _worldSettings.ActorDeadzone,
         CameraSensitivity: _worldSettings.CameraSensitivity, ActorSensitivity: _worldSettings.ActorSensitivity,
         Delta: delta, Zoom: _camera?.State.Zoom ?? 1, InvertCameraX: _worldSettings.InvertCameraX,
         InvertCameraY: _worldSettings.InvertCameraY, Modal: WorldModal || WorldUiFocus, AdvanceTime: advance)
-    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView };
+    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView });
 
     private protected void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
     /// <summary>ARC-RENDER-3362: the frame of a window without complete input (no focus): quarantine, then the frame's neutral advance, with one publication of the

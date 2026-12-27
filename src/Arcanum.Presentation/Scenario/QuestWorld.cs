@@ -446,7 +446,7 @@ public sealed partial class QuestWorld : IDisposable
     private void Observe()
     {
         foreach (var asked in Actions.TalkAsked.ToArray())
-            if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) is { } speaker) Dialog.Request(speaker);
+            if ((Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) ?? Talk.Greeters.Named(asked)) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
         OpenAskedContainers();
         OpenHeartbeatTalk();

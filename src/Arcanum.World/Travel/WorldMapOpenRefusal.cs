@@ -17,6 +17,6 @@ public enum WorldMapOpenRefusal
     Loading,
     /// <summary>The project's: a change of map is under way.</summary>
     TransferPending,
-    /// <summary>The project's: the hero is between two cells.</summary>
+    /// <summary>The project's: the hero is between two cells; its walk ends and the press is kept (<see cref="WorldMapPressStep.StopHero"/>).</summary>
     HeroMoving,
 }

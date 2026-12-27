@@ -17,7 +17,7 @@ public partial class ViewerToolsApp
     // makes F8 fail and keeps the running session and map. Uses a temporary slot, never the player's quick save.
     private async Task RunAreaQuickSaveSmokeAsync()
     {
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-world-011-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-world-011-");
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         var messageShift = _messageClockShiftForSelfTest;
         _worldFocusSimulationForSelfTest = true;

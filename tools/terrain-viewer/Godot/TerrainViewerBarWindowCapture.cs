@@ -40,7 +40,7 @@ public partial class ViewerToolsApp
     /// <summary>The kit variant's part of a capture run: the chosen windows over the kit that the full variant writes (ARC_STEAMWOVEN_KIT_LOOK lays the real parts in it).</summary>
     private async Task CaptureKitWindowsAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-steamwoven-kit-windows-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-steamwoven-kit-windows-");
         var written = new HashSet<SteamwovenStep>();
         try
         {

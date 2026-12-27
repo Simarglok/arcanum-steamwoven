@@ -54,6 +54,7 @@ World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party
 World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals
+World,AreaGreeters.cs,Dialog
 World,AreaGreeting.cs,Dialog
 World,AreaGuardWitnesses.cs,Ai
 World,AreaHealingItems.cs,Skills
@@ -128,6 +129,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
+World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
@@ -224,6 +226,7 @@ World,IAreaEventObjects.cs,Events
 World,IAreaHeroPush.cs,Combat
 World,InterfaceBarVisibility.cs,Hud
 World,InterfaceMode*.cs,Interface
+World,KeptWorldRoute.cs,Travel
 World,LightAnimationProbe.cs,Diagnostics
 World,LoadedSectorChart.cs,Residency
 World,MapResidentRows.cs,Maps

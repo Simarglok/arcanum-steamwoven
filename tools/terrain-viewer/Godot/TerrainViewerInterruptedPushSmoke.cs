@@ -302,7 +302,7 @@ public partial class ViewerToolsApp
 
     private async Task RunHeroOffsetSaveAsync((int X, int Y) offset, CellCoord cell, Func<string, Task> shot, Func<Task> frame, Action<bool, string> require)
     {
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-world-5697-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-world-5697-");
         var library = _saveLibraryForSelfTest;
         _saveLibraryForSelfTest = new(directory);
         try
