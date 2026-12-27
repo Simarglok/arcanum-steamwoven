@@ -4,7 +4,7 @@ using Arcanum.Simulation.Goals;
 namespace Arcanum.World;
 
 /// <summary>
-/// The body clip of an NPC's action goal (the skill 34 and 86, the throw 37) as the AI host started it: at <see cref="StartMs"/> on the host's animation clock, for the run <see cref="Run"/>, with the ART read and its
+/// The body clip of an NPC's action goal (the skill 34 and 86, the throw 37, the cast 83) as the AI host started it: at <see cref="StartMs"/> on the host's animation clock, for the run <see cref="Run"/>, with the ART read and its
 /// <see cref="ActionClip"/>. It belongs to its run: whatever ends the run (a refused attempt, an interrupt, a death) ends the picture.
 /// </summary>
 public sealed record AreaAiActionPlay(GoalHandle Run, long StartMs, AreaAiAttackArt Art, ActionClip Clip)

@@ -4,7 +4,8 @@ namespace Arcanum.Data;
 
 public static class ArtDecoder
 {
-    private const int HeaderBytes = 132;
+    /// <summary>The size of an ART's fixed header, which <see cref="InspectHeader"/> reads.</summary>
+    public const int HeaderBytes = 132;
     private const int PaletteBytes = 256 * 4;
     private const int FrameHeaderBytes = 28;
 
@@ -17,6 +18,15 @@ public static class ArtDecoder
             frames[index] = layout.Frames[index].ToMetadata(artBytes);
         }
         return new ArtMetadata(layout.Header, frames, layout.TrailingBytes);
+    }
+
+    /// <summary>The header of an ART from its first <see cref="HeaderBytes"/> bytes: its frames, action frame and rate. The palettes and frames after it are not looked at.</summary>
+    public static ArtHeader InspectHeader(ReadOnlySpan<byte> start, ArtDecoderOptions? options = null)
+    {
+        options ??= new ArtDecoderOptions();
+        options.Validate();
+        if (start.Length < HeaderBytes) throw new ArtFormatException("ART header is truncated.");
+        return ParseHeader(start, options, out _);
     }
 
     [OriginalFunction(0x51B710, OriginalFunctionScope.Partial)]

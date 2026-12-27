@@ -138,9 +138,16 @@ public sealed class AreaExtraArt : IDisposable
     private AreaCritterArtFiles? _critterFiles;
 
     /// <summary>ARC-RENDER-5131: whether the file a critter, monster or unique NPC art id names is in the content (<see cref="AreaCritterArtFiles"/>); yes for a monster or unique NPC while its name table does not read (nothing is known then).</summary>
-    public bool CritterArtExists(uint aid) =>
-        (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is null
-        || (_critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null)).Exists(aid);
+    public bool CritterArtExists(uint aid) => !CritterNamesRead(aid) || CritterFiles.Exists(aid);
+
+    /// <summary>The ART that times an attack, a skill or a throw of the body <paramref name="aid"/> (<see cref="AreaCritterArtFiles.Armed"/>); null also while the name table of a monster or unique NPC does not read.</summary>
+    public AreaAiAttackArt? CritterArmedArt(uint aid, AreaAiAttackArtRequest wanted) => CritterNamesRead(aid) ? CritterFiles.Armed(aid, wanted) : null;
+
+    private AreaCritterArtFiles CritterFiles => _critterFiles ??= new(MappedName, path => _stack.Resolve(path).Winner is not null,
+        path => _stack.Resolve(path).Winner is { } winner && _stack.ReadStart(winner, ArtDecoder.HeaderBytes) is { Status: ContentReadStatus.Read } read ? read.Bytes : null);
+
+    private bool CritterNamesRead(uint aid) =>
+        (aid >> 28) switch { 12 => Table(AreaMappingRole.MonsterNames), 13 => Table(AreaMappingRole.UniqueNpcNames), _ => _noTable } is not null;
 
     private static readonly IReadOnlyDictionary<int, string> _noTable = new Dictionary<int, string>();
 

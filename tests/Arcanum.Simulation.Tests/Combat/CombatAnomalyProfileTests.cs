@@ -42,6 +42,7 @@ public sealed class CombatAnomalyProfileTests
         Assert.AreEqual((false, true), (steamwoven.ActionFramePastLastNeverHits, original.ActionFramePastLastNeverHits));
         // ARC-MAGIC-5714: PF16's switch.
         Assert.AreEqual((false, true), (steamwoven.ShotStrikesGoneTarget, original.ShotStrikesGoneTarget));
+        Assert.AreEqual((false, true), (steamwoven.BlockedAttackerStandsStill, original.BlockedAttackerStandsStill));
         CollectionAssert.AreEqual(new[] { steamwoven, original }, CombatAnomalyProfile.All.ToArray());
         Assert.AreSame(original, CombatAnomalyProfile.FromName("original"));
         Assert.AreSame(steamwoven, CombatAnomalyProfile.FromName("steamwoven"));

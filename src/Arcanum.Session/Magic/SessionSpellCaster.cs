@@ -591,10 +591,12 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         return true;
     }
 
-    // ARC-DEV-301: an ending of a critter's (or any object's) runs, told once the run rules are idle (the ending of a critter inside a spell's damage is deferred to the end of the outer action; a run being processed is then not left alone).
+    // ARC-DEV-301: an ending of a critter's (or any object's) runs, told once the run rules are idle (the ending of a critter inside a spell's damage is deferred to the end of the outer action).
+    // An object that goes while a run's action is processed (its damage kills, or a script that the damage runs) ends every run but that one, so the run is remembered here; the ending of a
+    // fainted source (0x457450) has no such exception (0x459740, ARC-MAGIC-6274).
     private void QueueRunEnd(SessionSpellRunActionKind kind, string id)
     {
-        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((kind, id, -1));
+        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((kind, id, kind == SessionSpellRunActionKind.ObjectGone ? _owner.ProcessedSpellRun() : -1));
     }
 
     /// <summary>ARC-DEV-301 (0x4A8570's step 15, 0x457450): the AI gate ends the spells the NPC maintains once its leader is gone or out of combat mode: every run it is the source of, but those of technology or with item triggers and no maintenance period, ends by event.

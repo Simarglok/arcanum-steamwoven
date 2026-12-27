@@ -154,6 +154,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public HashSet<CellCoord> NoticedTraps { get; } = [];
     public bool NoticesTrap(CellCoord cell) => NoticedTraps.Contains(cell);
     public void NextTurnDecides() => Round?.Invoke()?.StepNextTurn();
+    public void EndHeroTurn() => Round?.Invoke()?.EndTurnOfRefusedOrder();
     public IAreaHeroPush? Push { get; internal set; }
     public GaitTiming? GaitTiming => _actor.AreaGaitTiming;
     public void SetTurnedFacing(int octant, NeighborDirection from) => _actor.TurnedFacing = (octant, from);
@@ -231,6 +232,10 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public bool HeroFellDown => Knockdown?.FellDown == true;
     public bool HeroStandsUp => Knockdown?.StandsUp != false;
     public bool HeroStateMayWait(bool getUp) => Knockdown?.MayWait(getUp) == true;
+
+    /// <summary>The targets of the uses, loots and pickups that a Shift click ended out of reach (the viewer's status line says so).</summary>
+    public List<string> NoWalkEnds { get; } = [];
+    void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) => NoWalkEnds.Add(target);
 
     // ---- IHeroPorts: the throw goal 37 (ARC-DEV-4552); null until the world asks for a throw ----
     internal Arcanum.Simulation.Ai.AiAttackSwing? ThrowSwing { get; set; }

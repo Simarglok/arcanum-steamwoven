@@ -2437,10 +2437,10 @@ The cover itself shows in the game since [#5916](https://github.com/Simarglok/ar
 
 ## ARC-UI-5865 — a trap's shot is heard (2026-12-27)
 
-A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). Save the game first, turn the music down.
+A trap that shoots an arrow is heard when it goes off and when the arrow strikes (issue #5865). The original strikes with the sound of a fist; ours is an arrow's in both rule modes by your decision of 2026-12-27 (issue #6295), so the sound of the strike differs from the original on purpose. Save the game first, turn the music down.
 
-| # | Step | Expected, as in the original | Status |
+| # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one dull blow when the arrow arrives. The blow comes from the place the arrow came from, not from the hero. | open |
-| 2 | Load, put on metal body armour and do the same. | The blow is a knock on metal. | open |
+| 1 | In Bessie Toone's mine at Shrouded Hills walk onto an arrow trap and stand still. | A bow is heard at the hero as the trap goes off, then one knock of wood on the body when the arrow arrives, not a punch. It is the same in Original and Steamwoven. The knock comes from the place the arrow came from, not from the hero. | open |
+| 2 | Load, put on metal body armour and do the same. | The arrow knocks as wood on metal. | open |
 | 3 | Load, step onto the trap and run on out of the arrow's line. | The bow is heard. If the arrow hits nothing, there is no second sound. | open |

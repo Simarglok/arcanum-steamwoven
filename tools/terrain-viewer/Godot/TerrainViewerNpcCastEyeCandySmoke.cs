@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // An NPC's cast eye candy is drawn on its body in every frame of its casting goal's play and in none after it, and its light stands with it.
+    // An NPC's cast eye candy is drawn on its body in every frame of its casting goal's play and in none after it, and its light stands with it. Then the casting animation on a body (<see cref="KerghanCastClipAsync"/>).
     // Who has it and when it starts and ends is the headless QuestScenarioNpcCastEyeCandyRealDataTests'; here is the draw. ARC_NPC_CAST_CAPTURE (an absolute directory) keeps three PNGs of the play; they stay local
     // (derived from the player's art).
     private async Task RunNpcCastEyeCandySmokeAsync(TerrainLoadResult? mapMode)
@@ -96,7 +96,8 @@ public partial class ViewerToolsApp
             Require(lit >= frames - 1, $"and keeps its light: {lit} of {frames} frames");
             Require(off == 0, $"on the tile of the body: {off} frames off it");
             Require(ShownEyeCandyHost?.Shown().Any(s => s.Owner == npc!.Entity && s.Goal == GoalType.AttemptSpell) != true, "and it is gone with the goal");
-            GD.Print($"ARC-MAGIC-5760 native-smoke npc-cast PASS {_readyMapName} proto={npc!.Row.PrototypeNumber} spell={cast} frames={frames} drawn={drawn} lit={lit}");
+            var clip = await WithAreaSmokeCameraHeld(() => KerghanCastClipAsync(host, npc!.Entity, TechSmokeFrame, Require));
+            GD.Print($"ARC-MAGIC-5760 native-smoke npc-cast PASS {_readyMapName} proto={npc!.Row.PrototypeNumber} spell={cast} frames={frames} drawn={drawn} lit={lit} {clip}");
         }
         finally
         {
