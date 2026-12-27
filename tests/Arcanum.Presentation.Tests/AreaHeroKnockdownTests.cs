@@ -143,17 +143,17 @@ public sealed class AreaHeroKnockdownTests
         session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
         live.DownRun = DyingRun(Arcanum.Simulation.Combat.DyingAnimationRules.FallDown, lying: false);
         live.Ms += 1; host.Tick();
-        Assert.IsTrue(host.MayWait(getUp: false), "the dying goal waits for the fall");
+        Assert.IsTrue(host.MayWait(getUp: false) && host.DyingPending, "the dying goal and the pool of blood wait for the fall");
         live.Ms += lies ? 60_000 : 150; host.Tick();
         Assert.AreEqual(lies ? AreaKnockdownStage.Down : AreaKnockdownStage.Falling, host.Stage);
         Assert.AreEqual(Arcanum.Session.GameSessionDisposition.Changed, session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, FullRaise).Disposition);
-        Assert.IsFalse(host.MayWait(getUp: false), "the dying goal of a living hero has no fall to wait for");
+        Assert.IsFalse(host.MayWait(getUp: false) || host.DyingPending, "the dying goal and the pool of a living hero have no fall to wait for");
         live.Ms += 1; host.Tick();
         Assert.AreEqual((AreaKnockdownStage.Standing, 0, 1), (host.Stage, live.Charges, live.GotUps));
         Assert.IsNull(host.Pose);
         live.DownRun = null;
         live.Ms += 1; host.Tick();
-        Assert.AreEqual(AreaKnockdownStage.Standing, host.Stage);
+        Assert.IsTrue(host is { Stage: AreaKnockdownStage.Standing, DyingPending: false }, "a pool still pending here would be left at the hero's next faint");
     }
 
     [TestMethod]

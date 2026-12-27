@@ -88,6 +88,11 @@ public sealed class AreaHeroKnockdownHost
     /// <summary>The hero stands on its feet: nothing falls, lies or gets up.</summary>
     public bool StandsUp => !_knockdown.Lying;
 
+    /// <summary>
+    /// The dead hero's fall has not ended yet, so its pool of blood waits for it. A hero raised under its fall waits no more: the original's dying goal goes on over the raise and leaves the pool (ledger BP11); it ends early here.
+    /// </summary>
+    public bool DyingPending => _live.Session?.QueryHeroLife()?.Status.IsDead == true && _knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Falling;
+
     /// <summary>The hero lies or is down in the session: it takes no world command.</summary>
     // ARC-DEV-189: a knock-down result on a conscious hero lies from the start of its goal 62 (the forced fall), before the drawn fall plays; the get-up stage is the machine's Lying.
     public bool LyingDown => _knockdown.Lying || _forcedDown || _live.Session?.QueryHeroLife()?.Status is { IsDead: true } or { IsUnconscious: true }

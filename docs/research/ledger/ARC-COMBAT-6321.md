@@ -13,6 +13,6 @@ It continues HL4 ([skills](skills.md)) and [R5781-1](ARC-COMBAT-5781.md).
 A dying goal that outlives the raise runs to its end without a pose. In the original it plays the frames of the standing art once; and a raise in the 5 ms before the goal's first step would still let the living critter play its death. Neither is built.
 
 **The hero** (ARC-COMBAT-6345, built 2026-12-28 in both rule modes in `AreaHeroKnockdownHost`): the row was read again for a PC (F1, one reader), and the branch is the same for both. A hero seen dead that lives again stands at the
-next step: no get-up, no action points, in a round too. Its dying goal, if it still runs, ends at its next step instead of playing on over the standing art, so the hero takes commands a little earlier than in the original.
-Not built: the raised critter that stands while unconscious (maximum fatigue 10 or less); the hero falls as in any faint.
+next step: no get-up, no action points, in a round too. Its dying goal, if it still runs, ends at its next step instead of playing on over the standing art, so the hero takes commands, and its pool of blood lies (BP11), a little earlier than in the original.
+Not built: the raised critter that stands while unconscious (maximum fatigue 10 or less); the hero falls as in any faint. A hero that lies in a faint and is killed and raised between two world steps is never seen dead and gets up.
 That a follower can raise the dead hero in play is read in [R6345-1](ARC-COMBAT-6345.md).
