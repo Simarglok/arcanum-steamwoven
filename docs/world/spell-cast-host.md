@@ -476,7 +476,10 @@ Code: [`MaintainBarRules`](../../src/Arcanum.Simulation/Magic/MaintainBarRules.c
    the run's end frees the slot. An empty or stopping slot does nothing. The stopping state is a session change even when the interrupt
    changes no run.
 5. **Hover** (MB6). The pointer entering a slot that shows a run describes its spell as the hotkey bar's spell entry does (the spell's
-   hint, or its name in a pane's text area).
+   hint, or its name in a pane's text area). The text never names the spell's object; that object is marked on the map as if the pointer were on it
+   (`AreaMaintainMark`, 0x43C270): the target, else the newest summoned object, else the caster. A critter gets the hover's rings, the hero white ones; an
+   item, door, container or scenery its second draw. The mark stays after the pointer leaves the slot, until it meets the world, a follower's portrait
+   is entered, a dialog or the game menu starts, or a game is loaded. An open dialog refuses the hover.
 6. **Look** (MB8). A slot holding a run (showing or stopping) draws the spell's icon (`HotkeyBarRules.SpellIcon`, idle frame, the down
    frame while held); an open empty slot its art 188 + i; a closed slot art 188 + i with SP_Plugged 628 + i one pixel up and left, and
    takes no pointer. The arts load with the bars' art, the icons with the hotkey bar's.
@@ -616,7 +619,7 @@ Owner decisions 2026-10-20, 2026-10-21 and 2026-10-27: every difference is docum
 | A broken item's inventory art carries the destroyed bit 10 (DU4), whose effect on the drawing was not read. | Drawn as stored; the bit is ignored. | — (not ready) |
 | A full maintain bar, or one with no open slot, writes the run into slot −1 (a neighbouring variable) and answers that it took it; more than five open slots (intelligence 24 and above) index past the table (MB3, MG12). | A full bar refuses the run, so the scheduler ends it; at most five slots open. With intelligence 24 and above the cap allows a sixth maintained spell, which ends at its first tick. | — (out-of-bounds write, fixed in both modes by the owner rule of 2026-10-17) |
 | The maintain bar is saved with the game (MB9). | Saved with its settled runs (ARC-DEV-210). | — |
-| Hovering a maintain slot also marks the run's target (or first target, or parent) as the hovered object (0x43C270, MB6). | Only the spell's description. | — (not ready) |
+| An item picked up from the ground while a maintained spell holds it keeps its old location, so hovering the slot tints the tile where it lay (MB6, inferred). | No mark for an item that is not on the map. | — (a stale-position slip, fixed in both modes) |
 | A freed run whose bar note never came keeps its slot, and the next run given its id shows there (no such path read). | A slot whose run the table no longer holds is emptied. | — (technical guard) |
 
 Recorded for MT20a-2, which plays the goals (F1, one reader):
@@ -954,8 +957,7 @@ The session keeps the NPC flags (`obj_f_npc_flags`, field 0x118) a spell or the 
   0x57C080, IP7–IP9): later slices of ARC-UI-016. The host runs an item's own spells with the item as source since ARC-MAGIC-020
   ([item spell triggers](item-spell-triggers.md)); the weapon's spell pane is [above](#the-weapons-spell-pane-arc-ui-016).
 - The weapon's pane draws no spell icons and shows no hover description (0x5507E0).
-- The maintain bar (ARC-MAGIC-026): the hovered object of a slot's hover (0x43C270), the bar's save with the runs (MT9b), the
-  multiplayer stop message and the second set of slot buttons in their own windows (0x5C6E90, the compact interface).
+- The maintain bar (ARC-MAGIC-026): the multiplayer stop message and the second set of slot buttons in their own windows (0x5C6E90, the compact interface).
 - The pick's stand-ins (ARC-MAGIC-021): the hero is no drawn pick target, so the pick finds it only through its tile; the order of
   the objects on one tile is the host's (the hero, then the map's rows in file order; the original's sector list order is not
   read); the dead critters seen through are the whole map's, where the original takes those in a window-sized rectangle around the

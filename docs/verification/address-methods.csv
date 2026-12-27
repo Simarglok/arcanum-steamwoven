@@ -547,6 +547,7 @@ Arcanum.Simulation,LineRange,,exempt,reference
 Arcanum.Simulation,LineRotation,,pending,
 Arcanum.Simulation,Lower,,pending,
 Arcanum.Simulation,MageBackgroundAdjustment,,pending,
+Arcanum.Simulation,MarkedObject,,exempt,reference
 Arcanum.Simulation,NearDeathOfHit,,pending,
 Arcanum.Simulation,Need,,pending,
 Arcanum.Simulation,Neighbor,,pending,
@@ -842,6 +843,7 @@ Arcanum.TerrainViewer,WeaponBarSlotReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,MaintainMarkSmokeAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionAttackClick,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionOnLineOfFire,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference

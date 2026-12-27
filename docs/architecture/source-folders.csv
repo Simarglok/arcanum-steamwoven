@@ -99,6 +99,7 @@ World,AreaLootArt.cs,Items
 World,AreaLootMoves.cs,Items
 World,AreaMadeItems.cs,Items
 World,AreaMainMenuTexts.cs,Menus
+World,AreaMaintainMark.cs,Interface
 World,AreaMapChange.cs,ChangeOfPlace
 World,AreaMapGoalHandOff.cs,ChangeOfPlace
 World,AreaMapLoad*.cs,Maps

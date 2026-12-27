@@ -173,6 +173,8 @@ public sealed class SessionSpellSummonTests
         CollectionAssert.AreEquivalent(new[] { 6, 7, 8, 9, 10 }, pieces.Select(p => p.Cell.X).ToArray());
         Assert.IsTrue(pieces.All(p => p.Prototype == Piece && p.Cell.Y == 5 && p.Run == run && p.Summoner == SessionSpellCaster.Hero && p.SpellFlags == SessionCreatedObject.SummonedFlag));
         Assert.AreEqual(SpellRunAction.Maintain, owner.QuerySpellRuns()[run]!.Action, "the wall is maintained");
+        // the hover of the wall's slot marks its newest piece, not the caster; an empty slot marks nothing.
+        Assert.AreEqual((run, pieces[^1].Entity, null), (owner.QueryMaintainBar()[0].Run, caster.MaintainedObject(0), caster.MaintainedObject(1)));
         // The interrupt (0x457110) from MAINTAIN goes to END: its EyeCandy line does not play, the END callback runs at once and its Destroy takes every piece.
         Assert.AreEqual(GameSessionDisposition.Changed, caster.Act(new(SessionSpellRunActionKind.Interrupt, run)).Disposition);
         Assert.AreEqual(0, Made(owner).Count, "all five pieces went together");
