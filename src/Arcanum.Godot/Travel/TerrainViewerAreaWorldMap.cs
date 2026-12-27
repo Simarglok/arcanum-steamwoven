@@ -483,17 +483,9 @@ public partial class TerrainViewerApp
     {
         if (!WorldMapOpen || _worldMap is null) return;
         var refusal = add();
-        var message = refusal switch
-        {
-            // The missing route is told in the message window (601), the full list of 30 is silent (WM96).
-            AreaWorldMapRefusal.None or AreaWorldMapRefusal.NoRoute or AreaWorldMapRefusal.TooMany => null,
-            AreaWorldMapRefusal.Travelling => "travelling: waypoints are set before the journey",
-            AreaWorldMapRefusal.NotWalkable => "no journey from here",
-            _ => "off the map",
-        };
         GD.Print($"ARC-UI-048 waypoint {what} refusal={refusal} waypoints={_worldMap.Waypoints.Count}");
         PostWorldMapRefusal(AreaWorldMapMessages.Of(refusal));
-        RenderWorldMap(message);
+        RenderWorldMap(AreaWorldMapMessages.WaypointNote(refusal));
     }
 
     // ARC-UI-085, WM98: a right release or Delete removes the selected waypoint, or the last; during a journey the last one goes and the journey is left (the PC lands where it stands).
@@ -529,13 +521,7 @@ public partial class TerrainViewerApp
             CloseWorldMapByPlayer();
             return;
         }
-        RenderWorldMap(refusal switch
-        {
-            AreaWorldMapRefusal.None => null,
-            AreaWorldMapRefusal.NotWalkable => "no journey from here",
-            AreaWorldMapRefusal.ActionsRefused => "the hero's action cannot be interrupted: try again in a moment",
-            _ => "nothing to travel to: add a waypoint",
-        });
+        RenderWorldMap(AreaWorldMapMessages.JourneyNote(refusal));
     }
 
     /// <summary>ARC-MAGIC-059 (0x565140, ledger WT9, UE6): the travel start check, before the journey and before each later segment. The hero's running

@@ -27,4 +27,22 @@ public static class AreaWorldMapMessages
         AreaTownWaypointRefusal.Blocked => NoPath,
         _ => null,
     };
+
+    /// <summary>The map panel's own line for a waypoint refused, null for none: the missing route is told in the message window (601), the full list of 30 is silent (WM96).</summary>
+    public static string? WaypointNote(AreaWorldMapRefusal refusal) => refusal switch
+    {
+        AreaWorldMapRefusal.None or AreaWorldMapRefusal.NoRoute or AreaWorldMapRefusal.TooMany => null,
+        AreaWorldMapRefusal.Travelling => "travelling: waypoints are set before the journey",
+        AreaWorldMapRefusal.NotWalkable => "no journey from here",
+        _ => "off the map",
+    };
+
+    /// <summary>The map panel's own line for a journey that did not start, null for one that did.</summary>
+    public static string? JourneyNote(AreaWorldMapRefusal refusal) => refusal switch
+    {
+        AreaWorldMapRefusal.None => null,
+        AreaWorldMapRefusal.NotWalkable => "no journey from here",
+        AreaWorldMapRefusal.ActionsRefused => "the hero's action cannot be interrupted: try again in a moment",
+        _ => "nothing to travel to: add a waypoint",
+    };
 }

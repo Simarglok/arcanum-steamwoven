@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// Opt-in scenario (<c>DAT_ROOT</c>, the game folder) of ledger R6326: the hero with two installed swords (two technological weapons for the wall) strikes an installed NPC of flesh (which wears no blade) a wall or doors and containers, through the viewer's own blow (<see cref="AreaHeroBlows"/>), until its own critical
+/// Opt-in scenario (<c>DAT_ROOT</c>, the game folder) of ledger R6326: the hero with two installed swords (two technological weapons for the wall) strikes an installed NPC of flesh (which wears no blade), a wall or doors and containers, through the viewer's own blow (<see cref="AreaHeroBlows"/>), until its own critical
 /// miss takes the sword in its hand. The other one is wielded in its place when "auto switch weapons" is on, and stays in the pack when it is off.
 /// </summary>
 [TestClass]
