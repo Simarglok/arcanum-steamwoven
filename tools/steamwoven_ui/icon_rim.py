@@ -23,6 +23,7 @@ RIM = 2.0                              # units: the rim's width
 OUTER, INNER = 4.4, 3.0                # units: the radii of the outer corner and of the inner one
 BEVEL = (1.22, 0.74)                   # the light of the rim's outer edge and of its inner one: a low round bar
 SHADE = ((1.9, 0.90), (1.2, 0.72))     # units and strength of the rim's shadow on the stone: under the top, beside the left
+SHADED = 0.45                          # that strength under the top of 442 and 443: their stone has a part of the shadow already
 LUMA = np.array([0.299, 0.587, 0.114])
 OLD_SIDE, OLD_CORNER = 3.2, 6.6         # units: how far the pack's own rim of 442 and 443 reaches in on a side, and its notches at the corners
 INWARDS = 1.8                           # units: that stone lies this much further in, clear of the old rim and short of the signs (the new rim hides the outer RIM units)
@@ -83,7 +84,7 @@ def rim(original: np.ndarray, neighbour: np.ndarray, even: bool = False) -> np.n
 
 
 def bare_stone(frame: np.ndarray) -> np.ndarray:
-    """The frame with the stone running on where the pack's own rim and its notched corners lie: the stone inside them, mirrored outwards. Further in every px stays."""
+    """The frame with the stone running on where the pack's own rim and its notched corners lie: the stone inside them, moved outwards on the sides and mirrored in the corners. Further in every px stays."""
     y, x = (np.mgrid[0:SIDE, 0:SIDE] + 0.5) / K
     side = SIDE / K
     near_x, near_y = np.minimum(x, side - x), np.minimum(y, side - y)
@@ -127,7 +128,7 @@ def build(original: np.ndarray, frame: np.ndarray, neighbour: np.ndarray, even: 
     # The picture's own edge is the plate's edge on the straight sides, so the plate gets a border of nothing.
     out, into = ndi.distance_transform_edt(np.pad(plate > 0.5, 1))[1:-1, 1:-1], ndi.distance_transform_edt(opening < 0.5)
     bar = np.interp(out / np.maximum(out + into, 1), (0, 0.25, 0.65, 1), (BEVEL[0], 1.06, 1.0, BEVEL[1]))[..., None]
-    shade = 1 - np.maximum(SHADE[0][1] * np.clip(1 - (y - RIM) / SHADE[0][0] / 1.5, 0, 1), SHADE[1][1] * np.clip(1 - (x - RIM) / SHADE[1][0] / 1.5, 0, 1))
+    shade = 1 - np.maximum((SHADED if even else SHADE[0][1]) * np.clip(1 - (y - RIM) / SHADE[0][0] / 1.5, 0, 1), SHADE[1][1] * np.clip(1 - (x - RIM) / SHADE[1][0] / 1.5, 0, 1))
     stone = frame * np.where(near < RIM + 3 * SHADE[0][0], shade, 1)[..., None]
     return (rim(original, neighbour, even) * bar * (1 - opening[..., None]) + stone * opening[..., None]) * plate[..., None]
 

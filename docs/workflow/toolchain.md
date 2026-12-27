@@ -3029,7 +3029,7 @@ It needs the census frames, the kept drawing of the old HD pack's hourglass `arc
 "$SCHEM_PY" -B tools/steamwoven_ui/icon_rim.py --art 442 --out FILE.png     # the exclamation mark; 443: the question mark
 ```
 
-The frames of 442 and 443 have a rim of the pack's own with notched corners: the stone inside it is mirrored over it first, then the same rim is drawn. A frame made from an already repaired one is not the same picture: take the pack's frames from before the repair (the backup of its `apply`).
+The frames of 442 and 443 have a rim of the pack's own with notched corners: the stone inside it is laid over it first (moved outwards on the sides, mirrored in the corners), then the same rim is drawn, with a weaker shadow under the top, where that stone is dark already. A frame made from an already repaired one is not the same picture: take the pack's frames from before the repair (the backup of its `apply`).
 
 It reads the census frame of art 444 and two frames of the installed HD pack (`levelupicon-f000.png`, `question_icon-f000.png`) and refuses to write into the pack: the frame goes in with [`hd_pack.py`](hd-pack.md), after the owner's OK. A run that shows it before that takes `ARC_HD_PACK=<a copy of the pack>` with the frame in its place and `hd_pack.py refresh --installed <the copy>`. Tests, in the venv: `python3 -B -m unittest tools.steamwoven_ui.test_icon_rim`.
 
