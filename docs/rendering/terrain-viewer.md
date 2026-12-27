@@ -2067,7 +2067,8 @@ repeat and nothing changes. A held degree or spell button takes one step in Stea
 and cycle buttons sound at the press and at each due repeat and act once, on the release over them. In Steamwoven every button of these windows
 answers only a press that began on it; under the Original rules (`HeldListPressRepeats`, ARC-UI-5667) a press begun in the window on no push button, also
 with an item in hand, presses the button it was dragged onto at the next repeat, and the item goes back to its place before the button acts. The
-cycle buttons are silent under the Original rules (`FollowerCycleButtonsSilent`).
+cycle buttons are silent under the Original rules (`FollowerCycleButtonsSilent`). A press begun on any button of the window and released over the round view closes
+the window in both rule modes, as every release there does (IW34, ARC-UI-5650); released elsewhere off the button it does nothing.
 
 **Held buttons of the other windows (ARC-UI-5598, the same rule):** the schematic window's page arrows turn a page on the press and at each repeat up to
 the first or the last page; its tabs act on the press. The scroll arrows of the save, load and scheme lists step on the press and at each repeat, a held
