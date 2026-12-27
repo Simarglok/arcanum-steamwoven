@@ -183,7 +183,7 @@ public sealed class ArtDecoderTests
     [TestMethod]
     public void InspectHeader_reads_the_header_from_the_first_bytes_alone()
     {
-        var bytes = Fixture.Create(true, 1, [new(1, 1, 0, 0, 0, 0, [0])], new Dictionary<int, byte[]> { [0] = Palette((1, 2, 3, 0)) }, fps: 7, actionFrame: 5);
+        var bytes = Fixture.Create(true, 1, [new Frame(1, 1, [0])], new Dictionary<int, byte[]> { [0] = Palette((1, 2, 3, 0)) }, fps: 7, actionFrame: 5);
         var header = ArtDecoder.InspectHeader(bytes.AsSpan(0, ArtDecoder.HeaderBytes));
         Assert.AreEqual((1, 7, 5, 1), (header.FramesPerGroup, header.FramesPerSecond, header.ActionFrame, header.PhysicalGroupCount));
         Throws<ArtFormatException>(() => ArtDecoder.InspectHeader(bytes.AsSpan(0, ArtDecoder.HeaderBytes - 1)));

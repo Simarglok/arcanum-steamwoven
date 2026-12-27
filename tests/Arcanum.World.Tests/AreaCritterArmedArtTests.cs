@@ -1,5 +1,6 @@
 using Arcanum.Data;
 using Arcanum.Data.Area;
+using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
