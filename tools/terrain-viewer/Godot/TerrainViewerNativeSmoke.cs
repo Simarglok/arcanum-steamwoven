@@ -201,6 +201,8 @@ public partial class ViewerToolsApp
                         // ARC-AI-1313 (VAG2): only when named, the standpoint step's wander goal 65/66 moves an NPC about its tether within four tiles (AI on, --hero, --sector 1452,1291).
                         if (only?.Contains("npc-wander") == true) await RunAreaNpcWanderSmokeAsync();
                         // ARC-DEV-298 (B20): only when named, the cave tiles of script 2768 (the ghost of Brego) run and cast (AI on, --hero, map crash site cave) (SM16).
+                        // ARC-RENDER-3179: only when named, the generated sectors around a whole map are drawn (the Crash Site cave).
+                        if (only?.Contains("surround") == true) await RunSurroundSmokeAsync(result);
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();

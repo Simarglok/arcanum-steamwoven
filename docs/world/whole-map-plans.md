@@ -68,8 +68,8 @@ snapshot's `Profile` is `arc-data-019-whole-map-original-rules-v1`.
 ## Rules of every plan
 
 `Selection = AreaSectorSelection.AllSectors` makes every sector file under the
-map's prefix core, with no context ring (sectors without a file are the map's
-edge). The default `TownmapComponent` keeps the exterior rule. The selection
+map's prefix core, with no context ring (for the rules, sectors without a file are the map's
+edge; the ones drawn around it are [below](#sectors-drawn-around-a-whole-map-arc-render-3179)). The default `TownmapComponent` keeps the exterior rule. The selection
 chooses sectors only: since ARC-DATA-036 every plan, the pinned profiles too, is
 built by the rules below ([one rule set](#one-rule-set-arc-data-036)).
 
@@ -358,3 +358,19 @@ ART from `arcanum1.dat` and `arcanum2.dat` outside the owner, so it refuses a
 plan in which either wins nothing under `art/` (`AREA_MAP_SOURCES_MISMATCH`). The main map loads only as windows
 ([window plans](#window-plans-arc-data-032)); a whole-map plan of it is `TooLarge` by design. Original-executable parity is
 NOT_VERIFIED.
+
+## Sectors drawn around a whole map (ARC-RENDER-3179)
+
+The original makes a sector without a file from its terrain template on every map ([ledger R3179-1](../research/ledger/ARC-RENDER-3179.md)). Until this task a map that
+loads whole showed the viewer's grey background there. `AreaMapPlans.Create(..., surround: true)` lists the generated sectors next to the map's own files (the eight
+neighbours; a neighbour outside the map stays empty) in `AreaSourcePlan.Surround`, each with its template input, and the owner reads them with the map.
+
+- **Drawn and nothing else.** Their records are `AreaSnapshot.SurroundTerrain` and `SurroundObjects`, apart from `Terrain`, `Objects` and `Sectors`. Only
+  `AreaScenePlan` reads them. Steps, scripts, inventory, lights, AI, the sector cache, the saves, the chart and the camera's bounds are those of the map's own
+  files, as before.
+- **Who asks.** The viewer's map load alone (`AreaMapLoadOperation`). Home maps, the quest kit and the data checks read a map's own data and ask for none.
+- **One ring** is what a view from inside the map's own sectors reaches at the original's scale.
+- **Not drawn or run:** roofs, lights and the animation of a surrounding sector (the installed templates of these neighbours hold no light), and the player cannot
+  walk into it ([#6436](https://github.com/Simarglok/arcanum-steamwoven/issues/6436)).
+- **Check:** smoke stage `surround` (the Crash Site cave: one own sector, eight of water around it) and
+  `AreaWindowHeldItemPlanTests.A_whole_map_binds_the_generated_sectors_around_its_own_only_when_asked_and_keeps_them_apart_from_the_map`.

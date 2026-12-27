@@ -39,7 +39,7 @@ internal static class AreaMapLoadOperation
         // ARC-DATA-037: the map patch is applied under the session's data rules (Steamwoven by default).
         var data = arguments.DataRules ?? Arcanum.Data.Fixes.DataFixProfile.Steamwoven;
         var created = centre is { } around ? AreaMapPlans.CreateWindow(stack, catalog, mapName, new(checked((int)around.X), checked((int)around.Y)), data: data)
-            : AreaMapPlans.Create(stack, catalog, mapName, data);
+            : AreaMapPlans.Create(stack, catalog, mapName, data, surround: true);
         if (created.Status != AreaMapPlanStatus.Ready) throw new InvalidOperationException("AREA_MAP_PLAN_" + created.Status.ToString().ToUpperInvariant());
         var mapPlan = created.Plan!;
         RequireSame(mapPlan.Files.Where(f => f.Key.Role == AreaSourceRole.Resource2).Select(f => f.Path), arguments.ResourcePath);
@@ -137,7 +137,9 @@ internal static class AreaMapLoadOperation
             (arguments.ActorResourcePath!, actorIdentity)], token);
         lap.Step("scene");
 
-        var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null);
+        // ARC-RENDER-3179: this plan is of the map's own terrain, inside its bounds; what is drawn around the map is in the area plan alone.
+        var outside = mapPlan.Plan.Surround.Select(s => (s.Coordinate.X, s.Coordinate.Y)).ToHashSet();
+        var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null && !outside.Contains((command.MapX >> 6, command.MapY >> 6)));
         var terrain = TerrainScenePlan.CreateSynthetic(plan.WorldBounds, terrainCommands.Select((command, index) =>
             new TerrainPlanInput(index, new(command.Frame.PayloadSha256, command.Frame.Entry.Ordinal, command.Frame.Entry.Flags,
                 command.Frame.Entry.DecodedBytes, command.Frame.Entry.NameSha256, command.Frame.Group, command.Frame.Frame, command.Frame.Palette),

@@ -38,6 +38,15 @@ public sealed partial class AreaDataOwner : IDisposable
     private AreaDataOwner(AreaInputSet inputs, AreaSourcePlan plan, AreaLoaderOptions limits, AreaBudget budget)
     { _inputs = inputs; _plan = plan; _limits = limits; _budget = budget; }
 
+    /// <summary>ARC-RENDER-3179: the sectors drawn around a map belong to a whole-map plan alone; they are distinct, each is made from a template input and the
+    /// plan's template inputs are exactly theirs.</summary>
+    private static bool SurroundAdmitted(AreaSourcePlan plan) => plan.Surround.Count == 0 ||
+        plan.Selection == AreaSectorSelection.AllSectors && !plan.Original && plan.Window is null &&
+        plan.Surround.All(s => s is { Template: { Role: AreaSourceRole.TerrainTemplate }, TemplatePath: { } path } && AreaSourcePlan.LoosePath(path) &&
+            path.StartsWith("terrain/", StringComparison.Ordinal)) &&
+        plan.Surround.Select(s => s.Coordinate).Distinct().Count() == plan.Surround.Count &&
+        plan.Surround.Select(s => s.Template!.Value).ToHashSet().SetEquals(plan.Identities.Where(i => i.Key.Role == AreaSourceRole.TerrainTemplate).Select(i => i.Key));
+
     public static AreaDataOwner Open(AreaInputSet inputs, AreaSourcePlan plan, AreaLoaderOptions limits)
     {
         ArgumentNullException.ThrowIfNull(inputs); ArgumentNullException.ThrowIfNull(plan); ArgumentNullException.ThrowIfNull(limits);
@@ -70,7 +79,7 @@ public sealed partial class AreaDataOwner : IDisposable
             // ARC-DATA-032: a window is bounded by the present-sector limit before anything is built from it.
             if (plan.Window is { } bounded && (bounded.Sectors is null || bounded.Sectors.Any(s => s is null)))
                 throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Input);
-            if (plan.Window is { } large && large.Sectors.Count > limits.MaxPresentSectors) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
+            if ((plan.Window is { } large ? large.Sectors.Count : plan.Surround.Count) > limits.MaxPresentSectors) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Input);
             // A window exactly for the window selection, never on a pinned profile; its sectors are distinct,
             // core or context, and its templates are exactly the plan's template inputs.
             if ((plan.Window is not null) != (plan.Selection == AreaSectorSelection.Window) || plan.Original && plan.Window is not null ||
@@ -80,7 +89,7 @@ public sealed partial class AreaDataOwner : IDisposable
                     !window.Sectors.Any(s => s.Scope == AreaScope.Core) ||
                     !window.Sectors.Where(s => s.Template is not null).Select(s => s.Template!.Value).ToHashSet()
                         .SetEquals(plan.Identities.Where(i => i.Key.Role == AreaSourceRole.TerrainTemplate).Select(i => i.Key))) ||
-                plan.Window is null && plan.Identities.Any(i => i.Key.Role == AreaSourceRole.TerrainTemplate))
+                !SurroundAdmitted(plan) || plan.Window is null && plan.Surround.Count == 0 && plan.Identities.Any(i => i.Key.Role == AreaSourceRole.TerrainTemplate))
                 throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Input);
             // A stack order is the whole resource search: every archive or loose input is in it.
             if (plan.Identities.Any(i => i.Key.Role is AreaSourceRole.Archive or AreaSourceRole.Loose && !plan.ResourceOrder.Any(s => s.Key == i.Key)))

@@ -93,11 +93,16 @@ public sealed partial class AreaDataOwner
         var prototypes = new Dictionary<int, ObjectWireRecord>();
         var instanceIds = new InstanceIndex(construction);
         _budget.BeginPhase(AreaBudgetPhase.I3);
-        foreach (var packed in present)
+        // ARC-RENDER-3179: the generated sectors drawn around a whole map follow the map's own; their records go to their own lists.
+        var surround = _plan.Surround.ToDictionary(s => s.Coordinate.Packed, s => s.Template);
+        if (surround.Keys.Any(survey.ContainsKey)) throw Fail(AreaErrorCode.InvalidSelection, AreaStage.Selection);
+        var surroundTerrain = new List<AreaTerrainRecord>(); var surroundObjects = new List<AreaObjectRecord>();
+        foreach (var packed in present.Concat(surround.Keys.Order()))
         {
-            token.ThrowIfCancellationRequested(); var scope = core.Contains(packed) ? AreaScope.Core : AreaScope.Context;
+            token.ThrowIfCancellationRequested(); var around = surround.TryGetValue(packed, out var aroundTemplate);
+            var scope = around || core.Contains(packed) ? AreaScope.Core : AreaScope.Context;
             // ARC-DATA-032: a generated window sector is its template file read like a sector file (ledger SS5, SS6).
-            var template = window?.GetValueOrDefault(packed)?.Template;
+            var template = around ? aroundTemplate : window?.GetValueOrDefault(packed)?.Template;
             var row = template is null ? survey[packed] : null; var coordinate = AreaSectorCoordinate.Unpack(packed);
             var sourceKey = template ?? moduleKey;
             using var payload = new AreaOwnership(_budget);
@@ -109,16 +114,16 @@ public sealed partial class AreaDataOwner
             if (template is not null && framing[TerrainSection.MetadataAndSound] is { Length: > 0 } templateMetadata)
                 townmap = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(templateMetadata.Offset));
             output.Allocate(checked(4096L * 384 + 8192));
-            output.Allocate(checked(framing.LightCount * 128L));
+            if (!around) output.Allocate(checked(framing.LightCount * 128L));
             var lights = new List<IReadOnlyList<int>>();
             var lightRange = framing[TerrainSection.Lights];
-            for (var l = 0; l < framing.LightCount; l++)
+            for (var l = 0; !around && l < framing.LightCount; l++)
             {
                 var words = new int[12]; for (var w = 0; w < 12; w++) words[w] = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(lightRange.Offset + 48 * l + 4 * w));
                 // A template light moves by the object rule (ledger Wilderness A1): its location is words 2 and 3.
                 lights.Add(template is null ? Array.AsReadOnly(words) : WorldCatalog.RelocateLight(words, new(checked((int)coordinate.X), checked((int)coordinate.Y))));
             }
-            sectors.Add(new(sectorKey, coordinate, scope, true, row?.Entry.Ordinal, townmap, framing.LightCount, framing.RoofDiscriminator, framing.Placeholder,
+            if (!around) sectors.Add(new(sectorKey, coordinate, scope, true, row?.Entry.Ordinal, townmap, framing.LightCount, framing.RoofDiscriminator, framing.Placeholder,
                 framing.ObjectWindow.TerminalObjectCount, Array.AsReadOnly(framing.Ranges.OrderBy(p => p.Key).Select(p => new AreaByteRange(p.Value.Offset, p.Value.Length)).ToArray()), lights.AsReadOnly(),
                 row is null ? null : EntryIdentity(moduleKey, row.Entry), ObjectWireReader.Hash(bytes), template)
                 { AptitudeAdjustment = framing[TerrainSection.MetadataAndSound] is { Length: >= 8 } meta ? BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(meta.Offset + 4)) : 0 });
@@ -154,12 +159,12 @@ public sealed partial class AreaDataOwner
                         AddVisual(visuals, MakeVisual(key, raw, lookup, entry, group, group, frame, palette, false, 0, 0, 100, token));
                         terrainSelections.Add(tuple, selected);
                     }
-                    terrain.Add(new(key, ordinal & 63, ordinal >> 6, checked(coordinate.OriginX + (ordinal & 63)), checked(coordinate.OriginY + (ordinal >> 6)), raw, lookup, scope, selected));
+                    (around ? surroundTerrain : terrain).Add(new(key, ordinal & 63, ordinal >> 6, checked(coordinate.OriginX + (ordinal & 63)), checked(coordinate.OriginY + (ordinal >> 6)), raw, lookup, scope, selected));
                 }
                 catch (AreaException error) { _budget.EndFrame(); issues.Add(error.Issue with { SourceIndex = ordinal }); }
                 catch (TerrainException) { issues.Add(new(AreaErrorCode.UnsupportedArtClassOrState, AreaStage.Mapping, SourceIndex: ordinal)); }
             }
-            if (roofNames is not null && scope == AreaScope.Core && framing.RoofDiscriminator == 0)
+            if (roofNames is not null && !around && scope == AreaScope.Core && framing.RoofDiscriminator == 0)
                 AddRoofs(bytes, framing[TerrainSection.Roof], sectorKey, coordinate, roofNames, visuals, roofs, issues, output, token);
             var start = framing.ObjectWindow.Range.Offset; var end = framing.ObjectWindow.Range.End;
             for (var ordinal = 0; ordinal < framing.ObjectWindow.TerminalObjectCount; ordinal++)
@@ -167,7 +172,7 @@ public sealed partial class AreaDataOwner
                 using var wire = new AreaOwnership(_budget);
                 var record = ReadWire(bytes.AsSpan(start, end - start), AreaStage.Sector, start, ordinal, ownership: wire);
                 instanceIds.Register(record, sourceKey, packed, start, AreaStage.Sector, ordinal, allowNull: true);
-                AddObject(record, sourceKey, packed, ordinal, start, scope, coordinate, definitions, prototypes, objects, visuals, mappings, issues, token, output);
+                AddObject(record, sourceKey, packed, ordinal, start, scope, coordinate, definitions, prototypes, around ? surroundObjects : objects, visuals, mappings, issues, token, output, around: around);
                 start = checked(start + record.Length);
             }
             if (start != end) throw Fail(AreaErrorCode.MalformedRecord, AreaStage.Sector, start, framing.ObjectWindow.TerminalObjectCount);
@@ -304,16 +309,17 @@ public sealed partial class AreaDataOwner
         }
         // Only the actual new immutable collection copies/sort/endpoints remain
         // here; object/visual graphs were admitted before their construction.
-        output.Allocate(checked(8192 + 32L * sectors.Count + 8L * (_plan.Identities.Count + terrain.Count + objects.Count + visuals.Count)));
+        output.Allocate(checked(8192 + 32L * sectors.Count + 8L * (_plan.Identities.Count + terrain.Count + objects.Count + surroundTerrain.Count + surroundObjects.Count + visuals.Count)));
         var snapshot = new AreaSnapshot(_identity, _generation + 1, _plan, sectors.OrderBy(s => s.Key.Packed), terrain, objects, visuals, reconciliation, _plan.Endpoints,
-            roofs, roofs.Count > 0 ? RoofShades(mappings[AreaMappingRole.RoofShade]) : null);
+            roofs, roofs.Count > 0 ? RoofShades(mappings[AreaMappingRole.RoofShade]) : null)
+            { SurroundTerrain = surroundTerrain.AsReadOnly(), SurroundObjects = surroundObjects.AsReadOnly() };
         return new(snapshot, issues, _budget.Usage);
     }
 
     private void AddObject(ObjectWireRecord record, AreaInputKey input, long? packed, int ordinal, int offset, AreaScope scope, AreaSectorCoordinate? sector,
         Dictionary<int, ObjectWireRecord> definitions, Dictionary<int, ObjectWireRecord> prototypes, List<AreaObjectRecord> objects, List<AreaVisualRecord> visuals,
         Dictionary<AreaMappingRole, SortedDictionary<int, string>> maps, List<AreaIssue> issues, CancellationToken token, AreaOwnership output,
-        IReadOnlyList<MapPatchLine>? patchLines = null)
+        IReadOnlyList<MapPatchLine>? patchLines = null, bool around = false)
     {
         if (objects.Count >= _limits.MaxObjects) throw Fail(AreaErrorCode.BudgetExceeded, AreaStage.Appearance, offset, ordinal);
 
@@ -383,7 +389,7 @@ public sealed partial class AreaDataOwner
                         // ARC-RENDER-035: on a whole map, every other frame of a scenery ART its animation loop plays (ledger
                         // AS1): scenery without scenery flag 0x1 (no auto-animation). Its frame is ART bits 14..18 too.
                         // ARC-WORLD-1162 (SWB15): a bed's occupied look is the next frame of its ART, so its other frames are decoded whatever its scenery flags say (a bed has flag 0x1 and never loops).
-                        if ((record.Type == 1 || record.Type == 3 && AnimatedSceneryAdmitted && ((Optional(prototype, record, SceneryFlagsSlot) & 0x1) == 0 || AreaBedArt.IsBed(aid)))
+                        if (!around && (record.Type == 1 || record.Type == 3 && AnimatedSceneryAdmitted && ((Optional(prototype, record, SceneryFlagsSlot) & 0x1) == 0 || AreaBedArt.IsBed(aid)))
                             && body.FrameCount is > 1 and <= 32)
                             for (var other = 0; other < body.FrameCount; other++)
                             {

@@ -33,7 +33,7 @@ public static class AreaAmbientPolicy
     /// <summary>Channel of every drawn command, keyed by its visual. Terrain commands carry the
     /// terrain record key; body commands carry their selected visual key.</summary>
     public static IReadOnlyDictionary<AreaVisualKey, AreaAmbientChannel> Channels(AreaSnapshot snapshot, AreaScenePlan plan)
-        => Channels(plan, snapshot.Terrain, snapshot.Visuals);
+        => Channels(plan, snapshot.DrawnTerrain, snapshot.Visuals);
 
     // Value-input seam shared with synthetic tests.
     // ARC-WORLD-4984: only the drawn commands' visuals are looked up (a main-map window holds about 106 000 terrain and visual

@@ -33,7 +33,7 @@ public sealed class AreaPublishCoverage
     public static AreaPublishCoverage Build(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        return Build(area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
+        return Build(area.Snapshot.DrawnTerrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
     }
 
     /// <summary>The checks over the loaded terrain records, the object count of the snapshot and the plan.</summary>
@@ -65,7 +65,7 @@ public sealed class AreaPublishCoverage
     public static void Prepare(AreaLoadResult area)
     {
         ArgumentNullException.ThrowIfNull(area);
-        Prepare(area.Snapshot, area.Snapshot.Terrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
+        Prepare(area.Snapshot, area.Snapshot.DrawnTerrain, area.Snapshot.Objects.Count, area.Plan, area.Generation);
     }
 
     /// <summary>The same for a load held by <paramref name="key"/> (the loaded snapshot): the verdict lives as long as the key.</summary>
