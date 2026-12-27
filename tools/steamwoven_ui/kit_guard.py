@@ -56,7 +56,7 @@ def _hook(event: str, args: tuple) -> None:
         paths = args[:1] if isinstance(args[2], int) and args[2] & WRITING else ()
     elif event == "os.rename":
         paths = args[:2]
-    elif event in ("os.remove", "os.truncate"):
+    elif event in ("os.remove", "os.truncate", "shutil.rmtree"):
         paths = args[:1]
     elif event in ("os.link", "os.symlink"):
         paths = args[1:2]

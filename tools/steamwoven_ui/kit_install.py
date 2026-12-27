@@ -328,6 +328,8 @@ def restore_copy(root: Path, name: str, *, timeout: float = LOCK_WAIT_S, dry_run
         if dry_run:
             return [f"would {line}" for line in plan] + [f"KIT restore PASS: {len(names)} files (dry run)"]
         ids, old_rows, rows = _part_ids([*touched, *_meant(folder)]), _manifest_rows(folder), _manifest_rows(root)
+        if after is not None:  # a part a later run changed keeps that run's row: this run only baked it again to the same picture, or the check above had stopped
+            ids = sorted(set(ids) - set(_part_ids([path for path in now.keys() | after.keys() if now.get(path) != after.get(path)])))
         full = kit_copies.daily_full_copy(root, now)
         own_copy = kit_copies.partial_copy(root, f"restore-{name.removeprefix('backup-').removeprefix('pre-')}", now, sorted({*own, *manifests}))
         failed = _restore(root, folder, before, own, ids, old_rows)

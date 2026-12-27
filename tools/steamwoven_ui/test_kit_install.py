@@ -523,6 +523,17 @@ class InstallPartsTests(unittest.TestCase):
             self.assertEqual(kit_install.tree(self.root) == before, not later)
             self.assertEqual(("x1", "plate.new") in rows, later)
 
+    def test_restore_leaves_the_row_of_a_part_only_a_later_run_changed(self) -> None:
+        self.picture(self.source, "plate.a", 0)  # the same bytes the kit holds
+        self.picture(self.source, "plate.b", 9)
+        self.run_parts(["plate.a", "plate.b"])
+        self.picture(self.source, "plate.a", 50)
+        self.run_parts(["plate.a"], "ARC-UI-2")
+        kit_install.restore_copy(self.root, "backup-pre-ARC-UI-1")
+        self.assertEqual(self.master("plate.a"), (self.source / "plate.a.png").read_bytes())
+        self.assertNotEqual(self.master("plate.b"), (self.source / "plate.b.png").read_bytes())
+        self.assertEqual(kit_install.compare(self.ids, bake.find_masters(self.root / "masters"), self.root / "baked", self.root / "masters"), ({}, []))
+
     def test_no_other_tool_writes_the_shared_kit(self) -> None:
         shared = self.root.parent / "main/local/steamwoven-ui"
         (shared / "work/T").mkdir(parents=True)
@@ -530,7 +541,7 @@ class InstallPartsTests(unittest.TestCase):
         master.parent.mkdir()
         master.write_bytes(b"old")
         image = bake._synthetic_master(36, 24)
-        writes = [lambda: pngio.write(master, image), lambda: bake._write_atomic(master, b"x"), lambda: master.unlink(), lambda: master.write_text("x"),
+        writes = [lambda: pngio.write(master, image), lambda: bake._write_atomic(master, b"x"), lambda: master.unlink(), lambda: shutil.rmtree(master.parent), lambda: master.write_text("x"),
                   lambda: (shared / "work/T/new.png").replace(master), lambda: (shared / "masters/new.png").touch()]
         (shared / "work/T/new.png").write_bytes(b"new")
         with mock.patch.object(kit_guard, "_main_checkout", return_value=os.path.realpath(self.root.parent / "main")):
