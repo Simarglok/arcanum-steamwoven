@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-WORLD-6380 (part of the stage "transfer"): the place changes in the frame a companion's cast began, by an exit to another map, the exit back, a window move and the world map's landing, and once more by a landing with an effect
+    // Part of the stage "transfer": the place changes in the frame a companion's cast began, by an exit to another map, the exit back, a window move and the world map's landing, and once more by a landing with an effect
     // of its own (what an item or a hit adds) on the hero. Each new scene is published without a part of the scene before it, whose frames went with that scene. A change of place ends the cast and its magic run with it (ledger ES10, ES11); a window move, which the original does not have, lets the cast play
     // to its end; the effect goes on through both.
     private async Task RunCastingCompanionMovesSmokeAsync()

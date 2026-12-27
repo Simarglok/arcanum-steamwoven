@@ -2,7 +2,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-WORLD-6380: the log line of a failed scene publication names the fault and no folder of the player's.</summary>
+/// <summary>The log line of a failed scene publication names the fault and no folder of the player's.</summary>
 [TestClass]
 public sealed class PublicationFaultTests
 {

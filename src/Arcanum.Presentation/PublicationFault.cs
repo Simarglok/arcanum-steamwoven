@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Arcanum.Presentation;
 
 /// <summary>
-/// ARC-WORLD-6380: what the log says of an exception that ended a scene's publication, in the player's build as well: its type, its message and the methods it came through. The type name alone hid which lookup had failed. The folders of
+/// What the log says of an exception that ended a scene's publication, in the player's build as well: its type, its message and the methods it came through. The type name alone hid which lookup had failed. The folders of
 /// a path in the message are left out (a player's log goes into a bug report); the frames are methods only, never source files.
 /// </summary>
 public static partial class PublicationFault
