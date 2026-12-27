@@ -17,7 +17,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// The inventory, loot and barter windows, three quick slots and an item in the hand, each saved as PREFIX-hud-items-TAG-NAME.png, and the last given piece of armour or weapon broken; NAME-worn is the same window with
-    /// the first of the given items that fits each slot on every doll of it (in the picture only, nobody wears them). Of every opening one line says how long the
+    /// the first of the given items that fits each slot on the hero's doll and the last on the other party's, never one item on both (in the picture only, nobody wears them). Of every opening one line says how long the
     /// call and the longest of the next frames took, and how many item pictures showed the original first and for how long (<see cref="ItemPictures.Swaps"/>).
     /// </summary>
     private async Task CaptureItemWindowsAsync(string tag, Func<int, Task> frames, Action<bool, string> require)
@@ -58,8 +58,11 @@ public partial class ViewerToolsApp
         async Task Dolls(string name, AreaInventoryGridArea area)
         {
             area.SetHeroDoll(true); area.SetBodyDoll(true);
-            var doll = DollOfGivenItems(area._view!.Grid);
-            area.Render(area._view with { Doll = doll, BodyDoll = doll });
+            // Each doll has items of its own, as in play: a texture is drawn at one size only.
+            var whole = area._view!.Grid.Where(item => !item.Broken).ToArray();
+            var doll = DollOfGivenItems(whole);
+            var others = DollOfGivenItems([.. whole.Reverse().Where(item => doll.All(slot => slot.Entity != item.Entity))]);
+            area.Render(area._view with { Doll = doll, BodyDoll = others });
             await frames(3);
             await WaitFramesResampledAsync(frames);
             await frames(4);
