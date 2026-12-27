@@ -826,7 +826,6 @@ Arcanum.TerrainViewer,ToggleWeaponPane,,pending,
 Arcanum.TerrainViewer,ToggleWeaponPaneInStrip,,exempt,host
 Arcanum.TerrainViewer,TraceLineOfFire,,pending,
 Arcanum.TerrainViewer,TrackSpellModifiers,,pending,
-Arcanum.TerrainViewer,TraitArtId,,pending,
 Arcanum.TerrainViewer,TryAreaInventoryClick,,pending,
 Arcanum.TerrainViewer,TryAreaTalk,,pending,
 Arcanum.TerrainViewer,TryDefaultThrowStart,,exempt,host
@@ -869,7 +868,8 @@ Arcanum.World,ApplyThrownRun,,exempt,host
 Arcanum.World,ApplyTrapDestroy,,exempt,host
 Arcanum.World,ApproachCell,,pending,
 Arcanum.World,AreaOf,,pending,
-Arcanum.World,Armed,,pending,
+Arcanum.World,Armed,AreaCritterArtFiles,exempt,host
+Arcanum.World,Armed,HeroBody,pending,
 Arcanum.World,ArmourScripts,,exempt,host
 Arcanum.World,Arrange,,pending,
 Arcanum.World,ArtHolds,,exempt,host
@@ -1274,6 +1274,7 @@ Arcanum.World,TellFollowers,,pending,
 Arcanum.World,ThrowableWeapon,,pending,
 Arcanum.World,TileBlocked,,pending,
 Arcanum.World,TileCritters,,exempt,host
+Arcanum.World,TraitArt,,pending,
 Arcanum.World,TransferFacts,,pending,
 Arcanum.World,TransformDamage,,exempt,reference
 Arcanum.World,TrapMetByUse,,exempt,host
