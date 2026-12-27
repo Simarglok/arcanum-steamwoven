@@ -80,11 +80,7 @@ public partial class TerrainViewerApp
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         // ARC-UI-1765: the window shows the original look when the game's art read; the open centres the game view on the PC (0x5732D5 → 0x4B8CE0, IW33) at the current zoom, as the inventory window's.
         _servicePanel.SetArtLook(InventoryArtLook());
-        if (_camera is not null)
-        {
-            var zoom = _worldFitView ? _worldPreferredZoom : _camera.State.Zoom;
-            _worldFitView = false; _camera.ResetWorld(WorldAnchor, WorldViewport, zoom);
-        }
+        CentreGameViewOnHolder();
         var view = service.View();
         var art = ServiceArt(view);
         if (!OpenWindowMode(mode, () => _servicePanel!.Open(view, art), () => _servicePanel!.CloseView()))

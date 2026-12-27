@@ -188,11 +188,7 @@ public partial class TerrainViewerApp
         // the main menu up the view is not centred, IW33), when the shop's own strips and buttons can be drawn around it; else both stay
         // diagnostic (the docked diagnostic window keeps room for the shop's panel below it).
         _barterPanel.SetArtLook(!shop || _mainMenuPanel?.ShopArtSet == true ? InventoryArtLook() : null);
-        if (!shop && _camera is not null)
-        {
-            var zoom = _worldFitView ? _worldPreferredZoom : _camera.State.Zoom;
-            _worldFitView = false; _camera.ResetWorld(WorldAnchor, WorldViewport, zoom);
-        }
+        if (!shop) CentreGameViewOnHolder();
         var view = _barter.View();
         var art = BarterArt(view);
         if (!OpenWindowMode(InterfaceMode.Barter, () => _barterPanel!.Open(view, null, art), () => _barterPanel!.CloseView()))

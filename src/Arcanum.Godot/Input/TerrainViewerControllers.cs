@@ -38,6 +38,7 @@ public partial class TerrainViewerApp
         {
             if (_controllers is not null) return _controllers;
             _controllers = new ControllerFoundation(PadIdentityOf, HostIsSteamDeck, _gameSettings.Controls);
+            _controllers.Tracker.Changed += (before, _) => { if (before == ActiveDevice.Pad) _camera?.PadLeft(); };
             GD.Print($"ARC-GPAD-1374 controllers pad={_controllers.Settings.Pad} touch={_controllers.Settings.Touch} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
             return _controllers;
         }

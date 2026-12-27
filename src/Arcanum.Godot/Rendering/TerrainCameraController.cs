@@ -121,6 +121,8 @@ public sealed class TerrainCameraController
         ApplyWorld();
     }
     public void SafetyResetWorld() => _followState = _follow.SafetyReset(_followState);
+    /// <summary>The mouse, the keyboard or the touch screen took over from the pad: a follow the stick started ends.</summary>
+    public void PadLeft() => _followState = _follow.PadLeft(_followState);
     public void UpdateWorld(Vec2 actor, Vec2 pan, bool actorActive, bool manualActive, Vector2 viewport)
     {
         if (_bounds is null || viewport.X <= 0 || viewport.Y <= 0) return;
