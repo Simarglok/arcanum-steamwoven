@@ -74,6 +74,12 @@ public static class AreaBodyStyleRules
     }
 
     /// <summary>
+    /// A frame's width, height or hotspot coordinate in the object rectangle, whose registry row and mark are <see cref="Sink"/>'s (ledger R6290-1): times the object's <paramref name="scale"/> in percent, rounded to the nearest whole pixel as an eye-candy part is
+    /// (<see cref="AreaOverlayPartRules.Scaled"/>), then for a <paramref name="shrunk"/> object shifted right by one.
+    /// </summary>
+    public static int Sized(int value, int scale, bool shrunk) => AreaOverlayPartRules.Scaled(value, scale) >> (shrunk ? 1 : 0);
+
+    /// <summary>
     /// The command of a body that stands in water, or no longer does: the object rectangle (0x43DFD0) lies <see cref="AreaOverlayPartRules.WadingShift"/> pixels lower, neither scaled nor halved, and the lowest
     /// <see cref="AreaScenePlan.WadingRows"/> rows as drawn (all rows of a flat body) are see-through (0x43B390). Those rows replace only the alpha modes, so an additive or multiply body is lowered and keeps its blend.
     /// </summary>

@@ -346,7 +346,7 @@ public partial class ViewerToolsApp
                 await settle();
             }
 
-            bool Scaled(int own, int drawn) => drawn == Math.Max(1, own * scale / 100);
+            bool Scaled(int own, int drawn) => drawn == Math.Max(1, AreaBodyStyleRules.Sized(own, scale, false));
             static (int X, int Y) Foot(AreaDrawCommand body) => (body.Destination.X + body.Hot!.Value.X, body.Destination.Y + body.Hot!.Value.Y);
             async Task Capture(string what)
             {

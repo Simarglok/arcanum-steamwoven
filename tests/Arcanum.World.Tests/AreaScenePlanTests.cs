@@ -260,10 +260,10 @@ public sealed class AreaScenePlanTests
     {
         var body = Body(1, scale: 75); var visual = BodyVisual(body, 167,321,-12,-40,scale:75);
         var command = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
-        Assert.AreEqual(new TerrainRect(49,50,125,240), command.Destination);
+        Assert.AreEqual(new TerrainRect(49,50,125,241), command.Destination);
         Assert.AreEqual(92928, command.MapX); Assert.AreEqual(82560, command.MapY);
         var shrunk = Body(1, flags: 0x80, scale:75);
-        Assert.AreEqual(new TerrainRect(44,35,62,120), AreaScenePlan.Create([], [shrunk], [visual]).Commands.Single().Destination);
+        Assert.AreEqual(new TerrainRect(45,35,62,120), AreaScenePlan.Create([], [shrunk], [visual]).Commands.Single().Destination);
     }
     [TestMethod]
     public void GlobalMapOrderDiffersFromProjectedAnchorYAndIsIndependentOfCanopySize()
@@ -336,6 +336,33 @@ public sealed class AreaScenePlanTests
         var body = Body(0);
         Assert.ThrowsExactly<InvalidOperationException>(() => AreaScenePlan.Create([], [body with { EffectiveFields = body.EffectiveFields.Where(field=>field.Slot!=18).ToArray() }], [BodyVisual(body)]));
         Assert.ThrowsExactly<InvalidOperationException>(() => AreaScenePlan.Create([], [body with { EffectiveFields = body.EffectiveFields.Select(field=>field.Slot==8?Field(8,0x20):field).ToArray() }], [BodyVisual(body)]));
+    }
+    // Ledger R6290-1 (0x43DFD0). Scales of installed critters. Cut off instead of rounded, 121 x 81 about (61, 71) would be 90 x 60 (45, 53) at 75 %, 96 x 64 (48, 56) at 80 % and 151 x 101 (76, 88) at 125 %.
+    [TestMethod]
+    [DataRow(75, 91, 61, 46, 53), DataRow(80, 97, 65, 49, 57), DataRow(125, 151, 101, 76, 89), DataRow(25, 30, 20, 15, 18), DataRow(100, 121, 81, 61, 71)]
+    public void A_scaled_body_is_rounded_to_the_nearest_pixel_and_halved_after_it_however_it_is_placed(int scale, int width, int height, int hotX, int hotY)
+    {
+        foreach (var shrunk in new[] { false, true })
+        {
+            var half = shrunk ? 1 : 0;
+            var body = Body(1, flags: shrunk ? 0x80u : 0, scale: scale);
+            var visual = BodyVisual(body, 121, 81, 61, 71, scale: scale);
+            var anchor = Anchor(Drawn(Body(1)));
+            void Same(AreaDrawCommand drawn, string how)
+            {
+                Assert.AreEqual((width >> half, height >> half, (hotX >> half, hotY >> half)), (drawn.Destination.Width, drawn.Destination.Height, drawn.Hot!.Value), $"{how}, shrunk {shrunk}");
+                Assert.AreEqual(anchor, Anchor(drawn), $"{how}, shrunk {shrunk}: the hotspot stays on the anchor");
+            }
+            var created = AreaScenePlan.Create([], [body], [visual]).Commands.Single();
+            Same(created, "the map's body");
+            Same(AreaScenePlan.PlaceRow(AreaChart.Exterior, body, visual), "a body placed from its row");
+            var other = BodyVisual(body, 200, 90, 33, 47, scale: scale);
+            var first = AreaScenePlan.Create([], [body], [other]).Commands.Single();
+            Same(AreaScenePlan.Repose(first, body, other, created.Frame, 121, 81, 61, 71), "another pose");
+            Same(AreaScenePlan.SceneryFrame(first, body, other, visual, 0, 0), "another frame of a loop");
+            if (!shrunk) Same(AreaScenePlan.ScaledAboutHotspot(AreaScenePlan.Place(AreaChart.Exterior, body.Key, visual, 92928, 82560, false), visual, scale), "a thrown item");
+        }
+        static (int X, int Y) Anchor(AreaDrawCommand drawn) => (drawn.Destination.X + drawn.Hot!.Value.X, drawn.Destination.Y + drawn.Hot!.Value.Y);
     }
     private static AreaObjectRecord With(AreaObjectRecord body, params (int Slot, long Value)[] values)
     {
