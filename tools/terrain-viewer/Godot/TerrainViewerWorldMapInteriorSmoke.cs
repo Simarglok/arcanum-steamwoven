@@ -7,7 +7,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-6348 (stage "worldmap-interior", only when named; ledger WM5, WM7, WM12): on a map that is not the start map W opens the world map around the location of the map's own
+// Stage "worldmap-interior", only when named (ledger WM5, WM7, WM12): on a map that is not the start map W opens the world map around the location of the map's own
 // area, where nothing but looking is possible; a map without an area refuses with message 605; and a Teleportation pick made there lands on the start map. It ends on the start map.
 // ARC_WORLD_MAP_INTERIOR_CAPTURE=PREFIX (needs a window) saves PREFIX-map.png and PREFIX-continent.png.
 public partial class ViewerToolsApp
