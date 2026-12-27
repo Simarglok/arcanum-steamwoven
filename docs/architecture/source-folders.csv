@@ -200,6 +200,7 @@ World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
+World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
