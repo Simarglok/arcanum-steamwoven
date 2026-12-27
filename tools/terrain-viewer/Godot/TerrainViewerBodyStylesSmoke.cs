@@ -127,6 +127,27 @@ public partial class ViewerToolsApp
                 }
                 return (outside, inside, opaque, point);
             }
+            // A point at which the screen pick finds the body now.
+            Vector2? PointOf()
+            {
+                if ((AreaMovingCommands()?.FirstOrDefault(c => c.Identity == key) ?? HoverIndex()!.Bodies.FirstOrDefault(c => c.Identity == key)) is not { } whole) return null;
+                var transform = AreaDrawItem.RasterTransform(GetViewport()); var at = transform.Origin + new Vector2(transform.X.X * whole.Destination.X, transform.Y.Y * whole.Destination.Y);
+                for (var y = 0; y < transform.Y.Y * whole.Destination.Height; y++)
+                for (var x = 0; x < transform.X.X * whole.Destination.Width; x++)
+                    if (at + new Vector2(x + .5f, y + .5f) is var p && _hud?.Rect.HasPoint(p) != true && AreaObjectAtScreen(p, mask: 0) == key) return p;
+                return null;
+            }
+            // What the hover names with the pointer at a point.
+            AreaObjectKey? HoverOver(Vector2 p)
+            {
+                var before = (_hoverPointerForSelfTest, _hoverOverGuiForSelfTest, _pointerInWindow, _worldFocused);
+                (_hoverPointerForSelfTest, _hoverOverGuiForSelfTest, _pointerInWindow, _worldFocused, _hoverStamp) = (p, false, true, true, null);
+                UpdateAreaHover();
+                var named = _hoverKey;
+                ((_hoverPointerForSelfTest, _hoverOverGuiForSelfTest, _pointerInWindow, _worldFocused), _hoverStamp) = (before, null);
+                return named;
+            }
+            Require(HoverOver(PointOf() ?? default) == key, "the hover names the drawn body");
             var fullPicks = Picks();
             Require(fullPicks is { Outside: > 0, Inside: > 0 }, $"the full-size body is picked inside and outside its half-size pixels ({fullPicks})");
 
@@ -149,6 +170,16 @@ public partial class ViewerToolsApp
             Write(entity, SessionObjectFlagField.Object, AreaBodyStyleRules.DontDraw, true);
             await Settle(3);
             Require(Drawn() is null, "don't-draw draws no body");
+            // The screen pick still finds the hidden body; the pointer's target test (0x4F2D20) refuses it for the hover and every press, unless it sleeps (as in a bed).
+            var over = PointOf() ?? new Vector2(-1, -1);
+            Require(over.X >= 0, "the screen pick finds the hidden body by its pixels");
+            Require(Picks() is { Outside: 0, Inside: 0, Opaque: > 0 }, $"the target test refuses the hidden body everywhere ({Picks()})");
+            Require(HoverOver(over) != key, "the hover does not name it");
+            Write(entity, SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, true);
+            Require(AreaObjectAtScreen(over) == key && HoverOver(over) == key, "a hidden sleeper is pressed and named");
+            Write(entity, SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, false);
+            Require(AreaObjectAtScreen(over) != key && HoverOver(over) != key, "awake again it is neither");
+            GD.Print($"ARC-INPUT-5830 body-styles hidden body refused at {over}, the tile gives {AreaObjectAtScreen(over)?.ToString() ?? "nothing"}");
             await Shot("hidden");
             Write(entity, SessionObjectFlagField.Object, AreaBodyStyleRules.DontDraw, false);
             await Settle(3);

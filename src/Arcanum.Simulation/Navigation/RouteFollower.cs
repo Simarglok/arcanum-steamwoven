@@ -78,6 +78,8 @@ public sealed class RouteFollower
 
     /// <summary>ARC-MAGIC-5460: whether a created piece holds the refused step (from a cell in a direction): the walk of this follower's own goal is then planned again from there. Null: such a step is refused as any other.</summary>
     public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
+    /// <summary>What ends the walk before its next step, asked once where the step is chosen (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
+    public Func<bool, string?>? EndsWalk { get; set; }
     private readonly bool _straightRetry;
     // Whether the current goal may follow a corridor: the host's answer when the goal was set.
     private bool _farCorridorForGoal;
@@ -100,6 +102,10 @@ public sealed class RouteFollower
     /// <summary>Chebyshev distance from <see cref="Target"/> at which the goal counts as reached (0: on the goal cell).
     /// A companion follow goal (ARC-WORLD-016) stops within its range of the leader; a click goal uses 0.</summary>
     public int Range { get; private set; }
+    /// <summary>Whether the goal is a run near a leader as the original's goal 56 (<see cref="SetTarget"/>): each segment ends one step before the planned path's own end and the range is asked only between two segments.</summary>
+    public bool Beside { get; private set; }
+    // Where the leader of a follow goal stands now (Lead); the target is the tile the segment under way was planned to.
+    private CellCoord? _lead;
     public string? StopReason { get; private set; }
     /// <summary>The newest plan made for the current goal, including a failed one.</summary>
     public RoutePlan? LastPlan { get; private set; }
@@ -108,18 +114,25 @@ public sealed class RouteFollower
 
     /// <summary>Sets a goal observed at <paramref name="observedAt"/>, reached when the actor settles within
     /// <paramref name="range"/> cells of it. The goal already followed with the same range is kept (no replan, no duplicate).</summary>
-    public bool SetTarget(CellCoord target, SimulationTime observedAt, int range = 0)
+    /// <param name="beside">The run near a leader of the original (<see cref="Beside"/>).</param>
+    public bool SetTarget(CellCoord target, SimulationTime observedAt, int range = 0, bool beside = false)
     {
         if (!observedAt.IsValid) throw new ArgumentException("ROUTE_TIME_INVALID", nameof(observedAt));
         if (range is < 0 or > RouteLimits.AxisDistanceMaximum) throw new ArgumentOutOfRangeException(nameof(range));
         var farCorridor = _corridorAllowed?.Invoke() ?? true;
         // The goal followed is kept, unless the host's answer changed (a rule-mode switch since): then it is a new goal.
-        if (Status == RouteFollowStatus.Following && Target == target && Range == range && farCorridor == _farCorridorForGoal) return false;
-        Target = target; Range = range; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0; Given = false;
+        if (Status == RouteFollowStatus.Following && Target == target && Range == range && Beside == beside && farCorridor == _farCorridorForGoal) return false;
+        Target = target; Range = range; Beside = beside; _lead = null; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0; Given = false;
         _requestedAt = observedAt; ResetSegment(); Corridor = null; _waypointNext = 0; _corridorRebuilt = false;
         _farCorridorForGoal = farCorridor; _retried = false; _avoid.Clear();
         return true;
     }
+
+    /// <summary>
+    /// The leader of the goal followed stands on <paramref name="leader"/> now: the segment under way is walked on as it was planned and the next one is planned to that tile, as the original's goal 5 walks its stored
+    /// path without a look at the target (ledger R5879-3). The range is asked of that tile. No effect without a goal of the follower's own.
+    /// </summary>
+    public void Lead(CellCoord leader) { if (Status == RouteFollowStatus.Following && !Given) _lead = leader; }
 
     /// <summary>
     /// ARC-DEV-149 (MIG13 S10b-2b): the first plan of a walk toward <paramref name="goal"/> from <paramref name="from"/> the goal table's walk asks (the node 0x426040): the request with the walk's budget
@@ -156,7 +169,7 @@ public sealed class RouteFollower
         if (from == to || Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y)) != 1) return false;
         var direction = RoutePlanner.Toward(from, to);
         if (RoutePlanner.Neighbor(from, direction) != to) return false;
-        Target = to; Range = 0; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0;
+        Target = to; Range = 0; Beside = false; _lead = null; Status = RouteFollowStatus.Following; StopReason = null; LastPlan = null; PlannedSegments = 0;
         _requestedAt = observedAt; Corridor = null; _waypointNext = 0; _corridorRebuilt = false;
         _farCorridorForGoal = false; _retried = false; _avoid.Clear();
         _segment = [direction]; _segmentNext = 0; _segmentCell = from; Given = true; _givenPassesCritters = passesCritters; _givenTested = tested;
@@ -284,15 +297,17 @@ public sealed class RouteFollower
 
     private ActorIntent Desired(CellCoord cell)
     {
+        if (Status == RouteFollowStatus.Following && _lead is { } led && SegmentOver(cell)) { Target = led; _lead = null; }
         if (Status != RouteFollowStatus.Following || Target is not { } goal || Reached(cell)) return ActorIntent.Neutral;
         if (Held?.Invoke() == true) return ActorIntent.Neutral;
-        if (Given && (_segmentCell != cell || _segmentNext == _segment.Length))
+        if (!Given && EndsWalk?.Invoke(SegmentOver(cell)) is { } ended) { Finish(RouteFollowStatus.Stopped, ended); return ActorIntent.Neutral; }
+        if (Given && SegmentOver(cell))
         {
             // The given step's cell is not where the actor stands (it was displaced) or the step is taken: nothing of the follower's own to plan; the table decides next.
             Finish(RouteFollowStatus.Stopped, "ROUTE_GIVEN_STEP_LOST");
             return ActorIntent.Neutral;
         }
-        if (_segmentCell != cell || _segmentNext == _segment.Length)
+        if (SegmentOver(cell))
         {
             // ARC-WORLD-5470: a waypoint chosen before a trap became known (or was gone) is chosen again from here; with no corridor from here the old one stands.
             if (Corridor is not null && _corridorLimits is { } known && !ReferenceEquals(_corridorTraps, _source.KnownTraps))
@@ -332,6 +347,8 @@ public sealed class RouteFollower
             LastPlan = plan;
             if (plan.Outcome != RouteOutcome.Found) { Finish(RouteFollowStatus.Stopped, corridorStop ?? plan.ReasonCode); return ActorIntent.Neutral; }
             _segment = plan.Segment.ToArray(); _segmentNext = 0; _segmentCell = cell; PlannedSegments++;
+            if (Beside) _segment = BesideLeader(_segment);
+            if (_segment.Length == 0) { Finish(RouteFollowStatus.Stopped, "ROUTE_BESIDE"); return ActorIntent.Neutral; }
         }
         // LR5: before a segment's last step the cell it enters is checked for a living critter (Original ends the walk there).
         if (!Given && _segmentNext == _segment.Length - 1 && _segmentEndCritter?.Invoke() == true && _source.StepEntersCritter(cell, _segment[_segmentNext]))
@@ -358,8 +375,17 @@ public sealed class RouteFollower
         return corridor.Outcome == RouteCorridorOutcome.Found ? goal : null;
     }
 
-    private bool Reached(CellCoord cell) => Target is { } goal &&
-        Math.Max(Math.Abs((long)goal.X - cell.X), Math.Abs((long)goal.Y - cell.Y)) <= Range;
+    // The path is planned to the leader's own tile, cut to 8 steps and then shortened by one, a cut path too (ledger R5879-1).
+    [OriginalFunction(0x427990, OriginalFunctionScope.Partial)]
+    private static NeighborDirection[] BesideLeader(NeighborDirection[] segment) => segment[..^1];
+
+    private bool SegmentOver(CellCoord cell) => _segmentCell != cell || _segmentNext == _segment.Length;
+
+    // The original's run near asks only between two segments, and also whether the first step toward the leader is free (0x425130, ledger R5879-2).
+    [OriginalFunction(0x425130, OriginalFunctionScope.Partial)]
+    private bool Reached(CellCoord cell) => (_lead ?? Target) is { } goal &&
+        Math.Max(Math.Abs((long)goal.X - cell.X), Math.Abs((long)goal.Y - cell.Y)) <= Range &&
+        (!Beside || SegmentOver(cell) && (goal == cell || _source.Assess(cell, RoutePlanner.Toward(cell, goal)) == RouteStepVerdict.Open));
 
     private void Finish(RouteFollowStatus status, string reason) { Status = status; StopReason = reason; ResetSegment(); }
     private void ResetSegment() { _segment = []; _segmentNext = 0; _segmentCell = null; }

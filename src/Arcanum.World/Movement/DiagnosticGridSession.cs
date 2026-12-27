@@ -157,6 +157,8 @@ public sealed class AreaGridSession : IGridSession
     /// <summary>ARC-WORLD-5468: the timing of the body the actor is drawn with now, read when a step is assessed and kept in <see cref="Timing"/>, so the drawing reads the step under way with the timing it was
     /// admitted at; null (or a null answer) leaves <see cref="Timing"/> as it is.</summary>
     public Func<GaitTiming?>? BodyTiming { get; set; }
+    /// <summary>The time one step of <paramref name="gait"/> takes this actor now (no window jump); null without a timing.</summary>
+    public StepDuration? StepTime(MovementGait gait, NeighborDirection direction) => (BodyTiming?.Invoke() ?? Timing)?.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, direction);
     /// <summary>ARC-WORLD-5458: the pace of the actor (its Speed), read when a step is admitted; null is the middle rate. The step under way keeps its duration.</summary>
     public Func<GaitPace>? Pace { get; set; }
     /// <summary>ARC-WORLD-020: the gait a step starts with, read when it is admitted; null walks.</summary>

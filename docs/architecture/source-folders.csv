@@ -124,6 +124,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaPickPocket.cs,Skills
+World,AreaPointerPick.cs,Interface
 World,AreaPortalSteps.cs,Locks
 World,AreaPortals.cs,Locks
 World,AreaPrintedLine.cs,Scripts

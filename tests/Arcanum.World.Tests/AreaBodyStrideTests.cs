@@ -229,6 +229,7 @@ public sealed class AreaBodyStrideTests
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => null;
         public bool CritterDead(AreaObjectKey key) => false;
         public bool HeldByAi(string entity) => false;
+        public Arcanum.Simulation.Party.FollowHold HoldOf(string entity) => Arcanum.Simulation.Party.FollowHold.None;
         public bool WalkGoesOn(string entity) => false;
         public GaitPace PaceOf(string entity) => GaitPace.Base;
         public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => Arcanum.Simulation.Combat.SkillTraining.None;

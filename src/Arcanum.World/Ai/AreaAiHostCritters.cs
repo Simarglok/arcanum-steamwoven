@@ -5,6 +5,7 @@ using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Party;
 
 namespace Arcanum.World;
 
@@ -105,6 +106,19 @@ public sealed partial class AreaAiHost
     /// <summary>ARC-DEV-302 (GT145): the spell flag entangled (0x1000000) the spells wrote over the critter's data.</summary>
     public bool Entangled(string id) => (_session.QueryObjectFlags(id).Spell(id == Pc ? 0 : unchecked((int)(Fields(id)?.Object.SpellFlags ?? 0))) & EntangledSpell) != 0
         && (id == Pc || Fields(id) is not null);
+
+    /// <summary>What keeps a follower from walking after its leader: it cannot act (<see cref="Active"/>, and the stunned flag), or it is entangled and finds no way. Nothing for one without a life here.
+    /// Asked before each step of a follower, so its combat values are read once. The flags are the data's with the session's writes over them; the build's traits are the data's alone and would keep a hold a script took away.</summary>
+    public FollowHold FollowHoldOf(string id)
+    {
+        if (RawBuild(id) is not { } build || _session.QueryLife(build.Target).View is not { } life || Fields(id) is not { } fields) return FollowHold.None;
+        var written = _session.QueryObjectFlags(id);
+        var spell = (uint)written.Spell(unchecked((int)fields.Object.SpellFlags));
+        var critter = (uint)written.Critter(unchecked((int)(fields.Critter?.Flags ?? 0)));
+        if (life.Status.IsDead || life.Status.IsUnconscious || life.Record.State.Conditions.HasFlag(LifeConditions.Stunned)
+            || (spell & StonedSpell) != 0 || (critter & (StunnedCritter | ParalysedCritter)) != 0) return FollowHold.Held;
+        return (spell & EntangledSpell) != 0 ? FollowHold.Entangled : FollowHold.None;
+    }
 
     /// <summary>ARC-WORLD-2144 (0x459040, mask OSF_MIND_CONTROLLED): the controller of a mind-controlled NPC, the parent of the spell run that holds it (see <see cref="SessionSpellCaster.AiMindController"/>); null when the NPC is not mind controlled or no cast host is built.</summary>
     public string? MindController(string npc) => _scene.Spells() is { } spells && Fields(npc)?.Object is { } o
