@@ -33,51 +33,6 @@ public readonly record struct SessionMapSound(int Music, int Ambient);
 public sealed record SessionSoundResult(GameSessionDisposition Disposition, GameSessionFailure Failure, GameSessionVersion Version);
 
 /// <summary>
-/// The sound rule settings of owner decision D8 (docs/world/rule-modes.md). Each switch is a bug of the original game
-/// confirmed in its executable (audio study).
-/// </summary>
-public sealed record SoundRuleProfile
-{
-    public required string Name { get; init; }
-
-    /// <summary>
-    /// Ledger SN18: a save made while combat music plays stores empty slots; on load the combat flag defers that empty pair
-    /// over the saved pre-combat pair, so combat stays silent and leaving it restores silence, as the retail executable does
-    /// (save 0x41B1D0, load 0x41B0F0). Steamwoven keeps the saved pre-combat pair.
-    /// </summary>
-    public bool CombatSaveLosesSchemes { get; init; }
-
-    /// <summary>
-    /// Ledger SN14: a scheme sound's hour window is inclusive and never wraps, so a reversed window (20 installed night
-    /// entries such as <c>19-0</c>) never plays, as the retail executable does (0x41BAF0). Steamwoven runs it past midnight.
-    /// The scheme player reads it (ARC-UI-041).
-    /// </summary>
-    public bool HourWindowsNeverWrap { get; init; }
-
-    /// <summary>
-    /// Ledger SN23: a weapon hit falls back to the material sound only when its id is in no sound table; an id held with an
-    /// empty record counts as held and plays nothing, so 128 installed weapons hit silently, as the retail executable does
-    /// (0x4F0BF0). Steamwoven lets an empty record fall back too. The viewer's cue player reads it (ARC-UI-042).
-    /// </summary>
-    public bool EmptyHitRecordSilent { get; init; }
-
-    /// <summary>
-    /// Ledger SN40: a movie played during combat music saves the empty slots, and the unlock's request replaces the saved
-    /// pre-combat pair with them, so leaving combat restores silence, as the retail executable does (0x41C610, 0x41C660,
-    /// 0x41BD50). Steamwoven keeps the saved pre-combat pair.
-    /// </summary>
-    public bool CombatMovieLosesSchemes { get; init; }
-
-    public static readonly SoundRuleProfile Steamwoven = new() { Name = "steamwoven" };
-    public static readonly SoundRuleProfile Original = new()
-    {
-        Name = "original", CombatSaveLosesSchemes = true, HourWindowsNeverWrap = true, EmptyHitRecordSilent = true, CombatMovieLosesSchemes = true,
-    };
-    public static IReadOnlyList<SoundRuleProfile> All { get; } = new[] { Steamwoven, Original };
-    public static SoundRuleProfile? FromName(string? name) => All.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.Ordinal));
-}
-
-/// <summary>
 /// The original's scheme slots (audio study SN10–SN12, SN15, SN17–SN20, checked in the 1.0.7.4 executable), as identities
 /// only: requests, slot filling and stopping, the transition restore, combat music and the movie lock. Fades, songs and
 /// ambient chances are the player's.
@@ -177,6 +132,14 @@ internal sealed class SoundDomain
         _restorePending = false;
     }
 
+    /// <summary>A journey over the world map starts: every sound stops, the combat streams too, whose flag stays.</summary>
+    [OriginalFunction(0x5615D0, OriginalFunctionScope.Partial)]
+    internal void StartJourney()
+    {
+        StopAll();
+        CombatStreams = false;
+    }
+
     /// <summary>A map opens: every sound stops, combat music and the lock are reset, then the map's default pair plays when
     /// its map info has one.</summary>
     [OriginalFunction(0x41B060, OriginalFunctionScope.Partial)]
@@ -264,9 +227,13 @@ public sealed partial class GameSessionOwner
 
     /// <summary>A map opened in play (a transition or a reload of the area, not a game load: <see cref="Restore"/> takes the
     /// loaded map's default through <see cref="GameSessionRestoreOptions.SoundMapDefault"/>): every sound stops and the map's
-    /// default pair (null when its map info has no <c>SoundScheme</c> line) plays.</summary>
-    public SessionSoundResult EnterMapSound(GameSessionVersion expected, SessionMapSound? mapDefault) =>
-        SoundChange(expected, mapDefault is { } pair && (pair.Music < 0 || pair.Ambient < 0), sound => sound.EnterMap(mapDefault, _soundSchemes));
+    /// default pair (null when its map info has no <c>SoundScheme</c> line) plays. The landing of a journey on the map it began on
+    /// (<paramref name="journeyLanding"/>) opens no map in the original and asks for nothing (<see cref="SoundRuleProfile.JourneyLosesSchemes"/>).</summary>
+    public SessionSoundResult EnterMapSound(GameSessionVersion expected, SessionMapSound? mapDefault, bool journeyLanding = false) =>
+        SoundChange(expected, mapDefault is { } pair && (pair.Music < 0 || pair.Ambient < 0), sound => { if (!journeyLanding || !Rules.Sound.JourneyLosesSchemes) sound.EnterMap(mapDefault, _soundSchemes); });
+
+    /// <summary>A journey over the world map starts: the slots empty for its music, which is the player's.</summary>
+    public SessionSoundResult StartJourneySound(GameSessionVersion expected) => SoundChange(expected, false, sound => sound.StartJourney());
 
     /// <summary>The local PC was placed in another sector: the sector's pair plays unless both ids are 0.</summary>
     public SessionSoundResult EnterSectorSound(GameSessionVersion expected, int music, int ambient) =>

@@ -506,6 +506,7 @@ public partial class ViewerToolsApp
             else Require(session.QuerySpellRuns()[heroSpell.Value.Run] is not null, "the hero's maintained spell runs before Enter");
             InventoryKey(Key.Enter);
             Require(map.Travelling && session.QueryRealStep(SessionRealStep.WorldMapStep) is not null, "Enter started the journey and scheduled its first step");
+            var travelSong = RequireTravelMusicForSmoke("Enter");
             if (heroSpell is { } spell)
             {
                 // The ending is told when the cast host is next idle; the frame step's pass (the same TickAreaClock the journey's frames use) carries it.
@@ -549,6 +550,7 @@ public partial class ViewerToolsApp
                 else if (menuState == 1 && pausedReal >= 250)
                 {
                     menuGameGained = session.QueryClockSnapshot().GameTimestampMs - menuGameAtOpen; menuJumps = map.GameMs - menuJumpsAtOpen; menuTravelling = map.Travelling;
+                    Require(RequireTravelMusicForSmoke("the menu over the map") == travelSong, "the journey's song plays on under the menu, not anew");
                     EndMainMenu("world map smoke"); menuState = 2;
                 }
             }
@@ -564,6 +566,7 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!WorldMapOpen && _mapHandoff is null, "the journey ended and the start map loaded");
             Require(ReferenceEquals(_areaSession, session), "the session is carried");
+            RequireLandingSoundForSmoke("arrival");
             Require(session.IsAreaKnown(target) && session.QueryLastDiscoveredArea() == 0, "the target is known, the last record cleared");
             // The jumps are the journey's hours; the game clock also flows at 8x real time behind the open map (it is no pause) except for the time the
             // menu held it (the 8x share of a real millisecond is the frame step's carry, so a few milliseconds of rounding are allowed).

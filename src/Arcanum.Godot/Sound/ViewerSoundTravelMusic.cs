@@ -1,0 +1,53 @@
+using Arcanum.Data.Audio;
+using Arcanum.Presentation.Audio;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// The music of a journey over the world map (docs/audio/viewer-audio.md#travel-music, the original's world-map state switch 0x5615D0): the start stops every sound and loops one song, whatever ends the journey cuts it at once,
+// and the opening of the landing's map asks for the schemes again. The song goes on over the journey's waypoints and under the in-play menu.
+internal sealed partial class ViewerSound
+{
+    internal ViewerAudioHandle? _travelMusic;
+    /// <summary>Whether a journey runs: the hero is switched off, so the critters make no sound (audio study SN24).</summary>
+    private bool _travelling;
+    /// <summary>The map and sector the journey began in, until the landing's map opens.</summary>
+    private (int Map, long Sector)? _travelFrom;
+
+    internal void StartTravelMusic()
+    {
+        if (_scene.Session is not { } session || _audio is null || AreaSoundCatalog() is not { } catalog) return;
+        _travelFrom = CurrentSoundSector();
+        session.StartJourneySound(session.Version);
+        StopSceneSound();
+        _travelling = true;
+        // A locked sound refuses the song, but the stop has happened (0x41C450).
+        if (session.QuerySound().LockDepth == 0)
+            _travelMusic = Play(catalog.OpenPayload(catalog.ResolveSoundFile(SoundCatalog.WorldMapTravelMusicName)), AudioChannel.Music,
+                AudioVolumeRules.ChannelVolume(_audioVolumes, AudioChannel.Music), loop: true);
+        GD.Print($"travel-music start file={SoundCatalog.WorldMapTravelMusicName} started={_travelMusic is not null}");
+    }
+
+    /// <summary>The journey ended, however it did; nothing without one.</summary>
+    internal void StopTravelMusic()
+    {
+        if (!_travelling) return;
+        _travelling = false;
+        if (_travelMusic is { } song) _audio?.Stop(song);
+        _travelMusic = null;
+        GD.Print("travel-music stop");
+    }
+
+    /// <summary>The session refused the landing, so no map opens: the shown map's schemes are asked for as the landing would have done.</summary>
+    internal void ResumeAfterRefusedLanding()
+    {
+        if (_travelFrom is { } from) EnterAreaMapSound(from.Map);
+    }
+
+    /// <summary>Whether the opening of a map is the landing of a journey that began on it. The journey is forgotten.</summary>
+    private bool TakeJourneyLanding(int catalogueMap, out (int Map, long Sector)? from)
+    {
+        from = _travelFrom; _travelFrom = null;
+        return from?.Map == catalogueMap;
+    }
+}

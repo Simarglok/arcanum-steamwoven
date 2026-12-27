@@ -87,6 +87,8 @@ public sealed record AreaAiScene
     public required Func<string, ItemCondition?> HeroItemCondition { get; init; }
     /// <summary>The NPC the hero talks with, or null.</summary>
     public required Func<string?> ConversationPartner { get; init; }
+    /// <summary>Whether the hero is switched off (object flag 0x2): the original hides the party while a journey over the world map runs (0x5615D0), and no NPC passes the AI gate then.</summary>
+    public required Func<bool> HeroSwitchedOff { get; init; }
     /// <summary>ARC-DEV-177 (MIG13 S11e): the dialog-end callback the AI gate calls (0x5678D0 through 0x5F848C): the viewer ends the PC's conversation with this NPC at its next safe point (in the viewer a barter has already closed the dialog, so nothing is open to end).</summary>
     public required Action<string> ConversationEnded { get; init; }
     /// <summary>The context the hero enters combat mode with when attacked (the viewer's turn-based setting and round world).</summary>
