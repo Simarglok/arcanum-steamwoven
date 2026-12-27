@@ -138,6 +138,44 @@ class CutAndClean(unittest.TestCase):
         self.assertLess(darkest.max(), 100)                    # the dark edge in every column
         self.assertGreater(brightest.min(), 130)               # and the bright core
 
+    def line_drawing(self, colour, width, slope=0.0):
+        """The blob with a line of one tone beside it, `width` source px wide, softly mixed with the ground; returns the drawing and the line's middle row by column."""
+        image = drawing(blob(), 1448, 1086)
+        data = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4).copy()
+        columns = np.arange(400, 900)
+        middle = 900 + slope * (columns - 400)
+        rows = np.arange(image.h)[:, None]
+        cover = np.clip(width / 2 + 0.5 - np.abs(rows - middle), 0, 1)[..., None]
+        data[:, columns, :3] = np.rint(data[:, columns, :3] * (1 - cover) + np.array(colour) * cover)
+        return pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha), columns, middle
+
+    def test_a_hair_line_keeps_one_tone_along_its_length(self):
+        """ARC-UI-6365: a line under 4 px is all edge; it took the colours of whatever art lay near it and printed as dashes."""
+        side = core.UW + 2 * core.SIDE_PAD
+        pale, dark = (225, 200, 130), (90, 60, 30)
+        for colour, width, slope in ((dark, 3, 0.0), (pale, 3, 0.13), (pale, 2, 0.13), (dark, 3, -0.1)):
+            with self.subTest(colour=colour, width=width, slope=slope):
+                image, columns, middle = self.line_drawing(colour, width, slope)
+                cutout, report = core.cut(image)
+                self.assertGreater(report["key"]["hair_pixels"], 0)
+                self.assertEqual(report["gates"], [])
+                scale = core.MW / (image.w * core.UW / side)
+                tones, solid = [], []
+                for x, y in list(zip(columns, middle))[20:-20]:
+                    column = cutout[round(y * scale) - 4:round(y * scale) + 5, round((x - image.w * core.SIDE_PAD / side) * scale)]
+                    tones.append(column[column[:, 3].argmax(), :3] @ core.LUMW)
+                    solid.append(column[:, 3].max())
+                self.assertGreater(min(solid), 150)
+                self.assertLessEqual(max(tones) - min(tones), 15)
+                self.assertLess(abs(np.median(tones) - np.array(colour) @ core.LUMW), 25)
+
+    def test_a_haze_of_the_ground_is_no_hair_line(self):
+        image = drawing(blob(), 1448, 1086)
+        data = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4).copy()
+        data[900:902, 400:900, :3] = (235, 20, 235)            # a little off the magenta, as round an object
+        padded, _ = core.pad_drawing(pngio.Image(image.w, image.h, bytearray(data.tobytes()), image.source_alpha))
+        self.assertNotIn(fit.HAIR, core.thin_parts(padded, "border"))
+
     def test_a_drawing_that_is_not_4_3_is_refused(self):
         with self.assertRaises(core.InputError):
             core.cut(drawing(blob(), 600, 600))

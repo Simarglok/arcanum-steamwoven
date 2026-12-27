@@ -46,7 +46,10 @@ POCKET_PURE = 0.8                       # from this share a pixel is the ground 
 POCKET_MAX_SHARE = 0.00025              # of the picture (about 390 px of a generated one; the largest true pocket so far had 173): a larger area of impure key colour is not
 #                                         cleared but fails the gate, for it may be art of a colour near the key (violet or pink on magenta, leaves on green)
 THIN_WIDTH = (4, 8)                     # source px: art at least as wide as the first and narrower than the second keeps its own colours at the cut (2 px of edge on each side leave
-#                                         it 3 px of interior or less); a hair-line below that is all mixture, and its own colours would print as two dark rims round nothing
+#                                         it 3 px of interior or less); a hair-line below that is all mixture (its own colours would print as two dark rims round nothing) and takes the colour of its middle
+HAIR_EDGE = 3                           # source px from wider art where its soft edge ends and a hair-line can begin
+HAIR_LENGTH = 12                        # source px: a shorter piece is a crumb or a corner of wider art
+HAIR_KNOT = 100                         # source px of area: less art that wide is a swelling of a hair-line, not wider art
 MAX_SCALE = 0.03                        # fit bounds
 MAX_SHIFT = 5.0
 RAMP_BINS = 64
@@ -211,7 +214,8 @@ def clear_pockets(image: pngio.Image, key: str) -> tuple[pngio.Image, dict]:
 
 def thin_parts(image: pngio.Image, key: str) -> bytes:
     """One byte a pixel: 1 on the art a square of the first `THIN_WIDTH` fits into and one of the second does not. The fit tool reads the outer 2 px on each side of the art as its mix with the ground, so such a
-    line has next to no interior to take its colours from (`fit.key_background`, ARC-UI-6133)."""
+    line has next to no interior to take its colours from (`fit.key_background`, ARC-UI-6133). `fit.HAIR` on a line narrower than the first `THIN_WIDTH`, which has none (ARC-UI-6365): what is drawn clearly,
+    farther than the soft edge (`HAIR_EDGE`) from wider art, in pieces at least `HAIR_LENGTH` long, with its own soft edge."""
     try:
         colour, spread = fit.parse_key(key, image)
     except fit.FitError as error:
@@ -219,7 +223,13 @@ def thin_parts(image: pngio.Image, key: str) -> bytes:
     rgb = np.frombuffer(bytes(image.data), np.uint8).reshape(image.h, image.w, 4)[..., :3].astype(float)
     art = ((rgb - colour) ** 2).sum(-1) >= (max(fit.KEY_LOW_MIN, spread + 2) + fit.KEY_SOFT) ** 2
     held, broad = (ndi.binary_opening(art, np.ones((side, side))) for side in THIN_WIDTH)
-    return (held & ~broad).astype(np.uint8).tobytes()
+    pieces, count = ndi.label(held, np.ones((3, 3)))
+    wide = np.concatenate([[False], np.bincount(pieces.ravel(), minlength=count + 1)[1:] >= HAIR_KNOT])[pieces]     # a hair-line that is 4 px wide for a few px stays one line
+    beside = ndi.binary_dilation(wide, np.ones((3, 3)), iterations=HAIR_EDGE)
+    lines, _ = ndi.label(art & ~beside, np.ones((3, 3)))        # clear art only: the ground's own haze round an object is no line
+    long = np.array([False, *(max(rows.stop - rows.start, columns.stop - columns.start) >= HAIR_LENGTH for rows, columns in ndi.find_objects(lines))])
+    hair = ndi.binary_dilation(long[lines], np.ones((3, 3)), iterations=fit.KEY_EDGE_ZONE) & ~beside
+    return np.where(hair, fit.HAIR, held & ~broad).astype(np.uint8).tobytes()
 
 
 def key_parchment(image: pngio.Image) -> tuple[pngio.Image, dict]:
