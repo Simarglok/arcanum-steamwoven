@@ -418,7 +418,7 @@ The game state of the windowed stage `cast`, over the Crash Site and the casting
 
 | Scenario | Retired part of `cast` | What it asserts |
 | --- | --- | --- |
-| `QuestScenarioCastRealDataTests` | the hero's turn, the eye candy's timing, the fatigue, damage or resist, the queued cast | a damaging spell (cast twice, the second queued) and a missile spell: the turn, release and end waits at the cast eye candy's action and last frame, each cast paying once, the NPC items in the cast host's lookup and item triggers, the missile's one leg |
+| `QuestScenarioCastRealDataTests` | the hero's turn, the eye candy's timing, the fatigue, damage or resist, the queued cast | a damaging spell (cast twice, the second queued) and a missile spell: the turn, release and end waits at the cast eye candy's action and last frame, each cast paying once, the cast eye candy and its light on the hero while the goal plays and from the saved frame after a load (ARC-MAGIC-6289), the NPC items in the cast host's lookup and item triggers, the missile's one leg |
 | (same class) | the script cast by the PC, the weapon's charge | a free script cast plays the same goal and pays nothing; a weapon's spell pays a charge and no fatigue |
 | (same class) | the missile and the casts saved and loaded (goal nodes 2 and 3) | each ends after the load as the live one |
 

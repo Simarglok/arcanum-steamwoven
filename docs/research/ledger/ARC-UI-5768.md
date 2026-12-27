@@ -1,0 +1,14 @@
+# Picture of a follower without a portrait (ARC-UI-5768)
+
+Source: [#5768](https://github.com/Simarglok/arcanum-steamwoven/issues/5768). It continues [CH9, PA6 and FP4](ui-audio.md) and [CHW25](character.md). Prose and addresses only. Read on 2026-12-27 in the exports of the 1.0.7.4 executable (F1); no oracle run.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R5768-1 | frame draw 0x56B290, image chooser 0x553D10, bar helper 0x56B510 | A follower whose portrait getter (0x4CEB80) answers 0 shows an interface icon, never its body, its name or letters: the first of the critter flags (field 0xDA) 0x4 (art 384), 0x8000 (383), 0x8 (385), 0x20000000 (434) that is set, else the art of its race (table 0x5C6FA0). The chooser asks neither for the summoned nor for the mind-controlled flag, so a map NPC, a summoned and a mind-controlled follower follow the same rule. The icon stands at (4, 4) of the frame at 50 percent of its size; the installed icons are 64 × 64, so it fills the portrait's 32 × 32 square. The red fill below 20 % health covers the same square. | Original |
+| R5768-2 | portrait draw 0x4CE680 and 0x4CE4A0 | A portrait number whose image does not load draws nothing: 0x56B290 does not fall back to the icon, and the frame's art shows in the square. | Original |
+| R5768-3 | software blitter 0x505EB0 (icon), 0x5368B0 (portrait) | Both shrink by the nearest pixel, without a filter; at 64 to 32 both take every second column and row, the even ones. The icon's palette index 0 is left out pixel by pixel; the portrait has no clear colour. | Original; the viewer scales the frame to the window, so a larger window shows more of the picture's own pixels, as for the portraits |
+| R5768-4 | redraw callers of 0x56B290 | Besides the callers of FP3 to FP5 it is an interface callback of its own (word 0x27, called through 0x460780) at the end of the damage step 0x4B4390 and of the heal applier 0x4B58C0. A plain write of the critter flags, the race or the portrait redraws nothing: the old picture stays until the next of these events. | Original; the viewer shows the new icon at once in both rule modes (a stale picture is a technical fault) |
+
+**What the viewer takes.** `AreaHoverWindow.CritterIcon` chooses the icon from the flags the session holds now and the race of the stat getter; the hover window takes the same choice. `AreaFollowerPortraits` draws it. The letters are left for a run without the game's art.
+
+**Where a player meets it.** Two of the 38 installed companions store no portrait: the undead follower of script 30126 (384) and the monster of script 02632 (383). None of the 20 critters of the summon lists stores one: the summoned undead show 384, the familiars 383, the beasts 385 (`FollowerIconCensusRealDataTests`). An NPC under a mind-control spell shows its icon when it stores no portrait, as most NPCs do.

@@ -59,6 +59,40 @@ public sealed class SoundStateTests
         Assert.AreEqual(GameSessionFailure.StaleVersion, owner.PlaySoundScheme(new(owner.Identity, 0), 1, 2).Failure);
     }
 
+    // Audio study SN30 and ledger ARC-UI-5757: the original's journey stops every sound and its end asks for no scheme.
+    [TestMethod]
+    public void A_journey_empties_the_slots_and_its_landing_brings_the_schemes_back_in_Steamwoven_only()
+    {
+        foreach (var mode in SoundRuleProfile.All)
+        {
+            using var owner = Owner();
+            owner.SelectRules(mode.JourneyLosesSchemes ? RuleMode.Original : RuleMode.Steamwoven);
+            owner.PlaySoundScheme(owner.Version, 16, 49);
+            Changed(owner.StartJourneySound(owner.Version), owner);
+            Assert.AreEqual((0, 0, false), (State(owner).Slot0, State(owner).Slot1, State(owner).RestorePending), mode.Name);
+            Assert.AreEqual(GameSessionDisposition.NoChange, owner.EnterSectorSound(owner.Version, 0, 0).Disposition, "a 0/0 sector is no request");
+
+            owner.EnterMapSound(owner.Version, new(1, 40), journeyLanding: true);
+            Assert.AreEqual(mode.JourneyLosesSchemes ? (0, 0) : (1, 40), (State(owner).Slot0, State(owner).Slot1), mode.Name);
+            owner.EnterSectorSound(owner.Version, 5, 6);
+            Assert.AreEqual((5, 6), (State(owner).Slot0, State(owner).Slot1), "a sector's own pair plays in both settings");
+            owner.EnterMapSound(owner.Version, new(1, 40));
+            Assert.AreEqual((1, 40), (State(owner).Slot0, State(owner).Slot1), "a map that opens without a journey plays its default in both settings");
+        }
+        Assert.IsTrue(SoundRuleProfile.Original.JourneyLosesSchemes && !SoundRuleProfile.Steamwoven.JourneyLosesSchemes);
+    }
+
+    [TestMethod]
+    public void A_journey_that_starts_under_combat_music_cuts_its_streams_and_keeps_the_flag()
+    {
+        using var owner = Owner();
+        owner.PlaySoundScheme(owner.Version, 1, 40);
+        owner.SetCombatMode(owner.Version, Wolf, true, new() { Facts = new() { Speed = 7, Life = new() } });
+        Assert.IsTrue(State(owner).CombatMusic && owner.QuerySound().CombatStreams);
+        Changed(owner.StartJourneySound(owner.Version), owner);
+        Assert.IsTrue(State(owner).CombatMusic && !owner.QuerySound().CombatStreams, "0x41C340 stops the voices and leaves the flag");
+    }
+
     [TestMethod]
     public void A_scheme_without_a_list_base_leaves_its_slot_empty_and_a_transition_arms_the_restore()
     {

@@ -66,7 +66,11 @@ public static class AreaHoverWindow
     public static (int Level, int Alignment, int Race)? CritterStats(GameSessionOwner? session, AreaObjectRecord row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (AreaWrittenCritterFields.Read(session, row) is not { Critter: not null } fields) return null;
+        return AreaWrittenCritterFields.Read(session, row) is { Critter: not null } fields ? CritterStats(session, row, fields) : null;
+    }
+
+    private static (int Level, int Alignment, int Race) CritterStats(GameSessionOwner? session, AreaObjectRecord row, CombatFields fields)
+    {
         if (session is null) return CritterStats(fields, null, null);
         var entity = AreaConversationState.EntityId(row);
         // A critter the combat cannot build has no life target: only a list the session holds is known for it.
@@ -88,6 +92,15 @@ public static class AreaHoverWindow
         return (Under(savedLevel ?? (stats.Count > LevelStat ? stats[LevelStat] : 0), LevelStat, AreaCompanionData.MinLevel, AreaCompanionData.MaxLevel), AreaAiHost.AlignmentUnder(critter, effects),
             stats.Count > RaceStat ? Under(stats[RaceStat], RaceStat, RaceMinimum, RaceMaximum) : -1);
     }
+
+    /// <summary>
+    /// The interface icon the image chooser 0x553D10 gives a critter that shows no portrait (ledger CHW25): by its critter flags as they are now (what the session wrote over the stored ones, a raised body's undead
+    /// flag included), else by its race through the stat getter; null when the row's fields do not read or the race has no icon.
+    /// </summary>
+    public static int? CritterIcon(GameSessionOwner? session, AreaObjectRecord row) =>
+        AreaWrittenCritterFields.Read(session, row) is { Critter: { } critter } fields
+            ? AreaCharacterSheetIcon.NpcArt(unchecked((uint)(session?.QueryObjectFlags(AreaConversationState.EntityId(row)) ?? default).Critter((int)critter.Flags)), CritterStats(session, row, fields).Race) : null;
+
     /// <summary>The alignment stat's range (stat 19, the minimum table 0x5B5194 and the maximum table 0x5B5204: −1000..1000) cut into six bands
     /// (<see cref="AlignmentBands"/>) the alignment image follows; its arts by band (table 0x5C6FCC), evil to good.</summary>
     public const int AlignmentMinimum = -1000, AlignmentMaximum = 1000, AlignmentBands = 6;

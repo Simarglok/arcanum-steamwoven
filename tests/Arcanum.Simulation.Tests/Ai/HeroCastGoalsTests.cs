@@ -63,6 +63,23 @@ public sealed class HeroCastGoalsTests
         Assert.AreEqual(AiRunEnd.Finished, last.End);
     }
 
+    // Ledger R5760-1: the goal holds the eye candy of its play, as an NPC's does, until it pops.
+    [TestMethod]
+    public void TheGoalHoldsItsCastEyeCandyFromThePlaysStartToItsEnd()
+    {
+        var eye = new GoalEyeCandy(0x1000, 30, -1);
+        var w = new World { Swing = new(true, 130, 70) { EyeCandy = eye } };
+        var held = new List<(int Node, GoalEyeCandy? Eye)>();
+        for (var run = Run(); ;)
+        {
+            var step = AiExecutorRules.StepHeroWalk(run, w);
+            if (step.Ended) break;
+            run = step.Run!;
+            if (run.Top is { Goal: GoalType.AttemptSpell, Node: > 1 } top) held.Add((top.Node, top.EyeCandy));
+        }
+        CollectionAssert.AreEqual(new[] { (2, (GoalEyeCandy?)eye), (3, eye) }, held);
+    }
+
     [TestMethod]
     public void AGoalWithoutAPlayReleasesAtOnceAndEndsThroughTheEndStep()
     {

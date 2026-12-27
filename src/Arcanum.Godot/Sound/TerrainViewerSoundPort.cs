@@ -35,6 +35,7 @@ public partial class TerrainViewerApp : ISoundPort
     (long X, long Y) ISoundPort.LiveWorldCell(AreaObjectRecord row) => LiveWorldCell(row);
     AreaObjectRecord? ISoundPort.EntityRow(string entity) => EntityRow(entity);
     AreaObjectRecord? ISoundPort.CritterRow(string entity) => KnownObjects()?.Critter(entity);
+    AreaObjectTargets? ISoundPort.ObjectTargets() => ObjectTargets();
     AreaCombatHost? ISoundPort.CombatHost => _combatHost;
     AreaAiHost? ISoundPort.AiHost => _aiHost;
     bool ISoundPort.ObserveStealthDraws => _observeStealthDraws;

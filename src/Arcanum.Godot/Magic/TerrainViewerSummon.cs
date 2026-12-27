@@ -151,7 +151,7 @@ public partial class TerrainViewerApp
             { _createdLoopNone.Add(scenery.Entity); continue; }
             var first = _createdLoopSeen.Add(scenery.Entity);
             var added = host.AddCreated(scenery.Entity, scenery.Cell, frame.FramesPerGroup, frame.FramesPerSecond, facts.Flags, unchecked((uint)prototype.SceneryFlags), scenery.SpellFlags,
-                first ? scenery.Summoner : null);
+                first ? scenery.Summoner : null, facts.SoundEffect);
             if (!added) _createdLoopNone.Add(scenery.Entity);
             changed |= added;
             GD.Print($"ARC-DEV-352 created-loop entity={scenery.Entity} prototype={scenery.Prototype} frames={frame.FramesPerGroup} fps={frame.FramesPerSecond} burning={(prototype.SceneryFlags & 0x10) != 0} "

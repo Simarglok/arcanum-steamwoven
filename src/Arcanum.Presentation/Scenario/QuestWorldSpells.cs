@@ -146,17 +146,22 @@ public sealed partial class QuestWorld
 
     private AreaExtraArt? _extraArt;
 
-    // The viewer's NpcCastEyeCandy: the cast entry's eye candy that times an NPC's casting goal (every slot is free here: nothing else is drawn on the NPC).
+    // The viewer's CastEyeCandyOn: the cast entry's eye candy that times a casting goal (every slot is free here: nothing else is drawn on the caster).
     private CastEyeCandyAnimation? NpcCastEyeCandy(string npc, int spell)
     {
         var (timing, background, release, pace) = CastClips(spell);
         return timing is null && background is null ? null : new CastEyeCandyAnimation(timing, background, release, 0, pace) { Art = _spellData?.EyeCandy?.Entry(spell, SpellEyeCandyTable.Cast).Art };
     }
 
-    /// <summary>The eye candies the casting goals of the shown map's critters show now, as the viewer's overlay host answers them for the draw (the kit plays no other eye candy).</summary>
-    public IReadOnlyList<ShownOverlay> ShownCastEyeCandies() => [.. new AreaEyeCandyHost(Session, index => _spellData?.EyeCandy?.At(index), (art, parts) =>
+    /// <summary>The eye candies the casting goals of the shown map's critters and the hero show now, as the viewer's overlay host answers them for the draw (the kit plays no other eye candy).</summary>
+    public IReadOnlyList<ShownOverlay> ShownCastEyeCandies() => [.. CastOverlay().Shown()];
+
+    /// <summary>The lights those eye candies keep on their casters now.</summary>
+    public IReadOnlyList<EyeCandyLight> ShownCastLights() => [.. CastOverlay().Lights()];
+
+    private AreaEyeCandyHost CastOverlay() => new(Session, index => _spellData?.EyeCandy?.At(index), (art, parts) =>
         AreaCastEyeCandy.Clips(art, parts, CastClip) is { Timing: { Frames: > 0 } clip } clips && clips.Pace?.PaceMs is { } pace
-            ? new(clip.Frames, clip.ActionFrame, pace, clips.Background?.Frames ?? 0, parts.TimesRelease, false) : null).Shown()];
+            ? new(clip.Frames, clip.ActionFrame, pace, clips.Background?.Frames ?? 0, parts.TimesRelease, false) : null);
 
     /// <summary>ARC-DEV-4773: a fresh animation of the spell's cast eye candy from 0 ms, the one that times a casting goal; null when the entry has nothing to play.</summary>
     public CastEyeCandyAnimation? CastEyeCandyOf(int spell) => NpcCastEyeCandy(SessionSpellCaster.Hero, spell);

@@ -327,10 +327,10 @@ public sealed class AreaSceneryAnimationTests
         var (plan2, row2) = Scenery(frames: 4, fps: 8);
         using var g = new Fixture(plan2, row2);
         g.Host.Start();
-        Assert.AreEqual(0, g.Host.TakeKilledByArt().Count);
+        Assert.AreEqual(0, g.Host.TakeEndedSounds().Count);
         g.Host.Reframe(row2, NewArt(row2, 1), 8);
-        CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(row2) }, g.Host.TakeKilledByArt().ToArray());
-        Assert.AreEqual(0, g.Host.TakeKilledByArt().Count, "taken once");
+        CollectionAssert.AreEqual(new[] { AreaUseScriptHost.EntityId(row2) }, g.Host.TakeEndedSounds().ToArray());
+        Assert.AreEqual(0, g.Host.TakeEndedSounds().Count, "taken once");
     }
 
     [TestMethod]
@@ -364,7 +364,7 @@ public sealed class AreaSceneryAnimationTests
         Assert.AreEqual(0, f.Animation.Loops.Count);
         Assert.AreEqual(0, f.Host.Running);
         Assert.IsTrue(f.Host.TakeChanged(), "the body is drawn again");
-        CollectionAssert.AreEqual(new[] { entity }, f.Host.TakeKilledByArt().ToArray(), "the viewer stops the looping voice");
+        CollectionAssert.AreEqual(new[] { entity }, f.Host.TakeEndedSounds().ToArray(), "the viewer stops the looping voice");
     }
 
     [TestMethod]
@@ -475,7 +475,7 @@ public sealed class AreaSceneryAnimationTests
         Assert.AreEqual(1, left.Length, "only the overlay is left");
         Assert.AreEqual(GoalType.Floating, left[0].Top.Goal);
         Assert.AreEqual(1, f.Animation.Loops.Count, "the scenery keeps its loop and the frame it shows");
-        CollectionAssert.AreEqual(new[] { entity }, f.Host.TakeKilledByArt().ToArray(), "the end node stops the looping voice");
+        CollectionAssert.AreEqual(new[] { entity }, f.Host.TakeEndedSounds().ToArray(), "the end node stops the looping voice");
         Assert.IsTrue(f.Host.TakeChanged());
         Assert.IsFalse(f.Host.ObjectBroken(entity), "a second break has no loop to end");
     }
