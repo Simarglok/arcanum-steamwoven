@@ -28,6 +28,7 @@ KEYS = {"green": (0, 255, 0), "magenta": (255, 0, 255)}
 KEY_CLASH = 0.015                       # share of an item's pixels that may lean towards its ground: the cut refuses more than 2 % as spill of the ground (`fit.SPILL_INTERIOR_MAX_SHARE`)
 MAIL_SIGMA, MAIL_GREY, MAIL_FACTOR, MAIL_CONTRAST = 2.2, 26, 2.5, 1.6
 MAIL_BUSY = 0.30                        # mean step of a pixel from the light round it, share of that light: rings, not a smooth plate
+MAIL_SHINE = 1.6                        # the most a glint's place may be lightened: `raise_glints`
 MAIL_HOLE = 100                         # master px: `without_holes`
 TINT_FREE = 4.0                         # levels: `without_new_tints`
 NEUTRAL = 6                             # levels: an original palette without colour stays without
@@ -379,18 +380,24 @@ def match_colour(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, 
     return out, {"shift_mean": [round(float(v), 1) for v in shift[solid].mean(0)] if solid.any() else [0, 0, 0], "capped_share": round(float((np.abs(shift) > COLOUR_CAP).any(-1).mean()), 3)}
 
 
-def match_mail(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, dict]:
-    """The colour of mail, whose original is pixel noise: its single glints say nothing about a place, so light is taken over `MAIL_SIGMA` units, and by a factor, which leaves the
-    holes of the rings black (a sum lays a pale haze over them). Cloth and straps, where the original has colour, go by `match_colour`."""
-    plain, report = match_colour(master, original)
-    small = boxed(master, K)
+def mail_places(original: np.ndarray, small: np.ndarray) -> np.ndarray:
+    """1 where the original shows rings (grey and restless), 0 on cloth, straps and smooth plates; `small` is the drawing at one pixel a unit."""
     weight = material(original) * (small[..., 3] / 255)
     chroma = original[..., :3].max(-1) - original[..., :3].min(-1)
     grey = ((chroma < MAIL_GREY) & (weight > 0)).astype(float)
     shine = original[..., :3] @ LUM
     near = lambda a: ndi.uniform_filter(a * grey, 5) / np.maximum(ndi.uniform_filter(grey, 5), 1e-6)
     busy = near(np.abs(shine - near(shine))) > MAIL_BUSY * np.maximum(near(shine), 8)
-    grey = np.where((ndi.uniform_filter(grey, 3) > 0.6) & (ndi.uniform_filter(busy.astype(float), 5) > 0.5), 1.0, 0.0)
+    return np.where((ndi.uniform_filter(grey, 3) > 0.6) & (ndi.uniform_filter(busy.astype(float), 5) > 0.5), 1.0, 0.0)
+
+
+def match_mail(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, dict]:
+    """The colour of mail, whose original is pixel noise: its single glints say nothing about a place, so light is taken over `MAIL_SIGMA` units, and by a factor, which leaves the
+    holes of the rings black (a sum lays a pale haze over them). Cloth and straps, where the original has colour, go by `match_colour`."""
+    plain, report = match_colour(master, original)
+    small = boxed(master, K)
+    weight = material(original) * (small[..., 3] / 255)
+    grey = mail_places(original, small)
     if (weight * grey).sum() < 1:
         return plain, report
     want, have = (_spread(p[..., :3], weight * grey, MAIL_SIGMA) for p in (original, small))
@@ -404,6 +411,26 @@ def match_mail(master: np.ndarray, original: np.ndarray) -> tuple[np.ndarray, di
     out = plain.copy()
     out[..., :3] = np.where(master[..., 3:] > 0, np.clip(plain[..., :3] * (1 - part) + rings * part, 0, 255), 0)
     return out, report
+
+
+def raise_glints(master: np.ndarray, original: np.ndarray) -> np.ndarray:
+    """Mail with the original's spread of light at the size of the game (one unit): drawn rings are smaller than its glints, and their average is dull. Every unit
+    is multiplied by what brings the light units of the drawing to the light units of the original of the same rank, so holes stay black and no place gets a haze.
+    Only the light half rises; cloth and straps stay."""
+    small = boxed(master, K)
+    grey = mail_places(original, small)
+    chosen = grey > 0
+    if chosen.sum() < 50:
+        return master
+    have, want = small[..., :3] @ LUM, original[..., :3] @ LUM
+    ranks = np.linspace(0, 100, 101)
+    there, goal = np.percentile(have[chosen], ranks), np.percentile(want[chosen], ranks)
+    factor = np.where(chosen, np.interp(have, there, goal) / np.maximum(have, 1), 1.0)
+    factor = np.clip(factor, 1.0, MAIL_SHINE)
+    big = ndi.zoom(factor, K, order=1, grid_mode=True, mode="nearest")[..., None]
+    out = master.copy()
+    out[..., :3] = np.clip(master[..., :3] * big, 0, 255)
+    return out
 
 
 def without_holes(master: np.ndarray, original: np.ndarray) -> np.ndarray:
@@ -560,7 +587,7 @@ def make_master(picture: Image.Image, at: dict, original: np.ndarray, canvas: tu
     master, clipped = warp(cut, work, params, size)
     if at.get("mail"):                                             # set by item_batch from the list `mail` of words.json
         master, colour = match_mail(master, original)
-        master = without_holes(without_fringe(master), original)
+        master = raise_glints(without_holes(without_fringe(master), original), original)
     else:
         master, colour = match_colour(master, original)
         master = lift_lights(without_fringe(master), original)

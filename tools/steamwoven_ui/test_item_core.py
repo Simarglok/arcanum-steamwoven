@@ -143,6 +143,28 @@ class Master(unittest.TestCase):
         self.assertGreater(out[80, 40, 0], 2 * out[80, 140, 0])
         self.assertLess(abs(out[80, 40, 0] - out[80, 40, 2]), 2)
 
+    def test_glints_of_mail_reach_the_original_and_holes_stay_black(self):
+        rng = np.random.default_rng(5)
+        light = np.where(rng.random((24, 24)) < 0.2, 180.0, 20.0)
+        original = np.full((24, 24, 4), 255.0)
+        original[..., :3] = light[..., None]
+        dull = np.where(light > 100, 120.0, 22.0).repeat(core.K, 0).repeat(core.K, 1)
+        dull[::4] = 0                                                           # the holes
+        master = np.full((*dull.shape, 4), 255.0)
+        master[..., :3] = dull[..., None]
+        out = core.raise_glints(master, original)
+        top = lambda a: np.percentile(core.boxed(a, core.K)[..., 0], 95)
+        self.assertGreater(top(out), top(master) * 1.25)
+        self.assertLessEqual(top(out), 181)
+        self.assertEqual(out[::4, :, :3].max(), 0)
+        self.assertTrue((out[..., :3] >= master[..., :3]).all())
+
+    def test_glints_leave_cloth_alone(self):
+        original = np.zeros((24, 24, 4))
+        original[...] = (40, 90, 200, 255)
+        master = original.repeat(core.K, 0).repeat(core.K, 1) * np.array([0.7, 0.7, 0.7, 1])
+        np.testing.assert_array_equal(core.raise_glints(master, original), master)
+
     def test_specks_in_mail_close_and_an_opening_stays(self):
         a = np.full((60, 60, 4), 255.0)
         a[10:14, 10:14] = a[30:45, 30:45] = a[0:3, 20:23] = 0
