@@ -156,8 +156,10 @@ public partial class ViewerToolsApp
                 if (fromPane) HideHotkeyBar();
                 else
                 {
+                    var dropSounds = _dropSounds;
                     Button(false);
                     require(_hotkeyDrag is null && session.QueryHotkeys().Entries[Slot] == entry, $"the {name} entry dropped on its own slot stays there: {_hotkeyNotice}");
+                    require(_audio is null || _dropSounds == dropSounds + (item ? 1 : 0), $"the {name} entry's drop plays {(item ? "one drop sound" : "none")} ({_dropSounds - dropSounds}): {_cueNotice}");
                 }
                 await frames(2);
                 require(!view._ghost.Visible, "the picture goes with the drag");

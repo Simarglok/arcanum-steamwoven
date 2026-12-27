@@ -62,6 +62,7 @@ Arcanum.Presentation,Distance,,exempt,reference
 Arcanum.Presentation,Drag,,exempt,reference
 Arcanum.Presentation,Draw,,exempt,reference
 Arcanum.Presentation,DrawnThumbTop,,exempt,reference
+Arcanum.Presentation,DropSoundItem,HotkeyBarRules,exempt,host
 Arcanum.Presentation,EffectsText,,pending,
 Arcanum.Presentation,Exit,,pending,
 Arcanum.Presentation,Facts,,pending,
@@ -1142,6 +1143,7 @@ Arcanum.World,Release,AreaHeroCastGoals,exempt,host
 Arcanum.World,Release,AreaLootArtLayout,pending,
 Arcanum.World,ReleaseCast,AreaAiHost,pending,
 Arcanum.World,ReleaseCast,AreaHeroCastGoals,exempt,host
+Arcanum.World,ReleaseSounds,AreaInventoryDrag,exempt,host
 Arcanum.World,Relocate,,pending,
 Arcanum.World,RelocateAlongPath,,pending,
 Arcanum.World,RelocateToRandomTile,,pending,
