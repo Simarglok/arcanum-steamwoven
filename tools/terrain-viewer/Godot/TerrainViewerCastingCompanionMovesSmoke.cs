@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
                 Require(await UseMapExitAsync(site => site.DestinationRuntime == home, async () => await CastBeganAsync("exit-back", cast: true)) is not null, "the exit back is used");
                 await ArrivedAsync("exit-back");
             }
-            else GD.Print("ARC-WORLD-6380 casting-companion SKIPPED part=exits (no usable exit to another map in the window)");
+            else Require(false, "the window has a usable exit to another map");
             // The window moves once the hero stands past the margin of the centre sector; the load runs while the cast begins, and no smoke frame passes between them.
             {
                 var grid = (AreaGridSession)_worldActor.Session!; var centre = _mapWindowCentre!.Value; var moves = _mapWindowMoves;

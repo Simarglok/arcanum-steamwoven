@@ -25,9 +25,18 @@ public sealed class PublicationFaultTests
     [DataRow("Could not find file '/Users/some body/Library/Application Support/Game/a b.dat'.", "Could not find file '<path>/a b.dat'.")]
     [DataRow("""Could not find file 'C:\Users\some body\Game\a.dat'.""", "Could not find file '<path>/a.dat'.")]
     [DataRow("/Users/somebody/a.dat is gone", "<path>/a.dat is gone")]
+    [DataRow("Could not find file '/Volumes/Bob's Disk/Games/Arcanum/a.dat'.", "Could not find file '<path>/a.dat'.")]
     [DataRow("frame 3/4 of art/critter/HMM.art", "frame 3/4 of art/critter/HMM.art")]
     public void The_folders_of_a_path_are_left_out(string message, string logged)
         => StringAssert.StartsWith(PublicationFault.Describe(new IOException(message)), "IOException: " + logged + " | at ");
+
+    [TestMethod]
+    public void The_home_folder_is_not_named_when_the_path_ends_with_it()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        StringAssert.StartsWith(PublicationFault.Describe(new IOException($"Access to the path '{home}' is denied; '{home}/Library/a.dat' too")),
+            "IOException: Access to the path '<home>' is denied; '<home><path>/a.dat' too | at ");
+    }
 
     [TestMethod]
     public void A_long_message_is_cut_and_an_exception_never_thrown_has_no_methods()
