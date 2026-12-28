@@ -28,7 +28,7 @@ distance only; neither changes.
 ## The hero
 
 At a refused step of a Shift approach the hero asks the same function (`HeroAdapter.StepTowardClear`, ARC-AI-6448, R6303-2 in [ARC-COMBAT-6303](ARC-COMBAT-6303.md)): a thing or a critter between does not
-count, a wall does, beside the target too, and so does blocked terrain under the target. The switch and its exception for a door that is the target are the same. A plain object's use still asks its own rule first. When the hero
+count, a wall does, beside the target too, and so does blocked terrain under the target. The switch is the same; its exception holds for the target door on a neighbouring tile alone, where an NPC's still passes any door when the target is one ([#6477](https://github.com/Simarglok/arcanum-steamwoven/issues/6477)). A plain object's use still asks its own rule first. When the hero
 arrives by its own walk, goal 8 asks the distance alone, since its approach cell was chosen for the use.
 
 Installed data, played in the kit with a Shift click on a door behind a window that then stands two tiles away: in the underground of Vendigroth the tile between is blocked terrain, which the original does not ask, and the door is
