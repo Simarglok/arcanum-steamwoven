@@ -56,16 +56,13 @@ internal sealed partial class ViewerSound
         move(drop);
     }
 
-    /// <summary>A take by one click of a list's button: one pickup sound when the item came, for a stack after its count (<paramref name="asking"/>: the count is still open).</summary>
-    internal void TakeByClick(string item, Action<string> take, Func<bool> asking)
+    /// <summary>A take by one click of a list's button: one pickup sound when the item came.</summary>
+    internal void TakeByClick(string item, Action<string> take)
     {
         _clicked = (item, DropSoundFacts(item));
         take(item);
-        if (!asking()) _clicked = null;
+        _clicked = null;
     }
-
-    /// <summary>The count was cancelled: the click took nothing.</summary>
-    internal void ForgetClick() => _clicked = null;
 
     /// <summary>What the session answered to a move between two holders.</summary>
     internal void MoveAnswered(string item, InventoryMutationResult result)

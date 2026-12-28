@@ -1024,8 +1024,8 @@ targeting cursor of an item that needs a target (lockpicks excepted) and a trap 
 
 The original asks how many units of a gold or ammunition stack a move to another holder takes (interface mode 13,
 [ledger QW1–QW6](../research/ledger/ui-audio.md#quantity-window-arc-ui-029)). The rules of the question are
-`Arcanum.Presentation.Hud.QuantityBar` (engine-free): `Ask` says whether a move asks or how many it moves at once (one unit, a put
-into a looted holder and Take all move at once), `Open` starts at 0 with the stack's units as the maximum, `Apply` is a press (All,
+`Arcanum.Presentation.Hud.QuantityBar` (engine-free): `Ask` says whether a move asks or how many it moves at once (one unit, what
+the hero takes from a looted holder and Take all move at once), `Open` starts at 0 with the stack's units as the maximum, `Apply` is a press (All,
 up, down, a keypad digit capped at the maximum, Backspace or Delete). The host shows it and makes the move with the count accepted.
 
 - **Ammunition drop.** `DropHeroAmmo(expected, stack, count, newStackKind)` drops `count` units of one of the hero's ammunition stacks
@@ -1040,7 +1040,7 @@ up, down, a keypad digit capped at the maximum, Backspace or Delete). The host s
 - **Takes from a junk pile** (ARC-UI-1328) use `TakeGoldFromJunkPile(expected, pile, item, count)` and `TakeAmmoFromJunkPile(expected, pile, item, count, newStackKind, insertCheck)`: the item must lie in the pile of the actor's map (a placed item on its cell, or a map's loose item that joined it). The same rules as the NPC takes (NT1, AM4): the count moves, exactly the stack deletes it and takes it out of the pile, more leaves the rest in the pile (its coin or ammunition record, saved as any other), a gold pile with an insert-item script refuses. The pile's items are unchanged by a part taken, so its dissolve rules (JP5) hold; the destroy inside the take leaves the pile standing while the window shows it. Refusals: `UnknownHolder` (no such pile on the actor's map), `ItemNotAvailable` (not in the pile or not of that kind), the NPC takes' others; a count of 0 changes nothing. Other items of a pile still move whole through `LootItem`.
 - **No snapshot change.** The new stack is a placed made item with its ammunition record (schemas 24, 32, 34).
 
-**Not ready.** The question in the barter window and for a junk pile's or container's stacks (the hero's gold pile moves in the grid, drops and throws since ARC-UI-090, ARC-UI-091 and ARC-UI-094; the map drop and throw of other items is ARC-UI-063's, the ammunition stack's lift and throw ARC-UI-086's, the hotkey bar's lift ARC-UI-087's, see the
+**Elsewhere.** The barter window's question is ARC-UI-3343's, the give to a looted holder ARC-UI-5773's (the hero's gold pile moves in the grid, drops and throws since ARC-UI-090, ARC-UI-091 and ARC-UI-094; the map drop and throw of other items is ARC-UI-063's, the ammunition stack's lift and throw ARC-UI-086's, the hotkey bar's lift ARC-UI-087's, see the
 [terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063)).
 
 ## Worn items of a looted body (ARC-DEV-202)
