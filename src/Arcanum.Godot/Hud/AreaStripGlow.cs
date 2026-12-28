@@ -81,12 +81,14 @@ internal sealed class AreaStripGlow(CanvasItem strip)
             }
             light += tube_colour * tubes;
             if (light != vec3(0.0) && !in_liquid) {
-                // About linear light: squared, raised, back. A third of what comes back has the light's own colour (varnish and polish), the rest the material's; close to the light its colour also takes
-                // over from the material's, or yellow brass would turn white in blue light.
+                // About linear light: squared, raised, back. A third of what comes back has the light's own colour (varnish and polish), the rest the material's; close to the light a part of the material's
+                // colour gives way, or yellow brass would turn white in blue light. What is bright already is raised less and never cut, so the grain and the relief stay.
                 float peak = max(light.r, max(light.g, light.b));
                 vec3 own = COLOR.rgb * COLOR.rgb;
                 vec3 back = light * mix(own, vec3(dot(own, vec3(0.30, 0.59, 0.11))), 0.35);
-                COLOR.rgb = sqrt(min(own * mix(vec3(1.0), light / peak, 0.5 * (1.0 - exp(-0.6 * peak))) + back, vec3(1.0)));
+                own *= mix(vec3(1.0), light / peak, 0.25 * (1.0 - exp(-0.6 * peak)));
+                vec3 room = max(1.0 - own, vec3(0.001));
+                COLOR.rgb = sqrt(own + room * (1.0 - exp(-back / room)));
             }
         }
         """;
@@ -167,7 +169,8 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         var gain = StripGlowRules.Gain(StripGlow.Strength);
         Vector4 Device((float Left, float Top, float Right, float Bottom) units) =>
             new(place.Origin.X + units.Left * place.Unit, place.Origin.Y + units.Top * place.Unit, place.Origin.X + units.Right * place.Unit, place.Origin.Y + units.Bottom * place.Unit);
-        var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, _levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, _levels[1]) };
+        // The poison's art has a pale surface over its fill line, which belongs to the liquid; the others show the glass there.
+        var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, _levels[0] > 0 && _health == StripGlowRules.Poisoned ? _levels[0] + LifeBarRules.GaugeLip : _levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, _levels[1]) };
         var colours = new[] { _health, StripGlowRules.Fatigue };
         var light = colours.Select((colour, i) => liquids[i] is null ? Vector3.Zero : new Vector3(colour.R, colour.G, colour.B) * gain).ToArray();
         var columns = Vectors(liquids.Select(liquid => liquid is { } lit ? Device(lit) : Vector4.Zero));

@@ -23,8 +23,8 @@ public static class StripGlowRules
     public static IReadOnlyList<(float Left, float Right)> Tubes { get; } =
         [.. new[] { (802, 852), (942, 991), (1081, 1134), (1224, 1274), (1364, 1415), (1484, 1541), (1624, 1678), (1765, 1818), (1905, 1958), (2046, 2099) }.Select(tube => (tube.Item1 / 3.6f, tube.Item2 / 3.6f))];
 
-    /// <summary>The light's colours, linear parts of red, green and blue: those of the liquids and of the burning tube.</summary>
-    public static readonly (float R, float G, float B) Health = (1, .06f, .03f), Poisoned = (.55f, 1, .12f), Fatigue = (.12f, .16f, 1), Tube = (1, .06f, .03f);
+    /// <summary>The light's colours, linear parts of red, green and blue: those of the liquids and of the burning tube. The blue is raised, as the eye and brown wood take little of it.</summary>
+    public static readonly (float R, float G, float B) Health = (1, .06f, .03f), Poisoned = (.55f, 1, .12f), Fatigue = (.22f, .32f, 2), Tube = (1, .06f, .03f);
 
     /// <summary>What the light is multiplied by.</summary>
     public static float Gain(StripGlowStrength strength) => strength switch
