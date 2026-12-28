@@ -136,7 +136,7 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// The original's planner takes a window as any other step at 50 more, for every NPC whose body jumps, so a townsman on its daily way leaves the house through the window when the door is six tiles farther. Original
-    /// keeps it; in Steamwoven a calm NPC that nobody leads goes round by the door and takes a window only when there is no other way. The owner's rule for doubtful behaviour of 2026-12-27. Read at each plan of an NPC
+    /// keeps it; in Steamwoven a calm NPC that nobody leads goes round by the door and takes a window only when there is no other way in or that way burns. The owner's rule for doubtful behaviour of 2026-12-27. Read at each plan of an NPC
     /// (ledger R5777-2, 0x425BF0 and 0x41F9F0).
     /// </summary>
     public bool CalmNpcJumpsWindows { get; init; }
