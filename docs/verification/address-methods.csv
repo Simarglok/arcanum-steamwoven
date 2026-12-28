@@ -779,6 +779,7 @@ Arcanum.TerrainViewer,PlayEyeCandy,,pending,
 Arcanum.TerrainViewer,PlayNpcAttackBark,,exempt,host
 Arcanum.TerrainViewer,PlaySpellMissileSound,,exempt,host
 Arcanum.TerrainViewer,PlayStrikeSounds,,exempt,host
+Arcanum.TerrainViewer,PointerRested,,exempt,host
 Arcanum.TerrainViewer,PollHeldMouse,,exempt,host
 Arcanum.TerrainViewer,PortalUnlockScript,,exempt,host
 Arcanum.TerrainViewer,PressOn,,exempt,host
@@ -834,6 +835,8 @@ Arcanum.TerrainViewer,SyncMaintainClosing,,pending,
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,
+Arcanum.TerrainViewer,Tell,AreaCharacterSheetPageView,exempt,host
+Arcanum.TerrainViewer,Tell,AreaCharacterSheetSpellsView,exempt,host
 Arcanum.TerrainViewer,Toggle,,exempt,host
 Arcanum.TerrainViewer,ToggleWeaponPane,,pending,
 Arcanum.TerrainViewer,ToggleWeaponPaneInStrip,,exempt,host
