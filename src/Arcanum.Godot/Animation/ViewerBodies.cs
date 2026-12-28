@@ -161,22 +161,22 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         return _rewieldedNpcs;
     }
 
-    // The unmoved armed NPCs, kept while the host, the session revision (combat mode and worn items change only with it), the movers and the re-wielded set stay the same: asked at every frame and hover.
-    private (ObjectMark Host, long Revision, long Movers, int Rewielded, AreaAiNpc[] Npcs)? _unmovedArmed;
+    // The unmoved armed NPCs, kept while the host, the session revision (combat mode, concealment and worn items change only with it), the movers, the arts shown and the re-wielded set stay the same: asked at every frame and hover.
+    private (ObjectMark Host, long Revision, long Movers, long Arts, int Rewielded, AreaAiNpc[] Npcs)? _unmovedArmed;
 
-    /// <summary>ARC-RENDER-1544: the NPCs of the host with no mover (never moved by the AI) that show a weapon part of their own: re-wielded ones and ones in combat mode.</summary>
+    /// <summary>ARC-RENDER-1544: the NPCs of the host with no mover (never moved by the AI) that show a weapon part of their own: re-wielded ones, ones in combat mode and ones that crouch.</summary>
     private IReadOnlyList<AreaAiNpc> UnmovedArmedNpcs(AreaAiHost host)
     {
         var rewielded = RewieldedNpcs(host);
         var revision = host.Session.Version.Revision;
-        if (_unmovedArmed is { } known && ReferenceEquals(known.Host, ObjectMark.Of(host)) && known.Revision == revision && known.Movers == host.Movers.Version && known.Rewielded == rewielded.Count) return known.Npcs;
+        if (_unmovedArmed is { } known && ReferenceEquals(known.Host, ObjectMark.Of(host)) && known.Revision == revision && known.Movers == host.Movers.Version && known.Arts == host.ArtRevision && known.Rewielded == rewielded.Count) return known.Npcs;
         var found = host.Scene.Npcs.Where(npc => host.Movers.Of(npc.Entity) is null
-            && (rewielded.Contains(npc.Entity) || host.Session.QueryCombatMode(SessionCombatant.Critter(npc.Entity)))).ToArray();
-        _unmovedArmed = (ObjectMark.Of(host), revision, host.Movers.Version, rewielded.Count, found);
+            && (rewielded.Contains(npc.Entity) || host.Session.QueryCombatMode(SessionCombatant.Critter(npc.Entity)) || Crouches(host, npc.Entity))).ToArray();
+        _unmovedArmed = (ObjectMark.Of(host), revision, host.Movers.Version, host.ArtRevision, rewielded.Count, found);
         return found;
     }
 
-    /// <summary>ARC-RENDER-1544: the bodies of the NPCs the AI never moved that were re-wielded or are in combat mode, drawn standing at their T0 cell and facing with the weapon part and shield they show now
+    /// <summary>ARC-RENDER-1544: the bodies of the NPCs the AI never moved that were re-wielded, are in combat mode or crouch, drawn standing at their T0 cell and facing with the weapon part and shield they show now
     /// (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020), in place of the weapon letter of their map art. A fallen, transformed or hidden body, or an ART that does not read, keeps the plan's own drawing.</summary>
     internal IReadOnlyList<AreaDrawCommand> UnmovedArmedBodies(AreaAiHost host, long now)
     {
@@ -251,7 +251,7 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
     }
 
     /// <summary>An NPC standing where the AI moved it, drawn armed: the frame of its attack ART while its attack animation plays (the ART the host timed the attack with), the frame of its action goal's clip (a skill, a throw), else in combat mode its stand with the weapon
-    /// and shield it shows (frame 0). Null when neither applies or the ART is not read (the stand then is its move stand; ARC-RENDER-038).</summary>
+    /// and shield it shows (frame 0), and concealed its crouch with them. Null when neither applies or the ART is not read (the stand then is its move stand; ARC-RENDER-038).</summary>
     private AreaDrawCommand? ArmedBody(AreaAiHost host, string entity, AreaObjectRecord row, AreaDrawCommand command, AreaVisualRecord visual, int octant, long now, bool attacks = true)
     {
         if (_scene.Area is not { } area) return null;
@@ -271,9 +271,13 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         {
             // ARC-RENDER-1485: the stand shows the weapon part of 0x465020 in and out of combat mode (none out of it, over the weapon letter of the map art); an ART of another weapon than none is not a stand of none.
             var shown = host.ShownWeapon(entity);
-            load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield);
-            if (shown.Weapon == 0 && load.Weapon != 0) return null;
-            frame = 0;
+            if (CrouchArt(area, host, visual, entity) is { Art: { } crouch } crouched) { load = crouched; frame = Math.Clamp(host.ShownFrame(entity), 0, crouch.FramesPerGroup - 1); }
+            else
+            {
+                load = ArmedArt(area, visual, entity, AreaBodyMoveArt.Stand, shown.Weapon, shown.Shield);
+                if (shown.Weapon == 0 && load.Weapon != 0) return null;
+                frame = 0;
+            }
         }
         if (load.Art is not { } read) return null;
         try
@@ -291,6 +295,26 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
             GD.Print($"ARC-RENDER-038 npc-armed-art npc={entity} status=Unreadable detail={error.GetType().Name} {error.Message}");
             return null;
         }
+    }
+
+    // The flag is asked first: it is one lookup, the shown art is not.
+    private static bool Crouches(AreaAiHost host, string entity) =>
+        host.Session.IsConcealed(SessionCombatant.Critter(entity)) && host.ShownAnimation(entity) == AreaBodyMoveArt.Concealed;
+
+    /// <summary>The crouch ART (animation 5) of a critter that shows it, with the weapon part and shield it shows (0x465020, 0x41D510); null when it does not crouch or its body has none (it is then drawn standing).</summary>
+    private AreaBodyArmedLoad? CrouchArt(AreaLoadResult area, AreaAiHost host, AreaVisualRecord visual, string entity)
+    {
+        if (!Crouches(host, entity)) return null;
+        var (weapon, shield) = host.ShownWeapon(entity);
+        return ArmedArt(area, visual, entity, AreaBodyMoveArt.Concealed, weapon, shield);
+    }
+
+    /// <summary>The clip of the crouch ART of a critter with the weapon and shield it shows, whose last frame the concealment writes; null when its body has none.</summary>
+    internal AiAnimationClip? CrouchClip(string entity)
+    {
+        if (entity == AiSchedulerRules.Pc || _client.AiHost is not { } host || _scene.Area is not { } area || BodyVisualOf(area, entity) is not { } visual) return null;
+        var (weapon, shield) = host.ShownWeapon(entity);
+        return ArmedArt(area, visual, entity, AreaBodyMoveArt.Concealed, weapon, shield).Art is { } art ? new(art.FramesPerGroup, art.FramesPerSecond) : null;
     }
 
     /// <summary>ARC-RENDER-1485: the body's move ARTs with the walk or the stealth walk of the weapon part and shield it shows now (<see cref="AreaAiHost.ShownWeapon"/>, 0x465020: the wielded weapon in combat mode, none

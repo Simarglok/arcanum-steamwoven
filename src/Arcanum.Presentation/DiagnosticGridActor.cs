@@ -42,8 +42,11 @@ public sealed class DiagnosticGridActor
     /// <see cref="ActorDiagnosticAction.FallDown"/> or <see cref="ActorDiagnosticAction.GetUp"/>, facing octant and frame); it wins over
     /// <see cref="AttackPose"/>. Null otherwise.</summary>
     public (ActorDiagnosticAction Action, int Octant, int Frame)? DownPose { get; set; }
+    /// <summary>The frame of the crouch a settled concealed hero is drawn in, facing where it stands (<see cref="AreaHeroCrouch"/>), under every other pose; a body without the ART stands. Null when it does not crouch.</summary>
+    public AreaCrouchFrame? Crouch { get; set; }
     private (ActorDiagnosticAction Action, int Octant, int Frame)? Pose => Session?.State.Phase != MovementPhase.Settled ? null
-        : DownPose ?? AttackPose;
+        : DownPose ?? AttackPose ?? (Crouch is { } crouch && Profile.Crouch is { } art
+            ? (ActorDiagnosticAction.Crouch, StandingFacing, crouch == AreaCrouchFrame.Last ? art.FramesPerGroup - 1 : 0) : null);
     /// <summary>ARC-MAGIC-018: the octant a settled actor was turned to in place (the casting goal's facing turn, 0x42C850) and the
     /// movement facing it was turned from; drawn while the actor stays settled with that facing, dropped when it moves. Null otherwise.</summary>
     public (int Octant, NeighborDirection From)? TurnedFacing { get; set; }

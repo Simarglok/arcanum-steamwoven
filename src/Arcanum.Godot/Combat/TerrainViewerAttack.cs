@@ -1051,6 +1051,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
         // ARC-COMBAT-5673: the body is BodyVisualOf's, so a companion away from its home map, which has no row on the shown one, has its clips too (a null clip ends its stun at once).
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
+        if (animation == AreaBodyMoveArt.Concealed) return _bodies.CrouchClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
             return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;
