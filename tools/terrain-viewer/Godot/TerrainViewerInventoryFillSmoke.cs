@@ -141,9 +141,10 @@ public partial class ViewerToolsApp
         async Task Frames() { for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         if (area._view!.Grid.OrderByDescending(entry => entry.Width * entry.Height).FirstOrDefault() is not { } item) { GD.Print($"ARC-UI-6396 rested-fill SKIP {window}: the hero's grid is empty"); return; }
         var cells = AreaServiceArtLayout.SelectedRect(area._view, item.Entity)!.Value;
-        var wanted = new AreaFillLayer.Fill(new Rect2(new Vector2(cells.X, cells.Y) * area._scale, new Vector2(cells.Width, cells.Height) * area._scale), AreaServiceArtLayout.SelectedFill);
-        bool Filled() => area._fillLayer._fills.Contains(wanted);
-        // The rests below are given by calls. The real mouse crossing the run's window, or a motion the engine places at it, is a rest of its own 35 ms later and rightly ends the fill, so the window takes no mouse meanwhile.
+        // At the scale of the moment: a window just opened may take its own scale a frame later.
+        AreaFillLayer.Fill Wanted() => new(new Rect2(new Vector2(cells.X, cells.Y) * area._scale, new Vector2(cells.Width, cells.Height) * area._scale), AreaServiceArtLayout.SelectedFill);
+        bool Filled() => area._fillLayer._fills.Contains(Wanted());
+        // The rests below are given by calls. A motion of the real mouse would be a rest of its own 35 ms later and rightly end the fill, so the window takes no mouse meanwhile.
         var filter = area.MouseFilter;
         (area._pointerOver, area.MouseFilter) = (false, Control.MouseFilterEnum.Ignore);
         try
@@ -153,7 +154,7 @@ public partial class ViewerToolsApp
             require(!Filled(), $"the {window} window fills nothing before the pointer rests");
             area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
             await Frames();
-            require(Filled(), $"the {window} window fills the cells of {item.Entity} under the resting pointer (remembered {area.Remembered ?? "none"}, pointer over {area._pointerOver}, wanted {wanted}, filled {string.Join("; ", area._fillLayer._fills)})");
+            require(Filled(), $"the {window} window fills the cells of {item.Entity} under the resting pointer (remembered {area.Remembered ?? "none"}, pointer over {area._pointerOver}, wanted {Wanted()}, filled {string.Join("; ", area._fillLayer._fills)})");
             area.MoveAt(new Vector2(1, 1));
             await Frames();
             require(Filled(), $"a move alone keeps the {window} window's fill");
