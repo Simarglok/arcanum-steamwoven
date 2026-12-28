@@ -24,18 +24,11 @@ public partial class ViewerToolsApp
         try
         {
             Kill();
-            var limit = session.QueryHeroPartySide()!.MaxFollowers;
-            foreach (var template in _companionTemplates.Where(t => t.Entity != entity && t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && !session.QueryCompanion(t.Entity).LedByPc))
-            {
-                if (session.QueryCountedFollowers() >= limit) break;
-                session.JoinParty(session.Version, template.Entity, new(false, PersuasionTraining.None, 8, 0, 1, null, 100, new(-1000, 2001, 2001, 1000), 0, 1, limit), force: false);
-            }
-            Require(session.QueryCountedFollowers() == limit, $"others fill the party of {limit}: {session.QueryCountedFollowers()}");
-            BindAreaCompanions();
             foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
             {
                 session.SelectRules(mode);
                 if (!session.QueryNpcKilled(entity)) { Require(session.ForceJoinParty(session.Version, entity).Disposition != GameSessionDisposition.Rejected, "it was taken back"); BindAreaCompanions(); Kill(); }
+                Fill();
                 var said = new List<LoyaltyLines>();
                 var host = AreaAiHostNow()!;
                 host.FollowerSpeaks = (npc, lines) => { if (npc == entity) said.Add(lines); speaks?.Invoke(npc, lines); };
@@ -52,9 +45,22 @@ public partial class ViewerToolsApp
                 using var image = GetViewport().GetTexture().GetImage();
                 Require(image is not null && image.SavePng($"{capture}-{mode}.png") == Error.Ok, "the view was not saved");
             }
-            GD.Print($"ARC-COMBAT-6500 native-smoke refused-raise PASS entity={entity} map={CurrentAreaMap} limit={limit}");
+            GD.Print($"ARC-COMBAT-6500 native-smoke refused-raise PASS entity={entity} map={CurrentAreaMap} limit={session.QueryCountedFollowers()}");
         }
         finally { session.SelectRules(rules); if (AreaAiHostNow() is { } host) host.FollowerSpeaks = speaks; }
+
+        // Others of the town up to the limit. One that dislikes the hero leaves again in the frames of a saved view, so the next raise fills the party anew.
+        void Fill()
+        {
+            var limit = session.QueryHeroPartySide()!.MaxFollowers;
+            foreach (var template in _companionTemplates.Where(t => t.Entity != entity && t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && !session.QueryCompanion(t.Entity).LedByPc))
+            {
+                if (session.QueryCountedFollowers() >= limit) break;
+                session.JoinParty(session.Version, template.Entity, new(false, PersuasionTraining.None, 8, 0, 1, null, 100, new(-1000, 2001, 2001, 1000), 0, 1, limit), force: false);
+            }
+            Require(session.QueryCountedFollowers() == limit, $"others fill the party of {limit}: {session.QueryCountedFollowers()}");
+            BindAreaCompanions();
+        }
 
         void Kill()
         {
