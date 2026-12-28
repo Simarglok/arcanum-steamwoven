@@ -453,6 +453,7 @@ Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RefusedRemoval.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
