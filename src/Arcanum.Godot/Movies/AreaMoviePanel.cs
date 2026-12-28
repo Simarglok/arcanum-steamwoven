@@ -15,7 +15,6 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     private ColorRect _back = null!;
     private TextureRect _picture = null!;
     private AudioStreamPlayer _player = null!;
-    private Image? _image;
     private ImageTexture? _texture;
     // ARC-UI-3501: the still picture on the screen; the panel frees it when it goes.
     private Texture2D? _still;
@@ -70,7 +69,7 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     /// <summary>Takes the picture off; the screen stays black.</summary>
     public void ClearStill()
     {
-        _picture.Texture = null; _texture = null; _image = null;
+        _picture.Texture = null; _texture = null;
         _still?.Dispose(); _still = null;
     }
 
@@ -88,17 +87,10 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     public void ShowFrame(byte[] rgba, int width, int height)
     {
         _picture.TextureFilter = CanvasItem.TextureFilterEnum.Linear;
-        if (_image is null || _texture is null || _image.GetWidth() != width || _image.GetHeight() != height)
-        {
-            _image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-            _texture = ImageTexture.CreateFromImage(_image);
-            _picture.Texture = _texture;
-        }
-        else
-        {
-            _image.SetData(width, height, false, Image.Format.Rgba8, rgba);
-            _texture.Update(_image);
-        }
+        // A new image for each frame, because the rendering thread may still read the one of the last frame (ARC-DEV-5745).
+        using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
+        if (_texture is null || FrameSize != new Vector2I(width, height)) _picture.Texture = _texture = ImageTexture.CreateFromImage(image);
+        else _texture.Update(image);
         FramesDrawn++;
     }
 
