@@ -54,7 +54,11 @@ public partial class ViewerToolsApp
             AreaSmokeClick(await AreaSmokeTriggerPointAsync(command));
             for (var wait = 0; wait < 40 && transfers.Pending is null; wait++) AreaSmokeFrame(); // ARC-DEV-174: the click starts the use goal; its last node asks for the use within a few table steps
             if (transfers.Pending is not { } pending) throw new InvalidOperationException("AREA_MAP_TRANSFER_USE_NOT_ACCEPTED " + _areaUseStatus);
+            // An item on the game cursor goes back before the old map goes, with its drop sound (ARC-UI-6493).
+            var heldAtExit = _areaSession is { } leaving ? HoldForPutBackSounds(leaving) : null;
             AreaSmokeFrame();
+            if (heldAtExit is not null) RequireHeardItemSounds("an exit with an item on the game cursor", $"drop {heldAtExit}");
+            GD.Print($"ARC-UI-6493 put back at an exit: {heldAtExit ?? "not driven (nothing to lift)"} sameMap={pending.SameMap}");
             if (!pending.SameMap)
             {
                 if (_mapHandoff is null && SameMapName(_readyMapName, from)) throw new InvalidOperationException("AREA_MAP_TRANSFER_LOAD_NOT_STARTED " + _areaUseStatus);
@@ -160,6 +164,7 @@ public partial class ViewerToolsApp
         var transfer = taken with { FromMap = taken.To.Runtime, Fade = new Arcanum.Scripting.Scr.ScrTeleportFade(0, InterfaceSoundIds[0], 1) };
         var soundsBefore = _transitionSoundsPlayed; var moviesBefore = _transitionMoviesSkipped;
         Require(transfer.SameMap && owner.QueryChangeOfPlace() is null && !_transitionScreen.Covering, "a clean start");
+        var heldOnMap = HoldForPutBackSounds(owner);
         Require(RequestMapChange(owner, transfer, grid), "the request was taken");
         Require(_transitionScreen.FadingOut && TransitionFadePending && AreaTransferPending, "the fade-out started and holds the change");
         Require(owner.QueryChangeOfPlace() is null, "the session has no request while the fade-out runs");
@@ -167,6 +172,8 @@ public partial class ViewerToolsApp
         while (TransitionFadePending && held < 40) { AreaSmokeFrame(); held++; }
         Require(!TransitionFadePending && held is >= 19 and <= 21, $"the change ran when the screen was black, after {held} frames (about 20)");
         Require(owner.QueryChangeOfPlace() is null && !owner.ChangeOfPlaceInProgress, "the change ran to its end");
+        Require(_gameCursorItem is null, "a move on the shown map puts the held item back");
+        if (heldOnMap is not null) RequireHeardItemSounds("a move on the shown map with an item on the game cursor", $"drop {heldOnMap}");
         RequireViewRests("a jump on the shown map");
         // The sound plays on the hero at its departure point after the fade-out (SN29); the movie is NOT READY and says so once.
         Require(_audio is null || _transitionSoundsPlayed == soundsBefore + 1, "the teleport sound played on the hero: " + _cueNotice);

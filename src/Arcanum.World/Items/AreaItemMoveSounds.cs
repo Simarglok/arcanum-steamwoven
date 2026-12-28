@@ -32,4 +32,11 @@ public static class AreaItemMoveSounds
 
     /// <summary>Whether a settled bet plays the drop sound again: the item won moves to the hero (0x579B60, 0x579422); a lost bet moves nothing, and won ammunition is silent.</summary>
     public static bool WonBet(bool won, SessionItemType? type) => won && type is not (null or SessionItemType.Ammo or SessionItemType.Gold);
+
+    /// <summary>
+    /// Whether an item that leaves the game cursor unthrown plays its drop sound, once: every way back of the original ends in the put back (0x575770), which plays it. Silent are the ways that are none: another
+    /// game took this one's place (the reset 0x5721D0 only empties the cursor; <paramref name="sameGame"/> false), the hero lost the item meanwhile (<paramref name="heroHolds"/> false), and the default throw's weapon, which was never lifted
+    /// from the hand (<paramref name="defaultThrow"/>).
+    /// </summary>
+    public static bool CursorPutBack(bool sameGame, bool heroHolds, bool defaultThrow) => sameGame && heroHolds && !defaultThrow;
 }
