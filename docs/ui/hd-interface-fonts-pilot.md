@@ -18,7 +18,7 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 | 230 `flare14font` | hit chance of the combat panel | S | **S** (2026-12-28) |
 | 301 `nick16font` | technology page | S | **S** (2026-12-28) |
 | 327 `morph30font` | main menu | Morpheus with S as its fallback, or S | **Morpheus**, fallback **S with repaired letters** (2026-12-28) |
-| 371 `casablancaantique30font` | name of the shown schematic | S, or Caslon Antique with S as its fallback | open |
+| 371 `casablancaantique30font` | name of the shown schematic | S, or Caslon Antique with S as its fallback | **Caslon Antique**, fallback **S** (2026-12-28) |
 | 483 `garmond9font` | newspaper articles | EB Garamond | **EB Garamond** (2026-12-28) |
 
 **S** is the Codex drawing without the faint haze around its letters and with the rest of its cover multiplied. Morpheus, Cloister Black and Caslon Antique
@@ -30,10 +30,12 @@ a fully free font or the Codex drawing stays as the fallback; without HD the ori
 | on | the font in the HD pack; without its file the fallback; without that the original's font |
 | off | always the original's font, pixel for pixel as today |
 
-For the wiring task: the files enter the pack only through `tools/hd_pack/hd_pack.py`; if the [pack format](../formats/hd-pack.md) cannot hold a font file, that is part of the task, with checks of its size and type and untrusted
-paths and names. The repairs of the fallbacks belong there too, as local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
+Follow-ups: [#6531](https://github.com/Simarglok/arcanum-steamwoven/issues/6531) (font files in the pack), [#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533) (drawing), [#6527](https://github.com/Simarglok/arcanum-steamwoven/issues/6527)
+(repair of the fallbacks), [#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532) (launcher choice). The files enter the pack only through `tools/hd_pack/hd_pack.py`; if the [pack format](../formats/hd-pack.md) cannot hold a font file, that is part of the task, with checks of its size and type and untrusted
+paths and names. The repairs of the fallbacks are local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
 diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and `X x`.
 For 171 the wiring task should also take from S what Cloister Black lacks or has as another character (`<`, `>`, `\`, µ, the soft hyphen); this is the pilot's proposal, not part of the owner's choice.
+For 371 the names of the game's schematics have only two signs, `'` and `-`. Caslon Antique's `'` has another shape and comes from S (coordinator's decision); its `-` has the same shape but sits lower, so the wiring task shows both on its sheet.
 
 *Drawn stronger* is not a new font: the viewer draws ART 27 and 327 as an area-averaged copy with the cover multiplied by 1.5 and capped
 ([font note](steamwoven-interface-fonts.md#rules-for-drawing-the-fonts-at-the-four-steps)); the sheets show the same for the other Codex fonts,

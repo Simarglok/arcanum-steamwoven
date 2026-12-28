@@ -120,7 +120,7 @@ def roles(data: "fp.Data") -> dict[int, Role]:
     return found
 
 
-# The recommendation (first line of the sheet) and the order of the candidates, the best first.
+# As shown to the owner; what was chosen is in docs/ui/hd-interface-fonts-pilot.md. The recommendation (first line of the sheet) and the order of the candidates, the best first.
 CHOICES: dict[int, tuple[str, tuple[str, ...]]] = {
     27: ("keep CODEX. No free font found has this alphabet; A is the nearest in rhythm",
          ("almendra-sc", "metamorphous", "modern-antiqua", "macondo-swash")),
