@@ -233,9 +233,9 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-UI-029 over the synthetic body (its arrows ×12 and coins ×7 after the weapon was taken): a take asks how many through the
-    /// production keys and buttons, a cancel moves nothing, gold needs a hero (this session has none), and a drop of the taken arrows
-    /// asks again and lays the chosen units on the actor's tile. Returns a summary.
+    /// ARC-UI-029 over the synthetic body (its arrows ×12 and coins ×7 after the weapon was taken): a take moves the stack whole and asks
+    /// nothing, gold needs a hero (this session has none), and a drop of the taken arrows asks how many through the production keys and
+    /// buttons and lays the chosen units on the actor's tile; a cancel moves nothing. Returns a summary.
     /// </summary>
     private async Task<string> QuantityForSelfTestAsync(Node host)
     {

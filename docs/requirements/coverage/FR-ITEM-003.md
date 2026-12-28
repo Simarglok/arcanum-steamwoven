@@ -12,7 +12,7 @@ The windows show the unit count; the quantity window (as in the original, checke
 
 the barter asks it for an ammunition stack in both directions (ARC-UI-3343), and a companion's window for coins, its own and the hero's (ARC-UI-6453, R6453-1).
 
-Gold and ammunition are taken, dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1328, -1414, -3343).
+Gold and ammunition are dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1414, -3343).
 
 Gold and ammunition dropped on a tile where other items lie join the stack of their kind in the junk pile (ARC-WORLD-5774, R5774-1).
 
@@ -21,6 +21,8 @@ The hero gives gold and ammunition to a body, a container or a junk pile in the 
 Evidence: `LootGiveStackStateTests`, `JunkPileStackMergeStateTests`, `JunkPileStackTakeStateTests`, `HeroGridStateTests`, smoke stages `loot-worn` and `barter`.
 
 ## Left
+
+None.
 
 ## Documents
 
