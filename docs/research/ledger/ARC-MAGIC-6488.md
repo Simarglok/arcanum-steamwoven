@@ -1,0 +1,8 @@
+# The item spells of an item a script, a dialog or a default throw takes (ARC-MAGIC-6488)
+
+Source: [#6488](https://github.com/Simarglok/arcanum-steamwoven/issues/6488). It continues [R6414-1](ARC-MAGIC-6414.md), [IU9](spell-runs.md) and [TK2](scripts.md). Read on 2026-12-28 in the exports of the retail 1.0.7.4 `Arcanum.exe` (F1, no oracle run); the census is `SpelledItemMovesCensusRealDataTests` (`DAT_ROOT`).
+
+| ID | Subject (address) | Original 1.0.7.4, or the installed data | Verdict |
+| --- | --- | --- | --- |
+| R6488-1 | destroy 0x43CCA0, removal 0x466E00 → 0x467860 | The destroy runs the destroy script (2), then takes an item that has a holder out of the list through 0x466E00, the call the hand-over's placement makes itself (TK2), and lays it on the holder's tile; only after that it sets the destroyed flag. So a destroyed item and a laid one make the same steps: the runs it is the source of end, a worn one fires its unwear, then its drop. | Original, both modes; the refused hand-over is built |
+| R6488-2 | which items with item spells the moves name (installed data) | "Destroy item named" (17 names): one food (name 3608), never worn and destroyed by the use that casts its spell. The dialog's `in n` (102 names): two weapons (names 2020 and 2028, dialogs 1625 and 1930), one generic item (5643, dialog 1929) and food. "Default throws" weapons: name 2000 alone, without item spells. | The hand-over is reached: the takers of 2028 and 5643 are fences, whose lists the hero can fill by selling. The other two are not ([#6501](https://github.com/Simarglok/arcanum-steamwoven/issues/6501)) |
