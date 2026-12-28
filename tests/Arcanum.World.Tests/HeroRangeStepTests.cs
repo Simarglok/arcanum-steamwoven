@@ -69,6 +69,7 @@ public sealed class HeroRangeStepTests
         Assert.AreEqual((true, false), Both(Source(Edge(portal: true))));
         Assert.AreEqual((true, false), Both(Source(Edge(portal: true)), Ahead(1)));
         Assert.AreEqual((true, true), Both(Source(Edge(portal: true)), Ahead(1), portal: true));
+        Assert.AreEqual((true, false), Both(Source(Edge(portal: true)), portal: true), "another door before the door that is the target");
         Assert.AreEqual((true, true), Both(Source(Edge(portal: true), passage: Arcanum.Data.Traversal.AreaPortalPassage.Open)), "a door the hero opens");
     }
 

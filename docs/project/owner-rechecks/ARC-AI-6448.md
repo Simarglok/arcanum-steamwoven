@@ -1,6 +1,6 @@
 ## ARC-AI-6448 — a Shift order on a door behind a window (2026-12-28)
 
-After a jump through a window with Shift held the hero works a door two tiles away also when a table, a barrel or somebody is between him and it, as in the original. Only a wall stops him.
+After a jump through a window with Shift held the hero works a door two tiles away also when he could not walk over the tile between, as in the original. A wall between stops him, and so does a door that itself stands on blocked ground; under Steamwoven rules another door he cannot open does too.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
