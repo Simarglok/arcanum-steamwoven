@@ -1,5 +1,4 @@
 file	member	lookup	count	verdict	reason
-src/Arcanum.Godot/Ai/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
 src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	right	a companion is asked of its group first (its own facing); the scene list answers for the other NPCs
 src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
@@ -69,6 +68,7 @@ src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	WithMoveScripts	actor-seed
 src/Arcanum.Session/Items/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor-seed	1	never	the content of a broken container
 src/Arcanum.Session/Items/MapPileDecay.cs	IsPile	actor-seed	1	never	a junk pile of the map's data; a companion or a created critter is no container
 src/Arcanum.Session/Items/MapPileDecay.cs	Lies	actor-seed	1	never	the pile of the map the decay event names; an item no container holds is answered before
+src/Arcanum.World/Ai/AreaAiAssembly.cs	LedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
 src/Arcanum.World/Ai/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, else the key of a companion or created critter the host runs
 src/Arcanum.World/Ai/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
 src/Arcanum.World/Ai/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
