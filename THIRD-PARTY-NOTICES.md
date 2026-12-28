@@ -6,7 +6,7 @@ What Arcanum Steamwoven uses that others made: where it comes from, under which 
 
 - The [MIT licence](https://github.com/Simarglok/arcanum-steamwoven/blob/main/LICENSE) covers **only the project's own code and documentation**.
 - A product of others stays under its own licence, also when its file lies in this repository or in a package. The project's MIT licence gives no rights to it.
-- A product that is free only for non-commercial use is marked **NON-COMMERCIAL ONLY** in the column "Limits". Whoever uses the project commercially has to remove such a product or get a licence for it. **Today no entry has this mark.**
+- A product that is free only for non-commercial use is marked **NON-COMMERCIAL ONLY** in the column "Limits". Whoever uses the project commercially has to remove such a product or get a licence for it. Today these are the three fonts [only on the player's machine](#only-on-the-players-machine).
 - *Arcanum: Of Steamworks and Magick Obscura* and its files belong to their owners. The player brings their own copy; apart from the [app icon](#pictures) nothing made from the game is in the repository or in a package.
 
 The full licence texts for what a package ships (Godot and everything compiled into it, .NET, SharpZipLib, the fonts) are in its folder `licences`, FFmpeg's in its folder `ffmpeg`.
@@ -65,6 +65,9 @@ Another image service may draw what this one refused; it gets its own entry here
 | Product | Author | Source | Licence | Used for | Where it lies | Limits |
 | --- | --- | --- | --- | --- | --- | --- |
 | **innoextract** (any version; tried with 1.9) | Daniel Scharrer | [dscharrer/innoextract](https://github.com/dscharrer/innoextract) | [zlib licence](https://github.com/dscharrer/innoextract/blob/master/LICENSE) | Unpacks the player's GOG installer, when the player has installed it | player's machine | None for this use |
+| **Morpheus** ("Altsys Fontographer 4.1 5/21/96") | Eric Oehler, © 1996 Kiwi Media Inc. | [dafont](https://www.dafont.com/morpheus.font) | [Its readme](https://www.dafont.com/morpheus.font) in the archive: shareware, "If you like this font, send me money. I ask $5 for this one." | Main menu, titles, labels and names of the HD interface (ART 27, 327) | player's machine: the local HD pack; never in the repository or a package | **NON-COMMERCIAL ONLY**; the terms give no right to pass it on or change it, so the project does neither. Fallback: our own drawing of the font |
+| **Cloister Black 2.50** | Dieter Steffmann, © Typographer Mediengestaltung, 2001 | [dafont](https://www.dafont.com/cloister-black.font) | [The author's site of January 2013](https://web.archive.org/web/20130106194228/http://www.steffmann.de/wordpress/): free for non-professional purposes; the file says "All rights reserved" | Numbers of the HD interface (ART 171) | player's machine: the local HD pack; never in the repository or a package | **NON-COMMERCIAL ONLY**; no written right to pass it on or change it, so the project does neither. Fallback: our own drawing of the font |
+| **Caslon Antique 002.023** | Dieter Steffmann, © Typographer Mediengestaltung, 2000 | [1001 Fonts](https://www.1001fonts.com/caslon-antique-font.html) | [The author's site of January 2013](https://web.archive.org/web/20130106194228/http://www.steffmann.de/wordpress/): free for non-professional purposes; the archive's own text beside it | Names of the schematics in the HD interface (ART 371) | player's machine: the local HD pack; never in the repository or a package | **NON-COMMERCIAL ONLY**; passing on only privately as the unchanged archive, publishing and changes only with the author's written permission. Fallback: our own drawing of the font |
 
 ## Only for development
 

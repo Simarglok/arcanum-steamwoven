@@ -1,6 +1,7 @@
 """ARC-DEV-047/ARC-DEV-048: the package command's steps, checks and install, with a fake runner on a synthetic git repository."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -243,6 +244,26 @@ class PackageTests(unittest.TestCase):
         (self.root / ".nuget" / "packages" / f"{package.RUNTIME}.Runtime.win-x64".lower() / "10.0.16" / "LICENSE.TXT").unlink()
         with self.assertRaisesRegex(package.PackageError, "a licence text is missing"):
             self.run_package(platform="win")
+        self.assertFalse((self.root / "out" / "macos").exists() or (self.root / "out" / "windows").exists())
+
+    def test_a_font_that_may_not_be_passed_on_makes_no_package(self) -> None:  # ARC-UI-6531
+        font = b"synthetic restricted font"
+        row = {"file": "fonts/a.ttf", "from": "a.ttf", "sha256": hashlib.sha256(font).hexdigest(), "bytes": len(font)}
+        listed = self.root / "restricted.json"
+        listed.write_text(json.dumps({"schema": 1, "kind": package.pack_fonts.KIND, "fonts": [
+            {"arts": [1], **row, "name": "a", "version": "1", "author": "a", "source": "https://example.org", "terms": "a", "termsFiles": []}]}))
+        (self.programs / "renamed.bin").write_bytes(font)  # it reaches the product, not the source
+        with mock.patch.object(package.pack_fonts, "RESTRICTED", listed):
+            for platform in ("mac", "win"):
+                with self.assertRaisesRegex(package.PackageError, "renamed.bin is a font that may not be passed on"):
+                    self.run_package(platform=platform)
+            self.calls.clear()
+            (self.repo / "docs-font.bin").write_bytes(font)
+            for command in (["add", "docs-font.bin"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "a font by mistake"]):
+                subprocess.run(["git", *command], cwd=self.repo, check=True, capture_output=True)
+            with self.assertRaisesRegex(package.PackageError, "docs-font.bin is a font that may not be passed on"):
+                self.run_package()
+        self.assertEqual(self.calls, [])  # before the long build
         self.assertFalse((self.root / "out" / "macos").exists() or (self.root / "out" / "windows").exists())
 
     def test_a_package_without_the_pinned_ffmpeg_is_not_made(self) -> None:  # ARC-DEV-5788
