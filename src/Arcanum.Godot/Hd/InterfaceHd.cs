@@ -203,7 +203,8 @@ public static class InterfaceHd
     /// scale with a level of the mip chain gets that level, made from the greyed frame with <paramref name="grey"/>. Main thread.</summary>
     internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale, bool itemPicture = false, bool areaFirst = false, bool grey = false)
     {
-        var level = areaFirst || itemPicture ? 0 : MipLevel(scale, pack.Scale);
+        // Half a frame of an even size has a level too, the one below that of scale 1.
+        var level = areaFirst || itemPicture ? 0 : scale == 0.5 && frame.Width % 2 == 0 && frame.Height % 2 == 0 && MipLevel(1, pack.Scale) is > 0 and var one ? one + 1 : MipLevel(scale, pack.Scale);
         grey &= level > 0;
         lock (DirectFrames)
         {

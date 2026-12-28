@@ -106,7 +106,7 @@ public static partial class TerrainViewerSelfTest
                 device = whole;
                 for (long until = 0; (half.AreaPixelSize != size || InterfaceHd.DirectPending > 0) && ViewerToolsApp.SmokeWaiting(ref until);) { _ = half.IsHd; await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); }
                 Require(half.IsHd && half.AreaPixelSize == size, $"at scale {whole} the half-size picture has a copy of its own size ({half.AreaPixelSize})");
-                if (whole == 2) Require(half.AreaImageBytes() is { } halfBytes && halfBytes.AsSpan().SequenceEqual(Level(2, false)), "at scale 2 it is the level the chain showed");
+                Require(half.AreaImageBytes() is { } halfBytes && halfBytes.AsSpan().SequenceEqual(Level(whole == 2 ? 2 : 3, false)), $"at scale {whole} it is the level the chain showed");
             }
             Require(InterfaceHd.DirectMainDecodes == decodes, "the half-size picture decoded nothing on the main thread");
             device = 4f;
