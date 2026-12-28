@@ -753,7 +753,6 @@ Arcanum.TerrainViewer,ItemUseScript,,pending,
 Arcanum.TerrainViewer,KeepForTeleportWithinMap,,exempt,reference
 Arcanum.TerrainViewer,LeaveBarPane,,exempt,reference
 Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
-Arcanum.TerrainViewer,LeaveFollowersCombatMode,,pending,
 Arcanum.TerrainViewer,LeaveInterfaceForHeroTeleport,,exempt,reference
 Arcanum.TerrainViewer,LiesFlat,,exempt,reference
 Arcanum.TerrainViewer,LockMovieSound,,exempt,host
@@ -884,7 +883,6 @@ Arcanum.World,ApplyMakeFollow,,exempt,reference
 Arcanum.World,ApplyOnTile,,pending,
 Arcanum.World,ApplySchemes,,exempt,host
 Arcanum.World,ApplyScriptAttack,,exempt,host
-Arcanum.World,ApplyStop,,pending,
 Arcanum.World,ApplyThrownRun,,exempt,host
 Arcanum.World,ApplyTrapDestroy,,exempt,host
 Arcanum.World,ApproachCell,,pending,
@@ -1127,6 +1125,7 @@ Arcanum.World,Open,AreaItemAimHost,exempt,host
 Arcanum.World,OpenDialog,,pending,
 Arcanum.World,OpenerRefuses,,pending,
 Arcanum.World,OpposedStat,,exempt,host
+Arcanum.World,OrderFacts,,exempt,host
 Arcanum.World,OriginOf,,exempt,host
 Arcanum.World,OtherLeaderCharisma,,exempt,host
 Arcanum.World,PassMissesLoyalty,,exempt,host
