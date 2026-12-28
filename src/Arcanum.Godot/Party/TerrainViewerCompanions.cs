@@ -116,8 +116,10 @@ public partial class TerrainViewerApp
         if (fallen.All(_rebuiltForDeath.Contains)) return;
         _rebuiltForDeath.UnionWith(fallen);
         _rebuildingOnDeath = true;
-        try { BindAreaCompanions(); }
+        // The others go on from where they stand: the new group starts each companion on its recorded cell.
+        try { RecordAreaCompanions("a companion died or was raised"); BindAreaCompanions(); }
         finally { _rebuildingOnDeath = false; }
+        _rebuiltForDeath.IntersectWith(_areaCompanions?.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity) ?? []); // One the new group left out dead may be raised at once.
         _companionDeathChecked = (ObjectMark.Of(session), session.Version.Revision);
     }
 
