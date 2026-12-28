@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// In a companion's window (no prices; the speaker follows the hero by now) one of the hero's items is given by a right release and lies on the first free place, then, taken back, dragged onto the last free place
-    /// of the shown rows and lies there (0x575360, ledger R6522-1). The run ends with the item back at the hero. ARC_BARTER_COINS_CAPTURE saves the view after each release.
+    /// of the shown rows and lies there (ledger R6522-1). The run ends with the item back at the hero. ARC_BARTER_COINS_CAPTURE saves the view after each release.
     /// </summary>
     private async Task<string> BarterReleaseStepAsync(GameSessionOwner session, AreaConversationHost talk, string entity, int index)
     {

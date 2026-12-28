@@ -474,7 +474,7 @@ public sealed class AreaBarter
     }
 
     /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins. A whole item
-    /// lies on the released <paramref name="cell"/> of the shown grid when it fits there (0x575360, ledger R6522-1), else, and without a cell (a right release), on the first free place; a stack knows no cell.</summary>
+    /// lies on the released <paramref name="cell"/> of the shown grid when it fits there (ledger R6522-1), else, and without a cell (a right release), on the first free place; a stack knows no cell.</summary>
     public AreaBarterTrade Sell(string entity, int? units = null, int? cell = null)
     {
         var view = View();
