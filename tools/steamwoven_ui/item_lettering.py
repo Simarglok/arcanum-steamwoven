@@ -2,7 +2,7 @@
 """ARC-UI-6181: real words on the labels, letters and papers of the HD item pictures (docs/ui/item-picture-recipe.md, "Writing").
 
 The painter leaves the place of the writing empty; the words come from the game's own texts and are set here with free-licensed fonts, so no letter is invented.
-`letter(master, lines, quad, size)` returns the master with the lines in it; `clear(master, box)` takes painted marks off a label first. `fetch` gets the fonts into
+`letter(master, lines, quad, size)` returns the master with the lines in it; `clear(master, box)` takes painted marks off a label first. A `quad` lays the lines on a slanting label, a `Drum` bends them round a tin. `fetch` gets the fonts into
 `<local root>/item-fonts/`, never into git. numpy, scipy and Pillow come from the caller's environment (the item tools' own)."""
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import argparse
 import hashlib
 import sys
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 K = 4                                   # master px a unit
@@ -52,6 +52,27 @@ class Line:
     wear: float = 0.2                   # share of the ink that worn places lose
     weight: float = 0.0                 # the strokes thicker by this share of the capital
     space: float = 0.0                  # extra room between letters, share of the capital
+
+
+@dataclass(frozen=True)
+class Drum:
+    """The round side of a tin, jar or bottle that carries a label, all in units of the original. An upright one is seen from above: its rows are arcs whose middle hangs
+    lower. A lying one is seen from the side of an end: its columns are arcs whose middle stands further to the right."""
+    centre: float                       # upright: x of the axis; lying: y of the axis
+    radius: float                       # half the width (lying: half the height) of the round side
+    sag: tuple[tuple[float, float], tuple[float, float]]    # two measured arcs: (place of its middle, how far its ends would stand back at the outline); see `measure_sag`
+    lying: bool = False
+
+
+def measure_sag(points: list[tuple[float, float]], centre: float, radius: float) -> tuple[float, float]:
+    """An arc for `Drum.sag` from at least two points read off a drawn rim or label edge: (place across the drum, place along its axis). The best fit of all points."""
+    import numpy as np
+    across, along = np.array(points, float).T
+    if len(points) < 2 or np.ptp(np.abs(across - centre)) < 0.1 * radius or (np.abs(across - centre) >= radius).any():
+        raise LetteringError("an arc needs points inside the outline, near the axis and away from it")
+    lean = 1 - np.sqrt(1 - ((across - centre) / radius) ** 2)
+    (middle, sag), *_ = np.linalg.lstsq(np.stack([np.ones_like(lean), -lean], 1), along, rcond=None)
+    return float(middle), float(sag)
 
 
 def font_file(font: str | Path, folder: Path) -> Path:
@@ -144,21 +165,51 @@ def flat_places(yy, xx, quad, size: tuple[float, float]):
     return (a[1, 0] * xx + a[1, 1] * yy + a[1, 2]) / w, (a[0, 0] * xx + a[0, 1] * yy + a[0, 2]) / w
 
 
-def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float, float] | None = None, seed: int = 1):
+def drum_places(yy, xx, drum: Drum):
+    """(rows, columns) on the unrolled label of the places `yy`, `xx` of the picture. On the axis both are the picture's own; away from it the label runs on round the drum,
+    so letters get narrower towards the outline and every row keeps the arc of the rims. Past the outline the places are far outside."""
+    import numpy as np
+    (a, at_a), (b, at_b) = drum.sag
+    if drum.radius <= 0 or a == b:
+        raise LetteringError("a drum needs a radius and two different arcs")
+    across, along = (yy, xx) if drum.lying else (xx, yy)
+    side = (across - drum.centre) / drum.radius
+    lean = 1 - np.sqrt(np.clip(1 - side ** 2, 0, 1))
+    grows = (at_b - at_a) / (b - a)
+    along = (along + (at_a - grows * a) * lean) / (1 - grows * lean)
+    around = np.where(np.abs(side) < 1, drum.centre + drum.radius * np.arcsin(np.clip(side, -1, 1)), -1e6)
+    return (around, along) if drum.lying else (along, around)
+
+
+def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float, float] | None = None, seed: int = 1, drum: Drum | None = None):
     """The master (H x W x 4, 0..255, K px a unit) with the lines in it. With a `quad` (units of the original) the lines stand on a flat label of `size` units that is laid
-    into it. The ink takes the paper's own light, so a label in shade has dark ink and a lit one does not lose its shine."""
+    into it. With a `drum` they run round a tin or a bottle; their places are those of the picture on the drum's axis. The ink takes the paper's own light, so a label in shade has dark ink and a lit one does not lose its shine."""
     import numpy as np
     from scipy import ndimage as ndi
     height, width = master.shape[:2]
     if (quad is None) != (size is None):
         raise LetteringError("a quad needs the size of its flat label, and a size needs a quad")
+    if drum is not None and quad is not None:
+        raise LetteringError("a label lies on a quad or round a drum, not both")
     size = size or (width / K, height / K)
+    room = 0.0
+    if drum is not None:                                                # the unrolled label is wider than the picture
+        for line in lines:
+            ends = (line.base - line.cap, line.base) if drum.lying else (line.x0, line.x1)
+            if max(abs(end - drum.centre) for end in ends) > 1.4 * drum.radius:              # 80 degrees round
+                raise LetteringError(f"{line.text!r} runs round the side out of sight")
+        room = 2 * drum.radius
+        size = (size[0] + 2 * room, size[1] + 2 * room)
+        lines = [replace(line, x0=line.x0 + room, x1=line.x1 + room, base=line.base + room) for line in lines]
     px = K * FINE
     pages = flat_page(lines, size, folder, px, seed)
     sub = FINE
     yy, xx = (np.mgrid[:height * sub, :width * sub] + 0.5) / (K * sub)
     if quad is not None:
         yy, xx = flat_places(yy, xx, quad, size)
+    if drum is not None:
+        yy, xx = drum_places(yy, xx, drum)
+        yy, xx = yy + room, xx + room
     out = master.astype(float).copy()
     lum = out[..., :3] @ np.array(LUM)
     solid = out[..., 3] / 255

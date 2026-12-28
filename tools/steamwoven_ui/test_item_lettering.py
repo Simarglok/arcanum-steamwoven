@@ -98,6 +98,39 @@ class Letters(unittest.TestCase):
         self.assertGreaterEqual(at[:, 1].min(), 10)
         self.assertLessEqual(at[:, 1].max(), 30)
 
+    def test_a_drum_bends_the_line_like_its_rims(self):
+        drum = lettering.Drum(20, 16, ((8, 4), (16, 4)))
+        at = self.dark(lettering.letter(self.paper(), [self.line("HHHHHHHHHHHH", x0=2, x1=38, base=14, align="fit")], self.folder, drum=drum))
+        low = lambda x: at[abs(at[:, 1] - x) < 1.5][:, 0].max()
+        for x in (8, 14, 20, 26, 32):
+            self.assertAlmostEqual(low(x), 14 - 4 * (1 - (1 - ((x - 20) / 16) ** 2) ** 0.5), delta=0.6)
+        self.assertGreater(at[:, 1].min(), 5)                              # 18 units round the side are only 14.4 seen from the front
+        self.assertLess(at[:, 1].max(), 35)
+
+    def test_a_lying_drum_bows_the_columns(self):
+        drum = lettering.Drum(10, 9, ((10, 3), (30, 3)), lying=True)
+        lines = [self.line("H", x0=18, x1=22, base=base, cap=2, align="fit") for base in (4, 11, 18)]
+        at = self.dark(lettering.letter(self.paper(), lines, self.folder, drum=drum))
+        left = lambda y0, y1: at[(at[:, 0] >= y0) & (at[:, 0] < y1)][:, 1].min()
+        self.assertGreater(left(8, 12) - left(3, 6), 0.4)
+        self.assertGreater(left(8, 12) - left(15, 18), 0.4)
+
+    def test_the_arc_is_measured_from_a_drawn_rim(self):
+        arc = [(x, 14 - 5 * (1 - (1 - ((x - 20) / 16) ** 2) ** 0.5)) for x in (6, 12, 21, 30)]
+        middle, sag = lettering.measure_sag(arc, 20, 16)
+        self.assertAlmostEqual(middle, 14)
+        self.assertAlmostEqual(sag, 5)
+        for bad in (arc[:1], [(12, 3), (28, 3)], [(20, 3), (40, 3)]):
+            with self.assertRaisesRegex(lettering.LetteringError, "arc needs"):
+                lettering.measure_sag(bad, 20, 16)
+
+    def test_a_drum_refuses_what_it_cannot_show(self):
+        drum = lettering.Drum(20, 10, ((8, 4), (16, 4)))
+        for more, why in (({"drum": drum}, "out of sight"), ({"drum": drum, "quad": ((1, 1), (9, 1), (9, 9), (1, 9)), "size": (8, 8)}, "not both"),
+                          ({"drum": lettering.Drum(20, 16, ((8, 4), (8, 5)))}, "different arcs")):
+            with self.assertRaisesRegex(lettering.LetteringError, why):
+                lettering.letter(self.paper(), [self.line()], self.folder, **more)
+
     def test_the_ink_takes_the_light_of_the_paper(self):
         paper = self.paper()
         paper[:, 80:, :3] *= 0.3
