@@ -64,12 +64,16 @@ public static class AreaExperienceStripLayout
     /// </summary>
     public const float PackEdge = 0.75f;
 
+    /// <summary>The same at the right edge of a piece. The pack's frame of art 779 has a second light line there, 0.75 to 1.5 units from the edge (green 10 to 34 above the strip), which showed at 1280x800. (ARC-UI-6541)</summary>
+    public static float PackRightEdge(int art) => art == 779 ? 1.5f : PackEdge;
+
     /// <summary>ARC-UI-5805: the part of a whole piece <paramref name="width"/> × <paramref name="height"/> units large that is drawn from the pack's frame at <paramref name="scale"/> device pixels a unit: without
-    /// <see cref="PackEdge"/> at the left, the top and the right, in whole device pixels. The lower edge stays: it is clean and lies on the strip's black. In the piece's own units.</summary>
-    public static (float X, float Y, float Width, float Height) PackRegion(int width, int height, float scale)
+    /// <see cref="PackEdge"/> at the left and the top and <paramref name="rightEdge"/> at the right, in whole device pixels. The lower edge stays: it is clean and lies on the strip's black. In the piece's own units.</summary>
+    public static (float X, float Y, float Width, float Height) PackRegion(int width, int height, float scale, float rightEdge = PackEdge)
     {
-        var edge = scale > 0 ? MathF.Ceiling(PackEdge * scale - 0.001f) / scale : PackEdge;
-        return (edge, edge, Math.Max(0, width - 2 * edge), Math.Max(0, height - edge));
+        float Whole(float units) => scale > 0 ? MathF.Ceiling(units * scale - 0.001f) / scale : units;
+        var (edge, right) = (Whole(PackEdge), Whole(rightEdge));
+        return (edge, edge, Math.Max(0, width - (edge + right)), Math.Max(0, height - edge));
     }
 
     /// <summary>ARC-UI-5805: the red light on the strip at a piece's left and right edge, where <see cref="PackRegion"/> leaves the pack's frame out: the opacity of <see cref="EdgeLightRgb"/> at <paramref name="row"/> units
