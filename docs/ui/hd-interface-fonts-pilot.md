@@ -69,7 +69,7 @@ Judgements from the shapes; the file name is only a lead. For 27, 327 and 171 th
 
 All from the [Google Fonts repository](https://github.com/google/fonts) under the **SIL Open Font License 1.1** (use, change, bundling and redistribution
 allowed; not sold alone; a changed version may not use a Reserved Font Name). Paths, SHA-256 and copyright lines: `interface_candidates` in
-[`candidates.json`](../../tools/font_pilot/candidates.json). Every one has all characters the game's texts of its role need. No font file is in git until the owner has chosen.
+[`candidates.json`](../../tools/font_pilot/candidates.json). Every one has all characters the game's texts of its role need. The files are in git since ARC-UI-6554.
 
 | Font, version | For ART | Source folder | Copyright notice of the licence file, without addresses | Reserved Font Name |
 | --- | --- | --- | --- | --- |
@@ -96,7 +96,8 @@ allowed; not sold alone; a changed version may not use a Reserved Font Name). Pa
 
 Taken on 2026-12-28 from the pinned commit into the ignored `local/font-pilot/fonts/`, for comparison only. **The project's MIT licence does not cover any of these fonts**: each stays under
 its own SIL Open Font License 1.1, which allows non-commercial and commercial use, passing on with a program and changes (a changed version stays under the OFL and drops a Reserved Font Name).
-The chosen one, EB Garamond (ART 28 and 483), is in git with its `OFL.txt` ([`assets/fonts/ebgaramond/`](../../assets/fonts/ebgaramond/README.md), ARC-UI-6533).
+The chosen one, EB Garamond (ART 28 and 483), is in git with its `OFL.txt` ([`assets/fonts/ebgaramond/`](../../assets/fonts/ebgaramond/README.md), ARC-UI-6533); the others are too, as the player's choice
+([`assets/fonts/`](../../assets/fonts/), ARC-UI-6554).
 
 ### Rejected
 

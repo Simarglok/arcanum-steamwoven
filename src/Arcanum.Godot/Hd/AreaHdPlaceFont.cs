@@ -66,9 +66,9 @@ internal sealed class AreaHdPlaceFont : IAreaHdTextSource
             _variant = variant.Source == AreaHdFontSource.Original ? null : variant;
             break;
         }
-        // What the pack's redrawn frames look like in this place: as the drawn variant, or as the fallback of a font file.
+        // What the pack's redrawn frames look like in this place: as the drawn variant, or for the characters a font file lacks.
         _redrawn = _variant?.Source == AreaHdFontSource.PackFrames ? _variant
-            : _variant is not null && AreaHdFontPlaces.For(_art) is { } place && place.Variant(place.Fallback) is { Source: AreaHdFontSource.PackFrames } fallback ? fallback : null;
+            : _variant is not null && AreaHdFontPlaces.For(_art) is { } place ? place.Variants.FirstOrDefault(variant => variant.Source == AreaHdFontSource.PackFrames) : null;
         Tell($"ARC-UI-6533 HD font {_art}: {_variant?.Id ?? AreaHdFontPlaces.OriginalId}{(said.Count == 0 ? "" : " (" + string.Join("; ", said) + ")")}");
         return _variant;
     }
