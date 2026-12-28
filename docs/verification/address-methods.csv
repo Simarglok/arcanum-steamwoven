@@ -877,7 +877,6 @@ Arcanum.World,ApplyMakeFollow,,exempt,reference
 Arcanum.World,ApplyOnTile,,pending,
 Arcanum.World,ApplySchemes,,exempt,host
 Arcanum.World,ApplyScriptAttack,,exempt,host
-Arcanum.World,ApplyStop,,pending,
 Arcanum.World,ApplyThrownRun,,exempt,host
 Arcanum.World,ApplyTrapDestroy,,exempt,host
 Arcanum.World,ApproachCell,,pending,

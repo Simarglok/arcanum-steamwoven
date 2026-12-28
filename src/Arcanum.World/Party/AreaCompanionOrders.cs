@@ -104,7 +104,7 @@ public static class AreaCompanionOrders
     /// <summary>
     /// ARC-WORLD-117: sends the order. <paramref name="goals"/> is the host's part of each reached follower's order (its ordered goals),
     /// run right after the order. With the shown map's AI host <paramref name="ai"/> it is the ordered attack event's world, a back
-    /// off's stop interrupts the follower's run right after its order (<see cref="AreaAiHost.ApplyStop"/>), a leave (an order's or the
+    /// off's stop interrupts the follower's run inside its order (<see cref="AreaAiHost.OrderFacts"/>), a leave (an order's or the
     /// curse's) ends the leaver's run (<see cref="AreaAiHost.ObserveLeaves"/>, FO20), then the goals start, the curse's attack event runs
     /// (<see cref="AreaAiHost.OrderAttack"/>: 0x4C3703 raises it inside the order, after the leave and the insult) and each reached
     /// follower's AI pass runs through the host after that (FO1). Without one: no attack world (an attack order with a target fails
@@ -129,7 +129,6 @@ public static class AreaCompanionOrders
             World = ai, Ai = ai,
             Ordered = outcome =>
             {
-                if (outcome.Stop is { } stop) ai.ApplyStop(stop);
                 if (outcome.Effect == CompanionOrderEffect.AttackLocked) ai.AttackOrdered(outcome.Entity);
                 ai.ObserveLeaves();
                 goals?.Invoke(outcome);
