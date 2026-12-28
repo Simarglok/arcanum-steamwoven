@@ -1,0 +1,74 @@
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>Draws single characters of a font file with Godot's text server: unhinted, without kerning or ligatures, with lining figures. One object holds one file at one weight.</summary>
+internal sealed class AreaHdFontRaster
+{
+    private readonly TextServer _server;
+    // Held so that the server's font outlives the object that made it.
+    private readonly FontVariation _variation;
+    private readonly Godot.Collections.Array<Rid> _rids;
+    private readonly Godot.Collections.Dictionary _features;
+
+    private AreaHdFontRaster(TextServer server, FontFile file, int? weight)
+    {
+        _server = server;
+        _variation = new FontVariation { BaseFont = file };
+        if (weight is { } set) _variation.VariationOpentype = new() { [(long)server.NameToTag("wght")] = (double)set };
+        _rids = _variation.GetRids();
+        _features = new() { [(long)server.NameToTag("lnum")] = 1L, [(long)server.NameToTag("liga")] = 0L, [(long)server.NameToTag("clig")] = 0L, [(long)server.NameToTag("kern")] = 0L };
+    }
+
+    /// <summary>Reads a font file; null when the text server cannot use it.</summary>
+    public static AreaHdFontRaster? Open(byte[] data, int? weight)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length < 12 || TextServerManager.GetPrimaryInterface() is not { } server) return null;
+        var file = new FontFile
+        {
+            Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
+            Antialiasing = TextServer.FontAntialiasing.Gray, GenerateMipmaps = false, ForceAutohinter = false,
+        };
+        var raster = new AreaHdFontRaster(server, file, weight);
+        return raster._rids.Count == 0 ? null : raster;
+    }
+
+    /// <summary>The glyph of a text of one character at <paramref name="size"/> pixels per em; null when the file has none.</summary>
+    public (int Index, double Advance, Rid Font)? Shape(string text, int size)
+    {
+        var shaped = _server.CreateShapedText();
+        try
+        {
+            _server.ShapedTextAddString(shaped, text, _rids, size, _features, "en");
+            _server.ShapedTextShape(shaped);
+            var glyphs = _server.ShapedTextGetGlyphs(shaped);
+            if (glyphs.Count != 1) return null;
+            var glyph = glyphs[0];
+            var index = (int)glyph["index"];
+            return index == 0 ? null : (index, (double)glyph["advance"], (Rid)glyph["font_rid"]);
+        }
+        finally { _server.FreeRid(shaped); }
+    }
+
+    /// <summary>Where the picture of a glyph starts, in pixels from the pen (x) and the base line (y, down).</summary>
+    public Vector2I Offset(int size, int index, Rid font)
+    {
+        _server.FontRenderGlyph(font, new Vector2I(size, 0), index);
+        var offset = _server.FontGetGlyphOffset(font, new Vector2I(size, 0), index);
+        return new((int)offset.X, (int)offset.Y);
+    }
+
+    /// <summary>The picture of a glyph (RGBA, the cover in its alpha) and its <see cref="Offset"/>; no picture for a character without ink.</summary>
+    public (Image? Picture, Vector2I Offset) Picture(int size, int index, Rid font)
+    {
+        var offset = Offset(size, index, font);
+        var at = new Vector2I(size, 0);
+        var uv = _server.FontGetGlyphUVRect(font, at, index);
+        var region = new Rect2I((int)uv.Position.X, (int)uv.Position.Y, (int)uv.Size.X, (int)uv.Size.Y);
+        if (region.Size.X <= 0 || region.Size.Y <= 0 || _server.FontGetTextureImage(font, at, _server.FontGetGlyphTextureIdx(font, at, index)) is not { } atlas) return (null, offset);
+        var picture = atlas.GetRegion(region);
+        picture.Convert(Image.Format.Rgba8);
+        return (picture, offset);
+    }
+}

@@ -28,27 +28,18 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
 
     private const int MetricPerPixel = 100;
     private readonly int _metricSize, _rasterSize;
-    private readonly TextServer _server;
-    private readonly FontFile _file;
-    private readonly Godot.Collections.Array<Rid> _rids;
-    private readonly Godot.Collections.Dictionary _features;
+    private readonly AreaHdFontRaster _raster;
     private readonly int _lineHeight;
     /// <summary>The face this font draws (ARC-UI-4332); the default one when the font was made without a spec.</summary>
     public AreaHdTextFontSpec Spec { get; }
     private readonly Dictionary<int, AreaHdTextGlyph?> _glyphs = [];
 
-    private AreaHdTextFont(TextServer server, FontFile file, int lineHeight, double em, AreaHdTextFontSpec spec)
+    private AreaHdTextFont(AreaHdFontRaster raster, int lineHeight, double em, AreaHdTextFontSpec spec)
     {
         Spec = spec;
         (_metricSize, _rasterSize) = ((int)Math.Round(em * MetricPerPixel), (int)Math.Round(em * Raster));
-        _server = server;
-        _file = file;
+        _raster = raster;
         _lineHeight = lineHeight;
-        // The weight is a variation of the file's axis; lining figures (the face's default digits are old-style), no ligatures, no kerning (one character at a time).
-        var variation = new FontVariation { BaseFont = file };
-        if (spec.Weight is { } weight) variation.VariationOpentype = new() { [(long)server.NameToTag("wght")] = (double)weight };
-        _rids = variation.GetRids();
-        _features = new() { [(long)server.NameToTag("lnum")] = 1L, [(long)server.NameToTag("liga")] = 0L, [(long)server.NameToTag("clig")] = 0L, [(long)server.NameToTag("kern")] = 0L };
     }
 
     /// <summary>True while the HD interface is on (the file was read, or there would be no source).</summary>
@@ -67,15 +58,9 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
         if (data.Length < 12 || lineHeight <= 0 || em is < 8 or > 16) return null;
         try
         {
-            var server = TextServerManager.GetPrimaryInterface();
-            if (server is null) return null;
-            var file = new FontFile
-            {
-                Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
-                Antialiasing = TextServer.FontAntialiasing.Gray, GenerateMipmaps = false, ForceAutohinter = false,
-            };
-            var font = new AreaHdTextFont(server, file, lineHeight, em, spec);
-            return font._rids.Count == 0 || font.Glyph('a' - AreaArtFont.FirstFrameCharacter) is null ? null : font;
+            if (AreaHdFontRaster.Open(data, spec.Weight) is not { } raster) return null;
+            var font = new AreaHdTextFont(raster, lineHeight, em, spec);
+            return font.Glyph('a' - AreaArtFont.FirstFrameCharacter) is null ? null : font;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -88,8 +73,14 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     public static byte[]? ReadFile(AreaHdTextFontSpec? spec = null)
     {
         spec ??= AreaHdTextFontSpec.All[0];
+        return ReadFile(spec.Folder, spec.FileName, spec.PackagedName);
+    }
+
+    /// <summary>The same for any font file of the project (folder and name under <c>assets/fonts</c>, name in a package).</summary>
+    public static byte[]? ReadFile(string folder, string fileName, string packagedName)
+    {
         var checkout = ViewerCheckout.Above(ProjectSettings.GlobalizePath("res://"));
-        foreach (var path in new[] { "res://" + AreaHdTextFontSpec.PackageFolder + "/" + spec.PackagedName, checkout is null ? null : checkout + "/assets/fonts/" + spec.Folder + "/" + spec.FileName })
+        foreach (var path in new[] { "res://" + AreaHdTextFontSpec.PackageFolder + "/" + packagedName, checkout is null ? null : checkout + "/assets/fonts/" + folder + "/" + fileName })
         {
             if (path is null || !(path.StartsWith("res://") ? Godot.FileAccess.FileExists(path) : System.IO.File.Exists(path))) continue;
             using var access = Godot.FileAccess.Open(path, Godot.FileAccess.ModeFlags.Read);
@@ -116,25 +107,13 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
         if (value is < 32 or 0x7F or > 255) return null;
         var character = AreaHdText.Cp1252(value);
         if (character < 32 || character is >= '\u007F' and <= '\u009F') return null;
-        var metric = Shape(character.ToString(), _metricSize);
+        var metric = _raster.Shape(character.ToString(), _metricSize);
         if (metric is null) return null;
         var advance = metric.Value.Advance / (double)MetricPerPixel;
         var advanceFine = (int)Math.Round(advance * AreaArtGlyph.Fine);
-        var size = new Vector2I(_rasterSize, 0);
-        var raster = Shape(character.ToString(), _rasterSize);
+        var raster = _raster.Shape(character.ToString(), _rasterSize);
         if (raster is null || raster.Value.Index == 0) return null;
-        var fontRid = raster.Value.Font;
-        _server.FontRenderGlyph(fontRid, size, raster.Value.Index);
-        var uvRect = _server.FontGetGlyphUVRect(fontRid, size, raster.Value.Index);
-        var uv = new Rect2I((int)uvRect.Position.X, (int)uvRect.Position.Y, (int)uvRect.Size.X, (int)uvRect.Size.Y);
-        var offsetRaw = _server.FontGetGlyphOffset(fontRid, size, raster.Value.Index);
-        var offset = new Vector2I((int)offsetRaw.X, (int)offsetRaw.Y);
-        Image? bitmap = null;
-        if (uv.Size.X > 0 && uv.Size.Y > 0 && _server.FontGetTextureImage(fontRid, size, _server.FontGetGlyphTextureIdx(fontRid, size, raster.Value.Index)) is { } atlas)
-        {
-            bitmap = atlas.GetRegion(uv);
-            bitmap.Convert(Image.Format.Rgba8);
-        }
+        var (bitmap, offset) = _raster.Picture(_rasterSize, raster.Value.Index, raster.Value.Font);
         // The font's lining figures stand 0.93 of its capitals (598 against 646 units); at the interface's 1x that is a short, light top row. A figure is stretched
         // about the baseline to the capitals' height (its own top for the 5, which already stands above), so a digit and a capital of one line agree.
         if (bitmap is not null && character is >= '0' and <= '9' && CapTopRaster() is { } capTop && -offset.Y > 0 && capTop > -offset.Y)
@@ -187,27 +166,9 @@ public sealed class AreaHdTextFont : IAreaHdTextSource
     private int? CapTopRaster()
     {
         if (_capTop is { } known) return known;
-        var shaped = Shape("H", _rasterSize);
+        var shaped = _raster.Shape("H", _rasterSize);
         if (shaped is null) return null;
-        var size = new Vector2I(_rasterSize, 0);
-        _server.FontRenderGlyph(shaped.Value.Font, size, shaped.Value.Index);
-        _capTop = -(int)_server.FontGetGlyphOffset(shaped.Value.Font, size, shaped.Value.Index).Y;
+        _capTop = -_raster.Offset(_rasterSize, shaped.Value.Index, shaped.Value.Font).Y;
         return _capTop;
-    }
-
-    private (int Index, double Advance, Rid Font)? Shape(string text, int size)
-    {
-        var shaped = _server.CreateShapedText();
-        try
-        {
-            _server.ShapedTextAddString(shaped, text, _rids, size, _features, "en");
-            _server.ShapedTextShape(shaped);
-            var glyphs = _server.ShapedTextGetGlyphs(shaped);
-            if (glyphs.Count != 1) return null;
-            var glyph = glyphs[0];
-            var index = (int)glyph["index"];
-            return index == 0 ? null : (index, (double)glyph["advance"], (Rid)glyph["font_rid"]);
-        }
-        finally { _server.FreeRid(shaped); }
     }
 }

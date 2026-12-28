@@ -144,6 +144,7 @@ public partial class ViewerToolsApp
         "hold-hero",
         "movement",
         "hd-text",
+        "interface-fonts",
         "direct-warm",
         "sleep",
         "bed",
