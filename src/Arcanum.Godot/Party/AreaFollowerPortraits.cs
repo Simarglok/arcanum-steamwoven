@@ -227,7 +227,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     public override void _EnterTree()
     {
         AreaGameBarPanel.TopScreenChanged += ScreenMoved;
-        InterfaceHd.Changed += LayFrames;
+        InterfaceHd.Changed += Place;
         InterfaceHd.Changed += LayMenuPanel;
     }
 
@@ -585,7 +585,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
         GetViewport().SizeChanged -= Resized;
         AreaGameBarPanel.InsetsChanged -= PlaceChrome;
         AreaGameBarPanel.TopScreenChanged -= ScreenMoved;
-        InterfaceHd.Changed -= LayFrames;
+        InterfaceHd.Changed -= Place;
         InterfaceHd.Changed -= LayMenuPanel;
     }
 

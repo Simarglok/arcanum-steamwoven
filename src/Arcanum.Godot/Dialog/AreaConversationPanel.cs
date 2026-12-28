@@ -525,10 +525,10 @@ public partial class AreaConversationPanel : CanvasLayer
     /// </summary>
     private void PlaceBand(Vector2 window, float panelHeight)
     {
-        var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
-        // Its geometry, and the view it sits in, is counted in the original's pixels. (ARC-UI-2268)
-        var factor = AreaOverWorldScreen.Scale(window);
-        var left = AreaGameBarPanel.FreeLeft + DialogReplyBand.BoxLeft(AreaOverWorldScreen.Units(free.X, factor), _bandWidth) * factor;
+        var freeTop = AreaGameBarPanel.TopInset;
+        // Its geometry is counted in the original's pixels, from the left edge of the original's screen. (ARC-UI-2268, ARC-UI-6558)
+        var (origin, factor) = AreaOverWorldScreen.Frame(window);
+        var left = origin.X + DialogReplyBand.BoxLeft(AreaGameBarLayout.ScreenWidth, _bandWidth) * factor;
         var top = BandTop(window);
         _band.Scale = new(factor, factor);
         _band.Position = new(left, top);

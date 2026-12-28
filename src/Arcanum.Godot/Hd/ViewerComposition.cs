@@ -76,7 +76,6 @@ internal sealed class ViewerComposition
         var stands = screen != Vector2I.Zero;
         var changed = factor != Factor || hd != Hd;
         var kept = window.ContentScaleMode == Window.ContentScaleModeEnum.Viewport && window.ContentScaleAspect == Window.ContentScaleAspectEnum.Keep && window.ContentScaleSize == screen;
-        AreaOverWorldScreen.Composed = hd is not null; // before the window's size changes: what stands over the world is placed at that signal
         if (changed || stands && !kept)
         {
             window.ContentScaleMode = stands ? Window.ContentScaleModeEnum.Viewport : Window.ContentScaleModeEnum.Disabled;

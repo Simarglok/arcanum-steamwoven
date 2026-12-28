@@ -25,10 +25,11 @@ public partial class AreaHiddenHotkeyWindow : CanvasLayer
         View.Position = new(0, HotkeyBarRules.HiddenY);
         _root.AddChild(View);
         GetViewport().SizeChanged += Place;
+        InterfaceHd.Changed += Place;
         Place();
     }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+    public override void _ExitTree() { GetViewport().SizeChanged -= Place; InterfaceHd.Changed -= Place; }
 
     private void Place()
     {

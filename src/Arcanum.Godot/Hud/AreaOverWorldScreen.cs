@@ -1,24 +1,34 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Steamwoven;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// Where the original's 800 × 600 screen lies for what stands over the world without hanging on a strip: the dialog's replies, and with the bars hidden the message popup, the hotkeys, the compact gauges, the floating
-/// lines and the portraits. It is the largest whole factor that fits, centred on the window's bottom; in HD with the screen "Original 4:3" it is the composition itself, at the strips' scale and place. (ARC-UI-6535)
+/// lines and the portraits. With HD On it is the strips' screen, at their place and scale whether they show or not; with HD Off the largest whole factor that fits, centred on the window's bottom. (ARC-UI-6535, ARC-UI-6558)
 /// </summary>
 internal static class AreaOverWorldScreen
 {
-    /// <summary>HD's 4:3 composition stands (set by <see cref="ViewerComposition"/>).</summary>
-    internal static bool Composed { get; set; }
+    private static (Vector2 Size, SteamwovenLayoutOptions Options, SteamwovenHudPlan? Plan)? _strips;
 
     /// <summary>The screen's top left and its scale in a window of <paramref name="size"/>.</summary>
     internal static (Vector2 Origin, float Scale) Frame(Vector2 size)
     {
-        if (Composed && AreaGameBarPanel.SteamwovenOn && SteamwovenHud.Plan((int)size.X, (int)size.Y) is { } plan)
+        if (AreaGameBarPanel.SteamwovenOn && Strips(size) is { } plan)
             return (new(plan.StripLeft, plan.BottomStripY - AreaGameBarLayout.BottomTop * (float)plan.StripScale), (float)plan.StripScale);
         var factor = AreaGameBarPanel.ScreenFactor(size);
         return (new(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor), factor);
+    }
+
+    // Asked several times a frame while a dialog or a line shows: worked out once per size and options.
+    private static SteamwovenHudPlan? Strips(Vector2 size)
+    {
+        var options = SteamwovenHud.Options;
+        if (_strips is { } last && last.Size == size && Equals(last.Options, options)) return last.Plan;
+        var plan = SteamwovenHud.Plan((int)size.X, (int)size.Y, options);
+        _strips = (size, options, plan);
+        return plan;
     }
 
     internal static float Scale(Vector2 size) => Frame(size).Scale;
