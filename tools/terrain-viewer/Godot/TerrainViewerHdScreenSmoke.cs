@@ -92,9 +92,12 @@ public partial class ViewerToolsApp
                 // What stands over the world is drawn at the composition's scale, with the bars and without them.
                 var over = GetViewport().GetVisibleRect().Size;
                 require(Math.Abs(AreaConversationPanel.BandTop(over) - (panel._plan!.BottomStripY - (DialogReplyBand.Height + DialogReplyBand.BarGap) * plan.Scale)) < 1.01, $"{tag} the replies end on the bottom strip: {AreaConversationPanel.BandTop(over)}");
-                require(FloaterLayer().BubbleSpace!() == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(over), null), $"{tag} a bubble's place is chosen in the part between the strips: {FloaterLayer().BubbleSpace!()}");
+                // The regions are counted from the screen's middle, as in the Original look; the place lies between the strips. (ARC-UI-6568)
+                void SpaceStands(string when) => require(FloaterLayer().BubbleSpace!() == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(over), over / 2, Rounded: true), $"{tag} a bubble's regions are counted from the screen's middle {when}: {FloaterLayer().BubbleSpace!()}");
+                SpaceStands("with the bars");
                 await HdScreenBarsAsync(frames);
                 require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
+                SpaceStands("without the bars");
                 var (origin, scale) = AreaOverWorldScreen.Frame(over);
                 require(Math.Abs(scale - plan.Scale) < 1e-4 && Math.Abs(AreaGameBarPanel.ScreenScale(over) - plan.Scale) < 1e-4 && origin.Length() < 1.01, $"{tag} without the bars the original's screen is the composition: {origin} x{scale}");
                 foreach (var part in new[] { (Node?)_hiddenHotkeys, _messagePopupView }.OfType<Node>())
