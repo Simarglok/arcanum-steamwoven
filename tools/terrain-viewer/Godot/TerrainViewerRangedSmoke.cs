@@ -356,7 +356,7 @@ public partial class ViewerToolsApp
                 $"a window opened puts it back ({HeldThrowNoticeForSelfTest})");
             RequireHeardItemSounds("a window opened over the held item", $"drop {wielded.Entity}");
             EndInventory();
-            // ARC-UI-6493: a right click, and another item lifted from the bar (here the same one, which goes back first).
+            // A right click, and another item lifted from the bar (here the same one, which goes back first; ARC-UI-6493).
             await Lift();
             _itemSounds.Clear();
             Require(WorldClickInputOpen, "the game view takes a right click");
