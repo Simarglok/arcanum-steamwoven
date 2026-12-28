@@ -37,6 +37,7 @@ public partial class TerrainViewerApp
     private protected void ProcessHeroKnockdown()
     {
         _heroKnockdown.Tick();
+        if (_worldActor.ObserveCrouch(_areaSession?.Version.Owner, HeroConcealed)) PublishWorldSelection();
         if (_worldActor.DownPose == _heroKnockdown.Pose && (_canvas?.HeroLiesFlat ?? false) == _heroKnockdown.LiesFlat) return;
         _worldActor.DownPose = _heroKnockdown.Pose;
         _canvas?.HeroLiesFlat = _heroKnockdown.LiesFlat;

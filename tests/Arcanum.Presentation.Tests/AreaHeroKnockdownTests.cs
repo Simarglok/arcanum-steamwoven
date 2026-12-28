@@ -436,4 +436,47 @@ public sealed class AreaHeroKnockdownTests
         Assert.IsNull(actor.DownPose);
         Assert.AreEqual(ActorDiagnosticAction.Idle, actor.State.Action);
     }
+
+    [TestMethod]
+    public void AConcealedHeroCrouchesWhereItStandsUnderEveryOtherPose()
+    {
+        using var fixture = new GridWireFixture();
+        var body = LoadWoman(("art/critter/HMF/HMFUWXAf.art", Art(4)));
+        Assert.AreEqual(ActorDiagnosticProfile.HumanCrouchSelector, body.Profile.Crouch!.Selector);
+        Assert.AreEqual(ActorDiagnosticAction.Crouch, body.Profile.ActionFor(ActorDiagnosticProfile.HumanCrouchSelector));
+        var actor = new DiagnosticGridActor();
+        actor.Configure(fixture.Snapshot, SimulationTime.At(0), StepDuration.Of(8));
+        actor.Crouch = AreaCrouchFrame.Last;
+        Assert.AreEqual(ActorDiagnosticAction.Idle, actor.State.Action, "a body without the ART stands");
+        actor.UseProfile(body.Profile, body.Timing);
+        var facing = actor.StandingFacing;
+        Assert.AreEqual((ActorDiagnosticAction.Crouch, facing, 3), (actor.State.Action, actor.State.Facing, actor.CurrentFrame));
+        actor.TurnedFacing = ((facing + 2) % 8, actor.Session!.State.Facing);
+        Assert.AreEqual((ActorDiagnosticAction.Crouch, (facing + 2) % 8), (actor.State.Action, actor.State.Facing), "a turn in place stays crouched");
+        actor.Crouch = AreaCrouchFrame.First;
+        Assert.AreEqual((ActorDiagnosticAction.Crouch, 0), (actor.State.Action, actor.CurrentFrame));
+        actor.AttackPose = (ActorDiagnosticAction.Attack, 3, 1);
+        Assert.AreEqual(ActorDiagnosticAction.Attack, actor.State.Action);
+        actor.AttackPose = null; actor.Crouch = null;
+        Assert.AreEqual(ActorDiagnosticAction.Idle, actor.State.Action);
+        Assert.IsTrue(actor.ObserveCrouch(null, concealed: true)); Assert.AreEqual(3, actor.CurrentFrame);
+        actor.AttackPose = (ActorDiagnosticAction.Attack, 3, 1);
+        Assert.IsTrue(actor.ObserveCrouch(null, concealed: true)); actor.AttackPose = null;
+        Assert.AreEqual((ActorDiagnosticAction.Crouch, 0), (actor.State.Action, actor.CurrentFrame), "the attack's end node writes the first frame");
+        Assert.IsFalse(actor.ObserveCrouch(null, concealed: true)); Assert.IsTrue(actor.ObserveCrouch(null, concealed: false));
+    }
+
+    // 0x45EE90 writes the last frame, a run's end node (0x42B090) the first.
+    [TestMethod]
+    public void TheCrouchShowsItsLastFrameUntilTheHeroHasDoneSomething()
+    {
+        var crouch = new AreaHeroCrouch();
+        Assert.IsNull(crouch.Observe(null, concealed: false, acts: false));
+        Assert.AreEqual(AreaCrouchFrame.Last, crouch.Observe(null, true, false));
+        Assert.AreEqual(AreaCrouchFrame.Last, crouch.Observe(null, true, false));
+        Assert.AreEqual(AreaCrouchFrame.First, crouch.Observe(null, true, true));
+        Assert.AreEqual(AreaCrouchFrame.First, crouch.Observe(null, true, false));
+        Assert.IsNull(crouch.Observe(null, false, false));
+        Assert.AreEqual(AreaCrouchFrame.Last, crouch.Observe(null, true, false), "concealed again");
+    }
 }

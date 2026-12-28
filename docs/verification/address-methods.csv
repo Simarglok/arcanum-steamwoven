@@ -692,6 +692,7 @@ Arcanum.TerrainViewer,ClearWindowsForProgrammaticOpen,,exempt,host
 Arcanum.TerrainViewer,ClickDefaultThrow,,exempt,host
 Arcanum.TerrainViewer,CloseContainer,,pending,
 Arcanum.TerrainViewer,CritterSummonedHere,,exempt,host
+Arcanum.TerrainViewer,CrouchArt,,exempt,host
 Arcanum.TerrainViewer,DescribeHotkey,,pending,
 Arcanum.TerrainViewer,DescribeItem,,pending,
 Arcanum.TerrainViewer,DescribeObject,,exempt,host
