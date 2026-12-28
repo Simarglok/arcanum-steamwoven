@@ -459,6 +459,7 @@ Session,SessionRestore*.cs,Saves
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
+Session,SessionThrowObject.cs,Combat
 Session,SessionTraitArt.cs,Magic
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic

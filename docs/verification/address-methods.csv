@@ -233,6 +233,7 @@ Arcanum.Session,CreateCritterNear,,pending,
 Arcanum.Session,CreateMissile,,pending,
 Arcanum.Session,CriticalAndWearSteps,,pending,
 Arcanum.Session,DamageEffect,,exempt,host
+Arcanum.Session,Defender,,exempt,host
 Arcanum.Session,DestroyCreated,,pending,
 Arcanum.Session,DestroyLyingItem,,pending,
 Arcanum.Session,DestroyNamedItem,,exempt,reference
@@ -1001,6 +1002,7 @@ Arcanum.World,HeroBoomerangBack,,exempt,host
 Arcanum.World,HeroCanTrade,,pending,
 Arcanum.World,HeroMayAttackBack,,exempt,host
 Arcanum.World,HeroStrike,,exempt,host
+Arcanum.World,HeroThrowThing,,exempt,host
 Arcanum.World,Hit,,exempt,reference
 Arcanum.World,HitEffect,,pending,
 Arcanum.World,HitObjectFocus,,exempt,reference
@@ -1282,6 +1284,7 @@ Arcanum.World,StepTurn,,pending,
 Arcanum.World,StopPartyAttacks,,exempt,host
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
+Arcanum.World,StruckThingAt,,exempt,host
 Arcanum.World,SubstituteContainer,,pending,
 Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
