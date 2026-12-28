@@ -1,6 +1,6 @@
 ## ARC-AI-6479 — a sneaking companion crouches when it has caught up (2026-12-28)
 
-The game knew a wrong list of actions after which a sneaking companion crouches again: after walking up to the hero it stayed upright. The crouch is seen only in a build that also holds [#6478](https://github.com/Simarglok/arcanum-steamwoven/issues/6478), which draws it.
+The game knew a wrong list of actions after which a sneaking companion crouches again: after walking up to the hero it stayed upright.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
