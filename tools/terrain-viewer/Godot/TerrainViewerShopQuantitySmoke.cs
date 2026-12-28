@@ -45,6 +45,7 @@ public partial class ViewerToolsApp
         // The shop's wares have rows on no shown map: a right release before any lift sounds too, then asks how many.
         _itemSounds.Clear();
         area.RightReleaseAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
+        // frames: a release reaches the app by a deferred call, within a few frames
         for (var frame = 0; frame < 8 && !panel.Asking; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(panel.Asking, "the right release asks how many");
         RequireHeardItemSounds("a right release in the opening shop", $"lift {asked.Item!.Entity}", $"drop {asked.Item.Entity}");

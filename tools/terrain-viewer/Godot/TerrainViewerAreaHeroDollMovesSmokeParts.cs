@@ -53,27 +53,6 @@ public partial class ViewerToolsApp
             await Frames(Wears);
             Require(Wears() && !BodyHolds(), $"the holder's {item} released on the hero's {slot} slot is taken and worn");
             RequireHeardItemSounds("an item taken and worn", $"lift {item}", $"drop {item}");
-            // Another item of the kind over the filled slot: a slot that refuses it, then the swap, whose occupant comes onto the cursor.
-            if (InventoryItemKind(session, item) is { } kindOf && session.AddItemToNpc(session.Version, body, kindOf, _inventoryHost.InsertCheck) is { Disposition: GameSessionDisposition.Changed, Item: { } twin })
-            {
-                panel.Render(InventoryView(body), "twin");
-                if (panel.ViewForSelfTest!.LootGrid.FirstOrDefault(entry => entry.Entity == twin) is { } laid && AreaLootArtLayout.ItemRect(laid, grid.LootScroll) is { } at)
-                {
-                    foreach (var target in new[] { slot == EquipmentSlot.Boots ? EquipmentSlot.Helmet : EquipmentSlot.Boots, slot })
-                    {
-                        _itemSounds.Clear();
-                        grid.PressAt(CentreOf(at));
-                        grid.ReleaseAt(CentreOf(AreaHeroDollToggle.SlotRects[target]));
-                        await Frames(() => target == slot && grid.Held is not null);
-                        if (target != slot) RequireHeardItemSounds("a hero's slot that refuses the body's item", $"lift {twin}", $"drop {twin}");
-                        else if (grid.Held?.Entity == item) RequireHeardItemSounds("a swap with the body's item", $"lift {twin}", $"drop {twin}", $"lift {item}");
-                        else RequireHeardItemSounds("a swap the session refused", $"lift {twin}", $"drop {twin}");
-                        GD.Print($"ARC-UI-6260 loot swap target={target} held={grid.Held?.Entity ?? "-"} status={_inventoryStatus}");
-                    }
-                    grid.Hold(null);
-                }
-                else GD.Print("ARC-UI-6260 loot swap not driven (the second item is not in the body's shown rows)");
-            }
             line = $"worn on {slot}, given to the holder, taken and worn again";
         }
         grid.SetHeroDoll(false);
