@@ -111,9 +111,10 @@ public partial class AreaFloaterLayer : CanvasLayer
     internal IReadOnlyList<(string Owner, BubbleColor Color, int Slot, Rect2 Rect, IReadOnlyList<(string Text, Vector2 Position)> Lines)> LayOutBubbles()
     {
         var drawn = new List<(string, BubbleColor, int, Rect2, IReadOnlyList<(string, Vector2)>)>();
-        var (view, middle, replies) = BubbleSpace?.Invoke() ?? new(_bubbleSurface.GetRect(), null);
+        var (view, middle, replies, rounded) = BubbleSpace?.Invoke() ?? new(_bubbleSurface.GetRect(), null);
         var factor = DrawScale;
-        var (left0, top0, width0, height0) = ((int)(view.Position.X / factor), (int)(view.Position.Y / factor), (int)(view.Size.X / factor), (int)(view.Size.Y / factor));
+        int Units(float pixels) => rounded ? AreaOverWorldScreen.Units(pixels, factor) : (int)(pixels / factor);
+        var (left0, top0, width0, height0) = (Units(view.Position.X), Units(view.Position.Y), Units(view.Size.X), Units(view.Size.Y));
         var (cx, cy) = middle is { } m ? ((int)MathF.Round(m.X / factor), (int)MathF.Round(m.Y / factor)) : (left0 + width0 / 2, top0 + height0 / 2);
         (int, int, int, int)? taken = replies is { } r ? ((int)MathF.Floor(r.Position.X / factor), (int)MathF.Floor(r.Position.Y / factor), (int)MathF.Ceiling(r.End.X / factor), (int)MathF.Ceiling(r.End.Y / factor)) : null;
         foreach (var bubble in Bubbles.Bubbles.ToArray())
