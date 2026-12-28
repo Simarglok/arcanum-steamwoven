@@ -142,4 +142,111 @@ public sealed class AreaSpellDroppedItemTests
         Assert.AreEqual((0, 0), (map.TakeObjectHits().Count, map.TakeItemHits().Count));
         Assert.AreEqual(2, session.QueryJunkPiles().Single().Items.Count);
     }
+
+    // A row of the map's data that lies loose on a tile, and one that a holder carries, both with the fields of an item that takes damage.
+    private static AreaObjectRecord Loose(char id, int x, int y) => Carried(id) with { WorldX = x, WorldY = y, EffectiveFields = AreaSpellCastItemDamageTests.Item(1, 0).EffectiveFields };
+    private static AreaObjectRecord Held(char id) => Loose(id, 3, 3) with { EffectiveFields = [.. Loose(id, 3, 3).EffectiveFields.Select(field => field.Slot == 18 ? field with { Number = SpellTargetObject.Inventory } : field)] };
+
+    private const int Everything = SpellUiRules.PickTileTypes, Containers = 1 << SpellTargetObject.Container;
+
+    // What the two queries and the burn list on a tile; the square is asked with a tile around it, so an item listed on two tiles shows twice.
+    private static void Lists(AreaSpellCastMap map, (int X, int Y) cell, string[] objects, string[] burning, string what)
+    {
+        var tile = new SpellLocation((uint)cell.X, (uint)cell.Y);
+        CollectionAssert.AreEqual(objects, map.ObjectsAt(tile, Everything).Select(o => o.Id).ToArray(), what);
+        CollectionAssert.AreEqual(objects, map.ObjectsInSquare(tile, 1, Everything).Where(o => o.Location == tile).Select(o => o.Id).ToArray(), what);
+        CollectionAssert.AreEqual(burning, map.GroundItemsAt(new(cell.X, cell.Y)).ToArray(), what);
+    }
+
+    [TestMethod]
+    public void A_tile_and_an_area_list_every_loose_item_whatever_its_row()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Loose('b', 5, 6), Held('c'), Held('d'), Holder('e', 16) with { WorldX = 1, WorldY = 1 }, Holder('f', 2) with { WorldX = 1, WorldY = 1 }];
+        string own = AreaUseScriptHost.EntityId(rows[0]), dropped = AreaUseScriptHost.EntityId(rows[1]), spilled = AreaUseScriptHost.EntityId(rows[2]), npc = AreaUseScriptHost.EntityId(rows[3]), chest = AreaUseScriptHost.EntityId(rows[4]);
+        var facts = new SessionItemFacts(Kind, 5, 0, -1, null, []);
+        var (map, _) = Cast(session, new([new(npc, SessionHolderKind.Npc, false, false, [], [dropped]), new(chest, SessionHolderKind.Container, false, false, [], [spilled])],
+            [new(own, facts, new CellCoord(5, 6)), new(dropped, facts, null), new(spilled, facts, null)]), rows, []);
+        Lists(map, (5, 6), [own], [own], "the map's own item");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, Map1, MapChangeKey.ForEntity(dropped, GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(new(5, 6))).Disposition);
+        Lists(map, (5, 6), [own, dropped], [own, dropped], "an item its data puts in an NPC's list, dropped beside the map's own");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageObject(session.Version, new(Map1, chest, new() { Kind = DamageableObjectKind.Container, Points = 10, Cell = new(12, 6) }), 30000).Disposition);
+        Lists(map, (12, 6), [spilled], [spilled], "an item its data puts in a chest that broke");
+
+        var made = Make(session, 9, 9);
+        var cell = session.QueryPlacedItems().Single().Cell;
+        Lists(map, (cell.X, cell.Y), [made], [made], "an item with no row here");
+        Assert.AreEqual(0, map.ObjectsAt(new((uint)cell.X, (uint)cell.Y), Containers).Count, "the type mask");
+        Assert.AreEqual(4, map.ObjectsInSquare(new(8, 8), 8, Everything).Count(o => o.IsItem), "each once");
+    }
+
+    [TestMethod]
+    public void An_item_a_push_moved_is_listed_once_where_it_lies_after_the_items_of_the_tile()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Loose('b', 5, 6), Loose('c', 7, 6), Holder('f', 2) with { WorldX = 7, WorldY = 6 }];
+        string pushed = AreaUseScriptHost.EntityId(rows[0]), lying = AreaUseScriptHost.EntityId(rows[1]);
+        var facts = new SessionItemFacts(Kind, 5, 0, -1, null, []);
+        var (map, _) = Cast(session, new([new(AreaUseScriptHost.EntityId(rows[2]), SessionHolderKind.Container, false, false, [], [])], [new(pushed, facts, new CellCoord(5, 6)), new(lying, facts, new CellCoord(7, 6))]), rows, []);
+        var chest = map.Id(rows[2]);
+        Lists(map, (7, 6), [lying, chest], [lying], "an item lies under what stands");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MoveGroundItem(session.Version, pushed, new(7, 6)).Disposition);
+        Lists(map, (5, 6), [], [], "gone from the tile of its data");
+        Lists(map, (7, 6), [lying, pushed, chest], [lying, pushed], "once, last of the items");
+        Assert.AreEqual(new SpellLocation(7, 6), map.Object(pushed)!.Location);
+    }
+
+    [TestMethod]
+    public void An_item_that_left_the_ground_or_is_off_is_listed_no_more()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Loose('b', 5, 6), Loose('c', 5, 6), Loose('d', 5, 6)];
+        var ids = rows.Select(AreaUseScriptHost.EntityId).ToArray();
+        var facts = new SessionItemFacts(Kind, 5, 0, -1, null, []);
+        var (map, _) = Cast(session, new([], [.. ids.Select(id => new SessionSeedItem(id, facts, new CellCoord(5, 6)))]), rows, []);
+        Lists(map, (5, 6), ids, ids, "all three");
+        // No `held` is given to the map: the session alone says that the item is taken.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.PickUpItem(session.Version, ids[0], _ => SessionInsertVerdict.Accepted).Disposition);
+        Lists(map, (5, 6), ids[1..], ids[1..], "taken");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyLyingItem(session.Version, ids[1]).Disposition);
+        Lists(map, (5, 6), ids[2..], ids[2..], "destroyed");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, Map1, SessionItemOff.Key(ids[2]), 1).Disposition);
+        Lists(map, (5, 6), [], [], "switched off by a script");
+    }
+
+    [TestMethod]
+    public void A_junk_pile_the_session_made_is_listed_without_its_things_and_does_not_burn()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Loose('b', 5, 6), Held('c'), Held('d'), Holder('f', 2) with { WorldX = 1, WorldY = 1 }];
+        string own = AreaUseScriptHost.EntityId(rows[0]), first = AreaUseScriptHost.EntityId(rows[1]), second = AreaUseScriptHost.EntityId(rows[2]), chest = AreaUseScriptHost.EntityId(rows[3]);
+        var facts = new SessionItemFacts(Kind, 5, 0, -1, null, []);
+        var (map, _) = Cast(session, new([new(chest, SessionHolderKind.Container, false, false, [], [first, second])], [new(own, facts, new CellCoord(5, 6)), new(first, facts, null), new(second, facts, null)]), rows, []);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageObject(session.Version, new(Map1, chest, new() { Kind = DamageableObjectKind.Container, Points = 10, Cell = new(9, 9) }), 30000).Disposition);
+        var pile = session.QueryJunkPiles().Single();
+        Lists(map, (pile.Cell.X, pile.Cell.Y), [pile.Entity], [], "the pile alone");
+        Assert.AreEqual(0, map.ObjectsAt(new((uint)pile.Cell.X, (uint)pile.Cell.Y), 0x7FE0).Count, "the type mask");
+        // A push joins no pile (0x43E770): the item lies beside it, and before it in the list.
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MoveGroundItem(session.Version, own, pile.Cell).Disposition);
+        Lists(map, (pile.Cell.X, pile.Cell.Y), [own, pile.Entity], [own], "a pushed item beside the pile");
+    }
+
+    [TestMethod]
+    public void The_pointers_tile_answers_with_a_drop_the_view_draws_under_a_key_of_its_own()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Holder('e', 16) with { WorldX = 1, WorldY = 1 }];
+        var npc = AreaUseScriptHost.EntityId(rows[0]);
+        var (map, _) = Cast(session, new([new(npc, SessionHolderKind.Npc, false, false, [], [])], []), rows, []);
+        var made = Make(session, 9, 9);
+        var cell = session.QueryPlacedItems().Single().Cell;
+        Assert.AreEqual(GameSessionFailure.None, session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, SpellTargetObject.DontDraw, true, dataHas: false).Failure);
+        AreaObjectKey? Pick() => AreaPointerPick.Settle(rows[0].Key, session, map, new((uint)cell.X, (uint)cell.Y), AreaPointerPick.PressMask, _ => true);
+        Assert.IsNull(Pick(), "the view draws no such body");
+        map.DrawnKeyOfEntity = entity => entity == made ? Key('b') : null;
+        Assert.AreEqual(Key('b'), Pick());
+    }
 }
