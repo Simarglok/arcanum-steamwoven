@@ -265,12 +265,12 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         live.Refresh();
     }
 
-    /// <summary>ARC-SCRIPT-046: as above for the conversation a tile or sector run asked for: the speaker is the dialog NPC of the shown map whose entity the action's attachee names (the host refused any other); none here is a notice.</summary>
+    /// <summary>ARC-SCRIPT-046: as above for the conversation a tile or sector run asked for: the speaker is the NPC of the shown map the action's attachee names, with or without a dialog script (<see cref="AreaConversationHost.ScriptedTalker"/>); none here is a notice.</summary>
     public void BeginScriptedConversation(ScrDialogStart dialog)
     {
         live.AdmitCompanionSpeakers();
-        if (live.Host?.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == dialog.Npc?.Code) is { } speaker) { BeginScriptedConversation(speaker, dialog); return; }
-        var notice = $"script {dialog.Script} asked for a conversation with {dialog.Npc?.Code ?? "no NPC"}, which is no dialog NPC here";
+        if (live.Host?.ScriptedTalker(dialog.Npc) is { } speaker) { BeginScriptedConversation(speaker, dialog); return; }
+        var notice = $"script {dialog.Script} asked for a conversation with {dialog.Npc?.Code ?? "no NPC"}, which is no NPC here";
         live.Notice(notice);
         live.Log("ARC-SCRIPT-046 scripted conversation not opened: " + notice);
         live.Refresh();

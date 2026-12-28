@@ -63,6 +63,10 @@ internal interface IBodiesPort
     IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown);
     /// <summary>A body's look changed: if it lies, it is drawn with the new art.</summary>
     void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity);
+    /// <summary>The bodies of these objects changed: those of them that lie are drawn with the new art at the next sync.</summary>
+    void RedrawFallen(IReadOnlySet<AreaObjectKey> bodies);
+    /// <summary>The NPCs of the shown map and the critters made on it, as the AI host will run them, while it does not run there yet.</summary>
+    IReadOnlyList<AreaAiNpc> MapNpcs();
     /// <summary>The next sync draws the fallen bodies again.</summary>
     void RecheckFallenBodies();
 }

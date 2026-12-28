@@ -203,6 +203,7 @@ World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
+World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
@@ -213,6 +214,7 @@ World,DiagnosticGridSession.cs,Movement
 World,DiagnosticScenePlan.cs,Maps
 World,DiagnosticWorldBounds.cs,Maps
 World,DiagnosticWorldPolicy.cs,Movement
+World,DialogSlotUse.cs,Dialog
 World,EntityHomes.cs,Maps
 World,FacingFirstRoute.cs,Navigation
 World,FrameStep.cs,Clock
@@ -445,6 +447,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
@@ -530,6 +533,7 @@ Godot,AreaTransitionPanel.cs,ChangeOfPlace
 Godot,AreaWeaponBarView.cs,Magic
 Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
+Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd

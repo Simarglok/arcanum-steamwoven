@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
     private protected void QuantityPanePressed(QuantityPaneAction action)
     {
         PlayBarSound(AreaGameBarLayout.PressSound, "quantity pane button");
-        if (action is not (QuantityPaneAction.Up or QuantityPaneAction.Down) || AskingQuantityHost is not { Asking: true } panel) return;
+        if (action is not (QuantityPaneAction.Up or QuantityPaneAction.Down) || AnotherHasTheTurn || AskingQuantityHost is not { Asking: true } panel) return;
         CountQuantityPanePress(action);
         panel.PressQuantity(action == QuantityPaneAction.Up ? QuantityAction.Up : QuantityAction.Down);
     }
@@ -139,7 +139,7 @@ public partial class TerrainViewerApp
     {
         if (!over || AskingQuantityHost is not { Asking: true } panel) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "quantity pane button");
-        if (action is QuantityPaneAction.Up or QuantityPaneAction.Down) return;
+        if (action is QuantityPaneAction.Up or QuantityPaneAction.Down || AnotherHasTheTurn) return; // GB12
         CountQuantityPanePress(action);
         switch (action)
         {

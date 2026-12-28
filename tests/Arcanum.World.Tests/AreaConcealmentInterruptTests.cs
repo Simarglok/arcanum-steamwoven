@@ -61,8 +61,8 @@ public sealed class AreaConcealmentInterruptTests
     {
         var (f, host) = Setup();
         using var _ = f;
+        Assert.AreEqual(true, host.EnterCombatMode(f.B)?.InCombatMode, "setup: it enters standing, since a crouching one is refused");
         Toggle(f, host);
-        host.EnterCombatMode(f.B);
         Assert.AreEqual(0, Runs(f, f.B).Length, "setup: the crouching follower holds no fidget");
 
         Toggle(f, host);
@@ -76,7 +76,11 @@ public sealed class AreaConcealmentInterruptTests
     {
         var (f, host) = ConcealedWaiter();
         using var _ = f;
-        host.EnterCombatMode(f.B);
+        Assert.AreEqual(AiExecutorRules.ConcealedAnimation, host.ShownAnimation(f.B), "setup: the loaded NPC crouches");
+        host.ShowArt(f.B, 0, 0);
+        Assert.AreEqual(true, host.EnterCombatMode(f.B)?.InCombatMode, "setup: it enters standing, since a crouching one is refused");
+        host.InterruptAnimations(f.B);
+        host.ShowArt(f.B, AiExecutorRules.ConcealedAnimation, 0);
         Assert.AreEqual(0, Runs(f, f.B).Length, "setup: crouching, no fidget");
 
         host.Unconceal(f.B);

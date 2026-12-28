@@ -59,6 +59,34 @@ public sealed class AreaGameBarTests
     }
 
     [TestMethod]
+    public void On_anothers_turn_every_button_sounds_and_none_acts()
+    {
+        var refused = true;
+        var bar = new AreaGameBar { Refuses = () => refused };
+        foreach (var spec in AreaGameBarLayout.Buttons.Append(AreaGameBarLayout.ClockSpec))
+        {
+            Assert.IsNull(bar.Enter(spec.Button).HoverMessage, $"{spec.Button}: no hover name");
+            var press = bar.Press(spec.Button);
+            var release = bar.Release(spec.Button);
+            Assert.IsNull(press.Act, $"{spec.Button} press"); Assert.IsNull(release.Act, $"{spec.Button} release");
+            CollectionAssert.AreEqual(spec.Silent ? [] : spec.Kind == AreaBarButtonKind.Push ? new[] { 3000, 3001 } : [3000], press.Sounds.Concat(release.Sounds).ToArray(), $"{spec.Button} sounds");
+            Assert.IsNull(bar.Held);
+            Assert.IsTrue(bar.Exit(spec.Button).HoverChanged, $"{spec.Button}: the leave still clears");
+        }
+        // The Spells and Skills pair stays as it was, either way.
+        bar.SetOn(AreaBarButton.Skills, true);
+        Assert.IsNull(bar.Press(AreaBarButton.Spells).LetGo);
+        CollectionAssert.AreEqual(new[] { 3001 }, bar.Press(AreaBarButton.Skills).Sounds.ToArray());
+        Assert.IsTrue(bar.IsOn(AreaBarButton.Skills)); Assert.IsFalse(bar.IsOn(AreaBarButton.Spells));
+        // The turn is tested at each event: a press of the hero's turn released on another's does nothing, and an entry is not made up for.
+        refused = false; bar.Enter(AreaBarButton.Map); bar.Press(AreaBarButton.Map);
+        refused = true; Assert.IsNull(bar.Release(AreaBarButton.Map).Act);
+        bar.Exit(AreaBarButton.Map); bar.Enter(AreaBarButton.Map);
+        refused = false; Assert.IsNull(bar.HoverMessage);
+        bar.Press(AreaBarButton.Map); Assert.AreEqual(AreaBarButton.Map, bar.Release(AreaBarButton.Map).Act);
+    }
+
+    [TestMethod]
     public void A_release_away_from_the_held_button_does_nothing_and_others_take_no_pointer_meanwhile()
     {
         var bar = new AreaGameBar();

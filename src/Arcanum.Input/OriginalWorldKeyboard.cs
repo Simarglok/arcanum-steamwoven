@@ -97,6 +97,12 @@ public static class OriginalWorldKeyboard
     public static bool CharacterKeySilenced(WorldKey key, WorldKeyModifiers modifiers)
         => key is WorldKey.A or WorldKey.C or WorldKey.F or WorldKey.I or WorldKey.L or WorldKey.R or WorldKey.S or WorldKey.T or WorldKey.W
             && (modifiers & (WorldKeyModifiers.Ctrl | WorldKeyModifiers.Alt | WorldKeyModifiers.Meta)) != 0;
+
+    /// <summary>The keys the in-game filter (0x54B5D0, its copy 0x54C8E0) handles behind its turn test, so not on another participant's turn: the
+    /// typed letters and Return at the press, K and M at the release (their press is the filter's too and does nothing). Space is the test's own
+    /// exception, A is the hotkey bar's (0x57DC60) and Escape and O the main loop's (0x401560), none behind it.</summary>
+    public static bool BarFilterTakes(WorldKey key, bool pressed)
+        => key is WorldKey.K or WorldKey.M || pressed && key is (WorldKey.C or WorldKey.F or WorldKey.I or WorldKey.L or WorldKey.R or WorldKey.S or WorldKey.T or WorldKey.W or WorldKey.Enter);
 }
 
 /// <summary>Owns the diagnostic palette chord Ctrl+Shift+F9 ahead of every other

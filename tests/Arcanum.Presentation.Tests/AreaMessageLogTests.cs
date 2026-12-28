@@ -152,6 +152,22 @@ public sealed class AreaMessageLogTests
     }
 
     [TestMethod]
+    public void On_anothers_turn_the_window_neither_pages_nor_changes_with_the_pointer()
+    {
+        var refused = true;
+        var log = new AreaMessageLog { Refuses = () => refused };
+        for (var i = 1; i <= 3; i++) log.Post(Level(i), i);
+        Assert.IsFalse(log.Older()); Assert.AreEqual("Level 3", log.Viewed?.Line);
+        refused = false; log.Older(); refused = true;
+        Assert.IsFalse(log.Newer()); Assert.AreEqual("Level 2", log.Viewed?.Line);
+        Assert.IsFalse(log.PointerMoved(400, 500, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
+        log.EnterPane();
+        Assert.IsFalse(log.PointerMoved(400, 440, paneButtonDown: true)); Assert.IsTrue(log.PaneMode);
+        refused = false;
+        Assert.IsTrue(log.PointerMoved(400, 440, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
+    }
+
+    [TestMethod]
     public void A_pane_owns_the_window_until_an_entry_and_takes_it_back_on_a_move()
     {
         var log = new AreaMessageLog();

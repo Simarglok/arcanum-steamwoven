@@ -20,7 +20,7 @@ Evidence: `SessionSpellRunEndTests`, `SessionSpellRunListTests`, `QuestScenarioS
 
 ## Left
 
-A click on a maintain slot ends its spell on another combatant's turn too, where the original's bar does nothing ([#6368](https://github.com/Simarglok/arcanum-steamwoven/issues/6368)).
+None.
 
 ## Documents
 

@@ -67,6 +67,7 @@ public sealed partial class AreaAiHost
             EndNodes(change.Steps);
             if (change.Succeeded) ended++;
         }
+        if (ended > 0) BreakJump(npc);
         return ended;
     }
 
@@ -101,6 +102,7 @@ public sealed partial class AreaAiHost
         _nowMs = Math.Max(_nowMs, nowMs);
         ClaimSessionEnds();
         DrainFleeInterrupts();
+        BreakHeldJumps();
         SettleMovers();
         ObserveLeaves();
         ObserveRound();

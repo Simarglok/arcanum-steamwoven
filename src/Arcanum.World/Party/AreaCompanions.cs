@@ -420,7 +420,7 @@ public sealed class AreaCompanionGroup
             grid.StepCharge = (key, _) =>
             {
                 if (group!.HeldByAi?.Invoke(entityId) == true) return null;
-                if (group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true) { companion.Follow.TrapSpotted(); return TrapSpottedReason; }
+                if (!AreaWindowJumpTraps.Passes(session, companion.Grid, key) && group.StepTrap?.Invoke(entityId, WorldCell(chart, key.To)) == true) { companion.Follow.TrapSpotted(); return TrapSpottedReason; }
                 // ARC-AI-4169 (ledger DN3, 0x440700): then the closed door on the step's way is opened by this follower, or refuses the step.
                 return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
             };

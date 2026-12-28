@@ -377,11 +377,11 @@ public sealed class RouteFollower
 
     private bool SegmentOver(CellCoord cell) => _segmentCell != cell || _segmentNext == _segment.Length;
 
-    // The original's run near asks only between two segments, and also whether the first step toward the leader is free (0x425130, ledger R5879-2).
+    // The original's run near asks only between two segments, and also whether a wall stands on the first step toward the leader (0x425130, ledger R5879-2 and R6276-4).
     [OriginalFunction(0x425130, OriginalFunctionScope.Partial)]
     private bool Reached(CellCoord cell) => (_lead ?? Target) is { } goal &&
         Math.Max(Math.Abs((long)goal.X - cell.X), Math.Abs((long)goal.Y - cell.Y)) <= Range &&
-        (!Beside || SegmentOver(cell) && (goal == cell || _source.Assess(cell, RoutePlanner.Toward(cell, goal)) == RouteStepVerdict.Open));
+        (!Beside || SegmentOver(cell) && _source.RangeStepClear(cell, goal, passesDoors: true));
 
     private void Finish(RouteFollowStatus status, string reason) { Status = status; StopReason = reason; ResetSegment(); }
     private void ResetSegment() { _segment = []; _segmentNext = 0; _segmentCell = null; }
