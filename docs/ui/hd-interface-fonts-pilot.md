@@ -46,7 +46,7 @@ Judgements from the shapes; the file name is only a lead. Compared by eye with t
   to fill long lists of 30 to 50 faces per font, which were then judged by eye. Barry Schwartz's League of Moveable Type revivals and the IM Fell types are in that repository.
 - **Outside it:** web and GitHub searches for the named typefaces, whose results led to CTAN, URW, Font Squirrel and itch.io pages. These catalogues were not read
   through, and Velvetyne's site showed no catalogue on the day, so a nearer font may exist. No nearer font with an accepted licence was found;
-  Coelacanth (CTAN, OFL 1.1, after Centaur) was tried for 301 and is no nearer than Fanwood Text: larger x-height, 8 % too wide at the same capital height.
+  Coelacanth (CTAN, OFL 1.1, after Centaur) was tried for 301 and is no nearer than Fanwood Text: larger x-height, and it is wider at the same letter height (108 % of the original's text width against 105 %).
 - Accepted licences: SIL OFL 1.1, Apache 2.0, CC0 and public domain, read in the licence file of the source.
 
 ### Candidates
@@ -145,7 +145,7 @@ Candidates are sized to the original's text width; those of 483 to 92 % of it, b
 | 483 | S. CODEX, stronger | 0.97 | 105% | 90% | 96% | 100% | 0.77 | 0.53 | 0.25 |
 | 483 | A. EB Garamond | 0.98 | 97% | 85% | 93% | 92% | 0.81 | 0.19 | 0.22 |
 | 483 | B. Crimson Text SemiBold | 1.00 | 99% | 82% | 89% | 92% | 0.81 | 0.06 | 0.09 |
-| 483 | C. Libertinus Serif SemiBold 1.05 | 99% | 82% | 88% |  | 92% | 0.85 | 0.12 | 0.09 |
+| 483 | C. Libertinus Serif SemiBold | 1.05 | 99% | 82% | 88% | 92% | 0.85 | 0.12 | 0.09 |
 
 ## What the comparison says
 
