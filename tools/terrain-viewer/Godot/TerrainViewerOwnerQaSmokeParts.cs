@@ -190,6 +190,7 @@ public partial class ViewerToolsApp
             Press(Key.L);
             await Frames(1);
             Require(!LogbookOpen && !WorldModal, "L then closed the logbook");
+            RequirePolledPadStopsAt("the owner checks", () => OwnerQaOpen, () => Press(Key.Q, ctrl: true), () => Press(Key.Q, ctrl: true), () => Press(Key.Escape), Require);
             // ARC-DEV-2236: the flag is read while the game runs. Off: the plate goes at the next check and the key is free; on again: the plate returns.
             var revisionAfter = _areaSession.Version.Revision;
             System.Environment.SetEnvironmentVariable(OwnerQaFiles.FolderVariable, null);
