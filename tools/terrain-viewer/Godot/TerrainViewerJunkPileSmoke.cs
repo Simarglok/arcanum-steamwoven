@@ -13,12 +13,12 @@ public partial class ViewerToolsApp
     // gather into a junk pile. The pile is drawn there from the pile prototype's art and picked as a pile; opened, the loot window lists
     // its items and holds their decay; one item is taken and the window closed, which dissolves a pile left with one item. The broken
     // container, the taken item and the pile stay (the stage runs last). NONE on a map without such a container.
-    private Task RunAreaJunkPileSmokeAsync()
+    private async Task RunAreaJunkPileSmokeAsync()
     {
         RunAreaMapPileSmoke();
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || ObjectTargets() is not { } targets
             || session.QueryMapInventory(new SessionMapId(CurrentAreaMap)) is not { } inventory)
-        { GD.Print($"ARC-WORLD-063 native-smoke junk-pile NONE map={_readyMapName} (no hero or no inventory)"); return Task.CompletedTask; }
+        { GD.Print($"ARC-WORLD-063 native-smoke junk-pile NONE map={_readyMapName} (no hero or no inventory)"); return; }
         static void Require(bool value, string why)
         {
             if (value) return;
@@ -32,7 +32,7 @@ public partial class ViewerToolsApp
             .Where(t => t is { Refusal: null, Kind: DamageableObjectKind.Container, Object: { } o } && !o.Baseline.JunkPile && !o.Baseline.Invulnerable
                 && held.ContainsKey(t.Entity))
             .OrderBy(t => session.QueryObject(t!.Object!).HitPoints).ThenBy(t => t!.Entity, StringComparer.Ordinal).FirstOrDefault();
-        if (candidate is null) { GD.Print($"ARC-WORLD-063 native-smoke junk-pile NONE map={_readyMapName} (no container with two items)"); return Task.CompletedTask; }
+        if (candidate is null) { GD.Print($"ARC-WORLD-063 native-smoke junk-pile NONE map={_readyMapName} (no container with two items)"); return; }
         var spilled = inventory.Holders.Single(h => h.Entity == candidate.Entity).Items.Select(item => item.Entity).ToArray();
         var attacks = 0;
         var (lastHitPoints, stalled) = (session.QueryObject(candidate.Object!).HitPoints, -1); // -1: the first pass sees no attack yet
@@ -85,7 +85,7 @@ public partial class ViewerToolsApp
         Require(InventoryOpen && _inventoryPanel!.ViewForSelfTest is { } view && view.Loot.Count == pile.Items.Count && view.HolderTitle == AreaInventoryHost.JunkPileTitle,
             "the loot window lists the pile's items");
         Require(AreaEvents.LootWindowShowsContainer, "the open pile holds the items' decay");
-        var given = GiveTwoCoinsAndBack(Require);
+        var given = await GiveCoinsThroughWindowAsync(Require);
         var first = pile.Items[0].Entity;
         TakeFromBody(first);
         Require(session.QueryPcInventory().Any(item => item.Entity == first), $"{first} was taken: {_inventoryStatus}");
@@ -103,25 +103,6 @@ public partial class ViewerToolsApp
             Art = $"0x{_junkPileArt:X8}", Given = given, Taken = first, Left = left, Dissolved = dissolved,
             Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)",
         }));
-        return Task.CompletedTask;
-    }
-
-    // The hero's coins go onto the grid of the open loot window's holder through the release's own path: the question comes, two are given and lie there, and the same two are taken back (R5773).
-    private string GiveTwoCoinsAndBack(Action<bool, string> require)
-    {
-        var session = _areaSession!;
-        var gold = session.QueryGold();
-        if (gold < 2) return "NONE (the hero holds no two coins)";
-        int Lying() => _inventoryPanel!.ViewForSelfTest!.Loot.Where(line => line.StackKind is { Type: SessionItemType.Gold }).Sum(line => line.Units);
-        var before = Lying();
-        GiveToHolder(new(AreaInventoryDropKind.Give, new(SessionHeroGrid.GoldEntity, null, 0), GridSlot: 0));
-        require(_quantityMove is { GiveTo: not null }, $"a give of more than one coin asks how many: {_inventoryStatus}");
-        AcceptQuantity(2);
-        require(session.QueryGold() == gold - 2 && Lying() == before + 2, $"two coins went into the holder ({before} -> {Lying()}, the hero {gold} -> {session.QueryGold()}): {_inventoryStatus}");
-        TakeFromBody(_inventoryPanel!.ViewForSelfTest!.Loot.First(line => line.StackKind is { Type: SessionItemType.Gold }).Entity);
-        AcceptQuantity(2);
-        require(session.QueryGold() == gold && Lying() == before, $"and came back: {_inventoryStatus}");
-        return "2";
     }
 
     // Native observation (ARC-DEV-310, B04) before the stage above breaks anything: a junk pile of the map's data (a standing container of
@@ -152,6 +133,18 @@ public partial class ViewerToolsApp
         OpenContainer(target!);
         Require(InventoryOpen && ContainerLootOpen && _inventoryPanel!.Holder == candidate.Entity, "the loot window opens on the pile");
         TakeAllFromBody();
+        // An item given back to the pile gets its decay event, and loses it when it is taken again (0x461CA0, ledger ID4).
+        bool? decays = null;
+        if (before.FirstOrDefault(item => session.QueryPcInventory().Any(held => held.Entity == item)) is { } returned)
+        {
+            var given = AreaLootMoves.Give(session, _inventoryHost, candidate.Entity, returned, null, null);
+            Require(AreaInventoryHost.Moved(given), $"an item goes back into the pile ({given.Failure})");
+            decays = session.QueryItemDecays().Any(decay => decay.Entity == returned);
+            Require(decays == !map.Seed.Items.First(item => item.Entity == returned).Facts.NoDecay, "an item given to the pile decays unless it carries the flag");
+            var again = _inventoryHost.Loot(session, candidate.Entity, returned);
+            Require(AreaInventoryHost.Moved(again), $"and is taken again ({again.Failure})");
+            Require(!session.QueryItemDecays().Any(decay => decay.Entity == returned), "a taken item has no decay event");
+        }
         var left = session.QueryMapInventory(mapId)!.Holders.First(h => h.Entity == candidate.Entity).Items.Count;
         Require(AreaContainerLoot.Lootable(session, map, candidate.Entity), "the pile stays while the window shows it");
         var keyGone = targets.Gone(session).Contains(candidate.Row.Key);
@@ -164,7 +157,7 @@ public partial class ViewerToolsApp
         Require(left != 1 || lying + session.QueryJunkPiles().Count(p => p.Items.Any(i => before.Contains(i.Entity))) >= 1, "the last item lies on the pile's cell");
         GD.Print("ARC-DEV-310 native-smoke map-pile PASS " + System.Text.Json.JsonSerializer.Serialize(new
         {
-            Map = _readyMapName, Pile = candidate.Entity, Items = before.Length, Left = left, Dissolved = dissolved, Lying = lying,
+            Map = _readyMapName, Pile = candidate.Entity, Items = before.Length, GivenDecays = decays, Left = left, Dissolved = dissolved, Lying = lying,
             Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)",
         }));
     }

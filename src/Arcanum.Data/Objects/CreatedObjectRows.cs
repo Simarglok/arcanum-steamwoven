@@ -138,11 +138,12 @@ public static class CreatedObjectRows
         return Placed([], ScenerySource, SceneryType, (long)(uint)objectFlags, prototype, entity, runtimeMap, cellX, cellY);
     }
 
-    /// <summary>The row of an item on the ground that no map's data holds (a kit or made item), for a reader that asks its type, name and place only: its key's id is the whole session entity, as a laid marker's (ARC-MAGIC-5837).</summary>
-    public static AreaObjectRecord GroundItem(int type, int prototype, string entity, int runtimeMap, int cellX, int cellY)
+    /// <summary>The row of an item on the ground that no map's data holds (a kit or made item): its prototype's fields (its sound, its scripts), none but its place when <paramref name="lookup"/> is null or has no readable file of that type; its key's id is
+    /// the whole session entity, as a laid marker's (ARC-MAGIC-5837).</summary>
+    public static AreaObjectRecord GroundItem(Func<int, PrototypeFile>? lookup, int type, int prototype, string entity, int runtimeMap, int cellX, int cellY)
     {
         ArgumentException.ThrowIfNullOrEmpty(entity);
-        return Placed([], MarkerSource, type, 0, prototype, entity, runtimeMap, cellX, cellY);
+        return Placed(PrototypeFields(lookup, prototype, type) ?? [], MarkerSource, type, 0, prototype, entity, runtimeMap, cellX, cellY);
     }
 
     private static SortedDictionary<int, AreaFieldValue>? PrototypeFields(Func<int, PrototypeFile>? lookup, int prototype, int type)

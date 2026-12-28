@@ -97,16 +97,14 @@ public partial class ViewerToolsApp
             Require(session.QueryPcInventory().Any(item => item.Entity == takeable) || session.QueryMadeItems().Any(item => item.Entity == takeable),
                 $"{takeable} was taken: {_inventoryStatus}");
         }
-        // The coin pile goes through the quantity window (ARC-UI-029), all of it.
+        // The coin pile is taken whole, without the quantity window (R5773-1).
         var pile = done!.Pile;
         var gold = session.QueryGold();
         if (pile is not null && done.Coins > 1)
         {
             TakeFromBody(pile);
-            Require(_quantityMove is { } asked && asked.Item == pile, $"the coin pile asks how many: {_inventoryStatus}");
-            Require(TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && WindowPanelsMatchStack && AnyWindowOpen,
-                $"the question is mode 13 over the loot window: {StackText()}");
-            AcceptQuantity(done.Coins);
+            Require(_quantityMove is null && !TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && WindowPanelsMatchStack && AnyWindowOpen,
+                $"the coin pile asks nothing: {StackText()}");
             Require(session.QueryGold() == gold + done.Coins, $"the {done.Coins} coins were taken: {_inventoryStatus}");
         }
         EndInventory();
@@ -114,7 +112,7 @@ public partial class ViewerToolsApp
         OpenContainer(crate);
         Require(_lastContainerOpen is { Outcome: AreaContainerOpenOutcome.Opened, Generation: null }, "a second open generates nothing");
         RequireArranged("second open after the takes");
-        GD.Print($"ARC-WORLD-101 container give coins={GiveTwoCoinsAndBack(Require)}");
+        GD.Print($"ARC-WORLD-101 container give coins={await GiveCoinsThroughWindowAsync(Require)}");
         EndInventory();
 
         string lockedResult = "NONE";

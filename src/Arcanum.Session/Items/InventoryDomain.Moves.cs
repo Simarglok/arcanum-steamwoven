@@ -14,6 +14,11 @@ internal sealed partial class InventoryDomain
         StackChanging = stack;
     }
 
+    private Action<string>? _leavesContainer;
+
+    /// <summary>Whom to tell the item that leaves the list the session keeps of a container: a junk pile's item no longer decays.</summary>
+    internal void WatchContainers(Action<string> leaves) => _leavesContainer = leaves;
+
     // ---- from the hero ----
 
     /// <summary>The item leaves the hero's kit, taken or made items. Returns the record it lies on the ground with, once <see cref="LayOnGround"/> is told.</summary>
@@ -79,8 +84,8 @@ internal sealed partial class InventoryDomain
         Hero.AddPlaced(placed);
     }
 
-    /// <summary>An item on the ground lies on another cell now.</summary>
-    internal void MoveOnGround(SessionPlacedItem placed, CellCoord cell) => Hero.ReplacePlaced(placed with { Cell = cell });
+    /// <summary>An item on the ground lies on another cell now, the last of the items there.</summary>
+    internal void MoveOnGround(SessionPlacedItem placed, CellCoord cell) => Hero.MovePlaced(placed with { Cell = cell });
 
     // ---- new and destroyed items ----
 

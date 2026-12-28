@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The still-picture step of the stage inv-ui: a stack asked about through real pointer events (a right release, a drag) moves nothing on the screen but the quantity pane. Every frame of
-// the opening and of the closing is compared with the picture before it, in the item window (without its lens, which shows the living world; the barter window also without the asked item's cells), in the top strip without
+// the opening and of the closing is compared with the picture before it, in the item window (without its lens, which shows the living world; and without the asked item's cells), in the top strip without
 // its clock and in the bottom strip around the pane; the world's view is held by the camera. Both rule modes, the HD option on and off. ARC_QUANTITY_STILL_CAPTURE: a folder for the pictures (never in git).
 public partial class ViewerToolsApp
 {
@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
                         new(AreaBarterArtLayout.GridX + 5 * AreaBarterArtLayout.CellPixels + 9, AreaBarterArtLayout.GridY + 6 * AreaBarterArtLayout.CellPixels + 9));
                     CloseBarterByPlayer();
                     await Frames(2);
+                    await HiddenBarQuantityAsync($"{tag}-hidden-bar", ammo, original: mode == RuleMode.Original);
                     asked += 6;
                 }
             }
@@ -189,9 +190,8 @@ public partial class ViewerToolsApp
         var unit = area.FrameScale;
         // The clock's window runs with the game time.
         List<Rect2> left = [.. AreaRoundView.VisibleRects().Select(rect => rect.Grow(3 * unit)), _quantityPaneView!._background.GetGlobalRect().Grow(1), _gameBarPanel!._clock.GetGlobalRect()];
-        // The barter window takes the asked item's art, at most 4 x 4 cells from its slot, off the grid (ledger QW2).
-        if (ReferenceEquals(area, _barterPanel?._area))
-            left.Add(new(window.Position + (AreaInventoryGridArea.CellCentre(slot) - Vector2.One * AreaInventoryDrag.CellPixels / 2) * unit, Vector2.One * 4 * AreaInventoryDrag.CellPixels * unit));
+        // The asked item's cells, at most 4 x 4 from its slot: the question ends the fill under it (ledger R6396-6), and the barter window takes its art off the grid (QW2).
+        left.Add(new(window.Position + (AreaInventoryGridArea.CellCentre(slot) - Vector2.One * AreaInventoryDrag.CellPixels / 2) * unit, Vector2.One * 4 * AreaInventoryDrag.CellPixels * unit));
         Rect2[] held = [window, .. _gameBarPanel._strips.Values.Select(strip => strip.GetGlobalRect())];
         var (width, height) = (before.GetWidth(), before.GetHeight());
         using var first = (Image)before.Duplicate();

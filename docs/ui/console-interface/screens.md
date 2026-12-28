@@ -54,7 +54,7 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 
 | Part | Shows, with its limits | Original's rules it depends on | Proposal | Reason |
 | --- | --- | --- | --- | --- |
-| Top strip | Buttons of the windows; **5** places of maintained spells; the clock: a strip of sun and moon with a needle, and a press writes time and date | A click on a place ends the spell; the place is given in order; the clock shows the game's time | **Replace** | A row of buttons for a pointer. The windows come from the frame; the spells become signs with an entry to end them; the time of day stays in view and the frame shows time and date |
+| Top strip | Buttons of the windows; **5** places of maintained spells; the clock: a strip of sun and moon with a needle, and the pointer entering it writes time and date | A click on a place ends the spell; the place is given in order; the clock shows the game's time | **Replace** | A row of buttons for a pointer. The windows come from the frame; the spells become signs with an entry to end them; the time of day stays in view and the frame shows time and date |
 | Bottom strip | Health, fatigue, poison, fate, experience, light and danger lamps, ammunition, buttons | Values only | **Replace** | It lies in the unsafe edge of a television and takes a quarter of the height. The values stay always in view, small |
 | Shortcut slots | **10** saved places, 2 last actions, count of the item, spell cost | Kept in the save, shared with mouse and keyboard | **Replace** | The same ten records, never fewer: Dragon Age cut twelve to six and was blamed for it [R]. Ten do not fit one wheel of 8, so the layouts have to split them |
 | Spell pane | **16** colleges of **5** spells; only known ones | The chosen college is saved; cost, maintained or not | **Replace** | A page: colleges as a list, five spells beside it, the explanation in the panel. No wheel holds 16 × 5 |
@@ -102,7 +102,7 @@ Read in `src/Arcanum.Input.Godot/GodotInputAdapter.cs`, `src/Arcanum.Godot/Terra
 
 - The left stick walks the hero through the game's own walk, the right stick moves the view, the triggers zoom. This works whatever the option Controls says.
 - In the windows A accepts and B closes. The D-pad moves the focus up and down in inventory, trade, services, reading, sleep, dialogue, menus and the save list; sheet, schematics and world map have no focus to move. Left and right do nothing. LB and RB turn the logbook's pages.
-- The quit question and the notice of an unusable HD pack swallow the pad's buttons, so the pad cannot answer them ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
+- In the quit question A answers yes and B no. In the notice of an unusable HD pack A continues with the original graphics and B closes the game. The pad does nothing behind these two boxes ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
 - Menu opens the diagnostic palette when no window is open.
 - In the world A does nothing: no target, no talk, no attack, no window can be opened.
 - Built beneath it: recognising the device in hand, the signs of five families of pads, a prompt line, the settings and the test log ([controller schemes](../../input/controller-schemes.md)). The schemes A, B and C themselves are not built.

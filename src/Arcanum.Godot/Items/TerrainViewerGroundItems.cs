@@ -209,7 +209,7 @@ public partial class TerrainViewerApp
                 // ARC-WORLD-081: an item a script created, and a made item the schematic data does not know (a picked-up herb dropped again),
                 // takes its prototype's own art.
                 var placedItem = row is null ? placedItems.GetValueOrDefault(entity) : null;
-                uint? aid = row is not null ? Number(row, CurrentArtSlot) : KitArt(entity)
+                uint? aid = row is not null ? Number(row, CurrentArtSlot) : _scene.Kit.ArtOf(entity)
                     ?? (placedItem is { Source: SessionPlacedSource.Made } made ? _schematicData?.Data?.ArtOf(made.Kind.Prototype) : null)
                     ?? (placedItem is { Source: SessionPlacedSource.Made or SessionPlacedSource.Created } lying ? PrototypeItems()?.Item(lying.Kind.Prototype)?.Art : null);
                 aid = written ?? aid;
@@ -257,10 +257,6 @@ public partial class TerrainViewerApp
         _groundStamp = stamp;
         return true;
     }
-
-    private uint? KitArt(string entity) =>
-        entity.StartsWith("kit:", StringComparison.Ordinal) && int.TryParse(entity.AsSpan(4), System.Globalization.NumberStyles.None,
-            System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && _areaKitArt is { } kit && number <= kit.Count ? kit[number - 1] : null;
 
     /// <summary>The key a placed item without a row of the shown map is drawn and picked under (the entity's digest on this map).</summary>
     internal static AreaObjectKey PlacedKey(int runtimeMap, string entity) =>

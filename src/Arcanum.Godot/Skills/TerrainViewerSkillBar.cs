@@ -65,7 +65,7 @@ public partial class TerrainViewerApp
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "skill pane button");
         _skillBarPressesForSelfTest++;
         // The in-game filter passes no button event while another combatant acts in a turn-based round (GB12, CT6).
-        if (InTurnBasedRound && _areaSession?.QueryCombatRound() is { Actor.IsHero: false }) { _gameBarNotice = "skills: another critter's turn"; RefreshAreaStatus(); return; }
+        if (AnotherHasTheTurn) { _gameBarNotice = "skills: another critter's turn"; RefreshAreaStatus(); return; }
         if (!HotkeysActive || _areaSession is not { } session) { _gameBarNotice = "skills: needs a hero on a map"; return; }
         RecordRecentAction(HotkeyEntry.ForSkill((SkillBarButton)button));
         var life = session.QueryHeroLife()?.Status;
@@ -82,7 +82,7 @@ public partial class TerrainViewerApp
     /// acts in the message mode only).</summary>
     private void SkillBarEntered(int button)
     {
-        if (!_messageLog.PaneMode || _gameBarContent is not { } content) return;
+        if (!_messageLog.PaneMode || AnotherHasTheTurn || _gameBarContent is not { } content) return;
         if (_messageLog.ShowPaneName(SkillPaneRules.BarMode, content.Texts.SkillButtonName(button))) _gameBarPanel?.MessageLog.Render();
     }
 
@@ -98,7 +98,6 @@ public partial class TerrainViewerApp
         if (decision.Pressed || decision.Echo) return true;
         // The original refuses only the main menu (0x541680, no bars then); like the button, the key works over the windows the bars stay over.
         if (!_worldFocused || WorldUiFocus) _gameBarNotice = "K ignored: palette, dialog or UI focus owns input";
-        else if (PaneKeyRefusedOverHiddenBar) _gameBarNotice = "K ignored: another participant has the turn";
         else if (_gameBarPanel is not { Visible: true } && !PaneKeysReachHiddenBar) _gameBarNotice = "K: the interface bars are not shown";
         else PaneKey(!_gameBar.IsOn(AreaBarButton.Skills), ToggleSkillsPane);
         RefreshAreaStatus();

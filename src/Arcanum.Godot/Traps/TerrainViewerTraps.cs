@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The PC's step gate (<see cref="AreaGridSession.StepCharge"/>): the walk's trap check of the next tile, then the turn-based
     /// step charge (the walk goal's next-step check 0x4270B0 runs before the step start 0x42E9B0 charges, EX20).</summary>
-    private string? HeroStepGate(AdmissionKey key, Arcanum.World.MovementGait gait) => (_worldActor.Session is AreaGridSession grid ? HeroTrapWalkCheck(grid, key.To) : null) ?? HeroCombat.StepCharge(key, gait);
+    private string? HeroStepGate(AdmissionKey key, Arcanum.World.MovementGait gait) => (_worldActor.Session is AreaGridSession grid && !AreaWindowJumpTraps.Passes(_areaSession, grid, key) ? HeroTrapWalkCheck(grid, key.To) : null) ?? HeroCombat.StepCharge(key, gait);
 
     private string? HeroTrapWalkCheck(AreaGridSession grid, CellCoord to)
     {
@@ -159,6 +159,7 @@ public partial class TerrainViewerApp
         foreach (var evidence in advance.AreaEvidence)
         {
             if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
+            if (AreaWindowJumpTraps.Passed(_areaSession, evidence)) continue;
             var cell = WorldCellOf(grid, evidence.Key.To);
             // ARC-WORLD-1582 (TT17): the step function ends the walk on any trap object's tile the hero does not step over, whatever the entry point answered.
             var ends = traps.StepEndsWalk(cell);

@@ -203,7 +203,8 @@ public static class InterfaceHd
     /// scale with a level of the mip chain gets that level, made from the greyed frame with <paramref name="grey"/>. Main thread.</summary>
     internal static DirectFrameEntry DirectFor(AreaInterfaceFrame frame, HdSpriteQuery query, HdPack pack, double scale, bool itemPicture = false, bool areaFirst = false, bool grey = false)
     {
-        var level = areaFirst || itemPicture ? 0 : MipLevel(scale, pack.Scale);
+        // Half a frame of an even size has a level too, the one below that of scale 1.
+        var level = areaFirst || itemPicture ? 0 : scale == 0.5 && frame.Width % 2 == 0 && frame.Height % 2 == 0 && MipLevel(1, pack.Scale) is > 0 and var one ? one + 1 : MipLevel(scale, pack.Scale);
         grey &= level > 0;
         lock (DirectFrames)
         {
@@ -284,8 +285,38 @@ public static class InterfaceHd
         }
     }
 
+    /// <summary>The bytes of the copies made for a frame's place on the device, over all textures.</summary>
+    internal static long PlacedBytes
+    {
+        get { lock (Textures) return Textures.Sum(t => t.TryGetTarget(out var texture) ? texture.PlacedBytes : 0); }
+    }
+
+    /// <summary>Lets go the copies for a place that were made for an earlier size of the window and not drawn since.</summary>
+    internal static void DropPlacedOfEarlierSizes()
+    {
+        lock (Textures) foreach (var known in Textures) if (known.TryGetTarget(out var texture)) texture.DropPlacedOfEarlierSizes();
+    }
+
+    /// <summary>Runs work on the direct frames' workers, counted in <see cref="DirectPending"/>; <paramref name="done"/> follows on the main thread.</summary>
+    internal static void OnDirectWorker(Action work, Action done)
+    {
+        Interlocked.Increment(ref _directPending);
+        Interlocked.Increment(ref _directRequests);
+        ViewerEngineTeardown.Work.Track(Task.Run(async () =>
+        {
+            await DirectGate.WaitAsync();
+            try { if (!ViewerEngineTeardown.Work.Closing) work(); }
+            finally
+            {
+                DirectGate.Release();
+                if (!ViewerEngineTeardown.Work.Closing) Callable.From(done).CallDeferred();
+                Interlocked.Decrement(ref _directPending);
+            }
+        }));
+    }
+
     // One level of the mip chain a draw builds of the frame (HdInterfaceTexture.Active): the same steps, so the same bytes.
-    private static byte[] ChainLevel(byte[] rgba, int width, int height, int level, bool grey)
+    internal static byte[] ChainLevel(byte[] rgba, int width, int height, int level, bool grey)
     {
         using var image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         if (grey) GreyImage(image);
@@ -296,11 +327,11 @@ public static class InterfaceHd
     /// <summary>Raised on the main thread when a worker has finished with a frame.</summary>
     internal static event Action<AreaInterfaceFrame>? CopyMade;
 
-    /// <summary>The biggest finished copy of a frame, at whatever scale; null when there is none.</summary>
+    /// <summary>The biggest finished copy of a frame in its own colours, at whatever scale; null when there is none.</summary>
     internal static DirectFrameEntry? ReadyCopy(AreaInterfaceFrame frame, HdPack pack)
     {
         lock (DirectFrames)
-            return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && e.Pixels is not null).MaxBy(e => e.Scale) : null;
+            return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && !e.Grey && e.Pixels is not null).MaxBy(e => e.Scale) : null;
     }
 
     /// <summary>The bytes of a frame's finished copies.</summary>
@@ -501,7 +532,8 @@ public static class InterfaceHd
 /// texture, the tile case and the bitmap fonts keep the parent's Nearest. The mip chain costs about a third more memory per decoded HD frame, and
 /// a magnification above 4× would now be soft rather than nearest.</para>
 /// <para>At a whole scale that is a level of the chain (1 and 2 of a 4× pack) a worker makes that one level the same way and it draws alone, byte for byte what the chain
-/// showed; a texture drawn at another size than its own keeps the chain (<see cref="KeepsChain"/>). (ARC-RENDER-5636)</para>
+/// showed; a texture drawn at half its size has a copy for that (<see cref="HalfSize"/>). (ARC-RENDER-5636, ARC-RENDER-3085)</para>
+/// <para>At a fractional scale a resting frame of the strips and the item windows draws from a copy made for its place on the device (<see cref="Placed"/>). (ARC-RENDER-3085)</para>
 /// <para>ARC-RENDER-3002: at a fractional device scale below the pack's (a view's claimed scale source) a plain frame is resampled once per
 /// scale with the area filter on a worker (<see cref="InterfaceHd.DirectFor"/>) and drawn 1:1 from that copy; the mip chain it replaces is freed. Other whole scales, scales
 /// from the pack's up, art-font canvases and textures with no claimed scale keep the trilinear draw.</para>
@@ -550,9 +582,9 @@ public partial class HdInterfaceTexture : Texture2D
     /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
     internal Func<Transform2D?>? DeviceSource { get; set; }
 
-    /// <summary>Set on a texture that needs the whole mip chain where one level of it would do for a draw at its own size (scales 1 and 2 of a 4× pack): it is also drawn at another
-    /// size. (ARC-RENDER-5636)</summary>
-    internal bool KeepsChain { get; set; }
+    /// <summary>Set for a draw at half the size its window claims: where that scale has a level of the mip chain of its own (1 and 2 of a 4× pack) the copy is made for the half of it, the picture the whole chain
+    /// showed there; elsewhere the claimed scale's copy draws as before. (ARC-RENDER-3085)</summary>
+    internal bool HalfSize { get; set; }
 
     /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>
     internal bool CopyPending => _areaPending;
@@ -569,6 +601,7 @@ public partial class HdInterfaceTexture : Texture2D
         _hdCanvas = null; _areaCanvas = null; _hdFor = null; _areaFrom = null;
         var owned = new Resource?[] { _hd, _area, _legacy };
         _hd = null; _area = null;
+        DropPlaced();
         foreach (var resource in owned) resource?.Dispose();
     }
 
@@ -626,7 +659,7 @@ public partial class HdInterfaceTexture : Texture2D
     internal void Refresh()
     {
         if (_released) return;
-        if (!InterfaceHd.Enabled) { _hd = null; _hdCanvas = null; _hdFor = null; _failed = false; DropArea(); }
+        if (!InterfaceHd.Enabled) { _hd = null; _hdCanvas = null; _hdFor = null; _failed = false; DropArea(); DropPlaced(); }
         EmitChanged();
     }
 
@@ -637,7 +670,7 @@ public partial class HdInterfaceTexture : Texture2D
         _activeScale = InterfaceHd.Pack?.Scale ?? 1;
         _activeRatio = _activeScale;
         if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || _frame?.Hd is not { } query) return null;
-        if (!ReferenceEquals(_hdFor, pack)) { _hdFor = pack; _hd = null; _hdCanvas = null; _failed = false; DropArea(); }
+        ForPack(pack);
         if (ItemPicture)
         {
             if (AreaCanvas(pack, query) is { } picture) return picture;
@@ -648,6 +681,8 @@ public partial class HdInterfaceTexture : Texture2D
         if (!_premultipliedAlpha && AreaCanvas(pack, query) is { } area) return area;
         // ARC-RENDER-3106: a copy is being made for this window's scale and no earlier one draws: the Legacy pixels draw meanwhile (the copy's arrival refreshes the texture).
         if (AreaFirst && _areaPending && _hdCanvas is null) { _activeScale = 1; _activeRatio = 1; return null; }
+        // The chain went when a copy for the frame's place came: another such copy stands in while one is made or the frame moves.
+        if (_hdCanvas is null && !_failed && StandIn(pack) is { } other) return other;
         if (_hdCanvas is null && !_failed)
         {
             // ARC-DEV-369: a worker may have resolved this frame already; only the upload is left.
@@ -687,6 +722,13 @@ public partial class HdInterfaceTexture : Texture2D
         return _hdCanvas;
     }
 
+    // Forgets what was made from another pack.
+    private void ForPack(HdPack pack)
+    {
+        if (ReferenceEquals(_hdFor, pack)) return;
+        _hdFor = pack; _hd = null; _hdCanvas = null; _failed = false; DropArea(); DropPlaced();
+    }
+
     private void DropArea() { _area = null; _areaCanvas = null; _areaFrom = null; }
 
     // ARC-RENDER-3002: the area-resampled frame for the device scale this texture is drawn at (its scale source); null while the scale is whole
@@ -695,9 +737,9 @@ public partial class HdInterfaceTexture : Texture2D
     {
         _areaPending = false;
         // Only a view that claims its device scale: a texture with no claim may be drawn at any scale, and a copy for the wrong one is blurrier than the mip chain.
-        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale
-            || KeepsChain && !AreaFirst && InterfaceHd.MipLevel(scale, pack.Scale) > 0) { DropArea(); return null; }
+        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale) { DropArea(); return null; }
         var real = (double)source();
+        if (HalfSize && !AreaFirst && InterfaceHd.MipLevel(scale, pack.Scale) > 0) (scale, real) = (scale / 2, real / 2);
         // Settled: the copy of this pack and scale is uploaded, so the draw takes no lock and no lookup.
         if (_areaCanvas is not null && _areaFrom is { } held && ReferenceEquals(held.Pack, pack) && held.Scale == scale && !held.Failed)
         {
@@ -713,7 +755,7 @@ public partial class HdInterfaceTexture : Texture2D
             // Still resampling: an earlier scale's copy keeps drawing, stretched into the same Legacy rectangle, until the new one is ready.
             if (_areaCanvas is null)
             {
-                if (!ItemPicture || InterfaceHd.ReadyCopy(_frame, pack) is not { } other) { _areaPending = true; return null; }
+                if (!(ItemPicture || HalfSize) || InterfaceHd.ReadyCopy(_frame, pack) is not { } other) { _areaPending = true; return null; }
                 Take(other, exact: false);
             }
         }
@@ -750,16 +792,22 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _Draw(Rid toCanvasItem, Vector2 pos, Color modulate, bool transpose)
     {
-        RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Source().GetRid(), false, modulate, transpose);
+        if (Placed(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), new Rect2(0, 0, _frame.Width, _frame.Height), transpose) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
+        else if (!transpose && Active() is { } other && StandInPart(other, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } pixels)
+            RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Shown(toCanvasItem, other).GetRid(), pixels, modulate);
+        else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Shown(toCanvasItem, Source()).GetRid(), false, modulate, transpose);
         NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), _frame, Active() is not null, modulate);
     }
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
     {
-        if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
+        if (Placed(toCanvasItem, rect, new Rect2(0, 0, _frame.Width, _frame.Height), tile || transpose) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
+        else if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
             RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, whole.Rect, hd.GetRid(), whole.Source, modulate);
-        else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Source()).GetRid(), tile, modulate, transpose);
+        else if (!tile && !transpose && Active() is { } other && StandInPart(other, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } pixels)
+            RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, Shown(toCanvasItem, other).GetRid(), pixels, modulate);
+        else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Shown(toCanvasItem, Source())).GetRid(), tile, modulate, transpose);
         if (!tile) NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
     }
@@ -777,16 +825,27 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
     {
+        if (Placed(toCanvasItem, rect, srcRect, transpose) is { } placed)
+        {
+            AddPlaced(toCanvasItem, placed, modulate);
+            if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, true, modulate);
+            return;
+        }
         var hd = Active();
         NoteDraw();
-        // An item's copy is rounded to whole pixels on each side by itself.
-        var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
-        var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
+        var source = hd is null ? srcRect : new Rect2(srcRect.Position * _activeRatio, srcRect.Size * _activeRatio);
+        if (hd is not null && _area is { } copy && ReferenceEquals(hd, _areaCanvas))
+        {
+            var (x, width) = InterfaceResample.CopyPart(srcRect.Position.X, srcRect.Size.X, _frame.Width, copy.GetWidth());
+            var (y, height) = InterfaceResample.CopyPart(srcRect.Position.Y, srcRect.Size.Y, _frame.Height, copy.GetHeight());
+            source = new((float)x, (float)y, (float)width, (float)height);
+        }
+        if (StandInPart(hd, srcRect) is { } pixels) source = pixels;
         var drawn = rect;
         // The clip ends half a texel inside the part. In the 4× chain that is an eighth of a pixel and bound nothing; in one level it is the middle of the last pixel, which its rounding moves.
         var level = _areaFrom is { Level: > 0 } && ReferenceEquals(hd, _areaCanvas);
         if (hd is not null && !transpose && OnWholePixels(rect, srcRect) is { } whole) (drawn, source) = whole;
-        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, (hd is null ? _legacy : (Texture2D)hd).GetRid(), source, modulate, transpose, clipUv && !level);
+        RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, drawn, Shown(toCanvasItem, hd is null ? _legacy : hd).GetRid(), source, modulate, transpose, clipUv && !level);
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, hd is not null, modulate);
     }
 }

@@ -222,6 +222,28 @@ public sealed class AreaCarriedCompanionLightTests
         Assert.IsFalse(Lit(On(loaded, Home).Light), "it is dark at home too");
     }
 
+    // None is dark, null the light of the map data. The torch lies in the pack at load, so only the session knows that it was worn (ARC-RENDER-6242, 0x467CB0, 0x467E80; RM3d).
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void An_npc_that_wore_and_lost_a_light_item_is_dark_and_one_that_never_wore_one_keeps_its_saved_light(int map)
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, Companion).Disposition);
+        var stand = On(session, new(map));
+        stand.Take();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterStat(session.Version, Home, Companion, 22, 10).Disposition);
+        Assert.IsNotNull(session.QueryNpcWearStamp(Companion), "the point write ran the rewield over nothing worn");
+        Assert.IsNull(stand.Light, "it never wore a light item: its saved light stands");
+        stand.GiveAndWield();
+        Assert.AreEqual(CarriedLightSize.Large, stand.Light);
+        stand.Take();
+        Assert.AreEqual(CarriedLightSize.None, stand.Light, "it wore the torch: dark");
+        foreach (var other in new[] { Home, Visited }) Assert.AreEqual(CarriedLightSize.None, On(session, other).Light, $"on map {other.RuntimeMap}");
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        Assert.AreEqual(CarriedLightSize.None, new Stand(loaded, loaded.QueryActor().Map.RuntimeMap).Light, "after a load");
+    }
+
     [TestMethod]
     public void The_worn_items_are_read_only_when_they_or_the_points_changed()
     {

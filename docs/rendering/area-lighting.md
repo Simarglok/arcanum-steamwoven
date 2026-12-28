@@ -198,9 +198,11 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   best-items wield after a regeneration or the AI gate's re-wield (the NPC's worn record) or a magick or tech point write (TraitIdx stat 22 or 23, the rewield 0x465530). The light is then the largest size of the worn items'
   light flags, each shrunk by its power ratio against the NPC's aptitude (`AreaRestockHost.NpcLight`, `EquipmentRules.Light`), drawn like the hero's: light ART 1 frame 0, the size's colour, flags 0
   (`CarriedLightRules`), at the NPC's place with the NPC's pose. It replaces the saved primary light and is read again when the session changes (`TerrainViewerApp.NpcCarriedLights`, part of the
-  carried-light key); a size of none removes the light (the torch left the NPC). It applies only when an item with light flags is worn now or was worn at load, so a light that comes from no worn item stays as saved.
+  carried-light key); a size of none removes the light (the torch left the NPC). It applies only when an item with light flags is worn now, was worn at load or was put on by the session since (ARC-RENDER-6242, below), so an NPC that never wore one keeps its saved light.
   The size is derived when the worn items or the two points changed (ARC-RENDER-5731, `GameSessionOwner.QueryNpcWearStamp`), with the aptitude then, as the original stores it at the event; a map change or a load derives it
   again. The stage `critter-light` writes a magick point of the NPC and sees its light still at its place.
+- **An NPC that wore and lost a light item (ARC-RENDER-6242, [ledger R6242](../research/ledger/ARC-RENDER-6242.md)).** It is dark from then on, also one with a light of its own: the recalculation wrote over it. The session notes the
+  NPC when it dresses it in an item with light flags (`GameSessionOwner.QueryNpcWoreLight`, saved as `inventory.npcWornLight`, schema 116). `QuestScenarioDominatedLightRealDataTests` hands an NPC of prototype 27337 two lamps of the installed data and takes them back.
 - **A companion on another map (ARC-RENDER-5731).** The light belongs to the object (0x467E80 takes only the holder and the item), so a companion carried to a map of another number, or to another window of its own, is asked
   too (`AreaCompanionGroup.WithCarried`). Its worn items are read from the attached map that lists it, the shown map's first (`GameSessionOwner.QueryNpcHolder`), and the light stands on its body, never on its home cell.
   The stage `follower-home` hands the visitor a light item of the installed data, walks with it and takes the item back (`visitor-light`): the carried light is not bound again and no worn item is read while it walks.
@@ -334,8 +336,9 @@ or outdoor ambient of the game hour plus the sector lights as posed and, on a vi
 so switching the lighting view off does not change a roll; on a map without lighting it answers full light (255), as before.
 
 Fed into: the hero's melee, ranged and thrown attack on an NPC (`SessionAttack.TargetLight`, `SessionHeroThrow.StruckLight`, the light at the
-struck NPC's cell), the combat panel's hit chance (`QueryHeroAttackChance(…, targetLight)`), the lockpicking of a portal (the portal's cell) and the
-spot roll of a trap object (`AreaTraps`, the trap's cell). A target's carried light lights its own cell, so a torch-bearing NPC is easier to hit.
+struck NPC's cell), the combat panel's hit chance (`QueryHeroAttackChance(…, targetLight)`), the lockpicking of a portal and the
+spot roll of a trap object (`AreaTraps`, the trap's cell). A door or window is read at the point it is lit from (`PortalLightLevel`,
+[ledger R6392-1](../research/ledger/ARC-WORLD-6392.md)), not at its own tile. A target's carried light lights its own cell, so a torch-bearing NPC is easier to hit.
 Not modelled: NPC attacks on the hero and companions (full light on the target), container picks and trap disarming (the viewer has no host for either), seeing checks and the AI's
 awareness read; the object colour rules of 0x442520 (pinned and fixed-colour objects, a mover's pixel offsets) and the display-depth
 quantisation of the channels (NOT_VERIFIED). Tests: `LightLuminanceTests` (Data), `AttackChanceStateTests` (Session),

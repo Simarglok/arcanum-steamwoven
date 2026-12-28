@@ -5,6 +5,7 @@ using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Reputation;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -292,19 +293,26 @@ public partial class ViewerToolsApp
             var firstShopView = _barter!.View();
             var firstBuy = BuyCheapest();
             var firstOwner = firstShop.Owner!;
+            await ShopQuantitySmokeAsync();
             // ARC-UI-069: the shop in the original's look; its Back clicked in the art.
             await ShopArtForSmoke(Require, back: true);
             Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "the shop's Back returned to the editor");
             Require(!BarterOpen && firstShop.Owner is null && _mainMenu.Creation.Shop is null, "the shop's Back closed the barter and dropped the shop's session");
+            await ShopQuantityEscapeSmokeAsync(ShopBarterAsync);
             _editorPanel!.StatMinusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
             var refundedAfterShop = _editorPanel!._statsView is { UnspentPoints: 3 } && _editorPanel._statsView.Rows[7].Value == 8;
             _editorPanel!.StatPlusForSelfTest(7).EmitSignal(BaseButton.SignalName.Pressed);
             Require(refundedAfterShop && _editorPanel!._statsView is { UnspentPoints: 2 } && _mainMenu!.Creation!.Presses.Count == editorPresses + 2,
                 "the willpower bought before the shop was taken back and bought again: " + _editorPanel!.SkillMessageForSelfTest());
+            // The last shop trades on Hard under the Original rules, and the game goes on with both.
+            var (playerSettings, playerRules) = (_gameSettings, _scene.ChosenRules);
+            _gameSettings = playerSettings with { Difficulty = 2 }; _scene.ChosenRules = playerRules.With(RuleMode.Original);
             HandleMainMenuKey(new InputEventKey { Pressed = true, Keycode = Key.Enter });
             Require(_mainMenu!.Window == AreaMenuWindow.Shop && _mainMenu.Creation!.Kit is { } again && again.Items.SequenceEqual(shopKit.Items), "Return opened the shop again");
             var shop = await ShopBarterAsync();
             Require(!ReferenceEquals(shop.Owner, firstOwner) && _barter!.View().HeroGold == shopKit.Gold, "the shop opened anew: the first trade went with its Back");
+            RequireHardShop(Require, shop.Owner!, firstShopView, _barter.View());
+            await CaptureShopPricesAsync(shop.Owner!);
             var bought = BuyCheapest();
             Require(_barterPanel!.ArtView?.Pc.Any(line => line.Entity == bought.Entity) == true, "the bought ware is on the hero's side of the original look");
             var shopMap = shop.Map;
@@ -323,6 +331,9 @@ public partial class ViewerToolsApp
             Require(ReferenceEquals(_areaSession, shopOwner) && shop.Owner is null && !BarterOpen && _areaSession.QueryActor().Map.RuntimeMap == CurrentAreaMap && CurrentAreaMap != shopMap.RuntimeMap
                 && (_areaSession.QueryMadeItems().Any(item => item.Entity == bought.Entity) || _areaSession.QueryPcInventory().Any(item => item.Entity == bought.Entity)),
                 $"the started game is the shop's session with the bought ware on the start map: map {_areaSession.QueryActor().Map.RuntimeMap} shown {CurrentAreaMap}");
+            Require(_areaSession.Difficulty == GameDifficulty.Hard && _areaSession.Rules.Mode == RuleMode.Original, $"the game goes on with the shop's settings: {_areaSession.Difficulty} {_areaSession.Rules.Mode}");
+            (_gameSettings, _scene.ChosenRules) = (playerSettings, playerRules);
+            ApplySessionSettings(_areaSession);
             Require(made!.Portrait == secondPortrait && AreaStartingHero.Name(made) == "Vela", $"the session's portrait and name: {made.Portrait} {AreaStartingHero.Name(made)}");
             for (var i = 0; i < 3; i++)
             {

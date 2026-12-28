@@ -351,14 +351,14 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-COMBAT-010: the shown map as a drop reads it now: the step evidence with the doors' runtime passage, the map's
-    /// rows less what the session destroyed or switched off, the dead as the session and the map data know them, and the hero's and
-    /// the companions' live cells. Null without the actor.</summary>
+    /// rows less what the session destroyed or switched off, the dead as the session and the map data know them, and the hero's,
+    /// the companions' and the created critters' live cells. Null without the actor.</summary>
     private protected AreaDropMap? AreaDropMapNow()
     {
         if (_worldActor.Session is not AreaGridSession session || _readyArea is not { } area || _areaSession is not { } owner) return null;
         var occupancy = AreaPcOccupancy() ?? AreaOccupancy.None;
         var map = CurrentAreaMap;
-        return AreaDropMap.Now(session, area.Snapshot.Objects, owner, map, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps());
+        return AreaDropMap.Now(session, area.Snapshot.Objects, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps(), PcOverlay.CreatedTiles(), PcOverlay.MovedBodies());
     }
 
     // Whether a critter row is dead in the session or its map data (a drop's and a line of fire's dead test).
@@ -618,13 +618,13 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ended at its first step (no-walk flag 0x100, GT148/GT213; the original says nothing). The status line that said the goal started says the hero stays where it is
     /// (the portal notice for a door or window, the inventory line for a loot or pickup, the use line for any other trigger object).
     /// </summary>
-    internal void HeroClickNoWalkEnds(Arcanum.Simulation.Goals.GoalType goal, string target)
+    internal void HeroClickNoWalkEnds(Arcanum.Simulation.Goals.GoalType goal, string target, string why = "Shift: no walk")
     {
         var line = goal switch
         {
-            Arcanum.Simulation.Goals.GoalType.PickupItem => "Shift: no walk, the pickup ended before the item was reached",
-            Arcanum.Simulation.Goals.GoalType.UseContainer => "Shift: no walk, the looting ended before the target was reached",
-            _ => "Shift: no walk, the use ended before the target was reached",
+            Arcanum.Simulation.Goals.GoalType.PickupItem => $"{why}, the pickup ended before the item was reached",
+            Arcanum.Simulation.Goals.GoalType.UseContainer => $"{why}, the looting ended before the target was reached",
+            _ => $"{why}, the use ended before the target was reached",
         };
         if (goal is Arcanum.Simulation.Goals.GoalType.PickupItem or Arcanum.Simulation.Goals.GoalType.UseContainer) _inventoryStatus = line;
         else if (_areaDoors?.PortalOf(target) is not null) _portalNotice = line;
@@ -642,6 +642,7 @@ public partial class TerrainViewerApp
             Arcanum.Simulation.Ai.AiExecutorReason.AttackBlocked => _attackBlockedNotice ?? (goal.NoWalk ? $"Shift: the target is not in reach from here ({distance} cells)" : distance <= HeroReach(hero) ? "no clear shot at the target" : $"the target stays {distance} cells away"),
             // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at the next step (NoWalkStep): the Shift notice is the same as the attack goal's own refusal.
             Arcanum.Simulation.Ai.AiExecutorReason.NoWalkStep => $"Shift: the target is not in reach from here ({distance} cells)",
+            Arcanum.Simulation.Ai.AiExecutorReason.WindowEndsRun => "the walk ended behind the window",
             Arcanum.Simulation.Ai.AiExecutorReason.Unpaid => _attackBeginNotice ?? _turnBasedNotice,
             _ => null,
         };
@@ -1046,10 +1047,10 @@ public partial class TerrainViewerApp
     /// since ARC-COMBAT-1741) or when the pose does not read.</summary>
     private protected Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
-        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605).
-        // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
+        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605); the timed random fidget plays the stand ART (ARC-COMBAT-3979).
         // ARC-COMBAT-5673: the body is BodyVisualOf's, so a companion away from its home map, which has no row on the shown one, has its clips too (a null clip ends its stun at once).
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
+        if (animation == AreaBodyMoveArt.Concealed) return _bodies.CrouchClip(entity);
         if (entity == Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
             return animation == AreaFallenPoses.Stunned && _worldActor.Profile.StunArt.Resource is var stunned ? new(stunned.FramesPerGroup, stunned.RawFramesPerSecond) : null;
         if (animation is not (AreaFallenPoses.FallDown or AreaFallenPoses.GetUp or AreaFallenPoses.Stunned or (>= AreaFallenPoses.Decapitation and <= AreaFallenPoses.SeveredLeg))) return null;

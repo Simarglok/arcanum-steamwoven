@@ -691,8 +691,8 @@ attacking are the actions most refused tile scripts reach (ledger [TD1–TD3](..
   or reaches the NPC (`AreaObjectTargets.Gone`, the object lists, the AI host); one destroyed already, in its map data or by a script,
   changes nothing. A follower or waiting companion of the PC leaves the party with its destroy (ARC-SCRIPT-4119, [CC1–CC6](../research/ledger/scripts.md#destroy-of-the-heros-companion-arc-script-4119)). The PC and an NPC whose destroy point holds a script (the
   destroy event is audit slice 4) leave the run unapplied. Stop attacking acts on the PC (each of its followers) or an NPC of the shown
-  map: the session's `StopAttacking` with the AI host's facts (`AreaScriptWorld.PeaceFacts`), then the AI host's part of each step
-  (`AreaScriptWorld.Stopped`, the animation interrupt), as an order's stop does; an NPC it reaches that fights the hero's side without
+  map: the session's `StopAttacking` with the AI host's facts (`AreaScriptWorld.PeaceFacts`), the animation interrupt among them, made
+  between the peace and the combat-mode exit, as an order's stop does; an NPC it reaches that fights the hero's side without
   reaction facts, or is in combat mode without combat-mode facts, leaves the run unapplied before anything applies (the session would
   refuse it). A destroy is not seen by later lines of the same run (a dead, switched-off or vicinity test still finds the NPC), and a run
   that asks for a talk with an NPC destroyed before or by it is left unapplied.

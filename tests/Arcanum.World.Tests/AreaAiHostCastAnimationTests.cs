@@ -221,6 +221,53 @@ public sealed class AreaAiHostCastAnimationTests
         Assert.IsTrue(NoSpellRuns(o));
     }
 
+    // A lasting eye candy, as a maintained spell's, and the hover, both begun.
+    private static GoalHandle[] Overlays(GameSessionOwner session, string owner)
+    {
+        GoalHandle Start(GoalFrame frame) => session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt, frame), new NoGate()).Handle ?? throw new AssertFailedException("setup: the overlay runs");
+        return [Start(new(GoalType.EyeCandy) { Flags = GoalFrameFlags.Begun | GoalFrameFlags.NotCounted, EyeCandy = new(1u, 11, 7, null, 3, 0) }), Start(AiExecutorRules.HoverFrame() with { Flags = GoalFrameFlags.Raised, Count = 3 })];
+    }
+
+    private sealed class NoGate : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    // Ledger ES11: a landing on the same map retires the host; a move of the map's window releases a cast that does not play yet. The caster's own effects outlive both.
+    [TestMethod]
+    [DataRow(true), DataRow(false)]
+    public void The_effects_on_a_caster_go_on_when_the_host_ends_its_cast_on_the_same_map(bool retired)
+    {
+        using var o = Open();
+        var overlays = Overlays(o.F.Session, o.Caster);
+        Cast(o);
+        var before = o.F.Session.QueryGoals().RunsOf(o.Caster).Where(r => overlays.Contains(r.Handle)).Select(r => (r.Handle, r.Top.Flags, r.Top.Count, r.Top.EyeCandy)).ToArray();
+        Assert.AreEqual(3, o.F.Session.QueryGoals().RunsOf(o.Caster).Count(), "setup: the cast and two overlays");
+        if (retired) o.Host.Retire(); else o.Host.ReleaseCasts();
+        CollectionAssert.AreEqual(before, o.F.Session.QueryGoals().RunsOf(o.Caster).Select(r => (r.Handle, r.Top.Flags, r.Top.Count, r.Top.EyeCandy)).ToArray(), "the overlays as they were, and nothing else");
+        Assert.AreEqual(2, o.F.Session.QueryEvents().Count(e => e.Kind == SessionEventKinds.GoalStep && overlays.Any(h => SessionEventKinds.NamesRun(e, h))), "each still has its next step");
+        Assert.IsTrue(NoSpellRuns(o), "the cast freed its spell");
+    }
+
+    // Ledger ES10: the session closes the map before the host retires; it ends the effects of who stays behind and begins a traveller's again.
+    [TestMethod]
+    [DataRow(true), DataRow(false)]
+    public void Another_map_ends_the_effects_of_a_caster_left_behind_and_begins_a_travellers_again(bool travels)
+    {
+        using var o = Open();
+        var session = o.F.Session;
+        if (travels) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, o.Caster).Disposition);
+        var overlays = Overlays(session, o.Caster);
+        Cast(o);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, new(new(2), new(5, 5), NeighborDirection.XPlus), [], session.QueryTransferMoveList(new())).Disposition);
+        o.Host.Retire();
+        CollectionAssert.AreEqual(travels ? overlays : [], session.QueryGoals().RunsOf(o.Caster).Select(r => r.Handle).ToArray());
+        if (travels) Assert.AreEqual((0, GoalFrameFlags.NotCounted), (session.QueryGoals()[overlays[0].Slot]!.Top.EyeCandy!.Frame, session.QueryGoals()[overlays[0].Slot]!.Top.Flags), "from its first frame");
+        Assert.IsTrue(NoSpellRuns(o));
+    }
+
     [TestMethod]
     public void A_caster_held_before_its_action_frame_releases_nothing()
     {

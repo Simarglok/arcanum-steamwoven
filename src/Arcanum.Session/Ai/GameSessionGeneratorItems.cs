@@ -42,7 +42,9 @@ public sealed partial class GameSessionOwner
         }
         // ARC-RENDER-4176: the copy carries the generator's object whole, its body art too: a marked generator's copy is marked (and holds a worn record, possibly empty, as a marked NPC does).
         var marked = _inventory.NpcBodyArt.Contains(generator);
-        if ((worn.Count > 0 || marked) && _inventory.DressedNpcs < SessionInventoryState.MaxNpcWorn) _inventory.Dress(copy, worn, newBodyArt: marked);
+        // So do its light fields, which a light item it wore once wrote (ARC-RENDER-6242).
+        var light = _inventory.NpcWornLight.Contains(generator);
+        if ((worn.Count > 0 || marked || light) && _inventory.DressedNpcs < SessionInventoryState.MaxNpcWorn) _inventory.Dress(copy, worn, newBodyArt: marked, light: light);
         return copied;
     }
 
@@ -56,5 +58,18 @@ public sealed partial class GameSessionOwner
     {
         _inventory.CopyMarks(from, to);
         _durability.CopyWear(from, to, _limits);
+    }
+
+    /// <summary>
+    /// Ledger R6402-1 to R6402-4 (0x406010): the raw copy leaves a generator copy's gold handle (field 0xE8) on the generator's own stack, while the copied stack only lies in the copy's list. The world tells the session of each copy
+    /// WITHOUT an inventory source (one with a source is restocked at its creation, 0x463C60, which clears the handle and gives it gold of its own). The session notes the gold pile the copy lists then, and the Original setting
+    /// <c>ItemRuleProfile.StaleGoldHandleSharesStack</c> reads the copy's gold through the generator's stack as long as that pile is in the copy's list (0x467860 clears the handle when it leaves; later gold does not repair it, 0x466640).
+    /// The first call for a copy counts. Nothing is saved and no revision is made: after a load the first gold pile in the copy's list is taken for the copied one (a limit: the sharing starts again when the copied gold was looted and the
+    /// copy received gold later). Anything but a generator's copy is ignored. The handles are kept in <see cref="StaleGoldHandles"/>.
+    /// </summary>
+    public void AttachGeneratorCopyGold(string copy)
+    {
+        ThrowIfDisposed();
+        if (SessionValidation.Entity(copy) && _generators.CopySlot(copy) is not null) _staleGold.Attach(copy);
     }
 }

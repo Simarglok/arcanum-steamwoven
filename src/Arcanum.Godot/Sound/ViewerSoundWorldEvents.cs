@@ -20,7 +20,7 @@ internal sealed partial class ViewerSound
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
     internal readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
-    internal int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
+    internal int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds;
 
     // ---- scenery loops (0x42DA50) ----
 
@@ -153,12 +153,19 @@ internal sealed partial class ViewerSound
     internal void PlayNpcFidgetBark(string entity) => PlayNpcBark(entity, CritterSoundAction.Fidget, "fidget bark");
 
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
-    internal void PlayHeroFidgetSound()
+    internal void PlayHeroFidgetSound() => PlayHeroSound(CritterSoundAction.Fidget, "hero fidget bark", "ARC-COMBAT-4060 hero-fidget-sound");
+
+    /// <summary>The hero's dying sound where its dying animation starts (ledger DA3): kind 1 for the plain fall, else the gruesome kind 2.</summary>
+    internal void PlayHeroDyingSound(int animation) => PlayHeroSound(DyingSoundOf(animation), "hero dying", "ARC-RES-5784 hero-dying-sound");
+
+    private static CritterSoundAction DyingSoundOf(int animation) => animation == AreaFallenPoses.FallDown ? CritterSoundAction.Dying : CritterSoundAction.DyingGruesome;
+
+    private void PlayHeroSound(CritterSoundAction action, string kind, string log)
     {
         var hero = HeroSounds();
-        if (_client.ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
-        var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "hero fidget bark").Result?.Started == true;
-        GD.Print($"ARC-COMBAT-4060 hero-fidget-sound id={cue.Id} started={started}");
+        if (_client.ActorCell() is not { } cell || SoundCueRules.Critter(action, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
+        var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, kind).Result?.Started == true;
+        GD.Print($"{log} id={cue.Id} started={started}");
     }
 
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>
@@ -194,30 +201,5 @@ internal sealed partial class ViewerSound
         if (_audio is null || id is not { } sound || _client.CritterRow(entity) is not { WorldX: not null } row) return;
         var (x, y) = _client.LiveWorldCell(row);
         if (PlayCueAt(new SoundCue(sound), x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
-    }
-
-    // ---- item drop (the release 0x575930) ----
-
-    /// <summary>The sound facts of an item the hero is about to drop (read before the drop moves it): null for the coins, which sound as gold, and for an item whose
-    /// facts do not read.</summary>
-    internal SoundItem? DropSoundFacts(string item) =>
-        item == SessionHeroGrid.GoldEntity ? new SoundItem(0, 0, 0, SoundCueRules.GoldDescription) : EntitySounds(item) is { } fields ? SessionSoundCues.Item(fields) : null;
-
-    /// <summary>An item the hero dropped to the ground from the inventory window: its drop sound (5960 + material class, gold 5968), not positional, as the original's
-    /// release of a held item plays it (0x41B780).</summary>
-    internal void PlayDroppedItemSound(SoundItem? sounding)
-    {
-        if (_audio is null || sounding is null || SoundCueRules.Item(ItemSoundAction.Drop, sounding) is not { } cue) return;
-        if (PlayInterfaceSound(cue.Id, "item dropped")) _dropSounds++;
-    }
-
-    /// <summary>An item released in its window or on the hotkey bar plays its drop sound once, and the occupant a wear move put on the cursor its pickup sound after it
-    /// (<see cref="AreaInventoryDrag.ReleaseSounds"/>). Null plays nothing (a skill or a spell of the bar).</summary>
-    internal void PlayReleasedItemSounds(string? item, AreaInventoryDropKind kind = AreaInventoryDropKind.PutBack, EquipmentMutationResult? result = null)
-    {
-        if (item is null) return;
-        var (dropped, pickedUp) = AreaInventoryDrag.ReleaseSounds(kind, result);
-        if (dropped) PlayDroppedItemSound(DropSoundFacts(item));
-        if (pickedUp is not null) PlayTakenItemSound(pickedUp);
     }
 }

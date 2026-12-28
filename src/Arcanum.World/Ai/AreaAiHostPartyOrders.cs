@@ -63,8 +63,9 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-WORLD-117: a follower's combat facts for an order (<see cref="CompanionOrderFacts.Combat"/>): the setter's facts of an attack
-    /// order's lock, its reaction facts toward the hero (a complaint's change, a stop's peace with the hero's side) and its combat-mode
-    /// facts (a stop's exit). Missing reaction or combat-mode facts stay null, as the session's defaults.
+    /// order's lock, its reaction facts toward the hero (a complaint's change, a stop's peace with the hero's side), its combat-mode
+    /// facts and the stop's interrupt, which the session makes before the combat-mode exit (0x4AA4A0): it ends the follower's walk, attack or flight run with its end nodes, which crouch a concealed
+    /// follower (0x42B090), so the exit reads the pose it left and the AI pass after an order finds the follower idle. Missing reaction or combat-mode facts stay null, as the session's defaults.
     /// </summary>
     public SessionPeaceFacts OrderFacts(string follower)
     {
@@ -74,24 +75,33 @@ public sealed partial class AreaAiHost
             Setter = SetterFacts(follower),
             Reaction = ReactionFacts(follower) is { } facts ? new SessionPeaceReaction(facts.Npc, facts.Pc) : null,
             CombatMode = NpcCombatMode(follower),
+            Interrupt = () =>
+            {
+                InterruptRuns(follower, GoalInterruptRules.OrdinaryActions);
+                return NpcCombatMode(follower);
+            },
         };
     }
 
     /// <summary>
-    /// ARC-WORLD-117: the host's part of an order's stop attacking (back off, FO5), run right after the follower's order and before
-    /// its AI pass (<see cref="CompanionOrderRequest.Ordered"/>): the stop's animation interrupt at priority 3
-    /// (<see cref="SessionPeaceStep.Interrupted"/>, 0x44E2C0 as at a round's start) ends the follower's walk, attack or flight run with
-    /// its end nodes, so the pass finds it idle. True: it freed a run.
+    /// The combat-mode exit of the critters that go to another map with the hero (0x4D3E20), on the map being left: each one's runs are interrupted at level 5 first (0x4D3D60), so a concealed one crouches and the
+    /// toggle (0x4B3F80) refuses its exit, as it does for a stunned, stoned or paralysed one. The runs of a critter out of combat mode end with this host.
     /// </summary>
-    public bool ApplyStop(SessionPeaceStep step)
+    [OriginalFunction(0x4D3E20, OriginalFunctionScope.Partial)]
+    public void LeaveCombatModeForAnotherMap(IEnumerable<string> travelling)
     {
-        ArgumentNullException.ThrowIfNull(step);
-        return step.Interrupted && InterruptRuns(step.Entity, GoalInterruptRules.OrdinaryActions);
+        ArgumentNullException.ThrowIfNull(travelling);
+        foreach (var npc in travelling)
+        {
+            if (!_session.QueryCombatMode(SessionCombatant.Critter(npc))) continue;
+            InterruptRuns(npc, LeaveLevel);
+            LeaveCombatMode(npc);
+        }
     }
 
     /// <summary>
-    /// The start of a journey over the world map (0x5615D0 calls 0x4AA4A0 for the PC, ledger FO5): every NPC of the hero's follower tree makes peace with its focus, leaves combat mode and gets NO_ATTACK
-    /// (<see cref="GameSessionOwner.StopAttacking"/> with this host's <see cref="OrderFacts"/>), then its run is interrupted (<see cref="ApplyStop"/>). The end of the journey lifts NO_ATTACK (<see cref="AreaWorldMap"/>).
+    /// The start of a journey over the world map (0x5615D0 calls 0x4AA4A0 for the PC, ledger FO5): every NPC of the hero's follower tree makes peace with its focus, has its run interrupted, leaves combat mode and gets NO_ATTACK
+    /// (<see cref="GameSessionOwner.StopAttacking"/> with this host's <see cref="OrderFacts"/>). The end of the journey lifts NO_ATTACK (<see cref="AreaWorldMap"/>).
     /// The session takes the call whole or not at all: when it refuses (an NPC whose combat facts do not read), each NPC is stopped by itself in the same order, so that only that one is left out; the result keeps
     /// the refusal and holds the steps of the others.
     /// </summary>
@@ -105,7 +115,6 @@ public sealed partial class AreaAiHost
             {
                 Steps = tree.SelectMany(npc => _session.StopAttacking(_session.Version, new SessionStopAttackingRequest { Combatant = SessionCombatant.Critter(npc), Facts = facts }).Steps).ToArray(),
             };
-        foreach (var step in stop.Steps) ApplyStop(step);
         return stop;
     }
 

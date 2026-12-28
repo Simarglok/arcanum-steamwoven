@@ -193,8 +193,8 @@ public sealed partial class GameSessionOwner
                 _generators.DropCopy(entity);
                 // ARC-WORLD-1158 (0x45EC80): a pending Decay Dead Bodies event of the critter goes before its destroy.
                 CancelBodyDecay(entity);
-                // ARC-SCRIPT-4146 (0x43CCA0 → 0x4AD7D0): and its AI tick.
-                EndAiTicksOfDestroyed(entity);
+                // ARC-SCRIPT-4146 (0x43CCA0 → 0x423FF0, 0x4AD7D0): and its goal runs, whether or not an AI host lists it (ARC-WORLD-6464), and its AI tick.
+                EndGoalsOfDestroyed(entity);
                 return;
             case SessionObjectOrigin.Missile:
                 DestroyMissile(entity);

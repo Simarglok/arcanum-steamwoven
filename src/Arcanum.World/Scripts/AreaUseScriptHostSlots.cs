@@ -96,6 +96,8 @@ public sealed partial class AreaUseScriptHost
     // script number outside the catalogue's range (it names no script the content holds).
     private ScrSlot? TrapSlot(AreaObjectRecord row, string entity)
     {
+        // A kit or made item keeps its slots in the session's item slots, not as map changes (as Slot reads them): a device used up holds none.
+        if (IsPrototypeItem(new ScrObjectRef(row.Key.RuntimeMap, entity)) && _session.QueryItemScriptSlot(entity, ScrPoint.Use) is { } own) return new(own.Script, own.LocalFlags, own.Counters);
         if (LoadedOrPlaced(row, entity, ScrPoint.Use) is not { } loaded) return null;
         long? Read(string part) => _session.QueryObjectChange(new SessionMapId(row.Key.RuntimeMap), MapChangeKey.ForEntity(entity, SlotProperty(ScrPoint.Use, part)));
         var script = Read(ScriptPart) ?? loaded.Script;

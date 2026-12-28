@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Data.Inventory;
 using Arcanum.Data.Maps;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -19,7 +20,7 @@ public sealed class JunkPileCensusOriginalTests
         if (root is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in census; this is not a synthetic pass."); return; }
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var catalog = WorldCatalog.Open(stack);
-        int maps = 0, piles = 0, blocking = 0;
+        int maps = 0, piles = 0, blocking = 0, held = 0;
         var onMaps = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var map in catalog.Maps.Where(m => m.Name != "arcanum1-024-fixed"))
         {
@@ -27,6 +28,8 @@ public sealed class JunkPileCensusOriginalTests
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
             maps++;
+            // The number the inventory reads for a holder is the one the session's seed asks for a junk pile (AreaInventoryMap).
+            held += AreaInventoryReader.Read(inspection.Snapshot!).Inventory?.Holders.Count(h => h.Scope == AreaScope.Core && h.Prototype == Arcanum.Session.SessionObjectFacts.JunkPilePrototypeFile) ?? 0;
             foreach (var row in inspection.Snapshot!.Objects.Where(r => r.Scope == AreaScope.Core && r.Type == ContainerType && r.PrototypeNumber == JunkPilePrototype))
             {
                 piles++;
@@ -38,6 +41,7 @@ public sealed class JunkPileCensusOriginalTests
         Console.WriteLine($"ARC-WORLD-063 census maps={maps} junk-piles={piles} blocking={blocking} on={string.Join(",", onMaps.Select(p => $"{p.Key}:{p.Value}"))}");
         Assert.AreEqual(80, maps);
         Assert.AreEqual(15, piles, "the documented census: 15 junk piles on 10 interiors");
+        Assert.AreEqual(piles, held, "each is a holder of its map's inventory");
         Assert.AreEqual(0, blocking, "every placed junk pile carries OF_NO_BLOCK (0x400)");
     }
 }

@@ -117,7 +117,10 @@ public sealed class AreaInventoryMap
             inventory.Holders.Select(holder => new SessionSeedHolder(Id(holder.Key), (SessionHolderKind)holder.Type, dead.Contains(holder.SourceIndex),
                 holder.SubstituteInventory is not null, holder.Scripts.Select(script => script.Sap).ToArray(),
                 inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())
-                { StaleGoldHandle = StaleGoldStack(inventory, holder) is { } stack ? Id(stack.Key) : null }).ToArray(),
+                {
+                    StaleGoldHandle = StaleGoldStack(inventory, holder) is { } stack ? Id(stack.Key) : null,
+                    JunkPile = holder.Type == AreaInventoryHolderType.Container && holder.Prototype == SessionObjectFacts.JunkPilePrototypeFile,
+                }).ToArray(),
             inventory.Items.Select(item => new SessionSeedItem(Id(item.Key),
                 new(new((SessionItemType)item.Type, item.Prototype, item.Name, item.Description), item.Weight, item.Complexity,
                     item.InventoryLocation, item.Quantity, item.Scripts.Select(script => script.Sap).ToArray())

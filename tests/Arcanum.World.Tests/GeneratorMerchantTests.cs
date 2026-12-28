@@ -25,7 +25,7 @@ public sealed class GeneratorMerchantTests
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
     private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
-    private static readonly string Generator = Entity(0), Chest = Entity(1), Coins = Entity(2), Ware = Entity(3), OtherGenerator = Entity(4);
+    private static readonly string Generator = Entity(0), Chest = Entity(1), Coins = Entity(2), Ware = Entity(3), OtherGenerator = Entity(4), Purse = Entity(5);
 
     private static AreaFieldValue Own(int slot, long number) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, number, [], null);
 
@@ -36,10 +36,11 @@ public sealed class GeneratorMerchantTests
         new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, fields, fields, true, true, true);
 
     // The generator at (100,100) names the chest five tiles off (source 5), which holds 30 coins and an axe; a second generator names none.
-    private static AreaInventoryMap Map(AreaFieldValue[] marks) => new(1, new(
-            [new(Generator, SessionHolderKind.Npc, false, true, [], []), new(Chest, SessionHolderKind.Container, false, false, [], [Coins, Ware]), new(OtherGenerator, SessionHolderKind.Npc, false, false, [], [])],
-            [new(Coins, new(new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 4200, 34200), 10, 0, 0, 30, []), null), new(Ware, new(new(SessionItemType.Weapon, Axe, 4200, 34200), 10, 0, 0, null, []), null)]),
-        new[] { Row(0, 16, 100, 100, marks), Row(1, 2, 105, 100), Row(2, 8, 105, 100), Row(3, 5, 105, 100), Row(4, 16, 101, 101, GeneratorMarks) }.ToDictionary(row => Entity(row.Key.SourceIndex)),
+    private static AreaInventoryMap Map(AreaFieldValue[] marks, int purse = 0) => new(1, new(
+            [new(Generator, SessionHolderKind.Npc, false, true, [], purse > 0 ? [Purse] : []), new(Chest, SessionHolderKind.Container, false, false, [], [Coins, Ware]), new(OtherGenerator, SessionHolderKind.Npc, false, false, [], [])],
+            [new(Coins, new(new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 4200, 34200), 10, 0, 0, 30, []), null), new(Ware, new(new(SessionItemType.Weapon, Axe, 4200, 34200), 10, 0, 0, null, []), null),
+                .. purse > 0 ? [new SessionSeedItem(Purse, new(new(SessionItemType.Gold, AreaBarterData.GoldPrototype, 4200, 34200), 10, 0, 0, purse, []), null)] : Array.Empty<SessionSeedItem>()]),
+        new[] { Row(0, 16, 100, 100, marks), Row(1, 2, 105, 100), Row(2, 8, 105, 100), Row(3, 5, 105, 100), Row(4, 16, 101, 101, GeneratorMarks), Row(5, 8, 100, 100) }.Where(row => purse > 0 || row.Key.SourceIndex != 5).ToDictionary(row => Entity(row.Key.SourceIndex)),
         substitutes: new Dictionary<string, AreaSubstituteContainer> { [Generator] = new(Chest, 5, new(105, 100)) },
         restock: new Dictionary<string, AreaRestockSeed> { [Chest] = new(5, 0x1) });
 
@@ -90,9 +91,9 @@ public sealed class GeneratorMerchantTests
             Assert.AreEqual(GameSessionDisposition.Changed, Session.Kill(Session.Version, SessionLifeTarget.Critter(npc, new LifeFacts(), default)).Disposition);
     }
 
-    private static Shop Over(GameSessionOwner session, AreaFieldValue[]? marks = null)
+    private static Shop Over(GameSessionOwner session, AreaFieldValue[]? marks = null, int purse = 0)
     {
-        var inventory = new AreaInventoryHost([Map(marks ?? GeneratorMarks)]);
+        var inventory = new AreaInventoryHost([Map(marks ?? GeneratorMarks, purse)]);
         Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
         var shop = new Shop(session, inventory, new(session, inventory, Data(), new Screen()));
         shop.Sync();
@@ -115,6 +116,25 @@ public sealed class GeneratorMerchantTests
         var view = barter.View();
         Assert.AreEqual(30, view.MerchantGold, "the chest's coins move to the merchant at the open");
         CollectionAssert.AreEqual(new[] { Ware }, view.Wares.Select(line => line.Entity).ToArray());
+    }
+
+    /// <summary>Ledger R6402: the copy lists its own copied 142 coins, but its gold handle names the generator's stack; the chest's 30 coins go where the handle points.</summary>
+    [TestMethod]
+    public void A_generator_made_merchants_gold_is_the_generators_stack_in_Original_and_its_own_in_Steamwoven()
+    {
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            using var session = ConversationSessionFixture.CreateWithHero(1);
+            session.SelectRules(mode);
+            var shop = Over(session, purse: 142);
+            var copy = shop.Make(Generator, 7);
+            var barter = Barter(shop, copy);
+            Assert.AreEqual(GameSessionFailure.None, barter.Open()!.Failure);
+            Assert.AreEqual(172, barter.View().MerchantGold, mode.ToString());
+            Assert.AreEqual(mode == RuleMode.Original ? 172 : 142, session.QueryNpcGold(Generator), $"{mode}: the generator's stack");
+            shop.Kill(copy);
+            Assert.AreEqual(mode == RuleMode.Original ? 142 : 172, session.QueryNpcInventory(copy).Where(item => item.Kind.Type == SessionItemType.Gold).Sum(item => session.QueryMapInventory(Shown)!.Holders.Single(holder => holder.Entity == copy).Items.Single(held => held.Entity == item.Entity).Facts.Quantity), $"{mode}: the coins on the body");
+        }
     }
 
     [TestMethod]

@@ -133,6 +133,7 @@ public partial class ViewerToolsApp
                 }
                 finally { _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await Frames(4); }
                 steps.Add("the dark red fills are added to the window");
+                await RequireRestedFillAsync("inventory", fillArea, Require, leave: true);
             }
             // ARC-UI-1924 (IW46): the hot spots over the damage and armour numbers show the weapon and armour stat lines in the message window.
             if (_inventoryPanel is { ArtMode: true } statPanel && statPanel._area is { Look: not null } statGrid && statPanel.ViewForSelfTest is { } statView)

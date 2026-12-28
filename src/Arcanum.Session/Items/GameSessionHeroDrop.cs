@@ -69,7 +69,7 @@ public sealed partial class GameSessionOwner
         if (kind != item.Kind) return RejectItem(GameSessionFailure.InventoryMismatch);
         var slot = _equipment.SlotOf(entity);
         var worn = slot is { } wornIn ? _equipment.Worn[wornIn] : null;
-        var points = (worn?.ScriptPoints ?? item.ScriptPoints).Where(point => point is SessionScriptPoint.Drop or SessionScriptPoint.RemoveItem || intoPile is not null && point == SessionScriptPoint.InsertItem ||
+        var points = (worn?.ScriptPoints ?? item.ScriptPoints).Where(point => point is SessionScriptPoint.Drop or SessionScriptPoint.RemoveItem ||
             worn is not null && point == SessionScriptPoint.WieldOff).ToHashSet();
         // A taken item's attached origin seed shows its drop script too (the critical drop's test).
         if (HeroItemDropScript(entity)) points.Add(SessionScriptPoint.Drop);
@@ -121,17 +121,18 @@ public sealed partial class GameSessionOwner
         }
         if (atLine)
         {
-            // The original's order (0x461AB0, 0x466E00 → 0x467860): the item leaves the hero and lies on the tile, then wield off 25 (a worn place) and remove item 28 run at their lines.
+            // The original's order (0x461AB0, 0x466E00 → 0x467860, then 0x466E50): the item leaves the hero and lies on the tile, wield off 25 (a worn place) and remove item 28 run at their lines, and only then it is placed: into a pile (insert item 21) or loose, with its decay.
             // A script that picks the item up again or destroys it leaves the drop's result as the move made it.
-            PlaceHeroItem(entity, cell, into: intoPile);
+            PlaceHeroItem(entity, cell, decays: false);
             var moved = _revision;
             if (worn is not null && points.Contains(SessionScriptPoint.WieldOff)) runs!.Run(SessionScriptPoint.WieldOff, entity, SessionEventKinds.PlayerEntity, null);
             if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
-            if (runs.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.InsertItem) && _inventory.Objects.PileOf(entity)?.Entity == intoPile) runs.Run(SessionScriptPoint.InsertItem, entity, intoPile!, null);
             ThrowIfDisposed();
+            // One revision when no line changed anything: nobody read the session between the move and its placement.
+            if (_inventory.PlacedItem(entity) is { } lying && lying.Map == map && lying.Cell == cell) _drops.Lay(entity, map, cell, intoPile, scripts);
             return AtLineEnded(runs, entity, null, null, moved);
         }
-        PlaceHeroItem(entity, cell, into: intoPile);
+        PlaceHeroItem(entity, cell, into: intoPile, scripts: scripts);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version)
             { Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
     }
@@ -207,7 +208,7 @@ public sealed partial class GameSessionOwner
         var item = CreateMadeItem(new(entity, newStackKind, SessionCreatePlace.HeroList, CreatedWeight(newStackKind.Prototype)));
         _inventory.AddStack(new(item.Entity, source.AmmoType, count));
         // The placement is the drop's (junk pile, decay) and makes the one revision.
-        PlaceHeroItem(item.Entity, cell, into: intoPile);
+        PlaceHeroItem(item.Entity, cell, into: intoPile, scripts: scripts);
         if (standing) DeliverStanding(runs);
         return new(GameSessionDisposition.Changed, lineFailure, item.Entity, null, Version) { OnTile = _drops.LiesBeside(item.Entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };
     }
@@ -274,7 +275,7 @@ public sealed partial class GameSessionOwner
         CreateMadeItem(new(entity, pileKind, SessionCreatePlace.Ground, weight, 0, null, map, cell, SessionPlacedSource.Made));
         _inventory.AddPile(entity, count);
         // The drop's placement (junk pile, decay) as the hero's other drops make it, or the pile they are given to.
-        _drops.Lay(entity, map, cell, intoPile);
+        _drops.Lay(entity, map, cell, intoPile, scripts);
         Revise();
         if (standing) DeliverStanding(runs);
         return new(GameSessionDisposition.Changed, lineFailure, entity, null, Version) { OnTile = _drops.LiesBeside(entity, intoPile), Scripts = runs?.Runs ?? [], Messages = standing ? [] : runs?.Messages ?? [] };

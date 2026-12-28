@@ -17,7 +17,7 @@ public sealed class AreaScriptTeleportCallTests
 {
     private const int HeroTeleport = 920, HeroFade = 921, NpcTeleport = 922, Both = 923, HeroTeleportThenDialog = 924, DialogThenHeroTeleport = 925, FlagThenDialog = 926, NpcToOtherMap = 927;
 
-    private static byte[] Program(params (int Action, (byte Kind, int Value)[] Operands)[] lines)
+    internal static byte[] Program(params (int Action, (byte Kind, int Value)[] Operands)[] lines)
     {
         var bytes = new byte[64 + lines.Length * 132];
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(52), lines.Length);

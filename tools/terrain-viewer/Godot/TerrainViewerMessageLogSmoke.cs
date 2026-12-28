@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
     /// entries with the player's encumbrance texts go through the production post, each drawn in the bottom strip's message window with
     /// the background, its icon and sound 3004; a repeat is not stored and plays again; the upper and lower halves step through the log;
     /// a bar button's name waits for the quiet time and leaving it shows the entry again; a pane takes the window, an entry takes it back,
-    /// a move over the strip returns it and a move above the strip gives it to the log again; a long text is drawn in the wide layout. The smoke's entries are cleared at the end. Counts
+    /// a rest over the strip returns it and a rest above the strip gives it to the log again; a long text is drawn in the wide layout. The smoke's entries are cleared at the end. Counts
     /// and checks only; no game text is printed.</summary>
     private async Task RunAreaMessageLogSmokeAsync(AreaGameBarPanel panel)
     {
@@ -40,6 +40,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-3691: no frame between press and release, so no press is left held in the window's GUI across a frame.
             await Frames(1);
         }
+        void Rest() => Require(panel.RestForSelfTest(), "the pointer came to rest");
         var view = panel.MessageLog;
         var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;
         string Line(int level) => texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + level)
@@ -74,10 +75,10 @@ public partial class ViewerToolsApp
 
         // A bar button's name: not within 3 s of the last entry, then shown with the hover icon; leaving shows the entry again.
         var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
-        Move(character);
+        Move(character); Rest();
         Require(_gameBar.HoverMessage is not null && panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(2), "the name waits for the quiet time");
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
-        Move(character + Vector2.One);
+        Move(character + Vector2.One); Rest();
         Require(panel.HoverTextForSelfTest() == "Character Editor" && view.IconShownForSelfTest(), $"the name after the quiet time: '{panel.HoverTextForSelfTest()}'");
         var strip = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
         var empty = strip.Position + new Vector2(400, 20) * panel.Factor;
@@ -93,11 +94,18 @@ public partial class ViewerToolsApp
             Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
             PostMessage(AreaLevelMessages.Encumbrance(4, texts), "smoke message");
             Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "an entry took the window back");
+            // The window changes with the pointer's rest, not with a move (R6445-5).
             Move(empty + new Vector2(0, 30) * panel.Factor);
-            Require(_messageLog.PaneMode && view.ShownTextForSelfTest() == "", "a move over the strip gave it to the pane again");
+            Require(!panel.RestForSelfTest(0) && !_messageLog.PaneMode, "a move over the strip left the window to the log");
+            Rest();
+            Require(_messageLog.PaneMode && view.ShownTextForSelfTest() == "", "a rest over the strip gave it to the pane again");
             Move(strip.Position + new Vector2(400, -20) * panel.Factor);
-            Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "a move above the strip gave the window to the log");
-            Move(empty + new Vector2(0, 30) * panel.Factor);
+            Require(!panel.RestForSelfTest(0) && _messageLog.PaneMode, "a move above the strip left the window to the pane");
+            // A quick move on to the clock: its line is written with the entering, into a window still the pane's, and is lost.
+            Move(panel.ClockCentreForSelfTest());
+            Rest();
+            Require(!_messageLog.PaneMode && panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(4), "the rest on the clock gave the window to the log without the clock's line");
+            Move(empty + new Vector2(0, 30) * panel.Factor); Rest();
             Require(_messageLog.PaneMode, "and back over the strip to the pane");
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);

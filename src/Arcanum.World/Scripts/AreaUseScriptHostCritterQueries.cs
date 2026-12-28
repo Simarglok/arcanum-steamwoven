@@ -387,7 +387,7 @@ public sealed partial class AreaUseScriptHost
     // The three getters read a field only of an object whose type is NPC (0x10) and answer 0 for any other type, the PC included.
     private int? NpcField(ScrObjectRef obj, Func<AreaObjectRecord, int> read)
     {
-        if (IsPc(obj)) return 0;
+        if (IsPc(obj) || IsMadePile(obj)) return 0;
         if (Row(obj) is not { } row) return null;
         return row.Type == NpcType ? read(row) : 0;
     }

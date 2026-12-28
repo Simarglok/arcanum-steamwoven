@@ -147,6 +147,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
             if (host is null) control.RemoveThemeFontSizeOverride("font_size");
             else control.AddThemeFontSizeOverride("font_size", QuantityRowFontSize);
         if (focus is not null && focus.IsVisibleInTree() && !focus.HasFocus()) focus.GrabFocus();
+        // F10 hides the strip with the row in it first, which drops the focus the pad answers by.
+        else if (focus is null && _bar is not null && _quantityButtons[0].IsVisibleInTree()) _quantityButtons[0].GrabFocus();
     }
     /// <summary>The looted holder's entity, or null in the plain inventory view.</summary>
     public string? Holder => IsOpen ? _view?.Holder : null;
@@ -273,14 +275,14 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public AreaInventoryHeld? Held => _area.Held;
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
-    public void PutBackHeld() => _area.Hold(null);
+    public void PutBackHeld() => _area.PutBack();
 
     public void CloseView()
     {
         // ARC-UI-029: a question still up goes with the window (nothing moves).
         EndQuantity();
         // An item held on the cursor goes back first (0x575770, IW1): it never left its place.
-        _area.Hold(null);
+        _area.PutBack();
         _view = null; Hide(); _roundView.Visible = false;
         GetViewport().GuiReleaseFocus();
     }
@@ -511,7 +513,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public void AskQuantity(string name, int maximum, string? message = null)
     {
         // A held item goes back to its place first (0x575770, QW1).
-        _area.Hold(null);
+        _area.PutBack();
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
         // The strip's host shows with the row: the row takes the focus now, before the bars' next pass.
@@ -598,7 +600,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     {
         if (_panel is null) return;
         // ARC-UI-018: inside the part the interface bars leave free.
-        var (top, size) = AreaGameBarPanel.FreeArea(GetViewport().GetVisibleRect().Size);
+        var view = GetViewport().GetVisibleRect().Size;
+        var (top, size) = ArtMode ? AreaGameBarPanel.WindowArea(view) : AreaGameBarPanel.FreeArea(view);
         if (ArtMode)
         {
             // ARC-UI-051: the window's 800 × 400 at its place between the bars, scaled to the free part. ARC-UI-2615: the panel holds the frame

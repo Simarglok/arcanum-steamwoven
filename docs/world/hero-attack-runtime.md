@@ -169,7 +169,7 @@ taken), each to be checked against the requirements and read in the executable w
 | ARC-COMBAT-017 Thrown weapons | Done ([below](#thrown-weapons-arc-combat-017)): the "default throws" weapon (the throwing dagger 6072) leaves the hand at the attack, is checked with the throwing skill and its thrown range, flies hidden and lands where its projectile ends (ledger TW1–TW7); the original wields nothing again afterwards (TW3). |
 | ARC-COMBAT-018 Second projectile and scatter | Done ([below](#second-projectile-and-scatter-arc-combat-018)): a bow shot from expert training flies as two projectiles for one arrow, and a missed throw scatters from its target location (ledger PS1–PS6). |
 | ARC-COMBAT-019 Returning weapons | Done ([below](#boomerangs-arc-combat-019)): a boomerang stays in the hand, is checked with the thrown range of its own weight, keeps the hero from attacking while it is away, turns back at its first end, flies back striking nothing and is back where the hero stood at the turn; then the hero attacks again with auto attack (ledger BR1–BR7). |
-| ARC-COMBAT-023 Inventory throw | Done in the session ([below](#inventory-throw-arc-combat-023)): any held item thrown at a location as the inventory throws it, with the damage of its weight, its thrown range, the line of fire's struck critter, the scatter and the landing (ledger TT1–TT5); the viewer's cursor and press: ARC-UI-063, done ([terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063), TT6, TT7, CU7); since ARC-DEV-182 the press is the hero's throw goal 37 of the [goal table](../architecture/goal-table.md). |
+| ARC-COMBAT-023 Inventory throw | Done in the session ([below](#inventory-throw-arc-combat-023)): any held item thrown at a location as the inventory throws it, with the damage of its weight, its thrown range, the line of fire's struck critter or object, the scatter and the landing (ledger TT1–TT5; a door or other object, pressed or on the line, is hit without a roll, [R6465](../research/ledger/ARC-COMBAT-6465.md)); the viewer's cursor and press: ARC-UI-063, done ([terrain viewer](../rendering/terrain-viewer.md#inventory-throw-from-the-game-cursor-arc-ui-063), TT6, TT7, CU7); since ARC-DEV-182 the press is the hero's throw goal 37 of the [goal table](../architecture/goal-table.md). |
 
 ## Ranged hero attack (ARC-COMBAT-015)
 
@@ -390,7 +390,7 @@ again without one. A wielded boomerang away on its shot is refused (`WeaponInFli
 ARC-UI-086: an ammunition stack throws the units its lift asked for (`SessionHeroThrow.Count`, `SplitKind`): they are split off into a new
 made stack as the item leaves (the stack path of QW5, no remove check, no remove-item event, so the no-drop flag and that script do not
 refuse it), and that stack is the thrown item with the weight, range and damage of its units. Not ready: gold (the hero's coins are a counter,
-`AttackUnsupported`), a split stack's throw script with an insert-item script (refused, `ItemScriptUnsupported`; the item's own throw script with one runs it at the give-back since ARC-COMBAT-2183; the item's own throw and removal scripts run since ARC-COMBAT-1955, a split stack's throw script since ARC-COMBAT-2182), the target-less check (TT3), a non-critter blocker, the struck
+`AttackUnsupported`), a split stack's throw script with an insert-item script (refused, `ItemScriptUnsupported`; the item's own throw script with one runs it at the give-back since ARC-COMBAT-2183; the item's own throw and removal scripts run since ARC-COMBAT-1955, a split stack's throw script since ARC-COMBAT-2182), the struck
 object's alert and the landing's item event (PF10), the throw arc of an item's flight (PF11), and the hotkey bar's held item (ARC-UI-087: read in TT1; the viewer
 puts it on the game cursor and the session throws it as any listed item). The original's lost item when the throw start fails after the cursor was
 cleared (TT2) does not arise: the session refuses before the item leaves.
@@ -580,7 +580,8 @@ ledger [DA1–DA6](../research/ledger/combat.md#dying-animation-arc-render-040))
 - **Smoke** (stage `attack`): the killed NPC's dying animation draws its frames on the world clock, no pool lies before its dying
   goal ends, the last frame stays (`ARC-RENDER-040 smoke dying npc=… drawn=…`); the knockout plays the fall. When the stage's attacks knock the target out
   before the killing blow, the death is not played (it keeps the fall, above), so the stage checks that rule instead (`FallKept` of the lying show): the dying goal ends, no pool lies before, and the fall's last frame stays (`ARC-RENDER-040 smoke dying npc=… fall-kept`, ARC-DEV-083). It then kills the NPC at a middle frame of its fall, without and with the AI host (`ARC-COMBAT-5781 smoke fall-kill`; the raise after it must stand it up at once, ARC-COMBAT-6321; `ARC_AREA_FALL_KILL_CAPTURE=PREFIX` saves the views).
-- **Not ready**: the dying sounds (DA3), the dying goal's finish when
+- **Dying sound** (DA3): an NPC's (ARC-DEV-296) and the hero's play once where the dying animation starts, none for one that dies lying in its fall.
+- **Not ready**: the dying goal's finish when
   interrupted (DA6: the viewer holds the last frame after a map change or load), an NPC's get-up animation, and HD frames of the poses.
 
 ## Not ready

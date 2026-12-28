@@ -8,11 +8,11 @@ Ammunition stacks in hero and NPC lists merge by prototype, are spent one unit a
 
 a stack weighs `weight × count / 4`, gold 0 (ARC-WORLD-085).
 
-The windows show the unit count; the quantity window (as in the original, checked against the exe QW1–QW6) asks how many units of an ammunition stack to drop and how much gold or ammunition to take from a dead NPC, a container or a junk pile (the rest stays in the pile, ARC-UI-1328); "take all" takes stacks whole (ARC-UI-029);
+The windows show the unit count; the quantity window (as in the original, checked against the exe QW1–QW6) asks how many units of a gold pile or an ammunition stack to drop or to give to a dead NPC, a container or a junk pile; what the hero takes from one of these moves whole without a question (R5773-1, ARC-UI-6251); "take all" takes stacks whole (ARC-UI-029);
 
-the barter asks it for an ammunition stack in both directions (ARC-UI-3343).
+the barter asks it for an ammunition stack in both directions (ARC-UI-3343), and a companion's window for coins, its own and the hero's (ARC-UI-6453, R6453-1).
 
-Gold and ammunition are taken, dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1328, -1414, -3343).
+Gold and ammunition are dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1414, -3343).
 
 Gold and ammunition dropped on a tile where other items lie join the stack of their kind in the junk pile (ARC-WORLD-5774, R5774-1).
 
@@ -22,7 +22,7 @@ Evidence: `LootGiveStackStateTests`, `JunkPileStackMergeStateTests`, `JunkPileSt
 
 ## Left
 
-The loot window asks how many when the hero takes a stack; the original takes it whole ([#6251](https://github.com/Simarglok/arcanum-steamwoven/issues/6251)).
+None.
 
 ## Documents
 

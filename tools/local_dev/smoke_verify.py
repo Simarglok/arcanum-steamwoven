@@ -259,7 +259,7 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     if faults:
         for fault in faults:
             say(f"  STRUCTURE {fault}")
-        say(f"SMOKE verify-pr FAIL: {len(faults)} fault(s) against docs/architecture/code-structure.md in the lines this diff adds; correct them and run this check again")
+        say(f"SMOKE verify-pr FAIL: {len(faults)} fault(s) against docs/architecture/code-structure.md; correct them and run this check again")
         return 1
     entries, tree = smoke_history.recent(smoke_history.FILE_KEEP), smoke_history.work_tree()
     github = github_tests.Github(tree, base).answer

@@ -146,6 +146,29 @@ public sealed class AreaHeroWearArtTests
         CollectionAssert.AreEqual(new[] { 109, 103 }, Messages(session));
     }
 
+    // Ledger R6261-3 (0x574DD9): the occupant's want of room is told to the player.
+    [TestMethod]
+    public void An_occupant_the_pack_cannot_take_back_tells_the_player()
+    {
+        using var session = HalfOgre();
+        SessionWearArtCheck art = (_, _) => true;
+        EquipmentMutationResult Swap(string entity, HeroWearMessages messages, SessionInsertVerdict verdict, ISessionItemScriptHost? scripts = null) =>
+            AreaHeroWear.Equip(session, entity, EquipmentSlot.Weapon, Lookup(entity)!, art, _ => verdict, scripts, null, messages);
+        Swap(Sword, HeroWearMessages.Window, SessionInsertVerdict.NoRoom);
+        Assert.AreEqual(Sword, Worn(session, EquipmentSlot.Weapon));
+        Assert.AreEqual(0, Messages(session).Length, "an empty slot asks no room");
+        foreach (var scripts in new ISessionItemScriptHost?[] { null, new AreaItemScriptHost(session, [], null!) })
+        {
+            Swap(Axe, HeroWearMessages.Window, SessionInsertVerdict.NoRoom, scripts: scripts);
+            Assert.AreEqual(Sword, Worn(session, EquipmentSlot.Weapon));
+            CollectionAssert.AreEqual(new[] { 102 }, Messages(session));
+            Swap(Axe, HeroWearMessages.Hotkey, SessionInsertVerdict.NoRoom, scripts: scripts);
+            Assert.AreEqual(0, Messages(session).Length, "the hotkey's silence stays");
+        }
+        Assert.AreEqual(EquipmentRefusal.None, AreaHeroWear.Refusal(session, Facts[1]!, EquipmentSlot.Weapon, art));
+        Assert.AreEqual(0, Messages(session).Length, "another holder's item on a worn slot says nothing");
+    }
+
     private static int[] Messages(GameSessionOwner session) => session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
 
     // The auto switch's and the Trait restore's path: with a script host each move is made before the next slot is chosen.

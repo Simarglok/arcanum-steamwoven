@@ -114,7 +114,7 @@ public partial class TerrainViewerApp
             _mainMenuPanel.AcceptRequested += () => MainMenuCommand(() => _mainMenu!.Accept());
             // ARC-UI-3041: the kit's body of the shop and the editor tells the windows over it to skip their own backdrop.
             _mainMenuPanel.ShopKitChanged += SyncShopKit;
-            _mainMenuPanel.HintRequested += hint => { if (_mainMenu is { } menu) _mainMenuPanel.PointAt(menu.Texts, hint, MessageLogNow); };
+            _mainMenuPanel.HintRequested += hint => { if (_mainMenu is { } menu && AskingQuantityHost is null) _mainMenuPanel.PointAt(menu.Texts, hint, MessageLogNow); };
             _mainMenuPanel.NameClicked += () => MainMenuCommand(() => { _mainMenu!.BeginName(); return AreaMenuCommand.Nothing; });
             // ARC-UI-068: a press beside the name field ends its typing (NW8); without typing nothing changes and nothing is redrawn.
             _mainMenuPanel.PressedOutsideName += () =>
@@ -663,8 +663,9 @@ public partial class TerrainViewerApp
     {
         if (_mainMenu is null) return;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
-        // ARC-UI-3343 (QW4): the barter's quantity window in the opening shop owns the keys (Return accepts the count, not the shop under it; Escape cancels the question first).
-        if (_barterInShop && _barterPanel?.Asking == true)
+        // ARC-UI-3343 (QW4): the barter's quantity window in the opening shop owns the keys (Return accepts the count, not the shop under it). Escape cancels the question first;
+        // under the Original rules it is the menu's below and leaves the shop, which ends the question with no transfer (0x546EE0, ledger R6394-1).
+        if (_barterInShop && _barterPanel?.Asking == true && !(routed == Key.Escape && EscapeLeavesAskingShop))
         {
             if (routed == Key.Escape) { if (!key.Pressed && !key.Echo) _barterPanel.CancelQuantity(); }
             else HandleQuantityKey(key);
@@ -713,7 +714,7 @@ public partial class TerrainViewerApp
             }
         }
         if (key.Unicode is > 0 and < 0x10000 && !char.IsControl((char)key.Unicode) && _mainMenu.Window != AreaMenuWindow.PickCharacter)
-            MainMenuCommand(() => _mainMenu.Type((char)key.Unicode));
+            MainMenuCommand(() => _mainMenu.Type((char)key.Unicode, () => PlayBarSound(AreaGameBarLayout.MenuPressSound, "menu letter")));
     }
 
     // ARC-INPUT-2648: the keys whose press the open menu saw; only their release acts (reset when another menu instance is up).
@@ -721,11 +722,13 @@ public partial class TerrainViewerApp
     private AreaMenuWindow _menuKeysWindow;
     private readonly HashSet<Key> _menuKeysArmed = [];
 
+    private bool EscapeLeavesAskingShop => _scene.ActiveRules.Interface.EscapeLeavesAskingShop;
+
     private protected void HandleMainMenuPulse(IntentFrame intent)
     {
         if (_mainMenu is null) return;
-        // ARC-UI-3343: the same question in the opening shop takes the pad: cancel closes it, the pad moves over its buttons.
-        if (_barterInShop && _barterPanel is { Asking: true } asking)
+        // ARC-UI-3343: the same question in the opening shop takes the pad: cancel does what Escape does, the pad moves over its buttons.
+        if (_barterInShop && _barterPanel is { Asking: true } asking && !(intent.Cancel && EscapeLeavesAskingShop))
         {
             if (intent.Cancel) asking.CancelQuantity();
             else if (intent.MenuPressedDirection != 0) asking.Navigate(intent.MenuPressedDirection);

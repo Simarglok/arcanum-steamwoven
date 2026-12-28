@@ -51,6 +51,7 @@ public partial class TerrainViewerApp
             if (coins < 1) message = "not thrown: the hero holds no coin";
             else
             {
+                _sound.PlayReleasedItemSounds(item);
                 if (QuantityBar.Ask((int)SessionItemType.Gold, coins, takenFromLoot: false, takeAll: false) is { } count) FinishStackLift(move, count);
                 else AskQuantity(move);
                 return;
@@ -64,6 +65,7 @@ public partial class TerrainViewerApp
             else
             {
                 var move = new AreaQuantityMove(item, name, null, kind, line.Units) { ToCursor = true };
+                _sound.PlayReleasedItemSounds(item);
                 if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) FinishStackLift(move, count);
                 else AskQuantity(move);
                 return;
@@ -135,6 +137,7 @@ public partial class TerrainViewerApp
             RefreshReadyStatus();
             return;
         }
+        _sound.PlayItemSound(move.Item, _sound.DropSoundFacts(move.Item), AreaItemMoveSounds.Counted(move.Kind.Type));
         PutOnGameCursor(new(move.Item, move.Name, session, CurrentAreaMap, count, move.Kind), "round-view", false);
     }
 
@@ -185,7 +188,7 @@ public partial class TerrainViewerApp
         if (AreaObjectAtScreen(screen) is { } key && Flights.PressedRow(_areaSession!, key) is { } row
             && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession!, row)) is { } at)
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
-            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (AreaProjectileFlights.HeroThrowStruck reads its type).
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
             return (at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
@@ -454,7 +457,7 @@ public partial class TerrainViewerApp
         if (thrown.Refusal == AreaHeroThrowRefusal.NoFacts) { SetHeldThrowNotice("not thrown: its facts do not read here"); return null; }
         var (result, aimed, wearable) = (thrown.Result!, thrown.Aimed, thrown.Wearable);
         _lastHeldThrowForSelfTest = result;
-        GD.Print($"ARC-UI-063 throw item={held.Item} tile={tile.X},{tile.Y} struck={aimed?.Entity ?? "none"} disposition={result.Disposition}"
+        GD.Print($"ARC-UI-063 throw item={held.Item} tile={tile.X},{tile.Y} struck={thrown.AimedEntity ?? "none"} disposition={result.Disposition}"
             + $" failure={result.Failure} outcome={result.Attack?.Resolution?.Outcome.ToString() ?? "-"} shots={result.Shots.Count}"
             + $" destination={(result.Destination is { } d ? $"{d.X},{d.Y}" : "-")} cost={owner.QueryHeroThrowCost()}"
             + (result.ScriptDeclined ? " script-declined" : "") + (result.AmmunitionShort ? " out-of-ammunition" : "") + (result.Scripts.Count > 0 ? $" scripts={result.Scripts.Count}" : "") + (result.Messages.Count > 0 ? $" lines={result.Messages.Count}" : ""));
@@ -523,7 +526,7 @@ public partial class TerrainViewerApp
         if (_inventoryHost?.KnownRow(item) is { } row && Number(row, CurrentArtSlot) is { } own) return (own, true);
         // ARC-DEV-315: an item the session made has no row: its prototype's current art.
         if (_areaSession is { } session && AreaMadeItems.Art(session, item, prototype => PrototypeItems()?.Item(prototype)?.Art) is { } madeArt) return (madeArt, true);
-        return (KitArt(item), true);
+        return (_scene.Kit.ArtOf(item), true);
     }
 
     /// <summary>ARC-DEV-315: the stored fields of an item the session made (no row in any map: a copy of its prototype), or null for any other item.</summary>

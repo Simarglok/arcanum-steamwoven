@@ -10,7 +10,7 @@ It goes on from [GS5](npc-ai.md) (the copy), [BT4 and BT11](items.md#merchant-st
 | R6391-3 | restock 0x463C60, object list 0x440B40 (mask 0x5E2F88) | The merchant search lists no object that is destroyed (0x1) or off (0x2), and does list a body. A generator is off, so it never answers for its chest; its copy does. The first NPC found decides: a dead one or one the PC leads ends the search, nothing is restocked and the event is not queued again until the next window open. | Original |
 | R6391-4 | death 0x45DA20, destroy 0x43CCA0 | Neither reads or writes field 0x126 and neither touches the container: a death leaves the chest, its stock and its gold for the generator's next copy. | Original |
 | R6391-5 | teleport preparation 0x4D3D60 | The only writer of field 0x126 found by its number: a teleport, also one on the same map, sets it to nothing (NI7, FM6). A setter with a computed field number (0x452E40) was not followed. | Original; not modelled, below |
-| R6391-6 | object copy 0x406010, gold finder 0x4647D0 (GH1) | By R6391-1 the copy's gold handle (0xE8) and arrows handle (0xE9) still name the generator's own stacks, not the copied ones (an inference from the copy; the finder is GH1). | Found (open), below |
+| R6391-6 | object copy 0x406010, gold finder 0x4647D0 (GH1) | By R6391-1 the copy's gold handle (0xE8) and arrows handle (0xE9) still name the generator's own stacks, not the copied ones (an inference from the copy; the finder is GH1). | Original, confirmed and built: [R6402-1](ARC-WORLD-6402.md) |
 
 ## What is built
 
@@ -30,5 +30,5 @@ Nothing is saved for it, so a save made before the change has the chest at once 
 ## Limits
 
 - R6391-5 is not modelled for any NPC: one that was teleported and stands within 20 tiles of its chest again keeps it here.
-- R6391-6 shows in the Original setting `StaleGoldHandleSharesStack` only: [#6402](https://github.com/Simarglok/arcanum-steamwoven/issues/6402).
+- R6391-6 shows in the Original setting `StaleGoldHandleSharesStack` only: built by [#6402](ARC-WORLD-6402.md).
 - After a load the original lists the created critters by object slot, the older first while the slots are fresh ([VL10](scripts.md)), so a body can be found before its living successor and that one restock is lost. Ours keeps the newest first after a load too, the order VL10 chose for the project. The sector order of VL3 is not applied here: the session's critters come before the map's.

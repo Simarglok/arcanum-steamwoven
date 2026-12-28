@@ -150,6 +150,11 @@ def plan(rows: list, originals: dict, data: dict) -> list[dict]:
     return sheets
 
 
+def own_details(data: dict, row, found: list) -> list:
+    """The references without a workshop window picture that shows another item (`workshop_pictures_of_other_items`: item picture numbers)."""
+    return [pair for pair in found if pair[0] != "schematic-item" or row.number not in data.get("workshop_pictures_of_other_items", [])]
+
+
 def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Path | None = None, hold: str | None = None, folder: Path = PROMPTS, say=print) -> Path:
     import item_core as core
     import schematic_batch
@@ -170,7 +175,7 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
             soft = core.compose_sheet([originals[r.ident] for r in members], sheet["places"], sheet["key"], sheet["canvas"], soft=True)
             references, roles = [("ORIGINAL", "original.png", shape), ("SOFT", "soft.png", soft)], []
             for n, row in enumerate(members, 1):
-                for role, picture in pictures.details(row, accepted)[:DETAILS_ALONE if len(members) == 1 else DETAILS_SHARED]:
+                for role, picture in own_details(data, row, pictures.details(row, accepted))[:DETAILS_ALONE if len(members) == 1 else DETAILS_SHARED]:
                     file = f"cell{n}-{role}.png" if len(members) > 1 else f"{role}.png"
                     references.append((f"{role.upper()} {n}" if len(members) > 1 else role.upper(), file, schematic_batch.fitted(picture)))
                     roles.append((n, role, file))
@@ -227,7 +232,7 @@ def write_metrics(out: Path, new: dict) -> None:
     part.replace(path)
 
 
-def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=print) -> int:
+def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=print, inside: bool = False) -> int:
     """Every result of the batch into masters. A sheet without a result is named, never skipped quietly."""
     from PIL import Image
     import item_core as core
@@ -270,7 +275,7 @@ def build(batch: str, local_root: Path, out: Path, only: str | None = None, say=
             with Image.open(source) as small:
                 original = core.rgba(small)
             try:
-                master, report = core.make_master(picture, at, original, canvas, sheet["key"])
+                master, report = core.make_master(picture, at, original, canvas, sheet["key"], inside)
             except core.ItemPictureError as error:
                 say(f"{stem} {at['file']}: FAILED: {error}")
                 lost(at, sheet, f"no master: {error}", True)
@@ -512,6 +517,7 @@ def parser() -> argparse.ArgumentParser:
         add[name].add_argument("--only", help="SHEET,SHEET: ids of batch.json")
     add["inbox"].add_argument("--accepted", help="a folder of accepted masters: the item's other view is shown to the painter")
     add["inbox"].add_argument("--hold", help="the reason why the batch may not run yet")
+    add["build"].add_argument("--inside", action="store_true", help="a point or knob that runs over the frame by a rim's width is drawn whole inside it")
     add["build"].add_argument("--out", help="default: <local root>/work/item-pictures/<batch>")
     for name in ("variants", "sheet"):
         add[name].add_argument("--masters", required=True)
@@ -543,7 +549,7 @@ def run(args: argparse.Namespace) -> int:
         return size_survey(pictures, *part_of(args.part), say=lambda line: print(line, flush=True))
     root = schematic.checked_out_dir(local_root)
     if args.command == "build":
-        return int(build(args.batch, root, schematic.checked_out_dir(Path(args.out) if args.out else root / "work" / "item-pictures" / args.batch), args.only) > 0)
+        return int(build(args.batch, root, schematic.checked_out_dir(Path(args.out) if args.out else root / "work" / "item-pictures" / args.batch), args.only, inside=args.inside) > 0)
     if args.command == "refused":
         return set_aside(args.batch, root, args.only)
     rows = item_source.read_list(Path(args.list).expanduser())

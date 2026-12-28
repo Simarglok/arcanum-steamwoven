@@ -106,6 +106,8 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
             if (host is null) control.RemoveThemeFontSizeOverride("font_size");
             else control.AddThemeFontSizeOverride("font_size", QuantityRowFontSize);
         if (focus is not null && focus.IsVisibleInTree() && !focus.HasFocus()) focus.GrabFocus();
+        // F10 hides the strip with the row in it first, which drops the focus the pad answers by.
+        else if (focus is null && _bar is not null && _quantityButtons[0].IsVisibleInTree()) _quantityButtons[0].GrabFocus();
     }
 
     /// <summary>
@@ -114,7 +116,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     /// </summary>
     public void AskQuantity(string name, int maximum, string? message = null, string? entity = null)
     {
-        _area.Hold(null);
+        _area.PutBack();
         _area.HiddenEntity = entity;
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
@@ -294,14 +296,14 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     }
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
-    public void PutBackHeld() => _area.Hold(null);
+    public void PutBackHeld() => _area.PutBack();
 
     public void CloseView()
     {
         // ARC-UI-3343: a question still up when the window closes ends with it, nothing moves.
         if (_bar is not null) { _bar = null; _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null; SetOthersDisabled(false); }
         // ARC-UI-064: an item held on the cursor goes back first (0x575770, IW1): it never left its place.
-        _area.Hold(null);
+        _area.PutBack();
         View = null; _art = null; Hide(); _roundView.Visible = false;
         GetViewport().GuiReleaseFocus();
     }
@@ -462,7 +464,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
             // ARC-UI-064: the window's 800 × 400 at its place between the bars, scaled to the free part
             // (as the inventory window's original look).
             if (AreaInventoryGridArea.PlaceInZone(_panel, _area, GetViewport().GetVisibleRect().Size)) return;
-            var (top, free) = AreaGameBarPanel.FreeArea(GetViewport().GetVisibleRect().Size);
+            var (top, free) = AreaGameBarPanel.WindowArea(GetViewport().GetVisibleRect().Size);
             var frameWidth = 0f;
             for (var pass = 0; pass < 2; pass++)
             {

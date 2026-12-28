@@ -95,6 +95,8 @@ public static partial class GameSessionSnapshotCodec
         [113] = root => AddField(root, "$", "spellCollege", 0),
         // ARC-WORLD-5697: a save without the hero's pixel offset stands the hero on its tile's centre, as it did.
         [114] = root => AddField(root, "$", "heroOffset", null),
+        // The NPCs that wore a light item. An older save kept no such history: none, so the light of the map data stands as it did (ARC-RENDER-6242, schema 116).
+        [115] = root => AddField(Section(root, "inventory"), "$.inventory", "npcWornLight", new JsonArray()),
     };
 
     /// <summary>The schemas with an upgrade step to the next one, ascending: every schema from
