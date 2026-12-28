@@ -119,8 +119,15 @@ public partial class ViewerToolsApp
             // The fatigue packet: current fatigue to −3, as in the owner's report.
             var fatigue = session.QueryHeroLife()!.Status.Fatigue;
             Require(fatigue > 0 && !HeroLyingDown, $"the hero starts conscious and standing (fatigue {fatigue})");
+            var heldAtFall = HoldForPutBackSounds(session) ?? throw new InvalidOperationException("ARC-UI-6502: the hero holds nothing that can be lifted");
+            ProcessGameCursorItem();
+            Require(_gameCursorItem?.Item == heldAtFall, "a standing hero keeps the held item");
             session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = fatigue + 3 });
             Require(session.QueryHeroLife()!.Status is { IsUnconscious: true, IsDead: false }, "the packet left the hero unconscious");
+            ProcessGameCursorItem();
+            Require(_gameCursorItem is null, "the held item goes back in the frame of the fall");
+            RequireHeardItemSounds("the hero's fall with an item on the game cursor", $"drop {heldAtFall}");
+            GD.Print($"ARC-UI-6502 put back at the hero's fall: {heldAtFall}");
             for (var i = 0; i < 100 && _heroKnockdown.Stage != AreaKnockdownStage.Down; i++) Frame();
             Frame();
             Require(_heroKnockdown.Stage == AreaKnockdownStage.Down && _worldActor.DownPose is { Action: ActorDiagnosticAction.FallDown } pose && pose.Frame == profile.FallDown!.FramesPerGroup - 1

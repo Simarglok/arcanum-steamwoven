@@ -1,6 +1,6 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
 lines	GameSessionOwner	38921
-lines	TerrainViewerApp	32459
+lines	TerrainViewerApp	32263
 files	GameSessionOwner	181
 files	TerrainViewerApp	175
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
@@ -207,7 +207,6 @@ field-written-elsewhere	TerrainViewerApp._stickHeld	3
 field-written-elsewhere	TerrainViewerApp._streamKeptView	1
 field-written-elsewhere	TerrainViewerApp._talkOpenPending	1
 field-written-elsewhere	TerrainViewerApp._teleportMode	1
-field-written-elsewhere	TerrainViewerApp._throwOwner	1
 field-written-elsewhere	TerrainViewerApp._turnBasedNotice	2
 field-written-elsewhere	TerrainViewerApp._turnBasedSetting	1
 field-written-elsewhere	TerrainViewerApp._useOpenInventory	1
@@ -355,7 +354,6 @@ holds-large-class	TerrainViewerApp.CaveChangeHost holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.ClockLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.CompanionLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.DeathHost holds TerrainViewerApp	1
-holds-large-class	TerrainViewerApp.GameCursorItem holds GameSessionOwner	1
 holds-large-class	TerrainViewerApp.HeroMessagesLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.HoverLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.MapChangeLive holds GameSessionOwner	1
@@ -394,5 +392,6 @@ holds-large-class	TerrainViewerApp.ViewerScriptWritesLive holds TerrainViewerApp
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds GameSessionOwner	1
 holds-large-class	TerrainViewerApp.ViewerSpellMissileLive holds TerrainViewerApp	1
 holds-large-class	TerrainViewerApp.ViewerTileScriptLive holds TerrainViewerApp	1
+holds-large-class	ViewerCursorItem.GameCursorItem holds GameSessionOwner	1
 holds-large-class	ViewerEyeCandy holds GameSessionOwner	1	2026-12-26: weak table _eyeCandyHosts, moved as it is; owner, 2026-12-26
 holds-large-class	ViewerScene holds GameSessionOwner	1	2026-12-26: the client parts to come read the running game from this one object instead of holding the app (#5914); owner, 2026-12-26

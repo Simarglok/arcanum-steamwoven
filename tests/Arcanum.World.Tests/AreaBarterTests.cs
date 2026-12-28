@@ -669,10 +669,10 @@ public sealed class AreaBarterTests
             StringAssert.StartsWith(ware.Message, "refused:");
             CollectionAssert.AreEqual(new[] { line }, Told());
 
-            Assert.IsFalse(buying.Buy("axe", rightRelease: true).Moved);
+            Assert.IsFalse(buying.RefusedBeforeLift("axe", sell: false)!.Moved);
             CollectionAssert.AreEqual(new[] { line }, Told(), "Steamwoven gives the reason of a right release too");
             session.SelectRules(RuleMode.Original);
-            Assert.IsFalse(buying.Buy("axe", rightRelease: true).Moved);
+            Assert.IsFalse(buying.RefusedBeforeLift("axe", sell: false)!.Moved);
             Assert.AreEqual(0, Told().Length, "the original asks the ware's owner, so nobody is told");
             Assert.IsFalse(buying.Buy("axe").Moved);
             CollectionAssert.AreEqual(new[] { line }, Told(), "a drag tells under both");
@@ -684,6 +684,61 @@ public sealed class AreaBarterTests
         bolts.Settle(TradeDirection.PcBuys, bolts.View().Wares.Single(line => line.Entity == "bolts"),
             new(GameSessionDisposition.Changed, GameSessionFailure.None, "made:1", SessionInsertVerdict.NoRoom, session.Version) { OnTile = true });
         Assert.AreEqual(0, Told().Length, "no second message");
+    }
+
+    // Ledger R6261-4: the receiver is asked with the whole stack before the quote, the price, the coins and the quantity question.
+    [TestMethod]
+    public void A_right_released_stack_the_receiver_refuses_is_neither_quoted_nor_moved_nor_paid()
+    {
+        using var session = Session(vest: false, bolts: true);
+        int[] Told() => session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
+        var data = Data("{1}{4010 4020 7039}");
+        Assert.IsTrue(Barter(session, data, []).Buy("bolts", 5).Moved);
+        var own = Barter(session, data, []).View().Hero.Single(line => line.Stack).Entity;
+        var before = (session.Version, session.QueryGold(), session.QueryNpcGold("merchant"), MerchantBolts(session), session.QueryAmmo(own)!.Value.Units);
+        void Refused(AreaBarter barter, string item, bool sell, SessionInsertVerdict verdict, params int[] told)
+        {
+            var text = new AreaBarterText();
+            text.Say("kept");
+            var trade = barter.RefusedBeforeLift(item, sell);
+            Assert.IsNotNull(trade, item);
+            text.Take(trade);
+            Assert.AreEqual((false, verdict, "kept"), (trade.Moved, trade.Result.Verdict, text.Quote));
+            StringAssert.StartsWith(text.Message, "refused:");
+            CollectionAssert.AreEqual(told, Told());
+            Assert.AreEqual(before, (session.Version, session.QueryGold(), session.QueryNpcGold("merchant"), MerchantBolts(session), session.QueryAmmo(own)!.Value.Units));
+        }
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            session.SelectRules(mode);
+            before = before with { Version = session.Version };
+            foreach (var follower in new[] { false, true })
+            {
+                var selling = Barter(session, data, [], follower: follower, gridCheck: _ => SessionInsertVerdict.TooHeavy);
+                Refused(selling, own, sell: true, SessionInsertVerdict.TooHeavy, 101);
+                Refused(selling, SessionHeroGrid.GoldEntity, sell: true, SessionInsertVerdict.TooHeavy, 101);
+                var buying = new AreaBarter(session, new AreaInventoryHost([], _ => SessionInsertVerdict.TooHeavy), data, new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(1), follower),
+                    () => 50, _ => true, (entity, _) => entity);
+                foreach (var ware in new[] { "bolts", "coins", "axe" })
+                    Refused(buying, ware, sell: false, SessionInsertVerdict.TooHeavy, mode == RuleMode.Original ? [] : [101]);
+            }
+            var fits = Barter(session, data, [], gridCheck: _ => SessionInsertVerdict.Accepted);
+            Assert.IsNull(fits.RefusedBeforeLift(own, sell: true));
+            Assert.IsNull(fits.RefusedBeforeLift("bolts", sell: false));
+            Assert.IsNull(fits.RefusedBeforeLift("nothing", sell: false), "the trade's to refuse");
+        }
+    }
+
+    [TestMethod]
+    public void A_right_release_with_a_stock_chest_asks_the_chest_for_a_sale_and_the_hero_for_its_wares()
+    {
+        using var session = Session(chest: true, vest: true);
+        var host = new AreaInventoryHost([], _ => SessionInsertVerdict.NoRoom) { NpcGridInsertCheck = holder => holder == "merchant" ? _ => SessionInsertVerdict.TooHeavy : null };
+        var barter = new AreaBarter(session, host, Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false) { Container = "chest" }, () => 50, _ => true, (entity, _) => entity);
+        Assert.IsNull(barter.RefusedBeforeLift("kit:1", sell: true), "the chest has room; the merchant's own weight is not asked");
+        Assert.AreEqual(SessionInsertVerdict.NoRoom, barter.RefusedBeforeLift("chest-axe", sell: false)?.Result.Verdict);
+        Assert.AreEqual(SessionInsertVerdict.NoRoom, barter.RefusedBeforeLift("vest", sell: false)?.Result.Verdict, "a worn ware is the merchant's own");
+        Assert.AreEqual(SessionInsertVerdict.NoRoom, barter.RefusedBeforeLift("coins", sell: false)?.Result.Verdict, "so are its coins");
     }
 
     [TestMethod]

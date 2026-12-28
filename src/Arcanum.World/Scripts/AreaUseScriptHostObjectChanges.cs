@@ -50,11 +50,12 @@ internal sealed class ObjectChangePlans
 /// <summary>Destroy, kill and toggle state (off and on): one method per kind decides, before anything applies, whether the change can be made and by which step; <see cref="MakeObjectChange"/> only carries that step out.</summary>
 public sealed partial class AreaUseScriptHost
 {
-    // Known defect, kept until #6116 repairs it: a transform that neither the run's own transform nor the thrown-item host took (a run nested in a thrown item's) is planned as a toggle state.
+    // A transform is made by the run's own transform (FinishTransforming) or by the thrown-item host, never as a plain change: one that no host planned is refused.
     private ObjectChangePlan PlanObjectChange(ScrObjectStateRequest request) => request.Change switch
     {
         ScrObjectStateChange.Destroy => PlanDestroy(request.Object),
         ScrObjectStateChange.Kill => PlanKill(request.Object),
+        ScrObjectStateChange.Transform => ObjectChangePlan.Refuse($"transform of {request.Object.Code} into prototype {request.Value} was planned by no host"),
         _ => PlanToggle(request),
     };
 
