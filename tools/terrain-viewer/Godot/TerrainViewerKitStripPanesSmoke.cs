@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
         };
         if (kit is null) return;
         var panel = kit._panel._items[0].Rect;
-        var middles = kit.Faces._items.Select(item => item.Rect.GetCenter() - panel.Position).ToArray();
+        var middles = kit.Faces._items.Where(item => item.Art == 0).Select(item => item.Rect.GetCenter() - panel.Position).ToArray();
         require(middles.Length == buttons.Length && middles.Zip(wells).All(pair => pair.First.DistanceTo(pair.Second.GetCenter()) <= 0.05f), $"[{tag}] the {name} icons stand at their places in their wells: {string.Join(" ", middles)}");
         require(buttons.All(button => button.SelfModulate.A == 0 && button.Visible && button.MouseFilter == Control.MouseFilterEnum.Stop), $"[{tag}] the {name} buttons keep their places for the pointer");
     }

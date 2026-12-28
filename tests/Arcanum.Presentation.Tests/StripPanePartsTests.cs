@@ -42,4 +42,31 @@ public class StripPanePartsTests
             foreach (var layer in parts.Skip(1)) Assert.AreEqual((x + 0.0, y + 0.0, 38.0, 37.0), (Math.Round(layer.X, 6), Math.Round(layer.Y, 6), layer.Width, layer.Height), $"{layer.Part} of frame {frame}");
         }
     }
+
+    [TestMethod]
+    public void A_college_s_button_covers_its_socket_middle_on_middle_in_every_state()
+    {
+        var required = StripPaneParts.Required(SpellPaneRules.BackgroundArt).ToDictionary(part => part.Part);
+        Assert.AreEqual(1 + 3 * SpellPaneRules.Colleges, required.Count);
+        for (var college = 0; college < SpellPaneRules.Colleges; college++)
+        {
+            var art = SpellPaneRules.CollegeButtonArt(college)!.Value;
+            var circle = AreaKitRoundParts.Of(art)!.Value;
+            var faces = new HashSet<string>();
+            foreach (var frame in new[] { 0, 1, 2 })
+            {
+                var face = StripPaneParts.Button(art, SpellPaneRules.CollegeButtonX[college], SpellPaneRules.CollegeButtonY, frame).Single();
+                faces.Add(face.Part);
+                Assert.IsTrue(required[face.Part] is { MasterWidth: 84, MasterHeight: 84 });
+                // The sockets of the panel are the circles `domes` of tools/steamwoven_ui/strip_panes.py: 17.6 + 24.87 n, 17.9, their ring 12 units out.
+                Assert.AreEqual(17.6 + 24.87 * college, face.X + circle.Cx - SpellPaneRules.BackgroundX, 1e-4);
+                Assert.AreEqual(17.9, face.Y + circle.Cy - SpellPaneRules.BackgroundY, 1e-4);
+                Assert.AreEqual((24.0, 24.0), (face.Width, face.Height));
+            }
+            Assert.AreEqual(3, faces.Count, $"college {college} has a face of its own in every state");
+            Assert.IsTrue(Math.Abs(circle.CutRadius - 12f) < .35f, "the button's ring lies on the socket's");
+            var (x, y) = StripPaneParts.CollegeSocket(college);
+            Assert.IsTrue(Math.Abs(x - circle.Cx) < 1 && Math.Abs(y - circle.Cy) < 1.3, $"college {college} moves less than the pointer area's edge: {x - circle.Cx:F2}, {y - circle.Cy:F2}");
+        }
+    }
 }

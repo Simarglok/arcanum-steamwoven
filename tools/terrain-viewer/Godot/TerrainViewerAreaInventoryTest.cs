@@ -505,6 +505,7 @@ public partial class ViewerToolsApp
             using var shot = GetViewport().GetTexture().GetImage();
             if (shot.SavePng(capture) != Error.Ok) throw new InvalidOperationException("AREA_LOOT_CAPTURE_FAILED");
         }
+        if (first) await RequireRestedFillAsync("loot", area, Require);
         var dragged = "-";
         if (drag && view.LootGrid.FirstOrDefault(item => view.Loot.FirstOrDefault(line => line.Entity == item.Entity)?.StackKind is null
                 && AreaLootArtLayout.ItemRect(item, area.LootScroll) is not null) is { } taken)
