@@ -62,8 +62,29 @@ public partial class AreaDialogBoxView : Control
         ArgumentNullException.ThrowIfNull(art);
         // ARC-UI-1819: the textures of an art this view no longer shows are let go.
         Release();
+        if (!ReferenceEquals(_art, art)) _missingSaid.Clear();
         _art = art;
+        if (Visible) LayButtons();
     }
+
+    // The button arts the present art set lacks, each said once.
+    private readonly HashSet<int> _missingSaid = [];
+
+    /// <summary>The box's buttons that the art set holds frames for: one without its art is neither drawn nor pressed and is said once; the
+    /// keys, which the app reads, still answer. The game's own set is read all or nothing (<see cref="AreaDialogBoxContent"/>). (ARC-UI-6454)</summary>
+    private void LayButtons()
+    {
+        if (_art is not { } art) return;
+        var all = AreaDialogBoxLayout.Buttons(_kind);
+        var shown = all.Where(button => HasFrames(art, button.Art)).ToArray();
+        foreach (var (number, _, _, _) in all)
+            if (!HasFrames(art, number) && _missingSaid.Add(number)) GD.Print($"ARC-UI-6454 dialog box button art {number} missing: the button is not shown");
+        // The held and the lit button are indices into the buttons shown.
+        if (!shown.SequenceEqual(_buttons)) { _hovered = -1; _pressed = -1; }
+        _buttons = shown;
+    }
+
+    private static bool HasFrames(AreaDialogBoxArt art, int number) => art.Buttons.TryGetValue(number, out var frames) && frames.Count > 0;
 
     /// <summary>ARC-UI-3137: forgets the art (a module switch whose game folder has none), closing the box.</summary>
     public void ClearArt() { Release(); _art = null; Close(); }
@@ -96,12 +117,12 @@ public partial class AreaDialogBoxView : Control
     public void Show(string text, AreaDialogBoxKind kind, (int X, int Y) point)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var art = _art ?? throw new InvalidOperationException("ARC-WORLD-120: the dialog box art is not set");
+        if (_art is null) throw new InvalidOperationException("ARC-WORLD-120: the dialog box art is not set");
         if (!Visible || kind != _kind) { _hovered = -1; _pressed = -1; }
         (_text, _kind) = (text, kind);
         _lines = [];
         LayText();
-        _buttons = AreaDialogBoxLayout.Buttons(kind);
+        LayButtons();
         Position = new Vector2(point.X, point.Y);
         Visible = true;
         QueueRedraw();
