@@ -59,6 +59,8 @@ public sealed record SessionNpcThrow(SessionCritterCombat Thrower, string Item, 
 {
     public SessionCritterCombat? Struck { get; init; }
     public bool StruckHero { get; init; }
+    /// <summary>ARC-COMBAT-6465: the object that is no critter the line of fire stops at (a door, a wall, scenery): it is hit without a roll. Never with a struck critter.</summary>
+    public SessionThrowObject? StruckObject { get; init; }
     public CellCoord? StruckCell { get; init; }
     public SessionLineOfFire? LineOfFire { get; init; }
     /// <summary>ARC-COMBAT-2523 (ledger TW11): the light level 0..255 (255: full light) at <see cref="Target"/>, a term of the roll of a throw that names no struck critter (0x4C8430); null reads as full light.</summary>
@@ -144,8 +146,8 @@ public sealed partial class GameSessionOwner
     /// lands on the location. ARC-DEV-258: a generic item the NPC holds (a grenade) is not thrown here but flies (<see cref="ThrowNpcGeneric"/>). ARC-COMBAT-1717 (<see cref="SessionNpcThrow.Flight"/>): the thrown weapon flies
     /// too, decided now and struck later (the strike is <see cref="LandNpcShot"/>'s, a miss's stray strikes PF6, PF7 forced hits, the landing <see cref="LandThrownItem"/>, the item event at its end PF10); the result then names the shot
     /// (<see cref="SessionNpcThrowResult.Shots"/>) and its destination, with no landing and no damage yet. ARC-COMBAT-1761 (TW1, TW3): with <see cref="SessionNpcThrow.Scripts"/> the item's removal scripts (wield off for a worn item, remove-item) and its throw
-    /// script (point 6) run first, the thrower as the triggerer (<see cref="RunNpcThrowScripts"/>); a throw script that answers skip default throws nothing and puts the item back with the thrower (<see cref="SessionNpcThrowResult.ScriptDeclined"/>). NOT READY: a non-critter
-    /// blocker (the host names none), a thrown item other than the weapon the NPC wields and a generic item (a food, an ammunition, a key) or an item
+    /// script (point 6) run first, the thrower as the triggerer (<see cref="RunNpcThrowScripts"/>); a throw script that answers skip default throws nothing and puts the item back with the thrower (<see cref="SessionNpcThrowResult.ScriptDeclined"/>). NOT READY:
+    /// a thrown item other than the weapon the NPC wields and a generic item (a food, an ammunition, a key) or an item
     /// the session added to the NPC (no seed holds it), an item with a script at another point than those three (the insert-item script of the give-back included) and the unwear of its item spells. Refused before any roll: no hero
     /// (<see cref="GameSessionFailure.AttackUnavailable"/>), a cell outside 0 .. 2^24 − 1, a weight outside 0 ..
     /// <see cref="ThrowRules.MaxWeight"/>, a struck critter without its cell or both struck kinds, a no-drop item
@@ -165,7 +167,7 @@ public sealed partial class GameSessionOwner
         if (_hero is null) return Refused(GameSessionFailure.AttackUnavailable);
         var struck = request.StruckHero || request.Struck is not null;
         if (!SessionValidation.Entity(request.Item) || !DropCellFits(request.ThrowerCell) || !DropCellFits(request.Target) ||
-            request.StruckCell is { } at && !DropCellFits(at) || struck != request.StruckCell.HasValue || request.StruckHero && request.Struck is not null ||
+            request.StruckCell is { } at && !DropCellFits(at) || struck != request.StruckCell.HasValue || struck && request.StruckObject is not null || request.StruckHero && request.Struck is not null ||
             request.Weight is < 0 or > ThrowRules.MaxWeight || request.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || request.TargetLight is < 0 or > AttackRules.MaxLightLevel)
             return Refused(GameSessionFailure.InvalidAttack);
         // ARC-MAGIC-5723: what the NPC holds now, whatever brought it there. An item a critical or an earlier throw dropped, or one destroyed, is no longer the NPC's.

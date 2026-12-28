@@ -26,8 +26,8 @@ public sealed partial class AreaAiHost
     /// The item must be one the NPC holds (an item gone or taken fails, AG10). A <see cref="AreaAiNoticeKind.Throw"/> notice tells the
     /// viewer. ARC-DEV-258: a generic item (a grenade) flies as a projectile the scene launches (<see cref="AreaAiScene.LaunchThrown"/>; without a viewer it lands
     /// on the location at once), the thrower the event's parent. ARC-COMBAT-1717: a thrown weapon flies the same way when the scene can fly it (<see cref="AreaAiScene.LaunchThrown"/>): to the struck critter's tile (a hit, the strike is <see cref="LandShot"/>'s at the viewer's crossing) or free to the scatter tile (a miss); a flight that does not launch resolves at once, a decided hit striking first. ARC-COMBAT-1761: the item's removal and throw scripts run through the scene's item script host before the throw is decided (the session's <see cref="SessionNpcThrow.Scripts"/>); a throw script that
-    /// answers skip default throws nothing, puts the item back with the thrower and still answers true (the goal's action frame ran), with the printed lines and eye candy in the notice. NOT READY: a first blocker on the line that is a scenery, a wall,
-    /// a dead or unknown critter, and the hero on the line to another target (the line's map holds no hero): the item then lands on the
+    /// answers skip default throws nothing, puts the item back with the thrower and still answers true (the goal's action frame ran), with the printed lines and eye candy in the notice. ARC-COMBAT-6465: a door, wall, scenery or other object that stops the line is hit
+    /// without a roll (<see cref="StruckThingAt"/>). NOT READY: a first blocker on the line that is a dead or unknown critter, and the hero on the line to another target (the line's map holds no hero): the item then lands on the
     /// tile, striking nothing.
     /// </summary>
     [OriginalFunction(0x42AB90, OriginalFunctionScope.Partial)]
@@ -52,11 +52,13 @@ public sealed partial class AreaAiHost
             return false;
         }
         var struck = StruckAt(id, from, tile);
+        var thing = struck is null ? StruckThingAt(id, from, tile) : null;
         var hero = struck?.Who == Pc;
         var request = new SessionNpcThrow(thrower, item, weight, from, tile)
         {
             Struck = struck is { Who: { } who } && who != Pc ? Build(who) : null,
             StruckHero = hero,
+            StruckObject = thing?.Thrown,
             StruckCell = struck?.Cell,
             LineOfFire = struck is { } s && _scene.LineOfFire() is { } map ? LineTo(id, from, s.Cell, s.Key, map) : LocationLine(id, from, tile),
             // ARC-COMBAT-2523 (TW11): a throw that names no struck critter rolls as a throw at the location: the light of the tile and the line of fire's cost are its terms.
@@ -101,7 +103,7 @@ public sealed partial class AreaAiHost
             RegisterShotWeapon(shot, thrownWeapon);
             // ARC-COMBAT-1717: a thrown weapon flies to the struck critter (a hit) or the scatter tile (a miss); a generic item or an unstruck weapon, to the location.
             var destination = result.Destination ?? tile;
-            var flies = _scene.LaunchThrown?.Invoke(id, shot, from, destination) == true;
+            var flies = _scene.LaunchThrown?.Invoke(id, shot, from, destination, thing?.Row) == true;
             // A launch the projectile host refused has ended the shot already (the item stays on the thrower's cell); a shot still there lands on the location, and one that cannot is given up.
             var outcome = "flies";
             if (!flies)
@@ -110,7 +112,9 @@ public sealed partial class AreaAiHost
                 else
                 {
                     // ARC-COMBAT-1717 (PF1: no art, the hit resolves at once): a thrown weapon decided a hit strikes where the flight would have met it, then the item lands there.
-                    if (_session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget } decided) LandShot(id, shot, decided.Target == SessionNpcShotFacts.HeroTarget ? Pc : decided.Target);
+                    // ARC-COMBAT-6465: decided for the object on the line, it strikes that one and lands on its tile.
+                    if (thing is not null && _session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget }) destination = StrikeThingAtOnce(id, shot, thing) ?? destination;
+                    else if (_session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget } decided) LandShot(id, shot, decided.Target == SessionNpcShotFacts.HeroTarget ? Pc : decided.Target);
                     // A decided miss that resolves at once gives the victim its miss-path pass, as an unflown throw's did (ARC-DEV-292).
                     else if (attackedVictim is { } missed && attack!.Resolution!.Outcome != AttackOutcome.CriticalMiss && _session.QueryNpcShot(shot) is not null) Struck(missed);
                     if (_session.LandThrownItem(_session.Version, shot, destination).Disposition == GameSessionDisposition.Rejected) { _session.EndShot(shot); outcome = "given up"; }
@@ -125,14 +129,33 @@ public sealed partial class AreaAiHost
     /// <summary>The throw's struck critter (ARC-COMBAT-2425, ledger TW10, TW11): the original's throw goal built by an NPC (the attack starter, the grenade) holds a
     /// location and no target object, so the only critter a throw is launched at is the first object the line of fire from <paramref name="from"/> to the tile
     /// stops at (it skips every non-wall object of the target's own tile, so the critter standing on the tile, the hero included, is never named) when it is a living
-    /// critter the host knows (a walked NPC or a companion), with its cell and map key. Null when the line names no critter (a scenery or wall blocker among them: not ready):
-    /// the item then lands on the tile, striking nothing.</summary>
+    /// critter the host knows (a walked NPC or a companion), with its cell and map key. Null when the line names no critter (an object or wall blocker is <see cref="StruckThingAt"/>'s):
+    /// the throw is then one at the tile, striking nothing.</summary>
     private (string Who, CellCoord Cell, AreaObjectKey? Key)? StruckAt(string id, CellCoord from, CellCoord tile)
     {
         if (_scene.LineOfFire() is { } map && ShooterTrace(id, from, tile, map).Blocker is { } row)
             return EntityOf(row.Key) is { } blocker && blocker != id && Tile(blocker) is { } at && !DeadCritter(blocker)
                 && (Walks(blocker) || CompanionCell(blocker) is not null) ? (blocker, at, row.Key) : null;
         return null;
+    }
+
+    /// <summary>
+    /// The object that is no critter an NPC's throw hits without a roll (ARC-COMBAT-6465; 0x434F80, 0x4B3170; ledger R6465-7): the throw's goal holds a location only, so it is the line of fire's blocker: a wall, or a door,
+    /// window, container, scenery or trap the session can damage. Null for a clear line, a critter, or a host that knows no objects.
+    /// </summary>
+    private AreaHeroBlocker? StruckThingAt(string id, CellCoord from, CellCoord tile)
+    {
+        if (_scene.ObjectTarget is not { } objectOf || from == tile || _scene.LineOfFire() is not { } map || ShooterTrace(id, from, tile, map).Blocker is not { Type: not (15 or 16) } row) return null;
+        if (row.Type == 0) return new(AreaHeroBlockerKind.Wall, row);
+        return objectOf(row) is { Refusal: null, Object: not null, Kind: not DamageableObjectKind.Item } found ? new(AreaHeroBlockerKind.Object, row, Object: found) : null;
+    }
+
+    // A throw decided for an object that cannot fly strikes it at once; the tile the item then lands on, the object's (null: its row has none).
+    private CellCoord? StrikeThingAtOnce(string id, SessionShot shot, AreaHeroBlocker thing)
+    {
+        var weapon = StrikeWeaponOfShot(id, shot);
+        if (LandShotOnObject(id, shot, thing.Object, thing.Object is null, thing.Row) is { Disposition: not GameSessionDisposition.Rejected } landed) _scene.ObjectStruck(id, thing.Row, thing.Object, landed, weapon);
+        return thing.Row is { WorldX: { } x, WorldY: { } y } ? new(checked((int)x), checked((int)y)) : null;
     }
 
     // ARC-COMBAT-2523 (TW11): the line of fire to a throw's location with no struck critter (the blocker, if any, is no living critter, or it would be the struck one): its cost, never blocked, as the hero's.

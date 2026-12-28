@@ -19,7 +19,11 @@ public enum AreaHeroBlockerKind
 }
 
 /// <summary>The thing that stopped the hero's line of fire, as the blow takes it: <see cref="Critter"/> or <see cref="Object"/> by <see cref="Kind"/>.</summary>
-public sealed record AreaHeroBlocker(AreaHeroBlockerKind Kind, AreaObjectRecord Row, AreaCombatTarget? Critter = null, AreaObjectAttackTarget? Object = null);
+public sealed record AreaHeroBlocker(AreaHeroBlockerKind Kind, AreaObjectRecord Row, AreaCombatTarget? Critter = null, AreaObjectAttackTarget? Object = null)
+{
+    /// <summary>What the session's throw is told of it (ARC-COMBAT-6465).</summary>
+    public SessionThrowObject Thrown => new() { Target = Object?.Object, Item = Object?.Item, ItemFacts = Object?.ItemFacts, Wall = Kind == AreaHeroBlockerKind.Wall };
+}
 
 /// <summary>
 /// ARC-DEV-4725 (viewer rules slice S3 remainder (f)): what the hero's blow on the ranged path strikes (0x4B3170 with flag 0x200, ledger RA4): the line of fire to the aimed object, and what its blocker is. The viewer and

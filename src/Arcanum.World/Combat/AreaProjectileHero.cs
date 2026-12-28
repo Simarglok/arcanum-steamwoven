@@ -28,11 +28,27 @@ public sealed partial class AreaProjectileFlights
             if (live.IsCompanion(row.Key)) return (null, true);
             return live.Combat?.Target(owner, row.Key) is { Dead: false, Build.Combat: not null } npc ? (npc, false) : null;
         }
-        if (from != tile && live.HeroLineOfFire() is { } map && LineOfFireRules.Trace(from, 0, 0, tile, map, owner.Rules.Combat).Blocker is { } blocker)
+        if (ThrowLineBlocker(owner, from, tile) is { } blocker)
             return blocker.Type is 15 or 16 ? Critter(blocker) : null;
         if (pressed is { } key && PressedRow(owner, key) is { Type: 15 or 16 } named && !live.CritterDead(owner, live.Map, named))
             return Critter(named);
         return null;
+    }
+
+    // The object that stops the hero's line of fire to the tile. The tile's own objects never do, but its walls and closed portals on the crossed edge do (R6465-3).
+    private AreaObjectRecord? ThrowLineBlocker(GameSessionOwner owner, CellCoord from, CellCoord tile) =>
+        from != tile && live.HeroLineOfFire() is { } map ? LineOfFireRules.Trace(from, 0, 0, tile, map, owner.Rules.Combat).Blocker : null;
+
+    /// <summary>
+    /// The object that is no critter a throw at the tile is launched at (ARC-COMBAT-6465; 0x54ED30, 0x42AB90, 0x4B3C00, 0x4B3170; ledger R6465-1 to R6465-3): the line of fire's blocker of any type, else the pressed object: a door, window, container,
+    /// scenery, trap, or an item on the ground (which no line stops at). The dispatcher hits it without a roll. Null when a critter is the blocker or the press's object, for a press on a clear tile and for an object the session cannot damage (gone, a projectile).
+    /// </summary>
+    public AreaHeroBlocker? HeroThrowThing(GameSessionOwner owner, CellCoord from, CellCoord tile, AreaObjectKey? pressed)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if ((ThrowLineBlocker(owner, from, tile) ?? (pressed is { } key ? PressedRow(owner, key) : null)) is not { Type: not (15 or 16) } row) return null;
+        if (row.Type == 0) return new(AreaHeroBlockerKind.Wall, row);
+        return live.ObjectTargets?.Target(owner, row.Key, live.Trapped) is { Refusal: null } thing ? new(AreaHeroBlockerKind.Object, row, Object: thing) : null;
     }
 
     /// <summary>The row a press on the shown map names: the map's own, else a critter's the session created there and has not destroyed (ARC-MAGIC-5630: it has no map row, the combat host reads it by its key; ledger TT6:
@@ -110,6 +126,9 @@ public sealed partial class AreaProjectileFlights
                 LineOfFire = HeroShotLine(owner, from, aimed.Row),
             };
         }
+        // ARC-COMBAT-6465: an object that is no critter, pressed or on the line, is hit without a roll.
+        var thing = aimed is null ? HeroThrowThing(owner, from, ask.Tile, ask.Pressed) : null;
+        if (thing is not null) request = request with { StruckObject = thing.Thrown };
         // ARC-COMBAT-2435 (TW11): a throw that names no critter rolls as a throw at the location: the light of the tile and the line of fire's cost are its terms (the blocker, if any, is no living critter, or it would be the struck one); the line
         // also serves a throw that falls back to the location after its scripts ran.
         var locationLine = new SessionLineOfFire(from != ask.Tile && live.HeroLineOfFire() is { } lineMap ? Math.Min(LineOfFireRules.Trace(from, 0, 0, ask.Tile, lineMap, owner.Rules.Combat).Cost, AttackResolver.MaxMagnitude) : 0, false);
@@ -124,7 +143,7 @@ public sealed partial class AreaProjectileFlights
         }
         // ARC-COMBAT-1955: the scripts ran, the session threw at the location itself because the struck critter refused: no struck critter is left.
         if (aimed is not null && result.AtLocation) aimed = null;
-        return new(AreaHeroThrowRefusal.None, result, aimed, facts, wearable, range);
+        return new(AreaHeroThrowRefusal.None, result, aimed, facts, wearable, range) { Thing = result.AtLocation ? null : thing };
     }
 
     /// <summary>The line of fire from <paramref name="from"/> to <paramref name="target"/> as a shot reads it (its cost and whether another object blocks, ledger RA4); null without a line-of-fire map.</summary>
@@ -149,8 +168,8 @@ public sealed partial class AreaProjectileFlights
             live.AiBuilt?.HeroAttacked(aimed.Entity, live.Inventory?.WeaponNoise(owner, ask.Item, live.KitDurability) ?? Loudness.Normal);
         foreach (var shot in result.Shots)
             // ARC-COMBAT-2435: a hit with no struck critter flies to its tile and strikes nothing (the targetless hit shot, ProjectileRules.Cross); a miss flies toward its scattered tile and strikes what it passes.
-            FlyHeroShot(shot, result.Destination ?? ask.Tile, art, unfaced, thrown.Range, hit, aimed?.Row ?? HeroRow,
-                aimed is null ? null : new HeroShotCritter(aimed, null), null, result.Destination is not null,
+            FlyHeroShot(shot, result.Destination ?? ask.Tile, art, unfaced, thrown.Range, hit, aimed?.Row ?? thrown.Thing?.Row ?? HeroRow,
+                aimed is null ? null : new HeroShotCritter(aimed, null), thrown.Thing?.Object, result.Destination is not null,
                 sizeArc: thrown.Facts!.Kind.Type != SessionItemType.Weapon, weaponPrototype: weaponPrototype);
     }
 

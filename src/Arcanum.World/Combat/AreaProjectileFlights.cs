@@ -192,7 +192,8 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// item's own art unfaced, not on the size arc (the parent item is a weapon); the item lands where it ends and its event goes off there. False when the thrower has no row (<see cref="CritterRow"/>), the item has no row and
     /// is no item the session made or laid down for the flight (ARC-DEV-315, ARC-MAGIC-5723: its art is its prototype's), the struck critter has none, or the flight did not launch (the AI host then lands the item at once, a decided hit striking first).
     /// </summary>
-    public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination)
+    /// <param name="thing">ARC-COMBAT-6465: the row of the object or wall that stops the line of fire, which the throw was decided to hit; it is struck where the flight leaves its tile (<see cref="AreaAiHost.LandShotOnObject"/>).</param>
+    public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination, AreaObjectRecord? thing = null)
     {
         if (live.Session is not { } owner || live.MapRows is null || CritterRow(owner, thrower) is not { } row
             || owner.QueryThrownShot(shot) is not { } thrown) return false;
@@ -217,7 +218,9 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
             ? decided.Value.Target == SessionNpcShotFacts.HeroTarget ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : decided.Value.Target : null;
         var targetless = !hit || aimedId is null;
         var aimed = row;
-        if (aimedId is not null && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
+        if (aimedId is null) thing = null;
+        if (thing is not null) aimed = thing;
+        else if (aimedId is not null && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc)
         {
             if (CritterRow(owner, aimedId) is not { } aimedRow) return false;
             aimed = aimedRow;
@@ -229,15 +232,17 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
         {
             Shot = shot, Owner = owner, Map = live.Map, Target = aimed, TargetSeen = live.LiveCell(owner, aimed), Thrower = row, Shooter = weapon ? row : null, Destination = destination, Art = art,
             Flight = new(from, from, [(0, 0)], 1, from, 0, 0, 0), State = new(hit, targetless, thrown.Range), Thrown = thrown, Targetless = targetless, SizeArc = !isWeapon,
+            Object = thing is null or { Type: 0 } ? null : live.ObjectTargets?.Target(owner, thing.Key, live.Trapped),
             // ARC-RENDER-2035 (PF4): a thrown weapon (type 5) flies at the pace of its own projectile-speed entry; any other thrown item at the default.
             StepsPerTick = live.WeaponFlightSteps(!isWeapon ? null : live.ItemRow(thrown.Item) is { } paced ? paced.Type == 5 ? paced.PrototypeNumber : null
                 : AreaMadeItems.ThrownKind(owner, thrown.Item, thrower) is { Type: SessionItemType.Weapon } made ? made.Prototype : null),
-            Launched = new(aimedId ?? thrower, false, false, weapon ? thrower : null, thrower),
+            // A wall has no entity a save could name (as an arrow's).
+            Launched = new(thing is { Type: 0 } ? null : aimedId ?? thrower, false, thing is { Type: not 0 }, weapon ? thrower : null, thrower),
         };
         // A weapon's refused launch leaves its shot to the AI host (the hit strikes at once, the item lands); a generic item's ends it (the item stays on the thrower's cell).
         _npcShotLaunching = weapon && !generic ? shot.Id : null;
         bool launched;
-        try { launched = live.Host().Launch(projectile, from, hit && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc ? aimedId : null); }
+        try { launched = live.Host().Launch(projectile, from, hit && aimedId != Arcanum.Simulation.Ai.AiSchedulerRules.Pc && thing is not { Type: 0 } ? aimedId : null); }
         finally { _npcShotLaunching = null; }
         if (!launched)
         {
