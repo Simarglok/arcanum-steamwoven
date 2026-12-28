@@ -5,6 +5,7 @@ using Arcanum.Data.Combat;
 using Arcanum.Data.Content;
 using Arcanum.Data.Maps;
 using Arcanum.Data.Scripts;
+using Arcanum.Scripting.Scr;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -28,7 +29,10 @@ public sealed class SpelledItemMovesCensusRealDataTests
         foreach (var entry in content.Names.Names)
             if (content.Script(entry.Number) is { Status: ScriptContentStatus.Read, Program: { } program })
                 foreach (var action in program.Lines.SelectMany(line => new[] { line.OnTrue, line.OnFalse }).Where(action => action.Type == ScrCatalogue.Action.DestroyItemNamed))
+                {
+                    Assert.AreEqual((int)ScrValueKind.Number, action.Kind(0), $"script {entry.Number} names the item by a constant");
                     Add(destroyed, action.Value(0), entry.Number);
+                }
         var handed = new SortedDictionary<int, SortedSet<int>>();
         foreach (var key in stack.Keys().Where(k => k.EndsWith(".dlg", StringComparison.Ordinal)))
             foreach (var record in DlgReader.Read(stack.Read(stack.Resolve(key).Winner!).Bytes!, new DlgReaderOptions { Mode = DlgReadMode.Original }).Records)
@@ -71,7 +75,7 @@ public sealed class SpelledItemMovesCensusRealDataTests
         Assert.AreEqual(102, handed.Count);
         // The named destroy asks for one food only: never worn, and the use that casts its spell destroys it, so no run has it as its source.
         CollectionAssert.AreEqual(new[] { "name 3608 type 9 spells 172 by 1644,2834" }, Met(destroyed));
-        // The hand-over takes two weapons (prototypes 6134 and 6132) and a generic item besides food; the takers of the last two are fences, whose own lists the hero can fill by selling.
+        // The hand-over takes two weapons (prototypes 6134 and 6132) and a generic item besides food.
         CollectionAssert.AreEqual(new[] { "name 2020 type 5 spells 9,6,4 by 1625", "name 2028 type 5 spells 62 by 1930", "name 5643 type 14 spells 115 by 1929" }, Met(handed).Where(line => !line.Contains(" type 9 ", StringComparison.Ordinal)).ToArray());
         CollectionAssert.AreEqual(new[] { (2000, "") }, throwing.Keys.ToArray(), "no weapon that throws by default holds a spell");
     }

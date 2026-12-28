@@ -148,8 +148,9 @@ The hero's inventory moves take an optional `ISessionItemTriggers` like `Equip` 
   wield-off script. A refused move runs none of them; an executor that takes the item away ends the move (`StaleVersion`, nothing paid).
   Without executors a source of a run or a marked worn item is refused (`ItemEffectUnsupported`). An ammunition item merged into the
   recipient's stack is deleted with the move, or after its scripts when it has any; no installed ammunition carries item spells.
-  A dialog's refused hand-over (TK2, `SettleRefusedHandover`) makes the same steps through the standing executors before the item is destroyed (0x43CCA0) or laid on the NPC's cell (0x466E00, 0x466E50): both
+  A dialog's refused hand-over of the hero's own item (TK2, `SettleRefusedHandover`) makes the same steps through the standing executors before the item is destroyed (0x43CCA0) or laid on the NPC's cell (0x466E00, 0x466E50): both
   ends go through the same removal ([R6488-1](../research/ledger/ARC-MAGIC-6488.md)). A step that takes the item from the hero, or moves the hero to another map, leaves nothing to settle and the dialog goes on.
+  The game does not reach it until [#6504](https://github.com/Simarglok/arcanum-steamwoven/issues/6504): its dialogs hand over with a check that accepts every item. A follower's item (`SettleRefusedHandoverOf`) runs no spell steps yet and is refused as the source of a run (same issue).
 - Without a host the moves run no executor; no installed record fires on a pickup or a drop (census), so only the removal's ending
   of runs is visible in the installed game. No viewer or dialog caller passes a host yet (the viewer's pickup and loot, the dialog
   `IN` port).
