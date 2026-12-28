@@ -16,11 +16,15 @@ In the viewer a pile is drawn with the art of prototype 3043, opens in the loot 
 
 Piles of the map's data take, give and dissolve as the session's do (ARC-DEV-310, ARC-AI-1486), and the remove-item scripts run on a sweep (ARC-SCRIPT-2879, -3281).
 
+An item given to a pile of the map's data decays in two days too, and a taken one loses the event (ARC-WORLD-6254, R6254-1).
+
 Gold and ammunition join the stack of their prototype in the pile, by a drop and as a new pile gathers the loose items (ARC-WORLD-5774, R5774-1, R5774-2).
 
-Evidence: `JunkPileStackMergeStateTests`, `ItemDecayStateTests`, `JunkPileStateTests`, `MapJunkPileStateTests`, smoke stage `junk`.
+Evidence: `JunkPileStackMergeStateTests`, `ItemDecayStateTests`, `JunkPileStateTests`, `MapJunkPileStateTests`, `MapPileDecayStateTests`, smoke stage `junk`.
 
 ## Left
+
+A junk pile of the map's data does not dissolve when an item in it decays, nor at the close with a given item in it ([#6495](https://github.com/Simarglok/arcanum-steamwoven/issues/6495)).
 
 An item with an insert-item script lies beside the pile ([#6247](https://github.com/Simarglok/arcanum-steamwoven/issues/6247)); one with a get script too, but no installed item has one ([#6248](https://github.com/Simarglok/arcanum-steamwoven/issues/6248)).
 
