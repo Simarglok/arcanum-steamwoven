@@ -48,7 +48,9 @@ public sealed partial class AreaAiHost
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
         // A leaver outside the scene's window keeps the row it had as a follower.
         foreach (var (entity, held) in left)
-            if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
+            // A created one that the session destroyed is nobody's: SyncCreated does not know it as its own and would leave it among the NPCs.
+            if (CreatedGone(entity)) Movers.Remove(entity);
+            else if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
         RosterChanged();
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
         _scene = _scene with { LedOut = now.LedOut, Shared = _scene.Shared with { Followers = now.Shared.Followers } };

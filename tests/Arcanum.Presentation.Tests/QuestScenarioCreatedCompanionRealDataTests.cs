@@ -74,6 +74,14 @@ public sealed class QuestScenarioCreatedCompanionRealDataTests
         Assert.IsFalse(InGroup(world, pet), "a dead one is no body of the group");
         Assert.AreEqual(AiGateStop.Dead, Pass(world, pet), "its pass ends as dead");
         Assert.AreSame(host, world.Ai, "its death keeps the AI host");
+
+        var other = session.CreateObject(session.Version, SessionCreatedKind.Critter, Creature, new(world.MapNumber), world.HeroCell).Object!.Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, other).Disposition, "another joins");
+        world.Frames(2);
+        AssertCompanion(world, other, "the other");
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DestroyCreatedObject(session.Version, other).Disposition, "a script destroys it");
+        world.Frames(1);
+        Assert.IsTrue(!InGroup(world, other) && world.Ai.NpcCell(other) is null && !world.Ai.RunCompanions.Contains(other), "the frame after, neither the group nor the AI host holds it");
     }
 
     private static bool InGroup(QuestWorld world, string entity) => world.Group()?.Companions.Any(c => c.Entity == entity) == true;

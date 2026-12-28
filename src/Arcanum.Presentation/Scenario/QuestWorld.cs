@@ -381,6 +381,11 @@ public sealed partial class QuestWorld : IDisposable
     }
 
     // The viewer's AreaAiHostNow for a changed group (ARC-COMBAT-4135): the host goes on, and no run or untaken notice of another critter is lost.
+    private void TakeChangedGroup()
+    {
+        if (_ai is { } host && _aiStale) { _aiStale = false; RegroupAi(host); }
+    }
+
     private void RegroupAi(AreaAiHost host)
     {
         if (host.Regroup(AiScene()) > 0) host.ScheduleTicks();
@@ -442,7 +447,7 @@ public sealed partial class QuestWorld : IDisposable
             DropEndedAttack();
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
             // The viewer's AreaAiHostNow (asked at each use): a changed set of companions is taken by the AI host lazily, on the next use after the group was bound again (CompanionsChanged).
-            if (_ai is not null && _aiStale) { _aiStale = false; RegroupAi(_ai); }
+            TakeChangedGroup();
             DriveCompanions();
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));
