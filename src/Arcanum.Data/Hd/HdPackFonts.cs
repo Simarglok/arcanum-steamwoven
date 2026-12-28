@@ -19,7 +19,7 @@ public enum HdPackFontStatus
 /// <param name="Data">The whole font file, checked; null unless <see cref="HdPackFontStatus.Found"/>.</param>
 public sealed record HdPackFontRead(HdPackFontStatus Status, HdPackFont? Font = null, byte[]? Data = null);
 
-/// <summary>ARC-UI-6531: the font files of the player's own in a pack, listed in <c>fonts/fonts.json</c> beside the manifest (docs/formats/hd-pack.md, Font
+/// <summary>The font files of the player's own in a pack (ARC-UI-6531), listed in <c>fonts/fonts.json</c> beside the manifest (docs/formats/hd-pack.md, Font
 /// files), so a pack without them and an older reader are as before. List, paths and files are untrusted: every refusal is a status, nothing is thrown for
 /// pack content, and a font is checked only as far as its table directory (the text engine parses it).</summary>
 public sealed partial class HdPackFonts

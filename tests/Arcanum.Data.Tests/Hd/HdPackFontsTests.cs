@@ -5,7 +5,7 @@ using Arcanum.Data.Hd;
 
 namespace Arcanum.Data.Tests.Hd;
 
-/// <summary>ARC-UI-6531: the player's font files in a pack, on a synthetic table directory (no real font).</summary>
+/// <summary>The player's font files in a pack (ARC-UI-6531), on a synthetic table directory (no real font).</summary>
 [TestClass]
 public sealed class HdPackFontsTests
 {
