@@ -17,6 +17,18 @@ internal sealed partial class ViewerSound
     private (string Item, SoundItem? Facts)? _clicked;
     private InventoryMutationResult? _answered;
 
+    /// <summary>The sound asked for after every trade or gift that did not fail (0x579515); no installed sound list holds it.</summary>
+    internal const int TradeSound = 8158;
+    /// <summary>The trade sounds asked for last: the tools count them.</summary>
+    internal readonly Queue<int> _tradeSounds = new();
+
+    internal void PlayTradeSound()
+    {
+        if (_tradeSounds.Count == 16) _tradeSounds.Dequeue();
+        _tradeSounds.Enqueue(TradeSound);
+        PlayInterfaceSound(TradeSound, "barter trade");
+    }
+
     /// <summary>A window's doll and grid sounds from now on: an item lifted plays its pickup sound, one that goes back by itself its drop sound.</summary>
     internal void SoundItemsOf(AreaInventoryGridArea area, Func<string, int?> prototype)
     {

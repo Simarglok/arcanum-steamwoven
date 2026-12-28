@@ -157,7 +157,7 @@ public partial class TerrainViewerApp
         {
             result = AreaLootMoves.GiveStack(session, _inventoryHost!, receiver, move.Item, move.Kind, count);
             message = AreaLootMoves.GivenText(result.Value, move.Name, count);
-            if (result.Value.Disposition == GameSessionDisposition.Changed) PlayBarterTradeSound(); // the transfer sound 8158 (0x57950E)
+            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayTradeSound(); // the transfer sound 8158 (0x57950E)
         }
         else if (!HeroLocationKnown()) message = "not dropped: the hero's tile is not known here";
         else
