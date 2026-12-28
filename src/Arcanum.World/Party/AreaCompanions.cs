@@ -59,7 +59,7 @@ public static class AreaCompanionPlacement
 
     /// <summary>
     /// Where the session recorded the NPCs that stand on <paramref name="map"/>, for the AI host: the place the host left each on, else the companion cell of one that has no such place: the body of a companion that
-    /// died on its home map is the host's again and lies where it died (ledger CW11). The two never disagree but in an older save, where the host's place is the later one.
+    /// died on its home map is the host's again and lies where it died (ledger CW11). The two never disagree but in an older save: there the host's place is the later one when the body was pulled, but may be the older one of a follower that joined before ARC-WORLD-5873; the records do not tell the cases apart.
     /// </summary>
     internal static IReadOnlyList<SessionNpcPlace> StandingPlaces(GameSessionOwner session, SessionMapId map)
     {
