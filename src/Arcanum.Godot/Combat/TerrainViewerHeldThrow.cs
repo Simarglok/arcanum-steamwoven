@@ -166,14 +166,14 @@ public partial class TerrainViewerApp
     /// <summary>A mouse release over the bars or the game view with an item on the cursor (<see cref="HeldCursorRelease"/>); true when the item went back. The message window's scroll areas have their own (<see cref="PutBackAtScroll"/>).</summary>
     private bool GameCursorReleased(bool left, Vector2 at, bool overSlot)
     {
-        if (_gameCursorItem is not { } held || GameCursorThrowPending || WorldModal || ConversationOpen || AnotherHasTheTurn || GameBarActive && _gameBarPanel!.MessageLog.ScrollAreaAt(at)) return false;
-        var kind = HeldCursorRelease.Decide(held.Count is not null, left, OutsideGameViewWindow(at), overSlot);
+        if (_gameCursorItem is not { } held || GameCursorThrowPending || WorldModal || ConversationOpen || left && GameBarActive && _gameBarPanel!.MessageLog.ScrollAreaAt(at)) return false;
+        var kind = HeldCursorRelease.Decide(held.Count is not null, left, OutsideGameViewWindow(at), overSlot, AnotherHasTheTurn);
         if (kind == HeldCursorReleaseKind.Drag) _gameCursorItem = held with { Dragged = true };
         else if (kind == HeldCursorReleaseKind.PutBack) PutBackGameCursorItem("released over the bar");
         return kind == HeldCursorReleaseKind.PutBack;
     }
 
-    private bool PutBackAtScroll() { var held = _gameCursorItem is not null; PutBackGameCursorItem("released on the message window"); return held; }
+    private bool PutBackAtScroll() { var goes = _gameCursorItem is not null && !AnotherHasTheTurn && !GameCursorThrowPending; if (goes) PutBackGameCursorItem("released on the message window"); return goes; }
     private bool GameCursorThrowPending => _gameCursorItem is { } held && HeroRunsHost()?.ThrowRun?.Bottom.Item == held.Item; // the press threw it; the swing's start empties the cursor
 
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>

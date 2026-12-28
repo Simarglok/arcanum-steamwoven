@@ -27,14 +27,14 @@ public partial class ViewerToolsApp
         }
         // ARC-UI-3902: the engine can take a hover away at any frame (see BarSmokePointer): no frame runs between a motion and what it lights or writes.
         void Move(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-        async Task Click(Vector2 at)
+        async Task Click(Vector2 at, MouseButton button = MouseButton.Left)
         {
             Move(at);
             foreach (var pressed in new[] { true, false })
             {
                 GetViewport().PushInput(new InputEventMouseButton
                 {
-                    ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0,
+                    ButtonIndex = button, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = !pressed ? 0 : button == MouseButton.Left ? MouseButtonMask.Left : MouseButtonMask.Right,
                 });
             }
             // ARC-DEV-3691: no frame between press and release, so no press is left held in the window's GUI across a frame.
@@ -65,11 +65,11 @@ public partial class ViewerToolsApp
         Require(view.ShownTextForSelfTest() == Line(2) && (_audio is null || _interfaceSoundsPlayed == played + 4), "the lower half showed the newer entry, silently");
 
         // With an item on the game cursor a click on either area puts it back and scrolls nothing (ledger ARC-UI-6502).
-        foreach (var (area, centre) in new[] { ("upper", view.OlderCentreForSelfTest()), ("lower", view.NewerCentreForSelfTest()) })
+        foreach (var (area, centre, button) in new[] { ("upper", view.OlderCentreForSelfTest(), MouseButton.Left), ("lower", view.NewerCentreForSelfTest(), MouseButton.Left), ("upper", view.OlderCentreForSelfTest(), MouseButton.Right) })
         {
             var held = HoldForPutBackSounds(_areaSession!) ?? throw new InvalidOperationException("ARC-UI-6502: the hero holds nothing that can be lifted");
-            await Click(centre);
-            Require(_gameCursorItem is null && view.ShownTextForSelfTest() == Line(2), $"a click on the {area} area puts the held item back and scrolls nothing ({_gameCursorItem?.Item}, '{view.ShownTextForSelfTest()}')");
+            await Click(centre, button);
+            Require(_gameCursorItem is null && view.ShownTextForSelfTest() == Line(2), $"a {button} click on the {area} area puts the held item back and scrolls nothing ({_gameCursorItem?.Item}, '{view.ShownTextForSelfTest()}')");
             RequireHeardItemSounds($"the {area} scroll area with an item on the game cursor", $"drop {held}");
         }
         GD.Print("ARC-UI-6502 put back at the message window's scroll areas PASS");

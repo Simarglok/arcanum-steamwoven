@@ -17,5 +17,14 @@ public sealed class HeldCursorReleaseTests
     [DataRow(true, true, false, false, HeldCursorReleaseKind.None, DisplayName = "coins, left, over the world: the press threw them")]
     [DataRow(false, false, false, false, HeldCursorReleaseKind.None, DisplayName = "right, over the world: the world's own put back")]
     public void ARelease(bool counted, bool left, bool overBar, bool overSlot, HeldCursorReleaseKind expected) =>
-        Assert.AreEqual(expected, HeldCursorRelease.Decide(counted, left, overBar, overSlot));
+        Assert.AreEqual(expected, HeldCursorRelease.Decide(counted, left, overBar, overSlot, otherTurn: false));
+
+    [TestMethod]
+    public void OnAnotherCrittersTurnOnlyCoinsOnASlotGoBack()
+    {
+        Assert.AreEqual(HeldCursorReleaseKind.PutBack, HeldCursorRelease.Decide(true, true, true, true, otherTurn: true));
+        Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(true, true, true, false, otherTurn: true));
+        Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(false, false, true, false, otherTurn: true));
+        Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(false, true, true, false, otherTurn: true));
+    }
 }
