@@ -113,6 +113,18 @@ public sealed class MapPileDecayStateTests
     }
 
     [TestMethod]
+    public void What_a_script_moves_from_a_critter_into_the_pile_decays_and_loses_the_event_on_the_way_out()
+    {
+        using var owner = Hero();
+        var kind = new SessionItemKind(SessionItemType.Generic, 5650, 3400, 33400);
+        var item = Changed(owner.AddItemToNpc(owner.Version, "virgil", kind, Accept)).Item!;
+        Changed(owner.TransferNamedItem(owner.Version, "virgil", "pile", kind.Name, Accept));
+        Assert.AreEqual((item, Exterior, InTwoDays(owner)), owner.QueryItemDecays().Single());
+        Changed(owner.TransferNamedItem(owner.Version, "pile", null, kind.Name, Accept));
+        Assert.AreEqual(0, owner.QueryItemDecays().Count);
+    }
+
+    [TestMethod]
     public void An_open_loot_window_holds_the_decay_a_minute()
     {
         using var owner = Hero();
