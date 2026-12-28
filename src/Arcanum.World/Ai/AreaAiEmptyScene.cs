@@ -24,7 +24,7 @@ internal static class AreaAiEmptyScene
         Beds = null, Traps = () => null, LineOfFire = () => null, DropMap = () => null, Screen = () => null, TileScriptOn = _ => false, CellLight = _ => AttackRules.MaxLightLevel,
         ObjectFacts = _ => null, ObjectAttackTarget = _ => null, PickLockTarget = _ => null, TargetTrapClass = _ => TrapClass.None,
         // No art, sound or spell data is read.
-        AnimationClip = (_, _) => null, AttackArt = (_, _) => null, AlertedSound = _ => null, Spells = () => null, CastEyeCandy = (_, _) => null, MissileArt = _ => false,
+        AnimationClip = (_, _) => null, AttackArt = (_, _) => null, HeroHasCrouchArt = () => true, AlertedSound = _ => null, Spells = () => null, CastEyeCandy = (_, _) => null, MissileArt = _ => false,
         // Nothing flies: a shot or a throw lands at once, and no object takes a shot meant for a critter.
         LaunchThrown = null, LaunchShot = null, LaunchShotAtObject = null, ObjectTarget = null, ObjectStruck = (_, _, _, _, _) => { },
         // The hero stands idle in real time, wears nothing the scene knows and is not pushed.

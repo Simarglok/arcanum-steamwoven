@@ -169,6 +169,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         RestoreFidgetArts();
         // ARC-COMBAT-4112: the newest host of a session answers its concealment changes at the write.
         _session.ConcealmentNotice = TakeConcealment;
+        _session.AskCrouchArt(HasCrouchArt);
     }
 
     // ARC-DEV-289 (MIG14 S8): a load restores the NPCs' casting goals (the goals section, saved with the spell runs they name). The queued ones are the casting goals 26 and 82 a
@@ -271,7 +272,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         ClaimSessionEnds();
         foreach (var npc in RunOwners()) DropRun(npc);
         Reset();
-        if (ReferenceEquals(_session.ConcealmentNotice?.Target, this)) _session.ConcealmentNotice = null;
+        if (ReferenceEquals(_session.ConcealmentNotice?.Target, this)) { _session.ConcealmentNotice = null; _session.AskCrouchArt(null); }
     }
 
     /// <summary>Forgets the host's own state and movers (a load: the session's goal table belongs to the restored session, which starts with no run; ARC-DEV-134:

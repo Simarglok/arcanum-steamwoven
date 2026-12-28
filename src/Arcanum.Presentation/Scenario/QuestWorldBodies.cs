@@ -45,10 +45,10 @@ public sealed partial class QuestWorld
         return _homes.Reads.Select(read => read.Template(entity)).FirstOrDefault(t => t is not null) is { } fallen ? AreaCompanionBodies.BodyOf(fallen)?.Visual : null;
     }
 
-    // The viewer's NpcAttackArt for the clips of the action goals (a skill, a throw, a casting animation), so they are timed by the caster's own ART; an attack keeps the kit's fixed timing, but for a thrown weapon that shows none in the hand, which plays the same animation 14. A created critter's body is its row's art.
+    // The viewer's NpcAttackArt for the clips of the action goals (a skill, a throw, a casting animation) and for the question whether a body has a crouch, so they are timed by the caster's own ART; an attack keeps the kit's fixed timing, but for a thrown weapon that shows none in the hand, which plays the same animation 14. A created critter's body is its row's art.
     private AreaAiAttackArt? ActionArt(AreaAiNpc npc, AreaAiAttackArtRequest wanted)
     {
-        if (wanted.Animation is not (Arcanum.Simulation.Animation.ActionClip.SkillAnimation or Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation) || wanted.Weapon != 0) return null;
+        if (wanted.Animation != AreaBodyMoveArt.Concealed && (wanted.Animation is not (Arcanum.Simulation.Animation.ActionClip.SkillAnimation or Arcanum.Simulation.Equipment.WeaponArtRules.ThrowAnimation) || wanted.Weapon != 0)) return null;
         if ((BodyVisualOf(npc.Entity) ?? CreatedBody(npc.Row)) is not { } visual) return null;
         var load = AreaBodyMoveArt.LoadArmed(visual, Area.ArtSources.GetValueOrDefault(visual.Entry.Source), wanted.Animation, wanted.Weapon, wanted.Shield, _bodyArchives);
         if (load.Status == AreaBodyMoveStatus.ArtMissing) return AreaAiAttackArt.NoFile(wanted);
