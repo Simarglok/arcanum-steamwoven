@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// A part of the stage "script-eye-candy" (ledger TT8, 0x4BCB70): each installed native trap whose entry has a picture goes off on the hero through the cast host, with counters 0, so it hurts nobody. Its entry plays on the hero once,
+    /// A part of the stage "script-eye-candy" (ledger TT8): each installed native trap whose entry has a picture goes off on the hero through the cast host, with counters 0, so it hurts nobody. Its entry plays on the hero once,
     /// with the entry's sound, and the victim's entry beside it where the installed list has one; the draw places their parts.
     /// </summary>
     private async Task TrapEyeCandySmokeAsync(GameSessionOwner session, Func<int, Task> frames, Func<string, Task> shot, Action<bool, string> require)
