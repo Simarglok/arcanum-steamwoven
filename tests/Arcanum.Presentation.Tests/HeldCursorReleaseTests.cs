@@ -23,6 +23,7 @@ public sealed class HeldCursorReleaseTests
     public void OnAnotherCrittersTurnOnlyCoinsOnASlotGoBack()
     {
         Assert.AreEqual(HeldCursorReleaseKind.PutBack, HeldCursorRelease.Decide(true, true, true, true, otherTurn: true));
+        Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(true, false, true, true, otherTurn: true), "the right button");
         Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(true, true, true, false, otherTurn: true));
         Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(false, false, true, false, otherTurn: true));
         Assert.AreEqual(HeldCursorReleaseKind.None, HeldCursorRelease.Decide(false, true, true, false, otherTurn: true));

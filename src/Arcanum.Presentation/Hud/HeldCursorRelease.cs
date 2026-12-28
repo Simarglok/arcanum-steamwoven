@@ -21,9 +21,9 @@ public static class HeldCursorRelease
     /// <param name="left">The left button came up, else the right one.</param>
     /// <param name="overBar">The release is outside the game view, on the top or the bottom bar.</param>
     /// <param name="overSlot">The release is over a hotkey slot.</param>
-    /// <param name="otherTurn">Another critter has the turn: the bar's handler stops there, but a slot's own release came before it.</param>
+    /// <param name="otherTurn">Another critter has the turn: the bar's handler stops there, but a slot's own left release came before it.</param>
     public static HeldCursorReleaseKind Decide(bool counted, bool left, bool overBar, bool overSlot, bool otherTurn) =>
-        otherTurn && !(counted && overSlot) ? HeldCursorReleaseKind.None
+        otherTurn && !(left && counted && overSlot) ? HeldCursorReleaseKind.None
         : overBar && (counted || !left) ? HeldCursorReleaseKind.PutBack
         : left && !counted && !overSlot ? HeldCursorReleaseKind.Drag
         : HeldCursorReleaseKind.None;
