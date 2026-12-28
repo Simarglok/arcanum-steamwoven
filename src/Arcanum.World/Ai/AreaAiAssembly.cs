@@ -57,6 +57,15 @@ public interface IAiSceneLive
 /// </summary>
 public static class AreaAiAssembly
 {
+    /// <summary>The hero's followers that the companion group (<paramref name="group"/>, its rows' keys <paramref name="companions"/>) does not hold, in order: the scene's <see cref="AreaAiScene.LedOut"/> of the viewer and the quest kit.</summary>
+    public static string[] LedOut(GameSessionOwner session, AreaInventoryMap map, IReadOnlySet<string> group, IReadOnlySet<AreaObjectKey> companions)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(companions);
+        var party = session.QueryParty();
+        return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
+            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
+    }
+
     /// <summary>What the game and the quest kit answer the same way over <paramref name="live"/>; the caller puts it into the scene it builds.</summary>
     /// <param name="session">The session the host runs over (read for the follow check).</param>
     /// <param name="chart">The chart of the shown window.</param>
