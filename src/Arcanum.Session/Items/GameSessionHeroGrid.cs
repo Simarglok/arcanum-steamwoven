@@ -273,6 +273,12 @@ public sealed partial class GameSessionOwner
     // leaves the item where it was. merges (an ammunition stack joining a held one) and a key folding onto the ring need no place (WE4).
     private bool HeroTakeRoom(string entity, bool merges) => merges || HeroGridRoom(entity, null);
 
+    /// <summary>What the insert check answers now for an item another holder has, coins and ammunition with the whole stack, before anything moves (0x57431D, 0x579770; ledger R6490-2, R6490-5).</summary>
+    public SessionInsertVerdict QueryHeroInsertVerdict(SessionInventoryItem item, SessionInsertCheck host) => item.Facts.Kind.Type == SessionItemType.Key && HeroHoldsKeyRing
+        ? HeroInsertVerdict(SessionInsertVerdict.Accepted, item.Facts.Complexity)
+        : HeroInsertVerdict(host(item), item.Facts.Complexity, Incoming(item.Entity, item.Facts), item.Facts.Kind.Type == SessionItemType.Gold
+            ? !HeroGoldNeedsGround() : HeroTakeRoom(item.Entity, item.Facts.Kind.Type == SessionItemType.Ammo && HeroStackOfPrototype(item.Facts.Kind.Prototype) is not null));
+
     // The same for an object that does not exist yet (a new ammunition stack, a product unit): its size from its kind's art (0x461780), else 1 x 1.
     // freed are held items that leave first (an assembly's components), pending the places earlier new items of the same action took.
     private bool NewItemRoom(string entity, SessionItemKind kind, IReadOnlySet<string>? freed = null, IReadOnlyList<InventoryGridItem>? pending = null) =>

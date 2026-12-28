@@ -75,6 +75,50 @@ public static class AreaLootMoves
         return gold ? session.GiveGoldToNpc(session.Version, holder, count, kind, check, scripts) : session.GiveAmmoToNpc(session.Version, holder, stack, count, kind, check, scripts);
     }
 
+    /// <summary>
+    /// An item of the shown holder goes to the hero (a drag onto the grid or the doll, the Take button). A refusal leaves it with the holder and the player reads its line of <c>mes\item.mes</c> once
+    /// (0x461CA0 → 0x4673F0, ledger R6490-1); a script's refusal has none.
+    /// </summary>
+    public static InventoryMutationResult Take(GameSessionOwner session, AreaInventoryHost host, string holder, string item)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        return RefusalNoted(session, host.Loot(session, holder, item));
+    }
+
+    /// <summary>
+    /// The question of a right release on the holder's item before anything is lifted (0x57431D, R6490-2): the hero's insert check with the whole stack. The refusal, or null when the move may go on.
+    /// The original tells it to the item's owner, so the player reads nothing (<see cref="Arcanum.Simulation.Items.ItemRuleProfile.RefusedRightReleaseTakeIsSilent"/>).
+    /// </summary>
+    public static InventoryMutationResult? TakeRefusedBeforeLift(GameSessionOwner session, AreaInventoryHost host, string holder, string item) =>
+        TakeRefused(session, host, holder, item) is not { } refused ? null : session.Rules.Items.RefusedRightReleaseTakeIsSilent ? refused : session.NoteHeroTransferRefusal(refused);
+
+    /// <summary>
+    /// One line of Take all (0x579770, R6490-5): the hero's insert check comes first and its refusal is silent in both rule modes, so an item, coins or ammunition without weight or room stay with the holder;
+    /// an item with the no-drop flag that passes it is refused with its line.
+    /// </summary>
+    public static InventoryMutationResult TakeOfAll(GameSessionOwner session, AreaInventoryHost host, string holder, AreaInventoryLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return TakeRefused(session, host, holder, line.Entity) ?? (line.StackKind is { Type: SessionItemType.Gold } gold ? TakeStack(session, host, holder, line.Entity, gold, line.Units) : Take(session, host, holder, line.Entity));
+    }
+
+    private static InventoryMutationResult? TakeRefused(GameSessionOwner session, AreaInventoryHost host, string holder, string item)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        var items = SessionJunkPile.Number(holder) is null ? session.QueryHolderItems(holder)
+            : session.QueryMapInventory(session.QueryActor().Map)?.JunkPiles.FirstOrDefault(pile => pile.Entity == holder)?.Items;
+        // An item the holder does not list is the move's to refuse.
+        if (items?.FirstOrDefault(held => held.Entity == item) is not { } listed) return null;
+        var verdict = session.QueryHeroInsertVerdict(listed, host.InsertCheck);
+        return verdict == SessionInsertVerdict.Accepted ? null : new(GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, null, verdict, session.Version);
+    }
+
+    // A stack that lies on the hero's tile for lack of weight or room was moved, and the session noted its line.
+    private static InventoryMutationResult RefusalNoted(GameSessionOwner session, InventoryMutationResult result) =>
+        result.Disposition == GameSessionDisposition.Rejected ? session.NoteHeroTransferRefusal(result) : result;
+
     /// <summary>So many coins or units of a stack of the shown holder go to the hero.</summary>
     public static InventoryMutationResult TakeStack(GameSessionOwner session, AreaInventoryHost host, string holder, string stack, SessionItemKind kind, int count)
     {
@@ -83,9 +127,9 @@ public static class AreaLootMoves
         var scripts = host.ItemScripts(session);
         var pile = SessionJunkPile.Number(holder) is not null;
         if (kind.Type == SessionItemType.Gold)
-            return pile ? session.TakeGoldFromJunkPile(session.Version, holder, stack, count, scripts) : session.TakeGoldFromNpc(session.Version, holder, count, stack, scripts);
-        return pile ? session.TakeAmmoFromJunkPile(session.Version, holder, stack, count, kind, host.InsertCheck, scripts)
-            : session.TakeAmmoFromNpc(session.Version, holder, stack, count, kind, host.InsertCheck, scripts);
+            return RefusalNoted(session, pile ? session.TakeGoldFromJunkPile(session.Version, holder, stack, count, scripts) : session.TakeGoldFromNpc(session.Version, holder, count, stack, scripts));
+        return RefusalNoted(session, pile ? session.TakeAmmoFromJunkPile(session.Version, holder, stack, count, kind, host.InsertCheck, scripts)
+            : session.TakeAmmoFromNpc(session.Version, holder, stack, count, kind, host.InsertCheck, scripts));
     }
 
     /// <summary>What the window says after <see cref="Give"/> or <see cref="RefusedBeforeLift"/>.</summary>
@@ -100,6 +144,10 @@ public static class AreaLootMoves
         GameSessionDisposition.NoChange => $"put nothing: 0 of {name}",
         _ => $"not moved: {AreaInventoryHost.Refusal(result.Failure, result.Verdict)}",
     };
+
+    /// <summary>What the window says after <see cref="Take"/> or <see cref="TakeRefusedBeforeLift"/>.</summary>
+    public static string TakenText(InventoryMutationResult result, string name) =>
+        AreaInventoryHost.Moved(result) ? $"took {name}{AreaInventoryHost.Printed(result)}" : $"not taken: {AreaInventoryHost.NotMoved(result)}";
 
     /// <summary>What the window says after <see cref="TakeStack"/>.</summary>
     public static string TakenText(InventoryMutationResult result, string name, int count) => result.Disposition switch

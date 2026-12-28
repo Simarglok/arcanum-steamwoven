@@ -329,8 +329,7 @@ public static class AreaLootArtLayout
     /// side, the holder's to the hero (<see cref="AreaInventoryDropKind.Take"/>; in the steal window an attempt to steal it) and the hero's
     /// item, worn or in its grid (ARC-UI-1925), to the holder (in the steal window an attempt to plant it, <see cref="AreaInventoryDropKind.Plant"/>; in the loot window
     /// the move into the holder, <see cref="AreaInventoryDropKind.Give"/>, 0x575360). Null on no item. The original first asks the receiving side
-    /// for room (0x466510; a refusal prints its reason, 0x4673F0, and nothing else happens); PROJECT: the session's insert check of the move
-    /// decides instead.
+    /// for weight and room (0x466510) and moves nothing when it refuses; the loot window asks the same in the move's host (<see cref="AreaLootMoves"/>, ledger R6252-3, R6490-2).
     /// </summary>
     public static AreaInventoryDrop? RightRelease(AreaInventoryView view, AreaLootHit hit, AreaInventoryMode mode)
     {

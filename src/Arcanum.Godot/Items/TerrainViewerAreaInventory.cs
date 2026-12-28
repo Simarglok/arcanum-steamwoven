@@ -585,7 +585,7 @@ public partial class TerrainViewerApp
                 // ARC-UI-052: the holder's item released on the hero's grid is taken as its Take button takes it (PROJECT: into the hero's
                 // first free cells, not the cell it was released on).
                 GD.Print($"ARC-UI-052 loot drag take item={item} cell={drop.GridSlot?.ToString() ?? "-"}");
-                TakeFromBody(item);
+                TakeFromBody(item, drop.Quick);
                 return;
             case AreaInventoryDropKind.Plant:
                 // ARC-UI-065: the hero's item released on the victim's grid in the steal window, or a right release on the hero's item, is one plant
@@ -665,17 +665,17 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    private protected void TakeFromBody(string item)
+    private protected void TakeFromBody(string item, bool rightRelease = false)
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder) return;
         // ARC-SKILLS-010: in steal mode a take is a theft of the whole item (no quantity window: the drag runs the steal at once).
         if (holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Steal, item); return; }
-        // A gold pile or an ammunition stack goes the stack path, whole and without a question (R5773-1).
-        if (TakeStackFromBody(holder, item)) return;
-        var result = _inventoryHost!.Loot(_areaSession!, holder, item);
+        // A right release asks the hero's weight and room before it lifts anything (R6490-2). A gold pile or an ammunition stack then goes the stack path, whole and without a question (R5773-1).
+        var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
+        if (refused is null && TakeStackFromBody(holder, item)) return;
+        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
         _sound.MoveAnswered(item, result);
-        var message = AreaInventoryHost.Moved(result)
-            ? $"took {_inventoryHost.Name(item, _hoverNames?.Catalog)}{AreaInventoryHost.Printed(result)}" : $"not taken: {AreaInventoryHost.NotMoved(result)}";
+        var message = AreaLootMoves.TakenText(result, _inventoryHost!.Name(item, _hoverNames?.Catalog));
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
@@ -725,10 +725,7 @@ public partial class TerrainViewerApp
         {
             var sounding = taken == 0 ? _sound.DropSoundFacts(line.Entity) : null;
             // ARC-UI-029: Take all moves a dead NPC's (ARC-WORLD-101: or a container's; ARC-UI-1328: or a junk pile's) gold pile whole without asking (the original's flag 0x20, QW1).
-            var result = line.StackKind is { Type: SessionItemType.Gold }
-                ? SessionJunkPile.Number(holder) is not null ? _areaSession!.TakeGoldFromJunkPile(_areaSession.Version, holder, line.Entity, line.Units, _inventoryHost!.ItemScripts(_areaSession))
-                : _areaSession!.TakeGoldFromNpc(_areaSession.Version, holder, line.Units, line.Entity, _inventoryHost!.ItemScripts(_areaSession))
-                : _inventoryHost!.Loot(_areaSession!, holder, line.Entity);
+            var result = AreaLootMoves.TakeOfAll(_areaSession!, _inventoryHost!, holder, line);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
             // One drop sound for the whole take (the first item's); the original asks for one per item in the same frame (0x579770).
             if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayItemSound(line.Entity, sounding, ItemSoundAction.Drop); printed.Append(AreaInventoryHost.Printed(result)); }

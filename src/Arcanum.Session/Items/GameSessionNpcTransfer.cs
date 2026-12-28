@@ -105,7 +105,7 @@ public sealed partial class GameSessionOwner
         if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
         else _inventory.GainGold(Math.Min(count, int.MaxValue - _inventory.Gold));
         Revise();
-        if (overloaded && ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.TooHeavy);
+        if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(overloaded ? SessionInsertVerdict.TooHeavy : SessionInsertVerdict.NoRoom);
         return EndFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, ground is null);
     }
 
