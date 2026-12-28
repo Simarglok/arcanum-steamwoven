@@ -60,6 +60,10 @@ public enum AreaHeroThrowRefusal { None, Companion, NoFacts, InFlight, CannotAct
 public sealed record AreaHeroThrowOutcome(AreaHeroThrowRefusal Refusal, SessionHeroThrowResult? Result, AreaCombatTarget? Aimed, SessionGridMoveItem? Facts, SessionWearableItem? Wearable, int Range)
 {
     public bool Hit => Result?.Attack?.Resolution?.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
+    /// <summary>The object or wall that is no critter the throw was launched at and hits without a roll; null for a throw at a critter or the location.</summary>
+    public AreaHeroBlocker? Thing { get; init; }
+    /// <summary>What the throw was launched at, for the log: the critter, the object or the wall; null for the location.</summary>
+    public string? AimedEntity => Aimed?.Entity ?? Thing?.Object?.Entity ?? (Thing is null ? null : $"wall:{Thing.Row.Key.SourceIndex}");
 }
 
 /// <summary>The attack requests of the hero's own blows: what the session is asked, built from the host's facts.</summary>

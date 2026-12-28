@@ -10,8 +10,12 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
+    // The random position of the frame the archer shoots in: its strike takes the first draws (hit location 15, technology failure 92, magick cancel 93, attack check 2, critical 87, dodge 94, dodge critical 95),
+    // a plain hit for any archer with a skill of 2 or more. Another order of the draws needs another value.
+    private const ulong NpcShotSeed = 123976;
+
     // ARC-DEV-282 native observation (stage "npc-shot", only when named, map mode with --hero), a stub since ARC-DEV-4550: an NPC of the map that wields a bow or firearm with a projectile art (a real archer of the
-    // installed data, no lent weapon) and the hero five cells from it with a clear line; the NPC is told of the hero's attack and shoots through the viewer's own wiring, and the arrow is drawn in flight and ends.
+    // installed data, no lent weapon) and the hero five cells from it with a clear line; the NPC is told of the hero's attack and shoots through the viewer's own wiring, and the arrow is drawn in flight, strikes the hero (its rolls are pinned, NpcShotSeed) and sounds.
     // The rules of the shot (the hit and miss legs, the end scripts, the object blocker, the boomerang) are judged by the headless QuestScenarioNpcShotRealDataTests. NONE on a map with no such NPC.
     private async Task RunAreaNpcShotSmokeAsync()
     {
@@ -73,7 +77,6 @@ public partial class ViewerToolsApp
             host!.HeroAttacked(entity);
             // Both lists outlive the session reset between stages, and the shot numbers start again with it: an earlier stage's strike would pass for this shot's.
             _npcShotLaunchesForSelfTest.Clear(); _npcShotStrikesForSelfTest.Clear();
-            var hitSounds = _cuePlays.GetValueOrDefault("npc attack");
 
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             var hostMs = 30_000_000L;
@@ -85,20 +88,35 @@ public partial class ViewerToolsApp
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
             }
             var frames = 0;
-            for (; frames < 6000 && _npcShotLaunchesForSelfTest.Count == 0; frames++) Frame();
+            var pinned = new SessionRandomState(NpcShotSeed, 0);
+            for (; frames < 6000 && _npcShotLaunchesForSelfTest.Count == 0; frames++)
+            {
+                // Each frame starts from the pinned position, so the frame of the shot rolls the same whatever was drawn before it.
+                Require(session.RestoreRandom(pinned), "the shot's random position is set");
+                Frame();
+            }
             Require(_npcShotLaunchesForSelfTest.Count > 0, $"the archer shot after {frames} frames: {host.TraceOf(entity)?.Perform} {host.TraceOf(entity)?.Hit} danger={session.QueryDanger(entity).State}");
             var first = _npcShotLaunchesForSelfTest[0];
             var drawn = _projectileBodies.Count;
             Require(drawn > 0, "the arrow is drawn in flight");
             bool Flying() => _projectiles.Any(p => p.Shot.Id == first.Shot) || session.QueryShotsInFlight().Contains(new SessionShot(first.Shot));
-            for (var f = 0; f < 3000 && Flying(); f++) Frame();
+            Require(first.Hit, $"the pinned shot hits ({host.TraceOf(entity)?.Hit}; if the shot now draws in another order, NpcShotSeed needs another value)");
+            Require(_audio is not null, "an audio backend, without which no sound of the strike is judged");
+            bool Struck() => _npcShotStrikesForSelfTest.Any(strike => strike.Shot == first.Shot && strike.Struck == Arcanum.Simulation.Ai.AiSchedulerRules.Pc && strike.Disposition != GameSessionDisposition.Rejected);
+            // The sounds of the frame of the strike alone: another NPC's blow in an earlier or later frame does not pass for the arrow's.
+            var sounded = 0;
+            for (var f = 0; f < 3000 && Flying(); f++)
+            {
+                var (before, played) = (Struck(), _cuePlays.GetValueOrDefault("npc attack"));
+                Frame();
+                if (!before && Struck()) sounded = _cuePlays.GetValueOrDefault("npc attack") - played;
+            }
             Require(!Flying(), "the arrow's flight ended and the session holds no shot");
             // ARC-UI-5858 (SN41): an arrow that struck sounds as its bow's hit on the archer.
-            var struck = Flights.NpcShotStrikes.Any(strike => strike.Shot == first.Shot && strike.Disposition != GameSessionDisposition.Rejected);
-            var sounded = _cuePlays.GetValueOrDefault("npc attack") - hitSounds;
-            Require(_audio is null || !struck || sounded > 0, "the arrow's strike played its sound: " + _cueNotice);
+            Require(Struck(), "the arrow struck the hero: " + string.Join("; ", _npcShotStrikesForSelfTest));
+            Require(sounded > 0, "the arrow's strike played its sound: " + _cueNotice);
             GD.Print("ARC-DEV-282 native-smoke npc-shot PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Drawn = drawn, Struck = struck, Sounded = sounded }));
+                RuntimeMap = runtime, Archer = shooter.Row.PrototypeNumber, Shots = _npcShotLaunchesForSelfTest.Count, Hit = first.Hit, Drawn = drawn, Struck = Struck(), Sounded = sounded }));
         }
         finally
         {

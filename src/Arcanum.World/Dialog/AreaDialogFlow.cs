@@ -173,6 +173,8 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
             start = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
         }
         live.StartRan();
+        // An NPC a change script gave its dialog script talks as the speaker the host listed for it, not as the greeter that was clicked.
+        if (start.Speaker is { } talker && talker.Row.Key == speaker.Row.Key) speaker = talker;
         PresentTalkStart(host, speaker, start, replaceWindows);
     }
 

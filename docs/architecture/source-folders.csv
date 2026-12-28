@@ -459,10 +459,12 @@ Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
 Session,SessionObject*.cs,Objects
+Session,SessionPeaceFacts.cs,Ai
 Session,SessionRestore*.cs,Saves
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
+Session,SessionThrow*.cs,Combat
 Session,SessionTraitArt.cs,Magic
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic

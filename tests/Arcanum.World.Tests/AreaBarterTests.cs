@@ -206,6 +206,42 @@ public sealed class AreaBarterTests
         Assert.AreEqual(3, session.QueryAmmo(held.Entity)!.Value.Units);
     }
 
+    // 0x575360, 0x575200 (R6453): coins have no price, so only a companion's window moves them, by the count and for nothing.
+    [TestMethod]
+    public void Coins_go_to_a_companion_and_back_by_the_count()
+    {
+        using var session = Session();
+        var barter = Barter(session, Data(), [], follower: true);
+        var view = barter.View();
+        var (own, its) = (barter.Offered(view, SessionHeroGrid.GoldEntity, sell: true)!, barter.Offered(view, "coins", sell: false)!);
+        Assert.AreEqual((1000, true, true), (own.Count, own.Stack, barter.CanTrade(view, own, sell: true)), "the question is over the hero's pile");
+        Assert.AreEqual((100, true, true), (its.Count, its.Stack, barter.CanTrade(view, its, sell: false)));
+        Assert.IsFalse(barter.Sell(SessionHeroGrid.GoldEntity, 0).Moved, "a count of 0 moves nothing (QW5)");
+        Assert.IsFalse(barter.Sell(SessionHeroGrid.GoldEntity, 1001).Moved, "more than the pile");
+        var given = barter.Sell(SessionHeroGrid.GoldEntity, 30);
+        Assert.AreEqual((true, 30, 0, 970, 130), (given.Moved, given.Count, given.Total, session.QueryGold(), session.QueryNpcGold("merchant")), given.Text);
+        var taken = barter.Buy("coins", 50);
+        Assert.AreEqual((true, 50, 0, 1020, 80), (taken.Moved, taken.Count, taken.Total, session.QueryGold(), session.QueryNpcGold("merchant")), taken.Text);
+        Assert.IsTrue(barter.Buy("coins").Moved, "the whole pile");
+        Assert.IsNull(barter.Offered(barter.View(), "coins", sell: false), "an emptied pile is gone");
+        Assert.IsTrue(barter.Sell(SessionHeroGrid.GoldEntity, 7).Moved, "a companion without coins gets a new pile");
+        Assert.AreEqual((1093, 7), (session.QueryGold(), session.QueryNpcGold("merchant")));
+    }
+
+    [TestMethod]
+    public void Coins_go_back_at_a_merchant_in_both_directions()
+    {
+        using var session = Session();
+        var barter = Barter(session, Data(), []);
+        var view = barter.View();
+        Assert.IsFalse(barter.CanTrade(view, barter.Offered(view, SessionHeroGrid.GoldEntity, sell: true)!, sell: true), "so nothing is asked");
+        Assert.IsFalse(barter.CanTrade(view, barter.Offered(view, "coins", sell: false)!, sell: false));
+        Assert.IsFalse(barter.Sell(SessionHeroGrid.GoldEntity).Moved);
+        Assert.IsFalse(barter.Buy("coins").Moved);
+        Assert.AreEqual((1000, 100), (session.QueryGold(), session.QueryNpcGold("merchant")));
+        Assert.IsNull(barter.Offered(view, "axe", sell: true), "the merchant's item is not the hero's");
+    }
+
     [TestMethod]
     public void A_count_on_a_single_item_is_refused_and_the_whole_stack_is_the_default()
     {

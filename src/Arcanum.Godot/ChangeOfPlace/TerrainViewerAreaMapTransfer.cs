@@ -271,7 +271,7 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-050: get area reads the shown map's map-list row.
             MapArea = () => _mapTransfers?.Transitions is { Entry: { } entry } transitions ? (entry.Area, transitions.IsStartMap) : null,
             // ARC-SCRIPT-052: a tile script's stop attacking reads the AI host's facts and interrupts the stopped NPC's run, as an order's stop does.
-            PeaceFacts = npc => AreaAiHostNow()?.OrderFacts(npc) ?? new(), Stopped = step => AreaAiHostNow()?.ApplyStop(step),
+            PeaceFacts = npc => AreaAiHostNow()?.OrderFacts(npc) ?? new(),
             // ARC-DEV-178: get area on the start map places an object by its location, which needs the world-map data's areas and town maps.
             // The data load runs in the background from the module's bind; a talk that comes before it is done is reported as not ready.
             StartMapAreaAt = cell => { AdoptWorldMapData(); return _worldMapData is { Data: { } mapData } ? AreaStartMapAreas.AreaAt(mapData, snapshot.Sectors, cell) : null; },

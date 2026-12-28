@@ -337,7 +337,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// <summary>
     /// ARC-DEV-359 (E1-c, TM4): the critters the session created on this host's map, as the host runs them: a critter new to the host joins its NPCs (stands where the session recorded it, else on its
     /// creation cell, as a host built for it would put it) and gets its heartbeat chain, the delayed first tick a created NPC gets (<see cref="SessionAiTickStart.Delayed"/>, no sector gate: a chain starts at creation);
-    /// a critter this host ran that the list no longer holds (the session destroyed it) is dropped: its goal runs end at the highest level, its mover goes and it is no NPC of the host. A row of another
+    /// a critter this host ran that the list no longer holds (the session destroyed it) is dropped: its goal runs end at the highest level, its mover goes and it is no NPC of the host; one that joined the party leaves the NPCs the same way with its runs going on. A row of another
     /// map is skipped. Called whenever the session's created critters change (the viewer's frame, a load); a list with nothing new and nothing gone changes nothing. Answers the critters added.
     /// </summary>
     public int SyncCreated(IReadOnlyList<AreaAiNpc> created)
@@ -349,7 +349,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var entity in _created.ToArray())
         {
             if (wanted.ContainsKey(entity)) continue;
-            InterruptRuns(entity, GoalInterruptRules.MaxLevel); // Its overlay runs too: it is gone, or it joined the party (#6464).
+            // A joiner lives on: no run of it ends here (its join's concealment call has ended the ordinary ones; ledger ATB37, ES11). One that is gone keeps none, its overlay runs included.
+            if (!_followers.ContainsKey(entity) || CreatedGone(entity)) InterruptRuns(entity, GoalInterruptRules.MaxLevel);
             _npcs.Remove(entity); _created.Remove(entity); _createdUnticked.Remove(entity); Movers.Remove(entity); _traces.Remove(entity);
             changed = true;
         }

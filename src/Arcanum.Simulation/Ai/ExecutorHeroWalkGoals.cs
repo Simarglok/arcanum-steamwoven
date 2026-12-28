@@ -123,7 +123,7 @@ public interface IAiHeroWalkWorld
     AiHeroTarget? ObjectTarget(string target) => null;
     /// <summary>The cell the hero walks to so as to stand next to <paramref name="target"/> (the host's approach cell: reachable, within the range 1 of goal 8); null when there is none.</summary>
     CellCoord? ApproachTile(string target, int range) => null;
-    /// <summary>The first step from the hero toward <paramref name="target"/>, which is within the range, is clear but for the target itself and living critters (0x425840, the second half of the range test 0x425130). Goal 8's
+    /// <summary>The first step from the hero toward <paramref name="target"/>, which is within the range, meets no wall and the target's tile no blocked terrain (0x425840, the second half of the range test 0x425130). Goal 8's
     /// own test of each approach asks the distance alone (its approach cell was chosen for the use); a refused no-walk step, which may stand anywhere on the way, asks both.</summary>
     bool StepTowardClear(string target) => true;
     /// <summary>ARC-WORLD-3987 (GT125): the use node's first call, the 2 action points of the action-point consume for the use of <paramref name="target"/> (only in a round, only on the hero's turn; too few: the PC takes 2 fatigue and the use goes on). False: the run ends unpaid. A loot pays in its own act, so the port answers true for it.</summary>

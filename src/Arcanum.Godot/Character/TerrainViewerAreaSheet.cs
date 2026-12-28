@@ -201,6 +201,7 @@ public partial class TerrainViewerApp
         var data = _spellData?.Data;
         var press = learn ? AreaSpellsPage.Learn(_areaSession!, college, data) : AreaSpellsPage.Unlearn(_areaSession!, college, data);
         _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Spell, learn, press.Result, press.Message));
+        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
         GD.Print($"ARC-MAGIC-008 spell {(learn ? "learn" : "unlearn")} college={college} changed={press.Changed} failure={press.Result.Failure} " +
             $"status={press.Result.Change?.Status}");
         SyncAreaSheet();
@@ -213,6 +214,7 @@ public partial class TerrainViewerApp
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
         var press = spend ? AreaSkillsPage.Spend(_areaSession!, row) : AreaSkillsPage.Refund(_areaSession!, row);
         _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Skill, spend, press.Result, press.Message));
+        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
         GD.Print($"ARC-UI-009 skill {(spend ? "spend" : "refund")} row={row} changed={press.Changed} failure={press.Result.Failure} " +
             $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
         SyncAreaSheet();
@@ -224,6 +226,7 @@ public partial class TerrainViewerApp
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
         var press = spend ? AreaStatsPage.Spend(_areaSession!, row) : AreaStatsPage.Refund(_areaSession!, row);
         _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Stat, spend, press.Result, press.Message, row >= 2 ? AreaStatsPage.StatOrder[row - 2] : null));
+        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
         GD.Print($"ARC-UI-034 stat {(spend ? "spend" : "refund")} row={row} changed={press.Changed} failure={press.Result.Failure} " +
             $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
         SyncAreaSheet();
@@ -235,6 +238,7 @@ public partial class TerrainViewerApp
         if (!SheetOpen || !SheetActive || _sheetNpc is not null) return;
         var press = spend ? AreaTechPage.Spend(_areaSession!, discipline) : AreaTechPage.Refund(_areaSession!, discipline);
         _sheetPanel!.ShowSkillMessage(press.Message, SheetPressText(AreaSheetPage.Tech, spend, press.Result, press.Message));
+        if (press.Changed) SheetHover(null); // a step taken clears the text (0x550720); it comes back with the pointer's next rest
         GD.Print($"ARC-UI-076 tech {(spend ? "spend" : "refund")} discipline={discipline} changed={press.Changed} failure={press.Result.Failure} " +
             $"status={press.Result.Change?.Status} points={press.Result.Change?.Points}");
         SyncAreaSheet();

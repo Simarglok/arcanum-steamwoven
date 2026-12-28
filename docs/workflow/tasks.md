@@ -794,8 +794,13 @@ It opens no PR and takes no merge turn; it is not done until the joined PR has m
 (`./arcanum smoke github-tests`) and the structure check, which `verify-pr` would otherwise run first on the joined head:
 
 ```sh
-python3 -B -c 'from tools.local_dev import smoke_zones as z, structure_check as s; print(*s.faults(z.changed_files("origin/main")[0]) or ["STRUCTURE ok"], sep="\n")'
+python3 -B -m tools.local_dev.structure_check
 ```
+
+It takes a few seconds and needs no build. It names each fault and ends in `STRUCTURE FAIL` (exit 1), also when a large
+class or a file is over its limit in `code-structure.tsv`; else it ends in `STRUCTURE ok` with the lines the two large
+classes have left. A slice of a stack adds the branch below as the argument (without one it is `origin/main`). The joining
+worker runs it after each merge: limits that every task keeps alone can break once the tasks are together.
 
 **Joining.** One worker makes the joined branch and its PR, under the code of the group's lowest issue
 (`arc-type-n-slug-group`, or `-stack`):

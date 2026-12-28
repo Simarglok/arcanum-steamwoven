@@ -60,7 +60,7 @@ address,state,class,level,name,domain,basis
 0x4D3760,not implemented,,F2,change of place scheduler,world,read: NI4 items.md
 0x4D39A0,not implemented,,F2,change of place payload writer,world,read: NI4 items.md
 0x4D3D60,not implemented,,F2,change of place npc preparation,world,read: NI4 items.md
-0x4D3E20,not implemented,,F2,change of place npc preparation,world,read: NI4 items.md
+0x4D3E20,partial,,F2,change of place npc preparation,world,read: NI4 items.md
 0x4D3E80,not implemented,,F2,change of place traveller counter,world,read: NI4 items.md
 0x4D3EB0,not yet read,,F0,change of place move list helper,world,census only
 0x4D3EE0,not yet read,,F0,change of place move list helper,world,census only

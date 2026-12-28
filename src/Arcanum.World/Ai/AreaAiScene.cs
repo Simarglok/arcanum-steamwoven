@@ -135,8 +135,9 @@ public sealed record AreaAiScene
     /// <summary>ARC-DEV-258 (MIG13 S14n, GT63): launches the projectile of a generic item (a grenade) an NPC threw: the thrower, its shot, the thrower's tile and the throw's location; true when the
     /// flight began (the viewer then lands the item where it ends and fires its event). Null (nothing flies here: the dialog stage) or false: the item lands on the location at once, with no event (a flight the projectile host refused to start has ended the shot, and the item stays on the thrower's cell).
     /// ARC-COMBAT-1717: the same for a thrown weapon, whose destination is the struck critter's tile (a decided hit, the viewer strikes through <see cref="AreaAiHost.LandShot"/> and lands the item) or the scatter tile (a miss); a host that can fly it
-    /// makes the throw fly (<see cref="SessionNpcThrow.Flight"/>), and a false answer there resolves the throw at once (a hit striking first).</summary>
-    public required Func<string, SessionShot, CellCoord, CellCoord, bool>? LaunchThrown { get; init; }
+    /// makes the throw fly (<see cref="SessionNpcThrow.Flight"/>), and a false answer there resolves the throw at once (a hit striking first).
+    /// The last argument is the row of the object that is no critter the throw was decided for (the line of fire's blocker); null for any other throw.</summary>
+    public required Func<string, SessionShot, CellCoord, CellCoord, AreaObjectRecord?, bool>? LaunchThrown { get; init; }
     /// <summary>ARC-DEV-282 (PF1, PF2): launches the arrow or bullet of an NPC's bow or firearms attack: the shooter, its target (an NPC's entity or the hero), the shot, the shooter's tile and the target's; true
     /// when the flight began (the viewer then lands the strike through <see cref="AreaAiHost.LandShot"/> where it ends). Null (nothing flies here: the dialog stage): the attack lands at once; false: the host strikes the aimed target at once.</summary>
     public required Func<string, string, SessionShot, CellCoord, CellCoord, bool>? LaunchShot { get; init; }

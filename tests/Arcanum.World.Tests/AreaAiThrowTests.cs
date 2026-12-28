@@ -20,7 +20,7 @@ namespace Arcanum.World.Tests;
 /// dagger and the goal ends.
 /// </summary>
 [TestClass]
-public sealed class AreaAiThrowTests
+public sealed partial class AreaAiThrowTests
 {
     private const int DaggerPrototype = 6072;
     private static readonly SessionItemKind Dagger = new(SessionItemType.Weapon, DaggerPrototype, 4100, 4101);
@@ -85,7 +85,8 @@ public sealed class AreaAiThrowTests
     }
 
     private static Scene Open(uint weaponFlags = 0x200, bool grenade = false, long grenadeFlags = 0x1, Func<string, SessionShot, CellCoord, CellCoord, bool>? launch = null, ulong seed = 0, long weight = 15,
-        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3, (int X, int Y)? shooterOffset = null, Func<ILineOfFireMap<AreaObjectRecord>>? lineOf = null, GameSessionLimits? limits = null)
+        ISessionItemScriptHost? itemScripts = null, int[]? daggerScripts = null, bool victim = false, long grenadeWeight = 3, (int X, int Y)? shooterOffset = null, Func<ILineOfFireMap<AreaObjectRecord>>? lineOf = null, GameSessionLimits? limits = null,
+        Func<AreaObjectRecord, AreaObjectAttackTarget?>? objectTarget = null, Func<string, SessionShot, CellCoord, CellCoord, AreaObjectRecord?, bool>? launchAt = null)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -111,7 +112,7 @@ public sealed class AreaAiThrowTests
         var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, victim ? [new(Entity(0), shooterRow, NpcCell), new(Entity(3), victimRow, VictimCell)] : [new(Entity(0), shooterRow, NpcCell)], combat, () => HeroCell);
         var scene = empty with
         {
-            LaunchThrown = launch, LineOfFire = lineOf ?? (victim ? () => new Line(victimRow) : empty.LineOfFire),
+            ObjectTarget = objectTarget, LaunchThrown = launchAt ?? (launch is null ? null : (who, shot, from, to, _) => launch(who, shot, from, to)), LineOfFire = lineOf ?? (victim ? () => new Line(victimRow) : empty.LineOfFire),
             Shared = empty.Shared with { NpcSheet = entity => combat.Fields(entity) is { } fields ? AreaAdvancement.Npc(entity, fields, _ => null) : null },
         };
         var host = new AreaAiHost(session, scene, new AreaEventWorld(() => combat, () => null, itemScripts: () => itemScripts), new AreaCombatWorld(1, () => [], _ => null));
