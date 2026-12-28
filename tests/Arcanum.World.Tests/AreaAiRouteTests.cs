@@ -163,6 +163,11 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, scene.Npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true).Disposition);
         Assert.AreEqual(occupied, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: true));
         Assert.AreEqual(AiStepBlock.Held, scene.Host.StepBlocked(scene.Npc, new(NpcCell.X, NpcCell.Y + 1), false, lastOfPath: true), "an open step");
+        var walled = Open(Npc(0, [], 0, (1, 1), (1, 1)), rules: rules, wall: cell => cell == next);
+        using var other = walled.Session;
+        Assert.AreEqual(AiStepBlock.CannotStart, walled.Host.StepBlocked(walled.Npc, next, false, lastOfPath: true), "a closed step of a free walker");
+        Assert.AreEqual(GameSessionDisposition.Changed, other.WriteObjectFlag(other.Version, walled.Npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true).Disposition);
+        Assert.AreEqual(AiStepBlock.Held, walled.Host.StepBlocked(walled.Npc, next, false, lastOfPath: true), "the hold, not the terrain, refuses a held walker");
     }
 
     // ARC-AI-3908 (EX20, LR12): a living critter (the hero) on the next tile of an NPC's walk. Original refuses it only on the stored path's last step (or in a flight);

@@ -358,6 +358,8 @@ public sealed partial class AreaAiHost
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
         if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
             open = Stranded();
+        // The original has no terrain test on a stored step, so what refuses the held walker there is its step start; only a flight tests the tile first (0x427110).
+        if (held && !open && !flight) return AiStepBlock.Held;
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         // Ledger R6352-2: a jump looks for no trap in Original.
