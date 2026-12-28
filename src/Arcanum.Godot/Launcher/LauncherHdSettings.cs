@@ -106,7 +106,7 @@ public sealed class LauncherHdSettings
         if (_port.LauncherFile() is not { } path) return;
         var stored = LauncherSettingsFile.Load(path).Settings;
         var wanted = stored with { HdTextFont = _panel._shown.HdTextFont, HdPlaceFonts = _panel._shown.HdPlaceFonts };
-        if (wanted == stored) return;
+        if (wanted == stored) { Problem(""); return; }
         var saved = LauncherSettingsFile.Save(path, wanted);
         GD.Print($"ARC-UI-6532 launcher HD fonts text={HdTextFontChoices.Name(wanted.HdTextFont)} places={wanted.HdPlaceFonts} save={saved}");
         Problem(saved == LauncherSettingsSaveStatus.Saved ? "" : "the HD fonts could not be saved");
