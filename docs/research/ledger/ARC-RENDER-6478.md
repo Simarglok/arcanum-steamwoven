@@ -14,7 +14,7 @@
 Installed files: the bodies of the races have a crouch of one frame for each weapon and shield they have a stand for. Of the monsters `air`, `ert`, `fir`, `lm1`, `ls1`, `lz1`, `msp` and `wat` have the bare one (5 to 16 frames) and `ocm`
 the whole set; 23 have none (animals, automata). 15 unique NPCs have some, 25 none.
 
-What Steamwoven draws, in both rule modes: `ViewerBodies.CrouchArt` for a companion or an NPC (`AreaAiHost.ShownAnimation`, `ShownFrame`), `AreaHeroCrouch` and the hero body's `Crouch` ART for the hero. `badart` is not drawn: a body without the file of its
-weapon shows its bare crouch, one without any stands. In play only a body the original does not conceal can lack every file ([#6484](https://github.com/Simarglok/arcanum-steamwoven/issues/6484)). No installed race body needs either.
+What Steamwoven draws, in both rule modes: `ViewerBodies.CrouchArt` for a companion or an NPC (`AreaAiHost.ShownAnimation`, `ShownFrame`), `AreaHeroCrouch` and the hero body's `Crouch` ART for the hero. `badart` is not drawn: a companion or an NPC without the file of its
+weapon shows its bare crouch, one without any stands, and so does a hero without the file of its own weapon. In play only a body the original does not conceal can lack every file ([#6484](https://github.com/Simarglok/arcanum-steamwoven/issues/6484)). No installed race body needs either.
 
 Not followed: the order of the attack event, which ends the concealment, and the hit reaction; the shadow waits for the critters' shadows ([#6237](https://github.com/Simarglok/arcanum-steamwoven/issues/6237)).
