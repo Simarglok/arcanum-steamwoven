@@ -46,9 +46,9 @@ public sealed partial class AreaAiHost
         _followers.Clear();
         foreach (var (entity, npc) in followers) _followers[entity] = npc;
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
-        // A leaver outside the scene's window keeps the row it had as a follower.
+        // A living leaver outside the scene's window keeps the row it had as a follower. The body of one without a row here (its home is another map or window) is none of the host's, as after a load: its companion cell tells where it lies.
         foreach (var (entity, held) in left)
-            if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
+            if (!now.LedOut.Contains(entity) && (now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? (MoverDead(entity) ? null : held)) is { } row && _npcs.TryAdd(entity, row)) back.Add(entity);
         RosterChanged();
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
         _scene = _scene with { LedOut = now.LedOut, Shared = _scene.Shared with { Followers = now.Shared.Followers } };

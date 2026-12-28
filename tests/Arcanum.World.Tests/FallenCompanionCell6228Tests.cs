@@ -75,6 +75,24 @@ public sealed class FallenCompanionCell6228Tests
         CollectionAssert.AreEqual(new[] { f.A, f.B }, Roster());
     }
 
+    // The body of a companion of another map or window is found by its companion cell, never through the host (as after a load): the shown map's lookups by row do not know it is dead, so a host that held it would stop shots at it.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void One_without_a_row_on_the_shown_map_leaves_the_host_dead_and_joins_it_alive(bool dies)
+    {
+        using var f = Open();
+        var own = NpcA(f);
+        var visitor = new AreaAiNpc("oid:" + new string('9', 64), NpcWith(new(new('9', 64), Map + 1, AreaSourceKind.Mobile, 1, 9, 900, new('9', 64), 100), Stored, (1, 1)), Stored);
+        Changed(f.Session.ForceJoinParty(f.Session.Version, visitor.Entity).Disposition);
+        var scene = f.Scene(0, Sector(0, 0), [own]);
+        var host = f.Build(scene with { Shared = scene.Shared with { Followers = new AreaAiRouteTests.Walks(visitor) } });
+        if (dies) Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(visitor.Entity, new LifeFacts(), default)).Disposition);
+        Assert.AreEqual(dies ? 0 : 1, host.Regroup(scene));
+        Assert.AreEqual(!dies, host.Scene.Npcs.Any(n => n.Entity == visitor.Entity));
+        Assert.IsNull(host.Movers.Of(visitor.Entity));
+    }
+
     [TestMethod]
     public void The_later_place_of_an_older_save_wins()
     {

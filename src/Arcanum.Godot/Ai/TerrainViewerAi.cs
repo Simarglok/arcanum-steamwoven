@@ -844,7 +844,7 @@ public partial class TerrainViewerApp
         if (_aiHost is not { } host || _areaOverlay is null) return [];
         // The movers' steps and attack plays run on the host's clock (the frame step's world milliseconds).
         var now = host.NowMs;
-        var walked = host.Movers.All.Count == 0 ? [] : AnimateAiMovers(host, host.Movers.Commands(key => NpcT0Body(key) is not { } stand ? null /* a fallen visitor's body is placed already */ : _fallenBodies.GetValueOrDefault(key, stand), now), now);
+        var walked = host.Movers.All.Count == 0 ? [] : AnimateAiMovers(host, host.Movers.Commands(key => _fallenBodies.TryGetValue(key, out var fallen) ? fallen : NpcT0Body(key), now), now);
         // ARC-RENDER-1544: the re-wielded NPCs the AI never moved stand with the weapon they show.
         return UnmovedArmedBodies(host, now) is { Count: > 0 } standing ? [.. walked, .. standing] : walked;
     }
