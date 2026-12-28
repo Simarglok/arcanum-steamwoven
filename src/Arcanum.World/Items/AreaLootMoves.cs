@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
@@ -97,6 +98,7 @@ public static class AreaLootMoves
     /// One line of Take all (0x579770, R6490-5): the hero's insert check comes first and its refusal is silent in both rule modes, so an item, coins or ammunition without weight or room stay with the holder;
     /// an item with the no-drop flag that passes it is refused with its line.
     /// </summary>
+    [OriginalFunction(0x579770, OriginalFunctionScope.Partial)]
     public static InventoryMutationResult TakeOfAll(GameSessionOwner session, AreaInventoryHost host, string holder, AreaInventoryLine line)
     {
         ArgumentNullException.ThrowIfNull(line);

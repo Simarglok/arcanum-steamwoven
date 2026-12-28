@@ -340,6 +340,7 @@ Arcanum.Session,QueryHeroDollRatings,,exempt,host
 Arcanum.Session,QueryHeroEffectiveAge,,exempt,host
 Arcanum.Session,QueryHeroFate,,pending,
 Arcanum.Session,QueryHeroHaggle,,pending,
+Arcanum.Session,QueryHeroInsertVerdict,GameSessionOwner,exempt,host
 Arcanum.Session,QueryHeroLight,,pending,
 Arcanum.Session,QueryHeroScriptStat,,pending,
 Arcanum.Session,QueryHolderRoom,,exempt,host
@@ -1303,6 +1304,7 @@ Arcanum.World,SubstituteContainer,,pending,
 Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
 Arcanum.World,Support,,pending,
+Arcanum.World,Take,AreaLootMoves,exempt,host
 Arcanum.World,TakeSoundBegins,,exempt,host
 Arcanum.World,TakeSoundCycles,,exempt,reference
 Arcanum.World,TakingDamageStops,,exempt,host
