@@ -92,8 +92,9 @@ public partial class AreaMessagePopupView : CanvasLayer
     private void Place()
     {
         var size = GetViewport().GetVisibleRect().Size;
-        var factor = AreaGameBarPanel.ScreenFactor(size);
-        _root.Position = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor);
-        _root.Scale = new(factor, factor);
+        var (origin, scale) = AreaOverWorldScreen.Frame(size);
+        _root.Position = origin;
+        _root.Scale = new(scale, scale);
+        _root.TextureFilter = AreaOverWorldScreen.Filter(scale);
     }
 }

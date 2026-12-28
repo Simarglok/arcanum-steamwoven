@@ -383,8 +383,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     private bool OutsideGameViewWindow(Vector2 position)
     {
         var size = GetViewport().GetVisibleRect().Size;
-        var factor = AreaGameBarPanel.ScreenFactor(size);
-        return AreaInterfaceRules.OutsideGameView(position.X, position.Y, size.Y, factor, AreaGameBarPanel.ScreenLeft(size, factor));
+        var (origin, scale) = AreaOverWorldScreen.Frame(size);
+        return AreaInterfaceRules.OutsideGameView(position.X, position.Y, size.Y, scale, origin.X);
     }
 
     private protected string StackText() => string.Join(">", _interfaceWindows.Stack.Modes);
