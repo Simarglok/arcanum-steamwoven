@@ -36,6 +36,7 @@ src/Arcanum.Session/Items/GameSessionBarter.cs	TakeFromContainer	actor-seed	1	ne
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CanLayAway	actor-seed	1	right	the seed the body is laid on; the holder itself is found by NpcHolderSeed
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CompanionBodyCell	record-of-map	1	right	the cell recorded on the map the body lies on, found by identity before
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	FullBodyWalk	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
+src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	ListedWithoutDestroyScript	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
 src/Arcanum.Session/Combat/GameSessionCritical.cs	NpcItemSeed	actor-seed	1	right	an item it does not list is read by NpcThrownFacts from its own row (ARC-WORLD-5733)
 src/Arcanum.Session/Items/GameSessionDecay.cs	LiesLoose	actor-seed	1	never	an item on the ground of the map
 src/Arcanum.Session/Items/GameSessionDestroyDrop.cs	PlanHolderDestroyDrop	actor-seed	1	right	the seed the items fall on; the holder is found by identity
