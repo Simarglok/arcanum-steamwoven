@@ -171,6 +171,7 @@ STAGE_PASS = {
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
     "fire-order": "ARC-DEV-203 native-smoke fire-order PASS",
     "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
+    "roof-walls": "ARC-RENDER-6486 native-smoke roof-walls PASS",
     "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS",
     "disintegrate": "ARC-MAGIC-5821 native-smoke disintegrate PASS",
     "fidget": "ARC-COMBAT-3979 native-smoke fidget PASS",
@@ -343,6 +344,7 @@ HERO_STAGES = frozenset({
     "premade",
     "ranged",
     "relight",
+    "roof-walls",
     "roundtrip",
     "scenery-use",
     "script-critters",
@@ -436,6 +438,7 @@ ALONE_STAGES = frozenset({
     "please-move",
     "premade",
     "relight",
+    "roof-walls",
     "scene",
     "scenery-use",
     "script-critters",
@@ -632,6 +635,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
     "indoor-fade": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
+    "roof-walls": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "critter-fall": _needs(),
     "disintegrate": _needs(),  # ARC-MAGIC-5821: destroys an NPC of the map with its things
     "fidget": _needs(**_MAIN_ONLY),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs
