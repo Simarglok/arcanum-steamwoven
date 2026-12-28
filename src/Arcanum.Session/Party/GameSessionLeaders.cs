@@ -9,7 +9,7 @@ namespace Arcanum.Session;
 /// keeps the hero's party as it was (<see cref="SessionCompanion"/>, the hero's array) and beside it the followers of leaders that are not the hero (<see cref="SessionNpcFollower"/>); a critter has
 /// one leader, so a join under one leader first leaves the other, the hero included.
 /// </summary>
-public sealed partial class GameSessionOwner
+public sealed partial class GameSessionOwner : IRaisedFollowerPort
 {
     /// <summary>ARC-WORLD-1840: the bound of followers of NPC leaders the session holds (the summons of NPC casters and the scripts' NPC groups; the census counts a few dozen at most).</summary>
     public const int MaxNpcFollowers = 256;
@@ -213,11 +213,11 @@ public sealed partial class GameSessionOwner
     }
 
     // One follow check of the unwait or its join with an NPC leader as the player (the step "another leader" is skipped: the follower's leader is L itself, or none).
-    private FollowConsent NpcLeaderConsent(string entity, string leader, NpcLeaderUnwaitFacts facts, bool mindControlAccepted)
+    private FollowConsent NpcLeaderConsent(string entity, string leader, NpcLeaderUnwaitFacts facts, bool mindControlAccepted, string? except = null)
     {
         var onEnemyList = _danger.Get(entity).Enemies.Contains(SessionCombatant.Critter(leader));
         var nonForced = _party.NpcFollowersOf(leader) is { } array
-            ? array.Count(member => !_party.NpcLed[member].Forced && !_party.Get(member).WaitFlag) : 0;
+            ? array.Count(member => member != except && !NpcDead(member) && !_party.NpcLed[member].Forced && !_party.Get(member).WaitFlag) : 0;
         return FollowConsentRules.Evaluate(new(mindControlAccepted, facts.LeaderPersuasion, 0, facts.LeaderAlignment, facts.LeaderLevel, null, false,
             onEnemyList ? 0 : NpcLeaderFixedReaction, facts.Thresholds, facts.NpcAlignment, facts.NpcLevel, facts.MaxFollowers, nonForced, false));
     }
@@ -289,5 +289,25 @@ public sealed partial class GameSessionOwner
             DropConcealmentOfSubtree(follower);
             _party.RemoveNpcLed(follower);
         }
+    }
+
+    /// <summary>The followers that count against the hero's max followers: neither a forced one nor a dead one, which the party order keeps and the original's array does not (ledger CW12).</summary>
+    [OriginalFunction(0x45E3F0, OriginalFunctionScope.Partial)]
+    public int QueryCountedFollowers(string? except = null) => _party.Order.Count(entity => entity != except && !_party.Records[entity].Forced && !NpcDead(entity));
+
+    Arcanum.Simulation.Reaction.ReactionNpcFacts IRaisedFollowerPort.Listed(string entity, Arcanum.Simulation.Reaction.ReactionNpcFacts npc) => Listed(entity, npc);
+    bool IRaisedFollowerPort.PcLeads(string entity) => PcLeads(entity);
+    FollowConsent IRaisedFollowerPort.Asks(string entity, PartyConsentFacts hero) => Consent(hero, false, false, entity);
+    FollowConsent IRaisedFollowerPort.Asks(string entity, string leader, NpcLeaderUnwaitFacts facts) => NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted, entity);
+    void IRaisedFollowerPort.JoinHeroAgain(string entity) => JoinHeroAgain(_party.Get(entity), forced: false);
+    void IRaisedFollowerPort.JoinNpcLeaderAgain(string entity) => RejoinNpcLeader(entity, forced: false);
+    void IRaisedFollowerPort.LoseLeader(string entity)
+    {
+        var current = _party.Get(entity);
+        if (current.WaitBit) CancelWaitTimers(entity);
+        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
+        _party.RemoveNpcLed(entity);
+        DropConcealmentOfSubtree(entity); ClearNoAttackOnLeave(entity); ClearTempusFugitOnLeave(entity); // What the leave at its death took.
+        NoteLeaderCleared(entity);
     }
 }

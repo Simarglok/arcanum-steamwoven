@@ -342,7 +342,7 @@ public sealed partial class AreaUseScriptHost
         if (!IsPc(obj)) return true;
         // The stat as the session's follow check computes it (its range is 1..7, so the original's 0 does not occur).
         if (_session.QueryHeroPartySide() is not { } side) return null;
-        return _session.QueryParty().NonForcedFollowers >= side.MaxFollowers;
+        return _session.QueryCountedFollowers() >= side.MaxFollowers;
     }
 
     /// <summary>
