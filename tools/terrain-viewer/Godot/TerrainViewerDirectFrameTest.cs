@@ -96,10 +96,19 @@ public static partial class TerrainViewerSelfTest
                 Require(greyed.IsHd && await Settled(greyed) && greyed.AreaImageBytes() is { } greyBytes && greyBytes.AsSpan().SequenceEqual(Level(level, true)), $"scale {whole}: a greyed copy has the level of the greyed chain");
             }
             Require(InterfaceHd.DirectMainDecodes == decodes + 2, $"only the two new greyed textures, with nothing to draw meanwhile, decoded on the main thread ({InterfaceHd.DirectMainDecodes - decodes})");
-            var whole2 = (HdInterfaceTexture)InterfaceHd.Texture(frame);
-            whole2.ScaleSource = () => 2f;
-            whole2.KeepsChain = true;
-            Require(whole2.IsHd && !whole2.IsAreaResampled && whole2.HdScale == 4 && InterfaceHd.DirectPending == 0, "a texture that needs the whole chain keeps it");
+            // Drawn at half the claimed size: the level of the half, the full-size copy meanwhile, and nothing decoded on the main thread; a fractional scale keeps its copy. (ARC-RENDER-3085)
+            decodes = InterfaceHd.DirectMainDecodes;
+            var half = (HdInterfaceTexture)InterfaceHd.Texture(frame);
+            half.ScaleSource = () => device;
+            half.HalfSize = true;
+            foreach (var (whole, size) in new[] { (2, new Vector2I(W, H)), (1, new Vector2I(W / 2, H / 2)) })
+            {
+                device = whole;
+                for (long until = 0; (half.AreaPixelSize != size || InterfaceHd.DirectPending > 0) && ViewerToolsApp.SmokeWaiting(ref until);) { _ = half.IsHd; await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); }
+                Require(half.IsHd && half.AreaPixelSize == size, $"at scale {whole} the half-size picture has a copy of its own size ({half.AreaPixelSize})");
+                Require(half.AreaImageBytes() is { } halfBytes && halfBytes.AsSpan().SequenceEqual(Level(whole == 2 ? 2 : 3, false)), $"at scale {whole} it is the level the chain showed");
+            }
+            Require(InterfaceHd.DirectMainDecodes == decodes, "the half-size picture decoded nothing on the main thread");
             device = 4f;
             Require(texture.IsHd && !texture.IsAreaResampled, "the pack's scale draws the frame as it is");
             device = 1.8f;

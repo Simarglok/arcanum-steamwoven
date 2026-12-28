@@ -4,21 +4,6 @@ using Arcanum.Simulation.Reaction;
 
 namespace Arcanum.Session;
 
-/// <summary>The reaction facts peace needs when it makes peace with the hero's side (the NPC's standard reaction raised to 50).</summary>
-public sealed record SessionPeaceReaction(ReactionNpcFacts Npc, ReactionPcFacts Pc);
-
-/// <summary>
-/// One NPC's facts for peace and stop attacking: the setter's facts for its NONE request, the reaction facts a peace with the
-/// hero's side needs (<see cref="Reaction"/>) and the combat-mode facts stop attacking needs when the NPC is in combat mode
-/// (<see cref="CombatMode"/>, the toggle's refusals).
-/// </summary>
-public sealed record SessionPeaceFacts
-{
-    public DangerSetterFacts Setter { get; init; } = new();
-    public SessionPeaceReaction? Reaction { get; init; }
-    public SessionCombatModeContext? CombatMode { get; init; }
-}
-
 /// <summary>Peace (0x4AA300) of the NPC <see cref="Entity"/> with <see cref="Other"/>'s side.</summary>
 public sealed record SessionPeaceRequest
 {
@@ -40,7 +25,7 @@ public sealed record SessionStopAttackingRequest
 /// followers; none when it had no focus to stop); the host interrupts the NPC's attack goals at the head or its party (0x44E050)
 /// and each of <see cref="Followers"/>' attack goals at the NPC (0x44E0E0). <see cref="Transition"/> and <see cref="Hook"/> come
 /// from the setter's NONE request; <see cref="Reaction"/> is the raise toward the hero. Stop attacking adds the animation
-/// interrupt (<see cref="Interrupted"/>, priority 3), the combat-mode exit (<see cref="LeftCombatMode"/>) and the no-attack flag
+/// interrupt (<see cref="Interrupted"/>, priority 3, made through <see cref="SessionPeaceFacts.Interrupt"/>), the combat-mode exit (<see cref="LeftCombatMode"/>) and the no-attack flag
 /// for a follower of the hero (<see cref="NoAttack"/>).
 /// </summary>
 public sealed record SessionPeaceStep(string Entity)
@@ -127,7 +112,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// Stop attacking (0x4AA4A0) in one revision. For an NPC: when it has a focus, peace with that focus
+    /// Stop attacking (0x4AA4A0), in one revision unless a host's part cuts it (a danger script, <see cref="SessionPeaceFacts.Interrupt"/>). For an NPC: when it has a focus, peace with that focus
     /// (<see cref="MakePeace"/>), the animation interrupt and its combat-mode exit (when in combat mode and its toggle acts; needs
     /// <see cref="SessionPeaceFacts.CombatMode"/>); a follower of the hero then gets NO_ATTACK; the target lock is cleared. For the
     /// hero: the same for each NPC of its follower array, in order (the original's recursive follower list; the session has no
@@ -148,7 +133,7 @@ public sealed partial class GameSessionOwner
         // ARC-WORLD-2119 (0x4AA4A0): for the PC the original recurses over its whole follower tree (0x441260: the followers of followers too); an NPC gets NO_ATTACK when the chain of its leaders reaches a PC.
         var npcs = request.Combatant.IsHero ? FollowerTreeOf(SessionEventKinds.PlayerEntity).ToArray() : [request.Combatant.Entity!];
         GameSessionFailure Build(DangerPlan plan, List<SessionPeaceStep> into) => PlanStopAttacking(plan, npcs, 0, request.Facts, into);
-        var refused = PreviewDanger(Build);
+        var refused = PreviewDanger(Build, cut: request.Facts.Values.Any(facts => facts.Interrupt is not null));
         if (refused != GameSessionFailure.None) return RejectPeace(refused);
         var steps = new List<SessionPeaceStep>();
         var real = new DangerPlan(this);
@@ -156,17 +141,17 @@ public sealed partial class GameSessionOwner
         return failure != GameSessionFailure.None ? RejectPeace(failure) : CommitPeace(real, steps);
     }
 
-    // The dry run of a peace call: only with a host for the danger hooks (otherwise nothing cuts the plan); the failure the whole call would give, nothing written.
-    private GameSessionFailure PreviewDanger(Func<DangerPlan, List<SessionPeaceStep>, GameSessionFailure> build)
+    // The dry run of a peace call: only with a host for the danger hooks or the stop's interrupt (<paramref name="cut"/>; otherwise nothing cuts the plan); the failure the whole call would give, nothing written.
+    private GameSessionFailure PreviewDanger(Func<DangerPlan, List<SessionPeaceStep>, GameSessionFailure> build, bool cut = false)
     {
-        if (DangerHookScript is null) return GameSessionFailure.None;
+        if (DangerHookScript is null && !cut) return GameSessionFailure.None;
         var dry = new DangerPlan(this) { Inline = true };
         var failure = build(dry, []);
         return failure != GameSessionFailure.None ? failure : dry.Check();
     }
 
     // Stop attacking (0x4AA4A0) of npcs[index..] in order, each NPC's whole run before the next (the original's recursion over the follower array). An NPC with a focus makes peace with it (0x4AA300, whose exit script runs
-    // at its setter call, ARC-AI-1634: before the followers' loop, so before everything below), then the interrupt and the combat-mode exit; a follower of the hero then gets NO_ATTACK; the target lock is cleared.
+    // at its setter call, ARC-AI-1634: before the followers' loop, so before everything below), then the interrupt (the host's acts on the live state, so the plan is cut there as at a script) and the combat-mode exit; a follower of the hero then gets NO_ATTACK; the target lock is cleared.
     private GameSessionFailure PlanStopAttacking(DangerPlan plan, string[] npcs, int index, IReadOnlyDictionary<string, SessionPeaceFacts> given, List<SessionPeaceStep> steps)
     {
         if (index >= npcs.Length) return GameSessionFailure.None;
@@ -184,12 +169,12 @@ public sealed partial class GameSessionOwner
             return PlanStopAttacking(rest, npcs, index + 1, given, steps);
         }
         if (plan.Get(npc).Focus is not { } focus) return Close(plan, new SessionPeaceStep(npc));
-        return PlanPeace(plan, npc, focus, facts, (rest, step) =>
+        return PlanPeace(plan, npc, focus, facts, (peace, step) => peace.Then(facts.Interrupt is not null, rest =>
         {
-            var failure = rest.LeaveCombatMode(npc, facts.CombatMode, out var left);
+            var failure = rest.LeaveCombatMode(npc, facts.AtExit(rest.Inline), out var left);
             if (failure != GameSessionFailure.None && !rest.Continued) return failure;
             return Close(rest, step with { Interrupted = true, LeftCombatMode = left });
-        });
+        }));
     }
 
     /// <summary>

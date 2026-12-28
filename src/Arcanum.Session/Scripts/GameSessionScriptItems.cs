@@ -221,12 +221,12 @@ public sealed partial class GameSessionOwner
         if (itemScripts is not null && from is not null && ListedHolderKind(from) == SessionHolderKind.Npc && NpcHolderSeed(from, out var holderMap, out var holderSeed, out _) && holderMap != _actor.Map &&
             holderSeed.Items.ContainsKey(item.Entity) && item.ScriptPoints.Any(point => point is SessionScriptPoint.InsertItem or SessionScriptPoint.RemoveItem))
             return new(item, $"transfer item of {item.Entity}, whose item scripts belong to another map's row, is not modelled", GameSessionFailure.ItemScriptUnsupported);
-        if (item.Worn && item.ItemSpells) return new(item, $"transfer item of {item.Entity}, worn with item spells, is not modelled", GameSessionFailure.ItemEffectUnsupported);
+        if (item.Worn && item.ItemSpells && StandingItemTriggers is null) return new(item, $"transfer item of {item.Entity}, worn with item spells, is not modelled", GameSessionFailure.ItemEffectUnsupported);
         if (to is not null)
         {
             // 0x4617F0 starts with the new holder's transfer script (point 32); ARC-SCRIPT-2827: with itemScripts the give runs it (GiveItemTo), without them it is not run. The removal ends the item's spell runs.
             if (itemScripts is null && HolderHasScript(to, kind, SessionScriptPoint.Transfer)) return new(item, $"transfer item into {to}, which has a transfer script, is not modelled", GameSessionFailure.HolderScriptUnsupported);
-            if (HasItemRuns(item.Entity)) return new(item, $"transfer item: {item.Entity} is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
+            if (HasItemRuns(item.Entity) && StandingItemTriggers is null) return new(item, $"transfer item: {item.Entity} is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
         }
         else
         {

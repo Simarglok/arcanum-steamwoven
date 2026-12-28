@@ -181,6 +181,23 @@ public sealed class AreaBodyMoveTests
         Check(["xab", "xdb"], 5, 0, "xab"); // no walk of that weapon either: the bare one, not the map art's
     }
 
+    // The crouch (animation 5) keeps the weapon and shield, weapon 1 is weapon 0 (0x41D510); a file the body lacks is its bare crouch, never the stand's.
+    [TestMethod]
+    public void ACrouchIsDrawnFromTheArtOfTheShownWeapon()
+    {
+        void Check(string[] letters, int weapon, int shield, string? expected) =>
+            WithArchive([("art/critter/hmm/hmmuwxaa.art", Art(1, 10, 4, 1)), .. letters.Select(l => ($"art/critter/hmm/hmmuw{l}.art", Art(1, 10, 4, 1)))], (path, identity) =>
+                Assert.AreEqual(expected is null ? null : $"art/critter/hmm/hmmuw{expected}.art", AreaBodyMoveArt.LoadArmed(Visual(identity(0)), path, AreaBodyMoveArt.Concealed, weapon, shield).Art?.Name, $"{weapon}/{shield}"));
+        string[] all = ["xaf", "saf", "xdf", "sdf", "xhf"];
+        Check(all, 0, 0, "xaf");
+        Check(all, 1, 0, "xaf");
+        Check(all, 1, 1, "saf");
+        Check(all, 3, 1, "sdf");
+        Check(all, 7, 1, "sdf"); // a two-handed sword with a shield is written as the sword
+        Check(["xaf"], 8, 1, "xaf");
+        Check([], 3, 0, null);
+    }
+
     // The walk keeps the weapon alone, the run its own ART; without one it is the shown walk.
     [TestMethod]
     public void AWalkShowsTheWeaponAndARunOnlyWhenItIsTheWalk()

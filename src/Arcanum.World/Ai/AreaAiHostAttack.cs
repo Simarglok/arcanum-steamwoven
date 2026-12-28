@@ -266,11 +266,12 @@ public sealed partial class AreaAiHost
     /// </summary>
     private bool DodgeRefused(string id) => Unconscious(id) || HeldByFlags(id);
 
-    // The NPC's combat-mode facts (the toggle's refusals read them), or null when it has none.
+    // The NPC's combat-mode facts (the toggle's refusals read them), or null when it has none. The crouch is the shown art, not the concealment flag: a flagged critter that stands or steps
+    // the stealth walk enters and leaves combat mode (0x4B3F80; ledger R6340-3).
     private SessionCombatModeContext? NpcCombatMode(string npc)
     {
         if (Build(npc) is not { } build || Fields(npc) is not { } fields || LifeState(npc) is not { } state) return null;
-        return new SessionCombatModeContext { Facts = AreaCombatWorld.Facts(build, fields, state) };
+        return new SessionCombatModeContext { Facts = AreaCombatWorld.Facts(build, fields, state), Concealed = ShownAnimation(npc) == AiExecutorRules.ConcealedAnimation };
     }
 
     /// <summary>ARC-COMBAT-3609 (0x4A9AD0): whether the hero's state now lets it attack back (<see cref="HeroAttackBackRules.AttacksBack"/> over the hero's goals, the auto attack option and the round).

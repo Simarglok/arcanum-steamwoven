@@ -280,6 +280,12 @@ public sealed class AreaAiFollowerTests
         host.Perform(companion);
         Assert.AreEqual(GoalType.Follow, host.RunOf(companion)?.Bottom.Goal, host.TraceOf(companion)?.Perform);
         Assert.IsTrue(host.Holds(companion) && host.FastWalk(companion));
+        // Ledger ES11: a landing on the same map retires the host: the walk ends, a lasting effect on the companion goes on.
+        var candy = new AreaEyeCandyHost(session, _ => new(0x1100, Arcanum.Data.Magic.SpellEyeCandyFlags.Foreground | Arcanum.Data.Magic.SpellEyeCandyFlags.Animates | Arcanum.Data.Magic.SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0),
+            (_, _) => new(4, 2, 100, 0, true, true), (low, _) => low);
+        Assert.IsTrue(candy.Play(companion, 11, 0, 7));
+        host.Retire();
+        Assert.AreEqual((GoalType.EyeCandy, 7), session.QueryGoals().RunsOf(companion).Select(r => (r.Bottom.Goal, r.Top.EyeCandy!.Tag)).Single());
     }
 
     [TestMethod]
@@ -1390,17 +1396,65 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
-    public void The_stops_interrupt_ends_the_attack_run_only_when_asked()
+    public void The_stops_interrupt_ends_the_attack_run_only_of_a_follower_with_a_focus()
     {
-        var (_, host, _, enemy, companion) = Open();
+        var scene = Open();
+        var (session, host, _, enemy, companion) = scene;
         host.PerformAttack(companion, enemy);
         Assert.IsNotNull(host.RunOf(companion));
-        var stop = new SessionPeaceStep(companion) { Interrupted = true };
-        Assert.IsFalse(host.ApplyStop(stop with { Interrupted = false }), "no interrupt asked (no focus to stop)");
+        Assert.IsFalse(host.StopPartyAttacks().Steps.Single().Interrupted, "no focus to stop");
         Assert.IsNotNull(host.RunOf(companion));
-        Assert.IsTrue(host.ApplyStop(stop), "the attack (priority 3) ends");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.AllowAttacking(session.Version, SessionCombatant.Hero).Disposition);
+        Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
+        Assert.IsTrue(host.StopPartyAttacks().Steps.Single().Interrupted);
+        Assert.IsNull(host.RunOf(companion), "the attack (priority 3) ends");
+    }
+
+    // 0x4AA4A0: the interrupt at priority 3 comes before the combat-mode exit, and its end nodes crouch a concealed follower (0x42B090), which the toggle (0x4B3F80) then refuses to take out.
+    [TestMethod]
+    [DataRow(CompanionOrderType.BackOff, true)]
+    [DataRow(CompanionOrderType.BackOff, false)]
+    [DataRow(null, true)]
+    [DataRow(null, false)]
+    public void A_stop_leaves_a_concealed_follower_crouched_in_combat_mode_and_takes_another_out_of_it(CompanionOrderType? order, bool concealed)
+    {
+        var scene = Open(companionAt: new(EnemyCell.X + 1, EnemyCell.Y));
+        var (session, host, _, enemy, companion) = scene;
+        Fights(scene, concealed);
+
+        var step = order is { } type ? Order(scene, type).Outcomes.Single().Stop! : host.StopPartyAttacks().Steps.Single();
+        Assert.AreEqual((true, !concealed, true), (step.Interrupted, step.LeftCombatMode, step.NoAttack));
         Assert.IsNull(host.RunOf(companion));
-        Assert.IsFalse(host.ApplyStop(stop), "nothing left to end");
+        Assert.AreEqual((concealed, concealed ? AiExecutorRules.ConcealedAnimation : 0), (session.QueryCombatMode(SessionCombatant.Critter(companion)), host.ShownAnimation(companion)));
+        Assert.IsTrue(session.QueryDanger(companion) is { State: DangerState.None, Focus: null } danger && danger.Flags.HasFlag(DangerFlags.NoAttack));
+    }
+
+    // 0x4D3E20: the interrupt at level 5 (0x4D3D60) comes before the combat-mode exit too.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_change_of_map_keeps_a_concealed_fighting_follower_in_combat_mode_and_takes_another_out_of_it(bool concealed)
+    {
+        var scene = Open(companionAt: new(EnemyCell.X + 1, EnemyCell.Y));
+        var (session, host, _, _, companion) = scene;
+        Fights(scene, concealed);
+        host.LeaveCombatModeForAnotherMap([companion]);
+        Assert.IsNull(host.RunOf(companion));
+        Assert.AreEqual((concealed, concealed ? AiExecutorRules.ConcealedAnimation : 0), (session.QueryCombatMode(SessionCombatant.Critter(companion)), host.ShownAnimation(companion)));
+    }
+
+    // The companion in an ordered attack run, in combat mode and out of the crouch; under a sneaking hero its concealment flag stays.
+    private static void Fights(Scene scene, bool concealed)
+    {
+        var (session, host, _, enemy, companion) = scene;
+        if (concealed) session.ToggleHeroConcealment(session.Version);
+        Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
+        for (var i = 0; i < 20 && (host.ShownAnimation(companion) == AiExecutorRules.ConcealedAnimation || !session.QueryCombatMode(SessionCombatant.Critter(companion))); i++) host.Frames().AdvanceGame(48);
+        Assert.IsNotNull(host.RunOf(companion), "setup: the attack runs");
+        Assert.IsTrue(session.QueryCombatMode(SessionCombatant.Critter(companion)), $"setup: in combat mode ({host.TraceOf(companion)?.Perform} {host.TraceOf(companion)?.Step})");
+        Assert.AreNotEqual(AiExecutorRules.ConcealedAnimation, host.ShownAnimation(companion), "setup: it stands or steps");
+        Assert.AreEqual(concealed, session.IsConcealed(SessionCombatant.Critter(companion)));
     }
 
     [TestMethod]
@@ -1639,16 +1693,29 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
-    public void Next_to_the_enemy_past_a_corner_object_there_is_no_first_step_and_no_route()
+    public void Next_to_the_enemy_past_a_corner_object_it_is_in_range_and_there_is_no_route()
     {
-        // The companion stands diagonally next to the enemy, a scenery object on one corner of the diagonal: the first step is not
-        // clear and the approach gives no route for a target next to the walker (ledger AP1, AP2), as in the original.
+        // The companion stands diagonally next to the enemy, a scenery object on one corner of the diagonal: the range test counts only walls
+        // (0x425840, ledger R6276-4), and the approach gives no route for a target next to the walker (AP2), as in the original.
         var (_, host, _, enemy, companion) = Open(companionAt: new(11, 21), corner: new(11, 20));
-        Assert.IsFalse(host.FirstStepClear(companion, enemy, false), "the diagonal past the corner object is not a clear first step");
+        Assert.IsTrue(host.FirstStepClear(companion, enemy, false), "the object on the corner does not count");
         Assert.IsNull(host.PlanPath(companion, new AiPathRequest(AiPathKind.Attack, enemy, null, 1, false, false)), "no route next to the target (AP2)");
         // Without the corner object the diagonal is clear: the enemy's own T0 record on its cell does not block (AP1, the target no-block).
         var (_, open, _, _, next) = Open(companionAt: new(11, 21));
         Assert.IsTrue(open.FirstStepClear(next, enemy, false));
+    }
+
+    [TestMethod]
+    public void A_door_that_does_not_open_is_in_the_way_of_the_range_test_in_Steamwoven_only()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            // Two tiles from the enemy on a straight line, a locked door on the first tile's edge.
+            var at = new CellCoord(EnemyCell.X, EnemyCell.Y + 2);
+            var edge = (int)Arcanum.Simulation.Navigation.RoutePlanner.Toward(at, EnemyCell);
+            var (_, host, _, enemy, companion) = Open(companionAt: at, wall: (at, edge), mode: mode);
+            foreach (var flight in new[] { false, true }) Assert.AreEqual(mode == RuleMode.Original, host.FirstStepClear(companion, enemy, flight), $"{mode}, flight {flight}");
+        }
     }
 
     [TestMethod]

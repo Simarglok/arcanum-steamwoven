@@ -305,7 +305,6 @@ public partial class ViewerToolsApp
             }
             Require(seen.SetEquals([3, 26, 27, 28]), $"the four body spells made the four elementals (saw {string.Join(",", seen.Order())})");
             GD.Print("ARC-RENDER-5610 trait-body blend: species 26, 27 and 28 additive and unlit, 3 and the restored body opaque");
-            GD.Print("ARC-MAGIC-046 native-smoke trait-body PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Species = art.Species }));
         }
         finally
         {
@@ -316,5 +315,14 @@ public partial class ViewerToolsApp
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
+        // Last: it loads saves, so the session above is gone after it.
+        _worldFocusSimulationForSelfTest = true; _worldFocused = true; _aiForSmoke = true;
+        try { await TraitCorpseAsync(entity!, Settle, Shot, Require); }
+        finally
+        {
+            _aiForSmoke = aiBefore; _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused;
+            if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+        GD.Print("ARC-MAGIC-046 native-smoke trait-body PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = map.RuntimeMap }));
     }
 }

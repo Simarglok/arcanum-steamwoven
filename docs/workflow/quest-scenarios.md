@@ -203,7 +203,7 @@ sector's middle (the walk is `QuestWindowWalk`'s). `A_window_move_keeps_the_maps
 The Random Encounters event and the world map's debug Teleport run in the kit through the viewer's own decisions. `AreaEncounterSites.At` (`Arcanum.World`, over the narrow `IEncounterSiteLive`) is the place of a roll: not the start map or the hero in a named area is no roll,
 the world-map marker while the party travels with the map open, else the hero's tile. `AreaEncounterAftermath` (`Arcanum.World`, over `IEncounterAftermathLive`) is what a fired roll does: the made critters' goods are queued, an open world map closes (a journey ends in a landing
 where the marker stands) and its opener is refused for 4,000 real milliseconds (`Locked`), else an open rest window closes; it holds the count of fired rolls and the last notice (the viewer's `_encountersFired` and `_lastEncounterNotice` were these). The kit gives
-`QuestWorld.EnableEncounters(tables)` (the event's host over the world's `AreaEventWorld`), `OpenWorldMap`/`CloseWorldMap`/`JourneyStep` (the world's `AreaWorldMap`, the clock jump of the journey), `RestWindowOpen`, `Aftermath`, `Landing`, the created critters handed to the
+`QuestWorld.EnableEncounters(tables)` (the event's host over the world's `AreaEventWorld`), `OpenWorldMap`/`CloseWorldMap`/`JourneyStep` (the world's `AreaWorldMap`, the clock jump of the journey; while it runs the hero is switched off for the AI gate, as in the viewer), `RestWindowOpen`, `Aftermath`, `Landing`, the created critters handed to the
 record resolver and the AI host as the viewer's `SyncCreatedCritters` does, and `MoveWindowToSector` / `Open(sector:)` (the window around a sector with no arrival tile: the debug Teleport's landing).
 
 | Test | Twin of (game-state half) | Observation |
@@ -275,7 +275,7 @@ The twin of the game-state half of `npc-shot`, over the same `AreaProjectileFlig
 | `A_missed_arrow_strikes_the_object_that_stops_its_way` | `npc-shot` object leg (ARC-COMBAT-1140) | a session-decided miss flies past its destination and damages the door, container or scenery that stops its line of fire |
 | `An_NPCs_boomerang_turns_once_and_comes_back_to_the_thrower` | `npc-shot` boomerang leg (ARC-COMBAT-3848) | the archer's weapon takes an installed boomerang's fields: it stays in the hand, turns once toward the thrower's tile, no other throw while it is away, the thrower answers the return |
 
-The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow and the arrow drawn in flight.
+The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow, the arrow drawn in flight, and its strike on the hero with its sound (the roll is pinned to a hit; ARC-DEV-6450).
 
 ## Companion carry (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527, viewer rules slice S2f)
 

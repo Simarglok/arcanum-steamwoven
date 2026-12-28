@@ -108,6 +108,7 @@ public partial class TerrainViewerApp
     {
         GD.Print("ARC-DEV-2270 quit " + how);
         _quitPanel?.Dismiss();
+        if (IsWorld && _worldInitialized) QuarantineWorld(); // the held button that said yes is no fresh press for what is behind in the last frame
         if (_quitForSelfTest is { } stand) { stand(how); return; }
         GetTree().Quit(0);
     }

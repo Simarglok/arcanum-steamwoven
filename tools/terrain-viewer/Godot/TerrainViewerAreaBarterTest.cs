@@ -1292,8 +1292,10 @@ public partial class ViewerToolsApp
             TakeDialogBarter();
             GD.Print($"ARC-UI-1925 barter {(BarterOpen ? await BarterHeroDollMovesStepAsync(session) : "not driven (the window did not reopen)")}");
             if (BarterOpen) CloseBarterByPlayer();
+            GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: false)}");
             // ARC-UI-3198 (IW38): last, because it joins the speaker to the party: the arrange button in the window of a shop's NPC and of the hero's follower.
             GD.Print($"ARC-UI-3198 barter {await BarterArrangeFollowerStepAsync(session, talk, chosen.Entity, chosen.Index)}");
+            GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: true)}");
         }
         finally
         {

@@ -21,7 +21,7 @@ interface sound is non-positional at the plain volume (127, centre) through the 
 | An item is taken from a body in the inventory window | the item's pickup sound ([sound cues](sound-cues.md)) |
 | An item held on the cursor is released on the grid, on the hero's doll or outside both, or is dropped on a hotkey slot (ARC-UI-5762) | the item's drop sound, also when the move is refused; a grid place that is taken or too small is silent; a swap on the doll adds the pickup sound of the item that comes onto the cursor ([R5762-1, R5762-2](../research/ledger/ARC-UI-5762.md)) |
 | A button of the [interface bars](../rendering/terrain-viewer.md#interface-bars-arc-ui-018) is pressed; released over it (ARC-UI-018) | 3000; 3001. A toggle (Spells, Skills) plays 3000 turning on and 3001 turning off. The pointer entering or leaving plays nothing ([GB6](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
-| The pointer enters a button of the main menu, in-play menu or options window; a press on it (ARC-UI-018) | 3026; 3027. The release plays nothing ([GB7](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
+| The pointer enters a button of the main menu, in-play menu or options window; a press on it (ARC-UI-018) or its letter typed (ARC-UI-6475) | 3026; 3027, for the letter before the button acts. The release plays nothing ([GB7](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); a letter of no button, of the name field or of the quit box is silent |
 
 The viewer's logbook has no pages to turn, so the page sound plays only for the tab. The original
 plays the pickup sound when an item is picked up in its inventory window; the viewer's take is one

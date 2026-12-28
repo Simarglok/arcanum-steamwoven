@@ -94,7 +94,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 | Held item | inventory; outside the window as the game cursor, at the original's size | the same, `TerrainViewerCursor` |
 | Quick slots | inventory when both sides are at most 32 px, else the icon of the item's type (interface art) | `AreaItemIcons.Icon` |
 | Schematic window, the ingredients | inventory | `TerrainViewerAreaSchematicArt` |
-| Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane` |
+| Quantity pane | worn, only gold and the ammunition kinds | `TerrainViewerAreaQuantityPane`, `QuantityIcons` |
 
 - **Place.** The picture is centred in its cells of 32 x 32 or in the doll's slot, and only made smaller when it is larger than its place; on the partner's doll it is always two thirds of its size. An item's
   cells come from the size of its original inventory picture ((pixels - 1) / 32 + 1 a side), so an HD picture must not be measured for them.

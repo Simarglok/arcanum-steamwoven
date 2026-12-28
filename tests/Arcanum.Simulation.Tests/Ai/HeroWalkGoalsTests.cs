@@ -492,6 +492,30 @@ public sealed class HeroWalkGoalsTests
         Assert.AreEqual(new CellCoord(12, 10), w.At);
     }
 
+    // Ledger R6352-3 (0x42F140): a window that is the last step of the stored path (8 tiles at most) ends the whole run in Original; one before it does not, and Steamwoven walks on.
+    [TestMethod]
+    [DataRow(true, 18, 24, 18)]
+    [DataRow(true, 17, 24, 24)]
+    [DataRow(true, 19, 24, 24)]
+    [DataRow(false, 18, 24, 24)]
+    public void AWindowThatEndsTheStoredPathEndsTheWholeWalkUnderOriginalOnly(bool original, int window, int goal, int end)
+    {
+        var w = new World { WindowTo = new(window, 10), WindowJumpEndsOrder = original };
+        var last = Drive(Run(new(goal, 10)), w)[^1].Step;
+        Assert.AreEqual((new CellCoord(end, 10), end == goal ? AiRunEnd.Finished : AiRunEnd.EndStep), (w.At, last.End));
+        if (end != goal) Assert.AreEqual(AiExecutorReason.WindowEndsRun, last.Reason);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AnAttacksWalkThatEndsWithAWindowLosesTheAttackUnderOriginalOnly(bool original)
+    {
+        var w = new World { WindowTo = new(11, 10), WindowJumpEndsOrder = original };
+        var last = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.MoveToTile, "npc:1", new(11, 10))), w)[^1].Step;
+        Assert.AreEqual((new CellCoord(11, 10), original ? AiRunEnd.EndStep : AiRunEnd.Finished), (w.At, last.End), "a finished walk pops to its attack goal");
+    }
+
     [TestMethod]
     public void AWalkWithoutTheNoWalkFlagIgnoresTheDoorPort()
     {

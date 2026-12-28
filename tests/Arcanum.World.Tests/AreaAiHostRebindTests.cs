@@ -268,7 +268,7 @@ public sealed class AreaAiHostRebindTests
         Assert.AreSame(run, host.RunOf(f.A), "the roster ends no run");
         Assert.AreEqual(2, host.Scene.Npcs.Count);
 
-        host.ApplyStop(new SessionPeaceStep(f.A) { Interrupted = true });
+        host.OrderFacts(f.A).Interrupt!();
         Assert.IsNull(host.RunOf(f.A));
         host.ObserveLeaves();
         CollectionAssert.AreEqual(new[] { f.B }, host.Scene.Npcs.Select(n => n.Entity).ToArray(), "taken out once it runs nothing");

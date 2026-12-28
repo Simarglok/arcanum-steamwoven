@@ -451,7 +451,8 @@ public partial class TerrainViewerApp
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
         // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
-        if (TransitionFadePending) return;
+        // The quit question and the HD pack box answer the pad's events themselves: nothing behind them reads its polled levels.
+        if (TransitionFadePending || QuitAsking || _hdPackProblemPanel is { IsOpen: true }) return;
         if (MovieCovering) { HandleMoviePulse(intent); return; }
         if (HeroDeathCovering) { HandleHeroDeathPulse(intent); return; }
         // ARC-DEV-111: the save list and the menu are on top of a window under them.
@@ -616,6 +617,8 @@ public partial class TerrainViewerApp
             FollowAreaAmbient(); lap?.Step("walls"); FollowAreaWalls(); lap?.Step("roofs"); FollowAreaRoofs();
             // ARC-COMBAT-005: fallen bodies move like companions, from the frame repository with their poses.
             lap?.Step("combat");
+            // The monster bodies come first: the fallen poses are read from them (ARC-RENDER-6353).
+            SyncTraitBodies();
             SyncAreaCombatBodies();
             // ARC-RENDER-033: destroyed ART and items lying away from a T0 body.
             lap?.Step("ground");
@@ -624,7 +627,6 @@ public partial class TerrainViewerApp
             lap?.Step("portals");
             FollowAreaPortals();
             lap?.Step("moving");
-            SyncTraitBodies();
             SyncAreaBodyStyles();
             FollowEyeCandyBodies();
             _canvas!.SetAreaMovingBodies(AreaMovingCommands()); _canvas.SetAreaAbsent(_areaCompanions?.Absent);
@@ -1145,6 +1147,12 @@ public partial class TerrainViewerApp
         {
             GetViewport().SetInputAsHandled();
             return;
+        }
+        // R6444: the bar filter's keys do nothing on another participant's turn, whatever window is open.
+        if (AnotherHasTheTurn && !ConversationOpen && !PanelOutsideStackOpen && !WorldUiFocus && input is InputEventKey turnKey && BarTurnKeys.Takes(turnKey, AskingQuantityHost is not null))
+        {
+            if (turnKey.PhysicalKeycode == Key.O) RouteOptionsKey(turnKey, BarTurnKeys.Decision(turnKey));
+            GetViewport().SetInputAsHandled(); return;
         }
         // ARC-DEV-111 (SA45, SA40, SA44): Escape, the other windows' keys and the number row are global keys of the original's main loop and
         // bar handler, which no open window handles itself.

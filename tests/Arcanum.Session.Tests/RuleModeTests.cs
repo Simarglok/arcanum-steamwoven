@@ -116,11 +116,17 @@ public sealed class RuleModeTests
         // A window at the end of a Shift order's way ends the order under Original only (R6303-4).
         Assert.IsTrue(GameRules.Original.Combat.WindowJumpEndsOrder);
         Assert.IsFalse(GameRules.Steamwoven.Combat.WindowJumpEndsOrder);
+        // What the jump through a window costs and meets (R6352-1, R6352-2).
+        Assert.IsTrue(GameRules.Original.Combat is { WindowJumpIsFree: true, WindowJumpPassesTraps: true });
+        Assert.IsTrue(GameRules.Steamwoven.Combat is { WindowJumpIsFree: false, WindowJumpPassesTraps: false });
+        // A held NPC opens the door on its next step under Original only (R5882-4).
+        Assert.IsTrue(GameRules.Original.Combat.HeldWalkerOpensDoor);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.HeldWalkerOpensDoor);
         Assert.IsTrue(GameRules.Original.Combat.ProjectileWades);
         Assert.IsFalse(GameRules.Steamwoven.Combat.ProjectileWades);
         // A follower's run: its start, its end and its gait (R5879).
-        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
-        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });
+        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, RangeTestPassesLockedDoors: true, HeroRangeTestRefusesBlockedGround: true, FollowerAlwaysRuns: true });
+        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, RangeTestPassesLockedDoors: false, HeroRangeTestRefusesBlockedGround: false, FollowerAlwaysRuns: false });
         // A calm NPC's way through a window (R5777-2).
         Assert.IsTrue(GameRules.Original.Navigation.CalmNpcJumpsWindows);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.CalmNpcJumpsWindows);
@@ -186,6 +192,10 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Interface.FollowerCycleButtonsSilent);
         Assert.IsTrue(GameRules.Original.Interface.HeldListPressRepeats);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
+        Assert.IsTrue(GameRules.Original.Interface.QuantityAskedInHiddenBar);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.QuantityAskedInHiddenBar);
+        Assert.IsTrue(GameRules.Original.Interface.EscapeLeavesAskingShop);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.EscapeLeavesAskingShop);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

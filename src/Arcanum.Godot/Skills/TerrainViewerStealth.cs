@@ -6,8 +6,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-SKILLS-008: prowling in the AREA view. The palette's Prowl action stands for the original's skill-bar prowling button: it
 // toggles the session hero's concealment and its followers' (no check, no action points). While the hero is concealed its
-// steps follow the stealth gait (ledger ST3): below master it never runs, a master runs while it has fatigue. The viewer draws
-// the stand and, ARC-RENDER-2539, the stealth walk (animation 3) below prowling expert; the crouch (animation 5) is still not drawn for the hero.
+// steps follow the stealth gait (ledger ST3): below master it never runs, a master runs while it has fatigue; it stands in the crouch (AreaHeroCrouch).
 public partial class TerrainViewerApp
 {
     private protected string? _prowlNotice;

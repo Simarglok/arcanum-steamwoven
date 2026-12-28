@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
                         new(AreaBarterArtLayout.GridX + 5 * AreaBarterArtLayout.CellPixels + 9, AreaBarterArtLayout.GridY + 6 * AreaBarterArtLayout.CellPixels + 9));
                     CloseBarterByPlayer();
                     await Frames(2);
+                    await HiddenBarQuantityAsync($"{tag}-hidden-bar", ammo, original: mode == RuleMode.Original);
                     asked += 6;
                 }
             }

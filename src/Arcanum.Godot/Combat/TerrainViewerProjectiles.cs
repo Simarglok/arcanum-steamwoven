@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterStrike);
     private protected bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
     private bool AiLaunchShotAtObject(string shooter, AreaObjectRecord blocker, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShotAtObject(shooter, blocker, shot, from, destination);
-    private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchThrown(thrower, shot, from, destination);
+    private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination, AreaObjectRecord? thing) => Flights.AiLaunchThrown(thrower, shot, from, destination, thing);
     private bool RunWeaponPoints(IReadOnlyList<int> points, Arcanum.Scripting.Scr.ScrObjectRef weapon, Arcanum.Scripting.Scr.ScrObjectRef attacker, Arcanum.Scripting.Scr.ScrObjectRef? target, string label) => Flights.RunWeaponPoints(points, weapon, attacker, target, label);
 
     // The smoke's lent projectile art (with its lent bow, ARC-COMBAT-016); null in play.

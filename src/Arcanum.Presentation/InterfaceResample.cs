@@ -26,6 +26,10 @@ public static class InterfaceResample
         return last > first ? ((int)Math.Round(at - from * unit, MidpointRounding.AwayFromZero) + first, first, last - first) : null;
     }
 
+    /// <summary>The pixels of a copy of <paramref name="pixels"/> pixels that show a part of one axis of a frame of <paramref name="units"/>: each axis by itself, because the copy's width and height are rounded to
+    /// whole pixels by themselves (<see cref="PixelSize"/>).</summary>
+    public static (double From, double Span) CopyPart(double from, double span, int units, int pixels) => (from * pixels / Math.Max(1, units), span * pixels / Math.Max(1, units));
+
     /// <summary>The area (box) filter for a frame that keeps its transparency: the alpha of a target pixel is the area average of the source alphas
     /// (straight alpha, rounded) and its colour is weighted by alpha, so a transparent texel adds no colour and an edge does not grow a dark or light halo.
     /// <paramref name="source"/> is RGBA of <paramref name="sourceWidth"/> × <paramref name="sourceHeight"/> (e.g. the pack's 4× redraw); a source of the target's
