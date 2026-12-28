@@ -47,7 +47,6 @@ HOST_READS = {
     "TerrainViewerEvidence.cs": (1, "stamps of the evidence log"),
     "TerrainViewerGameFolder.cs": (5, "bounds of the waits for the launcher window and the monitor move"),
     "TerrainViewerHeldMouse.cs": (1, "how long the mouse button is held (input)"),
-    "TerrainViewerHeldThrow.cs": (2, "how long a notice stays in the status line"),
     "TerrainViewerLevelMessages.cs": (1, "how long the message window shows a line"),
     "TerrainViewerOwnerQa.cs": (1, "how often the owner's check list is read again"),
     "TerrainViewerPacing.cs": (1, "frame pacing"),
@@ -57,6 +56,7 @@ HOST_READS = {
     "TerrainViewerSoak.cs": (4, "the soak run's frame times and length, a measurement"),
     "TerrainViewerWorld.cs": (1, "the world clock's fallback where no frame runs"),
     "ViewerAudioBackend.cs": (2, "how long a voice has played and faded"),
+    "ViewerCursorItem.cs": (2, "how long a notice stays in the status line"),
     "ViewerSoundMenuMusic.cs": (1, "the menu music's scheduler"),
     "ViewerSoundAreaMusic.cs": (1, "the music's scheduler, which follows playing sound"),
 }

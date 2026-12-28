@@ -147,7 +147,12 @@ public partial class ViewerToolsApp
             return aid;
         }
         await DrawnAsync();
+        var heldAtSave = HoldForPutBackSounds(session);
+        require(heldAtSave is not null, "the hero holds something that can be lifted");
         QuickSave();
+        require(_gameCursorItem is null, "the quick save puts the held item back");
+        RequireHeardItemSounds("a quick save with an item on the game cursor", $"drop {heldAtSave}");
+        GD.Print($"ARC-UI-6502 put back at the quick save: {heldAtSave}");
         var heldAtLoad = HoldForPutBackSounds(session);
         QuickLoad();
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

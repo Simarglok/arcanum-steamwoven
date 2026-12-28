@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Movement;
 
 namespace Arcanum.World;
 
@@ -39,6 +40,31 @@ public static class AreaHeldThrow
         GameSessionFailure.WeaponInFlight => $"not thrown: {name} is still in flight",
         _ => $"not thrown: {name} ({failure})",
     };
+
+    /// <summary>
+    /// Why a held item goes back by itself, asked each frame; null while it stays held. In order: its map or game is no longer shown (the two questions about the hero are then not asked), a window opened, the hero cannot act (at the fall
+    /// itself, 0x57CC10) or no longer holds it (PROJECT: the original keeps the item on the cursor; here it never left the hero).
+    /// </summary>
+    public static string? GoesBack(bool shown, bool windowOpen, Func<bool> heroActs, Func<bool> heroHolds)
+    {
+        ArgumentNullException.ThrowIfNull(heroActs);
+        ArgumentNullException.ThrowIfNull(heroHolds);
+        return !shown ? "the map changed" : windowOpen ? "a window opened" : !heroActs() ? "the hero cannot act" : !heroHolds() ? "the hero no longer holds it" : null;
+    }
+
+    /// <summary>What a refused start of a throw does: the notice with which the item stays on the cursor, or why it goes back; neither when nothing refuses and the throw starts.</summary>
+    public static (string? Stays, string? GoesBack) NotStarted(AreaHeroThrowRefusal refusal) => refusal switch
+    {
+        AreaHeroThrowRefusal.Companion => ("throwing at a companion is NOT READY (the item stays on the cursor)", null),
+        AreaHeroThrowRefusal.NoFacts => (null, "its facts do not read here"),
+        AreaHeroThrowRefusal.InFlight => (null, "it is still in flight"),
+        AreaHeroThrowRefusal.CannotAct => (null, "the hero cannot act"),
+        _ => (null, null),
+    };
+
+    /// <summary>The status line of a throw that was made: <paramref name="aimed"/> is the critter it was rolled against, null for a throw at a location; <paramref name="rolled"/> whether an attack was rolled at all.</summary>
+    public static string Thrown(string name, CellCoord tile, string? aimed, bool rolled, bool hit, CellCoord? destination) =>
+        $"{name} thrown at {tile.X},{tile.Y}" + (aimed is null ? (!rolled ? "" : hit ? ": it lands there" : destination is { } scattered ? $": it missed and flies to {scattered.X},{scattered.Y}" : ": it missed") : hit ? $": it will hit {aimed}" : ": it missed");
 }
 
 /// <summary>

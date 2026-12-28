@@ -1490,7 +1490,8 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   anything else goes on the game cursor and the window closes (ARC-COMBAT-1955: the item's removal and throw scripts run at the throw through the shown map's script host, their lines go to the message window and their eye candy plays; a throw script that
   keeps the item posts "its throw script kept it" and the item stays in the pack). Steamwoven keeps
   the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor
-  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)).
+  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)). It also goes back at the hero's fall, at F7, at a click on the message
+  window's scroll areas and, for coins and ammunition, at a release over the bars (ledger [R6502-1 to R6502-4](../research/ledger/ARC-UI-6502.md)).
 - **Cursor.** While an item is on the game cursor, the cursor's image is the item's inventory art with its top-left corner 2 pixels
   up and left of the pointer and the cursor art over it with its top-left on the pointer (`AreaHeldCursor.Compose`, CU7; the original sets the
   hot point at (2, 2) of the item art and lays the cursor art there, ARC-UI-5392). Without the item's art the cursor stays the
