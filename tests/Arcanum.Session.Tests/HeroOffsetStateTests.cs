@@ -82,7 +82,8 @@ public sealed class HeroOffsetStateTests
         for (var schema = GameSessionSnapshotCodec.OldestReadableSchemaVersion; schema < GameSessionSnapshot.CurrentSchemaVersion; schema++)
         {
             // The golden session has no hero, no item and no shot, so the fields of its older texts differ by these alone.
-            var old = GoldenJson.Replace("\"schemaVersion\":115,\"world\"", $"\"schemaVersion\":{schema},\"world\"", StringComparison.Ordinal).Replace(NoHeroOffset, "", StringComparison.Ordinal);
+            var old = GoldenJson.Replace("\"schemaVersion\":116,\"world\"", $"\"schemaVersion\":{schema},\"world\"", StringComparison.Ordinal).Replace(",\"npcWornLight\":[]", "", StringComparison.Ordinal);
+            if (schema < 115) old = old.Replace(NoHeroOffset, "", StringComparison.Ordinal);
             if (schema < 114) old = old.Replace(NoSpellCollege, "", StringComparison.Ordinal);
             if (schema < 110) old = old.Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
             var decoded = GameSessionSnapshotCodec.TryDecode(old);
@@ -115,7 +116,7 @@ public sealed class HeroOffsetStateTests
             Assert.AreEqual((failure, path), (decoded.Failure, decoded.Path), field);
         }
         // An older schema cannot carry it.
-        var older = GameSessionSnapshotCodec.TryDecode(GoldenJson.Replace("\"schemaVersion\":115,\"world\"", "\"schemaVersion\":114,\"world\"", StringComparison.Ordinal));
+        var older = GameSessionSnapshotCodec.TryDecode(GoldenJson.Replace("\"schemaVersion\":116,\"world\"", "\"schemaVersion\":114,\"world\"", StringComparison.Ordinal).Replace(",\"npcWornLight\":[]", "", StringComparison.Ordinal));
         Assert.AreEqual((SnapshotDecodeFailure.UnknownField, "$.heroOffset"), (older.Failure, older.Path));
     }
 }
