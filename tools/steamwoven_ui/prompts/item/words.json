@@ -1919,7 +1919,7 @@
   },
   "inventory:i_iron_ore.art": {
    "subject": "a lump of iron ore with bright silvery crystal faces",
-   "details": "a rough lump of black rock with big broken metallic faces: a cluster of white glittering faces at the upper left, bluish at its lower edge; small white and pale blue faces along the top; one long white and pinkish face right of the middle; rusty brown stone in the middle and at the right side; a square white face at the bottom left of the middle; one pale blue face with a brown part at the lower right; deep black hollows between them all. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "details": "a rough lump of black rock with big broken metallic faces: a cluster of white glittering faces at the upper left, bluish at its lower edge; small white and pale blue faces along the top; one long white and pinkish face right of the middle; rusty brown stone in the middle and at the right side; a square white face at the bottom left of the middle; one pale blue face with a brown part at the lower right; deep black hollows between them all; the bright faces are flat faces of metal crystals like polished steel: on each a run from white on its upper left side to middle grey on its lower right side, fine parallel growth lines in it, crisp straight edges with a dark side face beside it; only the two or three brightest are white at one corner, the others are light grey or blue-grey; never blank white paper, never torn scraps. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
    "surface": "mineral"
   },
   "inventory:i_pure_ore.art": {
