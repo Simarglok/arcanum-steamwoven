@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class LauncherHdEffectsPage : VBoxContainer
 {
-    private const int LabelWidth = 220, ShortButton = 74, LongButton = 150, GroupGap = 3;
+    private const int LabelWidth = 220, ShortButton = 74, LongButton = 150, GroupGap = 2;
     private static readonly Color Dark = new(.15f, .1f, .05f), Grey = new(.3f, .3f, .3f);
     private static readonly string[] OffOn = ["Off", "On"], Looks = ["A: near original", "B: softer", "C: brighter"];
 
@@ -27,12 +27,12 @@ public partial class LauncherHdEffectsPage : VBoxContainer
     public LauncherHdEffectsPage()
     {
         Name = "HdEffectsPage";
-        Heading("Glow of the bottom strip");
         var glow = new HBoxContainer { Name = "Glow" };
         glow.AddThemeConstantOverride("separation", 24);
         AddChild(glow);
         var rows = new VBoxContainer { Name = "GlowRows" };
         glow.AddChild(rows);
+        rows.AddChild(Heading("Glow of the bottom strip"));
         Row(rows, "Glow", "Glow of lamps and columns:", OffOn, ShortButton, false, effects => effects.Glow ? 1 : 0, (effects, at) => effects with { Glow = at == 1 });
         Row(rows, "Strength", "Strength:", Enum.GetNames<StripGlowStrength>(), ShortButton, true, effects => (int)effects.Strength, (effects, at) => effects with { Strength = (StripGlowStrength)at });
         Row(rows, "Lamps", "Experience lamps:", OffOn, ShortButton, true, effects => effects.Lamps ? 1 : 0, (effects, at) => effects with { Lamps = at == 1 });
@@ -41,7 +41,7 @@ public partial class LauncherHdEffectsPage : VBoxContainer
         Row(rows, "Smooth", "Levels change smoothly:", OffOn, ShortButton, true, effects => effects.SmoothLevels ? 1 : 0, (effects, at) => effects with { SmoothLevels = at == 1 });
         glow.AddChild(Sample = new LauncherStripSample { SizeFlagsHorizontal = SizeFlags.ExpandFill | SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         AddChild(new Control { CustomMinimumSize = new Vector2(0, GroupGap) });
-        Heading("Light of the world");
+        AddChild(Heading("Light of the world"));
         Row(this, "GroundLight", "Ground and floors:", Looks, LongButton, false, effects => (int)effects.GroundLight, (effects, at) => effects with { GroundLight = (RelitLook)at });
         Row(this, "ObjectLight", "Walls, things and roofs:", Looks, LongButton, false, effects => (int)effects.ObjectLight, (effects, at) => effects with { ObjectLight = (RelitLook)at });
         Row(this, "PeopleLight", "People and light sources:", Looks, LongButton, false, effects => (int)effects.PeopleLight, (effects, at) => effects with { PeopleLight = (RelitLook)at });
@@ -51,11 +51,11 @@ public partial class LauncherHdEffectsPage : VBoxContainer
         _defaults = LauncherPanel.MakeButton("EffectsDefaults", "Back to defaults", () => Chosen?.Invoke(HdEffects.Defaults));
         _defaults.CustomMinimumSize = new Vector2(LongButton, 30);
         last.AddChild(_defaults);
-        last.AddChild(new Label { Text = "Of this tab only. Every choice is saved at once and the game starts with it.", Modulate = Grey });
+        last.AddChild(new Label { Text = "Resets this tab only. Choices are saved at once and used from this start on.", Modulate = Grey });
         AddChild(last);
     }
 
-    private void Heading(string text) => AddChild(new Label { Text = text, Modulate = Dark, ThemeTypeVariation = "HeaderSmall" });
+    private static Label Heading(string text) => new() { Text = text, Modulate = Dark, ThemeTypeVariation = "HeaderSmall" };
 
     private void Row(Container into, string name, string label, string[] choices, int width, bool ofGlow, Func<HdEffects, int> chosen, Func<HdEffects, int, HdEffects> choose)
     {

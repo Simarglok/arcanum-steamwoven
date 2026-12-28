@@ -13,9 +13,9 @@ namespace Arcanum.TerrainViewer;
 public partial class LauncherStripSample : HBoxContainer
 {
     /// <summary>The screen the strip is laid out for; the sample shows its pixels one for one.</summary>
-    private static readonly Vector2I Screen = new(1600, 1200);
-    /// <summary>The parts shown, in units of the strip.</summary>
-    private static readonly Rect2[] Parts = [new(0, 24, 62, 90), new(214, 22, 80, 44), new(738, 24, 62, 90)];
+    private static readonly Vector2I Screen = new(1440, 1080);
+    /// <summary>The parts shown, in units of the strip: each column from its cap to its base, and the first lamps down to the line under them.</summary>
+    private static readonly Rect2[] Parts = [new(0, 2, 62, 131), new(212, 21, 84, 30), new(738, 2, 62, 131)];
     private const double TurnSeconds = 3;
     private static readonly (double Health, double Fatigue, int Progress)[] Turns = [(.85, .75, 223), (.45, .4, 323)];
 
@@ -98,7 +98,7 @@ public partial class LauncherStripSample : HBoxContainer
         _glow.Place((_units.Position, unit));
         if (GetChildCount() == 1)
             foreach (var part in Parts)
-                AddChild(new TextureRect { Texture = new AtlasTexture { Atlas = _picture.GetTexture(), Region = new Rect2(_units.Position + part.Position * unit, part.Size * unit) }, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+                AddChild(new TextureRect { Texture = new AtlasTexture { Atlas = _picture.GetTexture(), Region = new Rect2((_units.Position + part.Position * unit).Round(), (part.Size * unit).Round()) }, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         Visible = true;
         Turn(atOnce: true);
     }

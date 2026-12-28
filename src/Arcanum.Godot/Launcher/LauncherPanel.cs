@@ -305,8 +305,17 @@ public partial class LauncherPanel : CanvasLayer
     internal static void MarkChoice(HBoxContainer row, int chosen, bool disabled)
     {
         var at = 0;
-        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox))) { button.ButtonPressed = at++ == chosen; button.Disabled = disabled; }
+        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox)))
+        {
+            button.ButtonPressed = at++ == chosen;
+            button.Disabled = disabled;
+            // The chosen one is seen on a row that takes no choice too.
+            if (button.ButtonPressed) button.AddThemeStyleboxOverride("disabled", ChosenOff); else button.RemoveThemeStyleboxOverride("disabled");
+            if (button.ButtonPressed) button.AddThemeColorOverride("font_disabled_color", Colors.White); else button.RemoveThemeColorOverride("font_disabled_color");
+        }
     }
+
+    private static readonly StyleBoxFlat ChosenOff = new() { BgColor = new Color(.5f, .47f, .42f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
 
     /// <summary>The HD lines to show; the next <see cref="Render"/> (or <see cref="RenderHd"/>) draws them.</summary>
     public LauncherHdLines Hd { get => _hd; set { _hd = value; RenderHd(); } }
