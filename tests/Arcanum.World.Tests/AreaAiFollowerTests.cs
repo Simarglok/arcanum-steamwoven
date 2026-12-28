@@ -280,6 +280,12 @@ public sealed class AreaAiFollowerTests
         host.Perform(companion);
         Assert.AreEqual(GoalType.Follow, host.RunOf(companion)?.Bottom.Goal, host.TraceOf(companion)?.Perform);
         Assert.IsTrue(host.Holds(companion) && host.FastWalk(companion));
+        // Ledger ES11: a landing on the same map retires the host: the walk ends, a lasting effect on the companion goes on.
+        var candy = new AreaEyeCandyHost(session, _ => new(0x1100, Arcanum.Data.Magic.SpellEyeCandyFlags.Foreground | Arcanum.Data.Magic.SpellEyeCandyFlags.Animates | Arcanum.Data.Magic.SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0),
+            (_, _) => new(4, 2, 100, 0, true, true), (low, _) => low);
+        Assert.IsTrue(candy.Play(companion, 11, 0, 7));
+        host.Retire();
+        Assert.AreEqual((GoalType.EyeCandy, 7), session.QueryGoals().RunsOf(companion).Select(r => (r.Bottom.Goal, r.Top.EyeCandy!.Tag)).Single());
     }
 
     [TestMethod]
