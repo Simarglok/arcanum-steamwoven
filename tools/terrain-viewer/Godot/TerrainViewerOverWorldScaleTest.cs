@@ -72,6 +72,7 @@ public static partial class TerrainViewerSelfTest
                     Require(await Click(below) is [], $"a click at {below} under reply {row + 1} answers nothing {at}: [{string.Join(", ", chosen)}]");
                 }
                 var band = new Rect2(dialog._band.Position, dialog._band.Size * scale);
+                CheckBubblesOverReplies(viewport, band, scale, hd, at, Require);
                 foreach (var beside in new[] { new Vector2(band.Position.X - 2, band.GetCenter().Y), new(band.End.X + 2, band.GetCenter().Y), new(band.GetCenter().X, band.Position.Y - 2), new(band.GetCenter().X, band.End.Y + 2) })
                     Require(await Click(beside) is [], $"a click at {beside} beside the band {band} answers nothing {at}: [{string.Join(", ", chosen)}]");
             }
@@ -93,5 +94,40 @@ public static partial class TerrainViewerSelfTest
             await Frames(1);
             return chosen;
         }
+    }
+
+    /// <summary>With HD On at full width no line over a speaker anywhere in the view lies on the shown replies where one of the eight places is free of them. With HD Off
+    /// a bubble's place is chosen in the whole free part, as before. (ARC-UI-6562)</summary>
+    private static void CheckBubblesOverReplies(SubViewport viewport, Rect2 band, float scale, bool hd, string at, Action<bool, string> require)
+    {
+        Vector2 window = viewport.Size;
+        require(AreaBubbleSpace.Of(window, playViewCentred: true, band) == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"the 4:3 pictures take no notice of the replies {at}");
+        var space = AreaBubbleSpace.Of(window, playViewCentred: false, band);
+        if (!hd) { require(space == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"HD Off takes no notice of the replies {at}: {space}"); return; }
+        var layer = new AreaFloaterLayer(null) { BubbleSpace = () => space };
+        viewport.AddChild(layer);
+        try
+        {
+            var (kept, covered) = (0, 0);
+            foreach (var text in new[] { "Yes.", string.Join(' ', Enumerable.Repeat("many words", 16)) })
+                for (var y = 20f; y < window.Y; y += 20 * scale)
+                    for (var x = 20f; x < window.X; x += 20 * scale)
+                    {
+                        var anchor = new Vector2(x, y);
+                        layer.BubbleAnchor = _ => anchor;
+                        layer.Bubbles.Clear();
+                        layer.AddBubble("speaker", text, BubbleColor.White, 0);
+                        var rect = layer.LayOutBubbles().Single().Rect;
+                        var (ax, ay) = ((int)Math.Round(x / scale), (int)Math.Round(y / scale));
+                        var (width, height) = ((int)MathF.Round(rect.Size.X / scale), (int)MathF.Round(rect.Size.Y / scale));
+                        var free = Enumerable.Range(0, 8).Any(slot => TextBubbleRules.SlotPosition(slot, ax, ay, width, height) is var (left, top)
+                            && left >= 0 && top >= 0 && (left + width) * scale <= window.X - scale && (top + height) * scale <= window.Y - scale
+                            && !band.Grow(scale).Intersects(new Rect2(left * scale, top * scale, width * scale, height * scale)));
+                        if (rect.Intersects(band)) { covered++; require(!free, $"the line of a speaker at {anchor} lies on the replies {band} {at}, though a place was free: {rect}"); }
+                        else kept++;
+                    }
+            require(kept > covered, $"most lines lie clear of the replies {at}: {kept} do, {covered} do not");
+        }
+        finally { layer.Free(); }
     }
 }

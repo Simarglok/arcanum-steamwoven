@@ -92,6 +92,7 @@ public partial class ViewerToolsApp
                 // What stands over the world is drawn at the composition's scale, with the bars and without them.
                 var over = GetViewport().GetVisibleRect().Size;
                 require(Math.Abs(AreaConversationPanel.BandTop(over) - (panel._plan!.BottomStripY - (DialogReplyBand.Height + DialogReplyBand.BarGap) * plan.Scale)) < 1.01, $"{tag} the replies end on the bottom strip: {AreaConversationPanel.BandTop(over)}");
+                require(FloaterLayer().BubbleSpace!() == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(over), null), $"{tag} a bubble's place is chosen in the part between the strips: {FloaterLayer().BubbleSpace!()}");
                 await HdScreenBarsAsync(frames);
                 require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
                 var (origin, scale) = AreaOverWorldScreen.Frame(over);
@@ -123,9 +124,14 @@ public partial class ViewerToolsApp
             var strips = panel._plan!;
             var size = GetViewport().GetVisibleRect().Size;
             var lines = AreaGameBarPanel.ScreenScale(size);
+            var middle = size / 2 + new Vector2(0, 59 * lines);
+            // The camera looks at the window's middle, which is the point (400, 241) of the original's screen for a bubble. (ARC-UI-6562)
+            void SpaceStands(string when) => require(FloaterLayer().BubbleSpace!() is { Middle: { } at } space && at.DistanceTo(middle) < .01f && space.View == AreaGameBarPanel.FreeRect(size), $"{tag} a bubble's regions are counted from {middle} {when}: {FloaterLayer().BubbleSpace!()}");
+            SpaceStands("with the bars");
             require(Math.Abs(AreaConversationPanel.BandTop(size) - (strips.BottomStripY - (DialogReplyBand.Height + DialogReplyBand.BarGap) * strips.StripScale)) < 1.01, $"{tag} the replies end on the bottom strip: {AreaConversationPanel.BandTop(size)}");
             await HdScreenBarsAsync(frames);
             require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
+            SpaceStands("without the bars");
             var (origin, scale) = AreaOverWorldScreen.Frame(size);
             require(Math.Abs(scale - strips.StripScale) < 1e-4 && origin.DistanceTo(new(strips.StripLeft, strips.TopStripY)) < 1.01, $"{tag} the original's screen is the strips': {origin} x{scale}");
             // The popup is made with its first message; the self-test's stage OverWorldScale places it.
@@ -211,6 +217,7 @@ public partial class ViewerToolsApp
         {
             if (_hud is not null) _hud.Visible = false;
             if (System.Environment.GetEnvironmentVariable("ARC_HD_SCREEN_TIMES") == "1") { await MeasureHdScreensAsync(panel, frames, require); return; }
+            if (System.Environment.GetEnvironmentVariable("ARC_HD_SCREEN_BUBBLES") == "1") { await CaptureBubbleSlotsAsync(panel, frames, require); return; }
             foreach (var size in SteamwovenSizes())
                 foreach (var (look, screen, hd) in new[] { ("original", HdScreen.Full, false), ("full", HdScreen.Full, true), ("43", HdScreen.Original, true) })
                 {
