@@ -66,6 +66,8 @@ public sealed class RuleModeTests
             Assert.AreSame(rules.Interface, InterfaceRuleProfile.FromName(rules.Name));
             Assert.AreEqual(rules.Name, rules.Scene.Name);
             Assert.AreSame(rules.Scene, Arcanum.Simulation.Animation.SceneRuleProfile.FromName(rules.Name));
+            Assert.AreEqual(rules.Name, rules.Stealth.Name);
+            Assert.AreSame(rules.Stealth, Arcanum.Simulation.Skills.StealthRuleProfile.FromName(rules.Name));
         }
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Steamwoven, GameRules.Steamwoven.Items);
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Original, GameRules.Original.Items);
@@ -166,6 +168,8 @@ public sealed class RuleModeTests
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
         Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
+        Assert.IsTrue(GameRules.Original.Stealth.MissingCrouchArtPreventsConcealment);
+        Assert.IsFalse(GameRules.Steamwoven.Stealth.MissingCrouchArtPreventsConcealment);
         Assert.IsTrue(GameRules.Original.Interface.CalledShotCursorsSwapped);
         Assert.IsFalse(GameRules.Steamwoven.Interface.CalledShotCursorsSwapped);
         Assert.IsTrue(GameRules.Original.Interface.TurnOrderListHidden, "CH6: the original shows no turn order");

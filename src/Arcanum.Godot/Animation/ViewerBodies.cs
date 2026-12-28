@@ -367,6 +367,9 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
         return AreaNpcWornArt.Now(npc.Row, npc.Entity, session, combat) is { } art ? extra.CritterArmedArt(art, wanted) : null;
     }
 
+    /// <summary>Whether the body the hero has now has a crouch ART (<see cref="AreaExtraArt.HeroHasCrouchArt"/>); yes while there is no content to ask.</summary>
+    internal bool HeroHasCrouchArt() => _scene.Session is not { } session || _client.ExtraArt()?.HeroHasCrouchArt(session) != false;
+
     /// <summary>The pose of a fallen body, read from the art archives kept open for the bodies.</summary>
     internal AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation) =>
         AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);

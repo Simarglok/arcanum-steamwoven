@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
@@ -58,8 +59,25 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         Assert.IsTrue(HeroClickRules.ThrowRefused(AreaSpellHolds.HeroForms(session).Polymorphed), "a polymorphed hero's cursor throw press is refused");
         Assert.AreEqual(HeroClickGoal.Attack, Attack().Goal, "a polymorphed hero's attack click is not refused");
         Assert.IsTrue(world.Actions.ClickFacts("atk:scenario", false, false).HeroPolymorphed, "the hero's click facts carry the polymorph flag");
+        // Ledger ST1, R6478-3 (0x45EE90): the shape and an animal of the map have no crouch ART: under the Original rules neither sneaks, under Steamwoven both do.
+        var host = world.Ai;
+        var animal = host.Scene.Npcs.First(n => n.Row.EffectiveFields.FirstOrDefault(f => f.Slot == 0)?.Number is { } own && unchecked((uint)own) >> 28 == 12 && !session.QueryNpcDead(n.Entity)
+            && host.Scene.AttackArt(n, new(AiExecutorRules.ConcealedAnimation, 0, 0)) is { Missing: true }).Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, animal).Disposition);
+        void Sneaks(RuleMode mode, bool shaped, bool follower)
+        {
+            session.SelectRules(mode);
+            session.ToggleHeroConcealment(session.Version);
+            Assert.AreEqual((shaped, follower), (session.IsConcealed(SessionCombatant.Hero), session.IsConcealed(SessionCombatant.Critter(animal))), $"{mode}: the hero, the animal {animal}");
+            if (shaped) session.ToggleHeroConcealment(session.Version);
+        }
+        Sneaks(RuleMode.Original, false, false);
+        Sneaks(RuleMode.Steamwoven, true, true);
         End(poly);
         Until(() => session.QueryTraitArt(hero) is null, "the END of Polymorph took the body off");
+        Sneaks(RuleMode.Original, true, false);
+        session.SelectRules(RuleMode.Steamwoven);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, animal, new PartyLeave(Force: true)).Disposition);
 
         // Body of Air (spell flag 0x4): no attack goal is built, line 25 is asked for, and the flag ends with the spell.
         var air = Cast(13);
