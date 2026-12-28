@@ -108,13 +108,22 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   after alpha); three HD lines (ARC-UI-143, below); "Show this screen at every start"; "Skip the three start-up movies before the main menu" (ARC-UI-3453, off by default, below); "Separate rendering thread (experimental)" (ARC-RENDER-3420, off by default, below); "Debug mode" (ARC-DEV-050, off by default:
   [debug mode](area-map-mode.md#debug-mode-arc-dev-050)); Play, Reset settings and Quit. The project's own look, not a
   window of the original's menu.
+- **Tabs (ARC-UI-6538).** With HD On the title row has a button for each page: **Settings**, everything described here, and **HD effects**. With HD Off there is one page and no buttons. The row of Play and the help text stand under every
+  page at the same place. A page is any control: another one is one more `LauncherPages.Add` (name, title, control, whether it belongs to HD).
+- **HD effects (ARC-UI-6538).** The settings of `HdEffects`, saved at once in the settings file and read only with HD On; an unknown or missing value is the default. The
+  [glow of the bottom strip](../ui/steamwoven-interface-trd.md) (ARC-UI-5807): Off/On (`strip glow`, off by default, the line of the former box "Lamp glow"), the strength Weak/Medium/Strong (`strip glow strength`, Medium), the experience lamps, the
+  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on); these rows take no choice while the glow is off. The
+  [light of the world](area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208), A, B or C for the ground and floors, for walls, scenery, items and roofs, and for people with the light sources (`hd light ground`, `hd light objects`,
+  `hd light people`: `a`, `b`, `c`; A by default). **Back to defaults** resets this tab alone; **Reset settings** leaves it alone. Beside the rows of the glow a live sample shows both columns and the first lamps, drawn by the
+  views and the shader of the game over the kit's strip, with new levels every three seconds; without the kit's strip or the game's art it is left out. Check: the launcher self-test (every row, the defaults, reach by
+  arrows, Tab and pointer at 1280x800) and the `launcher` smoke stage, which with `ARC_STEAMWOVEN_KIT` compares the sample's light and with `ARC_LAUNCHER_EFFECTS_SHOTS=DIR` saves the pages at 1280x800 and 1920x1080.
 - **HD lines (ARC-UI-143, ARC-RENDER-2076, ARC-UI-2174).** After the rules the screen has two HD rows (a third, the experimental generated interface, was removed by ARC-UI-3142: HD On is the Steamwoven interface, HD Off the Original look) (the Game page of the options window had them until ARC-UI-146), one row of choices each:
   **HD** Off/On (the one HD setting, the `hd` line of `arcanum.cfg`, 0 or 1: On turns on the HD interface art and fonts and the relit night look, [relit look](area-lighting.md#relit-look-arc-render-2060),
-  together and nothing else; Off is Legacy byte for byte, the H key included), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
-  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17); at the end of the row the box **Lamp glow** (ARC-UI-5807: the `strip glow` line, 0 or 1, default 0; a trial, [TRD](../ui/steamwoven-interface-trd.md)). **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
+  together and nothing else; Off is final: the pure Original look, nothing of HD read or drawn, no switch in the game, ARC-UI-6534), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
+  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17); its former box Lamp glow is on the tab **HD effects**. **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
   earlier launcher had HD graphics (the `visual profile` line) and HD interface (the `hd interface` line) as separate rows. A file with no `hd` line reads `hd` as On exactly when `hd interface` was 1
   (the owner's usage); `visual profile` alone does not turn it on; the old `hd interface`, `visual profile` and `relit look` lines are not read once `hd` exists, never written again and left where
-  they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The `H` key and the palette action **HD Off/On (H)** flip the same value in play.
+  they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The launcher alone saves the value; with HD On the `H` key and the palette action **HD Off/On (H)** switch the look in play, for that run only (ARC-UI-6534).
   The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift held at the start): a choice is saved
   at once in the settings file (not at Play) and the game that Play starts reads them like any start. The pack source applies at the next start; the note under the rows says what that start will read (an
   automated run: that pack folders are not searched). Custom opens the system folder dialog, with the same fallback note where there is none. The rows are off while the screen is busy; **Reset settings**
@@ -1726,15 +1735,17 @@ Multiply blends and the switch off or no pack draw the Legacy frame exactly as b
 changes. Check: `ARC-DEV-361 self-test HD font glyphs PASS` (synthetic 6 × 5 glyph: HD only with pack and switch on, never for another blend or a
 glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel checks need a window).
 
-- **Toggle.** `H` (no modifier; Cmd+H stays the system's) or the palette action **Visual Legacy/HD
-  (H)** requests the other value than the **saved** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
-  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
+- **HD Off is final (ARC-UI-6534, owner 2026-12-28).** A run started with HD Off in the launcher (`HdStart`) opens no pack, reads no HD font and no manifest of the kit, and has no switch: `H` is a key like any
+  other, the palette hides its action and says why, and a request to switch is refused. A developer's `ARC_VISUAL_PROFILE` or `ARC_HD_PACK` names the look for its run and keeps the switch.
+- **Toggle.** In a run started with HD On, `H` (no modifier; Cmd+H stays the system's) or the palette action **HD Off/On
+  (H)** requests the other value than the **run's** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
+  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the run's value even where the canvas has nothing to change). On the launcher `H` does nothing. `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
   (`TerrainViewerApp._Input` → `RouteGlobalVisualKey`) before any window, screen or the world sees the key, so windows, menus, the
   palette, dialog and barter all pass it; the movie and the HD-pack problem box take H as the toggle too (any other key still ends a movie). The one exception is an editable text field with focus (a
   `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
   Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
   window state and the Session snapshot (ARC-UI-4919 adds the quit question and the death screen, in their own smoke stages because the HD toggle smoke sits behind the known
-  Crash Site failure #4913; the launcher screen in the launcher self-test, where the HD line follows; and the world map note entry, where `H` types and does not toggle).
+  Crash Site failure #4913; the launcher screen in the launcher self-test, where `H` changes nothing; and the world map note entry, where `H` types and does not toggle).
   A request during a pending switch toggles back to the active profile, which cancels the switch.
 - **Timed commit.** The active profile keeps drawing while the requested one is prepared for the
   visible set (decodes off the main thread, at most 64 uploads per submission). The switch commits
@@ -1746,11 +1757,11 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
   pending switch keeps the request; it commits on the new view. With nothing published (also while a
   reload or failure has cleared the scene) a pending request commits at once, and the next view's
   frames then load like any frame that becomes visible (`Pending`, then HD one by one).
-- **Persistence.** The request is saved at once as the `hd` line (`0` or `1`, ARC-UI-2174) of `user://arcanum.cfg` together with the game settings group
+- **Persistence.** A switch in the game is for its run: `GameSettingsStore` writes the launcher's value with every save, so a start after `H` never finds HD off. The value is the `hd` line (`0` or `1`, ARC-UI-2174) of `user://arcanum.cfg` in the game settings group
   (the old `visual profile` line is ignored and left in place; the old `visual_profile_v1.json` is no longer imported): a missing or unknown
-  value loads as Legacy (an old file without `hd` reads its `hd interface` line); a failed save is shown in the HUD and does not block the switch. Startup applies
+  value loads as Legacy (an old file without `hd` reads its `hd interface` line). Startup applies
   the saved profile before the first submission (an environment override above wins for that run and is
-  not saved). `VISUAL_PROFILE_TEST_PATH` isolates tests; an automated run (self-test, native smoke)
+  not saved). `GAME_SETTINGS_TEST_PATH` isolates tests; an automated run (self-test, native smoke)
   without it neither reads nor writes the file and starts Legacy.
 - **Active pack.** `ARC_HD_PACK` when set; otherwise the first pack that opened and is not rejected in
   the pack folder `user://hd-packs/<id>/` (on macOS
