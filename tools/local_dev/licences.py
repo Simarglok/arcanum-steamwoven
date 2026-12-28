@@ -1,5 +1,5 @@
 """ARC-DEV-6398: the licence texts inside every package (used by package.py): the project's own, Godot's with its third-party notices,
-.NET's, those of the NuGet libraries the package ships and those of the HD text fonts. FFmpeg's lie beside its programs (ARC-DEV-5788).
+.NET's (on Windows also Microsoft's .NET Library License, ARC-DEV-6529), those of the NuGet libraries the package ships and those of the HD text fonts. FFmpeg's lie beside its programs (ARC-DEV-5788).
 
 Each text comes from what is really shipped: Godot's from the engine that exports, .NET's from the runtime pack whose version the export's
 deps.json names. A NuGet library without a known text fails the package, so a new dependency cannot ship without its licence.
@@ -21,7 +21,11 @@ DOTNET, DOTNET_NOTICES = "dotnet-LICENSE.txt", "dotnet-THIRD-PARTY-NOTICES.txt"
 LIBRARIES_FOLDER = Path("assets/licences")
 # The NuGet libraries a package may ship: library -> its text in LIBRARIES_FOLDER (None: Godot's own licence covers it).
 LIBRARIES: dict[str, str | None] = {"GodotSharp": None, "SharpZipLib": "SharpZipLib-LICENSE.txt"}
+# ARC-DEV-6529: Microsoft puts these runtime files of the Windows package under its .NET Library License, not MIT.
+DOTNET_LIBRARY, DOTNET_LIBRARY_PAGE = "dotnet-library-LICENSE.txt", "https://dotnet.microsoft.com/dotnet_library_license.htm"
+DOTNET_LIBRARY_FILES = ("coreclr.dll", "Microsoft.DiaSymReader.Native.amd64.dll")
 NEEDED = (OWN, NOTICES, GODOT, GODOT_NOTICES, DOTNET, DOTNET_NOTICES, *(text for text in LIBRARIES.values() if text))
+ONLY = {"mac": (), "win": (DOTNET_LIBRARY,)}  # the texts of one system's package
 SCRIPT = Path(__file__).with_name("licences.gd")
 RUNTIME_PACK = "runtimepack."
 
@@ -63,7 +67,7 @@ def write(product: Path, key: str, data: Path, source: Path, godot: Path, work: 
     shutil.copyfile(SCRIPT, empty / SCRIPT.name)
     copies = [(source / "LICENSE", OWN), (source / "THIRD-PARTY-NOTICES.md", NOTICES), (runtime / "LICENSE.TXT", DOTNET),
               (runtime / "THIRD-PARTY-NOTICES.TXT", DOTNET_NOTICES),
-              *((ROOT / LIBRARIES_FOLDER / text, text) for text in LIBRARIES.values() if text),
+              *((ROOT / LIBRARIES_FOLDER / text, text) for text in (*LIBRARIES.values(), *ONLY[key]) if text),
               *((source / path, name) for path, name in fonts if (source / path).is_file())]
     try:
         for path, name in copies:
@@ -72,7 +76,7 @@ def write(product: Path, key: str, data: Path, source: Path, godot: Path, work: 
         raise LicenceError(f"a licence text is missing: {error}") from error
     step("licences", [str(godot), "--headless", "--path", str(empty), "--script", str(empty / SCRIPT.name), "--",
                       str(target / GODOT), str(target / GODOT_NOTICES)])
-    missing = absent(target)
+    missing = absent(target, key)
     if missing:
         raise LicenceError(f"the package lacks the licence texts {', '.join(missing)}")
     for path in target.iterdir():
@@ -80,6 +84,10 @@ def write(product: Path, key: str, data: Path, source: Path, godot: Path, work: 
     return target
 
 
-def absent(folder: Path) -> list[str]:
+def needed(key: str) -> tuple[str, ...]:
+    return (*NEEDED, *ONLY[key])
+
+
+def absent(folder: Path, key: str) -> list[str]:
     """The needed texts a package's licence folder lacks (or holds empty)."""
-    return [name for name in NEEDED if not (folder / name).is_file() or not (folder / name).read_text(encoding="utf-8", errors="replace").strip()]
+    return [name for name in needed(key) if not (folder / name).is_file() or not (folder / name).read_text(encoding="utf-8", errors="replace").strip()]
