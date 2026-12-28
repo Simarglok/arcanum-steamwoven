@@ -4,6 +4,7 @@ using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -51,8 +52,9 @@ public sealed class AreaLootMovesTests
 
     // The named items are as wide as a grid and as high as asked; a gold pile takes a row, every other item one cell.
     private static Loot Open(params (string Item, int Rows)[] slabs) => OpenWith(Thing(Plain), slabs);
+    private static Loot OpenWith(SessionItemKind ring, params (string Item, int Rows)[] slabs) => OpenBody(ring, dead: true, slabs);
 
-    private static Loot OpenWith(SessionItemKind ring, params (string Item, int Rows)[] slabs)
+    private static Loot OpenBody(SessionItemKind ring, bool dead, (string Item, int Rows)[] slabs)
     {
         AreaObjectKey Key(int index, char id) => new(new string('a', 64), 1, AreaSourceKind.Static, 1, index, index * 100L, new string(id, 64), 100);
         AreaObjectRecord Row(int index, char id) => new(Key(index, id), 0, 2, 9999, "p", "p", "r", "s", AreaScope.Core, null, 61, 14, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
@@ -62,7 +64,7 @@ public sealed class AreaLootMovesTests
         world.Session.AttachItemArtSizes((entity, kind) => kind.Type == SessionItemType.Gold ? (320u, 32u) : slabs.FirstOrDefault(slab => slab.Item == entity) is { Item: not null } slab ? (320u, (uint)slab.Rows * 32) : (32u, 32u));
         var ai = world.Build(world.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(world)]));
         var target = world.Combat.Build(world.Session, world.B).Combat!.Target;
-        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.ApplyDamage(world.Session.Version, target, new LifeDamage { HitPoints = 10_000, PlainDeath = true }).Disposition);
+        if (dead) Assert.AreEqual(GameSessionDisposition.Changed, world.Session.ApplyDamage(world.Session.Version, target, new LifeDamage { HitPoints = 10_000, PlainDeath = true }).Disposition);
         return new() { World = world, Host = new AreaInventoryHost([]) { NpcGridInsertCheck = ai.GridInsertCheck } };
     }
 
@@ -286,6 +288,43 @@ public sealed class AreaLootMovesTests
         Assert.AreEqual(SessionInsertVerdict.TooHeavy, AreaLootMoves.Take(loot.Session, refusing, pile, "kit:1").Verdict);
         CollectionAssert.AreEqual(new[] { GameSessionOwner.TooHeavyMessage }, loot.Read());
         Assert.IsNull(AreaLootMoves.TakeRefusedBeforeLift(loot.Session, loot.Host, pile, "kit:1"));
+    }
+
+    [TestMethod]
+    public void A_right_release_in_the_steal_window_asks_the_living_victim_or_the_hero_and_a_drag_nobody()
+    {
+        // kit:2 finds no place in a critter's grid; kit:4 is too heavy for anybody.
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            using var loot = OpenBody(Thing(Plain), dead: false, [("kit:2", 13)]);
+            loot.Session.SelectRules(mode);
+            InventoryMutationResult? Asked(PickPocketDirection direction, string item, bool right) =>
+                AreaPickPocket.RefusedBeforeLift(loot.Session, loot.Host, loot.Body, direction, item, Thing(item == "kit:4" ? Heavy : Plain), right);
+            void Refusal(PickPocketDirection direction, string item, SessionInsertVerdict verdict, int[] lines)
+            {
+                var (version, count) = (loot.Session.Version, loot.Count(loot.Body));
+                Assert.IsNull(Asked(direction, item, right: false), "a drag makes its attempt unasked");
+                Assert.AreEqual(0, loot.Read().Length);
+                Assert.AreEqual((SessionInsertVerdict?)verdict, Asked(direction, item, right: true)?.Verdict, $"{mode} {direction} {item}");
+                CollectionAssert.AreEqual(lines, loot.Read(), $"{mode} {direction} {item}");
+                Assert.AreEqual((version, count), (loot.Session.Version, loot.Count(loot.Body)), "nothing moved, nothing was spent");
+            }
+            Refusal(PickPocketDirection.Plant, "kit:2", SessionInsertVerdict.NoRoom, [GameSessionOwner.NoRoomMessage]);
+            Refusal(PickPocketDirection.Plant, "kit:4", SessionInsertVerdict.TooHeavy, [GameSessionOwner.TooHeavyMessage]);
+            Assert.IsNull(Asked(PickPocketDirection.Plant, "kit:1", right: true), "a light thing may be tried");
+            Assert.IsNull(AreaPickPocket.RefusedBeforeLift(loot.Session, loot.Host, loot.Body, PickPocketDirection.Plant, "kit:2", null, true), "an item without facts is the attempt's to answer");
+            // The victim carries the same three things now, laid in by hand: what it would refuse itself is the hero's question here.
+            foreach (var item in new[] { "kit:1", "kit:2", "kit:4" })
+                Assert.AreEqual(GameSessionDisposition.Changed, loot.Session.GiveItemToNpc(loot.Session.Version, loot.Body, item, _ => SessionInsertVerdict.Accepted).Disposition, item);
+            loot.Read();
+            var silent = mode == RuleMode.Original;
+            Refusal(PickPocketDirection.Steal, "kit:2", SessionInsertVerdict.NoRoom, silent ? [] : [GameSessionOwner.NoRoomMessage]);
+            Refusal(PickPocketDirection.Steal, "kit:4", SessionInsertVerdict.TooHeavy, silent ? [] : [GameSessionOwner.TooHeavyMessage]);
+            Assert.IsNull(Asked(PickPocketDirection.Steal, "kit:1", right: true));
+        }
+        InventoryMutationResult refused = new(GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, null, SessionInsertVerdict.NoRoom, default);
+        Assert.AreEqual("pick pocket: not moved: the holder has no free room", AreaPickPocket.RefusedText(refused, PickPocketDirection.Plant, "Axe"));
+        StringAssert.StartsWith(AreaPickPocket.RefusedText(refused, PickPocketDirection.Steal, "Axe"), "pick pocket: not taken: ");
     }
 
     [TestMethod]

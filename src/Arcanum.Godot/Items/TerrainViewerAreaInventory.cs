@@ -591,7 +591,7 @@ public partial class TerrainViewerApp
                 // ARC-UI-065: the hero's item released on the victim's grid in the steal window, or a right release on the hero's item, is one plant
                 // attempt (0x575100, IW35; PROJECT: a planted item goes to the victim's first free place, not the released cell).
                 GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.GridSlot?.ToString() ?? "-"}");
-                if (holder is not null && holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item); return; }
+                if (holder is not null && holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
                 message = $"{name} went back to its place";
                 break;
             case AreaInventoryDropKind.Give:
@@ -669,7 +669,7 @@ public partial class TerrainViewerApp
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder) return;
         // ARC-SKILLS-010: in steal mode a take is a theft of the whole item (no quantity window: the drag runs the steal at once).
-        if (holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Steal, item); return; }
+        if (holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Steal, item, rightRelease); return; }
         // A right release asks the hero's weight and room before it lifts anything (R6490-2). A gold pile or an ammunition stack then goes the stack path, whole and without a question (R5773-1).
         var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
         if (refused is null && TakeStackFromBody(holder, item)) return;
