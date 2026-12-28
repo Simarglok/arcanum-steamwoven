@@ -4,6 +4,7 @@ using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -286,6 +287,27 @@ public partial class ViewerToolsApp
             foreach (var (button, open, after, what) in new[]
                 { (JoyButton.X, true, 1, "the pad's X does nothing"), (JoyButton.A, false, 1, "the pad's A continues"), (JoyButton.B, false, 2, "the pad's B closes the game") })
                 AnswerBox(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = true }, new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button }, open, after, what);
+            // The pad's levels are polled each frame too: the menu behind the box reads none, nor the A still held when the box closes. No engine frame runs between.
+            var neutral = new RawInputFrame(SimulatedPadId, default);
+            void PadFrame(RawInputFrame level) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { level }, "ARC-GPAD-6428 smoke: polled pad"));
+            void ArmPad() { for (var frame = 0; frame < 3; frame++) PadFrame(neutral); }
+            SelectSimulatedPadForSelfTest(); ArmPad();
+            var unmoved = _mainMenu!.OptionsFocus;
+            PadFrame(neutral with { MenuDown = true });
+            var focus = _mainMenu.OptionsFocus; var lines = string.Join("|", Controls());
+            Require(focus != unmoved && focus is (0 or 1), $"a polled cross moves the menu's focus to a line of the page without the box: {unmoved} to {focus}");
+            ShowHdPackProblem("polled"); ArmPad();
+            PadFrame(neutral with { MenuDown = true }); ArmPad();
+            Require(_mainMenu.OptionsFocus == focus, "the cross moves nothing behind the box: " + _mainMenu.OptionsFocus);
+            GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.A, Pressed = true });
+            PadFrame(neutral with { Confirm = true });
+            Require(!_hdPackProblemPanel.IsOpen && _mainMenu.Window == AreaMenuWindow.Options && string.Join("|", Controls()) == lines,
+                "the A that closed the box changes nothing in the menu: " + string.Join("|", Controls()));
+            ArmPad(); PadFrame(neutral with { Confirm = true });
+            Require(string.Join("|", Controls()) != lines, "a new A is the menu's again");
+            ReleaseSimulatedPadForSelfTest();
+            panel.ChangeForSelfTest(focus, -1);
+            Require(string.Join("|", Controls()) == lines, "the line is back: " + Controls()[focus]);
             _hdPackProblemQuitForSelfTest = null;
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } capture)

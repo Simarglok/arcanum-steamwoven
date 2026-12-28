@@ -451,7 +451,8 @@ public partial class TerrainViewerApp
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
         // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
-        if (TransitionFadePending) return;
+        // The quit question and the HD pack box answer the pad's events themselves: nothing behind them reads its polled levels.
+        if (TransitionFadePending || QuitAsking || _hdPackProblemPanel is { IsOpen: true }) return;
         if (MovieCovering) { HandleMoviePulse(intent); return; }
         if (HeroDeathCovering) { HandleHeroDeathPulse(intent); return; }
         // ARC-DEV-111: the save list and the menu are on top of a window under them.
