@@ -89,8 +89,9 @@ as the state, so any map with roofs works the same way:
 - **Walls left out.** A wall the wall check made see-through, of rotation 0, 1, 6
   or 7, is not drawn at all while the roof block over its own tile is faded and
   not filled (`AreaRoofWalls`, [R6486-1](../research/ledger/ARC-RENDER-6486.md)).
-  So the walls near a hero who stands outside behind a roofed house are gone; when
-  he is inside, the roof is filled and they are see-through. The smoke stage
+  So such walls near a hero who stands outside are gone; when he is inside, the
+  roof is filled and they are see-through. A see-through wall whose own tile has no
+  roof block (at a house's edge) stays. The smoke stage
   `roof-walls` checks it in the town.
 - **Covering.** An unfaded, unfilled roof covers the indoor tiles three tiles
   before its band (RF4): they are drawn again in black right after the terrain,
