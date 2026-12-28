@@ -156,12 +156,32 @@ public partial class ViewerToolsApp
             Require(!InventoryOpen, "the inventory closed after the item steps");
 
             // B41: the bar's Spells button opens the spell pane with the colleges the hero has a rank in, and shuts it again.
-            _gameBar.SetOn(AreaBarButton.Spells, true);
-            Require(BarSpells() && _spellPane?.Shown == true, "the Spells button opened the spell pane: " + _gameBarNotice);
-            await Frames(3);
+            // The clicks above left the pointer over the windows, and its rest there, told only 36 ms after the last move, gives the pane's window to the log as in play
+            // (0x54B7C0); after other stages that rest was told only 16 ms before the button. So the pointer comes to rest on the strip first, where a player's pointer is for this button.
+            var rests = new List<string>();
+            void Rested(int x, int y) => rests.Add($"({x},{y})");
+            _gameBarPanel!.PointerRested += Rested;
+            try
+            {
+                var strip = _gameBarPanel.StripRectForSelfTest(AreaBarStrip.Bottom).Position + new Vector2(400, 20) * _gameBarPanel.Factor;
+                GetViewport().PushInput(new InputEventMouseMotion { Position = strip, GlobalPosition = strip });
+                Require(_gameBarPanel.RestForSelfTest(), "the pointer rested on the bottom strip");
+                rests.Clear();
+                var posts = _messageLog.Posts;
+                _gameBar.SetOn(AreaBarButton.Spells, true);
+                Require(BarSpells() && _spellPane?.Shown == true, "the Spells button opened the spell pane: " + _gameBarNotice);
+                // frames: the bars give the pane the window and draw its strip in their next frames
+                for (var frame = 0; frame < 20 && _spellBarView is not { Visible: true }; frame++) await Frames(1);
+                Require(_spellBarView is { Visible: true }, "the strip shows the spell pane; missing: " + (_spellPane?.Shown != true ? "the pane is shut"
+                    : _spellPane is { ListInStrip: false } ? "the strip or its art" : _itemPaneItem is { } weapon ? $"a weapon's pane has the strip ({weapon})"
+                    : !_messageLog.PaneMode ? $"the log has the message window (entries posted {_messageLog.Posts - posts}, shown {_messageLog.Shown?.Kind}; pointer rests {string.Join(" ", rests)})"
+                    : "the view's own update"));
+            }
+            finally { _gameBarPanel.PointerRested -= Rested; }
             var ranks = session.QueryHeroSpellBook()?.Ranks.ToArray() ?? new int[SpellPaneRules.Colleges];
-            Require(_spellBarView is { Visible: true } bar && bar.ShownCollegesForSelfTest().SequenceEqual(SpellPaneRules.ShownColleges(ranks)),
-                $"the pane lists the colleges with a rank ({string.Join(",", SpellPaneRules.ShownColleges(ranks))}): {string.Join(",", _spellBarView?.ShownCollegesForSelfTest() ?? [])}");
+            var listed = _spellBarView!.ShownCollegesForSelfTest();
+            Require(listed.SequenceEqual(SpellPaneRules.ShownColleges(ranks)),
+                $"the pane lists the colleges with a rank ({string.Join(",", SpellPaneRules.ShownColleges(ranks))}): {string.Join(",", listed)}");
             _gameBar.SetOn(AreaBarButton.Spells, false);
             BarSpells();
             await Frames(2);
