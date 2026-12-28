@@ -194,17 +194,21 @@ public partial class ViewerToolsApp
     {
         MesFile? Messages(string path) => stack.Resolve(path).Winner is { } winner && stack.Read(winner) is { Status: ContentReadStatus.Read, Bytes: { } bytes } ? MesFile.Parse(bytes).File : null;
         string[] Texts(string path, Func<int, bool> wanted) => [.. (Messages(path)?.Messages ?? []).Where(message => wanted(message.Number)).Select(message => System.Text.Encoding.Latin1.GetString(message.Bytes.Span)).Where(text => text.Length > 0)];
-        var names = Texts("mes/schematic_text.mes", number => number % 2 == 0 && number < 2000).Where(text => text.Length < 40).ToArray();
+        // Below 10 stand messages, not names.
+        var names = Texts("mes/schematic_text.mes", number => number % 2 == 0 && number is >= 10 and < 2000).Where(text => text.Length < 40).ToArray();
         var level = Texts("mes/charedit.mes", number => number == AreaCharacterSheetSpellsLayout.MinimumLevelText);
         var articles = Texts("mes/gamenewspaper.mes", number => number >= 10).Select(text => text.TrimStart()).Where(text => !text.Contains('[')).ToArray();
-        // The widths: the menu's and the options' plates, the sheet's name rows, the bar's number slots, the bullseye's number, the technology page's rows, the name field of the schematics, a column of the newspaper.
+        // The technology page's header is a discipline and its degree.
+        var (disciplines, degrees) = (Texts("mes/tech.mes", number => number < 8), Texts("mes/tech.mes", number => number is >= 8 and < 16));
+        // The widths: the menu's and the options' plates, the sheet's name rows, the bar's slots of the coins and of health, the bullseye's number, the technology page's rows, the name field of the schematics, a column of the newspaper.
         (int Art, string Role, int Width, string[] Texts)[] roles =
         [
             (327, "main menu", 800, Texts("mes/mainmenu.mes", number => number is >= 10 and < 60)),
             (27, "sheet names", 196, [.. Texts("mes/stat.mes", _ => true), .. Texts("mes/skill.mes", number => number < 20), .. Texts("mes/spell.mes", number => number < 80)]),
-            (171, "numbers", 50, ["0", "45", "378", "1250", "9999", "+12", "-3"]),
+            (171, "coins", 50, ["000000", "000370", "444444", "888888", "999999"]),
+            (171, "health", 29, ["000", "030", "444", "888", "999", "-88"]),
             (230, "hit chance", 64, ["0%", "37%", "95%", "100%"]),
-            (301, "technology page", 190, [.. Texts("mes/tech.mes", number => number < 24), .. names]),
+            (301, "technology page", 190, [.. disciplines.SelectMany(name => degrees.Select(degree => $"{name} {degree}")), .. names]),
             (371, "schematic name", 400, names),
             (28, "spell level", 176, [.. level.SelectMany(text => new[] { 0, 3, 6, 10, 15, 20 }.Select(number => $"{text}: {number}"))]),
             (483, "newspaper articles", AreaReadingArtLayout.Columns[0].Width, articles),
@@ -223,14 +227,17 @@ public partial class ViewerToolsApp
             int lines = 0, leaving = 0; double nearest = double.MaxValue; string? sample = null;
             foreach (var text in texts)
             {
-                IReadOnlyList<AreaReadingLine> Lines(AreaArtFont font) => AreaReadingFlow.Draw(font, art, text, new(0, 0, width, 100_000), centred: false);
-                var (after, before) = (Lines(own), Lines(original));
-                require(after.Count == before.Count, $"{role}: \"{text[..Math.Min(40, text.Length)]}\" takes {after.Count} lines, the original's {before.Count}");
-                lines += after.Count;
-                for (var i = 0; i < after.Count; i++)
+                // Only the newspaper is laid out in lines, which presses a line that is too wide into its column; the other places draw one line as wide as it is.
+                double[] Ends(AreaArtFont font)
                 {
-                    double End(AreaReadingLine line) => line.Glyphs.Where(placed => placed.Glyph.Frame != 1).Select(placed => placed.Glyph.RightU(placed.X) / (double)AreaArtGlyph.Fine).DefaultIfEmpty(0).Max();
-                    var (end, was) = (End(after[i]), End(before[i]));
+                    IReadOnlyList<(int X, AreaArtGlyph Glyph)>[] lines = art == 483 ? [.. AreaReadingFlow.Draw(font, art, text, new(0, 0, width, 100_000), centred: false).Select(line => line.Glyphs)] : [font.Layout(text)];
+                    return [.. lines.Select(line => line.Where(placed => placed.Glyph.Frame != 1).Select(placed => placed.Glyph.RightU(placed.X) / (double)AreaArtGlyph.Fine).DefaultIfEmpty(0).Max())];
+                }
+                var (after, before) = (Ends(own), Ends(original));
+                require(after.Length == before.Length, $"{role}: \"{text[..Math.Min(40, text.Length)]}\" takes {after.Length} lines, the original's {before.Length}");
+                lines += after.Length;
+                foreach (var (end, was) in after.Zip(before))
+                {
                     nearest = Math.Min(nearest, width - end);
                     if (end > width && end > was) { leaving++; sample ??= text; }
                 }
