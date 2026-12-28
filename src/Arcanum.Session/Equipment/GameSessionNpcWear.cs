@@ -150,8 +150,9 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// ARC-RENDER-4176 (ledger BA1, BA10): writes the NPC's worn record and notes the NPC when the record puts another item (or none) in its body-armour slot than the slot held before
     /// (the record's, else the map data's): the wield hooks then rewrote its body art, which no later restore of the data's slot undoes. A record that keeps the slot as it was runs no hook for it.
+    /// ARC-RENDER-6242 (RM3d): <paramref name="light"/>, an item of the record has light flags, notes the NPC too: its light is the recalculation's from then on (<see cref="QueryNpcWoreLight"/>).
     /// </summary>
-    private void SetNpcWorn(string npc, SortedDictionary<EquipmentSlot, string> record)
+    private void SetNpcWorn(string npc, SortedDictionary<EquipmentSlot, string> record, bool light)
     {
         string? before = null;
         if (_inventory.WornBy(npc) is { } old) old.TryGetValue(EquipmentSlot.Armor, out before);
@@ -159,7 +160,18 @@ public sealed partial class GameSessionOwner
             foreach (var entity in row.Items)
                 if (seed.Items[entity].Facts.InventoryLocation == (int)EquipmentSlot.Armor) { before = entity; break; }
         record.TryGetValue(EquipmentSlot.Armor, out var after);
-        _inventory.Dress(npc, record, newBodyArt: !string.Equals(before, after, StringComparison.Ordinal) && _inventory.NpcBodyArt.Count < SessionInventoryState.MaxNpcWorn);
+        _inventory.Dress(npc, record, newBodyArt: !string.Equals(before, after, StringComparison.Ordinal) && _inventory.NpcBodyArt.Count < SessionInventoryState.MaxNpcWorn, light: light);
+    }
+
+    /// <summary>
+    /// Whether the session ever dressed the NPC in an item with light flags. The original's recalculation then wrote its light fields, and once no light item is worn it leaves
+    /// no light: the light of the NPC's map data does not come back (ARC-RENDER-6242, 0x467CB0, 0x467E80; ledger RM3d). Throws for an invalid entity id.
+    /// </summary>
+    public bool QueryNpcWoreLight(string npc)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
+        return _inventory.NpcWornLight.Contains(npc);
     }
 
     // ARC-WORLD-103: whether an item of the NPC's list is worn, as the session's lists show it (a dressed NPC's record, else the map data).
@@ -186,7 +198,7 @@ public sealed partial class GameSessionOwner
         }
         var planned = PlanNpcWield(world, map, seed, npc, Enum.GetValues<EquipmentSlot>());
         if (planned.Failure != GameSessionFailure.None) return new(planned.Failure, []);
-        SetNpcWorn(npc, planned.Record!);
+        SetNpcWorn(npc, planned.Record!, planned.Light);
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         return new(GameSessionFailure.None, planned.Steps);
     }
@@ -219,7 +231,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return RejectBest(GameSessionFailure.RevisionExhausted);
         // A first record for an NPC the session never dressed counts against the saved budget (a save holds at most MaxNpcWorn, as the restock's wield checks).
         if (!_inventory.CanDress(npc)) return RejectBest(GameSessionFailure.BudgetExceeded);
-        SetNpcWorn(npc, planned.Record!);
+        SetNpcWorn(npc, planned.Record!, planned.Light);
         foreach (var worn in planned.Record!.Values) _inventory.ForgetSlot(worn);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, planned.Steps, Version);
@@ -238,8 +250,8 @@ public sealed partial class GameSessionOwner
         return InNoWearForm(npc) ? wearer with { Transformed = true } : wearer;
     }
 
-    // One NPC wield over <slots>, planned and not applied, for a host that gives no script context (an item with a move script is not moved): the steps, the worn record it would write and whether a worn item differs from what the NPC wears now.
-    private sealed record NpcWieldPlan(GameSessionFailure Failure, IReadOnlyList<SessionEquipBestStep> Steps, SortedDictionary<EquipmentSlot, string>? Record, bool Changed);
+    // One NPC wield over <slots>, planned and not applied, for a host that gives no script context (an item with a move script is not moved): the steps, the worn record it would write, whether a worn item differs from what the NPC wears now and whether one has light flags.
+    private sealed record NpcWieldPlan(GameSessionFailure Failure, IReadOnlyList<SessionEquipBestStep> Steps, SortedDictionary<EquipmentSlot, string>? Record, bool Changed, bool Light);
 
     private NpcWieldPlan PlanNpcWield(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string npc, IReadOnlyList<EquipmentSlot> slots)
     {
@@ -251,9 +263,9 @@ public sealed partial class GameSessionOwner
             var record = new SortedDictionary<EquipmentSlot, string>();
             foreach (var (slot, worn) in plan.Worn) record[slot] = worn.Entity;
             var changed = record.Count != before.Count || record.Any(pair => !before.TryGetValue(pair.Key, out var entity) || entity != pair.Value);
-            return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed);
+            return new(GameSessionFailure.None, Array.AsReadOnly(plan.Steps.ToArray()), record, changed, plan.WearsLight);
         }
-        catch (BestPlan.Refused refused) { return new(refused.Failure, [], null, false); }
+        catch (BestPlan.Refused refused) { return new(refused.Failure, [], null, false, false); }
     }
 
     /// <summary>

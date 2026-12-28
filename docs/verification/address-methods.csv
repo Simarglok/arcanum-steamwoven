@@ -357,6 +357,7 @@ Arcanum.Session,QueryNpcEffectiveStat,,exempt,reference
 Arcanum.Session,QueryNpcLifeStamp,,exempt,reference
 Arcanum.Session,QueryNpcTechnology,,pending,
 Arcanum.Session,QueryNpcWearStamp,,exempt,reference
+Arcanum.Session,QueryNpcWoreLight,,exempt,reference
 Arcanum.Session,QueryObjectCombat,,pending,
 Arcanum.Session,QueryPcFlag,,pending,
 Arcanum.Session,QueryPcVariable,,pending,
