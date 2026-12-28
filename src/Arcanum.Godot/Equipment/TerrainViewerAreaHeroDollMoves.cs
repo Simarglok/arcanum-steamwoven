@@ -76,7 +76,12 @@ public partial class TerrainViewerApp
         var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
         if (kind is null) { RenderHeroDollMove(holder, $"{name} went back to its place (no facts)"); return; }
         // A right release asks the holder before it lifts anything (0x57431D, R5773-4); a drag asks in the move.
-        if (drop.GridSlot is null && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused) { RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name)); return; }
+        if (drop.GridSlot is null && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused)
+        {
+            _sound.MoveAnswered(item, refused); // nothing was lifted, so nothing sounds (R6260-2)
+            RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name));
+            return;
+        }
         if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
         {
             var move = new AreaQuantityMove(item, name, null, stack, AreaLootMoves.HeroUnits(session, item, stack)) { GiveTo = holder };

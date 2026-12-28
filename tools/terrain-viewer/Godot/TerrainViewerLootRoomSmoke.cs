@@ -204,7 +204,16 @@ public partial class ViewerToolsApp
         foreach (var slot in new int?[] { 0, null })
         {
             var posted = _itemRefusalMessagesPosted;
-            GiveToHolder(new(AreaInventoryDropKind.Give, new(item, null, 0), GridSlot: slot));
+            _itemSounds.Clear();
+            if (slot is not null) GiveToHolder(new(AreaInventoryDropKind.Give, new(item, null, 0), GridSlot: slot));
+            else
+            {
+                // Through the grid, as the player's button goes: the release's sounds are the window's, not the move's.
+                var grid = _inventoryPanel!._area;
+                require(grid.LootLook, "the loot window shows the original's look");
+                grid.SetHeroDoll(false);
+                grid.RightReleaseAt(AreaInventoryGridArea.CellCentre(_inventoryPanel.ViewForSelfTest!.Grid.First(entry => entry.Entity == item).Slot));
+            }
             // frames: the message is posted by the frame after the move
             for (var frame = 0; frame < 8 && _itemRefusalMessagesPosted == posted; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             if (slot is not null && System.Environment.GetEnvironmentVariable("ARC_AREA_LOOT_GIVE_CAPTURE") is { Length: > 0 } capture)
@@ -219,7 +228,8 @@ public partial class ViewerToolsApp
             var how = slot is null ? "right release" : "drag";
             require(Place() == place && listed() == 1 && session.Version == revision, $"{how}: {item} stays in its place with the hero: {_inventoryStatus}");
             require(_itemRefusalMessagesPosted == posted + 1 && _inventoryStatus.Contains("the holder has no free room", StringComparison.Ordinal), $"{how}: one message ({_itemRefusalMessagesPosted - posted}): {_inventoryStatus}");
+            if (slot is null) RequireHeardItemSounds("a right release of the hero's item the holder has no room for");
         }
-        GD.Print($"ARC-UI-6252 loot-room give refused item={item} body={body}");
+        GD.Print($"ARC-UI-6252 loot-room give refused item={item} body={body}, the right release silent");
     }
 }
