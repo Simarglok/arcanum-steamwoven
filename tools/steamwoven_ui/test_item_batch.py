@@ -100,6 +100,11 @@ class ListAndWords(Case):
         with self.assertRaisesRegex(ValueError, "named before it is drawn"):
             item_batch.subject(data, nameless)
 
+    def test_a_workshop_picture_of_another_item_is_no_reference(self):
+        row, found = self.rows[2], [("worn", "a"), ("schematic-item", "b"), ("ground", "c")]
+        self.assertEqual(item_batch.own_details({}, row, found), found)
+        self.assertEqual(item_batch.own_details({"workshop_pictures_of_other_items": [row.number]}, row, found), [found[0], found[2]])
+
     def test_the_painter_leaves_the_place_of_writing_empty(self):
         data = item_batch.words()
         Row = lambda file: SimpleNamespace(set="inventory", file=file)  # noqa: E731
