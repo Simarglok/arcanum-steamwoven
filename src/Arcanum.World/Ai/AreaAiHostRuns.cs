@@ -393,8 +393,9 @@ public sealed partial class AreaAiHost
     /// <summary>The level of the can-speak test's interrupt (0x4AD800: <c>0x424070(NPC, 2, 0, 0)</c>).</summary>
     public const int TalkInterruptLevel = 2;
 
-    // A drop of the NPC's runs at the highest level, which every goal and overlay yields to (GS18): the host's own end of a run (a map reset's level, GS19).
-    private void DropRun(string npc) => InterruptRuns(npc, GoalInterruptRules.MaxLevel);
+    // A drop of the NPC's own runs at the highest level, which every goal yields to (GS18): the host's own end of a run. The overlay runs beside them (an eye candy, the hover) go on, as they outlive the original's
+    // same-map teleport and streaming (ledger ES11, ARC-WORLD-6395); a change of map ends or carries them in the session (ES10).
+    private void DropRun(string npc) => InterruptRunsWhere(npc, GoalInterruptRules.MaxLevel, _ => true);
 
     // A run the host drops without stepping it to its end: its end nodes (AiExecutorRules.EndRun). ARC-WORLD-102: a casting goal 26 or
     // 82 dropped before its attempt goal has only the animation reset as its end node (0x42B090), which frees nothing, so its magic run

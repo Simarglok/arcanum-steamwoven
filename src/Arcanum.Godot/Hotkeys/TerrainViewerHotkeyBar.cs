@@ -116,6 +116,16 @@ public partial class TerrainViewerApp
     {
         view.CountFont = TextFonts()?.Title;
         view.StandInFont = TextFonts()?.Text;
+        ReadHotkeyArt();
+        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
+        if (_hotkeyBarShown == shown) return;
+        _hotkeyBarShown = shown;
+        view.Bind(HotkeyBarLook(session));
+    }
+
+    // The bar's and its panes' art and the item icons, read once a module; the opening shop's quantity pane needs them before the bars show.
+    private void ReadHotkeyArt()
+    {
         var module = _arguments?.ModulePath;
         if (_hotkeyBarContent is null || module != _hotkeyBarModule)
         {
@@ -136,10 +146,6 @@ public partial class TerrainViewerApp
             // ARC-UI-053: the spell pane draws the same art.
             _spellBarShown = null;
         }
-        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
-        if (_hotkeyBarShown == shown) return;
-        _hotkeyBarShown = shown;
-        view.Bind(HotkeyBarLook(session));
     }
 
     /// <summary>The bars were hidden: a drag going on ends with no change (no release can reach them).</summary>

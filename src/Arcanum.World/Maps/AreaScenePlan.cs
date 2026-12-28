@@ -59,6 +59,9 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// <summary>The object an eye candy part belongs to; null for every other command.</summary>
     public AreaObjectKey? PartOwner { get; init; }
 
+    /// <summary>The place an eye candy part holds in its owner's list of that kind (<see cref="EyeCandyPlaces"/>); 0 for every other command.</summary>
+    public int PartSlot { get; init; }
+
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
     public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;

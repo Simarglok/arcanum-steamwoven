@@ -26,6 +26,8 @@ public sealed partial class QuestWorld
         var stamp = string.Join(",", templates.Select(t => t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
         _bodiesStamp = stamp;
+        // The viewer's NoteFallenCompanions: a companion that died is recorded where it fell before the group goes on without it.
+        _bodies.Group?.RecordFallen(Session, c => Inventory.IsDeadNpc(Session, map, c.Speaker.Row.Key));
         var group = _bodies.Bind(templates, Session, grid, new(map), GaitTiming.HumanFixed);
         // The viewer's AdmitCompanionSpeakers (ARC-DEV-081): every companion standing here is a speaker of the one conversation host, so it can be talked to.
         foreach (var companion in group.Companions) Talk.AdmitVisitor(companion.Template, out _);

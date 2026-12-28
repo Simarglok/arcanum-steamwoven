@@ -57,6 +57,18 @@ public sealed class AreaPartOrderTests
             Part("underFar", AreaPartPlace.UnderAll, far), Part("underNear", AreaPartPlace.UnderAll, near)));
     }
 
+    // Ledger R6439-1: the underlays are queued from place 0 up, the other two kinds from the highest place down, whatever order the parts are given in; the parts of one owner stay together.
+    [TestMethod]
+    public void Of_several_parts_of_one_owner_the_one_in_place_0_lies_on_top_and_its_underlay_lowest()
+    {
+        var owner = Command("owner", 4, 10); var twin = Command("twin", 4, 10) with { Identity = Key("twin") with { SourceIndex = 5 } };
+        static AreaDrawCommand[] Of(AreaDrawCommand owner, string name, params int[] slots) => [.. slots.SelectMany(slot => new[] { ("fore", AreaPartPlace.OverAll), ("back", AreaPartPlace.BeforeOwner), ("under", AreaPartPlace.UnderAll) }
+            .Select(p => Part($"{p.Item1}{name}{slot}", p.Item2, owner) with { PartSlot = slot }))];
+        var expected = "underA0 underA1 underA2 underB0 underB1 backA2 backA1 backA0 owner backB1 backB0 twin foreA2 foreA1 foreA0 foreB1 foreB0";
+        Assert.AreEqual(expected, Order([owner, twin], [.. Of(owner, "A", 0, 1, 2), .. Of(twin, "B", 0, 1)]));
+        Assert.AreEqual(expected, Order([owner, twin], [.. Of(twin, "B", 1), .. Of(owner, "A", 1, 2), .. Of(twin, "B", 0), .. Of(owner, "A", 0)]));
+    }
+
     [TestMethod]
     public void Without_parts_the_lists_stay_as_they_are()
     {

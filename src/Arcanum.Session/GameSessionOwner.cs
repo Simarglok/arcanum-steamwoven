@@ -69,6 +69,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly ObjectFlagDomain _writtenFlags;
     private readonly SpellRunDomain _spells;
     private readonly DropPlacement _drops;
+    private readonly StaleGoldHandles _staleGold;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -90,6 +91,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
         _drops = new(_core, inventory, this);
+        _staleGold = new(_core, inventory, Dropped);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;

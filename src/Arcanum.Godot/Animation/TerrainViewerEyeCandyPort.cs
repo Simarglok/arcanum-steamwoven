@@ -34,6 +34,7 @@ public partial class TerrainViewerApp : IEyeCandyPort
     Dictionary<AreaVisualKey, AreaVisualRecord> IEyeCandyPort.ExtraVisuals => _extraVisuals;
     HashSet<string> IEyeCandyPort.GroundReported => _groundReported;
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> IEyeCandyPort.AreaFrames() => AreaFrames();
+    Dictionary<AreaObjectKey, AreaDrawCommand> IEyeCandyPort.GroundBodies => _groundBodies;
     IReadOnlyList<AreaDrawCommand>? IEyeCandyPort.AreaMovingCommands() => AreaMovingCommands();
 
     private protected Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies => _eyeCandy._eyeCandyBodies;

@@ -19,6 +19,6 @@ public sealed partial class QuestWorld
     public IReadOnlySet<AreaObjectKey> Hidden() => Inventory.Hidden(Session, MapNumber, MapInventory(), Targets()?.Undrawn(Session));
 
     /// <summary>The shown map as a drop reads it now (the hero's, the companions' and the created critters' cells are live).</summary>
-    public AreaDropMap DropMap() => AreaDropMap.Now((AreaGridSession)Hero.Session!, Area.Snapshot.Objects, Session, MapNumber, PcOverlay.Pc() ?? AreaOccupancy.None,
-        Targets()?.Gone(Session) ?? new HashSet<AreaObjectKey>(), row => AreaPcOverlay.CritterDead(Combat, Session, MapNumber, row.Key), PcOverlay.KnownTraps());
+    public AreaDropMap DropMap() => AreaDropMap.Now((AreaGridSession)Hero.Session!, Area.Snapshot.Objects, PcOverlay.Pc() ?? AreaOccupancy.None,
+        Targets()?.Gone(Session) ?? new HashSet<AreaObjectKey>(), row => AreaPcOverlay.CritterDead(Combat, Session, MapNumber, row.Key), PcOverlay.KnownTraps(), PcOverlay.CreatedTiles(), PcOverlay.MovedBodies());
 }
