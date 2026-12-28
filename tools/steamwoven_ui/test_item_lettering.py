@@ -107,6 +107,20 @@ class Letters(unittest.TestCase):
         self.assertGreater(at[:, 1].min(), 5)                              # 18 units round the side are only 14.4 seen from the front
         self.assertLess(at[:, 1].max(), 35)
 
+    def test_a_row_between_two_arcs_has_a_sag_between_theirs(self):
+        drum = lettering.Drum(20, 16, ((4, 1), (18, 6)))
+        for base in (7, 15):
+            at = self.dark(lettering.letter(self.paper(), [self.line("HHHHHHHHHHHH", x0=4, x1=36, base=base, cap=3, align="fit")], self.folder, drum=drum))
+            sag = 1 + 5 * (base - 4) / 14
+            for x in (9, 20, 31):
+                self.assertAlmostEqual(at[abs(at[:, 1] - x) < 1.2][:, 0].max(), base - sag * (1 - (1 - ((x - 20) / 16) ** 2) ** 0.5), delta=0.5)
+
+    def test_a_line_round_a_drum_is_refused_at_every_edge_of_the_picture(self):
+        middle, left, right = (lettering.Drum(centre, 16, ((4, 2), (16, 2))) for centre in (20, 4, 36))
+        for drum, line in ((middle, {"base": 2}), (middle, {"base": 22}), (left, {"x0": -8, "x1": 14}), (right, {"x0": 26, "x1": 48})):
+            with self.assertRaisesRegex(lettering.LetteringError, "cut off by the edge of the picture"):
+                lettering.letter(self.paper(), [self.line("HHHHHH", align="fit", **line)], self.folder, drum=drum)
+
     def test_a_lying_drum_bows_the_columns(self):
         drum = lettering.Drum(10, 9, ((10, 3), (30, 3)), lying=True)
         lines = [self.line("H", x0=18, x1=22, base=base, cap=2, align="fit") for base in (4, 11, 18)]
@@ -127,9 +141,15 @@ class Letters(unittest.TestCase):
     def test_a_drum_refuses_what_it_cannot_show(self):
         drum = lettering.Drum(20, 10, ((8, 4), (16, 4)))
         for more, why in (({"drum": drum}, "out of sight"), ({"drum": drum, "quad": ((1, 1), (9, 1), (9, 9), (1, 9)), "size": (8, 8)}, "not both"),
-                          ({"drum": lettering.Drum(20, 16, ((8, 4), (8, 5)))}, "different arcs")):
+                          ({"drum": lettering.Drum(20, 16, ((8, 4), (8, 5)))}, "different arcs"),
+                          ({"drum": lettering.Drum(20, 16, ((8, 0), (12, 12)))}, "arcs of the drum cross")):
             with self.assertRaisesRegex(lettering.LetteringError, why):
                 lettering.letter(self.paper(), [self.line()], self.folder, **more)
+
+    def test_a_lying_drum_refuses_a_line_past_its_side(self):
+        drum = lettering.Drum(10, 5, ((10, 1), (30, 1)), lying=True)       # the line is short along the drum, but its rows lie past the lower side
+        with self.assertRaisesRegex(lettering.LetteringError, "out of sight"):
+            lettering.letter(self.paper(), [self.line("H", x0=8, x1=12, base=19, cap=2)], self.folder, drum=drum)
 
     def test_the_ink_takes_the_light_of_the_paper(self):
         paper = self.paper()

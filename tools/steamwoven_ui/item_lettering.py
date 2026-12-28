@@ -176,6 +176,8 @@ def drum_places(yy, xx, drum: Drum):
     side = (across - drum.centre) / drum.radius
     lean = 1 - np.sqrt(np.clip(1 - side ** 2, 0, 1))
     grows = (at_b - at_a) / (b - a)
+    if grows >= 1:                                                      # the rows would meet and run upside down towards the outline
+        raise LetteringError("the arcs of the drum cross: the lower one hangs too much deeper than the upper one")
     along = (along + (at_a - grows * a) * lean) / (1 - grows * lean)
     around = np.where(np.abs(side) < 1, drum.centre + drum.radius * np.arcsin(np.clip(side, -1, 1)), -1e6)
     return (around, along) if drum.lying else (along, around)
@@ -204,7 +206,8 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     px = K * FINE
     pages = flat_page(lines, size, folder, px, seed)
     sub = FINE
-    yy, xx = (np.mgrid[:height * sub, :width * sub] + 0.5) / (K * sub)
+    pad = 0 if drum is None else int(np.ceil(room)) * K                 # round a drum the ink beyond the picture is counted too, so that a cut line is seen
+    yy, xx = (np.mgrid[-pad * sub:(height + pad) * sub, -pad * sub:(width + pad) * sub] + 0.5) / (K * sub)
     if quad is not None:
         yy, xx = flat_places(yy, xx, quad, size)
     if drum is not None:
@@ -216,7 +219,10 @@ def letter(master, lines: list[Line], folder: Path, quad=None, size: tuple[float
     paper = ndi.gaussian_filter(lum * solid, 2 * K) / np.maximum(ndi.gaussian_filter(solid, 2 * K), 1e-3)
     for line, page in zip(lines, pages):
         cover = ndi.map_coordinates(page, [yy * px - 0.5, xx * px - 0.5], order=1, mode="constant")
-        cover = cover.reshape(height, sub, width, sub).mean((1, 3)) * line.strength
+        cover = cover.reshape(height + 2 * pad, sub, width + 2 * pad, sub).mean((1, 3)) * line.strength
+        drawn, cover = cover.sum(), cover[pad:pad + height, pad:pad + width]
+        if cover.sum() < (1 - LOST) * drawn:
+            raise LetteringError(f"{line.text!r} is cut off by the edge of the picture")
         whole, cover = cover.sum(), cover * solid
         there = cover > 0.05
         if not there.any():
