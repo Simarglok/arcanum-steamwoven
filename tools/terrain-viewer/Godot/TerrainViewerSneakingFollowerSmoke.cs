@@ -12,7 +12,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// Part of the stage ai-follower, while the hero sneaks: its concealed follower steps the stealth walk of the weapon it shows (0x465020), empty-handed out of combat mode and with its own weapon in it, not of its map art.
-    /// ARC_AREA_SNEAK_CAPTURE=PREFIX saves the body of one step each time from the map art's stealth walk and from the shown one: PREFIX-bare-before.png, -bare-after.png, -armed-before.png and -armed-after.png (a local, ignored path).
+    /// ARC_AREA_SNEAK_CAPTURE=PREFIX saves the body of one step each time from the map art's stealth walk and from the shown one: PREFIX-bare-before.png, -bare-after.png, -armed-before.png and -armed-after.png, and its stand after a stop with the exit taken (-crouch-before.png) and refused (-crouch-after.png) (a local, ignored path).
     /// </summary>
     /// <param name="step">One frame of the stage's own clock.</param>
     /// <returns>What was drawn, for the stage's PASS line.</returns>
@@ -61,6 +61,31 @@ public partial class ViewerToolsApp
             }
             require(frames >= 6, $"{label}: the follower stepped the stealth walk: {frames} frames, {_areaCompanions!.Status()}");
         }
+        // A stop's interrupt crouches the concealed follower before the combat-mode exit (0x4AA4A0), which the toggle then refuses: it stands there with its weapon, not with empty hands.
+        void Crouch()
+        {
+            step();
+            host.ShowArt(follower, AreaBodyMoveArt.Concealed, 0);
+            host.LeaveCombatModeForAnotherMap([follower]);
+            require(session.QueryCombatMode(SessionCombatant.Critter(follower)) && host.ShownWeapon(follower).Weapon > WeaponArtRules.Unarmed, "the crouching follower keeps combat mode and its weapon");
+            var armed = Still("crouch-after");
+            host.Unconceal(follower);
+            host.LeaveCombatMode(follower);
+            require(!session.QueryCombatMode(SessionCombatant.Critter(follower)), "the standing one leaves combat mode");
+            var bare = Still("crouch-before");
+            require(armed != bare, $"the two are drawn from their own ART: {armed}, {bare}");
+            results.Add($"crouch={armed}/{bare}");
+        }
+        string Still(string name)
+        {
+            require(Drawn() is not null, name + ": the follower is drawn");
+            var body = Drawn()!;
+            var (weapon, shield) = host.ShownWeapon(follower);
+            var art = ArmedArt(_readyArea!, template.Visuals[body.Visual], follower, AreaBodyMoveArt.Stand, weapon, shield).Art;
+            require(art is not null && body.Frame.Entry == art.Pose(0, 0).Key.Entry, $"{name}: the stand of {weapon}/{shield} is drawn, not {body.Frame}");
+            Shot(name, art!, body.Frame);
+            return art!.Name.Split('/', '\\')[^1];
+        }
         Walk("bare");
         try
         {
@@ -75,6 +100,7 @@ public partial class ViewerToolsApp
                 var keep = step;
                 step = () => { if (!session.QueryCombatMode(SessionCombatant.Critter(follower))) host.EnterCombatMode(follower); keep(); };
                 Walk("armed");
+                Crouch();
             }
         }
         finally { host.Unconceal(follower); host.LeaveCombatMode(follower); }

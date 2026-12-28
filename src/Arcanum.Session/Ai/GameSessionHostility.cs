@@ -4,27 +4,6 @@ using Arcanum.Simulation.Reaction;
 
 namespace Arcanum.Session;
 
-/// <summary>The reaction facts peace needs when it makes peace with the hero's side (the NPC's standard reaction raised to 50).</summary>
-public sealed record SessionPeaceReaction(ReactionNpcFacts Npc, ReactionPcFacts Pc);
-
-/// <summary>
-/// One NPC's facts for peace and stop attacking: the setter's facts for its NONE request, the reaction facts a peace with the
-/// hero's side needs (<see cref="Reaction"/>) and the combat-mode facts stop attacking needs when the NPC is in combat mode
-/// (<see cref="CombatMode"/>, the toggle's refusals).
-/// </summary>
-public sealed record SessionPeaceFacts
-{
-    public DangerSetterFacts Setter { get; init; } = new();
-    public SessionPeaceReaction? Reaction { get; init; }
-    public SessionCombatModeContext? CombatMode { get; init; }
-
-    /// <summary>
-    /// The host's part of stop attacking: the interrupt of the NPC's runs at priority 3 (0x424070), called after the peace is written and before the combat-mode exit (0x4AA4A0). It answers the
-    /// combat-mode facts as the interrupt left them: its end nodes put a concealed NPC in the crouch (0x42B090), which refuses the exit (0x4B3F80). None (a session without a host): the exit reads <see cref="CombatMode"/>.
-    /// </summary>
-    public Func<SessionCombatModeContext?>? Interrupt { get; init; }
-}
-
 /// <summary>Peace (0x4AA300) of the NPC <see cref="Entity"/> with <see cref="Other"/>'s side.</summary>
 public sealed record SessionPeaceRequest
 {
@@ -172,7 +151,7 @@ public sealed partial class GameSessionOwner
     }
 
     // Stop attacking (0x4AA4A0) of npcs[index..] in order, each NPC's whole run before the next (the original's recursion over the follower array). An NPC with a focus makes peace with it (0x4AA300, whose exit script runs
-    // at its setter call, ARC-AI-1634: before the followers' loop, so before everything below), then the interrupt and the combat-mode exit; a follower of the hero then gets NO_ATTACK; the target lock is cleared.
+    // at its setter call, ARC-AI-1634: before the followers' loop, so before everything below), then the interrupt (the host's acts on the live state, so the plan is cut there as at a script) and the combat-mode exit; a follower of the hero then gets NO_ATTACK; the target lock is cleared.
     private GameSessionFailure PlanStopAttacking(DangerPlan plan, string[] npcs, int index, IReadOnlyDictionary<string, SessionPeaceFacts> given, List<SessionPeaceStep> steps)
     {
         if (index >= npcs.Length) return GameSessionFailure.None;
@@ -190,11 +169,9 @@ public sealed partial class GameSessionOwner
             return PlanStopAttacking(rest, npcs, index + 1, given, steps);
         }
         if (plan.Get(npc).Focus is not { } focus) return Close(plan, new SessionPeaceStep(npc));
-        // The host's interrupt acts on the live state, so the plan is cut there as at a script: the peace is committed first and the exit decided on the pose the interrupt left.
         return PlanPeace(plan, npc, focus, facts, (peace, step) => peace.Then(facts.Interrupt is not null, rest =>
         {
-            var combat = facts.Interrupt is { } interrupt && !rest.Inline ? interrupt() : facts.CombatMode;
-            var failure = rest.LeaveCombatMode(npc, combat, out var left);
+            var failure = rest.LeaveCombatMode(npc, facts.AtExit(rest.Inline), out var left);
             if (failure != GameSessionFailure.None && !rest.Continued) return failure;
             return Close(rest, step with { Interrupted = true, LeftCombatMode = left });
         }));

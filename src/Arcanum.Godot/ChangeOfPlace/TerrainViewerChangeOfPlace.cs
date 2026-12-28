@@ -219,8 +219,12 @@ public partial class TerrainViewerApp
 
         public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => app.TransferFacts();
 
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
-            ChangeOfPlaceReadiness.Ready;
+        // The followers' interrupt and combat-mode exit (0x4D3E20) come before the payload, whose map change ends their runs.
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
+        {
+            app.LeaveFollowersCombatMode(moveList);
+            return ChangeOfPlaceReadiness.Ready;
+        }
 
         public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
         {
