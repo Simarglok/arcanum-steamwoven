@@ -449,6 +449,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,MapPileDecay.cs,Items
 Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects

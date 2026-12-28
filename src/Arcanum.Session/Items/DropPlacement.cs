@@ -119,6 +119,10 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     internal bool HasRoom(string entity, string into) =>
         _inventory.Objects.PileItems < SessionJunkPile.MaxItems && _inventory.Objects.Pile(into) is { } pile && FreeSlot(pile, _session.GridSize(entity)) >= 0;
 
+    /// <summary><see cref="HasRoom"/> for any item, gold and ammunition too: those join the pile's stack of their prototype, which needs no place.</summary>
+    internal bool HasRoomFor(SessionInventoryItem item, string into) => HasRoom(item.Entity, into) ||
+        item.Facts.Kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } kind && _inventory.Objects.Pile(into)?.Items.Any(held => _inventory.StackOf(held.Entity)?.Prototype == kind.Prototype) == true;
+
     /// <summary>
     /// The hero's item, already laid on the pile's cell, enters this pile, which the loot window shows (R5773-2, R5773-3): coins and ammunition join the first stack of their
     /// prototype, which needs no place; anything else takes the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
