@@ -355,10 +355,10 @@ public sealed partial class GameSessionOwner
     /// such a script is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). The NPC's own wield on the receiving side is its re-wield (flag 0x40), not this call.
     /// ARC-WORLD-1284: a moved item that is not merged marks the NPC with its re-wield bit (NPC flag 0x40, <see cref="Arcanum.Simulation.Ai.DangerFlags.CheckWield"/>). One revision.
     /// An item that is the source of a spell run, or worn with the item spells mark, needs <paramref name="triggers"/> or the host's <see cref="StandingItemTriggers"/> (else
-    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>); the removal's spell steps then run at their places (<see cref="NpcTakeSpells"/>, <see cref="InventoryMutationResult.ItemSpells"/>).
+    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>); the removal's spell steps then run at their places (<see cref="NpcTakeSpells"/>, <see cref="InventoryMutationResult.ItemSpells"/>). The item lies on the released <paramref name="cell"/> of the list's grid when it is free there, else on the first free place (R6489-1).
     /// </summary>
     public InventoryMutationResult GiveItemToNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck,
-        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null)
+        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, int? cell = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(insertCheck);
@@ -366,7 +366,7 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        return GiveItemTo(npc, SessionHolderKind.Npc, item, insertCheck, identify: false, triggers, scripts);
+        return GiveItemTo(npc, SessionHolderKind.Npc, item, insertCheck, identify: false, triggers, scripts, cell: cell);
     }
 
     /// <summary>
@@ -375,7 +375,7 @@ public sealed partial class GameSessionOwner
     /// move). A container that is not shown (a spilled one, another map's) is <see cref="GameSessionFailure.UnknownHolder"/>. One revision.
     /// </summary>
     public InventoryMutationResult GiveItemToContainer(GameSessionVersion expected, string container, string item, SessionInsertCheck insertCheck,
-        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null)
+        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, int? cell = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(insertCheck);
@@ -383,22 +383,22 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
-        return GiveItemTo(container, SessionHolderKind.Container, item, insertCheck, identify: false, triggers, scripts);
+        return GiveItemTo(container, SessionHolderKind.Container, item, insertCheck, identify: false, triggers, scripts, cell: cell);
     }
 
     // The move of GiveItemToNpc after its input, version and holder checks, into an NPC's or (ARC-WORLD-090) a container's list;
     // identify marks the moved item identified in the same revision (a barter window's sale, BT5); without triggers and without the
     // host's standing ones an item that is the source of a spell run, or worn with the item spells mark, is refused.
     private InventoryMutationResult GiveItemTo(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
-        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, NpcWearer? slotWearer = null, IReadOnlyList<int>? slotPoints = null)
+        ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, NpcWearer? slotWearer = null, IReadOnlyList<int>? slotPoints = null, int? cell = null)
     {
-        var result = GiveItemToMove(npc, kind, item, insertCheck, identify, triggers, scripts, slotWearer, slotPoints, out var gate);
+        var result = GiveItemToMove(npc, kind, item, insertCheck, identify, triggers, scripts, slotWearer, slotPoints, cell, out var gate);
         // ARC-SCRIPT-4396 (IE1): a gate script that ran at its line keeps its effects when the move is refused after it.
         return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : _mapPiles.Given(npc, result, item);
     }
 
     private InventoryMutationResult GiveItemToMove(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
-        ISessionItemTriggers? triggers, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, out ItemScriptRuns? gateAtLine)
+        ISessionItemTriggers? triggers, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, int? cell, out ItemScriptRuns? gateAtLine)
     {
         gateAtLine = null;
         if (HeroListed(item) is not { } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
@@ -483,7 +483,7 @@ public sealed partial class GameSessionOwner
                 return RejectItem(GameSessionFailure.StaleVersion, verdict) with { ItemSpells = spells.Steps };
         }
         if (atLine && (runs is not null || wieldOff || removeOwn || insertOwn || wieldOn))
-            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, wieldOn, insertOwn), verdict, runs, scripts!, slotWearer, spells) with { ItemSpells = spells?.Steps ?? [] };
+            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, wieldOn, insertOwn), verdict, runs, scripts!, slotWearer, spells, cell) with { ItemSpells = spells?.Steps ?? [] };
         // ARC-MAGIC-2252, ARC-SCRIPT-4094: a dry run (QueryNamedItemTransfer) ends where the move would apply, after the move's own checks: no script runs, nothing is applied.
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item, verdict, Version);
         if (into is { } target)
@@ -498,12 +498,12 @@ public sealed partial class GameSessionOwner
             if (kind == SessionHolderKind.Container)
             {
                 _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: true);
-                StoreInsertPlace(npc, item, container: true);
+                StoreInsertPlace(npc, item, container: true, cell);
             }
             else
             {
                 _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: false);
-                StoreInsertPlace(npc, item);
+                StoreInsertPlace(npc, item, wanted: cell);
                 // ARC-WORLD-1284 (VPG1): the insert sets NPC flag 0x40 on the receiver; a merge into a held stack (above) returns before the flag.
                 MarkCheckWield(npc);
             }

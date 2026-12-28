@@ -11,7 +11,7 @@ namespace Arcanum.World.Tests;
 
 // The loot window's moves name the session's call for each kind of holder: a body, a container and a junk pile the session made. Entities and numbers are invented.
 [TestClass]
-public sealed class AreaLootMovesTests
+public sealed partial class AreaLootMovesTests
 {
     [TestMethod]
     public void The_window_names_what_went_in_what_lies_beside_and_what_was_refused()

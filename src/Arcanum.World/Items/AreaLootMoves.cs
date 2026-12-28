@@ -1,5 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
+using Arcanum.Simulation.Equipment;
 
 namespace Arcanum.World;
 
@@ -12,8 +13,9 @@ public static class AreaLootMoves
     /// <summary>
     /// The hero's item, worn or not, goes into the shown holder. <paramref name="kitMove"/> are the move facts of the hero's kit. The holder's transfer script, the no-drop flag and then the insert check
     /// answer in this order (0x461CA0); a refusal leaves the item where it was and the player reads its line of <c>mes\item.mes</c> (0x4673F0).
+    /// The item lies on the released <paramref name="cell"/> of the holder's grid when it fits there (0x466390, ledger R6489-1), else, and without a cell (a right release), on the first free place.
     /// </summary>
-    public static InventoryMutationResult Give(GameSessionOwner session, AreaInventoryHost host, string holder, string item, IReadOnlyList<SessionGridMoveItem?>? kitMove, ISessionItemTriggers? triggers)
+    public static InventoryMutationResult Give(GameSessionOwner session, AreaInventoryHost host, string holder, string item, IReadOnlyList<SessionGridMoveItem?>? kitMove, ISessionItemTriggers? triggers, int? cell = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
@@ -21,14 +23,33 @@ public static class AreaLootMoves
         if (SessionJunkPile.Number(holder) is not null)
         {
             if (host.GridMoveItem(session, item, kitMove) is not { } facts) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, null, null, session.Version);
-            var laid = session.DropHeroItem(session.Version, item, facts, scripts, triggers, holder);
+            var laid = session.DropHeroItem(session.Version, item, facts, scripts, triggers, holder, cell);
             return session.NoteHeroTransferRefusal(laid.Failure == GameSessionFailure.ItemNotDroppable ? laid with { PcMessage = GameSessionOwner.NoDropMessage } : laid);
         }
         var check = HolderCheck(session, host, holder);
-        var given = session.GiveItemToNpc(session.Version, holder, item, check, triggers, scripts);
-        if (given.Failure == GameSessionFailure.UnknownHolder) given = session.GiveItemToContainer(session.Version, holder, item, check, triggers, scripts);
+        var given = session.GiveItemToNpc(session.Version, holder, item, check, triggers, scripts, cell);
+        if (given.Failure == GameSessionFailure.UnknownHolder) given = session.GiveItemToContainer(session.Version, holder, item, check, triggers, scripts, cell);
         return session.NoteHeroTransferRefusal(given);
     }
+
+    /// <summary>
+    /// The hero's item is released on a slot of the body's doll (0x574B76 to 0x574EAE, ledger R6489-3): the wear test with the body as the wearer (<see cref="AreaHolderWear"/>) and a filled slot put it back
+    /// without a word (<see cref="PutBack"/>); on an empty slot it takes the path of the drag, where the weight still refuses with its line and the room is not asked, and the body wears it.
+    /// </summary>
+    /// <param name="wearable">The item's wear facts; null for coins, ammunition and what has none, which no slot takes.</param>
+    public static InventoryMutationResult GiveOnSlot(GameSessionOwner session, AreaInventoryHost host, string body, string item, EquipmentSlot slot, SessionWearableItem? wearable, ISessionItemTriggers? triggers)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        InventoryMutationResult back = new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidEquipment, null, null, session.Version);
+        if (wearable is null || AreaHolderWear.Refusal(session, host, body, wearable, slot) != EquipmentRefusal.None || AreaHolderWear.Filled(session, body, slot)) return back;
+        // A sale for nothing is this move: the item goes into the body's list and its worn record names it, in one revision.
+        return session.NoteHeroTransferRefusal(session.BarterSellWorn(session.Version, body, item, slot, wearable, 0, wearable.Kind, host.NpcSlotInsertCheck?.Invoke(body) ?? AreaInventoryHost.DiagnosticInsertCheck,
+            scripts: host.ItemScripts(session), npcWearer: host.NpcWearer?.Invoke(AreaHolderWear.MapOf(session, body), body), triggers: triggers));
+    }
+
+    /// <summary>Whether <see cref="GiveOnSlot"/> put the item back: the slot does not take it, and the player reads nothing.</summary>
+    public static bool PutBack(InventoryMutationResult result) => result is { Disposition: GameSessionDisposition.Rejected, Failure: GameSessionFailure.InvalidEquipment };
 
     /// <summary>How many coins or units the hero's stack holds: what a give may ask about.</summary>
     public static int HeroUnits(GameSessionOwner session, string stack, SessionItemKind kind)
@@ -135,9 +156,9 @@ public static class AreaLootMoves
             : session.TakeAmmoFromNpc(session.Version, holder, stack, count, kind, host.InsertCheck, scripts));
     }
 
-    /// <summary>What the window says after <see cref="Give"/> or <see cref="RefusedBeforeLift"/>.</summary>
+    /// <summary>What the window says after <see cref="Give"/>, <see cref="GiveOnSlot"/> or <see cref="RefusedBeforeLift"/>.</summary>
     public static string GivenText(InventoryMutationResult result, string name) => AreaInventoryHost.Moved(result) ? $"put {name} into the holder{AreaInventoryHost.Printed(result)}"
-        : "not moved: " + (result.Failure == GameSessionFailure.InsertRefused ? result.Verdict == SessionInsertVerdict.TooHeavy ? "the holder cannot carry that much weight" : "the holder has no free room"
+        : PutBack(result) ? $"{name} went back to its place" : "not moved: " + (result.Failure == GameSessionFailure.InsertRefused ? result.Verdict == SessionInsertVerdict.TooHeavy ? "the holder cannot carry that much weight" : "the holder has no free room"
             : AreaInventoryHost.NotMoved(result));
 
     /// <summary>What the window says after <see cref="GiveStack"/>.</summary>

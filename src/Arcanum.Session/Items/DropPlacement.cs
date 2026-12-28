@@ -108,9 +108,9 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     }
 
     /// <summary>The hero's item, laid on the cell, is dropped there and decays two days on, or enters the pile it is given to in the loot window. A pile that is gone by then (a script of the move destroyed it) leaves an ordinary drop.</summary>
-    internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into, ISessionItemScriptHost? scripts = null)
+    internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into, ISessionItemScriptHost? scripts = null, int? slot = null)
     {
-        if (into is not null && _inventory.Objects.Pile(into) is { } pile) { Give(entity, pile, scripts); return; }
+        if (into is not null && _inventory.Objects.Pile(into) is { } pile) { Give(entity, pile, scripts, slot); return; }
         Settle(entity, map, cell, null, scripts);
         if (_session.Lies(entity)) _session.DecayAt(entity, map, _session.DropDeadline(entity));
     }
@@ -125,22 +125,22 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
 
     /// <summary>
     /// The hero's item, already laid on the pile's cell, enters this pile, which the loot window shows (R5773-2, R5773-3): coins and ammunition join the first stack of their
-    /// prototype, which needs no place; anything else takes the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
+    /// prototype, which needs no place; anything else takes the released <paramref name="slot"/> when it is free (R6489-1), else the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
     /// a new stack has no decay event in Original (<see cref="ItemRuleProfile.StackGivenToPileStays"/>).
     /// </summary>
-    private void Give(string entity, SessionJunkPile pile, ISessionItemScriptHost? scripts)
+    private void Give(string entity, SessionJunkPile pile, ISessionItemScriptHost? scripts, int? slot)
     {
         var stack = _inventory.StackOf(entity) is not null;
         var (width, height) = _session.GridSize(entity);
-        if (Enter(pile, new(entity, FreeSlot(pile, (width, height)), width, height), _session.CanMerge(1)) is { } entered) RunEntries([entered], pile.Map, scripts);
+        if (Enter(pile, new(entity, FreeSlot(pile, (width, height), slot), width, height), _session.CanMerge(1)) is { } entered) RunEntries([entered], pile.Map, scripts);
         if (_session.Lies(entity) && (!stack || !_core.Rules.Items.StackGivenToPileStays)) _session.DecayAt(entity, pile.Map, _session.DropDeadline(entity));
     }
 
     /// <summary>Whether what the hero gave to the pile lies on the ground instead: the pile was full or gone. A stack that joined another is no more.</summary>
     internal bool LiesBeside(string entity, string? into) => into is not null && _inventory.PlacedItem(entity) is not null && _inventory.Objects.PileOf(entity)?.Entity != into;
 
-    private static int FreeSlot(SessionJunkPile pile, (int Width, int Height) size) =>
-        InventoryGridRules.FindSlot(InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows), size.Width, size.Height);
+    private static int FreeSlot(SessionJunkPile pile, (int Width, int Height) size, int? wanted = null) =>
+        InventoryGridRules.PlaceIn(InventoryGridRules.Occupied(pile.Items.Select(item => item.Grid), InventoryGridRules.ContainerRows), InventoryGridRules.ContainerRows, size.Width, size.Height, wanted);
 
     private JunkPileLooseItem Loose(string item, bool merges)
     {
