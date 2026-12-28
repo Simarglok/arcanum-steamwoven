@@ -1486,7 +1486,7 @@ def cmd_mirror(a) -> int:
     print(f"mirror {a.src} -> {a.dst}: {len(todo)} files to copy, {len(orphans)} files only in the destination (kept, never deleted)")
     if held:
         print(f"  {len(held)} files of the player's own fonts are not copied (--with-fonts copies them)")
-    for rel in todo[:12]:
+    for rel in todo:  # ARC-DEV-6512: every name, the owner's permission for the iCloud copy is checked against this list
         print("  copy", rel)
     if a.dry_run or not todo:
         print("DRY-RUN: nothing changed" if a.dry_run else "up to date")
