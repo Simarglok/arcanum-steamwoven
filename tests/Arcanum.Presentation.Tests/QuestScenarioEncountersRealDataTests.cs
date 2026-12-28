@@ -153,9 +153,13 @@ public sealed class QuestScenarioEncountersRealDataTests
         Fight(world, foe);
         Assert.AreEqual(SessionCombatant.Critter(foe), session.QueryDanger(follower).Focus, "the follower fights as the journey starts");
         var firedBefore = world.Aftermath.Fired;
+        Assert.IsFalse(world.Ai.Scene.HeroSwitchedOff(), "an open map without a journey leaves the hero on");
         Assert.AreEqual(AreaWorldMapRefusal.None, worldMap.Start(), "the journey started");
         Assert.IsTrue(worldMap.Travelling, "the map is travelling");
         Assert.IsTrue(NoAttack() && session.QueryDanger(follower).Focus is null, "the start of the journey stopped the follower's fight");
+        // The hero is off while the journey runs, so the gate 0x4A8570 ends every NPC's pass (R5757-6).
+        Assert.IsTrue(world.Ai.Scene.HeroSwitchedOff(), "the journey switches the hero off");
+        Assert.AreEqual(AiGateStop.PcHidden, session.RunAiPass(session.Version, foe, world.Ai).Pass?.Gate?.Stop, "the critter that fights the hero does not pass the gate during the journey");
         for (var i = 0; i < 200 && world.Aftermath.Fired == firedBefore && worldMap.Travelling; i++) { world.JourneyStep(); world.Frames(1); }
         Assert.IsTrue(world.Aftermath.Fired == firedBefore + 1 && world.Aftermath.Last is { Outcome: SessionEncounterOutcome.Fired }, $"the roll fell during the journey: {world.Aftermath.Last?.Outcome} {world.Aftermath.Last?.Roll}");
         var fourth = world.Aftermath.Last!;
@@ -163,6 +167,7 @@ public sealed class QuestScenarioEncountersRealDataTests
         var marker = fourth.Place!.Value.Location;
         Assert.IsTrue(marker.X != hero.X || marker.Y != hero.Y, $"the roll's place is the marker, not the hero's tile: {marker}");
         Assert.IsNull(world.WorldMap, "the map closed with the roll");
+        Assert.IsFalse(world.Ai.Scene.HeroSwitchedOff(), "the end of the journey switches the hero on again");
         Assert.IsNull(session.QueryRealStep(SessionRealStep.WorldMapStep), "no travel step is left pending");
         Assert.IsTrue(world.Landing is { } landing && landing.X == marker.X && landing.Y == marker.Y, $"the journey ended in a landing where the marker stood: {world.Landing}");
         Assert.IsTrue(world.Aftermath.LockedUntilMs > 0, "the opener is locked after the roll");
