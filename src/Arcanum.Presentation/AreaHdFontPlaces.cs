@@ -111,7 +111,7 @@ public static class AreaHdFontPlaces
         set { _chosen = value ?? throw new ArgumentNullException(nameof(value)); Version++; }
     }
 
-    /// <summary>Grows with every change of the table or of the choice; what was made for an older number is made again at its next draw.</summary>
+    /// <summary>Grows with every change of the table or of the choice; what was made for an older number is made again. An open window keeps its laid-out lines until HD is switched, so the choice is set with none open.</summary>
     public static int Version { get; private set; }
 
     public static AreaHdFontPlace? For(int art) => _table.FirstOrDefault(place => place.Art == art);

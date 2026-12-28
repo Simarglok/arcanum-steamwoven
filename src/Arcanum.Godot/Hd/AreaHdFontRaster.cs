@@ -5,6 +5,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>Draws single characters of a font file with Godot's text server: unhinted, without kerning or ligatures, with lining figures. One object holds one file at one weight.</summary>
 internal sealed class AreaHdFontRaster
 {
+    private const int ProbeSize = 32;
     private readonly TextServer _server;
     // Held so that the server's font outlives the object that made it.
     private readonly FontVariation _variation;
@@ -29,10 +30,15 @@ internal sealed class AreaHdFontRaster
         {
             Data = data, Hinting = TextServer.Hinting.None, SubpixelPositioning = TextServer.SubpixelPositioning.Disabled,
             Antialiasing = TextServer.FontAntialiasing.Gray, GenerateMipmaps = false, ForceAutohinter = false,
+            // Without this the engine draws a character the file lacks, or a whole file it cannot read, in a font of the system.
+            AllowSystemFallback = false,
         };
         var raster = new AreaHdFontRaster(server, file, weight);
-        return raster._rids.Count == 0 ? null : raster;
+        // A file the engine cannot read still has an id; only a letter with ink tells it apart.
+        return new[] { "H", "a", "0" }.Any(raster.Draws) ? raster : null;
     }
+
+    private bool Draws(string letter) => Shape(letter, ProbeSize) is { } glyph && Picture(ProbeSize, glyph.Index, glyph.Font).Picture is not null;
 
     /// <summary>The glyph of a text of one character at <paramref name="size"/> pixels per em; null when the file has none.</summary>
     public (int Index, double Advance, Rid Font)? Shape(string text, int size)
@@ -46,7 +52,9 @@ internal sealed class AreaHdFontRaster
             if (glyphs.Count != 1) return null;
             var glyph = glyphs[0];
             var index = (int)glyph["index"];
-            return index == 0 ? null : (index, (double)glyph["advance"], (Rid)glyph["font_rid"]);
+            var font = (Rid)glyph["font_rid"];
+            // A character no font has comes back as its placeholder box, with its code as the index and no font.
+            return index == 0 || !_rids.Contains(font) ? null : (index, (double)glyph["advance"], font);
         }
         finally { _server.FreeRid(shaped); }
     }

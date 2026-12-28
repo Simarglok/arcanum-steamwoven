@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
                 CheckPlaceOriginal(place, face, frames, Require);
                 Hd(true);
             }
+            CheckRefusedFile(Require);
             CheckPlaceTexts(arts, stack, Require, report);
             GD.Print("ARC-UI-6533 native-smoke interface-fonts PASS " + JsonSerializer.Serialize(new { pack = pack?.Id ?? "none", fontFiles = files?.Status.ToString() ?? "no pack", places = report }));
         }
@@ -83,7 +84,7 @@ public partial class ViewerToolsApp
         var drawn = font.Drawn();
         require((drawn?.Id ?? AreaHdFontPlaces.OriginalId) == expected.Id, $"{place.Art} {place.ArtName} is drawn by {expected.Id}, not by {drawn?.Id ?? "the original"}");
         var original = new AreaArtFont(frames, allowHd: false);
-        int own = 0, fallback = 0; double worst = 0, over = 0;
+        int own = 0, fallback = 0; double worst = 0, plainWorst = 0, over = 0;
         var fromFallback = new List<string>();
         for (var value = 33; value < 256; value++)
         {
@@ -96,7 +97,12 @@ public partial class ViewerToolsApp
                 own++;
                 require(!expected.FromFallback.Contains(AreaHdText.Cp1252(value)), $"{place.Art}: byte {value:X2} comes from the fallback");
                 over = Math.Max(over, Math.Max(-glyph.Left, glyph.Left + glyph.Width - frames[frame].Width * AreaHdPlaceFont.Raster) / (double)AreaHdPlaceFont.Raster);
-                if (!expected.OwnSteps) worst = Math.Max(worst, Math.Abs(InkMiddle(glyph.Rgba, glyph.Width, glyph.Height) + glyph.Left - (InkMiddle(frames[frame].Rgba, frames[frame].Width, frames[frame].Height) * AreaHdPlaceFont.Raster)) / AreaHdPlaceFont.Raster);
+                if (!expected.OwnSteps)
+                {
+                    var off = Math.Abs(InkMiddle(glyph.Rgba, glyph.Width, glyph.Height) + glyph.Left - InkMiddle(frames[frame].Rgba, frames[frame].Width, frames[frame].Height) * AreaHdPlaceFont.Raster) / AreaHdPlaceFont.Raster;
+                    worst = Math.Max(worst, off);
+                    if (value < 127 && char.IsAsciiLetterOrDigit((char)value)) plainWorst = Math.Max(plainWorst, off);
+                }
             }
             // A character without ink (the hard space) still has the font's own step.
             if (!expected.OwnSteps || expected.FromFallback.Contains(AreaHdText.Cp1252(value)))
@@ -105,7 +111,24 @@ public partial class ViewerToolsApp
         require(expected.Em == 0 ? own == 0 : own > 60, $"{place.Art}: {own} characters come from the font file");
         foreach (var frame in Enumerable.Range(1, frames.Count - 1).Where(frame => expected.FromFallback.Contains(AreaHdText.Cp1252(frame + AreaArtFont.FirstFrameCharacter))))
             require(font.Picture(frame) is null, $"{place.Art}: byte {frame + AreaArtFont.FirstFrameCharacter:X2} is the fallback's");
-        report.Add($"{place.Art}={expected.Id} own={own} fallback={(expected.Em > 0 ? string.Join(",", fromFallback) : fallback)} middle<={worst:0.00} over<={over:0.0}");
+        // The two inks lie on each other: the letters and the digits closely, a sign of another shape within two and a half pixels.
+        require(worst <= 2.5 && plainWorst <= 1.25, $"{place.Art}: a character stands {worst:0.00} px off the original's ink, a letter or digit {plainWorst:0.00}");
+        report.Add($"{place.Art}={expected.Id} own={own} fallback={(expected.Em > 0 ? string.Join(",", fromFallback) : fallback)} middle<={plainWorst:0.00}/{worst:0.00} over<={over:0.0}");
+    }
+
+    /// <summary>A file with the shape of a font that the text engine cannot use is refused, not drawn in a font of the system, and a character a font lacks is no glyph.</summary>
+    private static void CheckRefusedFile(Action<bool, string> require)
+    {
+        var file = AreaHdFontPlaces.EbGaramond;
+        var data = AreaHdTextFont.ReadFile(file.Folder, file.FileName, file.PackagedName);
+        require(data is not null && AreaHdFontRaster.Open(data, 500) is { } whole && whole.Shape("a", 100) is not null && whole.Shape("\u4E2D", 100) is null, "the project's font opens, and a character it lacks has no glyph");
+        for (var row = 12; row < 12 + 16 * data![5]; row += 16)
+        {
+            if (System.Text.Encoding.Latin1.GetString(data, row, 4) != "maxp") continue;
+            var (at, length) = (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(row + 8)), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(row + 12)));
+            data.AsSpan(at, length).Clear();
+        }
+        require(AreaHdFontRaster.Open(data, 500) is null, "a font without its glyph count is refused");
     }
 
     private static bool Inked(AreaInterfaceFrame frame)

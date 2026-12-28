@@ -128,7 +128,7 @@ Owner's choice of 2026-12-28 ([comparison](hd-interface-fonts-pilot.md)). `AreaH
 - **Place of the letters.** A variant of `OwnSteps = false` keeps the original's advances, and each character stands where the original's ink is (`AreaHdFontPictures.InkShift`). EB Garamond stands on its own steps; the lines break where
   the original's do.
 - **A character the file lacks**, or that the variant names in `FromFallback`, comes from the fallback, on the same base line.
-- **Another variant** is one more entry of the place. A choice is `AreaHdFontPlaces.Chosen` (ART to the variant's id); an unknown id leaves the default. An open window draws the new choice at its next draw, not by itself.
+- **Another variant** is one more entry of the place. A choice is `AreaHdFontPlaces.Chosen` (ART to the variant's id); an unknown id leaves the default. It is set while no game window is open: an open one is drawn and laid out again only when HD is switched.
 - **Checks.** The smoke stage `interface-fonts` tests the table over the installed game and the pack in use, lays out the installed texts of the eight places and compares HD off with the original's frames. With `--hero` and
   `ARC_AREA_HD_TEXT_CAPTURE=PREFIX` it saves the windows (`ARC_PLACE_FONTS_WINDOWS`, `ARC_PLACE_FONTS_LOOKS` narrow it).
 

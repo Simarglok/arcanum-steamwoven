@@ -16,7 +16,7 @@ import font_pilot as fp
 import metrics
 
 STEPS = {"2560x1440": "x2-3", "1920x1080": "x1-2"}  # the kit's baked folder of a screen
-STRENGTH = {27: 1.5, 327: 1.5}  # AreaTextFontLayout.TitleStrength, AreaMenuArtLayout.LetterStrength
+STRENGTH = {27: 1.5, 327: 1.5}  # what the viewer drew before AreaHdFontPlaces (ARC-UI-6533)
 WHITE, GOLD, YELLOW, GREY, BLACK = (255, 255, 255), (255, 210, 0), (255, 255, 0), (128, 128, 128), (0, 0, 0)
 # An option on the sheet: the same redraw through the area copy with this strength, because its ink is far below the original's.
 STRONGER = {28: 1.3, 171: 1.5, 230: 1.5, 301: 1.5, 327: 2.2, 371: 2.0, 483: 1.3}
