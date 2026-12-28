@@ -229,6 +229,27 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
         return _createdOver[key] = (occupancy ?? AreaOccupancy.None).WithHeld(stamp.Cells);
     }
 
+    /// <summary>
+    /// Ledger DC7: the world tiles the critters the session created on the shown map stand on now, for the drop map: where the AI host walked it, else its recorded place, else its creation tile. The dead are
+    /// told apart, because a tile's list holds them and the path's gate (DC2) lets them pass. One switched off or destroyed is on no tile; one of the companion group is the group's, whose tiles the overlay holds. The session names
+    /// them, so one the host has not synced yet is among them.
+    /// </summary>
+    public (IReadOnlyList<CellCoord> Living, IReadOnlyList<CellCoord> Bodies) CreatedTiles()
+    {
+        List<CellCoord> living = [], bodies = [];
+        if (live.Session is not { } session) return (living, bodies);
+        var (map, ai, group) = (new SessionMapId(live.Map), live.Ai, live.Companions);
+        foreach (var made in session.QueryCreatedObjects(map))
+        {
+            if (made.Kind != SessionCreatedKind.Critter || group?.Companions.Any(c => c.Entity == made.Entity) == true) continue;
+            // The host knows the flags of its row; one it has not synced has only the session's.
+            if (AreaCreatedCritters.Gone(session, live.Map, made.Entity, 0) || ai?.Gone(made.Entity) == true) continue;
+            var cell = ai?.Movers.Of(made.Entity)?.Cell ?? (session.QueryNpcPlace(made.Entity) is { } place && place.Map == map ? place.World : made.Cell);
+            (ai?.MoverDead(made.Entity) ?? session.QueryNpcDead(made.Entity) ? bodies : living).Add(cell);
+        }
+        return (living, bodies);
+    }
+
     // Its own method: a lambda in WithCreated would allocate its closure at every call.
     private static CellCoord[] CreatedCells(IReadOnlyList<AreaAiNpc> list, AreaChart chart, AreaCompanionGroup? group) =>
         [.. list.Where(made => group is null || !group.Absent.Contains(made.Row.Key) && !group.Companions.Any(c => c.Entity == made.Entity)).Select(made => chart.ToChart(new(made.Origin.X, made.Origin.Y)))];

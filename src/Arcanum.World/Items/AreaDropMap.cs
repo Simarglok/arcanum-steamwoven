@@ -34,25 +34,28 @@ public sealed class AreaDropMap : IDropMap
 
     /// <summary>
     /// ARC-DEV-4456 (viewer rules S1c): the shown map as a drop reads it now (ARC-COMBAT-010): the step evidence with the doors' runtime passage, the map's rows less what the session destroyed or switched off
-    /// (<paramref name="gone"/>), the dead as the session and the map data know them, and the live cells of the hero, the companions (<paramref name="occupancy"/>) and the critters the session created
-    /// (ARC-DEV-371). The viewer's <c>AreaDropMapNow</c> and the headless scenarios call this one composition.
+    /// (<paramref name="gone"/>), the dead as the session and the map data know them, and the live cells of the hero, the companions and the walked critters (<paramref name="occupancy"/>) and of the critters
+    /// the session created (<paramref name="created"/>, <see cref="AreaPcOverlay.CreatedTiles"/>). The viewer's <c>AreaDropMapNow</c> and the headless scenarios call this one composition.
     /// </summary>
-    public static AreaDropMap Now(AreaGridSession grid, IEnumerable<AreaObjectRecord> rows, GameSessionOwner owner, int map, AreaOccupancy occupancy, IReadOnlySet<AreaObjectKey> gone,
-        Func<AreaObjectRecord, bool> dead, AreaTrapCells traps)
+    public static AreaDropMap Now(AreaGridSession grid, IEnumerable<AreaObjectRecord> rows, AreaOccupancy occupancy, IReadOnlySet<AreaObjectKey> gone,
+        Func<AreaObjectRecord, bool> dead, AreaTrapCells traps, (IReadOnlyList<CellCoord> Living, IReadOnlyList<CellCoord> Bodies) created)
     {
         static CellCoord World(AreaGridSession s, CellCoord chart) { var w = s.Chart.ToWorld(chart); return new(checked((int)w.X), checked((int)w.Y)); }
-        var live = occupancy.Occupied.Select(c => World(grid, c)).Append(World(grid, grid.State.CommittedCell)).ToHashSet();
-        foreach (var made in owner.QueryCreatedObjects(new SessionMapId(map))) if (made.Kind == SessionCreatedKind.Critter) live.Add(made.Cell);
+        var live = occupancy.Occupied.Select(c => World(grid, c)).Append(World(grid, grid.State.CommittedCell)).Concat(created.Living).ToHashSet();
         return new(grid.Snapshot, rows, occupancy.Moved, live, row => gone.Contains(row.Key), dead, grid.Portals)
         {
             // ARC-MAGIC-5460: a created piece without the no-block flag is scenery on its tile for the gate and the step tests.
             Pieces = occupancy.Pieces.Count == 0 ? occupancy.Pieces : occupancy.Pieces.Select(c => World(grid, c)).ToHashSet(),
             Traps = traps ?? throw new ArgumentNullException(nameof(traps)),
+            Bodies = created.Bodies.ToHashSet(),
         };
     }
 
     /// <summary>ARC-MAGIC-5460: the world cells of created blocking scenery (<see cref="AreaCreatedPieces"/>).</summary>
     public IReadOnlySet<CellCoord> Pieces { get; init; } = AreaOccupancy.None.Pieces;
+
+    /// <summary>The world cells dead created critters lie on (DC2, DC7): on the tile's list, but no hindrance to the path's gate.</summary>
+    public IReadOnlySet<CellCoord> Bodies { get; init; } = new HashSet<CellCoord>();
 
     /// <summary>ARC-WORLD-5470 (DC8): the world cells whose trap each kind of owner avoids, the laid traps among them (<see cref="AreaPcOverlay.KnownTraps()"/>).</summary>
     public AreaTrapCells Traps { get; init; } = AreaTrapCells.None;
@@ -60,7 +63,7 @@ public sealed class AreaDropMap : IDropMap
     /// <param name="rows">The map's object rows; their world cells place them.</param>
     /// <param name="moved">T0 records the live overlay moved (companions; since ARC-WORLD-065 removed objects too, which
     /// <paramref name="gone"/> already answers for).</param>
-    /// <param name="liveActors">The cells the hero and the companions stand on now.</param>
+    /// <param name="liveActors">The cells the hero, the companions and the other living critters off their map rows stand on now.</param>
     /// <param name="gone">Whether a row is destroyed or switched off in the session (the original's object lists skip it).</param>
     /// <param name="dead">Whether a critter row is dead in the session or its map data.</param>
     public AreaDropMap(AreaStepSnapshot steps, IEnumerable<AreaObjectRecord> rows, IReadOnlySet<AreaObjectKey> moved, IReadOnlySet<CellCoord> liveActors,
@@ -95,9 +98,9 @@ public sealed class AreaDropMap : IDropMap
         return _steps.IsAdmitted(new(next.X, next.Y)) ? next : null;
     }
 
-    /// <summary>0x4407C0 with the critter mask: a PC or NPC record standing there (dead too), or the hero or a companion now.</summary>
+    /// <summary>0x4407C0 with the critter mask: a PC or NPC record standing there (dead too), or the hero, a companion or a created critter now.</summary>
     public bool HasCritter(CellCoord cell) =>
-        _liveActors.Contains(cell) || Rows(cell).Any(row => row.Type is PcType or NpcType && !_moved.Contains(row.Key) && !_gone(row));
+        _liveActors.Contains(cell) || Bodies.Contains(cell) || Rows(cell).Any(row => row.Type is PcType or NpcType && !_moved.Contains(row.Key) && !_gone(row));
 
     /// <summary>0x41F3C0 with flags 0x10: equal tiles none; the destination's gate; the direct attempt; else the search; capped at 8.
     /// ARC-WORLD-073: the request is the shared <see cref="OriginalPathRequest"/> (the click route's too) over this map's tests.</summary>
