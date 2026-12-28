@@ -337,6 +337,7 @@ public partial class AreaHeroGauges : CanvasLayer
         var (origin, scale) = inBars ? _bars!.ScreenFrame(size) : AreaOverWorldScreen.Frame(size);
         _root.Position = origin;
         _root.Scale = new(scale, scale);
+        _root.TextureFilter = inBars ? CanvasItem.TextureFilterEnum.Nearest : AreaOverWorldScreen.Filter(scale);
         if (!inBars)
         {
             var (x, y, width, height) = AreaCompactPanelLayout.Window;

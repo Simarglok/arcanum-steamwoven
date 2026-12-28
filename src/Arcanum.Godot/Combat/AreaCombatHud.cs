@@ -230,6 +230,7 @@ public partial class AreaCombatHud : CanvasLayer
         var (origin, scale) = _inBars ? _bars!.ScreenFrame(size) : AreaOverWorldScreen.Frame(size);
         _root.Position = origin;
         _root.Scale = new(scale, scale);
+        _root.TextureFilter = _inBars ? CanvasItem.TextureFilterEnum.Nearest : AreaOverWorldScreen.Filter(scale);
         if (_artShown)
         {
             // ARC-UI-1888: the original's places (table 0x5CAA48 and the window table 0x5CAA38).
