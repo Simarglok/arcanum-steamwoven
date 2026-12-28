@@ -101,8 +101,8 @@ public sealed class SessionSpellCasterRaiseTests
     {
         var (owner, caster, _) = Session(Spell(SpellDamageFlags.Raise | SpellDamageFlags.Full), dead: true);
         using var _2 = owner;
-        var npc = new Arcanum.Simulation.Reaction.ReactionNpcFacts(40, Arcanum.Data.Characters.CharacterRace.Human, false, false);
-        var pc = new Arcanum.Simulation.Reaction.ReactionPcFacts(Arcanum.Data.Characters.CharacterRace.Human, 0, 0, [], [], [], false);
+        var npc = new Arcanum.Simulation.Reaction.ReactionNpcFacts(40, Arcanum.Simulation.Character.CharacterRace.Human, false, false);
+        var pc = new Arcanum.Simulation.Reaction.ReactionPcFacts(Arcanum.Simulation.Character.CharacterRace.Human, 0, 0, [], [], [], false);
         owner.RaisedFollowers.Bind(_ => new((npc, pc), null, null), null);
         Heal(caster, healer);
         Assert.AreEqual(reaction, owner.QueryReaction(Npc, npc, pc).View!.Effective);
