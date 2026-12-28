@@ -52,7 +52,7 @@ internal sealed partial class InventoryDomain
     /// <summary>Removes an added made item from whichever NPC holds it; an emptied list is dropped.</summary>
     internal bool RemoveFromNpc(string entity)
     {
-        if (Lists.HolderOf(entity) is { } holder && !Lists.IsContainer(holder)) NpcListChanging?.Invoke(holder);
+        if (Lists.HolderOf(entity) is { } holder) { if (Lists.IsContainer(holder)) _leavesContainer?.Invoke(entity); else NpcListChanging?.Invoke(holder); }
         if (!Lists.Remove(entity)) return false;
         Unwear(entity);
         // ARC-AI-1698: the place the insert gave the item leaves with it, so the list's other items keep theirs and the save holds no slot of an item that is no longer there.
@@ -136,6 +136,7 @@ internal sealed partial class InventoryDomain
             ItemFields = _itemFields.Select(pair => new SessionItemFieldRecord(pair.Key, pair.Value)).ToArray(),
             LastDrops = Hero.LastDrops.Select(pair => new SessionItemDrop(pair.Key, pair.Value)).ToArray(),
             NpcBodyArt = _npcBodyArt.ToArray(),
+            NpcWornLight = _npcWornLight.ToArray(),
             HolderSlots = CaptureHolderSlots(),
         };
 

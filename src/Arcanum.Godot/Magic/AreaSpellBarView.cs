@@ -145,6 +145,10 @@ public partial class AreaSpellBarView : Control
         var held = _held == (college, button.Number);
         var hovered = _hovered == (college, button.Number);
         var look = (held && hovered) || button.Selected ? AreaBarButtonLook.Down : hovered && !held ? AreaBarButtonLook.Hovered : AreaBarButtonLook.Idle;
-        rect.Texture = button.Frames[AreaGameBarLayout.Frame(look, button.Frames.Length)];
+        var frame = AreaGameBarLayout.Frame(look, button.Frames.Length);
+        rect.Texture = button.Frames[frame];
+        if (!college) return;
+        rect.SelfModulate = Colors.White;
+        _kit.Lay(rect, SpellPaneRules.CollegeButtonArt(button.Number)!.Value, frame);
     }
 }

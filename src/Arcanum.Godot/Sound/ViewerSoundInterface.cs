@@ -53,13 +53,4 @@ internal sealed partial class ViewerSound
         GD.Print($"ARC-UI-044 volume {channel}={setting} channel={volume} saved={saved}");
         _client.BindAudioPalette(); _client.RefreshReadyStatus();
     }
-
-    /// <summary>An item taken in the inventory window: its pickup sound, not positional (the original plays it when the item is
-    /// picked up in its inventory window; the viewer's take is one click).</summary>
-    internal void PlayTakenItemSound(string item)
-    {
-        if (_audio is null || EntitySounds(item) is not { } fields
-            || Arcanum.Simulation.Sound.SoundCueRules.Item(Arcanum.Simulation.Sound.ItemSoundAction.Pickup, SessionSoundCues.Item(fields)) is not { } cue) return;
-        PlayInterfaceSound(cue.Id, "item taken");
-    }
 }

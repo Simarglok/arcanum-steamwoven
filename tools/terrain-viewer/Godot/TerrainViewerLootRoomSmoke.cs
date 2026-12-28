@@ -144,6 +144,16 @@ public partial class ViewerToolsApp
                 Require(!AreaInventoryHost.Moved(again) && again.Verdict == SessionInsertVerdict.NoRoom, $"{entity} stayed for lack of room ({again.Failure}, {again.Verdict})");
             }
 
+            // A right release on an item that finds no room is silent.
+            if (_inventoryPanel!._area is { LootLook: true } loot && _inventoryPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => leftFirst.Contains(item.Entity) && AreaLootArtLayout.ItemRect(item, loot.LootScroll) is not null) is { } full)
+            {
+                var spot = AreaLootArtLayout.ItemRect(full, loot.LootScroll)!.Value;
+                _itemSounds.Clear();
+                loot.RightReleaseAt(new(spot.X + spot.Width / 2f, spot.Y + spot.Height / 2f));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                RequireHeardItemSounds($"a right release on {full.Entity} without room");
+            }
+
             // A second Take all changes nothing for the plain items: the room did not grow.
             var pcAfterFirst = session.QueryPcInventory().Count;
             TakeAllFromBody();
@@ -152,10 +162,13 @@ public partial class ViewerToolsApp
 
             // The room grows (the hook gives every item one cell): the next Take all takes what stayed.
             Hook(32);
+            _itemSounds.Clear();
             TakeAllFromBody();
+            Require(_itemSounds.Count == 1 && _itemSounds.Peek().Action == Arcanum.Simulation.Sound.ItemSoundAction.Drop, $"Take all plays one drop sound ({string.Join(", ", _itemSounds)})");
             var leftLast = Listed().Where(Plain).Select(item => item.Entity).ToArray();
             Require(leftLast.Length < leftFirst.Length, $"with room the next Take all takes more ({leftLast.Length} left of {leftFirst.Length})");
             Require(Waiting() == baselineUnplaced, "no item outside the grid at the end");
+            await GiveWithoutRoomStepAsync(session, body.Entity, plain.Where(entity => session.QueryPcInventory().Any(item => item.Entity == entity)).ToArray(), () => Listed().Count, Require);
             // ARC-UI-1194: with ARC_AREA_WINDOW_ART the hero's own inventory window (the pack, the doll and the lens 233) is checked and captured too.
             if (WindowArtSmokeRequested)
             {
@@ -175,5 +188,48 @@ public partial class ViewerToolsApp
         }
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         GD.Print("ARC-DEV-333 native-smoke loot-room PASS");
+    }
+
+    // One of the hero's items, sized by the art hook as the body's whole grid, is given and fills it. The next is released on that grid and then right-released: both times it stays in its place in the hero's grid
+    // and the player reads line 102 of mes\item.mes (0x4673F0, R5773-4). ARC_AREA_LOOT_GIVE_CAPTURE saves the view with the bars after the first release to the caller's ignored path (never committed).
+    private async Task GiveWithoutRoomStepAsync(GameSessionOwner session, string body, string[] own, Func<int> listed, Action<bool, string> require)
+    {
+        if (own.Length < 2 || listed() != 0) { GD.Print($"ARC-UI-6252 loot-room give not driven (the hero has {own.Length} plain items, the body {listed()})"); return; }
+        var (slab, item) = (own[0], own[1]);
+        session.AttachItemArtSizes((entity, kind) => entity == slab ? (320u, InventoryGridRules.CritterRows * 32u) : InventoryItemArtSize(session, entity, kind));
+        GiveToHolder(new(AreaInventoryDropKind.Give, new(slab, null, 0), GridSlot: 0));
+        int? Place() => session.QueryHeroGrid().Items.FirstOrDefault(placed => placed.Entity == item)?.Slot;
+        var (place, revision) = (Place(), session.Version);
+        require(listed() == 1 && place is not null, $"{slab} fills the body and {item} has its place: {_inventoryStatus}");
+        foreach (var slot in new int?[] { 0, null })
+        {
+            var posted = _itemRefusalMessagesPosted;
+            _itemSounds.Clear();
+            if (slot is not null) GiveToHolder(new(AreaInventoryDropKind.Give, new(item, null, 0), GridSlot: slot));
+            else
+            {
+                // Through the grid, as the player's button goes: the release's sounds are the window's, not the move's.
+                var grid = _inventoryPanel!._area;
+                require(grid.LootLook, "the loot window shows the original's look");
+                grid.SetHeroDoll(false);
+                grid.RightReleaseAt(AreaInventoryGridArea.CellCentre(_inventoryPanel.ViewForSelfTest!.Grid.First(entry => entry.Entity == item).Slot));
+            }
+            // frames: the message is posted by the frame after the move
+            for (var frame = 0; frame < 8 && _itemRefusalMessagesPosted == posted; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (slot is not null && System.Environment.GetEnvironmentVariable("ARC_AREA_LOOT_GIVE_CAPTURE") is { Length: > 0 } capture)
+            {
+                var bar = _gameBarForSelfTest;
+                _gameBarForSelfTest = true;
+                for (var frame = 0; frame < 6; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = GetViewport().GetTexture().GetImage();
+                require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
+                _gameBarForSelfTest = bar;
+            }
+            var how = slot is null ? "right release" : "drag";
+            require(Place() == place && listed() == 1 && session.Version == revision, $"{how}: {item} stays in its place with the hero: {_inventoryStatus}");
+            require(_itemRefusalMessagesPosted == posted + 1 && _inventoryStatus.Contains("the holder has no free room", StringComparison.Ordinal), $"{how}: one message ({_itemRefusalMessagesPosted - posted}): {_inventoryStatus}");
+            if (slot is null) RequireHeardItemSounds("a right release of the hero's item the holder has no room for");
+        }
+        GD.Print($"ARC-UI-6252 loot-room give refused item={item} body={body}, the right release silent");
     }
 }

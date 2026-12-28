@@ -8,7 +8,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The pictures of the bottom strip (the variant "panels" with ARC_STEAMWOVEN_BIGBUTTONS=1 and ARC_AREA_BAR_CAPTURE, at each size of ARC_STEAMWOVEN_SIZES): the whole strip with each of the seven panes open, the buttons of the quantity and the map
-    /// note's pane and the four big round buttons in their states, the lamp unlit and lit, filled and empty slots and the counter with gold and each ammunition. Looks "original" (HD off) and "after" (the kit the run was given). It draws only through what
+    /// note's pane and the four big round buttons in their states, the lamp unlit and lit, filled and empty slots and the counter with gold and each ammunition. Looks "original" (HD off) and "after" (the kit the run was given); the spell pane also "now": the kit's panel with the pack's college buttons (ARC-UI-6404). It draws only through what
     /// the views had before their panes came from the kit, so the same file takes the picture of an older version. The panes are views of the check's own, bound as the game binds them. (ARC-UI-5803)
     /// </summary>
     private async Task CaptureStripLooksAsync(string tag, Vector2I size, AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
@@ -23,7 +23,7 @@ public partial class ViewerToolsApp
         {
             var (hover, held) = (false, false);
             return new("strip", name, art, units, point => root.GetGlobalTransformWithCanvas() * point, at => { hover = units.HasPoint(at); state?.Invoke(hover, held); }, (at, on) => { held = on; hover &= on; state?.Invoke(hover, held); }, redraw)
-                { Looks = looks, Margin = units == strip ? 0 : 6 };
+                { Looks = name.StartsWith("spells", StringComparison.Ordinal) ? ["original", "now", "after"] : looks, OtherArts = name == "spells" ? [.. Enumerable.Range(0, SpellPaneRules.Colleges).Select(college => SpellPaneRules.CollegeButtonArt(college)!.Value)] : [], Margin = units == strip ? 0 : 6 };
         }
         var bar = _hotkeyBarView!;
         var slot = Art(HotkeyBarRules.SlotArt)?[0];
@@ -38,7 +38,12 @@ public partial class ViewerToolsApp
             {
                 bind();
                 await frames(3);
-                await CaptureBigButtonStatesAsync(tag, size, panel, Target(name, art, strip, () => { bind(); Slots(); _barCountersView!.Bind(StripCounter(BarCounterRules.GoldIcon)); }), frames, require, ["idle"]);
+                await CaptureBigButtonStatesAsync(tag, size, panel, Target(name, name == "spells" ? 0 : art, strip, () => { bind(); Slots(); _barCountersView!.Bind(StripCounter(BarCounterRules.GoldIcon)); }), frames, require, ["idle"]);
+                // Known colleges beside empty sockets.
+                if (view is AreaSpellBarView spells)
+                    await CaptureBigButtonStatesAsync(tag, size, panel, Target("spells-mixed", 0, strip, () => { bind(); spells.Bind(spells._look! with { Colleges = [.. spells._look.Colleges.Where(college => college.Number % 3 != 2)] }); }) with
+                        { OtherArts = [.. Enumerable.Range(0, SpellPaneRules.Colleges).Select(college => SpellPaneRules.CollegeButtonArt(college)!.Value)] }, frames, require, ["idle"]);
+                bind();
                 foreach (var (button, rect, number) in buttons())
                     await CaptureBigButtonStatesAsync(tag, size, panel, Target($"{name}-{button}", number, rect.GetRect(), bind, (hover, held) => PoseStripButton(rect, hover, held)), frames, require);
             }
@@ -93,8 +98,9 @@ public partial class ViewerToolsApp
         var skills = new AreaSkillBarView();
         yield return ("skills", SkillPaneRules.BackgroundArt, skills, () => skills.Bind(new(One(SkillPaneRules.BackgroundArt), [.. Enumerable.Range(0, SkillPaneRules.Buttons).Select(b => Art(SkillPaneRules.ButtonArt(b)!.Value))])), () => []);
         var spells = new AreaSpellBarView();
-        yield return ("spells", SpellPaneRules.BackgroundArt, spells, () => spells.Bind(new(One(SpellPaneRules.BackgroundArt), [new(12, Art(SpellPaneRules.CollegeButtonArt(12)!.Value)!, true)],
-            [.. Enumerable.Range(60, SpellPaneRules.Ranks).Select(spell => new AreaSpellBarButton(spell, Art(HotkeyBarRules.SpellIcon(spell)!.Value)!, false))])), () => []);
+        yield return ("spells", SpellPaneRules.BackgroundArt, spells, () => spells.Bind(new(One(SpellPaneRules.BackgroundArt), [.. Enumerable.Range(0, SpellPaneRules.Colleges).Select(college => new AreaSpellBarButton(college, Art(SpellPaneRules.CollegeButtonArt(college)!.Value)!))],
+            [.. Enumerable.Range(60, SpellPaneRules.Ranks).Select(spell => new AreaSpellBarButton(spell, Art(HotkeyBarRules.SpellIcon(spell)!.Value)!, false))])),
+            () => [.. Enumerable.Range(0, SpellPaneRules.Colleges).Select(college => ($"college{college}", spells._colleges[college], SpellPaneRules.CollegeButtonArt(college)!.Value))]);
         var order = new AreaOrderLineView();
         yield return ("order", OrderLine.BackgroundArt, order, () => { order.Bind(new(One(OrderLine.BackgroundArt), fonts.Text)); order.SetText("wait here"); }, () => []);
         var weapon = new AreaWeaponBarView();

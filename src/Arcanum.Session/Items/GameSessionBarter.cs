@@ -413,7 +413,8 @@ public sealed partial class GameSessionOwner
         if (!_inventory.CanDress(npc)) return RejectItem(GameSessionFailure.BudgetExceeded);
         record[slot] = item;
         var hadBodyArt = _inventory.NpcBodyArt.Contains(npc);
-        SetNpcWorn(npc, record);
+        var hadWornLight = _inventory.NpcWornLight.Contains(npc);
+        SetNpcWorn(npc, record, wearable.Item.Light != 0);
         var written = new SortedDictionary<EquipmentSlot, string>(record);
         InventoryMutationResult result;
         try
@@ -424,7 +425,7 @@ public sealed partial class GameSessionOwner
         catch
         {
             // A host callback that throws leaves the item with the hero: the record is as it was.
-            _inventory.UndoDress(npc, before, hadBodyArt);
+            _inventory.UndoDress(npc, before, hadBodyArt, hadWornLight);
             throw;
         }
         // A payment that failed after the move leaves the item on the slot and its spell steps still run (the move happened).
@@ -437,7 +438,7 @@ public sealed partial class GameSessionOwner
         // their changes and only loses the sold item.
         if (_inventory.NpcOf(item) != npc && _inventory.WornBy(npc) is { } now)
         {
-            if (now.SequenceEqual(written)) _inventory.UndoDress(npc, before, hadBodyArt);
+            if (now.SequenceEqual(written)) _inventory.UndoDress(npc, before, hadBodyArt, hadWornLight);
             else if (now.TryGetValue(slot, out var worn) && worn == item) _inventory.TakeOff(npc, slot);
         }
         return result;
@@ -496,6 +497,6 @@ public sealed partial class GameSessionOwner
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { AfterSource = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst);
+        return _mapPiles.Given(holder, MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst), grown: into is not null);
     }
 }

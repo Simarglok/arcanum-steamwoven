@@ -7,6 +7,7 @@ internal sealed partial class InventoryDomain
 {
     private readonly SortedDictionary<string, SortedDictionary<EquipmentSlot, string>> _npcWorn = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _npcBodyArt = new(StringComparer.Ordinal);
+    private readonly SortedSet<string> _npcWornLight = new(StringComparer.Ordinal);
 
     /// <summary>What the NPC wears by slot, in slot order; null when the session never dressed it.</summary>
     internal IReadOnlyDictionary<EquipmentSlot, string>? WornBy(string npc) => _npcWorn.GetValueOrDefault(npc);
@@ -20,21 +21,26 @@ internal sealed partial class InventoryDomain
     /// <summary>The NPCs whose body art the wield hooks wrote, because a record changed their body-armour slot (<see cref="SessionInventoryState.NpcBodyArt"/>).</summary>
     internal IReadOnlySet<string> NpcBodyArt => _npcBodyArt;
 
-    /// <summary>The NPC wears exactly this from now on; <paramref name="newBodyArt"/>: its body art is written with it. The caller asked <see cref="CanDress"/>.</summary>
-    internal void Dress(string npc, IReadOnlyDictionary<EquipmentSlot, string> worn, bool newBodyArt = false)
+    /// <summary>The NPCs that wore an item with light flags since the session dressed them (<see cref="SessionInventoryState.NpcWornLight"/>).</summary>
+    internal IReadOnlySet<string> NpcWornLight => _npcWornLight;
+
+    /// <summary>The NPC wears exactly this from now on; <paramref name="newBodyArt"/>: its body art is written with it; <paramref name="light"/>: an item of it has light flags. The caller asked <see cref="CanDress"/>.</summary>
+    internal void Dress(string npc, IReadOnlyDictionary<EquipmentSlot, string> worn, bool newBodyArt = false, bool light = false)
     {
+        if (light) _npcWornLight.Add(npc);
         if (newBodyArt) _npcBodyArt.Add(npc);
         var record = new SortedDictionary<EquipmentSlot, string>();
         foreach (var (slot, item) in worn) record.Add(slot, item);
         _npcWorn[npc] = record;
     }
 
-    /// <summary>The NPC did not get what it was dressed in: it wears again what it wore before (null: the session had not dressed it), with the body art it had.</summary>
-    internal void UndoDress(string npc, IReadOnlyDictionary<EquipmentSlot, string>? before, bool hadBodyArt)
+    /// <summary>The NPC did not get what it was dressed in: it wears again what it wore before (null: the session had not dressed it), with the body art and the light mark it had.</summary>
+    internal void UndoDress(string npc, IReadOnlyDictionary<EquipmentSlot, string>? before, bool hadBodyArt, bool hadWornLight = false)
     {
         if (before is not null) Dress(npc, before);
         else _npcWorn.Remove(npc);
         if (!hadBodyArt) _npcBodyArt.Remove(npc);
+        if (!hadWornLight) _npcWornLight.Remove(npc);
     }
 
     /// <summary>The dressed NPC wears nothing in this slot from now on.</summary>
@@ -58,7 +64,7 @@ internal sealed partial class InventoryDomain
 
     // ---- restore ----
 
-    private GameSessionFailure RestoreNpcWear(IReadOnlyList<SessionNpcWear> worn, IReadOnlyList<string> bodyArt, IReadOnlySet<string> destroyed)
+    private GameSessionFailure RestoreNpcWear(IReadOnlyList<SessionNpcWear> worn, IReadOnlyList<string> bodyArt, IReadOnlyList<string> wornLight, IReadOnlySet<string> destroyed)
     {
         // ARC-WORLD-103: the dressed NPCs by entity in ordinal order, within the bound: an NPC (an object of a map), its worn items in
         // ascending slots, each item worn once and not deleted.
@@ -76,15 +82,21 @@ internal sealed partial class InventoryDomain
                     !record.TryAdd(item.Slot, item.Item) || record.Keys.Last() != item.Slot) return GameSessionFailure.InvalidSnapshot;
             _npcWorn.Add(npc.Npc, record);
         }
-        // ARC-RENDER-4176: the NPCs whose body art the hooks wrote name a holder, in ascending order, within the dressed NPCs' bound.
-        if (bodyArt.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
-        string? lastBodyArt = null;
-        foreach (var npc in bodyArt)
+        // ARC-RENDER-4176, ARC-RENDER-6242: the NPCs whose body art the hooks wrote, and those that wore a light item.
+        return RestoreDressedMarks(bodyArt, _npcBodyArt) is not GameSessionFailure.None and var badArt ? badArt : RestoreDressedMarks(wornLight, _npcWornLight);
+    }
+
+    // Marks of dressed NPCs name a holder, in ascending order, within the dressed NPCs' bound.
+    private GameSessionFailure RestoreDressedMarks(IReadOnlyList<string> saved, SortedSet<string> marks)
+    {
+        if (saved.Count > SessionInventoryState.MaxNpcWorn) return GameSessionFailure.BudgetExceeded;
+        string? last = null;
+        foreach (var npc in saved)
         {
             // The session marks only an NPC it holds a worn record for (the record can be empty), so a mark without one is no save of this session.
-            if (!SessionEventKinds.RestockHolder(npc) || !_npcWorn.ContainsKey(npc) || lastBodyArt is not null && string.CompareOrdinal(lastBodyArt, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
-            lastBodyArt = npc;
-            _npcBodyArt.Add(npc);
+            if (!SessionEventKinds.RestockHolder(npc) || !_npcWorn.ContainsKey(npc) || last is not null && string.CompareOrdinal(last, npc) >= 0) return GameSessionFailure.InvalidSnapshot;
+            last = npc;
+            marks.Add(npc);
         }
         return GameSessionFailure.None;
     }

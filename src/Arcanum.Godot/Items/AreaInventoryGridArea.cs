@@ -32,6 +32,10 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
     private bool _overGamble, _gambleGate;
     public event Action<AreaInventoryDrop>? DropRequested;
+    /// <summary>A left press took this item onto the cursor (0x5755A0).</summary>
+    public event Action<string>? ItemLifted;
+    /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view or one of its buttons was clicked, a question or another mode came.</summary>
+    public event Action<string>? ItemWentBack;
     /// <summary>ARC-UI-025: a right release with nothing held on an item of the doll or the grid (ARC-UI-032: the release, IW5).</summary>
     public event Action<AreaInventoryHeld>? UseRequested;
     /// <summary>ARC-UI-1740 (BW3): an item held over the barter window's bet box entered it; the host runs the bet gate (0x579840) and answers with <see cref="SetGambleGate"/>.</summary>
@@ -82,7 +86,7 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-1918 (IW26, IW30): the hero's own doll view is on (the original's toggle 0x68150C; clear at every open).
     private bool _heroDoll;
     // ARC-UI-3370: the pointer has moved over the frame and not left it (a window opened under a still pointer shows no hover).
-    private bool _pointerOver;
+    internal bool _pointerOver;
     private ulong _movedAt;
     private bool _stillReported = true;
     private string? _stillItem;
@@ -314,6 +318,7 @@ public partial class AreaInventoryGridArea : Control
 
     public override void _EnterTree()
     {
+        HdFramePlaces.Watch(this);
         AreaGameBarPanel.KitBackgroundChanged += RedrawForKit;
         InterfaceHd.Changed += RedrawForKit;
     }
@@ -356,6 +361,14 @@ public partial class AreaInventoryGridArea : Control
 
     /// <summary>Puts an item on the cursor: the occupant a wear move took out of its slot (offset 0, ledger IW3).</summary>
     public void Hold(AreaInventoryHeld? held) { Held = held; QueueRedraw(); }
+
+    /// <summary>The held item, if any, goes back to its place, which it never left.</summary>
+    public void PutBack()
+    {
+        var back = Held?.Entity;
+        Hold(null);
+        if (back is not null) ItemWentBack?.Invoke(back);
+    }
 
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
     private bool _blocked;
@@ -411,7 +424,8 @@ public partial class AreaInventoryGridArea : Control
         }
         if (_stillReported || Time.GetTicksMsec() - _movedAt < StillMilliseconds) return;
         _stillReported = true;
-        StillAt(_pointer / _scale);
+        // Off the window the pointer rests on no item, which ends the fill too: the original offers the still event to every window without asking where the pointer is (0x51E790).
+        StillAt(_pointerOver ? _pointer / _scale : new Vector2(-1, -1));
     }
 
     /// <summary>ARC-UI-035: a still pointer at a point of the frame (0x573C74): with nothing held, the item under it is reported when it is
@@ -423,8 +437,28 @@ public partial class AreaInventoryGridArea : Control
             : AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)))?.Entity;
         // The service window remembers an item a pad step, a click or the reply's release left there too (0x681458): a rest elsewhere is then new, also on the item, or the empty place, rested on last.
         if (item == _stillItem && (!ServiceLook || item == _service!.Selected)) return;
-        _stillItem = item;
+        Remember(item);
         PointerStill?.Invoke(item);
+    }
+
+    /// <summary>The item a resting pointer left remembered, whose cells in the hero's grid are filled dark red in every mode (0x681458; ledger R6396-1): the service window's own memory, which a pad step or a click sets too, else the last item rested on.</summary>
+    internal string? Remembered => ServiceLook ? _service!.Selected : _stillItem;
+
+    private void Remember(string? item) { if (_stillItem == item) return; _stillItem = item; QueueRedraw(); }
+
+    // A placement on either side forgets the item (0x575200, 0x575360); in the steal window a move across the sides is an attempt, which runs apart from them (0x575180, 0x575100). (R6396-3)
+    private void ForgetPlaced(AreaInventoryDrop drop)
+    {
+        var attempt = Mode == AreaInventoryMode.Steal && drop.Kind is (AreaInventoryDropKind.Take or AreaInventoryDropKind.TakeWear or AreaInventoryDropKind.Plant);
+        if (!attempt && drop.Kind is not (AreaInventoryDropKind.PutBack or AreaInventoryDropKind.DropToGround or AreaInventoryDropKind.UseIcon or AreaInventoryDropKind.Gamble)) Remember(null);
+    }
+
+    // The remembered item's fill, drawn before its picture; true when its picture lies on it. (0x577607 in the hero's grid pass)
+    private bool FillRemembered(AreaInventoryView view, string entity)
+    {
+        if (entity != Remembered || AreaServiceArtLayout.SelectedRect(view, entity) is not { } cells) return false;
+        AddFill(new Rect2(cells.X * _scale, cells.Y * _scale, cells.Width * _scale, cells.Height * _scale), AreaServiceArtLayout.SelectedFill);
+        return true;
     }
 
     /// <summary>The window opened or closed: the still pointer forgets the last item it reported and waits for a move.</summary>
@@ -448,6 +482,7 @@ public partial class AreaInventoryGridArea : Control
         if (what != NotificationMouseExit && (what != NotificationVisibilityChanged || IsVisibleInTree())) return;
         if (!_pointerOver) return;
         _pointerOver = false; QueueRedraw();
+        _movedAt = Time.GetTicksMsec(); _stillReported = !IsVisibleInTree();
     }
 
     // ARC-UI-3370: the pointer at a point of the control; redraws when the button under it changes (its hover frame, or a held button's up frame once the pointer is off it).
@@ -641,7 +676,8 @@ public partial class AreaInventoryGridArea : Control
     /// </summary>
     private void ReleaseOn(PressButton button)
     {
-        (Held, _overGamble) = (null, false);
+        PutBack();
+        _overGamble = false;
         if (button.Stat is not null) return;
         ButtonSound(button.Button, Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
         // The app re-renders or changes the window: after this input event returns.
@@ -720,6 +756,7 @@ public partial class AreaInventoryGridArea : Control
             Held = AreaLootArtLayout.Press(_view, LootHit(frame));
         }
         else Held = AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y));
+        if (Held is { } taken) ItemLifted?.Invoke(taken.Entity);
         QueueRedraw();
     }
 
@@ -764,15 +801,15 @@ public partial class AreaInventoryGridArea : Control
         {
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade)
             {
-                _stillItem = null;
-                Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+                Remember(null);
+                Callable.From(() => DropRequested?.Invoke(trade with { Quick = true })).CallDeferred();
             }
             else NoItem();
             return;
         }
         if (LootLook)
         {
-            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
+            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) { ForgetPlaced(drop); Callable.From(() => DropRequested?.Invoke(drop with { Quick = true })).CallDeferred(); }
             else NoItem();
             return;
         }
@@ -811,7 +848,7 @@ public partial class AreaInventoryGridArea : Control
         {
             var release = AreaInventoryHole.Release(LookMode, Held is not null);
             var lifted = Held;
-            if (Held is not null) { Held = null; QueueRedraw(); }
+            if (release == AreaRoundViewRelease.MapDrop) Hold(null); else PutBack();
             if (release == AreaRoundViewRelease.MapDrop) Callable.From(() => MapDropRequested?.Invoke(lifted!)).CallDeferred();
             else Callable.From(() => HoleReleased?.Invoke()).CallDeferred();
             return;
@@ -824,9 +861,10 @@ public partial class AreaInventoryGridArea : Control
         _overGamble = false;
         // A drop on a grid or a doll slot of either side ends the rest (0x575200 and 0x575360 zero 0x681458): the next one is quoted anew on the same item too, and the drop's
         // text stays over no item. The bet box, the drop and use boxes and a release outside do not.
-        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) _stillItem = null;
+        if (BarterLook && BarterHit(frame) is { Gamble: false } place && (place.Cell ?? place.Location ?? (int?)place.Slot) is not null) Remember(null);
         var drop = BarterLook ? AreaBarterArtLayout.Release(held, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Release(held, LootHit(frame), Mode)
             : AreaInventoryDrag.Release(held, AreaInventoryDrag.HitTest(frame.X, frame.Y));
+        ForgetPlaced(drop);
         QueueRedraw();
         // The app re-renders the window, which may put an occupant on the cursor: after this input event returns.
         Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
@@ -960,11 +998,19 @@ public partial class AreaInventoryGridArea : Control
         return true;
     }
 
-    /// <summary>ARC-UI-5480: true when the empty worn slot <paramref name="slot"/> took the kit's cover, its corner at (<paramref name="x"/>, <paramref name="y"/>) units, at its own size or stretched to <paramref name="size"/> as the original does in the other
-    /// party's doll. The cover holds no grid, so the doll's own lines show through it; false (no kit background, or a set without the part): the caller draws the art.</summary>
-    private bool SlotCover(Arcanum.Simulation.Equipment.EquipmentSlot slot, float x, float y, (float Width, float Height)? size = null) =>
-        (_barter is not null ? _kit is not null : LootLook ? KitBackgroundShown : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Inventory)
-        && AreaKitFixtures.Draw(this, _scale, SteamwovenKitTable.SlotCovers[AreaInventoryArtLayout.Covers[slot]], x, y, size);
+    /// <summary>The cover of the empty worn slot <paramref name="slot"/>, its corner at (<paramref name="x"/>, <paramref name="y"/>) units, at its own size or stretched to <paramref name="size"/> as the original does in the other party's doll:
+    /// the kit's, which holds no grid, so the doll's own lines show through it, or the art without a kit background or the part (ARC-UI-5480). The covers come after all worn pictures (0x5778BE), so over a fill and the weapon on it too.</summary>
+    private void SlotCover(AreaInventoryArtLook look, Arcanum.Simulation.Equipment.EquipmentSlot slot, float x, float y, (float Width, float Height)? size = null)
+    {
+        var art = AreaInventoryArtLayout.Covers[slot];
+        var part = SteamwovenKitTable.SlotCovers[art];
+        var kit = (_barter is not null ? _kit is not null : LootLook ? KitBackgroundShown : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Inventory) && AreaKitFixtures.Has(part);
+        _onFill = _fills.Count > 0;
+        if (kit) Paint(canvas => AreaKitFixtures.Draw(canvas, _scale, part, x, y, size));
+        else if (look.Art.GetValueOrDefault(art) is { } cover)
+            Paint(canvas => canvas.DrawTextureRect(cover, new Rect2(x * _scale, y * _scale, (size?.Width ?? cover.GetWidth()) * _scale, (size?.Height ?? cover.GetHeight()) * _scale), false));
+        _onFill = false;
+    }
 
     /// <summary>ARC-UI-5253: true when the picture <paramref name="art"/> in <paramref name="place"/> takes its flat kit face (the stat buttons; ARC-UI-5368: the parchment Use, Drop and Gamble boxes).</summary>
     private bool Flat(int art, int frame, Rect2 place)
@@ -1188,14 +1234,11 @@ public partial class AreaInventoryGridArea : Control
             var (bx, by) = AreaStatHotSpots.ArtButton(AreaInventoryMode.Own, weapon);
             DrawButton(look, weapon ? AreaWindowButton.StatWeapon : AreaWindowButton.StatArmour, bx, by);
         }
-        // ARC-UI-1765: the remembered item's cells are filled before its art is drawn (the redraw 0x576520 tests the remembered object 0x681458 in its grid pass).
-        if (service is not null && AreaServiceArtLayout.SelectedRect(_view, service.Selected) is { } selected)
-            AddFill(Scaled(selected.X, selected.Y, selected.Width, selected.Height), AreaServiceArtLayout.SelectedFill);
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
-            _onFill = _fills.Count > 0 && item.Entity == service?.Selected;
+            _onFill = FillRemembered(_view, item.Entity);
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name, broken: item.Broken);
@@ -1215,9 +1258,8 @@ public partial class AreaInventoryGridArea : Control
             if (_onFill) MinimumStrengthLine(look, entry!.Entity!, _view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
             _onFill = false;
         }
-        // The covers of the empty slots come after all worn pictures. (0x5778BE)
         foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
-            if (!Wears(_view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            if (!Wears(_view.Doll, slot)) SlotCover(look, slot, rect.X, rect.Y);
         if (Held is { } held)
         {
             var placed = _view.Grid.FirstOrDefault(item => item.Entity == held.Entity);
@@ -1370,8 +1412,10 @@ public partial class AreaInventoryGridArea : Control
         foreach (var item in heroDoll ? [] : view.Grid)
         {
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
+            _onFill = FillRemembered(view, item.Entity);
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels), item.Name, broken: item.Broken);
+            _onFill = false;
         }
         if (heroDoll)
         {
@@ -1388,7 +1432,7 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
-                if (!Wears(view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                if (!Wears(view.Doll, slot)) SlotCover(look, slot, rect.X, rect.Y);
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
@@ -1421,8 +1465,7 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
-                if (!Wears(view.BodyDoll, slot) && !SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover)
-                    DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                if (!Wears(view.BodyDoll, slot)) SlotCover(look, slot, rect.X, rect.Y, (rect.Width, rect.Height));
             if (view.BodyRatings is { } ratings)
             {
                 // The damage rating ends at the right edge of its box, the armour rating starts at the left edge of its box (0x576AF7..0x576C38); ARC-UI-2795: the other party's rating is font 0x682C74 (art 229, white).
