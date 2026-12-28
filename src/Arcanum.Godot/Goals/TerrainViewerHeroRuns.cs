@@ -67,7 +67,6 @@ public partial class TerrainViewerApp
         public bool HeroStateMayWait(bool getUp) => app.HeroStateMayWait(getUp);
         public void HeroDyingEnded() => app.SpellCasterNow()?.DyingAnimationEnded(Arcanum.Session.SessionSpellCaster.Hero);
 
-
         public void IdleRestart(GoalHandle ending) => app._aiHost?.IdleRestart(AiSchedulerRules.Pc, ending);
 
 
