@@ -1662,6 +1662,32 @@ a fault of .NET 10.
   same race can damage the heap before (the hung run above), but that it did so there is not shown; the case stays with
   [#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680).
 
+### Failed texture updates in the log (ARC-DEV-5745)
+
+With `--render-thread separate` the log has a few lines `Condition "p_image.is_null() || p_image->is_empty()" is true` at
+`_texture_2d_update`. They are the engine's own (Godot 4.7.2) and no fault of a run; the safe thread, the default, has none.
+
+- **Texture and image.** The page of glyphs of Godot's built-in font, `Open Sans SemiBold`, size 16, page 0 (256 x 256,
+  LA8). A temporary engine logger copied the rendering thread's stack inside the failing call and matched it with the ids
+  of every font page and the pointers of our updated textures: all 17 failures of eight `walk` runs held this texture and
+  this image, none held one of ours. The original look's own text does not use this font.
+- **Cause.** The text server queues the upload of the page's image and then draws the next new character into the same
+  image. The queue shares its bytes, so that write copies them first and for a moment the image has none
+  (`CowData::_copy_to_new_buffer_exact`); an upload starting then finds it empty and is dropped. A scratch project
+  with labels only, without our code, logs 9 to 17 of them a run.
+- **What the player sees.** The write that empties the image marks the page, and drawing the character uploads the whole
+  page again. In the scratch project 60 pictures of new characters were byte for byte the same in three runs with the
+  separate thread and two with the safe one; 450 comparisons of a font page on the graphics card with its image there, and 419 in the
+  client, found no difference. From the source, not observed: a new character can be missing for one frame, or longer when
+  the last new character was only measured and not drawn. The same overlap reads memory while it changes, so a
+  crash from it is possible in principle; none was seen.
+- **Our textures.** The relit look's lights and the movie's frames wrote into the image of their last update as well. In a
+  scratch project the lights' form lost 3 of 6,000 updates, the movie's none; with a new image for each update both lost
+  none. Both now make a new `HeldImage`; `SoleOwnerReleaseTests` fails on an update from an image kept in a field.
+- **`This function (finalize) can only be called from the render thread`**, once at the end, is the engine's too (the
+  scratch projects log it): `RenderingDevice`'s destructor runs on the main thread after the rendering thread has ended,
+  so its cleanup is skipped. The process is ending, and the system frees the memory.
+
 ### Quiet output (ARC-DEV-037)
 
 Owner decision 2026-10-27 (token audit item 4): every tool output stays in an agent session's context and is re-read

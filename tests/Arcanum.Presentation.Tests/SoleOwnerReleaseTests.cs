@@ -47,14 +47,19 @@ public sealed class SoleOwnerReleaseTests
     [TestMethod]
     public void TheClientDisposesNoImageItGaveToATexture()
     {
+        var faults = ClientFiles().SelectMany(file => Faults(File.ReadAllText(file)).Select(name => $"{Path.GetFileName(file)}: {name}")).ToArray();
+        Assert.AreEqual(0, faults.Length, string.Join("; ", faults));
+    }
+
+    private static string[] ClientFiles()
+    {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Arcanum.Steamwoven.sln"))) root = root.Parent;
         Assert.IsNotNull(root, "the repository root");
         var files = Directory.GetFiles(Path.Combine(root.FullName, "src", "Arcanum.Godot"), "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)).ToArray();
         Assert.IsTrue(files.Length > 100, $"{files.Length} client files");
-        var faults = files.SelectMany(file => Faults(File.ReadAllText(file)).Select(name => $"{Path.GetFileName(file)}: {name}")).ToArray();
-        Assert.AreEqual(0, faults.Length, string.Join("; ", faults));
+        return files;
     }
 
     [TestMethod]
@@ -70,6 +75,17 @@ public sealed class SoleOwnerReleaseTests
         Assert.AreEqual(0, Faults("{ using HeldImage image = Make(); texture.Update(image); }").Count());
         Assert.AreEqual(0, Faults("{ using var image = Read(); Look(image); }\n    }\n    { texture.Update(image); }").Count());
     }
+
+    /// <summary>ARC-DEV-5745: the client updates a texture from no image it keeps in a field: written again, such an image changes under the rendering thread.</summary>
+    [TestMethod]
+    public void TheClientUpdatesNoTextureFromAnImageItKeeps()
+    {
+        var faults = ClientFiles().SelectMany(file => KeptUpdates(File.ReadAllText(file)).Select(name => $"{Path.GetFileName(file)}: {name}")).ToArray();
+        Assert.AreEqual(0, faults.Length, string.Join("; ", faults));
+        Assert.AreEqual("_image,_lightImage", string.Join(',', KeptUpdates("_texture.Update(_image); _texture!.Update(_lightImage!); texture.Update(image);")));
+    }
+
+    private static IEnumerable<string> KeptUpdates(string source) => Regex.Matches(source, @"\.Update\((_\w+)!?\)").Select(match => match.Groups[1].Value);
 
     // One member at a time: a name is a fault when the member both gives it to a texture (or to the transition panel, which makes one)
     // and releases it plainly. An image handed on through any other method is not seen.
