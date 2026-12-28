@@ -127,6 +127,7 @@ public partial class TerrainViewerApp
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);
+        _sound.ForgetClick();
         if (move.BarterSell is not null) { CancelBarterQuantity(move); return; }
         if (!InventoryOpen || !InventoryActive) return;
         _inventoryStatus = $"nothing moved: {move.Name} stays";
@@ -151,13 +152,12 @@ public partial class TerrainViewerApp
             // ARC-UI-1328: a junk pile is the same move out of its own list (the pile stays while the window shows it, the rest stays in it).
             result = AreaLootMoves.TakeStack(session, _inventoryHost!, npc, move.Item, move.Kind, count);
             message = AreaLootMoves.TakenText(result.Value, move.Name, count);
-            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayTakenItemSound(move.Item);
         }
         else if (move.GiveTo is { } receiver)
         {
             result = AreaLootMoves.GiveStack(session, _inventoryHost!, receiver, move.Item, move.Kind, count);
             message = AreaLootMoves.GivenText(result.Value, move.Name, count);
-            if (result.Value.Disposition == GameSessionDisposition.Changed) PlayBarterTradeSound(); // the transfer sound 8158 (0x57950E)
+            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayTradeSound(); // the transfer sound 8158 (0x57950E)
         }
         else if (!HeroLocationKnown()) message = "not dropped: the hero's tile is not known here";
         else
@@ -165,8 +165,7 @@ public partial class TerrainViewerApp
             var dropSound = _sound.DropSoundFacts(move.Item);
             result = move.Item == SessionHeroGrid.GoldEntity ? session.DropHeroGold(session.Version, count, move.Kind) : session.DropHeroAmmo(session.Version, move.Item, count, move.Kind);
             _lastGroundDrop = result;
-            // ARC-RENDER-1126: the coins or the ammunition that left the hero play their drop sound.
-            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayDroppedItemSound(dropSound);
+            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayItemSound(move.Item, dropSound, AreaItemMoveSounds.Counted(move.Kind.Type));
             message = result.Value.Disposition switch
             {
                 GameSessionDisposition.Changed => $"dropped {count} of {move.Name} on the ground",
@@ -174,6 +173,7 @@ public partial class TerrainViewerApp
                 _ => $"not dropped: {DropRefusal(result.Value.Failure)}",
             };
         }
+        if (result is { } answered) _sound.MoveAnswered(move.Item, answered);
         _lastQuantityMove = result;
         GD.Print($"ARC-UI-029 quantity-move item={move.Item} kind={move.Kind.Type} count={count} of={move.Units} from={QuantitySource(move)} " +
             $"disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} new={result?.Item ?? "-"} gold={session.QueryGold()}");

@@ -32,7 +32,11 @@ public enum AreaInventoryDropKind { PutBack, GridMove, TakeOffTo, Wear, DropToGr
 /// into the looted holder (<see cref="AreaInventoryDropKind.Give"/>, 0x575360), take the holder's item and wear it in the released hero slot
 /// (<see cref="AreaInventoryDropKind.TakeWear"/>, the loot window's 0x575200 on a slot; in the steal window a steal attempt) or buy the merchant's item and wear it
 /// (<see cref="AreaInventoryDropKind.BuyWear"/>); ARC-UI-2138: sell the hero's item onto a slot of the merchant's doll, which the merchant wears (<see cref="AreaInventoryDropKind.SellWear"/>, 0x575360 with 1000 + slot).</summary>
-public sealed record AreaInventoryDrop(AreaInventoryDropKind Kind, AreaInventoryHeld Held, int? GridSlot = null, EquipmentSlot? Slot = null);
+public sealed record AreaInventoryDrop(AreaInventoryDropKind Kind, AreaInventoryHeld Held, int? GridSlot = null, EquipmentSlot? Slot = null)
+{
+    /// <summary>A right release moved the item under it at once: it was never held.</summary>
+    public bool Quick { get; init; }
+}
 
 /// <summary>
 /// ARC-UI-019: the original window's doll and grid in its own frame (the hit test 0x575CB0 after it lowers y by 41, ledger IW14): the nine
@@ -120,10 +124,10 @@ public static class AreaInventoryDrag
     /// <summary>
     /// The item sounds of a release that stays with one holder (ledger R5762-1): the held item's drop sound after the move, on success and on a refusal alike (0x5788C0), and when
     /// the item only goes back (0x575770); a grid target that is taken or does not fit is silent (the fit test 0x466390 leaves before the sound). A wear move that puts the slot's
-    /// occupant on the cursor adds the occupant's pickup sound (0x5755A0).
+    /// occupant on the cursor adds the occupant's pickup sound (0x5755A0). False for the moves <see cref="AreaItemMoveSounds.AtRelease"/> sounds already.
     /// </summary>
     /// <param name="result">What the session answered; null when nothing was asked of it (the item goes back).</param>
     public static (bool Dropped, string? PickedUp) ReleaseSounds(AreaInventoryDropKind kind, EquipmentMutationResult? result) =>
-        (!(kind is AreaInventoryDropKind.GridMove or AreaInventoryDropKind.TakeOffTo && result?.Failure == GameSessionFailure.GridCellsTaken),
+        (!AreaItemMoveSounds.AtRelease(kind) && !(kind is AreaInventoryDropKind.GridMove or AreaInventoryDropKind.TakeOffTo && result?.Failure == GameSessionFailure.GridCellsTaken),
             kind == AreaInventoryDropKind.Wear && result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant } ? occupant : null);
 }

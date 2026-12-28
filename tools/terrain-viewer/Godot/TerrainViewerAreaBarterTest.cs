@@ -234,6 +234,7 @@ public partial class ViewerToolsApp
             var panel = _barterPanel!;
             var area = panel._area;
             Require(panel.ArtMode && area.BarterLook && owner.QueryGamblingRoll() is >= 1 and <= 100, "the original look opened and the open threw the first roll");
+            _itemSounds.Clear();
             var ware = panel.ArtView!.LootGrid.Single(item => item.Entity == "axe");
             var price = panel.View!.Wares.Single(line => line.Entity == "axe").Quote.Price;
             Require(price > 0 && price <= owner.QueryGold(), $"the axe is affordable ({price} of {owner.QueryGold()})");
@@ -256,6 +257,7 @@ public partial class ViewerToolsApp
             area.PressAt(bagButton); area.ReleaseAt(bagButton);
             Require(!area.BodyDoll, "the bag button shows the grid again");
 
+            RequireItemSounds("a ware the bet box refuses", "lift vest", "drop vest");
             // The hero's own item over the box: the gate refuses it (art 346) and a release only puts it back.
             area.PressAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(item => item.Entity == "kit:1").Slot));
             area.TrackGambleAt(box);
@@ -264,6 +266,7 @@ public partial class ViewerToolsApp
             area.ReleaseAt(box);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(area.Held is null && owner.QueryGamblingRoll() == roll && panel.ArtView!.Grid.Any(item => item.Entity == "kit:1"), "released on the box it went back, no bet");
+            RequireItemSounds("the hero's item on the bet box", "lift kit:1", "drop kit:1");
 
             // The merchant's ware: 344 on entering with the confirm line, 345 on leaving.
             area.PressAt(Ware(ware.Location));
@@ -281,6 +284,7 @@ public partial class ViewerToolsApp
                 won ? "the won bet moved the axe to the hero's grid" : "the lost bet left the axe in the merchant's grid");
             Require(won || owner.QueryGold() == gold - price, $"a win costs nothing and a loss {price}: {gold} to {owner.QueryGold()}");
             Require(_barterSounds.Count == sounds + 1 && owner.QueryGamblingRoll() is >= 1 and <= 100, "the trade sound was asked and the next roll is thrown");
+            RequireItemSounds(won ? "a bet won: the put back, then the item's move" : "a bet lost: the put back alone", won ? ["lift axe", "drop axe", "drop axe"] : ["lift axe", "drop axe"]);
             Require(area.BarterFrame!.Quote == (won ? "line0" : $"line1 {price}"), "the won or lost line is on the quote line: " + area.BarterFrame.Quote);
             return $"{(won ? "won" : "lost")} the axe (344 and 346 arts, confirm line, one trade sound)";
         }
@@ -433,12 +437,14 @@ public partial class ViewerToolsApp
                 && panel.ArtView!.Grid.Any(item => item.Entity == "kit:2") && panel.ArtView.BodyDoll.Any(entry => entry.Slot == shieldSlot && entry.Entity == torchEntity),
                 "the torch released on the merchant's filled shield slot went back and changed nothing");
 
+            _itemSounds.Clear();
             // A slot the sword cannot be worn on (the wear test 0x464D20): it goes back silently, nothing changes.
             area.PressAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(item => item.Entity == "kit:1").Slot));
             area.ReleaseAt(Centre(Arcanum.Simulation.Equipment.EquipmentSlot.Helmet));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(area.Held is null && owner.QueryGold() == gold && owner.QueryNpcGold("merchant") == merchantGold && owner.Version.Revision == revision && _barterSounds.Count == sounds
                 && panel.ArtView!.Grid.Any(item => item.Entity == "kit:1"), "the sword released on the merchant's helmet slot went back and changed nothing");
+            RequireItemSounds("a slot that refuses the item", "lift kit:1", "drop kit:1");
 
             // The empty weapon slot: paid for, worn by the merchant, drawn on its doll.
             var price = Math.Min(panel.View!.Hero.Single(line => line.Entity == "kit:1").Quote.Price, merchantGold);
@@ -448,7 +454,11 @@ public partial class ViewerToolsApp
             Require(owner.QueryNpcWorn("merchant")?.Worn.Any(entry => entry.Slot == weaponSlot && entry.Item == "kit:1") == true, "the merchant wears the sword on its weapon slot");
             Require(panel.ArtView!.BodyDoll.Any(entry => entry.Slot == weaponSlot && entry.Entity == "kit:1") && !panel.ArtView.Grid.Any(item => item.Entity == "kit:1") && panel.ArtView.Grid.Any(item => item.Entity == "kit:2"),
                 "the sword is on the merchant's doll and off the hero's grid");
+            RequireItemSounds("a sale onto a slot", "lift kit:1", "drop kit:1");
             Require(_barterSounds.Count == sounds + 1 && _barterSounds.Last() == BarterTradeSound, "the trade sound was asked");
+            area.PressAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(item => item.Entity == "kit:2").Slot));
+            EndBarter();
+            RequireItemSounds("the window closed over a held item", "lift kit:2", "drop kit:2");
             return $"slot sale: filled shield slot refused, helmet refused, weapon slot paid {price} and worn";
         }
         finally
@@ -549,6 +559,13 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(cycles.SequenceEqual([1, 0]), "a release over the pressed button cycles (next, then previous); a release elsewhere does not: " + string.Join(",", cycles));
             Require(buttonSounds.Count(id => id == AreaGameBarLayout.PressSound) == 3 && buttonSounds.Count(id => id == AreaGameBarLayout.ReleaseSound) == 2, "press and release sounds: " + string.Join(",", buttonSounds));
+            // An item in hand goes back with its drop sound before the arrow acts (0x574FD0 calls 0x575770 first).
+            _itemSounds.Clear();
+            area.Hold(new("axe", null, 0));
+            area.PressAt(right); area.ReleaseAt(right);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.Held is null, "the arrow put the held axe back");
+            RequireItemSounds("an item in hand over a cycle arrow", "drop axe");
             // ARC-UI-3370 (IW48): the cycle and arrange buttons' frames by state.
             var frameStates = await ButtonFrameStatesAsync(area, AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange);
             Require(frameStates == "PASS arts=757:3,758:3,340:2", frameStates);
@@ -598,6 +615,7 @@ public partial class ViewerToolsApp
             Require(area.Held is null, "an empty slot lifts nothing");
             area.StillAt(vestPoint);
             Require(area.BarterFrame!.Quote.Contains("vest", StringComparison.OrdinalIgnoreCase) && area.BarterFrame.Quote.Contains("no price", StringComparison.Ordinal), "the resting pointer quotes the worn vest: " + area.BarterFrame.Quote);
+            _itemSounds.Clear();
             var (wornGold, wornMerchantGold, wornRevision) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, owner.Version.Revision);
             area.PressAt(vestPoint);
             Require(area.Held is { Entity: "vest", Partner: true, Worn: null }, "a press on the merchant's armour slot lifts the worn vest");
@@ -608,9 +626,11 @@ public partial class ViewerToolsApp
             Require(owner.QueryGold() == wornGold && owner.QueryNpcGold("merchant") == wornMerchantGold && owner.Version.Revision == wornRevision && area.Held is null && panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest"),
                 "the worn vest dragged onto the hero's grid was refused (no price below Master haggle) and stays worn: " + area.BarterFrame!.Quote);
             Require(area.BarterFrame!.Quote.Contains("won't sell", StringComparison.Ordinal), "the refusal is on the quote line: " + area.BarterFrame.Quote);
+            RequireItemSounds("a ware put back, then one refused for its price", "lift vest", "lift vest", "drop vest", "drop vest");
             area.RightReleaseAt(vestPoint);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == wornGold && owner.Version.Revision == wornRevision && panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest"), "a right release on the worn vest buys nothing either");
+            RequireItemSounds("a right release the merchant refuses", "lift vest", "drop vest");
             area.PressAt(AreaInventoryGridArea.CellCentre(axe.Slot)); area.ReleaseAt(vestPoint);
             Require(area.Held is null && owner.Version.Revision == wornRevision, "the hero's axe released on the merchant's filled armour slot goes back (an occupied slot is never swapped, IW35)");
             area.ScrollLoot(1);
@@ -622,10 +642,13 @@ public partial class ViewerToolsApp
             Require(area.BodyDoll, "a redraw of the same window (a trade's) keeps the toggle");
             area.PressAt(bagPoint); area.ReleaseAt(bagPoint);
 
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            RequireItemSounds("the hero's axe on the merchant's filled slot", "lift axe", "drop axe");
             var revision = owner.Version.Revision;
             area.PressAt(Ware(sword.Location)); area.ReleaseAt(Ware(69));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.Version.Revision == revision && area.Held is null, "a ware released on its own grid goes back");
+            RequireItemSounds("a ware put back on its grid", "lift kit:1", "drop kit:1");
 
             var (gold, merchantGold, sounds) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, _barterSounds.Count);
             var sale = panel.View!.Hero.Single(line => line.Entity == "axe").Quote.Price;
@@ -639,6 +662,7 @@ public partial class ViewerToolsApp
                 $"the axe dragged onto the merchant's grid sold for {paid}: {area.BarterFrame!.Quote}");
             Require(area.BarterFrame!.Quote == quoted && panel.MessageForSelfTest() == $"sold axe for {paid}",
                 $"the finished trade left the quote and reported in the diagnostic text alone: '{area.BarterFrame.Quote}' '{panel.MessageForSelfTest()}'");
+            RequireItemSounds("a sale", "lift axe", "drop axe");
             RequireBarterScriptLine(quoted); sounds++;
 
             gold = owner.QueryGold();
@@ -650,6 +674,7 @@ public partial class ViewerToolsApp
             Require(owner.QueryGold() == gold - price && panel.ArtView!.Grid.Any(item => item.Entity == "kit:1") && _barterSounds.Count == sounds + 2,
                 $"the sword dragged onto the hero's grid was bought for {price}: {area.BarterFrame!.Quote}");
 
+            RequireItemSounds("a buy", "lift kit:1", "drop kit:1");
             // A right release on the hero's sword moves it to the merchant's side: a sale (IW36).
             gold = owner.QueryGold();
             var resale = Math.Min(panel.View!.Hero.Single(line => line.Entity == "kit:1").Quote.Price, owner.QueryNpcGold("merchant") ?? 0);
@@ -658,6 +683,7 @@ public partial class ViewerToolsApp
             Require(resale > 0 && owner.QueryGold() == gold + resale && panel.ArtView!.LootGrid.Any(item => item.Entity == "kit:1") && _barterSounds.Count == sounds + 3,
                 $"the right release sold the sword for {resale}: {area.BarterFrame!.Quote}");
 
+            RequireItemSounds("a sale by a right release", "lift kit:1", "drop kit:1");
             // ARC-UI-1925 (IW35, IW36, IW45): the hero's worn item right-released on the doll is sold (the executor unwears it); the merchant's item released on the emptied slot is bought and worn at once.
             string wearMoves;
             var wornEntry = panel.ArtView!.Doll.FirstOrDefault(entry => entry.Entity is not null);
@@ -706,8 +732,10 @@ public partial class ViewerToolsApp
                 Require(area.BarterHit(weaponPoint).Location == (int)Arcanum.Simulation.Equipment.EquipmentSlot.Weapon, "the weapon slot's rectangle is hit");
                 (gold, merchantGold, revision) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, owner.Version.Revision);
                 var swordPrice = Math.Min(panel.View!.Hero.Single(line => line.Entity == "kit:1").Quote.Price, merchantGold);
+                _itemSounds.Clear();
                 area.PressAt(AreaInventoryGridArea.CellCentre(panel.ArtView!.Grid.Single(item => item.Entity == "kit:1").Slot)); area.ReleaseAt(weaponPoint);
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                RequireItemSounds("the sword on the merchant's empty weapon slot, sold or put back", "lift kit:1", "drop kit:1");
                 var wornByMerchant = owner.QueryNpcWorn("merchant")?.Worn.Any(entry => entry.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry.Item == "kit:1") == true;
                 if (wornByMerchant)
                 {
@@ -737,9 +765,13 @@ public partial class ViewerToolsApp
             panel.DiagnosticSwitch = false;
 
             var (holeX, holeY) = AreaInventoryHole.Corner(AreaInventoryMode.Barter);
+            _itemSounds.Clear();
+            var last = panel.ArtView!.Grid.First(item => item.Entity != SessionHeroGrid.GoldEntity).Entity;
+            area.Hold(new(last, null, 0));
             area.ReleaseAt(new(holeX + 10, holeY + 10));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!BarterOpen, "a release on the round view closed the window");
+            RequireItemSounds("a held item over the round view", $"drop {last}");
             GD.Print("ARC-UI-5614 self-test held-window-buttons " + await HeldWindowButtonsForSelfTestAsync(heldFrame));
             return $"original look: quote, sell {paid} and buy {price} by drag, right-release sale {resale}, {wearMoves}, {slotSale}, {heroToggle}, switch, round-view close";
         }

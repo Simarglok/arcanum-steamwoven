@@ -46,12 +46,11 @@ public partial class TerrainViewerApp
         var looted = _inventoryHost.Loot(session, holder, item);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
-        _sound.PlayTakenItemSound(item);
         var (result, message) = WearHeroItem(session, item, slot, name);
         SyncAreaInventory();
         _inventoryStatus = $"took {name}{AreaInventoryHost.Printed(looted)}; {message}";
         _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
-        if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced }) _inventoryPanel.Hold(new(displaced, null, 0));
+        if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } displaced }) { _inventoryPanel.Hold(new(displaced, null, 0)); _sound.PlayTakenItemSound(displaced); }
         RefreshReadyStatus();
     }
 
@@ -86,6 +85,7 @@ public partial class TerrainViewerApp
         }
         var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
         GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
+        _sound.MoveAnswered(item, result);
         SyncAreaInventory();
         RenderHeroDollMove(holder, AreaLootMoves.GivenText(result, name));
     }
@@ -106,7 +106,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         // The opening shop's session is not the area's: its wear moves are not built (the item goes back).
-        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { _sound.PlayReleasedItemSounds(drop.Held.Entity); SyncAreaBarter(force: true); return; }
+        if (_areaSession is not { } session || !ReferenceEquals(_barterSession, session)) { _sound.PlayReleasedItemSounds(drop.Held.Entity, drop.Kind); SyncAreaBarter(force: true); return; }
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         if (drop.Kind == AreaInventoryDropKind.BuyWear)

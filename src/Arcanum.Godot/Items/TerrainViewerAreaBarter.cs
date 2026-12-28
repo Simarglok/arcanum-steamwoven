@@ -24,7 +24,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     /// <summary>The trade sound the original requests after every completed move (0x578EA0, SN31).</summary>
-    private protected const int BarterTradeSound = 8158;
+    private protected const int BarterTradeSound = ViewerSound.TradeSound;
     private protected AreaBarterPanel? _barterPanel;
     private protected AreaBarter? _barter;
     private protected GameSessionOwner? _barterSession;
@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     // The session and talk host whose b: reply asked for the window, and the merchant (entity, speaker); a replaced session drops it.
     private (ObjectMark Session, AreaConversationHost Host, string Entity, int Speaker)? _barterPending;
     // The trade sounds requested, newest last (the self-test reads them; the audio may be absent).
-    private protected readonly Queue<int> _barterSounds = new();
+    private protected Queue<int> _barterSounds => _sound._tradeSounds;
     // ARC-UI-038: the window is the opening shop's (its session is the shop's, the menu owns the keys).
     private protected bool _barterInShop;
     private protected bool BarterOpen => WindowOpen(InterfaceMode.Barter);
@@ -162,7 +162,8 @@ public partial class TerrainViewerApp
             _barterPanel.QuantityCancelled += CancelQuantity;
             _barterPanel.SellRequested += SellToMerchant;
             _barterPanel.BuyRequested += BuyFromMerchant;
-            _barterPanel.DropRequested += BarterDrop;
+            _barterPanel.DropRequested += drop => _sound.Release(drop, BarterDrop);
+            _sound.SoundItemsOf(_barterPanel._area, item => _barterSession is { } session ? (InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item))?.Prototype : null);
             _barterPanel.GambleEntered += BarterGambleEntered;
             _barterPanel.PointerStill += BarterPointerStill;
             _barterPanel.ArrangeRequested += BarterArrange;
@@ -227,6 +228,7 @@ public partial class TerrainViewerApp
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
+        _sound.MoveAnswered(entity, trade.Result);
         return ShowTrade(trade);
     }
 
@@ -235,7 +237,7 @@ public partial class TerrainViewerApp
     {
         _barterText.Take(trade);
         PostBarterLines(trade.Printed);
-        if (trade.Moved) PlayBarterTradeSound();
+        if (trade.Moved) _sound.PlayTradeSound();
         SyncAreaBarter(force: true);
         return trade.Moved;
     }
@@ -292,13 +294,6 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-3343 quantity-cancel item={move.Item}");
         SyncAreaBarter(force: true);
         RefreshReadyStatus();
-    }
-
-    private void PlayBarterTradeSound()
-    {
-        if (_barterSounds.Count == 16) _barterSounds.Dequeue();
-        _barterSounds.Enqueue(BarterTradeSound);
-        PlayInterfaceSound(BarterTradeSound, "barter trade");
     }
 
     // The player closed it (Escape, Cancel, the button); a teardown closes it the same way, silently (the original plays nothing).
@@ -480,7 +475,8 @@ public partial class TerrainViewerApp
         _barterText.Take(result);
         PostBarterLines(result.Printed);
         GD.Print($"ARC-UI-1740 barter gamble item={entity} settled={result.Settled} won={result.Won} paid={result.Paid} reaction={result.ReactionChange} failure={result.Bet.Failure} roll={result.Bet.Check?.Check.Roll.ToString() ?? "-"} effectiveness={result.Bet.Check?.Check.Effectiveness.ToString() ?? "-"} fate={result.Bet.FateUsed} text={result.Text}");
-        if (result.Settled) PlayBarterTradeSound();
+        if (result.Settled) _sound.PlayTradeSound();
+        if (result.Settled && AreaItemMoveSounds.WonBet(result.Won, InventoryItemKind(_barterSession!, entity)?.Type)) _sound.PlayReleasedItemSounds(entity);
         SyncAreaBarter(force: true);
     }
 

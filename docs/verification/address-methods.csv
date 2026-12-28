@@ -775,7 +775,6 @@ Arcanum.TerrainViewer,OpenTeleportWorldMap,,pending,
 Arcanum.TerrainViewer,OpenerDoorScript,,exempt,host
 Arcanum.TerrainViewer,PickPocketOn,,exempt,reference
 Arcanum.TerrainViewer,PlayAmmunitionRefusalSound,,exempt,host
-Arcanum.TerrainViewer,PlayDroppedItemSound,,exempt,host
 Arcanum.TerrainViewer,PlayDyingBark,,pending,
 Arcanum.TerrainViewer,PlayEyeCandy,,pending,
 Arcanum.TerrainViewer,PlayNpcAttackBark,,exempt,host
@@ -896,6 +895,7 @@ Arcanum.World,Arrange,,pending,
 Arcanum.World,ArtHolds,,exempt,host
 Arcanum.World,AskUse,,exempt,host
 Arcanum.World,AskUseOnTile,,exempt,host
+Arcanum.World,AtRelease,,exempt,host
 Arcanum.World,Attack,AreaHeroRunsHost,pending,
 Arcanum.World,Attack,AreaTraps,pending,
 Arcanum.World,AttackEnded,,exempt,host
@@ -1167,6 +1167,7 @@ Arcanum.World,QueueCast,,pending,
 Arcanum.World,QueueDoorTeleport,,exempt,reference
 Arcanum.World,QueueGoal,AreaHeroRunsHost,exempt,host
 Arcanum.World,QueueGoal,IHeroActions,exempt,host
+Arcanum.World,QuickMove,,exempt,host
 Arcanum.World,QuickSaveClosesWindow,,pending,
 Arcanum.World,QuoteDrop,AreaBarter,exempt,reference
 Arcanum.World,RaiseRefuses,,exempt,reference
@@ -1350,4 +1351,5 @@ Arcanum.World,Wielder,,pending,
 Arcanum.World,WillKos,,exempt,host
 Arcanum.World,WillKosVetoes,,exempt,host
 Arcanum.World,WithMindControl,,exempt,host
+Arcanum.World,WonBet,,exempt,host
 Arcanum.World,WriteFacing,,exempt,reference

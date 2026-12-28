@@ -10,6 +10,7 @@ using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Sound;
 using GamepadLab.Core;
 using Godot;
 using Arcanum.World;
@@ -319,7 +320,7 @@ public partial class TerrainViewerApp
         if (_inventoryPanel is not null) return;
         _inventoryPanel = new AreaInventoryPanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
         _inventoryPanel.CloseRequested += EndInventory;
-        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) TakeFromBody(item); };
+        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) _sound.TakeByClick(item, TakeFromBody, () => _quantityMove is not null); };
         _inventoryPanel.TakeAllRequested += () => { if (!ContentsWindow) TakeAllFromBody(); };
         _inventoryPanel.ArrangeRequested += ArrangeFromWindow;
         _inventoryPanel.StatRequested += ShowStatLines;
@@ -334,10 +335,11 @@ public partial class TerrainViewerApp
         _inventoryPanel.RepairRequested += item => { if (!ContentsWindow) RepairItem(item); };
         _inventoryPanel.WearRequested += (item, slot) => { if (!ContentsWindow) WearItem(item, slot); };
         _inventoryPanel.TakeOffRequested += slot => { if (!ContentsWindow) TakeOffItem(slot); };
-        _inventoryPanel.DropRequested += drop => { if (!ContentsWindow) DropItem(drop); };
+        _inventoryPanel.DropRequested += drop => { if (!ContentsWindow) _sound.Release(drop, DropItem); };
         _inventoryPanel.MapDropRequested += held => { if (!ContentsWindow) LiftToGameCursor(held.Entity, "round-view"); };
         _inventoryPanel.QuantityAccepted += AcceptQuantity;
         _inventoryPanel.QuantityCancelled += CancelQuantity;
+        _sound.SoundItemsOf(_inventoryPanel._area, item => _areaSession is { } session ? InventoryItemKind(session, item)?.Prototype : null);
         _inventoryPanel.HolderView = InventoryHolderView;
         _inventoryPanel.PortraitTextures = HolderPortraitTexture;
     }
@@ -557,12 +559,7 @@ public partial class TerrainViewerApp
         // first), the steal window plants them without asking (PP10, R5776-1), the loot window gives them to the holder (R5773-1, R5773-4); a release anywhere else puts it back.
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
         if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant or AreaInventoryDropKind.Give))
-        {
-            _sound.PlayReleasedItemSounds(item);
-            _inventoryStatus = $"{name} went back to its place";
-            _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
-            return;
-        }
+            drop = drop with { Kind = AreaInventoryDropKind.PutBack };
         switch (drop.Kind)
         {
             case AreaInventoryDropKind.GridMove:
@@ -604,7 +601,8 @@ public partial class TerrainViewerApp
                 TakeWearFromHolder(drop);
                 return;
             case AreaInventoryDropKind.UseIcon:
-                // The item goes back to its place and is used: at the hero with a Shift key held, with no target otherwise (IW6).
+                // The item goes back to its place, with its sound unless it is lifted for a throw, and is used: at the hero with a Shift key held, with no target otherwise (IW6).
+                if (AreaItemMoveSounds.UseIcon(_inventoryHost.UseFacts(session, item, _areaKitUse), holder is null)) _sound.PlayReleasedItemSounds(item);
                 UseHeroItem(item, AreaItemUseSource.UseIcon, Godot.Input.IsKeyPressed(Key.Shift));
                 return;
             default:
@@ -675,7 +673,7 @@ public partial class TerrainViewerApp
         // ARC-UI-029: a gold pile or an ammunition stack of more than one unit asks how many first.
         if (TakeStackFromBody(holder, item)) return;
         var result = _inventoryHost!.Loot(_areaSession!, holder, item);
-        if (AreaInventoryHost.Moved(result)) _sound.PlayTakenItemSound(item);
+        _sound.MoveAnswered(item, result);
         var message = AreaInventoryHost.Moved(result)
             ? $"took {_inventoryHost.Name(item, _hoverNames?.Catalog)}{AreaInventoryHost.Printed(result)}" : $"not taken: {AreaInventoryHost.NotMoved(result)}";
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
@@ -725,14 +723,15 @@ public partial class TerrainViewerApp
         var taken = 0; var refused = new List<string>(); var printed = new System.Text.StringBuilder();
         foreach (var line in InventoryView(holder).Loot)
         {
+            var sounding = taken == 0 ? _sound.DropSoundFacts(line.Entity) : null;
             // ARC-UI-029: Take all moves a dead NPC's (ARC-WORLD-101: or a container's; ARC-UI-1328: or a junk pile's) gold pile whole without asking (the original's flag 0x20, QW1).
             var result = line.StackKind is { Type: SessionItemType.Gold }
                 ? SessionJunkPile.Number(holder) is not null ? _areaSession!.TakeGoldFromJunkPile(_areaSession.Version, holder, line.Entity, line.Units, _inventoryHost!.ItemScripts(_areaSession))
                 : _areaSession!.TakeGoldFromNpc(_areaSession.Version, holder, line.Units, line.Entity, _inventoryHost!.ItemScripts(_areaSession))
                 : _inventoryHost!.Loot(_areaSession!, holder, line.Entity);
             GD.Print($"ARC-UI-004 loot-all-item disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
-            // One pickup sound for the whole take (the first item's), not one voice per item in the same frame.
-            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayTakenItemSound(line.Entity); printed.Append(AreaInventoryHost.Printed(result)); }
+            // One drop sound for the whole take (the first item's); the original asks for one per item in the same frame (0x579770).
+            if (AreaInventoryHost.Moved(result)) { if (taken++ == 0) _sound.PlayItemSound(line.Entity, sounding, ItemSoundAction.Drop); printed.Append(AreaInventoryHost.Printed(result)); }
             else refused.Add($"{line.Text}: {AreaInventoryHost.NotMoved(result)}");
         }
         var message = $"took {taken} item(s){printed}" + (refused.Count == 0 ? string.Empty : "; not taken: " + string.Join("; ", refused));
