@@ -46,11 +46,13 @@ public partial class ViewerToolsApp
             Require(!Wears(), "the hero's slot is empty after the give");
             var shown = panel.ViewForSelfTest!.LootGrid.FirstOrDefault(entry => entry.Entity == item);
             Require(shown is not null && AreaLootArtLayout.ItemRect(shown, grid.LootScroll) is not null, "the given item is among the holder's shown rows");
+            _itemSounds.Clear();
             grid.PressAt(CentreOf(AreaLootArtLayout.ItemRect(shown!, grid.LootScroll)!.Value));
             Require(grid.Held is { Partner: true } held && held.Entity == item, "a press on the holder's grid item holds it");
             grid.ReleaseAt(CentreOf(AreaHeroDollToggle.SlotRects[slot]));
             await Frames(Wears);
             Require(Wears() && !BodyHolds(), $"the holder's {item} released on the hero's {slot} slot is taken and worn");
+            RequireItemSounds("an item taken and worn", $"lift {item}", $"drop {item}");
             line = $"worn on {slot}, given to the holder, taken and worn again";
         }
         grid.SetHeroDoll(false);

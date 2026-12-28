@@ -144,6 +144,16 @@ public partial class ViewerToolsApp
                 Require(!AreaInventoryHost.Moved(again) && again.Verdict == SessionInsertVerdict.NoRoom, $"{entity} stayed for lack of room ({again.Failure}, {again.Verdict})");
             }
 
+            // A right release on an item that finds no room is silent.
+            if (_inventoryPanel!._area is { LootLook: true } loot && _inventoryPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => leftFirst.Contains(item.Entity) && AreaLootArtLayout.ItemRect(item, loot.LootScroll) is not null) is { } full)
+            {
+                var spot = AreaLootArtLayout.ItemRect(full, loot.LootScroll)!.Value;
+                _itemSounds.Clear();
+                loot.RightReleaseAt(new(spot.X + spot.Width / 2f, spot.Y + spot.Height / 2f));
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                RequireItemSounds($"a right release on {full.Entity} without room");
+            }
+
             // A second Take all changes nothing for the plain items: the room did not grow.
             var pcAfterFirst = session.QueryPcInventory().Count;
             TakeAllFromBody();
@@ -152,7 +162,9 @@ public partial class ViewerToolsApp
 
             // The room grows (the hook gives every item one cell): the next Take all takes what stayed.
             Hook(32);
+            _itemSounds.Clear();
             TakeAllFromBody();
+            Require(_itemSounds.Count == 1 && _itemSounds.Peek().Action == Arcanum.Simulation.Sound.ItemSoundAction.Drop, $"Take all plays one drop sound ({string.Join(", ", _itemSounds)})");
             var leftLast = Listed().Where(Plain).Select(item => item.Entity).ToArray();
             Require(leftLast.Length < leftFirst.Length, $"with room the next Take all takes more ({leftLast.Length} left of {leftFirst.Length})");
             Require(Waiting() == baselineUnplaced, "no item outside the grid at the end");

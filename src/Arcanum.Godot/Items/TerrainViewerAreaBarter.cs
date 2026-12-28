@@ -162,7 +162,8 @@ public partial class TerrainViewerApp
             _barterPanel.QuantityCancelled += CancelQuantity;
             _barterPanel.SellRequested += SellToMerchant;
             _barterPanel.BuyRequested += BuyFromMerchant;
-            _barterPanel.DropRequested += BarterDrop;
+            _barterPanel.DropRequested += drop => _sound.Release(drop, BarterDrop);
+            _sound.SoundItemsOf(_barterPanel._area, item => _barterSession is { } session ? (InventoryItemKind(session, item) ?? session.QueryPrototypeItemKind(item))?.Prototype : null);
             _barterPanel.GambleEntered += BarterGambleEntered;
             _barterPanel.PointerStill += BarterPointerStill;
             _barterPanel.ArrangeRequested += BarterArrange;
@@ -227,6 +228,7 @@ public partial class TerrainViewerApp
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
+        _sound.MoveAnswered(entity, trade.Result);
         return ShowTrade(trade);
     }
 
@@ -481,6 +483,7 @@ public partial class TerrainViewerApp
         PostBarterLines(result.Printed);
         GD.Print($"ARC-UI-1740 barter gamble item={entity} settled={result.Settled} won={result.Won} paid={result.Paid} reaction={result.ReactionChange} failure={result.Bet.Failure} roll={result.Bet.Check?.Check.Roll.ToString() ?? "-"} effectiveness={result.Bet.Check?.Check.Effectiveness.ToString() ?? "-"} fate={result.Bet.FateUsed} text={result.Text}");
         if (result.Settled) PlayBarterTradeSound();
+        if (result.Settled && AreaItemMoveSounds.WonBet(result.Won, InventoryItemKind(_barterSession!, entity)?.Type)) _sound.PlayReleasedItemSounds(entity);
         SyncAreaBarter(force: true);
     }
 

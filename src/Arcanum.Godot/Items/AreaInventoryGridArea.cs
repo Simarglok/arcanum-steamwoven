@@ -32,6 +32,10 @@ public partial class AreaInventoryGridArea : Control
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
     private bool _overGamble, _gambleGate;
     public event Action<AreaInventoryDrop>? DropRequested;
+    /// <summary>A left press took this item onto the cursor (0x5755A0).</summary>
+    public event Action<string>? ItemLifted;
+    /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view was clicked, a question or another mode came.</summary>
+    public event Action<string>? ItemWentBack;
     /// <summary>ARC-UI-025: a right release with nothing held on an item of the doll or the grid (ARC-UI-032: the release, IW5).</summary>
     public event Action<AreaInventoryHeld>? UseRequested;
     /// <summary>ARC-UI-1740 (BW3): an item held over the barter window's bet box entered it; the host runs the bet gate (0x579840) and answers with <see cref="SetGambleGate"/>.</summary>
@@ -356,6 +360,14 @@ public partial class AreaInventoryGridArea : Control
 
     /// <summary>Puts an item on the cursor: the occupant a wear move took out of its slot (offset 0, ledger IW3).</summary>
     public void Hold(AreaInventoryHeld? held) { Held = held; QueueRedraw(); }
+
+    /// <summary>The held item, if any, goes back to its place, which it never left.</summary>
+    public void PutBack()
+    {
+        var back = Held?.Entity;
+        Hold(null);
+        if (back is not null) ItemWentBack?.Invoke(back);
+    }
 
     /// <summary>ARC-UI-029: while the quantity window asks, a press on the doll or grid does nothing (the original's mode 13, QW6).</summary>
     private bool _blocked;
@@ -720,6 +732,7 @@ public partial class AreaInventoryGridArea : Control
             Held = AreaLootArtLayout.Press(_view, LootHit(frame));
         }
         else Held = AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y));
+        if (Held is { } taken) ItemLifted?.Invoke(taken.Entity);
         QueueRedraw();
     }
 
@@ -765,14 +778,14 @@ public partial class AreaInventoryGridArea : Control
             if (AreaBarterArtLayout.RightRelease(_view, BarterHit(frame)) is { } trade)
             {
                 _stillItem = null;
-                Callable.From(() => DropRequested?.Invoke(trade)).CallDeferred();
+                Callable.From(() => DropRequested?.Invoke(trade with { Quick = true })).CallDeferred();
             }
             else NoItem();
             return;
         }
         if (LootLook)
         {
-            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop)).CallDeferred();
+            if (AreaLootArtLayout.RightRelease(_view, LootHit(frame), Mode) is { } drop) Callable.From(() => DropRequested?.Invoke(drop with { Quick = true })).CallDeferred();
             else NoItem();
             return;
         }
@@ -811,7 +824,7 @@ public partial class AreaInventoryGridArea : Control
         {
             var release = AreaInventoryHole.Release(LookMode, Held is not null);
             var lifted = Held;
-            if (Held is not null) { Held = null; QueueRedraw(); }
+            if (release == AreaRoundViewRelease.MapDrop) Hold(null); else PutBack();
             if (release == AreaRoundViewRelease.MapDrop) Callable.From(() => MapDropRequested?.Invoke(lifted!)).CallDeferred();
             else Callable.From(() => HoleReleased?.Invoke()).CallDeferred();
             return;

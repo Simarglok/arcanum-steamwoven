@@ -96,6 +96,7 @@ public partial class TerrainViewerApp : ISoundPort
     private protected int _npcBarks => _sound._npcBarks;
     private protected int _breakSounds => _sound._breakSounds;
     private protected int _dropSounds => _sound._dropSounds;
+    private protected Queue<(string Item, Arcanum.Simulation.Sound.ItemSoundAction Action)> _itemSounds => _sound._itemSounds;
     private void StopSceneryVoices() => _sound.StopSceneryVoices();
     private void NoteGaitFrame(AreaObjectKey key, AreaObjectRecord row, ActorDiagnosticAction action, int frame, CellCoord cell) => _sound.NoteGaitFrame(key, row, action, frame, cell);
     private static CellCoord WorldCellCoord(AreaGridSession grid) => ViewerSound.WorldCellCoord(grid);

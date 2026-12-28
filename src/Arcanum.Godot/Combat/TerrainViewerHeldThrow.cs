@@ -51,6 +51,7 @@ public partial class TerrainViewerApp
             if (coins < 1) message = "not thrown: the hero holds no coin";
             else
             {
+                _sound.PlayReleasedItemSounds(item);
                 if (QuantityBar.Ask((int)SessionItemType.Gold, coins, takenFromLoot: false, takeAll: false) is { } count) FinishStackLift(move, count);
                 else AskQuantity(move);
                 return;
@@ -64,6 +65,7 @@ public partial class TerrainViewerApp
             else
             {
                 var move = new AreaQuantityMove(item, name, null, kind, line.Units) { ToCursor = true };
+                _sound.PlayReleasedItemSounds(item);
                 if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) FinishStackLift(move, count);
                 else AskQuantity(move);
                 return;
@@ -135,6 +137,7 @@ public partial class TerrainViewerApp
             RefreshReadyStatus();
             return;
         }
+        _sound.PlayItemSound(move.Item, _sound.DropSoundFacts(move.Item), AreaItemMoveSounds.Counted(move.Kind.Type));
         PutOnGameCursor(new(move.Item, move.Name, session, CurrentAreaMap, count, move.Kind), "round-view", false);
     }
 
