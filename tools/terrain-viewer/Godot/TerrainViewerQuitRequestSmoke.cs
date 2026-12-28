@@ -26,6 +26,7 @@ public partial class ViewerToolsApp
             }
         }
         void Push(Key key) { GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }); GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false }); }
+        void PushPad(JoyButton button) { foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = down }); }
         try
         {
             _worldFocused = true;
@@ -72,6 +73,25 @@ public partial class ViewerToolsApp
             _quitPanel.PressForSelfTest(false);
             await Frames(1);
             Require(!QuitAsking && ends.Count == 0, "the No button answers no");
+
+            // A gamepad's B answers no; its other buttons are swallowed.
+            clock += 5_000; HandleCloseRequest();
+            await Frames(1);
+            PushPad(JoyButton.X); PushPad(JoyButton.Start); PushPad(JoyButton.DpadDown);
+            await Frames(1);
+            Require(QuitAsking && ends.Count == 0, "the pad's other buttons change nothing under the question");
+            PushPad(JoyButton.B);
+            await Frames(1);
+            Require(!QuitAsking && !WorldModal && !WorldMenuPause && ends.Count == 0, "the pad's B answers no: the game goes on");
+            Require(_areaSession.Version.Revision == revision, "the pad's no left the session alone");
+
+            // Its A answers yes.
+            clock += 5_000; HandleCloseRequest();
+            await Frames(1);
+            PushPad(JoyButton.A);
+            await Frames(1);
+            Require(ends.SequenceEqual(["yes"]) && !QuitAsking, "the pad's A answers yes and the game ends: " + string.Join(",", ends));
+            _quitGate.Answered(); ends.Clear();
 
             // Yes ends the game.
             clock += 5_000; HandleCloseRequest();

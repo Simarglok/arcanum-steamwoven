@@ -273,6 +273,19 @@ public partial class ViewerToolsApp
             ShowHdPackProblem("again");
             _hdPackProblemPanel.PressCloseGameForSelfTest();
             Require(!_hdPackProblemPanel.IsOpen && quits == 1, "Close game asked to quit once");
+            // The keys as before (Enter and Escape continue); a gamepad's A continues, its B closes the game, its other buttons are swallowed.
+            void AnswerBox(InputEvent press, InputEvent release, bool open, int quitsAfter, string what)
+            {
+                ShowHdPackProblem(what);
+                GetViewport().PushInput(press); GetViewport().PushInput(release);
+                Require(_hdPackProblemPanel!.IsOpen == open && quits == quitsAfter && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
+                    $"{what}: open {_hdPackProblemPanel.IsOpen}, quits {quits}");
+            }
+            foreach (var key in new[] { Godot.Key.Enter, Godot.Key.Escape })
+                AnswerBox(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }, new InputEventKey { Keycode = key, PhysicalKeycode = key }, open: false, 1, $"{key} continues");
+            foreach (var (button, open, after, what) in new[]
+                { (JoyButton.X, true, 1, "the pad's X does nothing"), (JoyButton.A, false, 1, "the pad's A continues"), (JoyButton.B, false, 2, "the pad's B closes the game") })
+                AnswerBox(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = true }, new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button }, open, after, what);
             _hdPackProblemQuitForSelfTest = null;
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } capture)
