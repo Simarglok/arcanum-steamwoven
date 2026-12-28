@@ -132,7 +132,27 @@ Owner's choice of 2026-12-28 ([comparison](hd-interface-fonts-pilot.md)). `AreaH
 - **Checks.** The smoke stage `interface-fonts` tests the table over the installed game and the pack in use, lays out the installed texts of the eight places and compares HD off with the original's frames. With `--hero` and
   `ARC_AREA_HD_TEXT_CAPTURE=PREFIX` it saves the windows (`ARC_PLACE_FONTS_WINDOWS`, `ARC_PLACE_FONTS_LOOKS` narrow it).
 
-NOT READY: the choice in the launcher and the other free fonts ([#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532)).
+### The other variants (ARC-UI-6554)
+
+The free fonts of the [comparison](hd-interface-fonts-pilot.md#candidates) are variants of their places, and every place also offers the redrawn frames and the original's font. A free font stands on its own steps, at the em that sets the
+place's texts as wide as the original does (483: 92 % of it); the lines still break where the original's do. What its file lacks comes from the redrawn frames.
+
+| ART | Variants after the default, em in original pixels |
+| ---: | --- |
+| 27 | redrawn, Almendra SC 16.39, Metamorphous 13.11, Modern Antiqua 14.31, Macondo Swash Caps 17.12 |
+| 327 | redrawn, Almendra SC 31.11, Metamorphous 23.74, Modern Antiqua 26.72 |
+| 171 | redrawn, Halant SemiBold 14.92, UnifrakturCook 15.1, MedievalSharp 12.56 |
+| 230 | Cantora One 14.93, Farro Bold 14.22, Halant Bold 14.9 |
+| 301 | Fanwood Text 15.08, IM Fell Double Pica 14.52, Bellefair 15.52 |
+| 371 | redrawn, IM Fell Double Pica 25.73, Goudy Bookletter 1911 26.35, Libre Caslon Condensed 26.25 at weight 500 |
+| 28 | redrawn, Linden Hill 13.21, Milonga 11.28 |
+| 483 | redrawn, Crimson Text 9.51, Libertinus Serif 9.19, both 0.4 lower |
+
+The choice is stored as `hdPlaceFonts` of the launcher's settings, an object of ART and variant (`{"171":"halant-semibold"}`), written only when a place differs from its default (`LauncherPlaceFonts`). An entry that cannot be read is left
+out; a name this build does not know is kept and draws the default. `AreaHdFontsInForce` puts the choice into force after Play. The stage `interface-fonts` lays out the installed texts of every place in every variant, and
+`ARC_PLACE_FONTS_LOOKS=<variant ids>` captures the windows in them (`variants`: each window in every variant of its own places).
+
+NOT READY: the list in the launcher ([#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532)).
 
 ## Readability sample at x1/3
 
