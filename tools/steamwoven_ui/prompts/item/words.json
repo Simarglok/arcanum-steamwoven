@@ -1377,13 +1377,13 @@
    "surface": "part"
   },
   "inventory:i_large_spring.art": {
-   "subject": "an upright coil spring of dark steel wire",
-   "details": "twelve separate turns of round wire one above the other, all of the same width; each turn is a slightly slanting loop with a short grey-white light on its right half and black shade on its left; the upper turns stand a little wider apart, so that narrow gaps are open at the right and left; the wire of the top turn ends open at the upper left; the lowest turns lie close and show a little of the ring from above; cold grey steel, no brass.",
+   "subject": "an upright coil spring of thin dark steel wire",
+   "details": "twelve separate turns of THIN round wire one above the other, all of the same width; the wire is only about as thick as the black gap below it, never thicker; each turn is a slightly slanting loop with one short thin grey-white light on its right half; its left half and its whole lower side are nearly black; the gaps between the turns are open or black over the whole height; the upper turns stand a little wider apart; the wire of the top turn ends open; the lowest turns lie close and show a little of the ring from above; cold dark grey steel, mostly in shade, no brass.",
    "surface": "part"
   },
   "inventory:i_small_spring.art": {
-   "subject": "a short coil spring of dark steel wire lying at a slant from the lower left to the upper right",
-   "details": "twelve separate close turns of thin round wire, each a narrow curved loop with its own grey light, black gaps between them; at the lower left end the open round mouth of the coil is seen with bluish grey light, at the upper right end the last thin loops stand a little apart; cold grey steel.",
+   "subject": "a short coil spring of thin dark steel wire lying at a slant from the lower left to the upper right",
+   "details": "eleven separate turns of THIN round wire, evenly spaced and all alike, no wedge between two of them; the black gaps between them are as wide as the wire and go through from the upper edge to the lower edge of the spring; every turn has one short thin grey light in its middle and is dark at both ends; at the lower left the last turn is a thin open ring with bluish grey light that curves round whole and is not cut off, black inside; at the upper right the last thin turn stands a little apart; cold dark grey steel, mostly in shade.",
    "surface": "part"
   },
   "inventory:i_watch_part01.art": {
@@ -1407,8 +1407,8 @@
    "surface": "part"
   },
   "inventory:i_filament.art": {
-   "subject": "a lamp filament: an open teardrop loop of thin dark twisted wire on a slim stem with a small steel ball",
-   "details": "the loop is a single thin wire twisted of two strands, dark grey with a few pale glints, one white glint at its top; it is open inside; its two ends come together into two small clamps above the stem; the straight thin dark stem of steel with a black right side; the round steel ball at its lower end with one white light on top and grey light below; two very short wire ends under the ball.",
+   "subject": "a lamp filament: an open teardrop loop of very thin dark twisted wire on a slim stem with a small flattened steel ball",
+   "details": "the loop is one very thin wire twisted of two strands, nearly black with a few faint grey glints, one white glint at its top; it is open inside; its two ends come together into two tiny dark sleeves above the stem; the stem is slim, one thin grey lit line at its left, its right half black; at its lower end a squat steel ball, wider than high, calm dark grey with one small clear white glint at the upper middle and one soft light band below, no pits and no scratches; under the ball one tiny thin dark closed eyelet, a flat little ring; no prongs, no plug.",
    "surface": "part"
   },
   "inventory:i_large_capacitor.art": {
