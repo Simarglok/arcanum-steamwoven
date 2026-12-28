@@ -4,5 +4,5 @@ Some weapons do extra damage through a script of their own. Thrown, such a weapo
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | Take the axe that lies in the Wheel Clan (it does extra damage by its own script) to Kerghan's castle in the Void. Fight him and hurt his second form until he has a little more than 50 hit points. | He is still in his second form. | open |
-| 2 | Throw the axe at him from the inventory until it hits. | With an effect he takes his third form, on the same tile, and fights on. He never vanishes. | open |
+| 1 | Take the axe Harrow, which lies in the Wheel Clan (it does extra damage by its own script), to Kerghan's castle in the Void. Fight him and hurt his second form until he has a little more than 50 hit points. | He is still in his second form. | open |
+| 2 | Throw the axe at him from the inventory until he has 50 hit points or fewer, and then until it hits once more. | At the latest at that last hit, with an effect, he takes his third form, on the same tile, and fights on. He never vanishes. | open |
