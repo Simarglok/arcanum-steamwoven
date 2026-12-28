@@ -75,7 +75,9 @@ public static class HeroBodyArt
                 // ARC-RENDER-2539: the stealth walk ART (animation 3, weapon and shield kept like the stand), optional: a body without it draws the walk at the stealth rate (MA1 pair 3 to 1).
                 .Append((ActorDiagnosticAction.Sneak, ActorDiagnosticProfile.HumanSneakSelector, true))
                 // The skill ART (animation 12, weapon and shield cleared as the throw's), optional: a body without it shows no clip.
-                .Append((ActorDiagnosticAction.Skill, ActorDiagnosticProfile.HumanSkillSelector, true));
+                .Append((ActorDiagnosticAction.Skill, ActorDiagnosticProfile.HumanSkillSelector, true))
+                // The crouch ART (animation 5, weapon and shield kept like the stand), optional: a body without it stands.
+                .Append((ActorDiagnosticAction.Crouch, ActorDiagnosticProfile.HumanCrouchSelector, true));
             foreach (var (action, humanSelector, optional) in wanted)
             {
                 token.ThrowIfCancellationRequested();
@@ -149,9 +151,10 @@ public static class HeroBodyArt
         // ARC-RENDER-2539: the stealth walk last, so no older action loses its place to it under the key cap.
         var sneak = Extra(ActorDiagnosticAction.Sneak);
         var skill = Extra(ActorDiagnosticAction.Skill);
+        var crouch = Extra(ActorDiagnosticAction.Crouch);
         var profile = ActorDiagnosticProfile.ForHeroBody(read[ActorDiagnosticAction.Idle].Resource, read[ActorDiagnosticAction.Walk].Resource,
             read[ActorDiagnosticAction.Run].Resource, read[ActorDiagnosticAction.Vault].Resource, read[ActorDiagnosticAction.Attack].Resource, keys,
-            falls ? read[ActorDiagnosticAction.FallDown].Resource : null, falls ? read[ActorDiagnosticAction.GetUp].Resource : null, low, thrown, stunned, decapitation, blownOut, severed, sneak, skill);
+            falls ? read[ActorDiagnosticAction.FallDown].Resource : null, falls ? read[ActorDiagnosticAction.GetUp].Resource : null, low, thrown, stunned, decapitation, blownOut, severed, sneak, skill, crouch);
         var frames = new List<ActorDiagnosticFrame>(keys);
         var textures = new Dictionary<ActorDiagnosticTextureKey, DecodedActorTexture>(keys);
         long rgbaBytes = 0;
@@ -206,7 +209,8 @@ public static class HeroBodyArt
     {
         ArgumentNullException.ThrowIfNull(archives); ArgumentNullException.ThrowIfNull(name);
         if (!body.IsMonster || body.MonsterSpecies >= 32 || body.Palette is < 0 or > 3 || body.Weapon is not (0 or 1)) throw Failure(TerrainViewerErrorCode.ActorInput, TerrainViewerFailureStage.ActorInput);
-        var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64 };
+        // Bytes after the last frame are no part of an ART (the lizard man's crouch has some), as AreaBodyArt reads the same files.
+        var options = new ArtDecoderOptions { MaxInputBytes = AreaArtArchives.MaxArtBytes, MaxFrameCount = 8 * 64, AllowTrailingBytes = true };
         var read = new Dictionary<ActorDiagnosticAction, (ActorDiagnosticResource Resource, byte[] Bytes, DatEntry Entry, ArtMetadata Metadata)>();
         try
         {
@@ -223,6 +227,8 @@ public static class HeroBodyArt
                 (ActorDiagnosticAction.Sneak, (int)HeroBody.SneakAnimation, true),
                 // The skill ART (animation 12), optional: a species without one shows no clip.
                 (ActorDiagnosticAction.Skill, Arcanum.Simulation.Animation.ActionClip.SkillAnimation, true),
+                // The crouch ART (animation 5), optional: eight species have one, the others stand.
+                (ActorDiagnosticAction.Crouch, AreaBodyMoveArt.Concealed, true),
             ];
             foreach (var (action, animation, optional) in wanted)
             {
@@ -244,7 +250,7 @@ public static class HeroBodyArt
                     byte[] bytes;
                     // ARC-COMBAT-1865: a stunned or bloody dying ART over the archive's entry size limit (AreaArtArchives.MaxArtBytes, as for the NPC bodies, ARC-COMBAT-5562; no installed one is) is no ART of the species: the body loads without it.
                     try { bytes = archive.ReadEntry(entries[0]); }
-                    catch (DatLimitExceededException) when (action is ActorDiagnosticAction.Stunned or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg or ActorDiagnosticAction.Sneak or ActorDiagnosticAction.Skill) { continue; }
+                    catch (DatLimitExceededException) when (action is ActorDiagnosticAction.Stunned or ActorDiagnosticAction.Decapitation or ActorDiagnosticAction.BlownOutChunk or ActorDiagnosticAction.SeveredLeg or ActorDiagnosticAction.Sneak or ActorDiagnosticAction.Skill or ActorDiagnosticAction.Crouch) { continue; }
                     ArtMetadata metadata;
                     try { metadata = ArtDecoder.Inspect(bytes, options); }
                     catch (ArtException) { continue; }

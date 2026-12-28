@@ -775,8 +775,8 @@ NOT VERIFIED: original pixel parity (per-pixel alpha rounding, the `>>8` blend, 
 lerp of a mirrored wall, stippled blending when the original's translucency setting
 is not constant alpha), the original's head-of-list order for a tile holding two
 walls (the area's same-tile order is used; it does not occur in the cave), walls of
-the exterior (there are none in the admitted core), roofs (the original also hides a
-faded wall under a faded roof; the cave has no roofs), click-through of faded walls,
+the exterior (there are none in the admitted core), roofs (the original leaves out a
+faded wall under a faded roof, [R5784-2](../research/ledger/ARC-RES-5784.md), #6486), click-through of faded walls,
 and whether the original recalculates on the committed tile or at another point of a
 step.
 
@@ -1819,7 +1819,7 @@ with Always Run on); Num Lock flips the always-run lock; the palette's **Always 
 (the `always run` line of `user://arcanum.cfg`, `ALWAYS_RUN_TEST_PATH`); clicking an object always runs the approach. A following
 Virgil runs while he is farther than range + 2. Since ARC-SKILLS-008 the palette's **Prowl (stealth) on/off** toggles the
 hero's and its followers' concealment ([stealth](../world/stealth-runtime.md)); while concealed, a run becomes a walk unless the
-hero is a master of prowling with fatigue left (since ARC-RENDER-2539 a concealed hero below prowling expert steps the stealth walk, animation 3, at the stealth rate; the crouch is not drawn). HUD: `Gait: Always Run …, Num Lock run …; next ground click …;
+hero is a master of prowling with fatigue left (since ARC-RENDER-2539 a concealed hero below prowling expert steps the stealth walk, animation 3, at the stealth rate, and stands in the crouch, animation 5, ARC-RENDER-6478). HUD: `Gait: Always Run …, Num Lock run …; next ground click …;
 current gait …` (with `prowling: walks only` or `prowling: a master, runs allowed` while concealed) (in `world-diagnostic` the palette row says it is unavailable and Num Lock stays a reserved key). On macOS a physical
 Ctrl+click arrives as a right press with Ctrl held and counts as Ctrl+LMB. Native smoke `ARC-WORLD-020 native-smoke run PASS` (after the quick-save phase, before the follow
 stage; `ARC_AREA_RUN_CAPTURE=PATH.png`). ARC-WORLD-021 adds the window vault (a window step takes 1.125 s and draws the
@@ -3952,7 +3952,8 @@ historical NOT READY conclusion for original-runtime parity.
 A close request of the window (Cmd+Q on macOS, Alt+F4, the close button) asks the original's quit question before the game ends: the yes/no
 dialog box with message 5100 of `mes\MainMenu.mes` (`AreaQuitPanel`, ledger DB5: the original's window procedure turns WM_CLOSE into this
 question, and yes ends the whole program, unlike the in-play menu's Quit, whose yes goes back to the main menu). It is asked over the launcher,
-the main menu, the game and every window; Y or Return quits, N or Escape goes on, other keys are swallowed. While it is up the game is modal
+the main menu, the game and every window; Y, Return or a gamepad's A quits, N, Escape or its B goes on, other keys
+and buttons are swallowed, and the pad levels polled each frame reach nothing behind it (ARC-GPAD-6428). While it is up the game is modal
 and the clocks stand still (`WorldMenuPause`, as the original's box loop runs no ping). Without the game's dialog art (the launcher before a game
 folder) the box is the diagnostic parchment box with the same text. Only an interactive window takes the close requests over (Godot's
 `AutoAcceptQuit` is off then): a headless run, the self-test and the native smokes keep Godot's default and the quit smoke drives
@@ -3964,7 +3965,7 @@ The launcher's "Hold Cmd+Q (Alt+F4) to quit without the question" box (`holdToQu
 on) turns it off, and a held key then only asks. A short press, the close button and slow presses one after the other never add up to a hold.
 Not done: the original drops a close request during a movie or a slide show unasked and loses a second request while the box is up; the viewer asks
 over a movie or a death show too (PROJECT). The owner's QA overlay key is Ctrl+Q ([issue #2270](https://github.com/Simarglok/arcanum-steamwoven/issues/2270):
-the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, held key, setting off).
+the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, a pad's no and yes, held key, setting off).
 
 **SIGTERM** (ARC-DEV-3429, not on Windows): `TerminationSignal` takes the signal from the .NET runtime, whose default calls `exit()` on its own
 thread while the engine runs and hung the macOS package, and quits from the main loop with exit code 143, cancelling a pending restart. No close request is sent, so no

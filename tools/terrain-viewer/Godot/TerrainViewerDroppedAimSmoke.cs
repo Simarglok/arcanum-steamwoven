@@ -43,6 +43,10 @@ public partial class ViewerToolsApp
                 require(SpellPickId(key) == entity, $"the pointer names {entity}: {SpellPickId(key)}");
                 var pick = caster.PickTarget(SessionSpellCaster.Hero, DisintegrateSpell, mask, entity, null);
                 require(pick.Test.Passes == passes && (!passes || pick.Object?.Id == entity), $"Disintegrate at {entity}: {pick.Test} object={pick.Object?.Id}");
+                // The tile and an area around it list it once, and the pointer's tile knows the body the view draws of it.
+                var tile = new SpellLocation((uint)cell.X, (uint)cell.Y);
+                require(_spellCastMap is { } listed && listed.ObjectsAt(tile, SpellUiRules.PickTileTypes).Count(o => o.Id == entity) == 1
+                    && listed.ObjectsInSquare(tile, 1, SpellUiRules.PickTileTypes).Count(o => o.Id == entity) == 1 && listed.KeyOf(entity) == key, $"{entity} is an object of its tile once");
                 require(EyeCandyCell(session, entity) == cell, $"an effect on {entity} plays on its cell");
             }
 

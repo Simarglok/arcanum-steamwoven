@@ -445,6 +445,15 @@ public partial class ViewerToolsApp
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             var hostMs = 30_000_000L;
             TickAreaClock(hostMs);
+            var crouchArt = await ObserveCrouchAsync(session, template, host!, [.. host!.Scene.Npcs.Where(n => n.Entity != enemy && n.Entity != follower && session.QueryCompanion(n.Entity).Standing == CompanionStanding.Free
+                && _combatHost.Build(session, map.RuntimeMap, n.Entity).Combat is { } values && session.QueryLife(values.Target).View is { Status.IsActive: true } && host.Tile(n.Entity) is not null)
+                .OrderBy(n => AiExecutorRules.Distance(host.Tile(n.Entity)!.Value, host.Tile(follower)!.Value)).ThenBy(n => n.Entity, StringComparer.Ordinal).Select(n => n.Row)], () =>
+            {
+                _areaSmokeTime++;
+                TickAreaClock(hostMs += 50);
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            }, Require);
+            CalmNpcsForSmoke(session, candidates.Select(c => c.Holder.Entity).Append(template.Entity));
             // ARC-RENDER-2539 (#2565): a hero below expert prowling that conceals itself conceals its following companion too; the companion's step after the hero is the stealth walk: its AI step is sneaking, its body draws
             // the Sneak action (the stealth ART's frames, or its walk's when the body has none) and no footstep sounds for it (0x4305D0 sounds walk and run frames only).
             var prowling = session.QueryHeroSkills()![Arcanum.Simulation.Skills.Skill.Prowling].Training;
@@ -497,7 +506,7 @@ public partial class ViewerToolsApp
             var followerFrames = _npcAttackFramesOf.TryGetValue(follower, out var drawnFrames) ? drawnFrames.Count : 0;
             Require(followerFrames >= 2, $"the follower's attack was drawn with its attack ART: {followerFrames} distinct frames, after {frames} frames: {host.TraceOf(follower)?.Hit}");
             GD.Print("ARC-WORLD-115 native-smoke ai-follower PASS " + System.Text.Json.JsonSerializer.Serialize(new {
-                map.RuntimeMap, Follower = template.Speaker.Row.PrototypeNumber, Target = target.Row.PrototypeNumber, Apart = apart, Frames = frames, AttackFrames = followerFrames, SneakSteps = sneakFollowerSteps, SneakFrames = sneakFollowerFrames, SneakArt = sneakFollowerArt, Prowling = prowling.ToString(), Stealth = sneakFollowerSteps > 0 ? "PASS" : "NONE (prowling expert or better: the follower walks or runs)",
+                map.RuntimeMap, Follower = template.Speaker.Row.PrototypeNumber, Target = target.Row.PrototypeNumber, Apart = apart, Frames = frames, AttackFrames = followerFrames, SneakSteps = sneakFollowerSteps, SneakFrames = sneakFollowerFrames, CrouchArt = crouchArt, SneakArt = sneakFollowerArt, Prowling = prowling.ToString(), Stealth = sneakFollowerSteps > 0 ? "PASS" : "NONE (prowling expert or better: the follower walks or runs)",
                 Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)" }));
         }
         finally

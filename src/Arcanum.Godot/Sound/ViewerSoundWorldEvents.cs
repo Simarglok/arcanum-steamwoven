@@ -153,12 +153,19 @@ internal sealed partial class ViewerSound
     internal void PlayNpcFidgetBark(string entity) => PlayNpcBark(entity, CritterSoundAction.Fidget, "fidget bark");
 
     /// <summary>ARC-COMBAT-4060 (sound kind 3 at the step leaving frame 1, ledger ATB31): the hero's fidget bark on its tile; an id with no file plays nothing.</summary>
-    internal void PlayHeroFidgetSound()
+    internal void PlayHeroFidgetSound() => PlayHeroSound(CritterSoundAction.Fidget, "hero fidget bark", "ARC-COMBAT-4060 hero-fidget-sound");
+
+    /// <summary>The hero's dying sound where its dying animation starts (ledger DA3): kind 1 for the plain fall, else the gruesome kind 2.</summary>
+    internal void PlayHeroDyingSound(int animation) => PlayHeroSound(DyingSoundOf(animation), "hero dying", "ARC-RES-5784 hero-dying-sound");
+
+    private static CritterSoundAction DyingSoundOf(int animation) => animation == AreaFallenPoses.FallDown ? CritterSoundAction.Dying : CritterSoundAction.DyingGruesome;
+
+    private void PlayHeroSound(CritterSoundAction action, string kind, string log)
     {
         var hero = HeroSounds();
-        if (_client.ActorCell() is not { } cell || SoundCueRules.Critter(CritterSoundAction.Fidget, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
-        var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, "hero fidget bark").Result?.Started == true;
-        GD.Print($"ARC-COMBAT-4060 hero-fidget-sound id={cue.Id} started={started}");
+        if (_client.ActorCell() is not { } cell || SoundCueRules.Critter(action, SessionSoundCues.Critter(hero), SessionSoundCues.LocalPc(hero)) is not { } cue) return;
+        var started = _audio is not null && PlayCueAt(cue, cell.X, cell.Y, PositionalSize.Large, kind).Result?.Started == true;
+        GD.Print($"{log} id={cue.Id} started={started}");
     }
 
     /// <summary>An NPC's attack began and its roll for the attacking bark came up 1 (<see cref="AreaAiNotice.AttackBark"/>, 0x432700).</summary>

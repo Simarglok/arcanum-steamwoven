@@ -276,10 +276,16 @@ public static partial class AiExecutorRules
     /// </summary>
     [OriginalFunction(0x42B250, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x42B440, OriginalFunctionScope.Partial)]
-    public static bool CentresAtEnd(GoalType goal) => goal is GoalType.Animate or GoalType.Fidget or GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.MoveNear
+    public static bool CentresAtEnd(GoalType goal) => StandsArtAtEnd(goal) || goal is GoalType.AnimateStunned or GoalType.ThrowItem;
+
+    /// <summary>
+    /// The 22 goals whose end node is the stand-art node 0x42B090 (descriptor +0x1E0 of the goal table 0x5B03D0; ledger WO7, R6479-1): 0, 2, 3, 4, 7, 8, 18, 19, 20, 26, 33, 34, 51, 52, 55, 56, 63, 67, 68, 79, 82, 86.
+    /// The attempt walks 5, 61 and 80 have 0x430F20, which writes no art; the pause 6, the straight moves 9 and 10 and the talk 21 have no end node.
+    /// </summary>
+    public static bool StandsArtAtEnd(GoalType goal) => goal is GoalType.Animate or GoalType.Fidget or GoalType.MoveToTile or GoalType.RunToTile or GoalType.MoveNearTile or GoalType.MoveNear
         or GoalType.Attack or GoalType.AttemptAttack or GoalType.Kill or GoalType.CastSpell or GoalType.UseSkill or GoalType.AttemptSkill or GoalType.AnimateReverse or GoalType.MoveAway
         or GoalType.RunNearTile or GoalType.RunNear or GoalType.GetUp or GoalType.AttemptPickLocks or GoalType.PleaseMove or GoalType.CombatApproach or GoalType.CastSpellWithAnimation
-        or GoalType.AttemptPickpocket or GoalType.AnimateStunned or GoalType.ThrowItem;
+        or GoalType.AttemptPickpocket;
 
     /// <summary>
     /// The dying goal's end node (ledger DA6, R5781-1): it runs at the goal's normal end too, so a critter killed in the middle of its fall, whose goal goes straight to the pool, lies on the fall's last frame at once. A run ended as
@@ -342,13 +348,10 @@ public static partial class AiExecutorRules
                 if (world.ShownAnimation(owner) is not (DyingAnimationRules.FallDown or (>= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg)))
                     world.ShowArt(owner, StandingAnimation(world, owner), 0);
                 break;
-            // ARC-AI-1711 (0x42B090 for goals 2, 4, 5, 6, 9, 10, 18, 19, 20, 21, 26, 33, 34, 52, 55, 56, 67, 68, 79, 82, 86; 0x42B440 for goal 37): the stand-art end node puts a critter whose concealment
-            // flag is set back in the crouch art (a walk's end crouches a follower the unconceal goal stood up). An unflagged critter's end node writes the standing art, which the host's absent art
-            // entry already is, so only the flagged case is written; a critter lying in its fall or its dying animation (dead, unconscious, knocked down: animations 7, 17-19) keeps it. Goals 51 and 63 reach the crouch through StandingAnimation.
-            case GoalType.RunToTile or GoalType.AttemptMove or GoalType.MoveToPause or GoalType.MoveStraight or GoalType.AttemptMoveStraight
-                or GoalType.Attack or GoalType.AttemptAttack or GoalType.Kill or GoalType.Talk or GoalType.CastSpell or GoalType.UseSkill or GoalType.AttemptSkill or GoalType.MoveAway
-                or GoalType.RunNearTile or GoalType.RunNear or GoalType.AttemptPickLocks or GoalType.PleaseMove or GoalType.CombatApproach or GoalType.CastSpellWithAnimation
-                or GoalType.AttemptPickpocket or GoalType.ThrowItem:
+            // The other goals of the stand-art end node (StandsArtAtEnd) and the throw (goal 37, 0x42B440) put a critter whose concealment flag is set back in the crouch art (a walk's end
+            // crouches a follower the unconceal goal stood up). An unflagged critter's end node writes the standing art, which the host's absent art entry already is, so only the flagged case is written; a critter
+            // lying in its fall or its dying animation (dead, unconscious, knocked down: animations 7, 17-19) keeps it. Goals 0, 51 and 63 reach the crouch through StandingAnimation.
+            case var goal when StandsArtAtEnd(goal) || goal == GoalType.ThrowItem:
                 if (world.Mover(owner) is { Prowling: true, Pc: false } && world.ShownAnimation(owner) is not (DyingAnimationRules.FallDown or (>= DyingAnimationRules.Decapitation and <= DyingAnimationRules.SeveredLeg)))
                     world.ShowArt(owner, ConcealedAnimation, 0);
                 break;

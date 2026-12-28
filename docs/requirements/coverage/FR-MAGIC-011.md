@@ -38,7 +38,7 @@ The worn items of NPC attackers fire their combat events (ARC-MAGIC-1188), picku
 
 ## Left
 
-An item with spells that is sold or thrown while it sources a running spell is refused or keeps the run (no issue); a crafted item in an NPC's hands and an item of a companion from another map are unknown to the cast host, so their spells do not fire (no issue).
+A script's "destroy item named", a refused dialog hand-over and a "default throws" attack refuse the hero's item that is worn with item spells or is the source of a running one ([#6488](https://github.com/Simarglok/arcanum-steamwoven/issues/6488)).
 
 ## Documents
 
