@@ -40,9 +40,11 @@ public sealed class QuestScenarioCreatedCompanionRealDataTests
         world.Frames(2);
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == pet) && !InGroup(world, pet), "free, it is the AI host's own NPC");
 
+        var host = world.Ai;
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, pet).Disposition, "it joins as a script joins it");
         world.Frames(2);
         AssertCompanion(world, pet, "joined");
+        Assert.AreSame(host, world.Ai, "the AI host goes on, so no other critter's run ends");
 
         var start = world.HeroCell;
         var walked = (from d in new[] { 14, 11, 8 } from s in new (int X, int Y)[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) } select new CellCoord(start.X + s.X * d, start.Y + s.Y * d))
@@ -62,6 +64,16 @@ public sealed class QuestScenarioCreatedCompanionRealDataTests
         world.Frames(2);
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => n.Entity == pet) && !InGroup(world, pet), "free again, it is the AI host's own NPC");
         Assert.AreNotEqual(AiGateStop.Dead, Pass(world, pet), "and its pass does not end as dead");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, pet).Disposition, "it joins again");
+        world.Frames(2);
+        AssertCompanion(world, pet, "joined again");
+        host = world.Ai;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, world.Combat.Build(session, pet).Combat!.Target).Disposition, "it dies");
+        world.Frames(2);
+        Assert.IsFalse(InGroup(world, pet), "a dead one is no body of the group");
+        Assert.AreEqual(AiGateStop.Dead, Pass(world, pet), "its pass ends as dead");
+        Assert.AreSame(host, world.Ai, "its death keeps the AI host");
     }
 
     private static bool InGroup(QuestWorld world, string entity) => world.Group()?.Companions.Any(c => c.Entity == entity) == true;

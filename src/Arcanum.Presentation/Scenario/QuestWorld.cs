@@ -366,7 +366,7 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The group of the hero's companions of the moment.</summary>
     public AreaCompanionGroup? Group() => _bodies.Group;
 
-    /// <summary>The viewer's AI host build (AreaAiHostNow/BuildAiScene): the map's NPCs the party does not lead and no companion of the group is, the group's companions as followers; built again when the companions change.</summary>
+    /// <summary>The viewer's AI host build (AreaAiHostNow/BuildAiScene): the map's NPCs the party does not lead and no companion of the group is, the group's companions as followers; a change of the companions keeps it (<see cref="RegroupAi"/>).</summary>
     private void BuildAi()
     {
         var scene = AiScene();
@@ -380,6 +380,14 @@ public sealed partial class QuestWorld : IDisposable
         SyncCreatedCritters(); // a loaded save's created critters are hosted and listed before the first frame
     }
 
+    // The viewer's AreaAiHostNow for a changed group (ARC-COMBAT-4135): the host goes on, and no run or untaken notice of another critter is lost.
+    private void RegroupAi(AreaAiHost host)
+    {
+        if (host.Regroup(AiScene()) > 0) host.ScheduleTicks();
+        _pcOverlay = null; _lineOfFire = null;
+        SyncCreatedCritters();
+    }
+
     private AreaAiScene AiScene()
     {
         var held = _bodies.Group?.Companions.Select(c => c.Key).ToHashSet() ?? [];
@@ -387,7 +395,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { LedOut = AreaAiAssembly.LedOut(Session, Map, (_bodies.Group?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal), held), ConversationPartner = () => _current.Value?.ConversationPartner(), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);
@@ -432,8 +440,8 @@ public sealed partial class QuestWorld : IDisposable
             Actions.Frame(++FrameCount);
             DropEndedAttack();
             _itemAim?.ProcessPending(); // the viewer's frame safe point of the item use goals (ARC-DEV-4455)
-            // The viewer's AreaAiHostNow (asked at each use): a changed set of companions builds the AI host again, lazily, on the next use after the group was bound again (CompanionsChanged).
-            if (_ai is not null && _aiStale) { _aiStale = false; BuildAi(); }
+            // The viewer's AreaAiHostNow (asked at each use): a changed set of companions is taken by the AI host lazily, on the next use after the group was bound again (CompanionsChanged).
+            if (_ai is not null && _aiStale) { _aiStale = false; RegroupAi(_ai); }
             DriveCompanions();
             // The viewer's TouchAreaView: each frame the hero's view square touches its sectors (once the map has a cache).
             if (_residencyOpened) NoteFolds(AreaResidency.TouchView(Session, new(MapNumber), _viewAt ?? HeroCell));

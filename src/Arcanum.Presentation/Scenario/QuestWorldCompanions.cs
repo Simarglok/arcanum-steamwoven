@@ -17,7 +17,7 @@ public sealed partial class QuestWorld
 
     private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
 
-    // The viewer's SyncCreatedCompanions: a created critter that joined, left, died or showed itself outside a dialog changes the group in that frame, and the AI host follows with the next one.
+    // The viewer's SyncCreatedCompanions: a created critter that joined, left, died or showed itself outside a dialog changes the group in that frame, and the AI host takes it with the next one.
     private void SyncCreatedCompanions()
     {
         if (_companions is null || _bodies.Group is null || CreatedPartyNow() == _createdPartyLooked) return;
