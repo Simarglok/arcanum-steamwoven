@@ -512,12 +512,17 @@ public sealed class AreaLocalLightingTests
         var lit = One(start with { R = (byte)(start.R + 100) });
         Assert.AreEqual(lit, With(street, at).Body(command, AreaAmbientChannel.Outdoor, Pair));
         Assert.AreEqual(One(start), With(street, at).Body(command, AreaAmbientChannel.Outdoor, Pair, lit: false));
+        // A check on it (a lockpick, a trap) reads the grey of that same colour; a check on the cell keeps the own tile's class.
+        Assert.AreEqual(LightLuminance.Gray(start), With(street).PortalLightLevel(92928, 82560, rotation, Pair));
+        Assert.AreEqual(LightLuminance.Gray(lit.Left), With(street, at).PortalLightLevel(92928, 82560, rotation, Pair));
+        Assert.AreEqual(LightLuminance.Gray(Pair.Indoor), With(street).LightLevel(92928, 82560, Pair));
         Assert.AreEqual(One(start), With(street, at with { OffsetX = x - 39 }).Body(command, AreaAmbientChannel.Outdoor, Pair));
         // A carried light is taken at the same point.
         var frame = AreaStationaryLightSource.Create(5000, [], [Uniform(1, 1, 1, 0, 0, 100)]).Frames[1];
         var carried = With(street).WithCarried(frame, [new CarriedLight(92928, 82560, x - 40, y - 20, CarriedLightSize.Large)]);
         Assert.AreEqual(lit, carried.AddCarried(command, AreaAmbientChannel.Outdoor, Pair, One(start)));
         Assert.AreEqual(lit, carried.Body(command, AreaAmbientChannel.Outdoor, Pair));
+        Assert.AreEqual(LightLuminance.Gray(lit.Left), carried.PortalLightLevel(92928, 82560, rotation, Pair));
         // Nothing beyond the edge: the own tile's class.
         Assert.AreEqual(One(Pair.Indoor), With([Tiles[0]]).Body(command, AreaAmbientChannel.Outdoor, Pair));
     }
