@@ -655,7 +655,7 @@ public sealed class AreaBarter
     /// ARC-UI-1824: the trade's report. The lines the trade's item scripts printed (insert item, remove item, wield off) follow the text as the loot window's do
     /// (<see cref="AreaInventoryHost.Printed"/>), for a refused trade too (a script that ran before the refusal may have printed). A finished trade says nothing on the
     /// quote line (0x578EA0, ledger R5756-7): <paramref name="quote"/>, the item's own from the drop, stands there. So does a refused one, whose reason the hero reads in the message window
-    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2) (a right release asks before the move: <see cref="RefusedBeforeLift"/>); only the no-money line is the merchant's.
+    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2); a right release asks before the move, <see cref="RefusedBeforeLift"/>. Only the no-money line is the merchant's.
     /// </summary>
     internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null)
     {
