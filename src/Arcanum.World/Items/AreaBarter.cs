@@ -214,6 +214,9 @@ public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult
     public IReadOnlyList<SessionScriptMessage> Printed => Bet?.Move?.Messages ?? [];
 }
 
+/// <summary>A stack on the bet box whose units are being asked, and the throw already made for it (Original rules), or null.</summary>
+public sealed record AreaBarterStake(AreaBarterLine Line, SessionGambleThrow? Thrown);
+
 /// <summary>
 /// ARC-UI-050: the barter window's model over the session (contract docs/world/barter-runtime.md, viewer docs/rendering/terrain-viewer.md):
 /// the hero's items with their sale quotes, the merchant's items that are not worn and not coins with their buy quotes
@@ -427,15 +430,33 @@ public sealed class AreaBarter
         Line(entity, kind, direction, Parties(view.Haggle, view.Training, view.Reaction), false, count);
 
     /// <summary>ARC-WORLD-3118: the attached map whose seed lists the merchant: the shown map's, or for a companion carried here its home map (the map of its rows, wield context and restock).</summary>
-    private SessionMapId HolderMap() => _session.QueryNpcHolder(Merchant.Entity)?.Map ?? _session.QueryActor().Map;
+    private SessionMapId HolderMap() => AreaHolderWear.MapOf(_session, Merchant.Entity);
+
+    /// <summary>
+    /// The question of a right release before anything is lifted, quoted, priced or counted (0x57431D, ledger R6261-4): the receiver's insert check with the whole stack. The receiver of a sale is the shown
+    /// object, the merchant or its substitute container. The refusal, which moves nothing and leaves the quote line, or null when the trade may go on. The hero reads why the receiver cannot take its item;
+    /// the original tells a refused ware to its owner, so nobody reads it (<see cref="ItemRuleProfile.RefusedRightReleaseBuyIsSilent"/>).
+    /// </summary>
+    public AreaBarterTrade? RefusedBeforeLift(string entity, bool sell)
+    {
+        var view = View();
+        var worn = sell ? null : view.WornWares.FirstOrDefault(item => item.Entity == entity);
+        if ((worn ?? Offered(view, entity, sell)) is not { } line) return null;
+        var shown = Merchant.Container ?? Merchant.Entity;
+        // A worn ware and the coins are the merchant's own, whatever container is shown.
+        var answer = sell ? AreaLootMoves.RefusedBeforeLift(_session, _inventory, shown, entity, line.Kind)
+            : AreaLootMoves.TakeRefused(_session, _inventory, worn is not null || line.Kind.Type == SessionItemType.Gold ? Merchant.Entity : shown, entity);
+        if (answer is not { } refused) return null;
+        if (!sell && !_session.Rules.Items.RefusedRightReleaseBuyIsSilent) NoteRefused(refused);
+        return new(refused, line.Count, 0, 0, $"refused: {AreaInventoryHost.Refusal(refused.Failure, refused.Verdict)}");
+    }
 
     /// <summary>
     /// The hero buys a merchant's item at its quote: all units of a stack, or <paramref name="units"/> of it (ARC-UI-3343, ledger QW1, QW5: the barter asks the quantity of
     /// an ammunition stack, or of the coins of a companion's window, of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
-    /// <paramref name="rightRelease"/>: the ware was right-released, whose refusal the original never shows (<see cref="ItemRuleProfile.RefusedRightReleaseBuyIsSilent"/>).
     /// </summary>
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
-    public AreaBarterTrade Buy(string entity, int? units = null, bool rightRelease = false)
+    public AreaBarterTrade Buy(string entity, int? units = null)
     {
         var view = View();
         var quote = DropQuote(view, entity);
@@ -452,11 +473,12 @@ public sealed class AreaBarter
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
             GoldKind(), _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
             wornItem: worn is not null, npcWearer: worn is null ? null : _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity));
-        return Settle(TradeDirection.PcBuys, line, result, quote, silent: rightRelease && result.Verdict is not null && _session.Rules.Items.RefusedRightReleaseBuyIsSilent);
+        return Settle(TradeDirection.PcBuys, line, result, quote);
     }
 
-    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
-    public AreaBarterTrade Sell(string entity, int? units = null)
+    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins. A whole item
+    /// lies on the released <paramref name="cell"/> of the shown grid when it fits there (ledger R6522-1), else, and without a cell (a right release), on the first free place; a stack knows no cell.</summary>
+    public AreaBarterTrade Sell(string entity, int? units = null, int? cell = null)
     {
         var view = View();
         var quote = DropQuote(view, entity);
@@ -472,7 +494,7 @@ public sealed class AreaBarter
             // ARC-UI-2571: a sale into the merchant itself takes the weight and grid room test of 0x466510 (code 1, code 2); a shown substitute container and a merchant the AI host cannot describe take the diagnostic check.
             Merchant.Container is null ? _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck : AreaInventoryHost.DiagnosticInsertCheck,
             // The sale's identify step is not read separately from the window's follower flag here: it keeps the follower test (the open's chain read, 0x572640, is the only one read).
-            Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session));
+            Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), cell: cell);
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result, quote);
     }
 
@@ -480,20 +502,7 @@ public sealed class AreaBarter
     /// ARC-UI-2138 (the release on a slot of the merchant's doll, 0x574BC1..0x574BF7, ledger IW35): the wear test 0x464D20 for the merchant as the wearer over what it wears now, <c>WrongType</c> for a slot the item cannot take (its own wear slot, a ring in
     /// either ring slot), <c>null</c> for a merchant the host cannot describe (NOT READY, the item goes back with a text); a refusal of the test, or a slot the merchant already fills, puts the item back silently (0x4673F0 prints only for the player, and an NPC's slot is never swapped).
     /// </summary>
-    public EquipmentRefusal? MerchantWearRefusal(SessionWearableItem wearable, EquipmentSlot slot)
-    {
-        ArgumentNullException.ThrowIfNull(wearable);
-        if (!AreaInventoryHost.WearSlots(wearable).Contains(slot)) return EquipmentRefusal.WrongType;
-        if (_inventory.NpcWearerNow(_session, HolderMap(), Merchant.Entity) is not { } wearer) return null;
-        var worn = new Dictionary<EquipmentSlot, EquipmentItem>();
-        var holder = _session.QueryNpcHolder(Merchant.Entity)?.Holder;
-        foreach (var listed in (holder?.Items ?? []).Where(item => item.Facts.Worn && item.Facts.Kind.Type != SessionItemType.Gold))
-        {
-            if (_inventory.HolderItemWearable(_session, listed.Entity, listed.Facts.Kind) is not { } facts) return null;
-            worn[(EquipmentSlot)listed.Facts.InventoryLocation] = facts.Item;
-        }
-        return EquipmentRules.CheckWear(wearable.Item, slot, wearer, worn);
-    }
+    public EquipmentRefusal? MerchantWearRefusal(SessionWearableItem wearable, EquipmentSlot slot) => AreaHolderWear.Refusal(_session, _inventory, Merchant.Entity, wearable, slot);
 
     /// <summary>
     /// ARC-UI-2138 (0x575360 with the location 1000 + slot, executor 0x578EA0 → 0x461CA0 → 0x466640; ledger IW35, BW5): the hero sells one of its items, worn or in its pack, onto a slot of the merchant's doll and the merchant wears it: the sale rules of
@@ -506,7 +515,7 @@ public sealed class AreaBarter
         var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
         // A filled slot and the wear test come before the drop (0x573850), so a slot that refuses the item draws no quote.
-        if (_session.QueryNpcHolder(Merchant.Entity)?.Holder.Items.Any(item => item.Facts.Worn && item.Facts.InventoryLocation == (int)slot) == true) return Refused("");
+        if (AreaHolderWear.Filled(_session, Merchant.Entity, slot)) return Refused("");
         var test = MerchantWearRefusal(wearable, slot);
         // NOT READY: a merchant the host cannot describe (no wearer, a worn item without wear facts) takes nothing, and says so (the original's wear test refusal alone is silent).
         if (test is null) return Refused("the merchant's wear values are not known here");
@@ -593,22 +602,25 @@ public sealed class AreaBarter
     /// ARC-UI-1740 (0x579B60, ledger BT6): the hero bets <paramref name="entity"/>, a merchant's item. The gate runs again with its text off, so a refused bet
     /// is silent (the text the hover showed stays). Then the session's bet (<see cref="GameSessionOwner.Gamble"/>): a win moves the item for nothing and costs the
     /// merchant reaction (<see cref="GamblingRules.WonReaction"/>), a loss only charges its price × count (ARC-UI-2215: the move block of 0x578EA0 is skipped, the item stays in the merchant's list; the surplus
-    /// gift of a generous price still lifts the reaction of a merchant in love, as a buy's does). A stack goes whole (the window's rule). The roll for the next bet is thrown in the same step.
+    /// gift of a generous price still lifts the reaction of a merchant in love, as a buy's does). The roll for the next bet is thrown in the same step.
     /// </summary>
-    public AreaBarterGambleResult Gamble(string entity)
+    /// <param name="units">The units of a stack the hero stakes, as answered to the question of <see cref="AskStake"/>; null stakes all. A count the stack has not is no bet.</param>
+    /// <param name="thrown">The throw <see cref="AskStake"/> made before the question.</param>
+    public AreaBarterGambleResult Gamble(string entity, int? units = null, SessionGambleThrow? thrown = null)
     {
         var view = View();
-        var (gate, line, price) = BetGate(view, entity);
-        if (!gate.Allowed || line is null) return new(gate, null, false, 0, 0, "");
+        var (gate, ware, price) = BetGate(view, entity);
+        if (!gate.Allowed || ware is null || Counted(ware, units) is not { } line) return new(gate, null, false, 0, 0, "");
+        thrown ??= ThrowBefore();
         // ARC-UI-2139: a worn item is taken off the merchant's slot (0x461CA0 → 0x467860 → 0x467CB0), from the merchant itself, never from a substitute container.
         var worn = view.WornWares.Any(item => item.Entity == entity);
         var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn ? null : Merchant.Container,
             WornItem: worn, NpcWearer: worn ? _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity) : null);
-        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
+        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), thrown);
         if (!result.Settled)
         {
-            // The gate read the price of one unit; the coins for the whole stack are asked here, and the merchant says so (category 4, 0x57973E).
-            if (result.Move?.Failure == GameSessionFailure.GoldShort)
+            // The gate read the price of one unit; the session asks the coins for every unit staked, and the merchant says so (category 4, 0x57973E).
+            if (result.Failure == GameSessionFailure.GoldShort)
                 return new(gate, result, result.Won, 0, 0, BetLine(GamblingRules.LineCategory(GambleRefusal.TooPoor), price * line.Count));
             if (result.Move is { } stake) NoteRefused(stake);
             return new(gate, result, result.Won, 0, 0, (result.Move is { } move ? $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}" : $"refused: {result.Failure}") + PrintedOf(result)) { Line = null };
@@ -630,6 +642,17 @@ public sealed class AreaBarter
         return new(gate, result, result.Won, result.Paid, change, said + PrintedOf(result)) { Line = said };
     }
 
+    /// <summary>
+    /// The quantity question of a bet (0x578AEA to 0x578B69, ledger R6496-1): the stack of more than one unit released on the bet box, or null when the bet needs no question or the gate refuses it.
+    /// The original has thrown by then (<see cref="ItemRuleProfile.UnsettledBetUsesRoll"/>), and that throw decides the bet however the question is answered.
+    /// </summary>
+    public AreaBarterStake? AskStake(string entity) =>
+        BetGate(View(), entity) is { Gate.Allowed: true, Line: { Stack: true, Count: > 1 } line } ? new(line, ThrowBefore()) : null;
+
+    // Null in Steamwoven, and when nothing could be thrown: then the session's bet throws, or tells why it cannot.
+    private SessionGambleThrow? ThrowBefore() => _session.Rules.Items.UnsettledBetUsesRoll
+        && _session.ThrowGamblingBet(_session.Version, _merchantGambling?.Invoke()?.Level ?? 0) is { Check: not null } thrown ? thrown : null;
+
     // ARC-UI-1824: the lines a won item's move scripts printed follow the report.
     private static string PrintedOf(SessionGambleResult bet) => bet.Move is { } move ? AreaInventoryHost.Printed(move) : "";
 
@@ -637,11 +660,11 @@ public sealed class AreaBarter
     /// ARC-UI-1824: the trade's report. The lines the trade's item scripts printed (insert item, remove item, wield off) follow the text as the loot window's do
     /// (<see cref="AreaInventoryHost.Printed"/>), for a refused trade too (a script that ran before the refusal may have printed). A finished trade says nothing on the
     /// quote line (0x578EA0, ledger R5756-7): <paramref name="quote"/>, the item's own from the drop, stands there. So does a refused one, whose reason the hero reads in the message window
-    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2) unless <paramref name="silent"/>; only the no-money line is the merchant's.
+    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2); a right release asks before the move, <see cref="RefusedBeforeLift"/>. Only the no-money line is the merchant's.
     /// </summary>
-    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null, bool silent = false)
+    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null)
     {
-        if (!silent) NoteRefused(result);
+        NoteRefused(result);
         var trade = SettleWithoutPrinted(direction, line, result);
         return trade with { Text = trade.Text + AreaInventoryHost.Printed(result), Line = !trade.Moved && direction == TradeDirection.PcBuys && result.Failure == GameSessionFailure.GoldShort ? trade.Text : quote };
     }

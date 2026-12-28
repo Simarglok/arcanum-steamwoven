@@ -46,6 +46,7 @@ Requirements: [FR-ITEM-013](../requirements/items-economy.md#fr-item-013) (trade
 | Follower (BT6) | A follower's window (the NPC's leader is the PC) has no prices: items and coins move both ways for nothing, with no reaction change (coins only here: at a merchant their price of 0 puts them back, [R6453-1](../research/ledger/ARC-UI-6453.md)). The bet is the exception (ARC-UI-1808, GB6): its gate and a lost bet read the ordinary buy quote (the loss takes no item, as everywhere), and a won bet costs the follower reaction as it does a merchant's. | `AreaBarterMerchant.Follower` |
 | Substitute container (BT4, BT11) | An NPC with no leader whose field 0x126 names a container within 20 tiles (Chebyshev) shows and fills that container instead of its own list; a follower or a leader-led NPC has none. A monster generator's copy uses the container its generator names ([R6391-1](../research/ledger/ARC-WORLD-6391.md)). | `AreaInventoryHost.Substitute`, `AreaBarterMerchant.WithSubstitute` |
 | Open stock (BT11) | At every open the container's gold piles move onto the merchant in list order (each destroyed, the merchant's first pile grows; a merchant without one gets a new pile), then, without a PC leader, every entry of the merchant's and the container's lists gets the identified flag 0x1 (worn and gold included). | `GameSessionOwner.OpenBarter`, `AreaBarter.Open` |
+| Place of a sold item ([R6522-1](../research/ledger/ARC-UI-6522.md)) | A dragged item lies on the released cell of the shown grid (the merchant's or its container's) when it fits there, else on the first free place; a stack and a right release take the first free place. | `AreaBarter.Sell`, `BarterSell` with `cell` |
 | Container trades (BT5) | A bought item comes out of the container, a sold item goes into it (ammunition joins its first stack of the prototype, in both modes, R5773-2); the coins are paid to and by the merchant, never the container. A sale of a whole item outside a follower's window marks it identified (units of ammunition are not marked: no complexity, no effect). | `BarterBuy`/`BarterSell` with `container`, `identify` |
 | Dealer test (BT8) | The merchant's own buy list, else its substitute container's (the container's inventory source, field 0x3D). | `AreaBarterMerchant.Deals` |
 | Identified (BT4, WB7) | The identified test (0x464370) reads the stored flag or the session's; the worth of an unidentified magickal item is 300. | `QueryItemIdentified`, `AreaBarter` lines |
@@ -117,12 +118,13 @@ text of each goes to `AreaBarterText.Message` (the diagnostic window) and the lo
 | The hero has no strength or room for a ware, or is a technophobe; the ware or the sold item has the no-drop flag; the merchant or its container has no strength or room | 101, 102, 115 or 111, once (`GameSessionOwner.NoteHeroTransferRefusal`), in the opening shop through `AreaScriptMessages.ShopEntries` |
 | The hero's own slot: the wear test, a no-drop item, an occupant the pack cannot take back | 100 + the code (`AreaHeroWear`) |
 | The merchant's slot, any other occupant, a transfer script's refusal | none |
-| A right-released ordinary ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; a stack still takes the path of the drag ([#6496](https://github.com/Simarglok/arcanum-steamwoven/issues/6496)) |
+| A right-released item or stack the merchant or its container has no strength or room for | 101 or 102, before the quote, the price and the quantity question (`AreaBarter.RefusedBeforeLift`); nothing moves |
+| A right-released ware or stack the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; asked at the same place, with the whole stack |
 
-A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A stack the hero cannot pay after a lost bet draws the merchant's line of category 4 with the total.
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A bet whose price for the units staked is above the hero's coins is refused, a winning one too, with the merchant's line of category 4 and the total ([R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
 
-NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
+NOT READY: a sale dragged into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -404,9 +406,10 @@ The lines come from the player's generated NPC files (one draw each); without th
 
 A release on the box bets (`AreaBarter.Gamble`, the session's `GameSessionOwner.Gamble`): the Gambling check of the hero against the merchant's level
 on the saved d100; a win moves the item for nothing and costs the merchant the item's worth in reaction (`GamblingRules.WonReaction`), a loss only charges the
-unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: the item stays with the merchant, also a worn one on its slot). A stack goes whole. The saved roll is thrown at the first barter window (`GameSessionOwner.EnsureGamblingRoll`), the
+unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: the item stays with the merchant, also a worn one on its slot). A stack of more than one unit first asks how many are staked (`AreaBarter.AskStake`, 0x578AEA to 0x578B69), in the quantity window a trade uses; Cancel and 0 bet nothing. The saved roll is thrown at the first barter window (`GameSessionOwner.EnsureGamblingRoll`), the
 check's own draw replaces it for the next bet, and the roll is part of the snapshot (schema 101). A refused move or payment (no room for the won item, a script, too few coins for
-a lost stack) leaves the roll, the generator and the fate as they were.
+the units staked, won or lost), like Cancel and 0, leaves the roll, the generator and the fate as they were in Steamwoven; under the Original rules the bet is thrown at the release and they are used up
+(`ItemRuleProfile.UnsettledBetUsesRoll`, [R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
 ### Gambling in the opening shop (ARC-UI-1806)
 

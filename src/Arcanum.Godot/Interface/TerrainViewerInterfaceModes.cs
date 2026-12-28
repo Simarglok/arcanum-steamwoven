@@ -28,6 +28,9 @@ public partial class TerrainViewerApp : IFateWindowPort
     private protected readonly ViewerSound _sound;
     /// <summary>The fall and the lying body; their old names are in TerrainViewerFallenBodiesPort.cs.</summary>
     private protected readonly ViewerFallenBodies _fallen;
+    /// <summary>The item on the game cursor and the hero's throw; their old names are in TerrainViewerHeldThrowPort.cs.</summary>
+    private protected readonly ViewerCursorItem _cursorItem;
+    private protected readonly ViewerHeroThrow _heroThrow;
 
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
@@ -41,6 +44,8 @@ public partial class TerrainViewerApp : IFateWindowPort
         _bodies = new(_scene, this);
         _sound = new(_scene, this, _eyeCandy);
         _fallen = new(_scene, this);
+        _cursorItem = new(_scene, this, _sound);
+        _heroThrow = new(_scene, this, _sound, _cursorItem);
         _fate = new(_scene, this);
         _windows = new(_fate);
     }
@@ -52,6 +57,7 @@ public partial class TerrainViewerApp : IFateWindowPort
     bool IFateWindowPort.QuitAsking => QuitAsking;
     bool IFateWindowPort.HeroDeathCovering => HeroDeathCovering;
     bool IFateWindowPort.OptionsOpen => _mainMenu is { Window: AreaMenuWindow.Options };
+    ObjectMark? IFateWindowPort.CarriedGame => ObjectMark.Of(_mapHandoff?.Adopted);
     bool IFateWindowPort.OtherWindowOpen => AnyWindowOpen || MainMenuOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
     void IFateWindowPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IFateWindowPort.PlayBarSound(int id, string what) => PlayBarSound(id, what);
@@ -372,13 +378,14 @@ public partial class TerrainViewerApp : IFateWindowPort
         return true;
     }
 
-    /// <summary>ARC-DEV-201: <see cref="AreaInterfaceRules.OutsideGameView"/> at the whole factor the viewer draws the screen at, centred. The original tests the
+    /// <summary>ARC-DEV-201: <see cref="AreaInterfaceRules.OutsideGameView"/> on the screen as the viewer draws it (<see cref="AreaOverWorldScreen"/>). The original tests the
     /// coordinates, not whether the bars are drawn, so the strips count while the world map and the reading window hide the bars.</summary>
     private bool OutsideGameViewWindow(Vector2 position)
     {
         var size = GetViewport().GetVisibleRect().Size;
-        var factor = AreaGameBarPanel.ScreenFactor(size);
-        return AreaInterfaceRules.OutsideGameView(position.X, position.Y, size.Y, factor, AreaGameBarPanel.ScreenLeft(size, factor));
+        var (origin, scale) = AreaOverWorldScreen.Frame(size);
+        var (top, bottom) = AreaOverWorldScreen.Edges(size);
+        return AreaInterfaceRules.OutsideGameView(position.X, position.Y - top, bottom - top, scale, origin.X);
     }
 
     private protected string StackText() => string.Join(">", _interfaceWindows.Stack.Modes);

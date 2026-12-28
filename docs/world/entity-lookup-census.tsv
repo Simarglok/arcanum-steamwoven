@@ -1,5 +1,4 @@
 file	member	lookup	count	verdict	reason
-src/Arcanum.Godot/Ai/TerrainViewerAi.cs	AiLedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
 src/Arcanum.Godot/Ai/TerrainViewerAi.cs	ScriptNpcFacing	scene-npc	1	right	a companion is asked of its group first (its own facing); the scene list answers for the other NPCs
 src/Arcanum.Godot/Items/TerrainViewerAreaContainerLoot.cs	CloseContainer	row	1	never	a container of the shown map
 src/Arcanum.Godot/Hud/TerrainViewerAreaFloaters.cs	BubbleOwnerGone	row	1	right	an object of the map by its row, every other one by IAreaKnownObjects.Gone
@@ -36,6 +35,7 @@ src/Arcanum.Session/Items/GameSessionBarter.cs	TakeFromContainer	actor-seed	1	ne
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CanLayAway	actor-seed	1	right	the seed the body is laid on; the holder itself is found by NpcHolderSeed
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CompanionBodyCell	record-of-map	1	right	the cell recorded on the map the body lies on, found by identity before
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	FullBodyWalk	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
+src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	ListedWithoutDestroyScript	actor-seed	1	right	the seed of the map the body belongs to, found by identity before
 src/Arcanum.Session/Combat/GameSessionCritical.cs	NpcItemSeed	actor-seed	1	right	an item it does not list is read by NpcThrownFacts from its own row (ARC-WORLD-5733)
 src/Arcanum.Session/Items/GameSessionDecay.cs	LiesLoose	actor-seed	1	never	an item on the ground of the map
 src/Arcanum.Session/Items/GameSessionDestroyDrop.cs	PlanHolderDestroyDrop	actor-seed	1	right	the seed the items fall on; the holder is found by identity
@@ -67,8 +67,9 @@ src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	AttachedItemRow	actor-seed
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	RowUnread	actor-seed	1	right	only tells whether the listing is still to be read; the item is found by AttachedItemRow
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	WithMoveScripts	actor-seed	1	right	the seed of the holder, found by identity before
 src/Arcanum.Session/Items/GameSessionSpillGenerated.cs	PlanBreakGeneration	actor-seed	1	never	the content of a broken container
-src/Arcanum.Session/Items/MapPileDecay.cs	IsPile	actor-seed	1	never	a junk pile of the map's data; a companion or a created critter is no container
 src/Arcanum.Session/Items/MapPileDecay.cs	Lies	actor-seed	1	never	the pile of the map the decay event names; an item no container holds is answered before
+src/Arcanum.Session/Items/MapPileDecay.cs	Pile	actor-seed	1	never	a junk pile of the map's data; a companion or a created critter is no container
+src/Arcanum.World/Ai/AreaAiAssembly.cs	LedOut	row	1	right	the row only tells an NPC of the shown map that left it; a companion is asked in the group first
 src/Arcanum.World/Ai/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, else the key of a companion or created critter the host runs
 src/Arcanum.World/Ai/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
 src/Arcanum.World/Ai/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone

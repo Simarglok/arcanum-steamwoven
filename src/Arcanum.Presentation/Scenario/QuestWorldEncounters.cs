@@ -91,21 +91,25 @@ public sealed partial class QuestWorld
     private long _createdRevision = -1;
     private ContentPrototypes? _createdPrototypes;
 
+    // The reader of the session's created critters (the viewer's CreatedCrittersOf), made once per session.
+    private AreaCreatedCritters CreatedReader()
+    {
+        _createdPrototypes ??= ContentPrototypes.Open(_stack);
+        if (_created is not null && ReferenceEquals(_createdSession, Session)) return _created;
+        _createdSession = Session; _createdRevision = -1;
+        return _created = new AreaCreatedCritters(Session, _createdPrototypes.Read, (entity, map) => Inventory.Resolver.Resolve(entity, map) is { Status: RecordStatus.Found, Record: { } record } ? record.Row : null);
+    }
+
     internal void SyncCreatedCritters()
     {
         if (_ai is not { } host) return;
-        _createdPrototypes ??= ContentPrototypes.Open(_stack);
-        if (_created is null || !ReferenceEquals(_createdSession, Session))
-        {
-            _createdSession = Session; _createdRevision = -1;
-            _created = new AreaCreatedCritters(Session, _createdPrototypes.Read, (entity, map) => Inventory.Resolver.Resolve(entity, map) is { Status: RecordStatus.Found, Record: { } record } ? record.Row : null);
-        }
+        var created = CreatedReader();
         var revision = Session.Version.Revision;
         if (revision == _createdRevision && ReferenceEquals(_createdHost, host)) return;
         _createdRevision = revision; _createdHost = host;
         var map = new SessionMapId(MapNumber);
-        Inventory.Resolver.SetCreated(_created.Maps(map));
-        var npcs = _created.Npcs(map);
+        Inventory.Resolver.SetCreated(created.Maps(map));
+        var npcs = created.Npcs(map);
         host.SyncCreated(npcs);
         foreach (var npc in npcs) Talk.AdmitCreated(npc.Row, out _); // ARC-SCRIPT-4626: the viewer's AdmitCreatedSpeakers
     }

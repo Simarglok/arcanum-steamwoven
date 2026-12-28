@@ -94,13 +94,13 @@ public sealed partial class GameSessionOwner
         return HolderFreeSlotFor(holder, item, container) >= 0;
     }
 
-    // The first free place of the holder's grid for the item (InventoryGridRules.HolderFreeSlot over the list without the item's own entry), -1 when none.
-    private int HolderFreeSlotFor(string holder, SessionInventoryItem item, bool container)
+    // The wanted or the first free place of the holder's grid for the item (InventoryGridRules.HolderFreeSlot over the list without the item's own entry), -1 when none.
+    private int HolderFreeSlotFor(string holder, SessionInventoryItem item, bool container, int? wanted = null)
     {
         var list = (QueryHolderItems(holder) ?? []).Where(listed => listed.Entity != item.Entity)
             .Select(listed => { var (listedWidth, listedHeight) = GridSize(listed.Entity); return new InventoryGridRules.HolderListItem(listed.Facts.InventoryLocation, listedWidth, listedHeight); }).ToArray();
         var (width, height) = GridSize(item.Entity);
-        return InventoryGridRules.HolderFreeSlot(list, container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows, width, height);
+        return InventoryGridRules.HolderFreeSlot(list, container ? InventoryGridRules.ContainerRows : InventoryGridRules.CritterRows, width, height, wanted);
     }
 
     /// <summary>
@@ -111,14 +111,14 @@ public sealed partial class GameSessionOwner
     /// no worn item, gold pile or key (the original's insert folds those into the coin count and the key ring: the key fold 0x466A00 and the key-ring merge 0x466AA0 run only for a holder that is no container, no list place). ARC-AI-1753:
     /// with <paramref name="container"/> a container's list takes every kind of item, the key too (those two branches are skipped for a container, the slot is written at 0x4668D1..0x4668E8
     /// whatever the item's type), in its 96 rows; a gold pile that joins a same-prototype pile is no entry of its own and the callers do not come here. No place found, or a save already keeping the slots of
-    /// <see cref="SessionInventoryState.MaxHolderSlots"/> other holders leaves the item without one (the earlier first-free-place derivation answers for it). Writes no revision (the caller's insert holds the one).
+    /// <see cref="SessionInventoryState.MaxHolderSlots"/> other holders leaves the item without one (the earlier first-free-place derivation answers for it). <paramref name="wanted"/>, the released cell, is taken when it is free (R6489-1). Writes no revision (the caller's insert holds the one).
     /// </summary>
-    private void StoreInsertPlace(string holder, string item, bool container = false)
+    private void StoreInsertPlace(string holder, string item, bool container = false, int? wanted = null)
     {
         if (QueryHolderItems(holder)?.FirstOrDefault(listed => listed.Entity == item) is not { } listed) return;
         if (!container && (listed.Facts.Worn || listed.Facts.Kind.Type is SessionItemType.Gold or SessionItemType.Key)) return;
         if (!_inventory.CanLayIn(holder)) return;
-        var slot = HolderFreeSlotFor(holder, listed, container);
+        var slot = HolderFreeSlotFor(holder, listed, container, wanted);
         if (slot < 0) return;
         _inventory.LayInHolder(holder, item, slot);
     }

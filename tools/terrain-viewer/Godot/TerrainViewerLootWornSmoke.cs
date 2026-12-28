@@ -101,8 +101,10 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-UI-1918 loot-worn {await HeroDollWindowStepAsync(grid, panel.ViewForSelfTest!, "loot")} heroWorn={heroWorn.Length}");
             // ARC-UI-1925 (IW35, IW45): the cross-holder moves of the hero's doll slots: the item taken by the drag worn on a free hero slot, given to the body and taken and worn again.
             GD.Print($"ARC-UI-1925 loot-worn {(dragged is null ? "not driven (no item taken by the drag)" : await HeroDollLootMovesStepAsync(grid, panel, session, body.Entity, mapId, dragged))}");
+            GD.Print($"ARC-UI-6489 loot-worn {(dragged is null ? "release not driven" : await LootReleaseStepAsync(grid, panel, session, body.Entity, mapId, dragged, wornSlot.Slot))}");
             GD.Print($"ARC-UI-6260 loot-worn {(dragged is null ? "loot swap not driven" : await LootSwapSoundsAsync(grid, panel, session, body.Entity, dragged))}");
             GD.Print($"ARC-UI-6393 loot-worn give coins={await GiveCoinsThroughWindowAsync(Require)}");
+            GD.Print($"ARC-UI-6514 loot-worn coins on the hero's doll {await CoinsOnHeroDollStepAsync(grid, panel, session, body.Entity)}");
             // ARC-UI-1924 (IW46): the hero's hot spots of the same window (hidden until its doll toggle is set).
             GD.Print($"ARC-UI-1924 loot-worn {await StatHotSpotsStepAsync(grid, panel.ViewForSelfTest!, "loot")}");
         }
@@ -147,7 +149,12 @@ public partial class ViewerToolsApp
             return aid;
         }
         await DrawnAsync();
+        var heldAtSave = HoldForPutBackSounds(session);
+        require(heldAtSave is not null, "the hero holds something that can be lifted");
         QuickSave();
+        require(_gameCursorItem is null, "the quick save puts the held item back");
+        RequireHeardItemSounds("a quick save with an item on the game cursor", $"drop {heldAtSave}");
+        GD.Print($"ARC-UI-6502 put back at the quick save: {heldAtSave}");
         var heldAtLoad = HoldForPutBackSounds(session);
         QuickLoad();
         for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

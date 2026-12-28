@@ -69,7 +69,7 @@ public partial class TerrainViewerApp
     /// <summary>The chart cell under the pointer, or null off the map.</summary>
     private CellCoord? PointerCell()
     {
-        if (_canvas is null) return null;
+        if (_canvas is null || _composition.BesideHd(GetViewport().GetMousePosition(), GetViewport())) return null;
         var chart = _canvas.GetGlobalTransformWithCanvas().AffineInverse() * GetViewport().GetMousePosition();
         return AreaCellPicking.Pick(new(chart.X, chart.Y));
     }

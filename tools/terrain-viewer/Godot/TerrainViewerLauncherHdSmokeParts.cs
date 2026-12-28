@@ -4,9 +4,9 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-DEV-4425: the smoke and probe members that were in TerrainViewerLauncherHd.cs; the game names none of them.
+// ARC-DEV-4425: the smoke and probe members of the launcher's HD lines; the game names none of them.
 public partial class ViewerToolsApp
 {
     /// <summary>The self-test's way to give the folder the dialog would return.</summary>
-    internal void LauncherHdPackFolderForSelfTest(string folder) => LauncherHdPackFolderChosen(folder);
+    internal void LauncherHdPackFolderForSelfTest(string folder) => _launcherHd!.PackFolderChosen(folder);
 }

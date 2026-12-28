@@ -2,8 +2,8 @@
 
 Issue [#6519](https://github.com/Simarglok/arcanum-steamwoven/issues/6519), part of the Steamwoven interface epic
 [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446). It follows the path of the [text font pilot](hd-text-fonts-pilot.md)
-(ART 229) for the eight fonts that still use the Codex redraw. **The game is not changed**; the viewer still draws the fonts of the
-[font note](steamwoven-interface-fonts.md).
+(ART 229) for the eight fonts that still use the Codex redraw. The game draws the choice since ARC-UI-6533
+([font note](steamwoven-interface-fonts.md#the-fonts-of-the-places-arc-ui-6533)); this page keeps the comparison.
 
 **Owner's request (2026-12-28):** find similar ready fonts for the Codex ones, take the nearest, and compare original, Codex and found fonts.
 The measure is the original: the owner wants strokes thinner than the older HD fonts (2026-11-19), but not paler than the original.
@@ -69,7 +69,7 @@ Judgements from the shapes; the file name is only a lead. For 27, 327 and 171 th
 
 All from the [Google Fonts repository](https://github.com/google/fonts) under the **SIL Open Font License 1.1** (use, change, bundling and redistribution
 allowed; not sold alone; a changed version may not use a Reserved Font Name). Paths, SHA-256 and copyright lines: `interface_candidates` in
-[`candidates.json`](../../tools/font_pilot/candidates.json). Every one has all characters the game's texts of its role need. No font file is in git until the owner has chosen.
+[`candidates.json`](../../tools/font_pilot/candidates.json). Every one has all characters the game's texts of its role need. The files are in git since ARC-UI-6554.
 
 | Font, version | For ART | Source folder | Copyright notice of the licence file, without addresses | Reserved Font Name |
 | --- | --- | --- | --- | --- |
@@ -96,7 +96,8 @@ allowed; not sold alone; a changed version may not use a Reserved Font Name). Pa
 
 Taken on 2026-12-28 from the pinned commit into the ignored `local/font-pilot/fonts/`, for comparison only. **The project's MIT licence does not cover any of these fonts**: each stays under
 its own SIL Open Font License 1.1, which allows non-commercial and commercial use, passing on with a program and changes (a changed version stays under the OFL and drops a Reserved Font Name).
-The chosen one, EB Garamond (ART 28 and 483), goes into git with its `OFL.txt` and an entry in `THIRD-PARTY-NOTICES.md` in the wiring task.
+The chosen one, EB Garamond (ART 28 and 483), is in git with its `OFL.txt` ([`assets/fonts/ebgaramond/`](../../assets/fonts/ebgaramond/README.md), ARC-UI-6533); the others are too, as the player's choice
+([`assets/fonts/`](../../assets/fonts/), ARC-UI-6554).
 
 ### Rejected
 
@@ -161,7 +162,7 @@ original's step and at the place of its ink. *Likeness* is the correlation with 
 | 171 | Cloister Black, 17 | 96 | 98 | 97 | 98 | 88 % | 95 % |
 | 371 | Caslon Antique, 32.5 | 95 | 93 | 96 | 90 | 86 % | 92 % |
 
-- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in x; it still differs in the `$` of 27. At the 15 pixels of 27 the original was fitted to the pixel
+- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in x and `$`. At the 15 pixels of 27 the original was fitted to the pixel
   grid, so its small letters are 9 % taller and its strokes stronger than Morpheus drawn plainly: there CODEX is nearer in weight and height.
 - **171: Cloister Black is the original's typeface;** all ten digits agree. `/` and `+` differ, and `<`, `>` and `\` are other characters in this copy. It lacks the soft hyphen and µ.
 - **371: Caslon Antique is the same design in another drawing.** Its g hangs lower, the dot of i is lower, capitals are 5 % taller, and brackets, quotes and most signs differ. It lacks € and µ.
@@ -176,8 +177,16 @@ ARC-UI-6527, accepted by the owner and installed on 2026-12-28: 43 frames of the
 - **171:** whole `À Á Â ® ± µ ¢ ¾`.
 
 Likeness to the original is at least 95 for all of them but `A` 93, `a` 95 (94.8), `H` 94 of 327 and `?` 93 of 27: the strokes of the Codex drawings are thinner than the original's, and heavier ones would stand out among their neighbours.
-The dots are sized so that their ink with the gain of the drawing (1.5 for 27, 2.2 for 327) is about that of the original (up to 12 % more in the comma, semicolon and quotes of 327). The other accented letters of 327 and 27 still have one bar and round dots ([#6544](https://github.com/Simarglok/arcanum-steamwoven/issues/6544)).
+The dots are sized so that their ink with the gain of the drawing (1.5 for 27, 2.2 for 327) is about that of the original (up to 12 % more in the comma, semicolon and quotes of 327).
 `frame_edges.py` ([how](../workflow/hd-font.md)) reported two accents of 327 as lost before the install and nothing after it. The frames, the scripts that drew them and the plan are local: `local/hd-font/repairs-ARC-UI-6527/` of the main checkout.
+
+ARC-UI-6544, accepted by the owner and installed on 2026-12-28 in the same way: 36 more frames, 22 of 327 and 14 of 27.
+
+- **327:** two thin lines in `Ä Ã Å Æ à á â ã ä å æ`; diamonds on `Ä Ë Ï Ö Ü ä ë ï ö ü ÿ` and in `¡ ¿`.
+- **27:** diamonds on the same letters and in `¡ ¿`; `$` is an S with one straight line.
+
+The dots of all capitals of a font stand at one height, those of all small letters at another. Likeness is at least 95 but for the letters built on A of 327: `Å` 89, `Ä Ã á â` 92, `ä` 94, `à å` 95 (94.9); each is nearer than its Codex drawing was.
+The common height of the dots costs `Ë ï ü ÿ` of 327 and `Ï` of 27 up to one point. Local files: `local/hd-font/repairs-ARC-UI-6544/`.
 
 ## Measures
 

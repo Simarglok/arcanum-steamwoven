@@ -340,6 +340,7 @@ Arcanum.Session,QueryHeroDollRatings,,exempt,host
 Arcanum.Session,QueryHeroEffectiveAge,,exempt,host
 Arcanum.Session,QueryHeroFate,,pending,
 Arcanum.Session,QueryHeroHaggle,,pending,
+Arcanum.Session,QueryHeroInsertVerdict,GameSessionOwner,exempt,host
 Arcanum.Session,QueryHeroLight,,pending,
 Arcanum.Session,QueryHeroScriptStat,,pending,
 Arcanum.Session,QueryHolderRoom,,exempt,host
@@ -991,6 +992,7 @@ Arcanum.World,Give,,exempt,host
 Arcanum.World,GiveMastery,,pending,
 Arcanum.World,GiveNpcPrototypeItem,,exempt,host
 Arcanum.World,GoalEnded,,pending,
+Arcanum.World,GoesBack,,exempt,host
 Arcanum.World,Gone,,exempt,reference
 Arcanum.World,Grenade,,pending,
 Arcanum.World,GridInsertCheck,,exempt,host
@@ -1019,6 +1021,7 @@ Arcanum.World,HitObjectFocus,,exempt,reference
 Arcanum.World,HitReached,,pending,
 Arcanum.World,HitScripts,,exempt,host
 Arcanum.World,HolderImage,,pending,
+Arcanum.World,HolderItemWearTested,,exempt,host
 Arcanum.World,HolderPortrait,AreaInventoryHost,exempt,host
 Arcanum.World,HolderPortrait,AreaLootArtLayout,exempt,host
 Arcanum.World,HostileToHero,,pending,
@@ -1046,6 +1049,7 @@ Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
 Arcanum.World,IsInDialog,,exempt,host
+Arcanum.World,IsLeftOut,,exempt,host
 Arcanum.World,IsMonsterOfType,,exempt,host
 Arcanum.World,IsProwling,,exempt,host
 Arcanum.World,IsSurrendered,,exempt,host
@@ -1160,6 +1164,7 @@ Arcanum.World,Play,,pending,
 Arcanum.World,PlayTrapFired,,exempt,host
 Arcanum.World,Portal,,pending,
 Arcanum.World,Press,,pending,
+Arcanum.World,PressedSleeper,,exempt,host
 Arcanum.World,PreviewHover,,exempt,host
 Arcanum.World,ProcessTurn,,pending,
 Arcanum.World,Push,,exempt,host
@@ -1305,6 +1310,7 @@ Arcanum.World,SubstituteContainer,,pending,
 Arcanum.World,SubstituteItems,,exempt,host
 Arcanum.World,SubturnsEnded,,pending,
 Arcanum.World,Support,,pending,
+Arcanum.World,Take,AreaLootMoves,exempt,host
 Arcanum.World,TakeSoundBegins,,exempt,host
 Arcanum.World,TakeSoundCycles,,exempt,reference
 Arcanum.World,TakingDamageStops,,exempt,host

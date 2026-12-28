@@ -10,7 +10,7 @@
 Coins and ammunition are given by another function (R5773-2), so the pile of the map's data follows `StackGivenToPileStays` as the session's piles do: no event in Original, two days in Steamwoven.
 A stack that grows follows `MergedStackKeepsOldDecay`. What the map's data put into the pile has no event until someone takes it and gives it back.
 
-Not built: the pile does not dissolve at once when a decay leaves one item or none, and a pile with a given item in it does not dissolve when its window closes ([#6495](https://github.com/Simarglok/arcanum-steamwoven/issues/6495)).
+The pile's own dissolve after a decay and at the close is [R6495-1](ARC-WORLD-6495.md).
 An item given before this change, in an older save, keeps lying there: it has no event until it is moved.
 
 Where a player meets it: 15 junk piles lie on 10 interiors, the Crash Site cave's among them.

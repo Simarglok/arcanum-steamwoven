@@ -22,16 +22,12 @@ public partial class TerrainViewerApp
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         string Back(string why) => $"{name} went back to its place ({why})";
-        var kind = InventoryItemKind(session, item);
-        if (kind is not { } itemKind || kind is { Type: SessionItemType.Gold or SessionItemType.Ammo })
-        { RenderHeroDollMove(holder, Back(kind is null ? "no facts" : "a stack is NOT READY here")); return; }
-        if (_inventoryHost.HolderItemWearable(session, item, itemKind) is not { } wearable)
-        { GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test"); RenderHeroDollMove(holder, Back("cannot be worn there")); return; }
-        // The wear rules (two-handed weapon against a shield, race and gender of an armour) refuse before anything moves, as the original's wear test does.
-        if (AreaHeroWear.Refusal(session, wearable, slot, HeroWearArt(session)) is var refusal and not EquipmentRefusal.None)
+        // The wear test (the slot, a two-handed weapon against a shield, race and gender of an armour) refuses before anything moves, coins and ammunition too, and the player reads its line.
+        var refusal = InventoryItemKind(session, item) is { } kind ? AreaLootMoves.RefusedOnHeroSlot(session, _inventoryHost, item, kind, slot, HeroWearArt(session)) : null;
+        if (refusal is not EquipmentRefusal.None)
         {
-            GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear rules: {refusal}");
-            RenderHeroDollMove(holder, Back($"cannot be worn: {refusal}"));
+            GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test: {refusal?.ToString() ?? "no facts"}");
+            RenderHeroDollMove(holder, Back(refusal is null ? "no facts" : $"cannot be worn: {refusal}"));
             return;
         }
         var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
@@ -43,7 +39,7 @@ public partial class TerrainViewerApp
             PickPocketAttempt(PickPocketDirection.Steal, item);
             return;
         }
-        var looted = _inventoryHost.Loot(session, holder, item);
+        var looted = AreaLootMoves.Take(session, _inventoryHost, holder, item);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
         var (result, message) = WearHeroItem(session, item, slot, name);
@@ -64,9 +60,8 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-UI-1925 (the loot window, mode 2; IW35, IW36): the hero's item, worn or in its pack, released on the holder's grid (or right-released) goes into the holder: the move executor removes it with the
-    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. PROJECT: the item goes to the holder's first free place, not the released cell. More than one
-    /// coin or unit of ammunition asks how many (QW1), and one goes at once.
+    /// ARC-UI-1925 (the loot window, mode 2; IW35, IW36): the hero's item, worn or in its pack, released on the holder's side (or right-released) goes into the holder: the move executor removes it with the
+    /// full unwear first (the session's move runs the wield-off and remove-item scripts and the unwear spells), then the holder's insert. The item lies on the released cell when it is free there and is worn by the body on a released slot of its doll (ledger R6489-1, R6489-3). More than one coin or unit of ammunition asks how many (QW1), and one goes at once.
     /// </summary>
     private protected void GiveToHolder(AreaInventoryDrop drop)
     {
@@ -76,20 +71,21 @@ public partial class TerrainViewerApp
         var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
         if (kind is null) { RenderHeroDollMove(holder, $"{name} went back to its place (no facts)"); return; }
         // A right release asks the holder before it lifts anything (0x57431D, R5773-4); a drag asks in the move.
-        if (drop.GridSlot is null && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused)
+        if (drop is { GridSlot: null, Slot: null } && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused)
         {
             _sound.MoveAnswered(item, refused); // nothing was lifted, so nothing sounds (R6260-2)
             RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name));
             return;
         }
-        if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
+        if (drop.Slot is null && kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
         {
             var move = new AreaQuantityMove(item, name, null, stack, AreaLootMoves.HeroUnits(session, item, stack)) { GiveTo = holder };
             if (QuantityBar.Ask((int)stack.Type, move.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count); else AskQuantity(move);
             return;
         }
-        var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
-        GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
+        var result = drop.Slot is { } slot ? AreaLootMoves.GiveOnSlot(session, _inventoryHost, holder, item, slot, _inventoryHost.Wearable(session, item, _areaKitWear), ItemTriggersNow())
+            : AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow(), drop.GridSlot);
+        GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} to={drop.Slot?.ToString() ?? drop.GridSlot?.ToString() ?? "-"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
         _sound.MoveAnswered(item, result);
         SyncAreaInventory();
         RenderHeroDollMove(holder, AreaLootMoves.GivenText(result, name));

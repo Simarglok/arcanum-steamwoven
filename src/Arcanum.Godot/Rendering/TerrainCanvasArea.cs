@@ -211,6 +211,13 @@ public partial class TerrainCanvas
         if (ReferenceEquals(_areaRoofs, roofs) && ReferenceEquals(_areaCoveredTiles, coveredTiles) && ReferenceEquals(_areaCovered, coveredBodies)) return;
         _areaRoofs = roofs; _areaCoveredTiles = coveredTiles; _areaCovered = coveredBodies; InvalidateAreaView();
     }
+    /// <summary>The faded walls under a faded roof (<see cref="AreaRoofWalls.LeftOut"/>), not drawn from the next submission, nor is the eye candy on them (null = none).</summary>
+    public void SetAreaWallsLeftOut(IReadOnlySet<AreaObjectKey>? walls)
+    {
+        if (ReferenceEquals(_areaWallsLeftOut, walls)) return;
+        _areaWallsLeftOut = walls; InvalidateAreaView();
+    }
+    private IReadOnlySet<AreaObjectKey>? _areaWallsLeftOut;
     /// <summary>ARC-RENDER-022: the frames of the roofs and covered-tile masks the last submission drew per item.</summary>
     public IReadOnlySet<AreaFrameKey> AreaVisibleRoofFrames => Current(ref _areaVisibleRoofFrames);
     private IReadOnlySet<AreaFrameKey> _areaVisibleRoofFrames = new HashSet<AreaFrameKey>();
@@ -286,7 +293,7 @@ public partial class TerrainCanvas
     private AreaObjectKey? _areaSmokeOmitted;
     // ARC-RENDER-022: a body a roof covers is not drawn (the pick does not test the cover).
     internal bool AreaHiddenOf(AreaDrawCommand command) => command.Identity is { } key && (_areaHidden?.Contains(key) == true || _areaAbsent?.Contains(key) == true
-        || key == _areaSmokeOmitted || _areaCovered?.Contains(key) == true);
+        || key == _areaSmokeOmitted || _areaCovered?.Contains(key) == true || _areaWallsLeftOut is { Count: > 0 } left && (left.Contains(key) || command.PartOwner is { } owner && left.Contains(owner)));
     /// <summary>ARC-WORLD-037 smoke seam: whether a roof covers the body (it is then not drawn, as in the original).</summary>
     internal bool AreaRoofCovers(AreaObjectKey key) => _areaCovered?.Contains(key) == true;
     internal AreaWallFade AreaWallFadeOf(AreaDrawCommand command)
@@ -691,10 +698,9 @@ public partial class TerrainCanvas
             else if (index == highlightIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (AreaHighlightColour, AreaHighlightColour, null, null, null);
             else if (index == ringUnderIndex || index == ringOverIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (ringTint, ringTint, null, null, null);
             else (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = AreaItemLight(command, isActor);
-            // ARC-RES-1978: what the relit look treats the item as (read only while it is on): masks, roofs, the hover highlight and the rings stay as they were.
-            item.RelightKind = mask || roof || index == highlightIndex || index == ringUnderIndex || index == ringOverIndex ? AreaRelight.KindNone
-                : isActor || command.ArtClass is 2 or 12 or 13 or 14 ? AreaRelight.KindCritter
-                : command.Identity is null ? AreaRelight.KindGround : AreaRelight.KindObject;
+            // What the relit look treats the item as (read only while it is on): masks, the hover highlight and the rings stay as they were.
+            item.RelightKind = mask || index == highlightIndex || index == ringUnderIndex || index == ringOverIndex ? RelitSurfaceKind.None
+                : roof ? RelitSurfaceKind.Roof : isActor ? RelitSurfaceKind.Critter : RelitTuning.KindOf(command.Identity is null, command.ArtClass);
             item.RoofCorners = roof ? roofs[index - roofStart].Corners : null;
             // The source drops every alpha mode for an additive (or sub/mul) object, and a constant-alpha body
             // replaces them with its own, so such a wall never fades (ARC-RENDER-018).
@@ -733,7 +739,7 @@ public partial class TerrainCanvas
     /// <summary>ARC-RES-1978: the hero's current frame texture (null when none is shown).</summary>
     internal ImageTexture? HeroFrame() { EnsureAreaView(); return _areaItems.Take(_areaActive).FirstOrDefault(item => item.Visible && item.Actor is not null)?.FrameTexture; }
     /// <summary>ARC-RES-1978: the frame textures of the shown items with what the relit look treats them as (for the lab's real-frame checks).</summary>
-    internal IEnumerable<(int Kind, ImageTexture Texture)> RelightFrames()
+    internal IEnumerable<(RelitSurfaceKind Kind, ImageTexture Texture)> RelightFrames()
     {
         EnsureAreaView();
         return _areaItems.Take(_areaActive).Where(item => item.Visible && item.FrameTexture is not null).Select(item => (item.RelightKind, item.FrameTexture!));
@@ -770,7 +776,7 @@ public partial class TerrainCanvas
     private void ClearArea()
     {
         _heroLiesFlat = false;
-        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaParts = new(null); _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
+        _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaParts = new(null); _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; _areaWallsLeftOut = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.
         _areaRing = null;

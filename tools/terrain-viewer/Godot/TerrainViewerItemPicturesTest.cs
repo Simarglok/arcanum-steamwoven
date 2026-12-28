@@ -48,11 +48,15 @@ public static partial class TerrainViewerSelfTest
             HdInterfaceTexture one = Of(first), two = Of(second), none = Of(absent), bad = Of(damaged), inked = Of(first, true);
             HdInterfaceTexture[] all = [one, two, none, bad, inked];
             void DrawAll(float ratio = 1) { foreach (var texture in all) ItemPictures.DrawnBy(control, texture, ratio); }
+            async Task Made()
+            {
+                for (long until = 0; ViewerToolsApp.SmokeWaiting(ref until) && InterfaceHd.DirectPending > 0;) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
             async Task Settle()
             {
                 DrawAll();
-                for (long until = 0; ViewerToolsApp.SmokeWaiting(ref until) && InterfaceHd.DirectPending > 0;) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-                await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                await Made();
             }
             await Settle();
             Require(all.All(t => !t.IsHd) && InterfaceHd.DirectRequests == requests, "with HD off the original draws and the pack is asked nothing");
@@ -70,12 +74,40 @@ public static partial class TerrainViewerSelfTest
             Require(Green(one) == 111 && Green(two) == 222, "each palette of the file draws its own picture");
             Require(ReferenceEquals(Of(Frame("i_test.art", 0, 200)).FrameForBoard, one.FrameForBoard), "two readers of one file share the picture's copies");
 
-            // Another size: the copy there is stands in, the original never shows again.
+            // Another size: the copy there is stands in, the original never shows again. The workers are held, so its own is not made before the check, and the texture always takes it after. (ARC-DEV-6567)
+            var full = one.AreaScale;
+            using (InterfaceHd.HoldItemWorkers())
+            {
+                ItemPictures.DrawnBy(control, one, 0.5f);
+                Require(one.IsHd && !one.CopyPending && one.AreaScale == full, "a new size draws the copy at hand until its own is made");
+            }
+            await Made();
             ItemPictures.DrawnBy(control, one, 0.5f);
-            Require(one.IsHd && !one.CopyPending, "a new size draws the copy at hand until its own is made");
+            Require(one.IsHd && one.AreaScale == InterfaceHd.DirectScaleFirst(one.ScaleSource!(), pack.Scale) && one.AreaScale != full, "and its own once that is made");
             await Settle();
             using (var cursor = ItemPictures.CursorImage(one)!) Require(cursor.GetWidth() == W && cursor.GetHeight() == H && cursor.GetPixel(W - 1, H - 1).G8 == 111, "the cursor takes the HD picture at the original's size");
             using (var cursor = ItemPictures.CursorImage(none)!) Require(cursor.GetPixel(W - 1, H - 1).R8 == 30, "and the original's where the pack has none");
+
+            // A dragged edge of the window: more sizes than copies are kept, none finished. The copy there was stays, so a picture made anew meanwhile never shows the original; at rest only the new size's copy is kept. (ARC-UI-6513)
+            var originals = ItemPictures.OriginalDraws;
+            HdInterfaceTexture anew;
+            using (InterfaceHd.HoldItemWorkers())
+            {
+                foreach (var ratio in new[] { 0.55f, 0.6f, 0.65f, 0.7f, 0.8f, 0.85f, 0.9f, 0.95f }) DrawAll(ratio);
+                anew = Of(first);
+                ItemPictures.DrawnBy(control, anew, 0.95f);
+                Require(anew.IsHd && one.IsHd && two.IsHd && !anew.CopyPending && ItemPictures.OriginalDraws == originals, $"while many sizes wait for their copy the one at hand draws ({ItemPictures.OriginalDraws - originals} draws of the original)");
+            }
+            // The picture made anew comes to rest with the others: drawn last at 0.95 it would rightly keep the copy of that size too. (ARC-DEV-6567)
+            ItemPictures.DrawnBy(control, anew);
+            await Settle();
+            var settled = InterfaceHd.DirectScaleFirst(one.ScaleSource!(), pack.Scale);
+            Require(settled is not null && one.AreaScale == settled && anew.IsHd && anew.AreaScale == settled && ItemPictures.OriginalDraws == originals, "the copy for the size at rest replaces it");
+            var before = InterfaceHd.CopyBytes(one.FrameForBoard!);
+            ItemPictures.DropEarlierSizes(settled);
+            var after = InterfaceHd.CopyBytes(one.FrameForBoard!);
+            Require(after < before && after == 4L * one.AreaPixelSize.X * one.AreaPixelSize.Y && one.IsHd && InterfaceHd.ReadyCopy(one.FrameForBoard!, pack)?.Scale == settled,
+                $"the copies of the sizes gone through are let go ({before} bytes, then {after})");
 
             // The bound: a picture on screen stays, one nobody shows goes and comes back when it is drawn.
             ItemPictures.BudgetForSelfTest(1);
@@ -84,8 +116,7 @@ public static partial class TerrainViewerSelfTest
             Require(one.IsHd && two.IsHd, "a picture a visible control draws is kept over the bound");
             control.Visible = false;
             ItemPictures.DrawnBy(control, two, 0.7f);
-            for (long until = 0; ViewerToolsApp.SmokeWaiting(ref until) && InterfaceHd.DirectPending > 0;) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-            await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+            await Made();
             Require(one.AreaPixelSize == default && InterfaceHd.ReadyCopy(one.FrameForBoard!, pack) is null, "past the bound the copies of a hidden picture are let go");
             ItemPictures.BudgetForSelfTest(null);
             control.Visible = true;

@@ -15,10 +15,19 @@ public partial class ViewerToolsApp
         System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         using var image = GetViewport().GetTexture().GetImage();
         // ARC-UI-2936: the composition smoke's captures show what the window shows: the virtual screen reduced to s and centred on black at the render target's size.
-        using var shown = _originalCompositionTarget is { } target && OriginalCompositionFactor > 0 && image is not null ? ComposeOriginalCapture(image, target) : null;
+        using var shown = _composition._target is { } target && image is not null ? OriginalCompositionFactor > 0 ? ComposeOriginalCapture(image, target) : _composition.Hd is not null ? OnBlack(image, target) : null : null;
         var saved = shown ?? image;
         if (saved is null || saved.SavePng(path) != Error.Ok) throw new InvalidOperationException("ARC-UI-140 HUD readback not saved: " + path);
         GD.Print($"ARC-UI-140 HUD capture {mode} {saved.GetWidth()}x{saved.GetHeight()}");
+    }
+
+    /// <summary>HD's 4:3 picture as the window shows it: pixel for pixel in the middle, black around it. (ARC-UI-6535)</summary>
+    private static Image OnBlack(Image picture, Vector2I target)
+    {
+        var result = Image.CreateEmpty(target.X, target.Y, false, picture.GetFormat());
+        result.Fill(Colors.Black);
+        result.BlitRect(picture, new Rect2I(Vector2I.Zero, picture.GetSize()), (target - picture.GetSize() + Vector2I.One) / 2);
+        return result;
     }
 
     /// <summary>ARC-UI-2936: the window's picture for a render target of <paramref name="target"/> pixels: the virtual screen <paramref name="virtualScreen"/> reduced to the composition's size (bilinear, as the window's blit does) at its

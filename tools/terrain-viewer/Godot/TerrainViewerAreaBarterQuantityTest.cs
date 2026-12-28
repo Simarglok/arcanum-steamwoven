@@ -4,6 +4,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Arcanum.World.Tests;
 using Godot;
@@ -91,6 +92,19 @@ public partial class ViewerToolsApp
             var gold = owner.QueryGold();
             Require(unit > 0 && gold == 1000 && MerchantBolts() == 20, "the stack is for sale");
 
+            // A right release asks the receiver before the question (R6261-4): a stack without room stays, unasked and unpaid.
+            void RefusedRightRelease(AreaInventoryDropKind kind, string item, string large, int rows, Func<object?> units)
+            {
+                var (coins, held, revision, quote) = (owner.QueryGold(), units(), owner.Version, _barterText.Quote);
+                owner.AttachItemArtSizes((entity, _) => entity == large ? (320u, (uint)rows * 32u) : null);
+                BarterDrop(new(kind, new(item, null, 0)));
+                owner.AttachItemArtSizes((entity, placed) => InventoryItemArtSize(owner, entity, placed));
+                Require(!panel.Asking && Equals(units(), held) && owner.QueryGold() == coins && owner.Version == revision && _barterText.Quote == quote && _barterText.Message.StartsWith("refused:", StringComparison.Ordinal),
+                    $"a right-released {item} without room stays: {_barterText.Message}, quote {_barterText.Quote}, revision {owner.Version.Revision}");
+            }
+            RefusedRightRelease(AreaInventoryDropKind.Buy, "bolts", "bolts", InventoryGridRules.CritterRows + 1, () => MerchantBolts());
+            RefusedRightRelease(AreaInventoryDropKind.Sell, owner.QueryHeroKit().Single().Entity, "axe", InventoryGridRules.CritterRows, () => owner.QueryHeroKit().Count);
+
             // Buy: the press asks (mode 13 over the barter window, count 0 of 20); nothing has moved; the frame and the buttons do nothing (QW6).
             panel.BuyButtonsForSelfTest().Single(button => button.Text.StartsWith("Buy: bolts", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -160,7 +174,9 @@ public partial class ViewerToolsApp
             panel.SellButtonsForSelfTest().Single(button => button.Text.Contains(last.Entity, StringComparison.Ordinal) || button.Text.Contains("bolts", StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!panel.Asking && MerchantBolts() == 20, "a single unit sold at once");
-            return $"asks both ways, Accept {3 * unit} then {2 * sellUnit}, Cancel and 0 move nothing, one unit at once";
+            EndBarter();
+            var bets = await AreaBarterBetQuestionForSelfTestAsync(seed, data, merchant);
+            return bets + $", asks both ways, Accept {3 * unit} then {2 * sellUnit}, Cancel and 0 move nothing, one unit at once";
         }
         finally
         {

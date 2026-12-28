@@ -108,13 +108,22 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   after alpha); three HD lines (ARC-UI-143, below); "Show this screen at every start"; "Skip the three start-up movies before the main menu" (ARC-UI-3453, off by default, below); "Separate rendering thread (experimental)" (ARC-RENDER-3420, off by default, below); "Debug mode" (ARC-DEV-050, off by default:
   [debug mode](area-map-mode.md#debug-mode-arc-dev-050)); Play, Reset settings and Quit. The project's own look, not a
   window of the original's menu.
+- **Tabs (ARC-UI-6538).** With HD On the title row has a button for each page: **Settings**, everything described here, and **HD effects**. With HD Off there is one page and no buttons. The row of Play and the help text stand under every
+  page at the same place. A page is any control: another one is one more `LauncherPages.Add` (name, title, control, whether it belongs to HD).
+- **HD effects (ARC-UI-6538).** The settings of `HdEffects`, saved at once in the settings file and read only with HD On; an unknown or missing value is the default. The
+  [glow of the bottom strip](../ui/steamwoven-interface-trd.md) (ARC-UI-5807): Off/On (`strip glow`, off by default, the line of the former box "Lamp glow"), the strength Weak/Medium/Strong (`strip glow strength`, Medium), the experience lamps, the
+  health column and the fatigue column each Off/On (`strip glow lamps`, `strip glow health`, `strip glow fatigue`, on) and the smooth change of the levels (`strip glow smooth`, on); these rows take no choice while the glow is off. The
+  [light of the world](area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208), A, B or C for the ground and floors, for walls, scenery, items and roofs, and for people with the light sources (`hd light ground`, `hd light objects`,
+  `hd light people`: `a`, `b`, `c`; A by default). **Back to defaults** resets this tab alone; **Reset settings** leaves it alone. Beside the rows of the glow a live sample shows both columns and the first lamps, drawn by the
+  views and the shader of the game over the kit's strip, with new levels every three seconds; without the kit's strip or the game's art it is left out. Check: the launcher self-test (every row, the defaults, reach by
+  arrows, Tab and pointer at 1280x800) and the `launcher` smoke stage, which with `ARC_STEAMWOVEN_KIT` compares the sample's light and with `ARC_LAUNCHER_EFFECTS_SHOTS=DIR` saves the pages at 1280x800 and 1920x1080.
 - **HD lines (ARC-UI-143, ARC-RENDER-2076, ARC-UI-2174).** After the rules the screen has two HD rows (a third, the experimental generated interface, was removed by ARC-UI-3142: HD On is the Steamwoven interface, HD Off the Original look) (the Game page of the options window had them until ARC-UI-146), one row of choices each:
   **HD** Off/On (the one HD setting, the `hd` line of `arcanum.cfg`, 0 or 1: On turns on the HD interface art and fonts and the relit night look, [relit look](area-lighting.md#relit-look-arc-render-2060),
-  together and nothing else; Off is Legacy byte for byte, the H key included), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
-  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17); at the end of the row the box **Lamp glow** (ARC-UI-5807: the `strip glow` line, 0 or 1, default 0; a trial, [TRD](../ui/steamwoven-interface-trd.md)). **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
+  together and nothing else; Off is final: the pure Original look, nothing of HD read or drawn, no switch in the game, ARC-UI-6534), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
+  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17); its former box Lamp glow is on the tab **HD effects**. **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
   earlier launcher had HD graphics (the `visual profile` line) and HD interface (the `hd interface` line) as separate rows. A file with no `hd` line reads `hd` as On exactly when `hd interface` was 1
   (the owner's usage); `visual profile` alone does not turn it on; the old `hd interface`, `visual profile` and `relit look` lines are not read once `hd` exists, never written again and left where
-  they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The `H` key and the palette action **HD Off/On (H)** flip the same value in play.
+  they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The launcher alone saves the value; with HD On the `H` key and the palette action **HD Off/On (H)** switch the look in play, for that run only (ARC-UI-6534).
   The rows are the only saved-settings screen for them (the options window has no HD line since ARC-UI-146; HD and HD pack change only here, with Shift held at the start): a choice is saved
   at once in the settings file (not at Play) and the game that Play starts reads them like any start. The pack source applies at the next start; the note under the rows says what that start will read (an
   automated run: that pack folders are not searched). Custom opens the system folder dialog, with the same fallback note where there is none. The rows are off while the screen is busy; **Reset settings**
@@ -145,9 +154,12 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   confirms or replaces it. Play or Quit with the offer on the screen answers it: only a build newer than that one opens the screen again. A running build that is no longer older, or an answer without a newer build, clears the memory;
   no answer changes nothing (`LauncherFoundUpdate`). The process restarted for the separate rendering thread does not open the screen for it. Checked by `LauncherFoundUpdateTests` and the launcher self-test.
 - **Keys and gamepad (ARC-DEV-6399).** Every button, box and list of the screen takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press.
-- **HD text font (ARC-UI-4332, owner 2026-12-09).** A drop-down at the end of the HD pack line, shown only while HD is On, stored by Play as `hdTextFont` of the `launcher` line
-  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
-  ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283). The
+- **HD fonts (ARC-UI-6532).** A tab beside HD effects, shown with HD On: the general text (next entry) and the eight [places of the interface](../ui/steamwoven-interface-fonts.md#the-other-variants-arc-ui-6554), each with a list of its fonts
+  and a sample drawn by the game's own code with the letters of the chosen game folder. A list holds only fonts whose file is here: those of the HD pack only while the pack in use has them. A chosen font that is missing stays stored, and the row
+  shows the one that stands in for it. A choice is saved at once (`hdTextFont`, `hdPlaceFonts` of the `launcher` line) and the game that Play starts draws it; **Back to defaults** resets this tab alone, and Reset settings leaves it alone. Without a ready game folder there are no samples.
+- **HD text font (ARC-UI-4332, owner 2026-12-09).** The first row of the tab **HD fonts** (since ARC-UI-6532, before at the end of the HD pack line), saved at once as `hdTextFont` of the `launcher` line
+  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`, `original`; a missing or unknown value is `alegreya`). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
+  ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283, offered with a pack in use), or "Original font" (the original's frames, ARC-UI-6532). The
   viewer reads the line itself (no launcher argument), makes the font again when the choice changes (Play) and logs `ARC-UI-4283 HD text font: NAME ...`; with HD off nothing changes. A smoke run may name a face with `ARC_HD_TEXT_FONT=ID` (`off` is the old font).
   The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
@@ -243,6 +255,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   at start" and the debug mode (`debugMode`, which turns the run's debug mode on, as `--debug-mode` does), then starts map mode on the main map with the main menu from that folder, as a start without the screen
   does. A save the file refuses (a newer build's or an unreadable file) does not stop the start: the choices apply to
   it and the file is kept.
+- **Screen** (ARC-UI-6535): with HD On the HD row has a list before the monitor's: "Full width" (the default) or
+  "Original 4:3", saved at once as the settings line `hd screen`
+  ([what it does](../ui/steamwoven-interface-trd.md#hd-with-the-originals-43-screen-arc-ui-6535)).
 - **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
   default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
   stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and
@@ -262,7 +277,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   build that reads a file without it takes its default for the whole `display` object (fullscreen, the system's monitor)
   and keeps every other setting.
 - **Reset settings** writes the defaults over the file (`LauncherSettingsFile.Reset`, the one write that replaces a
-  newer build's or an unreadable file), except the chosen monitor, which stays; the shown folder stays, for Play to store again.
+  newer build's or an unreadable file), except the chosen monitor and the HD fonts, which stay; the shown folder stays, for Play to store again.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
   file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. The player's
@@ -730,7 +745,7 @@ recalculation (0x437E50) with its block regions, corner offsets and edge table, 
 wall-flag updates (0x438570, 0x4386B0, 0x438720, 0x4387C0, 0x438830), the object
 draw's wall skip under a faded roof (0x43B390), the render alpha choice (0x442520),
 the tile object lists (0x4407C0) and the ART alpha lerp; a source reading (F0) except
-what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (`Arcanum.World`) restates it:
+what the ledger lists (BL2, RF8, RF9, R6486-1). `AreaWallCheck` (`Arcanum.World`) restates it:
 
 - Walls stand on a lattice of corners every four tiles. The player's committed tile
   is resolved to the 4×4 block with corner `(x - (x-2) mod 4, y - (y-2) mod 4)`; on
@@ -744,7 +759,8 @@ what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (`Arcanum.World`) restate
   while the player is in a given region. An edge that is not hidden makes the first
   wall of each of its tiles see-through (alpha 64) and marks its corners: a corner
   wall fades on the side towards the edge (alpha 128 there, 255 on the other side,
-  linear across the drawn width). Walls with `OWAF_TRANS_DISALLOW` stay opaque.
+  linear across the drawn width). Walls with `OWAF_TRANS_DISALLOW` stay opaque. Under a
+  faded roof some see-through walls are not drawn at all ([roofs](roofs.md#viewer-arc-render-022)).
 - While the player stays in the same block and shares a region with the position of
   the last calculation, the previous set is kept. A map change starts empty.
 
@@ -1105,7 +1121,7 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   technical). The numbers are drawn in the original's font (art 229, white; ARC-UI-2795).
 - **Follower frames** (CH9, PA6). The [follower portraits](../world/companion-orders-runtime.md#area-viewer) are the
   original's frames: up to six 40 × 49 frames (art 503) at 11, 50 + 62 × slot of the 800 × 600 screen, scaled by the
-  bars' whole factor with the screen centred and its top at the window's top (with or without the bars), each with the
+  bars' scale with the screen centred and its top at the window's top (with or without the bars), each with the
   follower's portrait at 4, 4 scaled to 32 × 32, the health bar (505, 616 while poisoned) at 3, 39 and the fatigue bar
   (504) at 3, 44, cropped to the percent (under the HD option, with a pack, the three bars are fills by value in the Legacy frames' row colours, every edge on a whole device pixel, ARC-UI-3060), and pure red added over the portrait below 20 % health. A follower's portrait
   is its stored field 0xE7 (critter slot 49 of its map record), its image the portrait catalogue's small `.bmp`
@@ -1241,7 +1257,8 @@ floating lines, so above the objects and below the numbers) in the original's fo
   font's text height. The anchor is the owner's tile centre + (40, 20) on the screen (no draw offset yet); the box takes one of eight
   slots around it (above, then clockwise): the first of the anchor's region order whose box lies in the view, chosen once when first
   drawn and kept (the region constants of the original's 800 × 600 view are taken from the view's centre here, so a larger window
-  behaves as the original does at its centre). The table holds eight bubbles; a ninth takes the oldest non-persistent one. A new scene
+  behaves as the original does at its centre). The Original look and HD's screen "Original 4:3" count the regions from the middle of the 800 × 600 screen, and the box must lie between the strips while they show and on the whole screen while they are hidden, as in the original (ledger R6568-1, ARC-UI-6568, ARC-UI-6572). With HD On at full width the camera looks at the window's middle instead of the middle between the strips, so there (`AreaBubbleSpace`, ARC-UI-6562)
+  the regions are counted from the camera's middle taken as the original's (400, 241), and the shown replies' band is taken. The table holds eight bubbles; a ninth takes the oldest non-persistent one. A new scene
   drops every bubble. The text keeps the screen's pixels at any zoom (the original has no zoom either).
 - **Removal by the object's end** (ARC-UI-2034, ledger TB16, TB27). A script's fade (action 103) empties the table (every fade run, whatever its operands, as the original's clear-all runs first); an object the session destroyed or switched off (off flag 0x2), or a created critter the session no longer holds, loses its bubble (`TextBubbleGoneWatch` reads the state each frame; a bubble made over an object that is already gone stays, as the original removes only at the change). Death, moves and the hero's own bubble are untouched. Limits (TB27): a created critter's off flag is not read, a companion carried from another map is never read as gone, and the state is polled once a frame.
 - **Speaker's turn** (ARC-UI-2029, ARC-UI-2055, ARC-UI-2049, ledger TB26): every speech display with a listener turns an NPC speaker to it (`AreaAiHost.FaceListener`) when the rotate starter's gates let it (ARC-AI-5401: able to act, the current participant in a round, no main run, a held fidget included): the dialog's NPC lines (the line hook, and `SpeakFinalLine` for a dialog that ends at its start), the generic greeting, float lines and barks; the talk smoke requires the ask for each started or ended-at-once dialog.
@@ -1490,7 +1507,8 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   anything else goes on the game cursor and the window closes (ARC-COMBAT-1955: the item's removal and throw scripts run at the throw through the shown map's script host, their lines go to the message window and their eye candy plays; a throw script that
   keeps the item posts "its throw script kept it" and the item stays in the pack). Steamwoven keeps
   the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor
-  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)).
+  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)). It also goes back at the hero's fall, at F7, at a click on the message
+  window's scroll areas and, for coins and ammunition, at a release over the bars (ledger [R6502-1 to R6502-4](../research/ledger/ARC-UI-6502.md)).
 - **Cursor.** While an item is on the game cursor, the cursor's image is the item's inventory art with its top-left corner 2 pixels
   up and left of the pointer and the cursor art over it with its top-left on the pointer (`AreaHeldCursor.Compose`, CU7; the original sets the
   hot point at (2, 2) of the item art and lays the cursor art there, ARC-UI-5392). Without the item's art the cursor stays the
@@ -1725,15 +1743,17 @@ Multiply blends and the switch off or no pack draw the Legacy frame exactly as b
 changes. Check: `ARC-DEV-361 self-test HD font glyphs PASS` (synthetic 6 × 5 glyph: HD only with pack and switch on, never for another blend or a
 glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel checks need a window).
 
-- **Toggle.** `H` (no modifier; Cmd+H stays the system's) or the palette action **Visual Legacy/HD
-  (H)** requests the other value than the **saved** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
-  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the saved value even where the canvas has nothing to change). `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
+- **HD Off is final (ARC-UI-6534, owner 2026-12-28).** A run started with HD Off in the launcher (`HdStart`) opens no pack, reads no HD font and no manifest of the kit, and has no switch: `H` is a key like any
+  other, the palette hides its action and says why, and a request to switch is refused. A developer's `ARC_VISUAL_PROFILE` or `ARC_HD_PACK` names the look for its run and keeps the switch.
+- **Toggle.** In a run started with HD On, `H` (no modifier; Cmd+H stays the system's) or the palette action **HD Off/On
+  (H)** requests the other value than the **run's** HD value (ARC-UI-2221: not the other than the canvas profile, which can differ from it after a pack-problem
+  fallback to Legacy or under `ARC_VISUAL_PROFILE`; the first press changes the run's value even where the canvas has nothing to change). On the launcher `H` does nothing. `H` acts on a fresh press in every interface (ARC-UI-4869, owner 2026-12-18): it is taken at the app's input entry
   (`TerrainViewerApp._Input` → `RouteGlobalVisualKey`) before any window, screen or the world sees the key, so windows, menus, the
   palette, dialog and barter all pass it; the movie and the HD-pack problem box take H as the toggle too (any other key still ends a movie). The one exception is an editable text field with focus (a
   `LineEdit` or `TextEdit` outside a number box, the new-character name entry, the world map's note entry): there `H` is the letter.
   Open windows stay open with their state and redraw in the new look; the native smoke presses `H` over each window and checks the
   window state and the Session snapshot (ARC-UI-4919 adds the quit question and the death screen, in their own smoke stages because the HD toggle smoke sits behind the known
-  Crash Site failure #4913; the launcher screen in the launcher self-test, where the HD line follows; and the world map note entry, where `H` types and does not toggle).
+  Crash Site failure #4913; the launcher screen in the launcher self-test, where `H` changes nothing; and the world map note entry, where `H` types and does not toggle).
   A request during a pending switch toggles back to the active profile, which cancels the switch.
 - **Timed commit.** The active profile keeps drawing while the requested one is prepared for the
   visible set (decodes off the main thread, at most 64 uploads per submission). The switch commits
@@ -1745,11 +1765,11 @@ glyph without an entry, 254 against 199 on a black canvas at 1:1; the pixel chec
   pending switch keeps the request; it commits on the new view. With nothing published (also while a
   reload or failure has cleared the scene) a pending request commits at once, and the next view's
   frames then load like any frame that becomes visible (`Pending`, then HD one by one).
-- **Persistence.** The request is saved at once as the `hd` line (`0` or `1`, ARC-UI-2174) of `user://arcanum.cfg` together with the game settings group
+- **Persistence.** A switch in the game is for its run: `GameSettingsStore` writes the launcher's value with every save, so a start after `H` never finds HD off. The value is the `hd` line (`0` or `1`, ARC-UI-2174) of `user://arcanum.cfg` in the game settings group
   (the old `visual profile` line is ignored and left in place; the old `visual_profile_v1.json` is no longer imported): a missing or unknown
-  value loads as Legacy (an old file without `hd` reads its `hd interface` line); a failed save is shown in the HUD and does not block the switch. Startup applies
+  value loads as Legacy (an old file without `hd` reads its `hd interface` line). Startup applies
   the saved profile before the first submission (an environment override above wins for that run and is
-  not saved). `VISUAL_PROFILE_TEST_PATH` isolates tests; an automated run (self-test, native smoke)
+  not saved). `GAME_SETTINGS_TEST_PATH` isolates tests; an automated run (self-test, native smoke)
   without it neither reads nor writes the file and starts Legacy.
 - **Active pack.** `ARC_HD_PACK` when set; otherwise the first pack that opened and is not rejected in
   the pack folder `user://hd-packs/<id>/` (on macOS
@@ -3115,8 +3135,8 @@ Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003)
 While F10 has hidden the bar, a message the [message log](#message-log-arc-ui-023) draws (a stored entry, also a repeat, and a
 posted hint under the log's own tests) shows in the original's popup
 ([ledger IB7, IB9–IB11](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): a 385 × 84 box at (210, 479) of the
-800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (whole factor,
-centred, at the window's bottom, in both layouts), with the entry's icon and texts in the original's fonts 21 px above their
+800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (on the
+screen's place: with HD On at the strips' scale, else the whole factor, centred, at the window's bottom; ARC-UI-6558), with the entry's icon and texts in the original's fonts 21 px above their
 places in the bar, no background art and no scroll areas. It goes after 3 s of real time, at once when F10 shows the bar or a
 window mode brings it back, when a dialog starts, and under the main menu, the save list or the palette; a message posted during
 a dialog never shows it. It takes the pointer over its rectangle. **Technical fix, both rule modes:** the original's timer cancel
@@ -3252,7 +3272,8 @@ the closing, the session calls and the key; a window in the [common shape](../ar
 - **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
   quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
   0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
-  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up, but a map that has to be loaded still closes it ([#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121)) (the original's hooks never reach 0x56FC40).
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40). While another map loads there is no game on the scene for a while:
+  the window waits, and takes no key, as long as the load carries the same game; a load that carries another game or none closes it.
   PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
   it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
   (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).
@@ -3270,7 +3291,7 @@ Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button
 opens the window at (0, 41), every button starts idle, the pointer lights a button, a press arms critical hit and gambling (points spent, 3000), the full
 heal is used at once and pops up, a press with no point left is refused and pops back, a second press undoes (the point back, 3001), an event's use of
-an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens.
+an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens. The stage `talk-teleport` holds it open with an armed kind over a script's teleport to another map; the stage `scene` closes it by the quit to the main menu.
 
 ### Message log (ARC-UI-023)
 
@@ -3865,7 +3886,7 @@ never reads, writes or deletes the player's saved
 viewer files: the app marks the process automated before it reads any setting (`ViewerAutomatedStorage`). Each store
 then picks its path by `ViewerStoragePaths.Choose` (Core): an explicit test path wins
 (`WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH`, `WORLD_DIAGNOSTIC_ZOOM_TEST_PATH`, and as before `ALWAYS_RUN_TEST_PATH`,
-`VISUAL_PROFILE_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `GAME_SETTINGS_TEST_PATH`, `ARC_HD_BUDGET_PATH`); otherwise an automated run uses a fresh
+`AUDIO_VOLUMES_TEST_PATH`, `GAME_SETTINGS_TEST_PATH`, `ARC_HD_BUDGET_PATH`); otherwise an automated run uses a fresh
 temporary folder of its own process (`arcanum-viewer-automated-<pid>-<id>` under the system temporary folder, deleted when
 the viewer app exits); only an ordinary run uses the `user://` file. Per setting:
 
@@ -3906,7 +3927,7 @@ The first ordinary start after this change moves the settings of the files the v
 `audio_volumes_v1.json`, `always_run_v1.json`, `visual_profile_v1.json`, `launcher_v1.json`, in `user://`) into `arcanum.cfg`, once, only
 when `arcanum.cfg` does not exist yet (`ViewerSettingsFile.UserFile`, `ViewerSettingsMigration`): each old file is read by its own old codec,
 an invalid one is skipped, and the old files stay where they are, unread and unchanged (the player may delete them). The test variables
-`GAME_SETTINGS_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `ALWAYS_RUN_TEST_PATH`, `VISUAL_PROFILE_TEST_PATH` and `LAUNCHER_SETTINGS_TEST_PATH`
+`GAME_SETTINGS_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `ALWAYS_RUN_TEST_PATH` and `LAUNCHER_SETTINGS_TEST_PATH`
 keep their names and each now names a settings file; an automated run without one has no file. **Not in the file** (own files, own
 owners): the WORLD diagnostic's input and zoom preferences (`world_diagnostic_*_v1.json`, development diagnostics with their own validation),
 the HD device budget (`hd_budget_v1.json`, a measurement, not a setting) and the labs' files. Checks: `ArcanumConfigTests`,

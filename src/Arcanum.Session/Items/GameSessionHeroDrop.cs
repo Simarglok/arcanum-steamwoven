@@ -24,17 +24,17 @@ public sealed partial class GameSessionOwner
     /// item's. With <paramref name="triggers"/>, a worn item's unwear executor runs (0x4CBFC0) before the move and its points 25 and 28 (ARC-SCRIPT-4286, ledger BTO4), then the removal's spell
     /// steps (<see cref="ISessionItemTriggers.Remove"/>: its runs ended, the drop withdrawal; ledger IU9). One revision for the move.
     /// The caller places the actor on the hero's current tile first. With <paramref name="intoPile"/> the item is given to that junk pile of the actor's map in the loot window instead (R5773-3):
-    /// no drop script, a full pile refuses (<see cref="GameSessionFailure.InsertRefused"/>), and the item's insert-item script (21) runs last with the pile as the triggerer.
+    /// no drop script, a full pile refuses (<see cref="GameSessionFailure.InsertRefused"/>), and the item's insert-item script (21) runs last with the pile as the triggerer; it lies on the released <paramref name="pileSlot"/> when that is free (R6489-1).
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x461A70, Arcanum.Simulation.OriginalFunctionScope.Partial)]
     [OriginalFunction(0x461AB0, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x466E00, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x467860, OriginalFunctionScope.Partial)]
     public InventoryMutationResult DropHeroItem(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts = null,
-        ISessionItemTriggers? triggers = null, string? intoPile = null)
+        ISessionItemTriggers? triggers = null, string? intoPile = null, int? pileSlot = null)
     {
         SessionItemTriggerResult? unwear = null;
-        var result = WithLootedPile(intoPile, () => DropHero(expected, entity, item, scripts, triggers, intoPile, out unwear));
+        var result = WithLootedPile(intoPile, () => DropHero(expected, entity, item, scripts, triggers, intoPile, pileSlot, out unwear));
         // ARC-SCRIPT-4286 (BTO4, PI2): the unwear executor ran inside the move, before points 25 and 28; a drop refused after it still reports what the executor did.
         if (unwear is not null && result.Disposition != GameSessionDisposition.Changed) return result with { ItemSpells = [unwear], Version = Version };
         if (triggers is null || result.Disposition != GameSessionDisposition.Changed) return result;
@@ -47,15 +47,15 @@ public sealed partial class GameSessionOwner
     }
 
     private InventoryMutationResult DropHero(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, string? intoPile, out SessionItemTriggerResult? unwear)
+        ISessionItemTriggers? triggers, string? intoPile, int? pileSlot, out SessionItemTriggerResult? unwear)
     {
-        var result = DropHeroMove(expected, entity, item, scripts, triggers, intoPile, out var gate, out unwear);
+        var result = DropHeroMove(expected, entity, item, scripts, triggers, intoPile, pileSlot, out var gate, out unwear);
         // ARC-SCRIPT-4396 (IE1): a drop script that ran at its line keeps its effects when the drop is refused after it.
         return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
     }
 
     private InventoryMutationResult DropHeroMove(GameSessionVersion expected, string entity, SessionGridMoveItem item, ISessionItemScriptHost? scripts,
-        ISessionItemTriggers? triggers, string? intoPile, out ItemScriptRuns? gateAtLine, out SessionItemTriggerResult? unwear)
+        ISessionItemTriggers? triggers, string? intoPile, int? pileSlot, out ItemScriptRuns? gateAtLine, out SessionItemTriggerResult? unwear)
     {
         gateAtLine = null;
         unwear = null;
@@ -129,10 +129,10 @@ public sealed partial class GameSessionOwner
             if (runs!.Failure == GameSessionFailure.None && points.Contains(SessionScriptPoint.RemoveItem) && !_durability.Destroyed.Contains(entity)) runs.Run(SessionScriptPoint.RemoveItem, entity, SessionEventKinds.PlayerEntity, null);
             ThrowIfDisposed();
             // One revision when no line changed anything: nobody read the session between the move and its placement.
-            if (_inventory.PlacedItem(entity) is { } lying && lying.Map == map && lying.Cell == cell) _drops.Lay(entity, map, cell, intoPile, scripts);
+            if (_inventory.PlacedItem(entity) is { } lying && lying.Map == map && lying.Cell == cell) _drops.Lay(entity, map, cell, intoPile, scripts, pileSlot);
             return AtLineEnded(runs, entity, null, null, moved);
         }
-        PlaceHeroItem(entity, cell, into: intoPile, scripts: scripts);
+        PlaceHeroItem(entity, cell, into: intoPile, scripts: scripts, slot: pileSlot);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, null, Version)
             { Scripts = runs?.Runs ?? [], Messages = runs?.Messages ?? [] };
     }

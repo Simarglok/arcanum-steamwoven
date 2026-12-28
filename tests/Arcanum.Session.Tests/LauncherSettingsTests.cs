@@ -111,6 +111,21 @@ public sealed class LauncherSettingsTests
         Assert.AreEqual(HdTextFontChoice.OldHdFont, Read("""{"schema":1,"hdTextFont":"old"}""").HdTextFont);
         Assert.ThrowsExactly<ArgumentException>(() => LauncherSettingsCodec.Serialize(LauncherSettings.Defaults with { HdTextFont = (HdTextFontChoice)99 }));
 
+        // The HD fonts of the interface's places; no key while every place has its default. (ARC-UI-6554)
+        Assert.IsTrue(LauncherSettings.Defaults.HdPlaceFonts.IsStandard);
+        Assert.IsFalse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults).Contains("hdPlaceFonts"));
+        var fonts = LauncherSettings.Defaults with { HdTextFont = HdTextFontChoice.CantoraOne, HdPlaceFonts = LauncherPlaceFonts.Standard.With(171, "halant-semibold").With(27, "codex") };
+        Assert.AreEqual(fonts, Read(LauncherSettingsCodec.Serialize(fonts)), "the fonts of the places round-trip");
+        Assert.AreNotEqual(fonts, fonts with { HdPlaceFonts = fonts.HdPlaceFonts.With(27, null) });
+        Assert.AreEqual(LauncherPlaceFonts.Standard, fonts.HdPlaceFonts.With(27, null).With(171, null));
+        var mixed = LauncherSettingsCodec.Deserialize("{\"schema\":1,\"hdTextFont\":\"yrsa\",\"hdPlaceFonts\":{\"27\":\"of a later build\",\"28\":\"a-later-one\",\"-5\":\"codex\",\"x\":\"codex\",\"230\":7,\"301\":\"bellefair\"},\"debugMode\":true}");
+        Assert.AreEqual("28 a-later-one, 301 bellefair", mixed.Settings.HdPlaceFonts.ToString(), "a name that may be a later build's is kept, what is no choice is left out");
+        Assert.IsTrue(mixed.Defaulted.SequenceEqual(["hdPlaceFonts"]) && mixed.Settings.DebugMode && mixed.Settings.HdTextFont == HdTextFontChoice.YrsaSemiBold, "the other values are kept");
+        foreach (var wrong in new[] { "null", "3", "[]", "\"codex\"" })
+            Assert.IsTrue(LauncherSettingsCodec.Deserialize($$"""{"schema":1,"hdPlaceFonts":{{wrong}}}""") is { Settings.HdPlaceFonts.IsStandard: true } unread && unread.Defaulted.Contains("hdPlaceFonts"), wrong);
+        Assert.ThrowsExactly<ArgumentException>(() => LauncherPlaceFonts.Standard.With(27, "Not A Name"));
+        Assert.ThrowsExactly<ArgumentException>(() => LauncherPlaceFonts.Standard.With(0, "codex"));
+
         // ARC-UI-2771: a first start (no file, or a file without a display line) is fullscreen; a stored choice is kept.
         Assert.AreEqual(LauncherWindowMode.Fullscreen, LauncherSettings.Defaults.Display.WindowMode);
         Assert.AreEqual(LauncherWindowMode.Fullscreen, LauncherSettingsCodec.Deserialize(null).Settings.Display.WindowMode, "no file");

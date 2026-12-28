@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
@@ -9,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>ARC-UI-143, ARC-UI-2174: the HD lines of the launcher screen: HD (Off or On: the HD interface art and fonts and the relit lighting together),
 /// the HD pack source (where the interface pack is read from) and the world zoom of the Steamwoven interface (shown only with HD On), with the note
 /// saying what the next start reads. ARC-UI-3142: HD On is the Steamwoven interface and HD Off the Original look; the generated-interface row is retired. The host keeps the settings, the screen only shows and asks.</summary>
-public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, bool StripGlow = false);
+public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full);
 
 /// <summary>
 /// ARC-UI-014: the launcher screen before the original main menu (research ARC-RES-074 task 2): why it shows, the settings file's
@@ -40,12 +41,16 @@ public partial class LauncherPanel : CanvasLayer
     internal CheckBox _skipStartupMovies = null!;
     internal HBoxContainer _hd1 = null!;
     internal HBoxContainer _hdZoom = null!;
-    internal CheckBox _stripGlow = null!;
-    internal OptionButton _hdTextFont = null!;
-    private Label _hdTextFontLabel = null!;
+    internal LauncherPages _pages = null!;
+    internal readonly LauncherHdEffectsPage _effects = new();
+    internal readonly LauncherHdFontsPage _fonts = new();
+    internal LauncherSettings _shown = LauncherSettings.Defaults;
     internal HBoxContainer _hdPack = null!;
+    internal OptionButton _screen = null!;
+    private HBoxContainer _screenPart = null!;
     internal OptionButton _monitor = null!;
     private Label _monitorLabel = null!;
+    private Control _monitorGap = null!;
     private LauncherMonitorList _monitors = LauncherMonitorList.Empty;
     internal Label _hdNote = null!;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto, "");
@@ -62,6 +67,8 @@ public partial class LauncherPanel : CanvasLayer
     internal bool _busy;
     private bool _rendering;
     public event Action<int>? CandidateRequested;
+    /// <summary>The screen was shown with its present state; the screen was closed.</summary>
+    internal event Action? Rendered, Closed;
     public event Action<string>? FolderChosen;
     public event Action<RuleMode>? RulesRequested;
     public event Action<bool>? ShowAtStartRequested;
@@ -72,10 +79,10 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>ARC-UI-143, ARC-UI-2174: the HD line asked for Off or On (true), the HD pack line for a source. ARC-UI-3142: HD On is the Steamwoven interface; there is no generated-interface line.</summary>
     public event Action<bool>? HdRequested;
     public event Action<HdPackSourceMode>? HdPackRequested;
-    /// <summary>The row of the Steamwoven look asked for a world zoom, 0 (auto) or a whole step, and for the strip's glow on or off. (ARC-UI-3059, ARC-UI-5807)</summary>
-    public event Action<int, bool>? HdLookRequested;
-    /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
-    public event Action<HdTextFontChoice>? HdTextFontRequested;
+    /// <summary>The world zoom row asked for 0 (auto) or a whole step. (ARC-UI-3059)</summary>
+    public event Action<int>? HdWorldZoomRequested;
+    /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
+    public event Action<HdScreen>? HdScreenRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
@@ -97,11 +104,10 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public bool IsOpen => Visible;
-    internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
     internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
     internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button is not CheckBox && button.ButtonPressed)?.Text ?? "none";
-    internal void HdWorldZoomForSelfTest(int step) => HdLookRequested?.Invoke(step, _hd.StripGlow);
-    internal void HdStripGlowForSelfTest(bool on) => _stripGlow.ButtonPressed = on;
+    internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
+    internal void HdScreenForSelfTest(HdScreen screen) => HdScreenRequested?.Invoke(screen);
     internal void HdForSelfTest(bool on) => HdRequested?.Invoke(on);
     internal void HdPackForSelfTest(HdPackSourceMode mode) => HdPackRequested?.Invoke(mode);
     internal bool PlayEnabledForSelfTest => !_play.Disabled;
@@ -138,7 +144,7 @@ public partial class LauncherPanel : CanvasLayer
         var contents = _contents = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; _scroll.AddChild(contents);
         var dark = new Color(.15f, .1f, .05f);
         Label Line(Color color) => new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = color };
-        contents.AddChild(new Label { Text = "Arcanum Steamwoven", HorizontalAlignment = HorizontalAlignment.Center, Modulate = dark });
+        _pages = new LauncherPages("Arcanum Steamwoven", dark);
         _reason = Line(dark); _file = Line(new Color(.3f, .3f, .3f)); _folder = Line(new Color(.1f, .1f, .1f));
         _candidates = new VBoxContainer { Name = "Candidates" };
         _choose = MakeButton("ChooseFolder", "Choose folder…", () => OpenDialog(_dialog));
@@ -151,7 +157,7 @@ public partial class LauncherPanel : CanvasLayer
         chooseRow.AddChild(_choose); chooseRow.AddChild(_install); chooseRow.AddChild(MakeSteamButton()); chooseRow.AddChild(_cancelInstall);
         MakeSteamGuide(dark);
         _rules = new HBoxContainer { Name = "Rules" };
-        _rules.AddChild(new Label { Text = "Rules:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30) });
+        _rules.AddChild(new Label { Text = "Rules:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30), VerticalAlignment = VerticalAlignment.Center });
         foreach (var mode in Enum.GetValues<RuleMode>())
         {
             var button = MakeButton(mode.ToString(), mode.ToString(), () => { if (!_rendering) RulesRequested?.Invoke(mode); });
@@ -185,22 +191,7 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-UI-143, ARC-UI-2174, ARC-UI-3142: the HD lines (HD, HD pack, world zoom: the saved settings, no longer in the options window since ARC-UI-146), before the game starts.
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
-        _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdLookRequested?.Invoke(index, _hd.StripGlow));
-        // At the end of the zoom row, which shows only with HD On: a row of its own does not fit 1280x800. (ARC-UI-5807)
-        _stripGlow = new CheckBox { Name = "HdStripGlow", Text = "Lamp glow", Modulate = dark, TooltipText = "The experience lamps and the health and fatigue columns light the strip around them, and their levels move smoothly." };
-        _stripGlow.Toggled += on => { if (!_rendering) HdLookRequested?.Invoke(_hd.WorldZoom, on); };
-        _hdZoom.AddChild(new Control { Name = "HdStripGlowGap", CustomMinimumSize = new Vector2(24, 0) });
-        _hdZoom.AddChild(_stripGlow);
-        // ARC-UI-4332: the face of the HD interface's text of the original's Flare12 (art 229), a drop-down at the end of the HD pack row (a row of its own, or six buttons, did not fit 1280x800 with HD On);
-        // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
-        var fontChoices = Enum.GetValues<HdTextFontChoice>();
-        _hdTextFontLabel = new Label { Text = "HD text font:", Modulate = dark, CustomMinimumSize = new Vector2(110, 30), VerticalAlignment = VerticalAlignment.Center };
-        _hdTextFont = new OptionButton { Name = "HdTextFont", CustomMinimumSize = new Vector2(220, 30), TooltipText = "The face of the HD interface's text; applies from the next start." };
-        foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
-        _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
-        _hdPack.AddThemeConstantOverride("separation", 4);
-        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
-        _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
+        _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
         _monitor = new OptionButton
@@ -210,7 +201,15 @@ public partial class LauncherPanel : CanvasLayer
         };
         _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
         _hd1.AddThemeConstantOverride("separation", 4);
-        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(32, 0) });
+        _screenPart = new HBoxContainer { Name = "ScreenPart" };
+        _screenPart.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
+        _screenPart.AddChild(new Label { Text = "Screen:", Modulate = dark, CustomMinimumSize = new Vector2(56, 30), VerticalAlignment = VerticalAlignment.Center });
+        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars." };
+        foreach (var text in new[] { "Full width", "Original 4:3" }) _screen.AddItem(text);
+        _screen.ItemSelected += index => { if (!_rendering) HdScreenRequested?.Invoke((HdScreen)index); };
+        _screenPart.AddChild(_screen);
+        _hd1.AddChild(_screenPart);
+        _hd1.AddChild(_monitorGap = new Control { Name = "MonitorGap" });
         _hd1.AddChild(_monitorLabel); _hd1.AddChild(_monitor);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).
@@ -228,12 +227,17 @@ public partial class LauncherPanel : CanvasLayer
         _notice.Visible = false;
         var hint = _hint = Line(new Color(.3f, .3f, .3f));
         hint.AddThemeFontSizeOverride("font_size", HintFontSize);
-        hint.Text = "Steamwoven is the original game with the recorded fixes; Original keeps the retail 1.0.7.4 rules, bugs included. HD On is the Steamwoven interface (the column, HD fonts, the world zoom); HD Off is the Original look. "
-                    + "The rules can also be switched in play in Options. The HD lines (HD: the HD interface art and fonts and the relit night lighting together; HD pack: where the interface pack is read from; World zoom, only while HD is On) are saved at once and apply from this start on (the pack source from the next one); they are set here only, so hold Shift at the start to change them; Reset settings leaves them alone. Hold Shift while the game starts, or start it with --launcher, to open this screen again. "
-                    + "The game folder is only read, never written. An installation that the original game never started has no prototype files; "
-                    + "the first Play prepares them from your own Arcanum.exe (about half a minute) and keeps them in Steamwoven's settings folder. "
-                    + "Without Windows, \"Install from GOG installer…\" unpacks the GOG offline installer (setup_arcanum_….exe) with the free innoextract tool into a new folder you pick, and chooses it.";
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
+        hint.Text = "Steamwoven is the original game with the recorded fixes; Original keeps the retail 1.0.7.4 rules, bugs included. The rules can also be switched in play in Options. "
+                    + "HD On is the Steamwoven interface with HD art, fonts and light; H in the game then shows the Original look for comparison, for that run only. HD Off is the pure Original look, and the game cannot switch HD on. "
+                    + "The HD choices are saved at once and apply from this start on (the HD pack from the next one); Reset settings leaves them alone. Hold Shift while the game starts to open this screen again. "
+                    + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
+                    + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
+        var settings = new VBoxContainer { Name = "SettingsPage" };
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
+        _pages.Add("Settings", "Settings", settings, ofHd: false);
+        _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
+        _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
+        foreach (var control in new Control[] { _pages, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
         RenderUpdate();
         _dialog = new FileDialog
         {
@@ -286,19 +290,36 @@ public partial class LauncherPanel : CanvasLayer
     }
 
     /// <summary>A label and one toggle button for each choice (like the Rules row); pressing one asks for its index.</summary>
-    private HBoxContainer MakeChoiceRow(string name, string label, Color color, string[] choices, Action<int> chosen)
+    internal static HBoxContainer MakeChoiceRow(string name, string label, Color color, string[] choices, Action<int> chosen, int labelWidth = 120, int width = 120)
     {
         var row = new HBoxContainer { Name = name };
-        row.AddChild(new Label { Text = label, Modulate = color, CustomMinimumSize = new Vector2(120, 30) });
+        row.AddChild(new Label { Text = label, Modulate = color, CustomMinimumSize = new Vector2(labelWidth, 30), VerticalAlignment = VerticalAlignment.Center });
         for (var i = 0; i < choices.Length; i++)
         {
             var index = i;
-            var button = MakeButton(name + i, choices[i], () => { if (!_rendering) chosen(index); });
+            var button = MakeButton(name + i, choices[i], () => chosen(index));
             button.ToggleMode = true;
+            button.CustomMinimumSize = new Vector2(width, 30);
             row.AddChild(button);
         }
         return row;
     }
+
+    /// <summary>Presses the chosen button of a choice row, and turns the row off or on; lists and boxes that share the row are left alone.</summary>
+    internal static void MarkChoice(HBoxContainer row, int chosen, bool disabled)
+    {
+        var at = 0;
+        foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox)))
+        {
+            button.ButtonPressed = at++ == chosen;
+            button.Disabled = disabled;
+            // The chosen one is seen on a row that takes no choice too.
+            if (button.ButtonPressed) button.AddThemeStyleboxOverride("disabled", ChosenOff); else button.RemoveThemeStyleboxOverride("disabled");
+            if (button.ButtonPressed) button.AddThemeColorOverride("font_disabled_color", Colors.White); else button.RemoveThemeColorOverride("font_disabled_color");
+        }
+    }
+
+    private static readonly StyleBoxFlat ChosenOff = new() { BgColor = new Color(.5f, .47f, .42f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 };
 
     /// <summary>The HD lines to show; the next <see cref="Render"/> (or <see cref="RenderHd"/>) draws them.</summary>
     public LauncherHdLines Hd { get => _hd; set { _hd = value; RenderHd(); } }
@@ -323,17 +344,22 @@ public partial class LauncherPanel : CanvasLayer
         var was = _rendering; _rendering = true;
         try
         {
-            void Mark(HBoxContainer row, int chosen) { var i = 0; foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox))) { button.ButtonPressed = i++ == chosen; button.Disabled = _busy; } }
-            Mark(_hd1, _hd.Hd ? 1 : 0);
-            Mark(_hdPack, (int)_hd.Pack);
+            MarkChoice(_hd1, _hd.Hd ? 1 : 0, _busy);
+            MarkChoice(_hdPack, (int)_hd.Pack, _busy);
             // ARC-UI-3059, ARC-UI-3142: the world zoom is read only with HD On (the Steamwoven interface), so its row shows only then; the steps above the window's cap are not offered (Auto is index 0, step n is index n).
             _hdZoom.Visible = _hd.Hd;
-            Mark(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep));
+            MarkChoice(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep), _busy);
             var zoomIndex = 0;
             foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
-            _stripGlow.ButtonPressed = _hd.StripGlow; _stripGlow.Disabled = _busy;
-            // ARC-UI-4332: the text font is read only with HD On; the choice itself comes from the settings (Render).
-            _hdTextFont.Visible = _hdTextFontLabel.Visible = _hd.Hd;
+            _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
+            _pages.OfferHd(_hd.Hd);
+            _screenPart.Visible = _hd.Hd;
+            _screen.Select((int)_hd.Screen);
+            _screen.Disabled = _busy;
+            // The list of the screen takes its room from the monitor's, so the row keeps the panel's width.
+            _monitorGap.CustomMinimumSize = new Vector2(_hd.Hd ? 8 : 32, 0);
+            _monitorLabel.CustomMinimumSize = new Vector2(_hd.Hd ? 64 : 80, 30);
+            _monitor.CustomMinimumSize = new Vector2(_hd.Hd ? 204 : 300, 30);
             _hdNote.Text = _hd.Note;
             _hdNote.Visible = _hd.Note.Length > 0;
         }
@@ -341,7 +367,7 @@ public partial class LauncherPanel : CanvasLayer
         ResizePanel();
     }
 
-    private static Button MakeButton(string name, string text, Action action)
+    internal static Button MakeButton(string name, string text, Action action)
     {
         var button = new Button { Name = name, Text = text, CustomMinimumSize = new Vector2(120, 30) };
         button.Pressed += action;
@@ -376,7 +402,7 @@ public partial class LauncherPanel : CanvasLayer
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;
             _skipStartupMovies.ButtonPressed = screen.Settings.SkipStartupMovies;
             _lookForUpdates.ButtonPressed = screen.Settings.LookForUpdates;
-            _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = _monitor.Disabled = screen.Busy;
+            _shown = screen.Settings; _monitor.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
             _canPlay = screen.CanPlay;
@@ -388,6 +414,7 @@ public partial class LauncherPanel : CanvasLayer
             RenderHd(); RenderUpdate();
         }
         finally { _rendering = false; }
+        Rendered?.Invoke();
         FocusFirst();
         ResizePanel();
     }
@@ -395,6 +422,7 @@ public partial class LauncherPanel : CanvasLayer
     public void CloseView()
     {
         Hide();
+        Closed?.Invoke();
         foreach (var child in _candidates.GetChildren()) { _candidates.RemoveChild(child); child.QueueFree(); }
     }
 
@@ -404,6 +432,7 @@ public partial class LauncherPanel : CanvasLayer
         var size = GetViewport().GetVisibleRect().Size;
         _backdrop.Position = Vector2.Zero; _backdrop.Size = size;
         var width = Math.Max(1, Math.Min(MaxPanelWidth, size.X - 2 * ScreenMargin));
+        _pages.Level();
         // The scroll box asks for no height of its own: the panel takes the lines' height, at most the viewport's.
         var height = Math.Max(1, Math.Min(_contents.GetCombinedMinimumSize().Y + 2 * PanelMarginY, size.Y - 2 * ScreenMargin));
         _panel.Size = new(width, height);

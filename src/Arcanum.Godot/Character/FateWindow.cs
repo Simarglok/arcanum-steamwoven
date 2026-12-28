@@ -19,6 +19,8 @@ internal interface IFateWindowPort
     bool QuitAsking { get; }
     bool HeroDeathCovering { get; }
     bool OptionsOpen { get; }
+    /// <summary>The mark of the game that a running load brings to the map it opens; null while no load carries one.</summary>
+    ObjectMark? CarriedGame { get; }
     /// <summary>Any other window, the menu or a talk is open.</summary>
     bool OtherWindowOpen { get; }
     void AddLayer(CanvasLayer layer);
@@ -34,8 +36,8 @@ internal interface IFateWindowPort
 /// buttons, one for each fate kind: a press that turns one on arms the kind (GameSessionOwner.ArmHeroFate: a point is spent; the full heal is applied at once),
 /// turning it off undoes it (UndoHeroFate: the point comes back). The buttons follow the hero's armed kinds after each answer and each frame, so a refused press
 /// pops back and a kind used by an event (or the full heal) pops up. Space closes the window (0x56FE70). The window is no interface mode of the stack (the
-/// original's modes are the 21 of SA37): it stays while the world runs and over every other window, the dialog, the Esc menu, a map change and a teleport (FW5;
-/// a map that has to be loaded still closes it, #6121).
+/// original's modes are the 21 of SA37): it stays while the world runs and over every other window, the dialog, the Esc menu, a map change and a teleport (FW5),
+/// also while the next map loads and the scene holds no game.
 /// It closes on the button, F and Space, when the Options window, a Load or Save screen or the quit question comes up, five seconds after the hero died (the
 /// death screen), when a save is loaded and when the session is replaced.
 /// </summary>
@@ -69,7 +71,7 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
         if (reason != WindowCloseReason.OtherWindowOpens) CloseFate();
     }
 
-    /// <summary>Nothing at once: a load leaves the scene without a game, and <see cref="Sync"/> closes the window in the next frame.</summary>
+    /// <summary>Nothing at once: a load leaves the scene without a game, and <see cref="Sync"/> closes the window in the next frame, unless the load carries the game to another map.</summary>
     public void SceneClosed() { }
 
     /// <summary>Nothing at once: <see cref="Sync"/> closes it in the next frame, as it sees another game than the one it was opened in.</summary>
@@ -177,7 +179,7 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
     /// </summary>
     public void Sync()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || BetweenMaps && !ScreenTakesOver) return;
         if (_scene.Session is not { } session || !ReferenceEquals(_session, ObjectMark.Of(session)) || session.QueryHero() is null || ScreenTakesOver)
         {
             CloseFate();
@@ -187,6 +189,9 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
         View!.Place();
         View.Follow(session.QueryHeroFate());
     }
+
+    /// <summary>The scene is empty while a load carries the window's own game to the next map: the window keeps its state, there is nothing to follow and it takes no key.</summary>
+    private bool BetweenMaps => _scene.Session is null && _session is not null && ReferenceEquals(_session, _port.CarriedGame);
 
     /// <summary>FW5: the Options, Load and Save screens, the quit question and the death screen close the window (0x541D40, 0x542200, 0x541710, 0x57D410 event 10).</summary>
     private bool ScreenTakesOver => _port.SaveListOpen || _port.QuitAsking || _port.HeroDeathCovering || _port.OptionsOpen;
@@ -223,7 +228,7 @@ internal sealed class FateWindow(ViewerScene scene, IFateWindowPort port) : IVie
     /// <summary>While the window is open, a fresh press of Space closes it and the key goes no further (the window's own handler takes scan code 0x39, 0x56FE70).</summary>
     public bool HandleKey(InputEventKey key)
     {
-        if (!IsOpen || !OnTop || !key.Pressed || key.Echo) return false;
+        if (!IsOpen || BetweenMaps || !OnTop || !key.Pressed || key.Echo) return false;
         var routed = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         if (routed != Key.Space) return false;
         CloseFate();

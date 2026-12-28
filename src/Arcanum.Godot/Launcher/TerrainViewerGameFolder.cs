@@ -28,6 +28,7 @@ public partial class TerrainViewerApp
     private protected LauncherSettings _launcherSettings = LauncherSettings.Defaults;
     private protected LauncherPanel? _launcherPanel;
     private protected LauncherScreen? _launcher;
+    private protected LauncherHdSettings? _launcherHd;
     /// <summary>ARC-DEV-074: stops the running unpack or (ARC-DEV-3515) Steam copy (Cancel, Quit).</summary>
     private CancellationTokenSource? _installCancel;
     /// <summary>The self-test's stand-in for the unpacker (null result: no tool) instead of this machine's innoextract.</summary>
@@ -161,12 +162,10 @@ public partial class TerrainViewerApp
             _launcherPanel.HoldToQuitRequested += on => LauncherChange(launcher => launcher.SetHoldToQuit(on));
             _launcherPanel.RenderThreadRequested += on => LauncherChange(launcher => launcher.SetSeparateRenderThread(on));
             _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
-            _launcherPanel.HdTextFontRequested += choice => LauncherChange(launcher => launcher.SetHdTextFont(choice));
+            _launcherPanel._fonts.Asked += LauncherChange;
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             // ARC-UI-143: the HD lines, saved at once in the settings files.
-            _launcherPanel.HdRequested += LauncherHd;
-            _launcherPanel.HdLookRequested += LauncherHdLook;
-            _launcherPanel.HdPackRequested += LauncherHdPack;
+            _launcherHd = new(_launcherPanel, LauncherHdPort());
             _launcherPanel.InstallRequested += LauncherInstallRequested;
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);
             _launcherPanel.CancelInstallRequested += () => { GD.Print("ARC-DEV-074/069 cancel requested (installer unpack, Steam copy or game data)"); _installCancel?.Cancel(); };
@@ -176,7 +175,8 @@ public partial class TerrainViewerApp
             _launcherPanel.ResetRequested += () => LauncherChange(LauncherReset);
             _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); if (_quitForSelfTest is { } stand) stand("launcher"); else GetTree().Quit(); };
         }
-        LauncherHdLoad();
+        ReloadGameSettings();
+        _launcherHd!.Open();
         _launcherPanel.Render(screen);
         ShowLauncherMonitors(screen);
         GD.Print($"ARC-UI-014 launcher open reason={screen.Reason} file={screen.FileStatus} folder={screen.Folder?.Status.ToString() ?? "none"} canPlay={screen.CanPlay}");
@@ -201,7 +201,7 @@ public partial class TerrainViewerApp
         if (launcher.Busy) return;
         var defaults = launcher.Reset();
         var path = LauncherSettingsPath();
-        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults.Display.Monitor);
+        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults);
         launcher.ResetDone(status == LauncherSettingsSaveStatus.Saved);
         if (status == LauncherSettingsSaveStatus.Saved || path is null) _launcherSettings = defaults;
         GD.Print($"ARC-UI-014 launcher reset save={status?.ToString() ?? "skipped (automated run)"}");
@@ -345,7 +345,7 @@ public partial class TerrainViewerApp
         var saved = path is null ? null : (LauncherSettingsSaveStatus?)LauncherSettingsFile.Save(path, settings);
         // A refused or failed save does not stop the start: the chosen folder and rules apply to it.
         GD.Print($"ARC-UI-014 launcher play folder={settings.GameRoot} rules={RuleModeNames.Name(settings.Rules)} showAtStart={settings.ShowAtStart} "
-                 + $"debugMode={settings.DebugMode} skipStartupMovies={settings.SkipStartupMovies} hdTextFont={HdTextFontChoices.Name(settings.HdTextFont)} save={saved?.ToString() ?? "skipped (automated run)"}");
+                 + $"debugMode={settings.DebugMode} skipStartupMovies={settings.SkipStartupMovies} hdTextFont={HdTextFontChoices.Name(settings.HdTextFont)} hdPlaceFonts={settings.HdPlaceFonts} save={saved?.ToString() ?? "skipped (automated run)"}");
         _launcherSettings = settings;
         ApplyMonitor(settings.Display.Monitor);
         // ARC-RENDER-3420: the restarted game reads the setting from the file, so a start that could not save it goes on in this process.

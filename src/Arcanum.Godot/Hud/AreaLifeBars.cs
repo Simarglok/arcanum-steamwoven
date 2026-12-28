@@ -258,6 +258,7 @@ public partial class AreaHeroGauges : CanvasLayer
         _root.AddChild(_healthNumber); _root.AddChild(_fatigueNumber); _root.AddChild(_poison);
         GetViewport().SizeChanged += Place;
         AreaGameBarPanel.InsetsChanged += Place;
+        InterfaceHd.Changed += Place;
         Hide();
     }
 
@@ -265,6 +266,7 @@ public partial class AreaHeroGauges : CanvasLayer
     {
         GetViewport().SizeChanged -= Place;
         AreaGameBarPanel.InsetsChanged -= Place;
+        InterfaceHd.Changed -= Place;
         StripGlow.Changed -= LevelsAtOnce;
     }
 
@@ -300,7 +302,7 @@ public partial class AreaHeroGauges : CanvasLayer
     public void Show(AreaLife? life, AreaGameBarPanel? bars, bool barHidden = false, (ObjectMark? Game, int Map) of = default)
     {
         if (life is not { } value) { Hide(); Light(); return; }
-        var atOnce = !StripGlow.On || !Visible || !_health.Visible || _of != of;
+        var atOnce = !StripGlow.Smooth || !Visible || !_health.Visible || _of != of;
         _of = of;
         _life = value;
         _bars = bars;
@@ -332,12 +334,12 @@ public partial class AreaHeroGauges : CanvasLayer
         _health.Visible = _fatigue.Visible = _healthNumber.Visible = _fatigueNumber.Visible = inBars;
         _poison.Visible = inBars && _life.Poisoned;
         _compact.Visible = !inBars;
-        // The bars' own placement: the 800 × 600 screen centred at the whole factor, its bottom at the window's bottom.
-        var factor = inBars ? _bars!.Factor : AreaGameBarPanel.ScreenFactor(size);
+        // The bars' own placement, or while they are hidden the same screen without them.
         // ARC-UI-2452: in the Steamwoven layout the screen lies where the strips put it, at the strips' fractional scale.
-        var (origin, scale) = inBars ? _bars!.ScreenFrame(size) : (new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor), (float)factor);
+        var (origin, scale) = inBars ? _bars!.ScreenFrame(size) : AreaOverWorldScreen.Frame(size);
         _root.Position = origin;
         _root.Scale = new(scale, scale);
+        _root.TextureFilter = inBars ? CanvasItem.TextureFilterEnum.Nearest : AreaOverWorldScreen.Filter(scale);
         if (!inBars)
         {
             var (x, y, width, height) = AreaCompactPanelLayout.Window;

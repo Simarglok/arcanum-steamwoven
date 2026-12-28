@@ -8,7 +8,7 @@ The original's settings window (ARC-UI-013, checked against the exe by two readi
 
 the Rules row (ARC-UI-014) switches the Steamwoven/Original rules mode in the game and saves it in the launcher settings; the launcher screen (ARC-UI-014) chooses the game folder, the mode and, with two or more attached, the monitor (ARC-UI-5789); the HD pack row (ARC-DEV-350: Auto/Game/Custom) chooses where the game takes the HD pack from (by default the iCloud folder, if it is on the device and the pack in it is fully downloaded, otherwise the installed copy; Custom opens a folder dialog), it takes effect from the next launch;
 
-the HD row (ARC-UI-2174: one Off/On value for the interface art, fonts and relit lighting, replacing the HD graphics and HD interface rows of ARC-UI-089 and ARC-UI-095; ARC-UI-2221: the H key and the palette action toggle from the saved value, not from the canvas profile).
+the HD row (ARC-UI-2174: one Off/On value for the interface art, fonts and relit lighting, replacing the HD graphics and HD interface rows of ARC-UI-089 and ARC-UI-095; ARC-UI-2221: the H key and the palette action toggle from the run's value, not from the canvas profile; ARC-UI-6534: they work only in a run started with HD On and save nothing).
 
 In the palette: Always Run, three volumes, Legacy/HD, zoom, input axes and sensitivity.
 

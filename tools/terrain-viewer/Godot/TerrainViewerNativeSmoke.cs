@@ -154,6 +154,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("soak-moves") == true) await RunAreaSoakSmokeAsync(movesOnly: true);
                         // ARC-UI-4283: only when named, the HD text font (Alegreya SemiBold): the five characters above ASCII of the game's texts draw, and every installed dialog, logbook, schematic and message text is laid out with its advances in its rectangle.
                         if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
+                        // Only when named, the HD fonts of the eight places of the interface over the installed game and the active pack. (ARC-UI-6533)
+                        if (only?.Contains("interface-fonts") == true) await RunInterfaceFontsSmokeAsync();
                         // ARC-RENDER-3095: only when named, the copies of the direct HD frames made ahead: the first inventory and world map draw no mip chain and decode nothing on the main thread (--hero, the main map, ARC_HD_PACK).
                         if (only?.Contains("direct-warm") == true) await RunDirectWarmSmokeAsync();
                         // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.
@@ -198,6 +200,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
                         if (only?.Contains("indoor-fade") == true) await RunIndoorFadeSmokeAsync(result);
+                        // Only when named: the faded walls under a faded roof are not drawn (main map, --sector 1409,1314).
+                        if (only?.Contains("roof-walls") == true) await RunRoofWallsSmokeAsync();
                         // ARC-DEV-206 (B25): only when named, an NPC walked onto the agent's exit tile runs the tile's script (AI on, --hero, --sector 1452,1291) (SM28).
                         if (only?.Contains("npc-tile") == true) await RunAreaNpcTileSmokeAsync();
                         // ARC-AI-1313 (VAG2): only when named, the standpoint step's wander goal 65/66 moves an NPC about its tether within four tiles (AI on, --hero, --sector 1452,1291).

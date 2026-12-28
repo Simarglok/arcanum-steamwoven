@@ -631,6 +631,10 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-UI-2138: an NPC as the wearer of the wear test 0x464D20 (race, gender, crippled arms, in its current life state), the host's part, without the session's spell flags: a wear test asks <see cref="NpcWearerNow"/>; null: the host does not know it (the item goes back).</summary>
     public Func<SessionMapId, string, Arcanum.Simulation.Equipment.EquipmentWearer?>? NpcWearerFacts { get; set; }
 
+    /// <summary>What the NPC's own wield reads (<see cref="AreaRestockHost.Wielder"/>): a release on a slot of its doll (<see cref="AreaHolderWear"/>) asks it for the facts of what the NPC wears without a row, a starting or made item the hero gave,
+    /// and for the art test; null while unset or when the host does not know the NPC.</summary>
+    public Func<SessionMapId, string, SessionNpcWielder?>? NpcWielder { get; set; }
+
     /// <summary>ARC-UI-2138, ARC-MAGIC-5580: <see cref="NpcWearerFacts"/> with the no-wear form the session's spell flags hold (<see cref="GameSessionOwner.NpcWearerNow"/>), asked before a hero's item is sold onto a slot of a merchant's or a follower's doll; null as there.</summary>
     public Arcanum.Simulation.Equipment.EquipmentWearer? NpcWearerNow(GameSessionOwner session, SessionMapId map, string npc)
     {
@@ -1078,6 +1082,24 @@ public sealed class AreaInventoryHost
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
         if (MadeFacts(session, entity) is { } made) return SessionEquipmentFacts.Wearable(made.Kind, made.Fields);
         return HeldRow(entity) is { } row && CombatFieldReader.Read(row).Fields is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
+    }
+
+    /// <summary>
+    /// What the wear test (0x464D20) reads of an item another holder shows: <see cref="HolderItemWearable"/>, and for coins, ammunition and every other type without a wear slot (0x4655D0) its complexity
+    /// and broken art alone, so that the test itself refuses it. Null when a weapon's, an armour's or a generic item's facts do not read, or the item is destroyed.
+    /// </summary>
+    public SessionWearableItem? HolderItemWearTested(GameSessionOwner session, string entity, SessionItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return HolderItemWearable(session, entity, kind);
+        if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
+        var fields = MadeFacts(session, entity) is { } made ? made.Fields : HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        return new(kind, [], false, new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Generic,
+            MagickTechComplexity = fields?.Item?.MagickTechComplexity ?? PrototypeComplexity(kind.Prototype) ?? 0,
+            Broken = fields is not null && CombatItemArt.Destroyed(fields.Object.CurrentArt),
+        });
     }
 
     /// <summary>

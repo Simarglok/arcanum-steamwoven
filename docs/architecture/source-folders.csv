@@ -82,6 +82,7 @@ World,AreaHeroStrikes.cs,Combat
 World,AreaHeroTeleportInterface.cs,ChangeOfPlace
 World,AreaHeroWeaponLoss.cs,Equipment
 World,AreaHeroWearArt.cs,Equipment
+World,AreaHolderWear.cs,Equipment
 World,AreaHomes.cs,Maps
 World,AreaHover.cs,Interface
 World,AreaHoverDecision.cs,Interface
@@ -244,6 +245,7 @@ World,OriginalScroll.cs,Input
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
+World,RelitTuning.cs,Lighting
 World,Scr*.cs,Scripts
 World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
@@ -456,6 +458,7 @@ Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RaisedFollowers.cs,Party
 Session,RefusedRemoval.cs,Items
 Session,RestockDomain*.cs,Items
 Session,RestockPlans.cs,Items
@@ -463,6 +466,7 @@ Session,RestockWaits.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
+Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
@@ -484,6 +488,7 @@ Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud
 Godot,AreaBarterPanel.cs,Items
 Godot,AreaBrightnessLayer.cs,Lighting
+Godot,AreaBubbleSpace.cs,Hud
 Godot,AreaBugReportPanel.cs,Diagnostics
 Godot,AreaCharacter*.cs,Character
 Godot,AreaChunkTextureCache.cs,Rendering
@@ -503,6 +508,9 @@ Godot,AreaFillLayer.cs,Items
 Godot,AreaFloaterLayer.cs,Hud
 Godot,AreaFollowerPortraits.cs,Party
 Godot,AreaGameBarPanel.cs,Hud
+Godot,AreaHdFontRaster.cs,Hd
+Godot,AreaHdFontsInForce.cs,Hd
+Godot,AreaHdPlaceFont.cs,Hd
 Godot,AreaHdTextFont.cs,Hd
 Godot,AreaHeldButton.cs,Input
 Godot,AreaHiddenHotkeyWindow.cs,Hotkeys
@@ -521,6 +529,7 @@ Godot,AreaMessage*.cs,Hud
 Godot,AreaMoviePanel.cs,Movies
 Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
+Godot,AreaOverWorldScreen.cs,Hud
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
@@ -565,6 +574,7 @@ Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
+Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
@@ -656,7 +666,7 @@ Godot,TerrainViewerGroundItems.cs,Items
 Godot,TerrainViewerGuardWitnesses.cs,Ai
 Godot,TerrainViewerHd.cs,Hd
 Godot,TerrainViewerHeldMouse.cs,Input
-Godot,TerrainViewerHeldThrow.cs,Combat
+Godot,TerrainViewerHeldThrowPort.cs,Combat
 Godot,TerrainViewerHeroBody.cs,Animation
 Godot,TerrainViewerHeroDeath.cs,Combat
 Godot,TerrainViewerHeroKnockdown.cs,Combat
@@ -671,7 +681,6 @@ Godot,TerrainViewerHumanValidation.cs,Diagnostics
 Godot,TerrainViewerInterfaceModes.cs,Interface
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
-Godot,TerrainViewerLauncherHd.cs,Launcher
 Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic
@@ -733,10 +742,13 @@ Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
+Godot,ViewerComposition.cs,Hd
+Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings

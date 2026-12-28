@@ -129,8 +129,8 @@ public static class AreaInterfaceRules
         && !anotherHasTheTurn && !itemOnCursor && focused && !ctrl && outsideGameView;
 
     /// <summary>ARC-DEV-201: the game view's window is the screen between the original's top and bottom strips of its 800 × 600 screen,
-    /// drawn at <paramref name="factor"/> from <paramref name="screenLeft"/>; a press beside the screen is on neither strip.</summary>
+    /// drawn at <paramref name="factor"/> from <paramref name="screenLeft"/>; a press beside, above or below the screen is on neither strip (ARC-UI-6566).</summary>
     public static bool OutsideGameView(float x, float y, float viewHeight, float factor, float screenLeft) =>
-        x >= screenLeft && x < screenLeft + AreaGameBarLayout.ScreenWidth * factor
+        x >= screenLeft && x < screenLeft + AreaGameBarLayout.ScreenWidth * factor && y >= 0 && y < viewHeight
         && (y < AreaGameBarLayout.TopHeight * factor || y >= viewHeight - AreaGameBarLayout.BottomHeight * factor);
 }

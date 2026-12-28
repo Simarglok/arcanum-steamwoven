@@ -147,7 +147,7 @@ public partial class TerrainViewerApp
     // drawn since the picture was put on the screen.
     private Func<Task>? _startupLoad;
     private Action? _startupPrepare;
-    private Task? _startupLoadTask;
+    private protected Task? _startupLoadTask;
     private int _pictureFrames;
     // The start-up loading has not begun: the world does not exist yet, so the frame loop only plays the movies.
     private bool _startupLoadAwaited;
