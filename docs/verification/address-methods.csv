@@ -97,6 +97,7 @@ Arcanum.Presentation,LockMessage,,pending,
 Arcanum.Presentation,Looks,,pending,
 Arcanum.Presentation,MakeBar,,exempt,reference
 Arcanum.Presentation,MissileArt,,exempt,reference
+Arcanum.Presentation,Moved,,exempt,reference
 Arcanum.Presentation,NameColour,,pending,
 Arcanum.Presentation,NameLine,,pending,
 Arcanum.Presentation,Newer,,pending,
