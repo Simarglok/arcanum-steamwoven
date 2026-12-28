@@ -29,7 +29,10 @@
   "newsprint": "newsprint is thin, limp, matt grey paper with short fibres and small darker flecks, a dry uneven tone and no shine at all; the light on it is soft and flat; the fold is a sharp crease, the edges of the sheets are thin and a little ragged.",
   "clay": "fired clay is matt and rough, with throwing rings, small pits, chips and dark stains; paper, stone and leaves keep their own surface.",
   "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
-  "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood."
+  "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood.",
+  "ring": "real precious metal, a little worn: broad crisp reflections with sharp borders between light and dark, a true even ellipse of one thickness with a visible flat rim, the inner wall and its own dark reflection; fine short nicks and faint cloudy mottling inside the tones; no long hair-like scratches, no smooth airbrushed gradient, not plastic, not clay.",
+  "chainwork": "old jewellers' metal: every link of a chain is a separate small closed oval ring of round wire, seen in turn from its face and from its edge, each one hooked through the next, with one small light at its upper left and dark gaps between; cast and engraved parts have crisp raised edges, dark tarnish in the recesses and small broken lights; a stone is cut in flat facets with sharp straight borders; no long hair-like scratches, no blob or braid instead of links, not plastic.",
+  "cordwork": "thin leather cord: matt, twisted a little, with fine cracks and short dull lights; old cast bronze and bone keep their own surface: bronze with dark patina in the recesses and rubbed pale edges, bone matt with fine lengthwise cracks and small pits."
  },
  "kinds": {
   "sword": {
@@ -1734,6 +1737,100 @@
   "inventory:i_gloves.art": {
    "subject": "a pair of long plain gauntlet gloves of grey leather, crossed, the hands pointing down, with a yellow-green light on them",
    "details": "the upper glove from the upper left to the lower right: a wide pointed flared cuff with one thin seam line near its edge, a long smooth wrist, a thumb and four slim fingers at the lower right; the lower glove behind it from the top to the lower left: a bit of its cuff at the top, its thumb and four fingers that point down; plain neutral grey leather; one long soft light along the wrist and the back of the upper hand, bright yellow-green in its middle and pale green-white round it, thin pale lights along the fingers; a very thin dull green piping along the edges of the cuff. No ornament and no signs on it. Two empty gloves, a left one and a right one, one over the other; both are painted in full. Matt old leather: fine grain and pores, soft creases where it bends, scuffed edges; the light on it is dull and broken by the grain, never a shine like plastic or metal. No light stitching, no gold dots and no rivets except those named here. Count the parts in SOFT: every small part, stud and glint of it is painted, at its place, and none is added.",
+   "alone": true
+  },
+  "inventory:i_ring01.art": {
+   "subject": "a heavy finger ring with a great round black-green stone in a beaded round setting, lying on its side",
+   "details": "the big round head fills the left two thirds: a wide domed black glassy stone, very deep black-green; high on it one bright white reflection with a tiny grey one under it; low on it one soft sea-green patch of light, brightest right of its middle, light that comes through the stone; round the stone a setting of three narrow concentric rows of very small steel beads, blue-grey and olive-gold, brightest at the top with a pale cream arc just above the stone, dark blue-green at the sides and at the bottom with a sea-green glint at the very lowest point; behind it to the right the plain narrow band of grey steel: dark inside, a small slit of ground seen through it, a pale blue-grey light on its near lower part. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:gbring.art": {
+   "subject": "a silver signet ring with two panels of dark blue enamel edged with gold",
+   "details": "the plain silver band behind, broad, pale grey inside with two small white glints low at the left of its middle, blue-grey at its ends; the open middle as a flat slit under it; a black shadow line under the upper edge of the front; one pale ice-blue light at the far left of the front; the left panel of deep navy enamel in a shield shape with a thin gold line along its left and lower edge; the right panel, the face of the ring, an oval of brighter royal blue enamel in a thin gold frame, turned to the right; between and above them bright white polished silver that narrows to the upper right corner; a gold line down the far right edge. The two enamel panels are EMPTY and plain blue: the small gold signs are set later. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring",
+   "text": "blank"
+  },
+  "inventory:i_charged_ring.art": {
+   "subject": "a flat wide metal finger ring seen exactly from the side, with a square plate of shining white light in its front",
+   "details": "the ring stands on edge and shows only its outer side: a low wide band, not an ellipse, no hole is seen; at the left dark steel with upright soft reflections and one pure white upright stripe, then a thin black upright groove; the square plate, a little right of the left third and wider than high, blazing nearly white, with a thin pale gold curl of a spiral line just seen in the white and a short olive-gold stroke at the end of the curl low in the middle; right of the plate brownish dark steel with quiet upright reflections; thin dark upper and lower edges, a dark gold tone in the edge just above the plate. Only the plate is bright; no glow outside the ring. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:i_ringofprotection.art": {
+   "subject": "a heavy bronze finger ring with one large oval blue stone",
+   "details": "the brown bronze band, dark brown and nearly black inside at the left; two sharp bright yellow lights on the band, one at the very top of it and one upright on the right shoulder beside the stone, each with an orange border; the wide open middle; the oval stone at the lower left stands on its narrow end and takes up half the height: deep royal blue lapis with fine darker and greener flecks, a bright blue light at its upper left and a broad bright blue one below its middle; round its upper and right side a double raised rim of polished copper-gold with pale cream lights, a dark gap with tiny gold specks between rim and stone; the band broadens towards the stone. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:i_fatedring.art": {
+   "subject": "a wide pale silver ring with five green stones set in a cross",
+   "details": "the band of cool lilac-grey silver with two broad pure white lights, one on its back at the top, one on its shoulder right of the stones, dark violet shade at the left and far right; the narrow open middle; five separate oval stones of grass green, each in its own thin dark gold setting: one at the top, the largest one in the middle, one at the left edge, one at the right, and a small one at the bottom that is half hidden; every stone is cut in flat facets: dark green edges, one light green facet at its upper left and one bright yellow-green one below its middle. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring",
+   "ground": "magenta"
+  },
+  "inventory:i_copperring.art": {
+   "subject": "a plain narrow copper finger ring seen from above at a slant",
+   "details": "the even ellipse of a rounded narrow band with a wide open middle; deep red-brown copper, nearly black inside at the right; the front with one long soft-edged but bright light, right of the middle, pale cream in its heart and orange at its ends; the outer rim slightly paler than the inner wall; nothing else on it; warm copper, not gold. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:ring_gem.art": {
+   "subject": "a silver ring with one faceted oval blue gem in a light openwork setting of silver and gold wire",
+   "details": "the silver band behind, broad and pale grey inside with a white glint near its middle, blue-grey at the left; the open middle as a flat slit; the straight dark upper bar of the front; an ice-blue light at the far right of the shoulder; the gem at the left stands upright and is an oval cut in clear flat facets: a pale lilac one at the top, bright blue ones at the left and in the middle, dark navy ones at the right; bright white silver round the top of the gem; the front below the bar is OPEN between the gem and the right shoulder: the ground shows there; a thin gold wire runs in a curve along the lower edge, from the shoulder under the gem and up the left edge; a small dark open gap left of the gem. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:ring_magic_general.art": {
+   "subject": "a gold ring with a deeply worked outer band and small round studs",
+   "details": "an even ellipse seen from a little above; the smooth plain rim in brown gold; the inner wall golden with a broad warm light at the right, a grey-green reflection at the left, a small orange and yellow glint at the right end; the front band between two thin raised edges is cast in deep relief: four small round raised studs of pale bright gold at even distances, one at the far left, one left of the middle, one right of the middle, the last one at the right in shade, and between them hollows with short curved dark ribs; bright gold light along the lower left edge; the right end in shade with green-grey reflections. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:ring_mystic.art": {
+   "subject": "a gold ring set with a row of small round violet stones",
+   "details": "an even ellipse seen from a little above; the smooth plain rim in brown gold; the inner wall golden with a broad warm light at the right, a grey-green reflection at the left, a small orange and yellow glint at the right end; the smooth front band between two thin raised edges carries four small round stones of deep violet amethyst set flush at even distances: at the far left in a copper-pink light, left of the middle, right of the middle, and at the right end in deep shade; each with a tiny dark collar and one point of light; bright gold light along the lower left edge; one grey-green reflection between the third and the fourth stone. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:ring_arcane.art": {
+   "subject": "a heavy ring of pale blue-violet silver whose head is a small carved ornamental skull",
+   "details": "the head at the left: a round smooth forehead that shines pure white, below it the brow, two small dark hollow eyes, a short nose and a row of tiny white-lit teeth, and a narrow chin at the lowest point; the face looks to the lower left; the band is lilac-grey: a long white light on its inner wall at the upper right, dark slate elsewhere, one soft blue-grey light on the right shoulder; the narrow open middle; along the lower edge of the shoulder a thin raised cord edge with small lights; a jeweller's ornament in polished metal. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring",
+   "alone": true
+  },
+  "inventory:woodring.art": {
+   "subject": "a broad finger ring carved from one piece of light brown wood",
+   "details": "an even ellipse with a flat rim, seen from slightly above; matt wood, no metal shine: warm tan and honey, the grain runs in slanting bands across the ring from the upper right to the lower left, some bands orange-brown, some pale; the inner wall black at the left and light with one slanting orange-brown band at the right; the front lit at the left, pale beige, and dark brown to black at the lower right; fine pores and short grain lines, a few tiny nicks; the open middle. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "wood"
+  },
+  "inventory:diamondring.art": {
+   "subject": "a gold ring with one large oval diamond that flashes with a cross of light",
+   "details": "the ring lies tilted; the band of dark old gold, its back at the top broad with a bright pale yellow light; the open middle, small, at the right of the stone, nearly black shade round it; the big oval diamond at the left stands upright: pure white in its heart, cut in many flat facets, near its lower edge small facets tinted pale pink, pale aqua and lilac, near its upper edge grey and cream ones; a thin setting of small gold claws and beads round it, seen best at the top and at the lower right; one thin sharp four-pointed cross of white light through the middle of the stone: the upright ray reaches from the back of the band above to below the ring, the level one from the left edge of the ring to the hole; a bright gold light on the far left of the band. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:void_ring.art": {
+   "subject": "a thick copper ring with one round glowing yellow stone and ribbed shoulders",
+   "details": "the band behind of warm red-brown copper, broad and lighter to the right, with a small pale yellow-green glint in the middle of its lower edge; the open middle as a thin flat slit; the front heavy and rounded: at the left the round stone of clear strong yellow, lit from inside, white at its upper right, orange at its lower left edge; round it a thick copper collar with a white light at the left; above it to the right a bright white polished edge that runs out to the right; right of the stone upright rounded copper ribs in a row, broad and bright beside the stone, then narrower, each with a white upright light, dark gaps between; a black hollow above the ribs; a thin olive-gold line along the lower edge at the right; a small worked copper knob at the far left edge and one at the far right edge. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "ring"
+  },
+  "inventory:i_medal01.art": {
+   "subject": "an old round bronze medallion on a thin brown leather cord",
+   "details": "the medallion below the middle: a round raised rim of pale olive-yellow bronze, palest at the top; inside it a deep dark hollow with openwork relief: in the upper half a wide open eye, its lower lid a strong raised curve from one side of the rim to the other, in its middle a small round arch like an iris with a dark pupil and a green point of light, short ribs beside the arch; in the lower half a fan of thin raised ribs that spread from the middle of the lid down to the rim, dark red-brown and olive ground between them; at the left a small round bronze knob with a red-gold middle that holds the cord, at the right a smaller, nearly black one with one pale glint; the dark brown cord makes one long flat loop above the medallion, is double at the left end where two strands lie side by side, and ends in the two knobs; the ground shows inside the loop. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "cordwork"
+  },
+  "inventory:i_emblem.art": {
+   "subject": "a round gold amulet with a six-pointed star over pale green enamel, on a gold chain",
+   "details": "the thin raised round gold rim, brightest below; inside it a deep black shade at the top and right, the ground of pale matt sea-green enamel, lightest at the left; on it a star of two crossing triangles made of flat gold bars, one point straight down, one straight up, with dark shades under the bars; in the middle of the star a small gold eye: a round gold point with a dark lower half inside two thin curved lids; the tall narrow gold ring at the top that goes through the rim, white in its middle; a small open gold loop beside it to the right; a chain of oval gold links: at the left it leaves the rim, makes one closed round loop and comes back, at the right it runs a short way and ends in a small upright loop of links with a dark hanging end; dark gaps between the links; the ground shows in the loops. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "inventory:i_dorianamulet.art": {
+   "subject": "a three-cornered silver amulet with a blue three-cornered gem, on a grey steel chain",
+   "details": "the triangle points down: a thin outer rim, white silver at the upper left corner, gold at the right and below; inside it a dark groove at the top, then a sloping silver-grey plate, light at the left, dark green-grey at the right; in the middle the gem, a triangle with the point down, clear bright blue: deep cobalt at the right, pale icy blue at the left, two larger sharp white lights and a few small ones, cut in flat facets; a small grey steel ring at the top that goes through a hole in the plate; a chain of oval dark grey-green steel links: at the left it makes one closed loop and comes back to the amulet, at the right it runs a short way and ends in a smaller closed loop of links with a short hanging end; dark gaps between the links; the ground shows in the loops. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "inventory:i_beautymedalion.art": {
+   "subject": "a round red and blue enamelled medallion with an open eye, on a chain of red metal links",
+   "details": "the rim of dark blue enamelled metal, pale violet-blue lights at the upper right and at the left; inside it brick-red metal, deep and nearly black in shade at the top; two raised curved bars of blue metal with white-blue lights form the lids of a wide eye that reaches from rim to rim; in the eye a red ground, brightest at the left, and in its middle a round polished ball of dark navy blue with one level white light near its top and a black shade at its lower right; the tall narrow ring at the top of red metal, pink in its middle; a small open red loop beside it to the right; a chain of oval links of dark red metal: at the left it makes one closed loop and comes back, at the right it ends in a smaller closed round loop; dark gaps between the links; the ground shows in the loops. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "inventory:i_finger_of_mannox.art": {
+   "subject": "an old slender curved bone relic on a brown leather cord",
+   "details": "the thin reddish-brown cord lies in a long flat loop across the whole width, wound round twice, so that two or three strands lie side by side with narrow open gaps between them, all strands turning back in tight bends at the left and right end; a tiny dark knot in the middle; from it hangs the relic: one narrow piece of cream-white bone in a gentle curve down to the right, made of three slim joints one after another, thicker and knobbed at the top, tapering to a blunt end; a museum relic, dry, clean and old. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "cordwork",
    "alone": true
   }
  },
