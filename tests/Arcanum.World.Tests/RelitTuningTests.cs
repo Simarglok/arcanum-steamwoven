@@ -4,7 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-// ARC-RENDER-2208: the numbers of the relit look by surface kind and light source kind.
+// The numbers of the relit look by surface kind and light source kind.
 [TestClass]
 public sealed class RelitTuningTests
 {

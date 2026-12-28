@@ -32,7 +32,7 @@ public sealed record StationaryLight(long Sector, int Index, long X, long Y, int
     /// 0..3 overlay).</summary>
     public AreaObjectKey? Owner { get; init; }
     public int Slot { get; init; } = -1;
-    /// <summary>ARC-RENDER-2208: what gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
+    /// <summary>What gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
     public LightSourceKind SourceKind { get; init; }
 }
 

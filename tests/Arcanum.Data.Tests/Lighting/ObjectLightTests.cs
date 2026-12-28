@@ -74,7 +74,7 @@ public sealed class ObjectLightTests
         Assert.IsTrue(NightScenery.Is(indoor) && NightScenery.Is(noTile) && !NightScenery.Is(statue) && !NightScenery.Is(chest));
     }
 
-    // ARC-RENDER-2208: what gives the light, by the description number of its object or the colour of a critter's saved light.
+    // What gives the light, by the description number of its object or the colour of a critter's saved light.
     [TestMethod]
     [DataRow(31011, LightSourceKind.Fire)]
     [DataRow(31008, LightSourceKind.Fire)]

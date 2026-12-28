@@ -65,9 +65,9 @@ internal static class AreaRelight
     internal static Mode DeveloperMode => _developerMode;
     /// <summary>ARC-RENDER-2060: the player's relit look is on (a part of HD, ARC-RENDER-2076; the caller decides).</summary>
     internal static bool Look => _look;
-    /// <summary>ARC-RENDER-2208: the numbers by surface and by light source that every mode uses; set only by a smoke or a self-test, which puts them back.</summary>
+    /// <summary>The numbers by surface and by light source that every mode uses; set only by a smoke or a self-test, which puts them back.</summary>
     internal static RelitTuning Tuning { get; set; } = RelitTuning.FromEnvironment(RelitTuning.Shipped, OS.GetEnvironment);
-    /// <summary>ARC-RENDER-2060: the factor of the player's look on <see cref="Tuning"/> (<c>ARC_RELIGHT_LOOK_STRENGTH</c> changes it for tuning by eye).</summary>
+    /// <summary>The factor of the player's look on <see cref="Tuning"/> (<c>ARC_RELIGHT_LOOK_STRENGTH</c> changes it for tuning by eye).</summary>
     internal static float LookStrength { get; } = FloatFromEnvironment("ARC_RELIGHT_LOOK_STRENGTH", 1f);
     /// <summary>The factor of a developer mode on <see cref="Tuning"/>; the player's look uses <see cref="LookStrength"/>.</summary>
     internal static float Strength { get; set; } = FloatFromEnvironment("ARC_RELIGHT_STRENGTH", 1f);
@@ -139,7 +139,7 @@ internal static class AreaRelight
             new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f), light.SourceKind);
     }
 
-    // ARC-RENDER-2208: the light as its source kind gives it (a glow has a factor of its own, in the shader); the shader sees only the colour, so the kinds cost it nothing.
+    // The light as its source kind gives it (a glow has a factor of its own, in the shader); the shader sees only the colour, so the kinds cost it nothing.
     private static Light Weighed(Light light)
     {
         if (light.Glow) return light;
@@ -191,7 +191,7 @@ internal static class AreaRelight
                 _lightImage.SetPixel(i, 0, new Color(l.X, l.Y, Height, l.Radius));
                 _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? 1f + Tuning.Glow : 0f));
             }
-            // ARC-RENDER-2208: the third row holds the numbers of the surface kinds, two texels a kind.
+            // The third row holds the numbers of the surface kinds, two texels a kind.
             for (var kind = RelitSurfaceKind.None; kind <= RelitSurfaceKind.Roof; kind++)
             {
                 var surface = Tuning.Of(kind);

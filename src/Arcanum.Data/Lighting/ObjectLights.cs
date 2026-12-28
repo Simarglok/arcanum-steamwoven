@@ -23,7 +23,7 @@ public sealed record ObjectLight(AreaObjectKey Object, int Type, int Slot, long 
     /// <summary>ARC-DEV-353: a light of a critter (an NPC or a companion). A critter's light moves with it (ledger LT10, LT12), so the
     /// viewer carries it with the critter instead of leaving it where the sector loaded it.</summary>
     public bool Critter => Type == ObjectLightReader.CritterType;
-    /// <summary>ARC-RENDER-2208: what gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
+    /// <summary>What gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
     public LightSourceKind SourceKind { get; init; }
 }
 

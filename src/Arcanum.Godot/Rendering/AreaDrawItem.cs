@@ -205,7 +205,7 @@ public partial class AreaDrawItem : Node2D
     internal AreaLatticeBinding? Lattice { get; set; }
     /// <summary>ARC-DEV-335: the carried lights' lattice, or null.</summary>
     internal AreaCarriedBinding? Carried { get; set; }
-    /// <summary>ARC-RES-1978: what the relit look treats this item as (<see cref="RelitTuning"/>); read only while it is on.</summary>
+    /// <summary>What the relit look treats this item as (<see cref="RelitTuning"/>); read only while it is on.</summary>
     internal RelitSurfaceKind RelightKind { get; set; }
     /// <summary>ARC-RENDER-2298: the ambient the relit night weight reads, the item's colour without the carried lights (null: <see cref="Ambient"/>); read only while the relit look is on.</summary>
     internal Color? WeightAmbient { get; set; }

@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
         {
             _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
             driver.Enabled = true;
-            // ARC-RENDER-2208: the strengths below are absolute, so they stand on the experiment's numbers; the shots name the look's own numbers as variants.
+            // The strengths below are absolute, so they stand on the experiment's numbers; the shots name the look's own numbers as variants.
             AreaRelight.Tuning = RelitTuning.Experiment;
             AreaSmokePlace(map, home);
             for (var h = 0; h < 24 && driver.Clock.Hour != 22; h++) { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
@@ -137,7 +137,7 @@ public partial class ViewerToolsApp
                 var hours = (OS.GetEnvironment("ARC_RELIGHT_HOURS") is { Length: > 0 } list ? list : "20,23,3").Split(',').Select(h => int.TryParse(h.Trim(), out var value) && value is >= 0 and <= 23 ? value : -1).ToArray();
                 Require(hours.Length > 0 && hours.All(h => h >= 0), "ARC_RELIGHT_HOURS is a comma-separated list of hours 0..23");
                 var shotLog = new List<object>();
-                // ARC-RENDER-2208: ARC_RELIGHT_VARIANTS = "name:GROUND=light,relief,bend,bevel,reach;FIRE=1.2|name2:..." captures these numbers (over the shipped ones) next to Legacy, the look before (1.6) and the shipped look;
+                // The variable ARC_RELIGHT_VARIANTS = "name:GROUND=light,relief,bend,bevel,reach;FIRE=1.2|name2:..." captures these numbers (over the shipped ones) next to Legacy, the look before (1.6) and the shipped look;
                 // ARC_RELIGHT_TORCH=1 lets the hero wear a large light.
                 var shotVariants = new List<(string Name, AreaRelight.Mode Mode, float Strength, RelitTuning Tuning)>
                 {
@@ -171,7 +171,7 @@ public partial class ViewerToolsApp
                             Look(stand);
                         }
                         else Look(Stand(lamp));
-                        // ARC-RENDER-2208: ARC_RELIGHT_DROP=1 lays what the hero carries on the ground there and steps the hero aside, for a lying item in the picture.
+                        // ARC_RELIGHT_DROP=1 lays what the hero carries on the ground there and steps the hero aside, for a lying item in the picture.
                         if (OS.GetEnvironment("ARC_RELIGHT_DROP") == "1" && _inventoryHost is { } dropHost)
                         {
                             var under = ((AreaGridSession)_worldActor.Session!).State.CommittedCell; var laid = 0;
@@ -215,7 +215,7 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RES-2050 shots " + city);
                 return;
             }
-            // ARC-RENDER-2208: ARC_RELIGHT_TIMING=1 only measures the time to draw a frame at the densest spot, Legacy and the look in turns: the same frame drawn 60 times without showing it (the display holds shown frames at its own rate), then read back so the graphics card has finished.
+            // ARC_RELIGHT_TIMING=1 only measures the time to draw a frame at the densest spot, Legacy and the look in turns: the same frame drawn 60 times without showing it (the display holds shown frames at its own rate), then read back so the graphics card has finished.
             if (OS.GetEnvironment("ARC_RELIGHT_TIMING") == "1")
             {
                 Look(Stand(spots[0].Lamp)); await Frames(); AreaRelight.Tuning = wasTuning; 
@@ -316,7 +316,7 @@ public partial class ViewerToolsApp
             // Frame time at spot a: Legacy and relit (night weighted, 0.6) with the city's real lights in view, 90 frames each, vsync off.
             Look(Stand(spots[0].Lamp)); await Frames();
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-            AreaRelight.Tuning = wasTuning; // ARC-RENDER-2208: the frame time is that of the shipped numbers
+            AreaRelight.Tuning = wasTuning; // the frame time is that of the shipped numbers
             async Task<object> Time90(AreaRelight.Mode mode)
             {
                 AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(6);

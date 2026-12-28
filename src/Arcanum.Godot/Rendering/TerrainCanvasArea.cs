@@ -691,7 +691,7 @@ public partial class TerrainCanvas
             else if (index == highlightIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (AreaHighlightColour, AreaHighlightColour, null, null, null);
             else if (index == ringUnderIndex || index == ringOverIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (ringTint, ringTint, null, null, null);
             else (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = AreaItemLight(command, isActor);
-            // ARC-RES-1978: what the relit look treats the item as (read only while it is on): masks, the hover highlight and the rings stay as they were.
+            // What the relit look treats the item as (read only while it is on): masks, the hover highlight and the rings stay as they were.
             item.RelightKind = mask || index == highlightIndex || index == ringUnderIndex || index == ringOverIndex ? RelitSurfaceKind.None
                 : roof ? RelitSurfaceKind.Roof : isActor ? RelitSurfaceKind.Critter : RelitTuning.KindOf(command.Identity is null, command.ArtClass);
             item.RoofCorners = roof ? roofs[index - roofStart].Corners : null;

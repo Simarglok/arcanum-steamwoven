@@ -14,7 +14,7 @@ public sealed class AreaTerrainChunks
 {
     public const int ChunkSize = 512;
     public const int MaxLevel = 3;
-    /// <summary>ARC-RENDER-3451: the texels a drawn chunk texture holds past each side of its square (<see cref="ComposePadded"/>); as many as the relit look reads away (ARC-RENDER-2208, <see cref="RelitSurface.Reach"/>).</summary>
+    /// <summary>The texels a drawn chunk texture holds past each side of its square (<see cref="ComposePadded"/>); as many as the relit look reads away (ARC-RENDER-2208, <see cref="RelitSurface.Reach"/>).</summary>
     public const int Apron = 2;
     private readonly IReadOnlyList<AreaDrawCommand> _terrain;
     private readonly IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> _frames;

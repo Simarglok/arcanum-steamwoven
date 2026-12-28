@@ -184,7 +184,7 @@ public partial class ViewerToolsApp
             }
 
 
-            // ARC-RENDER-2208: the numbers of the look by surface and light source, at the night hour with the torch worn. Each group changes its own part of the picture, all of them at zero give Legacy, a pixel black in
+            // The numbers of the look by surface and light source, at the night hour with the torch worn. Each group changes its own part of the picture, all of them at zero give Legacy, a pixel black in
             // Legacy stays black, none falls below the floor, and the look adds far less brightness than the one strength of 1.6 before it did.
             async Task<object> TuningChecks(Image legacy, Image shipped)
             {

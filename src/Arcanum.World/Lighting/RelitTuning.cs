@@ -3,14 +3,14 @@ using Arcanum.Data.Lighting;
 
 namespace Arcanum.World;
 
-/// <summary>ARC-RENDER-2208: what a drawn item is for the relit look; <see cref="None"/> is not relit (masks, hover rings, highlight). The numbers are the shader's <c>relight_kind</c>.</summary>
+/// <summary>What a drawn item is for the relit look; <see cref="None"/> is not relit (masks, hover rings, highlight). The numbers are the shader's <c>relight_kind</c>.</summary>
 public enum RelitSurfaceKind { None = 0, Ground = 1, Wall = 2, Scenery = 3, Item = 4, Critter = 5, Roof = 6 }
 
-/// <summary>ARC-RENDER-2208: the looks compared on the sheets (A, B, C), one for each group (<see cref="RelitTuning.For"/>).</summary>
+/// <summary>The looks compared on the sheets (A, B, C), one for each group (<see cref="RelitTuning.For"/>).</summary>
 public enum RelitLook { OriginalLike = 0, Softer = 1, Brighter = 2 }
 
 /// <summary>
-/// ARC-RENDER-2208: how one surface kind takes the relit light. The term of a light is <c>falloff x (Light x flat + Relief x (lit - flat))</c>, where <c>flat</c> is what a flat surface would get from the
+/// How one surface kind takes the relit light. The term of a light is <c>falloff x (Light x flat + Relief x (lit - flat))</c>, where <c>flat</c> is what a flat surface would get from the
 /// light and <c>lit</c> what the pixel with its normal gets: <see cref="Light"/> is brightness added to what the original light already gives, <see cref="Relief"/> only turns the surface's shape towards and away from the light.
 /// </summary>
 /// <param name="Bend">How strongly the picture's luminance steps bend the normal.</param>
@@ -25,7 +25,7 @@ public readonly record struct RelitSurface(float Light, float Relief, float Bend
 }
 
 /// <summary>
-/// ARC-RENDER-2208 (FR-LIGHT-013): every number of the relit look, by surface kind and by the kind of the light's source. Not a player setting: the environment changes it for tuning by eye
+/// Every number of the relit look, by surface kind and by the kind of the light's source. Not a player setting: the environment changes it for tuning by eye
 /// (<see cref="FromEnvironment"/>). A presentation record: no rule reads it.
 /// </summary>
 public sealed record RelitTuning
