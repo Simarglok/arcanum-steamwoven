@@ -77,7 +77,7 @@ public sealed class ItemNameReadersTests
         using var owner = Owner();
         Rename(owner, Ring, 2805);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToPc(owner.Version, "virgil", 2805, Accept).Disposition);
-        var port = new SessionDialogItemTakePort(owner, Pc, participant => participant == Npc ? "priest" : null, Accept);
+        var port = new SessionDialogItemTakePort(owner, Pc, participant => participant == Npc ? "priest" : null, _ => Accept);
         var before = owner.Version.Revision;
         Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new TakeItemCommand(Npc, Pc, 2804)));
         Assert.AreEqual(before, owner.Version.Revision, "the old number finds nothing to take");

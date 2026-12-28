@@ -21,7 +21,7 @@ public sealed class DialogItemTakePortTests
     }
 
     private static SessionDialogItemTakePort Port(GameSessionOwner owner, string? npc = "merchant", SessionInsertCheck? check = null, Action<string>? prepare = null, Func<string, Arcanum.Simulation.Movement.CellCoord?>? locationOf = null) =>
-        new(owner, Pc, participant => participant == Npc ? npc : null, check ?? Accept, prepare, locationOf);
+        new(owner, Pc, participant => participant == Npc ? npc : null, _ => check ?? Accept, prepare, locationOf);
 
     private static TakeItemCommand Take(int name, DialogParticipantId? pc = null) => new(Npc, pc ?? Pc, name);
 
