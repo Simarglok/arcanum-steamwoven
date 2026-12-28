@@ -65,7 +65,8 @@ public partial class LauncherHdFontsPage : VBoxContainer
         var row = new HBoxContainer { Name = name + "Row" };
         row.AddThemeConstantOverride("separation", 12);
         row.AddChild(new Label { Text = label + ":", Modulate = Dark, CustomMinimumSize = new Vector2(LabelWidth, 30), VerticalAlignment = VerticalAlignment.Center });
-        var list = new OptionButton { Name = name, CustomMinimumSize = new Vector2(ListWidth, 30), FitToLongestItem = false };
+        // A row may show what stands in for a missing font; picking that very font is a choice too.
+        var list = new OptionButton { Name = name, CustomMinimumSize = new Vector2(ListWidth, 30), FitToLongestItem = false, AllowReselect = true };
         list.ItemSelected += index => { if (!_filling) chosen((int)index); };
         row.AddChild(list);
         var (text, ink, ground) = Samples[art];
@@ -145,8 +146,7 @@ public partial class LauncherHdFontsPage : VBoxContainer
 /// <summary>A short text in the font of one place, drawn as the game draws it, as large as the row allows. (ARC-UI-6532)</summary>
 public partial class LauncherFontSample : Control
 {
-    // A letter may hang a little under the font's own line.
-    private const int Edge = 8, Above = 3;
+    private const int Edge = 8, Margin = 4;
     private const float Largest = 1.6f;
     private readonly string _text;
     private readonly (byte R, byte G, byte B) _ink;
@@ -180,9 +180,30 @@ public partial class LauncherFontSample : Control
     public override void _Draw()
     {
         if (_face is not { } face) return;
-        var (width, height) = face.Font.Measure(_text);
-        if (width <= 0 || height <= 0) return;
-        var scale = Math.Min(Largest, Math.Min((Size.Y - 2 * Above) / height, (Size.X - 2 * Edge) / width));
-        AreaArtTextDraw.Text(this, face, _text, Edge, (int)Math.Round((Size.Y - height * scale) / 2), _ink, scale: scale);
+        var (width, (top, bottom)) = (face.Font.Measure(_text).Width, Ink(face));
+        if (width <= 0 || bottom <= top) return;
+        var scale = Math.Min(Largest, Math.Min((Size.Y - 2 * Margin) / (bottom - top), (Size.X - 2 * Edge) / width));
+        AreaArtTextDraw.Text(this, face, _text, Edge, (int)Math.Round((Size.Y - (bottom + top) * scale) / 2), _ink, scale: scale);
+    }
+
+    // The rows of the text's ink, in original pixels: the tails of a font file hang out of the original's frames, and the frames have empty rows.
+    private (float Top, float Bottom) Ink(AreaArtFontFace face)
+    {
+        var (top, bottom) = (float.MaxValue, float.MinValue);
+        foreach (var number in face.Font.Layout(_text).Select(placed => placed.Glyph.Frame).Distinct())
+        {
+            if (face.PlaceBox(number, AreaArtTextBlend.Coverage) is { } box) { (top, bottom) = (Math.Min(top, box.Position.Y), Math.Max(bottom, box.End.Y)); continue; }
+            // A redrawn letter keeps to its frame, but its ink may be a pixel longer than the original's.
+            var (frame, more) = (face.Frames[number], face.IsHd(number) ? 1 : 0);
+            for (var row = 0; row < frame.Height; row++)
+                for (var column = 0; column < frame.Width; column++)
+                {
+                    var at = (row * frame.Width + column) * 4;
+                    if (frame.Rgba[at + 3] == 0 || frame.Rgba[at] <= 16) continue;
+                    (top, bottom) = (Math.Min(top, row - more), Math.Max(bottom, row + 1 + more));
+                    break;
+                }
+        }
+        return (top, bottom);
     }
 }

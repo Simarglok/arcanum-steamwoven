@@ -44,6 +44,8 @@ public partial class ViewerToolsApp
         _launcher.SetHdPlaceFont(327, AreaHdFontPlaces.RedrawnId);
         panel.Render(_launcher);
         require(List(327).Text == "Original font" && _launcher.Settings.HdPlaceFonts.Chosen[327] == AreaHdFontPlaces.RedrawnId, "a chosen font that is missing stays chosen and shows what stands in for it");
+        Choose(List(327), "Original font");
+        require(List(327).AllowReselect && _launcher.Settings.HdPlaceFonts.Chosen[327] == AreaHdFontPlaces.OriginalId, "picking the font that stands in is a choice too");
         await LauncherReachForSelfTest(require);
         await Press("FontsDefaults");
         require(_launcher.Settings == before with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard } && List(483).Text == "EB Garamond (default)" && !AreaHdText.Original,
@@ -110,11 +112,15 @@ public partial class ViewerToolsApp
                     {
                         page.AskForSelfTest(ask);
                         using var image = await Picture(3);
-                        using var part = image.GetRegion(new Rect2I((int)row.Position.X, (int)row.Position.Y, (int)row.Size.X, (int)row.Size.Y));
+                        using var part = image.GetRegion(new Rect2I((Vector2I)row.Position.Round(), (Vector2I)row.Size.Floor()));
                         var pixels = part.GetData();
+                        if (folder is { Length: > 0 }) part.SavePng(System.IO.Path.Combine(folder, $"row-{art}-{id}-{wanted.X}x{wanted.Y}.png"));
+                        // The last column is the ground alone: the ink leaves the first and the last row free, and the last column's neighbours.
+                        var (right, end) = (part.GetWidth() - 1, part.GetHeight() - 1);
+                        var ground = part.GetPixel(right, end / 2);
+                        require(Enumerable.Range(0, right).All(x => part.GetPixel(x, 1) == ground && part.GetPixel(x, end - 1) == ground), $"{name}: the sample of {id} is whole at {wanted}");
                         require(!seen.Any(other => other.AsSpan().SequenceEqual(pixels)), $"{name}: the sample of {id} is a picture of its own");
                         seen.Add(pixels); shown++;
-                        if (folder is { Length: > 0 }) part.SavePng(System.IO.Path.Combine(folder, $"row-{art}-{id}-{wanted.X}x{wanted.Y}.png"));
                     }
                 }
             }

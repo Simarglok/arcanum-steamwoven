@@ -78,7 +78,6 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<HdPackSourceMode>? HdPackRequested;
     /// <summary>The world zoom row asked for 0 (auto) or a whole step. (ARC-UI-3059)</summary>
     public event Action<int>? HdWorldZoomRequested;
-    /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
