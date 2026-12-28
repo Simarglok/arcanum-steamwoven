@@ -23,6 +23,14 @@ public partial class ViewerToolsApp
         if (!asked.SequenceEqual(expected)) throw new InvalidOperationException($"ARC-UI-6260 item sounds, {what}: [{string.Join(", ", asked)}], expected [{string.Join(", ", expected)}]");
     }
 
+    /// <summary>An item of the hero's on the game cursor, the sounds asked for so far forgotten; null when the hero holds none that can be lifted (ledger ARC-UI-6493).</summary>
+    private string? HoldForPutBackSounds(GameSessionOwner session)
+    {
+        var held = session.QueryHeroKit().Select(item => item.Entity).Concat(session.QueryPcInventory().Select(item => item.Entity)).FirstOrDefault(item => HoldItemOnGameCursor(item, "smoke") is null);
+        _itemSounds.Clear();
+        return held;
+    }
+
     /// <summary>
     /// The holder's item over the hero's doll in the loot window: <paramref name="item"/>, taken from the body before, is laid back, goes back from a slot it does not fit with one drop sound, and over a filled slot of its own
     /// swaps, the occupant coming onto the cursor with its pickup sound. The hero wears its old item again at the end and holds <paramref name="item"/>.

@@ -222,15 +222,19 @@ class PackageTests(unittest.TestCase):
 
     def test_both_packages_carry_every_licence_text(self) -> None:  # ARC-DEV-6398
         folder = self.run_package() / licences.FOLDERS["mac"]
-        self.assertEqual(licences.absent(folder), [])
+        self.assertEqual(licences.absent(folder, "mac"), [])
+        self.assertFalse((folder / licences.DOTNET_LIBRARY).exists())  # ARC-DEV-6529: Windows only
         self.assertEqual((folder / licences.OWN).read_text(), "LICENSE of the commit\n")
         self.assertEqual((folder / licences.DOTNET_NOTICES).read_text(), "osx-arm64 THIRD-PARTY-NOTICES.TXT\n")
         names = [Path(command[0]).name for command, _ in self.calls]
         self.assertLess(names.index("Godot", 4), names.index("codesign"))  # inside before the signature
         with zipfile.ZipFile(self.run_package(platform="win")) as archive:
-            for name in licences.NEEDED:
+            for name in licences.needed("win"):
                 self.assertTrue(archive.read(f"Arcanum Steamwoven/licences/{name}").strip(), name)
             self.assertEqual(archive.read(f"Arcanum Steamwoven/licences/{licences.DOTNET}"), b"win-x64 LICENSE.TXT\n")
+            terms = archive.read(f"Arcanum Steamwoven/licences/{licences.DOTNET_LIBRARY}").decode("utf-8")
+        for part in (*licences.DOTNET_LIBRARY_FILES, licences.DOTNET_LIBRARY_PAGE, "MICROSOFT SOFTWARE LICENSE TERMS", "DISTRIBUTABLE CODE"):  # ARC-DEV-6529
+            self.assertIn(part, terms)
 
     def test_a_library_or_a_runtime_without_its_licence_makes_no_package(self) -> None:  # ARC-DEV-6398
         self.libraries["Unknown.Library/1.0.0"] = "package"

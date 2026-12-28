@@ -322,7 +322,7 @@ public static class SessionEventKinds
     /// window showed an object with an inventory source, the object's inventory is cleared and generated again
     /// (<see cref="Arcanum.Simulation.Items.RestockRules"/>). Scoped to the object's map, one per object (a new one replaces the pending
     /// one). Entity: the NPC or container; values: the game time it was scheduled at and its delay (the rules' 43,200,000..86,400,000 ms,
-    /// or the session's <see cref="RestockRetryDelayMs"/>).
+    /// or the session's <see cref="RestockRetryDelayMs"/> or <see cref="RestockWindowDelayMs"/>).
     /// </summary>
     public const string Restock = "inventory.restock";
 
@@ -344,6 +344,8 @@ public static class SessionEventKinds
     /// <summary>The delay of a restock event the session could not run yet (no restock host, the map's seed not attached, a full
     /// deleted-item budget): one game minute.</summary>
     public const long RestockRetryDelayMs = 60_000;
+    /// <summary>The wait of a restock event whose holder the shown window of the main map does not list, after which the queue holds it until a window does. Its own length tells it from <see cref="RestockRetryDelayMs"/>, also after a load: the event came due while the holder was off screen.</summary>
+    public const long RestockWindowDelayMs = 61_000;
     /// <summary>
     /// The original's magic-tech event (kind 5; ARC-MAGIC-010, ledger RP): a run's tick, interrupt or process
     /// (<see cref="Arcanum.Simulation.Magic.SpellRunEventCode"/>). Global, any number. No entities; values: the game time it was
@@ -433,7 +435,7 @@ public static class SessionEventKinds
             new(FocusWipe, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.EntityMap, 1, 2, 0, 0,
                 new FocusWipeHandler(owner), Validate: FocusWipePayload),
             new(Restock, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Replace, GameEventScopeRule.EntityMap, 1, 2, 1, 0,
-                new RestockHandler(owner), Validate: RestockPayload),
+                new RestockHandler(owner), Validate: RestockPayload, ChecksOwnEntities: true),
             new(TrapDevice, GameEventDomain.Game, GameEventPersistence.Saved, GameEventUniqueness.Many, GameEventScopeRule.EntityMap, 1, 6, 0, 0,
                 new TrapDeviceHandler(owner), Validate: TrapDevicePayload, ChecksOwnEntities: true),
             new(AiTick, GameEventDomain.Game, GameEventPersistence.SavedUnlessRebuilt, GameEventUniqueness.Replace, GameEventScopeRule.ActiveMapOnly,
@@ -473,7 +475,7 @@ public static class SessionEventKinds
     // Scheduled at a game time, after a restock delay or the retry's, naming an NPC or a container (not the player, not a made item).
     internal static bool RestockPayload(GameEventPayload payload) =>
         payload.Values[0] >= 0 && payload.Values[1] is >= Arcanum.Simulation.Items.RestockRules.MinDelayMs and <= Arcanum.Simulation.Items.RestockRules.MaxDelayMs
-            or RestockRetryDelayMs && RestockHolder(payload.Entities[0].Code);
+            or RestockRetryDelayMs or RestockWindowDelayMs && RestockHolder(payload.Entities[0].Code);
 
     // A restock event names a session entity id that is neither the absent role, the player nor a made item.
     internal static bool RestockHolder(string? entity) =>

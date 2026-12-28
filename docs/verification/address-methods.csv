@@ -936,6 +936,7 @@ Arcanum.World,Close,AreaWorldMap,exempt,host
 Arcanum.World,CountRunStep,,exempt,host
 Arcanum.World,CreatedLit,,exempt,reference
 Arcanum.World,CrossTile,,pending,
+Arcanum.World,CursorPutBack,,exempt,host
 Arcanum.World,DeadCritter,,exempt,reference
 Arcanum.World,Deals,,pending,
 Arcanum.World,Decide,,exempt,host
@@ -1310,6 +1311,7 @@ Arcanum.World,TakingDamageStops,,exempt,host
 Arcanum.World,TakingDamageVetoes,,pending,
 Arcanum.World,TargetClass,,exempt,host
 Arcanum.World,TellFollowers,,pending,
+Arcanum.World,ThrowPress,,exempt,host
 Arcanum.World,ThrowableWeapon,,pending,
 Arcanum.World,TileBlocked,,pending,
 Arcanum.World,TileCritters,,exempt,host

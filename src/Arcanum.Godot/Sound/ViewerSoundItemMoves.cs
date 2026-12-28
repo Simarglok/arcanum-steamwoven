@@ -79,6 +79,14 @@ internal sealed partial class ViewerSound
     /// <summary>An item's pickup sound: it was lifted, taken by one click, or came onto the cursor from its slot.</summary>
     internal void PlayTakenItemSound(string item) => PlayItemSound(item, DropSoundFacts(item), ItemSoundAction.Pickup);
 
+    /// <summary>The item left the game cursor unthrown: its drop sound, when it went back to its hero (<see cref="AreaItemMoveSounds.CursorPutBack"/>). <paramref name="owner"/> is the game it was lifted in; a replaced game's
+    /// session is disposed and is not asked.</summary>
+    internal void PlayCursorPutBack(string item, GameSessionOwner owner, GameSessionOwner? now, bool defaultThrow)
+    {
+        var sameGame = ReferenceEquals(owner, now);
+        if (AreaItemMoveSounds.CursorPutBack(sameGame, sameGame && owner.QueryHeroThrowRange(item) is not null, defaultThrow)) PlayItemSound(item, DropSoundFacts(item), ItemSoundAction.Drop);
+    }
+
     /// <summary>One item sound (the pickup sounds 5950 on, the drop sounds ten above, gold its own).</summary>
     internal void PlayItemSound(string item, SoundItem? facts, ItemSoundAction action)
     {

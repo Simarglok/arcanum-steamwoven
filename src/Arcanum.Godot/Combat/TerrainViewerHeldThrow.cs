@@ -141,11 +141,12 @@ public partial class TerrainViewerApp
         PutOnGameCursor(new(move.Item, move.Name, session, CurrentAreaMap, count, move.Kind), "round-view", false);
     }
 
-    /// <summary>The held item goes back (0x575770): the cursor is empty and the item stays in the hero's pack or slot.</summary>
+    /// <summary>The held item goes back (0x575770): the cursor is empty, the item stays in the hero's pack or slot, and its drop sound plays once (<see cref="AreaItemMoveSounds.CursorPutBack"/>).</summary>
     private protected void PutBackGameCursorItem(string why)
     {
         if (_gameCursorItem is not { } held) return;
         _gameCursorItem = null;
+        _sound.PlayCursorPutBack(held.Item, held.Owner, _areaSession, _defaultThrow.Item == held.Item);
         SetHeldThrowNotice($"{held.Name} went back ({why})");
         GD.Print($"ARC-UI-063 put-back item={held.Item} why={why}");
         RefreshReadyStatus();
@@ -162,7 +163,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>
-    private void GameCursorRightRelease()
+    private protected void GameCursorRightRelease()
     {
         if (WorldClickInputOpen) PutBackGameCursorItem("a right click");
     }
@@ -181,7 +182,7 @@ public partial class TerrainViewerApp
         if (HeldThrowPressAt(screen, grid) is { } press) ThrowGameCursorItem(press.Tile, press.Pressed);
     }
 
-    /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall, else the pointed tile; null off the chart.</summary>
+    /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall (an occupied bed as its sleeper, <see cref="AreaProjectileFlights.ThrowPress"/>), else the pointed tile; null off the chart.</summary>
     private protected (CellCoord Tile, AreaObjectKey? Pressed)? HeldThrowPressAt(Vector2 screen, AreaGridSession grid)
     {
         // ARC-MAGIC-5630: a critter the session created has no row in the map's snapshot; the projectile rules find it by its key.
@@ -189,7 +190,7 @@ public partial class TerrainViewerApp
             && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession!, row)) is { } at)
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
             // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
-            return (at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
+            return Flights.ThrowPress(at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
         var world = grid.Chart.ToWorld(cell);

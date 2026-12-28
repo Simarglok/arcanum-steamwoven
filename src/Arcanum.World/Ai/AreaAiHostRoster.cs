@@ -46,15 +46,19 @@ public sealed partial class AreaAiHost
         _followers.Clear();
         foreach (var (entity, npc) in followers) _followers[entity] = npc;
         _led.RemoveWhere(entity => !_followers.ContainsKey(entity));
-        // A leaver outside the scene's window keeps the row it had as a follower.
+        // A living leaver outside the scene's window keeps the row it had as a follower. The body of one without a row here (its home is another map or window) is none of the host's, as after a load: its companion cell tells where it lies.
         foreach (var (entity, held) in left)
-            if (!now.LedOut.Contains(entity) && _npcs.TryAdd(entity, now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? held)) back.Add(entity);
+            if (!now.LedOut.Contains(entity) && (now.Npcs.FirstOrDefault(n => n.Entity == entity) ?? (CompanionBody(entity) ? null : held)) is { } row && _npcs.TryAdd(entity, row)) back.Add(entity);
         RosterChanged();
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
         _scene = _scene with { LedOut = now.LedOut, Shared = _scene.Shared with { Followers = now.Shared.Followers } };
         if (back.Count > 0) RestorePlaces(back);
         return back.Count;
     }
+
+    // The body of a companion the map's data has: without a row in the window it is found, drawn and placed by its companion cell, and none of the host's. A created critter's row is on every window.
+    private bool CompanionBody(string entity) => SessionCreatedObject.KindOf(entity) != SessionCreatedKind.Critter && MoverDead(entity)
+        && _session.QueryMapChange(new SessionMapId(_scene.RuntimeMap), AreaCompanionPlacement.Key(entity)) is not null;
 
     private HashSet<string> TakeLedOut(IReadOnlyList<AreaAiNpc> rows, IReadOnlyCollection<string> ledOut)
     {

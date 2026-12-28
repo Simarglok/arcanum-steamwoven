@@ -34,6 +34,75 @@ public sealed class StealthStateTests
             saved.Random, saved.Life, saved.Reactions, saved.Combat, saved.CombatMode, new SessionConcealmentState(false, npcs), saved.Danger, saved.Events, saved.Lighting, saved.Sound);
     }
 
+    // Ledger ST1, R6478-3: 0x45EE90 with 1 asks 0x45EFA0 for the crouch ART of each critter and returns before the flags without one.
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void AFollowerWithoutACrouchArtSneaksUnderSteamwovenOnlyAndItsOwnFollowersAreAskedForThemselves(RuleMode mode, bool sneaks)
+    {
+        using var owner = Owner();
+        owner.SelectRules(mode);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
+        owner.AskCrouchArt(entity => entity != Pal);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ToggleHeroConcealment(owner.Version).Disposition);
+
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero));
+        Assert.AreEqual(sneaks, owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Summon)), "the follower's follower has the ART");
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.IsFalse(owner.IsConcealed(SessionCombatant.Hero));
+        Assert.AreEqual(0, owner.QueryConcealment().Npcs.Count, "standing up asks for no ART");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void AHeroInAShapeWithoutACrouchArtStartsToSneakUnderSteamwovenOnly(RuleMode mode, bool sneaks)
+    {
+        using var owner = Owner();
+        owner.SelectRules(mode);
+        owner.AskCrouchArt(entity => entity != SessionEventKinds.PlayerEntity);
+
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.AreEqual(sneaks, owner.IsConcealed(SessionCombatant.Hero));
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Pal)), "0x45EE30 goes on to the followers whatever the hero's own call did");
+
+        if (sneaks) return;
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Pal)), "the hero is still up, so the next press asks to sneak again");
+        owner.AskCrouchArt(null);
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero), "back in its own body");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void AJoinerWithoutACrouchArtTakesTheHerosConcealmentUnderSteamwovenOnly(RuleMode mode, bool sneaks)
+    {
+        using var owner = CreateWith(HalfElf());
+        owner.SelectRules(mode);
+        owner.AskCrouchArt(entity => entity != Pal);
+        owner.ToggleHeroConcealment(owner.Version);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Pal).Disposition);
+
+        Assert.AreEqual(sneaks, owner.IsConcealed(SessionCombatant.Critter(Pal)));
+    }
+
+    [TestMethod]
+    public void AHostThatThrowsAtTheCrouchArtCountsAsHavingOneAndIsTold()
+    {
+        using var owner = Owner();
+        owner.SelectRules(RuleMode.Original);
+        using var watch = new HostErrorWatch();
+        owner.AskCrouchArt(_ => throw new KeyNotFoundException("a host's fault"));
+        owner.ToggleHeroConcealment(owner.Version);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero) && owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        CollectionAssert.AreEqual(new[] { "AskCrouchArt in MayConceal", "AskCrouchArt in MayConceal" }, watch.Places);
+    }
+
     // ARC-COMBAT-4129: the set is not bounded by the party's 64 records: the followers of an NPC follower are in the hero's chain.
     [TestMethod]
     public void AConcealedSetAboveThePartysBoundSavesAndRestores()
