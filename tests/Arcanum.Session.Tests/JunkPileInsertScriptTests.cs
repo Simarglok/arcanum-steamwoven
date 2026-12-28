@@ -20,6 +20,10 @@ public sealed class JunkPileInsertScriptTests
     private static readonly SessionItemKind GoldPile = new(SessionItemType.Gold, 9076, 3200, 33200);
     private static readonly (byte, int) TriggererObject = ((byte)ScrFocusKind.Triggerer, 0), AttacheeObject = ((byte)ScrFocusKind.Attachee, 0);
 
+    // A chest and a junk pile of the map's data, which the session holds as containers.
+    private static readonly SessionSeedHolder[] Holders =
+        [new("chest", SessionHolderKind.Container, false, false, [], []), new("heap", SessionHolderKind.Container, false, false, [], []) { JunkPile = true }];
+
     private static SessionItemFacts Coins(int count, params int[] scripts) => Facts(SessionItemType.Gold, GoldPile.Prototype, scripts: scripts) with { Kind = GoldPile, Quantity = count };
 
     // The hero holds the idol (scripted) and the cup; the rune (scripted) lies on the tile when asked for.
@@ -33,7 +37,7 @@ public sealed class JunkPileInsertScriptTests
         ];
         if (rune) items.Add(new("rune", Facts(SessionItemType.Generic, 5652, scripts: SessionScriptPoint.InsertItem), There));
         if (gold) items.AddRange([new("coins", Coins(40), There), new("hoard", Coins(5, SessionScriptPoint.InsertItem), There)]);
-        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([], items)).Failure);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(Holders, items)).Failure);
         var host = new RemoveItemScriptTests.Host(owner);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "cup", Accept, host).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "idol", Accept, host).Disposition);
@@ -162,6 +166,34 @@ public sealed class JunkPileInsertScriptTests
         Assert.IsTrue(owner.IsItemDestroyed("idol"));
         CollectionAssert.AreEqual(new[] { "rune" }, owner.QueryItemDecays().Select(decay => decay.Entity).ToArray());
         Assert.AreEqual((0, "rune"), (owner.QueryJunkPiles().Count, owner.QueryMapInventory(Exterior)!.Ground.Single().Item.Entity), "the pile of one dissolved (JP4)");
+    }
+
+    [TestMethod]
+    public void An_item_given_to_a_pile_of_the_map_decays_unless_its_own_script_destroys_or_moves_it()
+    {
+        foreach (var way in new[] { "stays", "destroyed", "to the hero" })
+        {
+            var (owner, host, _) = Hero();
+            using var _ = owner;
+            var kind = owner.QueryPcInventory().Single(held => held.Entity == "idol").Kind;
+            var ran = 0;
+            host.OnScript = () =>
+            {
+                if (ran++ > 0) return;
+                if (way == "destroyed") owner.DestroyObject("idol");
+                if (way == "to the hero") Assert.AreEqual(GameSessionFailure.None, owner.TransferNamedItem(owner.Version, "heap", null, kind.Name, Accept, host).Failure);
+            };
+            Assert.AreEqual(GameSessionFailure.None, owner.GiveItemToContainer(owner.Version, "heap", "idol", Accept, scripts: host).Failure, way);
+            Assert.AreEqual((way == "stays" ? "idol" : "", way == "to the hero"), (Holds("heap"), owner.QueryPcInventory().Any(held => held.Entity == "idol")), way);
+            Assert.IsTrue(ran > 0, way);
+            Assert.AreEqual(way == "stays" ? "idol" : "", string.Join(" ", owner.QueryItemDecays().Select(decay => decay.Entity)), way);
+            // The rule itself, not only its caller: no event for what lies in no pile, nor for what a chest holds.
+            Assert.AreEqual(GameSessionFailure.None, owner.GiveItemToContainer(owner.Version, "chest", "cup", Accept).Failure, way);
+            owner.ScheduleDecay("idol", Exterior);
+            owner.ScheduleDecay("cup", Exterior);
+            Assert.AreEqual(way == "stays" ? "idol" : "", string.Join(" ", owner.QueryItemDecays().Select(decay => decay.Entity)), way);
+            string Holds(string holder) => string.Join(" ", owner.QueryHolderItems(holder)!.Select(item => item.Entity));
+        }
     }
 
     [TestMethod]

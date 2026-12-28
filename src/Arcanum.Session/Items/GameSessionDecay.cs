@@ -18,7 +18,7 @@ public sealed partial class GameSessionOwner
     internal void ScheduleDecay(string entity, SessionMapId map, long delayMs = ItemDecayRules.DelayMs)
     {
         CancelDecay(entity);
-        if (entity == SessionEventKinds.AbsentRole || !Lies(entity)) return; // a stack that merged as it was dropped is gone (R5774-2), and a script of the pile may have taken the item away
+        if (entity == SessionEventKinds.AbsentRole || !Lies(entity) && _mapPiles.Lies(map, entity) == false) return; // merged as it was dropped (R5774-2), or taken away by a script of the pile; in a pile of the map's data, or where that is not known yet (null), it decays
         if (!ItemDecayRules.Decays(false, NoDecay(entity) ? ItemDecayRules.NoDecayFlag : 0, ItemDecayPlace.Loose)) return;
         var now = _clock.QueryClockSnapshot().GameTimestampMs;
         if (_events.Count >= _events.Limits.MaxPending || _events.NextSequence == long.MaxValue || now > long.MaxValue - delayMs) return;
