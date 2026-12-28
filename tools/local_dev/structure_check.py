@@ -65,7 +65,7 @@ def read(text: str) -> dict[tuple[str, str], tuple[int, str]]:
     for line in text.splitlines():
         if line and not line.startswith("#"):
             rule, name, count, *reason = line.split("\t")
-            if (rule, name) not in rows or int(count) < rows[rule, name][0]:  # a merge may keep a line twice: the tests take the lower one too
+            if (rule, name) not in rows or int(count) < rows[rule, name][0]:  # a merge may keep a line twice: the lower one counts
                 rows[rule, name] = int(count), reason[0] if reason else ""
     return rows
 
@@ -98,7 +98,7 @@ def sources(root: Path) -> list[tuple[str, bytes]]:
     for project in sorted(path.parent for path in (root / "src").glob("*/*.csproj")):
         for path in sorted(project.rglob("*.cs")):
             if path.relative_to(project).parts[0] not in ("obj", "bin", ".godot"):
-                out.append((f"{project.name}/{path.name}", path.read_bytes()))
+                out.append((f"{project.name}/{path.name}", path.read_bytes().removeprefix(b"\xef\xbb\xbf")))
     adapter = root / "src/Arcanum.Input.Godot/GodotInputAdapter.cs"  # the client compiles this one file of another folder
     return out + ([(f"Arcanum.Godot/{adapter.name}", adapter.read_bytes())] if adapter.is_file() else [])
 
@@ -123,9 +123,12 @@ def sizes(root: Path) -> tuple[Counter, dict[str, int]]:
 
 
 def over(root: Path) -> list[str]:
-    """What is larger than the baseline lets it be: CodeStructureTests says MORE for the same."""
-    limits, (found, long) = read((root / BASELINE).read_text(encoding="utf-8")), sizes(root)
-    out = [f"{name} is not in the source: change LARGE here and Measures.cs with the class" for _, name in LARGE if not found["files", name]]
+    """What is larger than the baseline lets it be: CodeStructureTests says MORE, or TWICE for a line that a merge kept from both sides."""
+    text = (root / BASELINE).read_text(encoding="utf-8")
+    limits, (found, long) = read(text), sizes(root)
+    names = Counter(tuple(line.split("\t")[:2]) for line in text.splitlines() if line and not line.startswith("#"))
+    out = [f"{BASELINE}: {rule} {name} stands there twice: run the update of docs/architecture/code-structure.md" for (rule, name), count in names.items() if count > 1]
+    out += [f"{name} is not in the source: change LARGE here and Measures.cs with the class" for _, name in LARGE if not found["files", name]]
     for (rule, name), count in found.items():
         limit = limits.get((rule, name), (0, ""))[0]
         if count <= limit:
@@ -157,7 +160,11 @@ def faults(mark: str, root: Path | None = None) -> list[str]:
 
 def main(args: list[str]) -> int:
     from . import smoke_zones
-    found = faults(smoke_zones.changed_files(args[0] if args else "origin/main")[0])
+    try:
+        found = faults(smoke_zones.changed_files(args[0] if args else "origin/main")[0])
+    except (ValueError, OSError) as error:
+        print(f"STRUCTURE FAIL: {error}")
+        return 2
     for fault in found:
         print(f"STRUCTURE {fault}")
     print(f"STRUCTURE FAIL: {len(found)} fault(s) against docs/architecture/code-structure.md" if found

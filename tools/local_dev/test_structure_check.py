@@ -105,7 +105,7 @@ class SizeTests(unittest.TestCase):
         for project in ("Arcanum.Session", "Arcanum.Godot"):
             self.write(f"src/{project}/{project}.csproj", "<Project />")
         self.write("src/Arcanum.Session/Owner.cs", self.owner + "\n")
-        self.write("src/Arcanum.Session/Combat/OwnerHits.cs", self.owner + "// no line feed at the end")
+        self.write("src/Arcanum.Session/Combat/OwnerHits.cs", "\ufeff" + self.owner + "// no line feed at the end")
         self.write("src/Arcanum.Godot/App.cs", "namespace Arcanum.TerrainViewer;\n\npublic partial class TerrainViewerApp { }\n")
         self.write("src/Arcanum.Session/Old.cs", "//\n" * 1001)
         self.write("src/Arcanum.Session/obj/Made.cs", self.owner + "//\n" * 2000)
@@ -135,12 +135,14 @@ class SizeTests(unittest.TestCase):
         self.assertIn("Arcanum.Godot/New.cs has 1001 lines, allowed 1000", found)
         self.assertEqual(found.count("\n"), 1, found)
 
-    def test_the_lower_of_two_lines_counts_and_a_lost_class_is_a_fault(self) -> None:
+    def test_a_line_kept_twice_is_named_the_lower_counts_and_a_lost_class_is_a_fault(self) -> None:
         self.write(structure_check.BASELINE, self.limits + "lines\tGameSessionOwner\t4\nlines\tTerrainViewerApp\t9\n")
-        self.assertIn("5 lines, allowed 4", structure_check.over(self.root)[0])
+        found = "\n".join(structure_check.over(self.root))
+        self.assertIn("lines GameSessionOwner stands there twice", found)
+        self.assertIn("5 lines, allowed 4", found)
         self.assertEqual(structure_check.left(self.root), "GameSessionOwner -1, TerrainViewerApp 1")
         (self.root / "src/Arcanum.Godot/App.cs").unlink()
-        self.assertIn("TerrainViewerApp is not in the source", structure_check.over(self.root)[0])
+        self.assertIn("TerrainViewerApp is not in the source", "\n".join(structure_check.over(self.root)))
 
     def test_the_command_fails_on_a_fault_and_says_the_lines_left_without_one(self) -> None:
         for faults, code, last in (([], 0, "STRUCTURE ok, lines left: GameSessionOwner 0, TerrainViewerApp 1"), (["Owner has 6 lines"], 1, "STRUCTURE FAIL: 1 fault(s)")):
