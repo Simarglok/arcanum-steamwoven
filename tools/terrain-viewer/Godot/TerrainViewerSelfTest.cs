@@ -173,7 +173,6 @@ public static partial class TerrainViewerSelfTest
             await AssertHdPresentationAsync(host);
             Stage("WorldHdPresentation");
             await AssertWorldHdPresentationAsync(host);
-            AssertVisualProfileStore();
             Stage("HdToggle");
             await AssertHdToggleAsync(host);
             Stage("WorldHdToggle");

@@ -29,6 +29,7 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-4283, ARC-UI-4332: reads the HD text font of the choice (Alegreya SemiBold by default) once per choice; without its file, or for the old HD font, the text keeps the original's font (the source stays null).</summary>
     internal void EnsureHdTextFont()
     {
+        if (!_gameSettings.HdInterface) return; // the original's fonts alone
         var choice = HdTextFontChoiceNow();
         if (_hdTextFontMade == choice) return;
         // A source set from outside (a self-test) is kept.

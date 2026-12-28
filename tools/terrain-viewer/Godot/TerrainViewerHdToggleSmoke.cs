@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-006 scenario: " + why); }
         var canvas = _canvas!;
         var start = plan == VisualScenarioPlan.Hd ? VisualProfile.Hd : VisualProfile.Legacy;
-        RequestVisualProfile(start, "scenario-start"); // a no-change request for the canvas still syncs the saved value // ARC-UI-2221: through the app, so the saved HD value follows (H toggles from it)
+        RequestVisualProfile(start, "scenario-start"); // through the app, so the run's HD value follows (H toggles from it)
         await SettleVisualAsync();
         QuickKey(Key.F8);
         Require(_quickSaveStatus?.StartsWith("F8 quick loaded", StringComparison.Ordinal) == true, "F8 restored the start: " + _quickSaveStatus);
@@ -134,7 +134,7 @@ public partial class ViewerToolsApp
             _saveLibraryForSelfTest = null; _quickKeys.Reset();
             canvas.WorldSpritesFromPack = previousGate;
             canvas.SetVisualProfile(profile, previousSource, budget);
-            SaveGameSettings(_gameSettings with { HdInterface = profile == VisualProfile.Hd }); // ARC-UI-2221: the saved value follows the canvas again
+            SaveGameSettings(_gameSettings with { HdInterface = profile == VisualProfile.Hd }); // the run's value follows the canvas again
             System.IO.Directory.Delete(directory, recursive: true);
         }
     }
@@ -160,7 +160,7 @@ public partial class ViewerToolsApp
     {
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         // ARC-UI-3143: HD On is the Steamwoven layout now; this invariance check measures the whole-factor world and click geometry, so the layout is suspended for it (ARC-UI-2452).
-        var suspended = SteamwovenHud.Suspended; SteamwovenHud.Suspended = true;
+        var (suspended, offered) = (SteamwovenHud.Suspended, _hdSwitchOffered); SteamwovenHud.Suspended = true; _hdSwitchOffered = true;
         _worldFocusSimulationForSelfTest = true;
         var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-smoke-");
         HdFrameSource? source = null;
@@ -243,7 +243,7 @@ public partial class ViewerToolsApp
             if (ConversationOpen) EndConversation();
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
             _worldFocused = focused; RestoreWorldTestTime(testTime);
-            SteamwovenHud.Suspended = suspended; _gameBarPanel?.Relayout();
+            (SteamwovenHud.Suspended, _hdSwitchOffered) = (suspended, offered); _gameBarPanel?.Relayout();
             source?.Dispose();
             System.IO.Directory.Delete(root, true);
         }
@@ -258,25 +258,30 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
         var root = ViewerAutomatedStorage.TempFolder("arc-ui-006-app-");
-        var previousPath = OS.GetEnvironment(VisualProfileSettingsStore.TestVariable);
+        var (previousPath, previousStore) = (OS.GetEnvironment(GameSettingsStore.TestVariable), _gameSettingsStore);
         var previousGate = _canvas.WorldSpritesFromPack;
         HdFrameSource? source = null;
         try
         {
             _canvas.WorldSpritesFromPack = true; // ARC-RENDER-2175: dormant sprite path, developer override
-            var path = System.IO.Path.Combine(root, "visual.cfg");
-            OS.SetEnvironment(VisualProfileSettingsStore.TestVariable, path);
-            _visualStore = new VisualProfileSettingsStore(automated: true);
+            AssertHdOffIsFinal();
+            // From here a run that may switch, whose launcher saved HD On.
+            var path = System.IO.Path.Combine(root, "game.cfg");
+            System.IO.File.WriteAllText(path, "hd=1\n");
+            OS.SetEnvironment(GameSettingsStore.TestVariable, path);
+            _gameSettingsStore = new GameSettingsStore(automated: true); _ = _gameSettingsStore.Load();
+            bool HdStaysSaved() => new GameSettingsStore(automated: true).Load().HdInterface;
+            _hdSwitchOffered = true;
             source = NearestPackSource(root, [_readyArea], result);
             _canvas.SetVisualProfile(VisualProfile.Legacy, source, HdDeviceBudget.Ceiling(4));
             var map = AreaRuntimes()[_readyArea.Snapshot.RuntimeMap];
             AreaSmokePlace(map, ((AreaGridSession)_worldActor.Session!).State.CommittedCell);
 
-            // H through the production key route requests HD and saves it at once; the commit follows.
+            // H through the production key route requests HD; the commit follows. The file keeps the launcher's value through every switch.
             var generation = _canvas.VisualGeneration;
             QuickKey(Key.H);
             Require(_canvas.VisualGeneration == generation + 1 && (_canvas.PendingVisualProfile == VisualProfile.Hd || _canvas.VisualProfile == VisualProfile.Hd), "H requested HD");
-            Require(System.IO.File.ReadAllText(path) == "hd=1\n", "the request was saved at once");
+            Require(_gameSettings.HdInterface && HdStaysSaved(), "H set the run's value");
             await SettleVisualAsync(); RefreshReadyStatus();
             Require(_canvas.VisualProfile == VisualProfile.Hd && _canvas.AreaHdStats.Hd > 0, "HD committed: " + _canvas.HdStatusText());
             Require(GetSelfTestSnapshot().Hud.Contains("H visual Legacy/HD: HD; pack ui006-nearest-4x 4x", StringComparison.Ordinal), "HUD names the profile and pack");
@@ -292,12 +297,15 @@ public partial class ViewerToolsApp
             PressH();
             Require(_canvas.VisualGeneration == beforePalette + 2 && WorldModal, "the second H under the palette toggled back");
             await SettleVisualAsync();
-            Require(_canvas.VisualProfile == VisualProfile.Hd && System.IO.File.ReadAllText(path) == "hd=1\n", "two H presses left HD saved");
+            Require(_canvas.VisualProfile == VisualProfile.Hd && HdStaysSaved(), "two H presses came back to HD");
             var visual = (Label)_worldPanel!.FindChild("PaletteVisual", true, false)!;
             var action = _worldPanel.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "HD Off/On (H)");
+            Require(action.Visible, "the palette offers the action in a run that may switch");
             action.EmitSignal(BaseButton.SignalName.Pressed);
-            Require(_canvas.VisualProfile == VisualProfile.Legacy && System.IO.File.ReadAllText(path) == "hd=0\n",
-                "the palette action switched to Legacy and saved it");
+            Require(_canvas.VisualProfile == VisualProfile.Legacy && !_gameSettings.HdInterface && HdStaysSaved(), "the palette action switched to Legacy for this run, the saved value stays On");
+            SaveGameSettings(_gameSettings with { AutoAttack = !_gameSettings.AutoAttack });
+            Require(HdStaysSaved(), "another setting saved after H leaves the saved HD value alone");
+            SaveGameSettings(_gameSettings with { AutoAttack = !_gameSettings.AutoAttack });
             Require(visual.Text.StartsWith("Visual: Legacy; pack ui006-nearest-4x 4x", StringComparison.Ordinal), "palette line: " + visual.Text);
             ToggleWorldSettings();
             // ARC-UI-2221: H toggles from the saved HD value, not from the canvas profile: HD saved On with the canvas fallen back to Legacy (a pack
@@ -357,15 +365,32 @@ public partial class ViewerToolsApp
         finally
         {
             ReleaseSimulatedPadForSelfTest(); _worldFocusSimulationForSelfTest = simulatedFocus;
-            if (string.IsNullOrEmpty(previousPath)) OS.UnsetEnvironment(VisualProfileSettingsStore.TestVariable);
-            else OS.SetEnvironment(VisualProfileSettingsStore.TestVariable, previousPath);
-            _visualStore = null;
+            if (string.IsNullOrEmpty(previousPath)) OS.UnsetEnvironment(GameSettingsStore.TestVariable);
+            else OS.SetEnvironment(GameSettingsStore.TestVariable, previousPath);
+            (_gameSettingsStore, _hdSwitchOffered) = (previousStore, false);
             _canvas.WorldSpritesFromPack = previousGate;
             _canvas.SetVisualProfile(VisualProfile.Legacy, null, null);
-            SaveGameSettings(_gameSettings with { HdInterface = false }); // ARC-UI-2221: the saved value follows the canvas again
+            SaveGameSettings(_gameSettings with { HdInterface = false }); // the run's value follows the canvas again
             source?.Dispose();
             System.IO.Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>A run started with HD Off: H is not taken by the switch and changes nothing, neither does a request, and the palette does not offer the action. (ARC-UI-6534)</summary>
+    private void AssertHdOffIsFinal()
+    {
+        static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-6534 HD Off: " + why); }
+        Require(!_hdSwitchOffered && !_gameSettings.HdInterface && !InterfaceHd.Enabled && InterfaceHd.Pack is null && !AreaRelight.Look && !StripGlow.On, "this start is one with HD Off: no pack, interface, light or glow of HD");
+        var generation = _canvas!.VisualGeneration;
+        using (var press = new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = true }) Require(!RouteGlobalVisualKey(press), "H is left to the game");
+        PressH(); QuickKey(Key.H);
+        Require(RequestVisualToggle("self-test") == VisualRequestOutcome.NoOp, "a request to switch is refused");
+        ToggleWorldSettings();
+        var action = _worldPanel!.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "HD Off/On (H)");
+        Require(!action.Visible && ((Label)_worldPanel.FindChild("PaletteVisual", true, false)!).Text == "Visual: Original, HD is off in the launcher.", "the palette offers no switch and says why");
+        ToggleWorldSettings();
+        Require(_canvas.VisualGeneration == generation && _canvas.VisualProfile == VisualProfile.Legacy && !_gameSettings.HdInterface, "nothing changed the look");
+        GD.Print("ARC-UI-6534 HD Off is final: H, the request and the palette do nothing");
     }
 
     /// <summary>ARC-UI-4869: the production input entry (<c>_Input</c>), a fresh H press and its release.</summary>
@@ -375,16 +400,18 @@ public partial class ViewerToolsApp
         using (var release = new InputEventKey { Keycode = Key.H, PhysicalKeycode = Key.H, Pressed = false, CtrlPressed = ctrl }) _Input(release);
     }
 
-    /// <summary>ARC-UI-4869 (AC2, AC4): with <paramref name="name"/> open, H through the app's input entry toggles (generation and saved value move),
+    /// <summary>ARC-UI-4869 (AC2, AC4): with <paramref name="name"/> open, H through the app's input entry toggles (generation and the run's HD value move),
     /// the window is still open, its <paramref name="state"/> text and the Session snapshot are unchanged, and the view settles in the new look.</summary>
     internal async Task AssertHOverWindowAsync(string name, Func<bool> isOpen, Func<string> state)
     {
-        var canvas = _canvas!;
+        var canvas = _canvas!; var offered = _hdSwitchOffered;
+        _hdSwitchOffered = true; // a stage's run starts with HD Off
         if (canvas.PendingVisualProfile is not null) await SettleVisualAsync();
         var snapshot = GameSessionSnapshotCodec.Encode(_areaSession!.Capture()); var before = state();
         var generation = canvas.VisualGeneration; var saved = _gameSettings.HdInterface;
         PressH();
-        if (canvas.VisualGeneration != generation + 1 || _gameSettings.HdInterface == saved) throw new InvalidOperationException($"ARC-UI-4869: H over the {name} did not toggle (generation {generation} -> {canvas.VisualGeneration}, saved {saved} -> {_gameSettings.HdInterface})");
+        if (canvas.VisualGeneration != generation + 1 || _gameSettings.HdInterface == saved) throw new InvalidOperationException($"ARC-UI-4869: H over the {name} did not toggle (generation {generation} -> {canvas.VisualGeneration}, HD {saved} -> {_gameSettings.HdInterface})");
+        _hdSwitchOffered = offered;
         await SettleVisualAsync(); await NextFrameAsync();
         if (!isOpen()) throw new InvalidOperationException($"ARC-UI-4869: the {name} closed on H");
         if (state() != before) throw new InvalidOperationException($"ARC-UI-4869: the {name} state changed on H: [{before}] -> [{state()}]");

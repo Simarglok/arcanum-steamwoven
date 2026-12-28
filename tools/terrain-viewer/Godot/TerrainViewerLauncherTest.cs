@@ -330,26 +330,23 @@ public partial class ViewerToolsApp
         var hdFolder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "hd")).FullName;
         var gameSettingsPath = System.IO.Path.Combine(hdFolder, "game.cfg");
         OS.SetEnvironment(GameSettingsStore.TestVariable, gameSettingsPath);
-        OS.SetEnvironment(VisualProfileSettingsStore.TestVariable, gameSettingsPath); // one settings file, as in a real run
         // An older file: its visual profile and relit look lines are not read and stay untouched; with no hd line, hd interface decides.
         System.IO.File.WriteAllText(gameSettingsPath, "visual profile=hd\nrelit look=1\n");
-        (_gameSettingsStore, _visualStore, _gameSettings) = (null, null, AreaGameSettings.Defaults);
+        (_gameSettingsStore, _gameSettings) = (null, AreaGameSettings.Defaults);
         try
         {
             string[] HdLines() => [.. Lines()[8..10]];
             await Start(true);
             Require(HdLines().SequenceEqual(["HD: Off", "HD pack: Auto"]) && _launcherPanel.HdEnabledForSelfTest() && Lines()[11] == "World zoom: hidden",
                 "the HD lines default to Off, Auto and the world zoom row is hidden while HD is Off (an old visual profile line alone does not turn HD on): " + string.Join(" | ", HdLines()) + " | " + Lines()[11]);
-            // ARC-UI-4919: H over the launcher screen toggles HD (the HD line follows, the saved value moves), the screen stays open and its other lines keep their text; H again comes back.
+            // The HD line is the launcher's only switch: H over the screen changes nothing, also in a run that may switch. (ARC-UI-6534)
             {
-                var open = Lines()[..8]; var generation = _canvas!.VisualGeneration;
+                var (open, generation) = (Lines(), _canvas!.VisualGeneration);
+                Require(Lines()[10] == LauncherHdSettings.OffNote, "the note says what Off means: " + Lines()[10]);
+                _hdSwitchOffered = true;
                 PressH();
-                Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation + 1 && _gameSettings.HdInterface && HdLines()[0] == "HD: On" && Lines()[..8].SequenceEqual(open),
-                    "H over the launcher turned HD On, kept it open and its lines: " + string.Join(" | ", Lines()));
-                PressH();
-                Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation + 2 && !_gameSettings.HdInterface && HdLines()[0] == "HD: Off" && Lines()[..8].SequenceEqual(open),
-                    "the second H over the launcher came back: " + string.Join(" | ", Lines()));
-                GD.Print("ARC-UI-4919 H over the launcher: toggled both ways, open, lines unchanged");
+                _hdSwitchOffered = false;
+                Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation && !_gameSettings.HdInterface && Lines().SequenceEqual(open), "H over the launcher changed nothing: " + string.Join(" | ", Lines()));
             }
             Require(Lines().Length == 20 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
@@ -410,8 +407,7 @@ public partial class ViewerToolsApp
             _launcherPanel.SteamGuideForSelfTest();
             await SteamStepsFit("HD On with the world zoom row", Require);
             _launcherPanel.SteamGuideForSelfTest();
-            Require(new VisualProfileSettingsStore(false).Load() == VisualProfile.Hd
-                    && new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "each choice was saved at once in the one settings file");
+            Require(new GameSettingsStore(false).Load() is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "each choice was saved at once in the one settings file");
             Require(System.IO.File.ReadAllText(gameSettingsPath).Contains("hd=1", StringComparison.Ordinal) && System.IO.File.ReadAllText(gameSettingsPath).Contains("visual profile=hd", StringComparison.Ordinal),
                 "the hd line is written and the old lines stay in place");
             // ARC-UI-3142: the generated-interface choice is retired; a file that still holds its line reads without error and the line is ignored (HD On is the Steamwoven interface).
@@ -426,18 +422,13 @@ public partial class ViewerToolsApp
             Require(new GameSettingsStore(false).Load() is { WorldZoomStep: 1 }, "a step that does not exist is refused");
             _launcherPanel.HdWorldZoomForSelfTest(0);
             Require(Lines()[11] == "World zoom: Auto" && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=auto", StringComparison.Ordinal), "Auto is saved at once: " + Lines()[11]);
-            // The glow of the bottom strip: off by default, saved at once, beside the zoom, which it leaves alone. (ARC-UI-5807)
-            Require(new GameSettingsStore(false).Load() is { StripGlow: false }, "the strip's glow is off by default");
-            _launcherPanel.HdStripGlowForSelfTest(true);
-            Require(new GameSettingsStore(false).Load() is { StripGlow: true, WorldZoomStep: 0 } && System.IO.File.ReadAllText(gameSettingsPath).Contains("strip glow=1", StringComparison.Ordinal), "the strip's glow is saved at once");
-            _launcherPanel.HdStripGlowForSelfTest(false);
-            Require(new GameSettingsStore(false).Load() is { StripGlow: false }, "and taken back");
+            await LauncherEffectsForSelfTest(gameSettingsPath, Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
             await Start(true);
             Require(HdLines().SequenceEqual(["HD: On", "HD pack: Game"]), "the next launcher shows the saved choices: " + string.Join(" | ", HdLines()));
             ConfigureGameSettings();
-            Require(_gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder } && new VisualProfileSettingsStore(false).Load() == VisualProfile.Hd, "the start reads the launcher's choices");
+            Require(_gameSettings is { HdInterface: true, HdPackSource: HdPackSourceMode.GameFolder }, "the start reads the launcher's choices");
             // Custom asks for a folder: with no dialog (an automated run) the note names the setting; the chosen folder is saved with the source.
             _launcherPanel.HdPackForSelfTest(HdPackSourceMode.Custom);
             Require(Lines()[10].Contains("no folder dialog here", StringComparison.Ordinal), "Custom without a dialog names the setting: " + Lines()[10]);
@@ -446,7 +437,7 @@ public partial class ViewerToolsApp
             LauncherHdPackFolderForSelfTest(System.IO.Path.Combine(hdFolder, "missing"));
             Require(Lines()[10].EndsWith("| that folder cannot be used", StringComparison.Ordinal) && new GameSettingsStore(false).Load().HdPackPath == hdFolder, "a missing folder is refused and the saved one stays");
             _launcherPanel.HdForSelfTest(false);
-            Require(new VisualProfileSettingsStore(false).Load() == VisualProfile.Legacy && Lines()[8] == "HD: Off" && Lines()[11] == "World zoom: hidden"
+            Require(Lines()[8] == "HD: Off" && Lines()[11] == "World zoom: hidden"
                     && new GameSettingsStore(false).Load() is { HdInterface: false }, "HD Off is saved and hides the world zoom row");
             // The relit look is a part of HD: wanted exactly with the HD profile; the old lines stay untouched in the file (ignored, not rewritten into anything).
             Require(!RelitLookWanted(VisualProfile.Legacy) && RelitLookWanted(VisualProfile.Hd) && System.IO.File.ReadAllText(gameSettingsPath).Contains("relit look=1", StringComparison.Ordinal), "the relit look follows HD only; an old relit look line is ignored");
@@ -457,8 +448,8 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            OS.UnsetEnvironment(GameSettingsStore.TestVariable); OS.UnsetEnvironment(VisualProfileSettingsStore.TestVariable);
-            (_gameSettingsStore, _visualStore, _gameSettings) = (null, null, AreaGameSettings.Defaults);
+            OS.UnsetEnvironment(GameSettingsStore.TestVariable);
+            (_gameSettingsStore, _gameSettings) = (null, AreaGameSettings.Defaults);
             AreaRelight.SetLook(false);
         }
         _launcher = null; _launcherPanel.CloseView();

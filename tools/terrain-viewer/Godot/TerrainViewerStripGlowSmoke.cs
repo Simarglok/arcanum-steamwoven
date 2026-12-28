@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
 
     private void GlowSettings(bool hd, bool glow)
     {
-        _gameSettings = _gameSettings with { HdInterface = hd, StripGlow = glow };
+        _gameSettings = _gameSettings with { HdInterface = hd, HdEffects = _gameSettings.HdEffects with { Glow = glow, Strength = _glowStrength } };
         SyncInterfaceHd();
     }
 
@@ -47,7 +47,7 @@ public partial class ViewerToolsApp
     private async Task CheckStripLevelsAsync(AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require)
     {
         var (saved, shown) = (_gameSettings, panel.ExperienceShownForSelfTest());
-        require(!AreaGameSettings.Defaults.StripGlow, "the glow is off by default");
+        require(!AreaGameSettings.Defaults.HdEffects.Glow, "the glow is off by default");
         var strip = GlowStrip(panel);
         var gauges = _heroGauges!;
         var half = new AreaLife(20, 45, 10, 39, 0);
@@ -90,7 +90,7 @@ public partial class ViewerToolsApp
     private async Task GlowRestoreAsync(AreaGameBarPanel panel, AreaExperienceStripView strip, AreaGameSettings saved, bool shown, Func<int, Task> frames)
     {
         strip.QueueFree();
-        StripGlow.SetStrength(_glowStrength);
+        _glowStrength = StripGlowStrength.Medium;
         _gameSettings = saved;
         SyncInterfaceHd();
         panel.SetExperienceShownForSelfTest(shown);
@@ -99,7 +99,9 @@ public partial class ViewerToolsApp
         await frames(3);
     }
 
-    private readonly StripGlowStrength _glowStrength = StripGlow.Strength;
+    private StripGlowStrength _glowStrength = StripGlowStrength.Medium;
+
+    private void GlowStrength(StripGlowStrength strength) { _glowStrength = strength; GlowSettings(_gameSettings.HdInterface, _gameSettings.HdEffects.Glow); }
 
     /// <summary>
     /// The variant "glow" of the Steamwoven bar smoke, over the kit the run was given, at each size of ARC_STEAMWOVEN_SIZES: with the switch off and with empty columns and no whole section the strip is the same to the pixel; the
@@ -121,7 +123,7 @@ public partial class ViewerToolsApp
                 // From the second size on the window changes with the light on: the light must follow by itself.
                 var lit = size != SteamwovenSizes()[0];
                 GlowSettings(true, lit);
-                if (lit) { StripGlow.SetStrength(StripGlowStrength.Medium); var (_, life, progress) = GlowStates.First(state => state.Name == "half"); GlowShow(panel, strip, life, progress, atOnce: true); }
+                if (lit) { GlowStrength(StripGlowStrength.Medium); var (_, life, progress) = GlowStates.First(state => state.Name == "half"); GlowShow(panel, strip, life, progress, atOnce: true); }
                 window.ContentScaleSize = size;
                 await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
                 for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
@@ -138,7 +140,7 @@ public partial class ViewerToolsApp
                 async Task<Image> Shot(string look, string name, AreaLife life, int progress)
                 {
                     GlowSettings(look != "original", look is not ("original" or "off"));
-                    if (Enum.TryParse<StripGlowStrength>(look, true, out var strength)) StripGlow.SetStrength(strength);
+                    if (Enum.TryParse<StripGlowStrength>(look, true, out var strength)) GlowStrength(strength);
                     panel.Relayout();
                     strip.Kit = panel._experience.Kit;
                     await frames(1);
@@ -273,7 +275,7 @@ public partial class ViewerToolsApp
         foreach (var strength in Enum.GetValues<StripGlowStrength>())
         {
             var list = new List<string>();
-            StripGlow.SetStrength(strength); GlowSettings(true, true);
+            GlowStrength(strength); GlowSettings(true, true);
             strip.Kit = panel._experience.Kit;
             var gauges = _heroGauges!;
             async Task Save(double seconds)

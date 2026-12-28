@@ -28,6 +28,7 @@ public partial class TerrainViewerApp
     private protected LauncherSettings _launcherSettings = LauncherSettings.Defaults;
     private protected LauncherPanel? _launcherPanel;
     private protected LauncherScreen? _launcher;
+    private protected LauncherHdSettings? _launcherHd;
     /// <summary>ARC-DEV-074: stops the running unpack or (ARC-DEV-3515) Steam copy (Cancel, Quit).</summary>
     private CancellationTokenSource? _installCancel;
     /// <summary>The self-test's stand-in for the unpacker (null result: no tool) instead of this machine's innoextract.</summary>
@@ -164,9 +165,7 @@ public partial class TerrainViewerApp
             _launcherPanel.HdTextFontRequested += choice => LauncherChange(launcher => launcher.SetHdTextFont(choice));
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             // ARC-UI-143: the HD lines, saved at once in the settings files.
-            _launcherPanel.HdRequested += LauncherHd;
-            _launcherPanel.HdLookRequested += LauncherHdLook;
-            _launcherPanel.HdPackRequested += LauncherHdPack;
+            _launcherHd = new(_launcherPanel, LauncherHdPort());
             _launcherPanel.InstallRequested += LauncherInstallRequested;
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);
             _launcherPanel.CancelInstallRequested += () => { GD.Print("ARC-DEV-074/069 cancel requested (installer unpack, Steam copy or game data)"); _installCancel?.Cancel(); };
@@ -176,7 +175,8 @@ public partial class TerrainViewerApp
             _launcherPanel.ResetRequested += () => LauncherChange(LauncherReset);
             _launcherPanel.QuitRequested += () => { GD.Print("ARC-UI-014 launcher quit"); _installCancel?.Cancel(); if (_quitForSelfTest is { } stand) stand("launcher"); else GetTree().Quit(); };
         }
-        LauncherHdLoad();
+        ReloadGameSettings();
+        _launcherHd!.Open();
         _launcherPanel.Render(screen);
         ShowLauncherMonitors(screen);
         GD.Print($"ARC-UI-014 launcher open reason={screen.Reason} file={screen.FileStatus} folder={screen.Folder?.Status.ToString() ?? "none"} canPlay={screen.CanPlay}");

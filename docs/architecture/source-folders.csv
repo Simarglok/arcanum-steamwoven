@@ -674,7 +674,6 @@ Godot,TerrainViewerHumanValidation.cs,Diagnostics
 Godot,TerrainViewerInterfaceModes.cs,Interface
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
-Godot,TerrainViewerLauncherHd.cs,Launcher
 Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic

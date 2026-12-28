@@ -92,12 +92,12 @@ public partial class ViewerToolsApp
         var scroll = panel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Single();
         // Navigable palette controls: 8 input settings, zoom editor, 3 presets, Fit,
         // Reset scene, Reload, Game time +1 hour, Ambient lighting on/off (ARC-RENDER-010),
-        // HD Off/On (ARC-UI-006, ARC-UI-2174), Always Run on/off (ARC-WORLD-020), Prowl (stealth) on/off (ARC-SKILLS-008), Pick pocket (ARC-SKILLS-010), Save game and Load game (ARC-UI-010), Sound test (ARC-UI-040), three volumes (ARC-UI-044), the passability checkbox (ARC-RENDER-008, available with a movement authority),
+        // HD Off/On (ARC-UI-006, ARC-UI-2174; only in a run that may switch it), Always Run on/off (ARC-WORLD-020), Prowl (stealth) on/off (ARC-SKILLS-008), Pick pocket (ARC-SKILLS-010), Save game and Load game (ARC-UI-010), Sound test (ARC-UI-040), three volumes (ARC-UI-044), the passability checkbox (ARC-RENDER-008, available with a movement authority),
         // Reset preferences, Close.
         var overlay = scroll.GetChild(0).GetChildren().OfType<CheckButton>().Single(c => c.Name == "PassabilityOverlay");
         Require(!overlay.Disabled && overlay.FocusMode == Control.FocusModeEnum.All, "overlay checkbox available and navigable");
-        var controls = scroll.GetChild(0).GetChildren().OfType<Control>().Where(c => c is SpinBox or BaseButton).ToArray();
-        Require(controls.Length == 30, "all camera/actor/zoom/palette controls retained");
+        var controls = scroll.GetChild(0).GetChildren().OfType<Control>().Where(c => c is SpinBox or BaseButton && c.Visible).ToArray();
+        Require(controls.Length == (_hdSwitchOffered ? 30 : 29), "all camera/actor/zoom/palette controls retained");
         var last = controls.Length - 1;
         var none = new RawInputFrame(-1, default); var pad = new RawInputFrame(SimulatedPadId, default);
         var viewport = GetViewport(); var original = viewport.GetVisibleRect().Size;

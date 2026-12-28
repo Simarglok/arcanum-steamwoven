@@ -1,0 +1,155 @@
+using Arcanum.Data.Hd;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Steamwoven;
+using Arcanum.Session.Settings;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>What the launcher's HD lines ask of the client.</summary>
+/// <param name="Settings">The game settings as they are now.</param>
+/// <param name="Save">Takes and saves other settings; the HD value itself goes through <paramref name="ChooseHd"/>.</param>
+/// <param name="NotSaved">The last save did not reach the file.</param>
+/// <param name="PackText">What the next start reads for the pack.</param>
+/// <param name="Pack">The pack the next start would draw from.</param>
+/// <param name="Module">The module archive of the chosen game folder, null without a ready one.</param>
+/// <param name="WorldScale">The scale that caps the world zoom.</param>
+/// <param name="Closed">The screen is gone or busy with a start.</param>
+public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, bool Automated);
+
+/// <summary>
+/// The HD lines of the launcher screen (HD, HD pack, world zoom): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
+/// one). HD is one value: On is the Steamwoven interface with the HD art and fonts and the relit lighting, Off the Original look; this screen is the only place that saves it.
+/// (ARC-UI-143, ARC-UI-2174, ARC-UI-3142, ARC-UI-6534)
+/// </summary>
+public sealed class LauncherHdSettings
+{
+    /// <summary>What HD Off means, said under the lines instead of the pack.</summary>
+    internal const string OffNote = "HD Off: the game shows the pure Original look. Nothing of HD is loaded, and nothing in the game switches it on.";
+
+    private readonly LauncherPanel _panel;
+    private readonly LauncherHdPort _port;
+    // What the next start reads for the pack (and the environment overrides of this run), and why a choice was not saved; the screen shows both.
+    private string _packNote = "", _problem = "";
+    // The pack of the sample, and the source it was opened from.
+    private (HdPackSourceMode Source, string? Path, HdPack? Pack)? _pack;
+
+    public LauncherHdSettings(LauncherPanel panel, LauncherHdPort port)
+    {
+        (_panel, _port) = (panel, port);
+        panel.HdRequested += ChooseHd;
+        panel.HdWorldZoomRequested += ChooseWorldZoom;
+        panel._effects.Chosen += ChooseEffects;
+        panel._pages.Turned += Apply;
+        panel.HdPackRequested += ChoosePack;
+    }
+
+    /// <summary>Shows the settings with the note on the pack.</summary>
+    public void Open()
+    {
+        _packNote = _port.PackText();
+        if (!string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ARC_VISUAL_PROFILE")) && !_port.Automated) _packNote += " (this run's ARC_VISUAL_PROFILE overrides HD)";
+        Problem("");
+    }
+
+    private void Show()
+    {
+        var settings = _port.Settings();
+        var note = settings.HdInterface ? _packNote : OffNote;
+        _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource, _problem.Length == 0 ? note : note + " | " + _problem,
+            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects);
+        Apply();
+    }
+
+    private void Problem(string problem)
+    {
+        _problem = problem;
+        Show();
+    }
+
+    private void Saved() => Problem(_port.NotSaved() ? "the HD settings could not be saved" : "");
+
+    private void ChooseHd(bool on)
+    {
+        _port.ChooseHd(on);
+        GD.Print($"ARC-UI-2174 launcher HD={(on ? "On" : "Off")}");
+        Saved();
+    }
+
+    /// <summary>The world zoom of the Steamwoven look (0 = automatic, else a step the window offers). (ARC-UI-3059)</summary>
+    private void ChooseWorldZoom(int step)
+    {
+        var settings = _port.Settings();
+        if (step is < 0 or > SteamwovenWorldZoom.MaxStep || step != settings.WorldZoomStep && !SteamwovenWorldZoom.Offered(step, _port.WorldScale())) return;
+        _port.Save(settings with { WorldZoomStep = step });
+        GD.Print($"ARC-UI-3059 launcher world zoom={(step == 0 ? "auto" : step + "x")}");
+        Saved();
+    }
+
+    private void ChooseEffects(HdEffects effects)
+    {
+        _port.Save(_port.Settings() with { HdEffects = effects });
+        GD.Print($"ARC-UI-6538 launcher {effects}");
+        Saved();
+    }
+
+    /// <summary>The tab "HD effects" is on the screen: the sample follows the settings, with the same art and pack as the game. Nothing of HD is read before.</summary>
+    private void Apply()
+    {
+        var settings = _port.Settings();
+        if (!settings.HdInterface)
+        {
+            InterfaceHd.Configure(null, false);
+            StripGlow.Configure(settings.HdEffects, false);
+            _pack = null;
+            return;
+        }
+        if (!_panel._effects.Visible) return;
+        if (_pack is not { } known || known.Source != settings.HdPackSource || known.Path != settings.HdPackPath) _pack = known = (settings.HdPackSource, settings.HdPackPath, _port.Pack());
+        InterfaceHd.Configure(known.Pack, true);
+        StripGlow.Configure(settings.HdEffects, settings.HdInterface);
+        _panel._effects.Sample.Show(_port.Module());
+    }
+
+    private void ChoosePack(HdPackSourceMode mode)
+    {
+        if (!Enum.IsDefined(mode)) return;
+        _port.Save(_port.Settings() with { HdPackSource = mode });
+        _packNote = _port.PackText();
+        GD.Print($"ARC-UI-143 launcher HD pack={HdPackSourceResolver.ModeName(mode)}; " + _packNote);
+        Saved();
+        if (mode == HdPackSourceMode.Custom) AskPackFolder();
+    }
+
+    /// <summary>The system folder dialog for the Custom source (a pack folder, or a folder of packs); where there is none the note names the setting.</summary>
+    private void AskPackFolder()
+    {
+        if (_port.Automated || DisplayServer.GetName() == "headless" || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile))
+        {
+            _packNote += " | no folder dialog here: the folder is the hdPackPath of the game settings file";
+            Show();
+            return;
+        }
+        var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
+            : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+        var failure = DisplayServer.FileDialogShow("HD pack: a pack folder or a folder of packs", start, "", false, DisplayServer.FileDialogMode.OpenDir, [],
+            Callable.From<bool, string[], int>((ok, paths, _) =>
+            {
+                var folder = ok && paths.Length > 0 ? paths[0] : "";
+                Callable.From(() => PackFolderChosen(folder)).CallDeferred();
+            }));
+        if (failure != Error.Ok) Problem("the folder dialog did not open (" + failure + ")");
+    }
+
+    /// <summary>The folder the dialog returned, empty when it was cancelled. While Play is under way or after the screen closed the setting stays as it is.</summary>
+    internal void PackFolderChosen(string folder)
+    {
+        if (folder.Length == 0 || _port.Closed()) return;
+        if (folder.Length > AreaGameSettingsCodec.MaxPath || !ArcanumConfig.ValidValue(folder) || !System.IO.Directory.Exists(folder)) { Problem("that folder cannot be used"); return; }
+        _port.Save(_port.Settings() with { HdPackSource = HdPackSourceMode.Custom, HdPackPath = folder });
+        _packNote = _port.PackText();
+        Saved();
+    }
+}
