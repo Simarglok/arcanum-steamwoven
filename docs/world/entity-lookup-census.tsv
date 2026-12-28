@@ -71,6 +71,7 @@ src/Arcanum.World/Ai/AreaAiHost.cs	EntityOf	entity-of-key	1	right	the map key, e
 src/Arcanum.World/Ai/AreaAiHost.cs	Rebind	scene-npc	1	right	compares the scene lists of two windows; companions are handed over by the group
 src/Arcanum.World/Ai/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.Gone
 src/Arcanum.World/Ai/AreaAiHostPerception.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
+src/Arcanum.World/Ai/AreaAiHostRoster.cs	CompanionBody	record-of-map	1	right	a companion's cell is recorded on the map it stands or lies on, wherever its home is; a created critter is left out before
 src/Arcanum.World/Ai/AreaAiHostRoutes.cs	GoneForTeleport	record-of-map	1	right	whether an NPC of the map went to another one; a companion is told by its own state
 src/Arcanum.World/Ai/AreaAiHostRoutes.cs	ScriptTeleportRefusal	record-of-map	1	right	whether an NPC of the map went to another one; a follower is refused before
 src/Arcanum.World/Items/AreaBarter.cs	View	seed-holder	1	never	the container of a shop; the merchant itself goes through QueryNpcHolder

@@ -313,7 +313,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         foreach (var entity in _npcs.Keys.ToArray())
         {
             if (_created.Contains(entity) || scene.Npcs.Any(n => n.Entity == entity)) continue;
-            if (CompanionBody(entity)) { InterruptRuns(entity, GoalInterruptRules.MaxLevel); Movers.Remove(entity); }
+            if (CompanionBody(entity)) { DropRun(entity); Movers.Remove(entity); }
             else if (RunsBeyondFidget(entity) || Movers.Of(entity) is not null) continue;
             // A held fidget keeps no NPC: it goes with the NPC (its overlay runs stay), and a window that holds it again inserts it anew.
             EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); _npcs.Remove(entity);
