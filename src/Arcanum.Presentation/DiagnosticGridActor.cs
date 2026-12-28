@@ -44,6 +44,15 @@ public sealed class DiagnosticGridActor
     public (ActorDiagnosticAction Action, int Octant, int Frame)? DownPose { get; set; }
     /// <summary>The frame of the crouch a settled concealed hero is drawn in, facing where it stands (<see cref="AreaHeroCrouch"/>), under every other pose; a body without the ART stands. Null when it does not crouch.</summary>
     public AreaCrouchFrame? Crouch { get; set; }
+    private readonly AreaHeroCrouch _crouch = new();
+
+    /// <summary>One frame of the world, after the poses are known: writes <see cref="Crouch"/> from the hero's concealment. True when it changed.</summary>
+    public bool ObserveCrouch(Arcanum.Session.GameSessionOwnerIdentity? owner, bool concealed)
+    {
+        var before = Crouch;
+        Crouch = _crouch.Observe(owner, concealed, DownPose is not null || AttackPose is not null || Session is { State.Phase: not MovementPhase.Settled });
+        return Crouch != before;
+    }
     private (ActorDiagnosticAction Action, int Octant, int Frame)? Pose => Session?.State.Phase != MovementPhase.Settled ? null
         : DownPose ?? AttackPose ?? (Crouch is { } crouch && Profile.Crouch is { } art
             ? (ActorDiagnosticAction.Crouch, StandingFacing, crouch == AreaCrouchFrame.Last ? art.FramesPerGroup - 1 : 0) : null);

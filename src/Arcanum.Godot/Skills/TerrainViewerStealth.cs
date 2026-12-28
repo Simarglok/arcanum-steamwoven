@@ -1,29 +1,15 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Skills;
-using Arcanum.Simulation.Movement;
-using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 // ARC-SKILLS-008: prowling in the AREA view. The palette's Prowl action stands for the original's skill-bar prowling button: it
 // toggles the session hero's concealment and its followers' (no check, no action points). While the hero is concealed its
-// steps follow the stealth gait (ledger ST3): below master it never runs, a master runs while it has fatigue. The viewer draws
-// the stand and, ARC-RENDER-2539, the stealth walk (animation 3) below prowling expert, and standing the crouch (animation 5, AreaHeroCrouch).
+// steps follow the stealth gait (ledger ST3): below master it never runs, a master runs while it has fatigue; it stands in the crouch (AreaHeroCrouch).
 public partial class TerrainViewerApp
 {
     private protected string? _prowlNotice;
-    private readonly AreaHeroCrouch _heroCrouch = new();
-
-    // Per world frame, after the hero's poses are known: whether a standing hero crouches, and in which frame.
-    private void ProcessHeroCrouch()
-    {
-        var crouch = _heroCrouch.Observe(_areaSession?.Version.Owner, HeroConcealed,
-            _worldActor.DownPose is not null || _worldActor.AttackPose is not null || _worldActor.Session is { State.Phase: not MovementPhase.Settled });
-        if (_worldActor.Crouch == crouch) return;
-        _worldActor.Crouch = crouch;
-        PublishWorldSelection();
-    }
 
     private protected void PaletteProwlToggle()
     {

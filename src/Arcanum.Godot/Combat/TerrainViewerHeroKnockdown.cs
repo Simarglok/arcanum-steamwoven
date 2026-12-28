@@ -37,13 +37,11 @@ public partial class TerrainViewerApp
     private protected void ProcessHeroKnockdown()
     {
         _heroKnockdown.Tick();
-        if (_worldActor.DownPose != _heroKnockdown.Pose || (_canvas?.HeroLiesFlat ?? false) != _heroKnockdown.LiesFlat)
-        {
-            _worldActor.DownPose = _heroKnockdown.Pose;
-            _canvas?.HeroLiesFlat = _heroKnockdown.LiesFlat;
-            PublishWorldSelection();
-        }
-        ProcessHeroCrouch();
+        if (_worldActor.ObserveCrouch(_areaSession?.Version.Owner, HeroConcealed)) PublishWorldSelection();
+        if (_worldActor.DownPose == _heroKnockdown.Pose && (_canvas?.HeroLiesFlat ?? false) == _heroKnockdown.LiesFlat) return;
+        _worldActor.DownPose = _heroKnockdown.Pose;
+        _canvas?.HeroLiesFlat = _heroKnockdown.LiesFlat;
+        PublishWorldSelection();
     }
 
     /// <summary>The hero went down: what it was doing ends (the original's going unconscious ends its goals with the knockdown).</summary>

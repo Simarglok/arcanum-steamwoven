@@ -459,6 +459,11 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual(ActorDiagnosticAction.Attack, actor.State.Action);
         actor.AttackPose = null; actor.Crouch = null;
         Assert.AreEqual(ActorDiagnosticAction.Idle, actor.State.Action);
+        Assert.IsTrue(actor.ObserveCrouch(null, concealed: true)); Assert.AreEqual(3, actor.CurrentFrame);
+        actor.AttackPose = (ActorDiagnosticAction.Attack, 3, 1);
+        Assert.IsTrue(actor.ObserveCrouch(null, concealed: true)); actor.AttackPose = null;
+        Assert.AreEqual((ActorDiagnosticAction.Crouch, 0), (actor.State.Action, actor.CurrentFrame), "the attack's end node writes the first frame");
+        Assert.IsFalse(actor.ObserveCrouch(null, concealed: true)); Assert.IsTrue(actor.ObserveCrouch(null, concealed: false));
     }
 
     // 0x45EE90 writes the last frame, a run's end node (0x42B090) the first.

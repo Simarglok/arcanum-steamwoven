@@ -1047,8 +1047,7 @@ public partial class TerrainViewerApp
     /// since ARC-COMBAT-1741) or when the pose does not read.</summary>
     private protected Arcanum.Simulation.Ai.AiAnimationClip? NpcAnimationClip(string entity, int animation)
     {
-        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605).
-        // ARC-COMBAT-3979: the timed random fidget plays the stand ART.
+        // ARC-COMBAT-1741: the hero's stunned ART is the clip the stun nodes read for the hero (the body's own, else its stand: ARC-COMBAT-5605); the timed random fidget plays the stand ART (ARC-COMBAT-3979).
         // ARC-COMBAT-5673: the body is BodyVisualOf's, so a companion away from its home map, which has no row on the shown one, has its clips too (a null clip ends its stun at once).
         if (animation == Arcanum.Simulation.Ai.TimedFidgetRules.StandAnimation) return FidgetStandClip(entity);
         if (animation == AreaBodyMoveArt.Concealed) return _bodies.CrouchClip(entity);
