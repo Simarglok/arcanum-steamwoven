@@ -31,7 +31,7 @@ a fully free font or the Codex drawing stays as the fallback; without HD the ori
 | off | always the original's font, pixel for pixel as today |
 
 Follow-ups: [#6531](https://github.com/Simarglok/arcanum-steamwoven/issues/6531) (font files in the pack), [#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533) (drawing), [#6527](https://github.com/Simarglok/arcanum-steamwoven/issues/6527)
-(repair of the fallbacks), [#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532) (launcher choice). The files enter the pack only through [`hd_pack.py fonts-install`](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531) (ARC-UI-6531). The repairs of the fallbacks are local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
+(repair of the fallbacks, [done](#the-repaired-fallback-drawings)), [#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532) (launcher choice). The files enter the pack only through [`hd_pack.py fonts-install`](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531) (ARC-UI-6531). The repairs of the fallbacks are local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
 diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and `X x`.
 For 171 the wiring task should also take from S what Cloister Black lacks or has as another character (`<`, `>`, `\`, µ, the soft hyphen); this is the pilot's proposal, not part of the owner's choice.
 For 371 the names of the game's schematics have only two signs, `'` and `-`. Caslon Antique's `'` has another shape and comes from S (coordinator's decision); its `-` has the same shape but sits lower, so the wiring task shows both on its sheet.
@@ -161,11 +161,23 @@ original's step and at the place of its ink. *Likeness* is the correlation with 
 | 171 | Cloister Black, 17 | 96 | 98 | 97 | 98 | 88 % | 95 % |
 | 371 | Caslon Antique, 32.5 | 95 | 93 | 96 | 90 | 86 % | 92 % |
 
-- **27, 327: Morpheus is the original's typeface.** Codex differs from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in `$` and x. At the 15 pixels of 27 the original was fitted to the pixel
+- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in x; it still differs in the `$` of 27. At the 15 pixels of 27 the original was fitted to the pixel
   grid, so its small letters are 9 % taller and its strokes stronger than Morpheus drawn plainly: there CODEX is nearer in weight and height.
 - **171: Cloister Black is the original's typeface;** all ten digits agree. `/` and `+` differ, and `<`, `>` and `\` are other characters in this copy. It lacks the soft hyphen and µ.
 - **371: Caslon Antique is the same design in another drawing.** Its g hangs lower, the dot of i is lower, capitals are 5 % taller, and brackets, quotes and most signs differ. It lacks € and µ.
-- Morpheus lacks €. Broken in the Codex drawings of today: `À Á Â` in 27, 171 and 327 and a few signs ([#6527](https://github.com/Simarglok/arcanum-steamwoven/issues/6527)).
+- Morpheus lacks €. The broken Codex drawings (`À Á Â` in 27, 171 and 327 and a few signs) are [repaired](#the-repaired-fallback-drawings).
+
+### The repaired fallback drawings
+
+ARC-UI-6527, accepted by the owner and installed on 2026-12-28: 43 frames of the Codex drawings of 327 (18), 27 (17) and 171 (8). Each was corrected after the original's own frame, never from an outline of the Morpheus file.
+
+- **327:** two thin lines instead of one bar in `A a H h` and in `À Á Â`, the stems of `H` and `h` moved to the original's places, the open `@`, diamonds in ``i j ! ? . , : ; ' "``, whole accents on `À Á Â`.
+- **27:** diamonds in the same signs (the colon was a faint point), `X x` with the open diamond in the middle, whole `À Á Â Ô` and the box of byte 0x7F.
+- **171:** whole `À Á Â ® ± µ ¢ ¾`.
+
+Likeness to the original is at least 95 for all of them but `A` 93, `a` 95 (94.8), `H` 94 of 327 and `?` 93 of 27: the strokes of the Codex drawings are thinner than the original's, and heavier ones would stand out among their neighbours.
+The dots are sized so that their ink with the gain of the drawing (1.5 for 27, 2.2 for 327) is about that of the original (up to 12 % more in the comma, semicolon and quotes of 327). The other accented letters of 327 and 27 still have one bar and round dots ([#6544](https://github.com/Simarglok/arcanum-steamwoven/issues/6544)).
+`frame_edges.py` ([how](../workflow/hd-font.md)) reported two accents of 327 as lost before the install and nothing after it. The frames, the scripts that drew them and the plan are local: `local/hd-font/repairs-ARC-UI-6527/` of the main checkout.
 
 ## Measures
 
