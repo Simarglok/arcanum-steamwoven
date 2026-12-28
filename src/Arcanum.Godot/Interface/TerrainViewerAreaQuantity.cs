@@ -12,22 +12,6 @@ namespace Arcanum.TerrainViewer;
 // TakeAmmoFromJunkPile and DropHeroAmmo. No action points (IW8).
 public partial class TerrainViewerApp
 {
-    /// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
-    private protected sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
-    {
-        /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>
-        public bool ToCursor { get; init; }
-
-        /// <summary>The holder of the loot window the hero gives the stack to; null for every other question.</summary>
-        public string? GiveTo { get; init; }
-
-        /// <summary>ARC-UI-3343: the question is a barter's (QW1: both directions ask): true the hero sells the stack to the merchant, false it buys it; null for every other question.</summary>
-        public bool? BarterSell { get; init; }
-
-        /// <summary>ARC-UI-3343: the ammunition type of a barter's stack (the pane's icon), null for the other questions.</summary>
-        public int? AmmoType { get; init; }
-    }
-
     /// <summary>The label the quantity log lines give a move's source.</summary>
     private string QuantitySource(AreaQuantityMove move) => move.Holder is not { } holder ? "hero"
         : SessionJunkPile.Number(holder) is not null ? "junk-pile" : ReferenceEquals(_containerLootSession, ObjectMark.Of(_areaSession)) ? "container" : "dead-npc";

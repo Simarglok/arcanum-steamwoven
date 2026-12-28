@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
             _gameBar.Refuses = _messageLog.Refuses = () => AnotherHasTheTurn;
             _gameBarPanel.Effect += GameBarEffect;
             _gameBarPanel.PointerRested += GameBarPointerRested;
-            _gameBarPanel.MessageLog.PutsHeldBack = PutBackAtScroll;
+            _gameBarPanel.MessageLog.PutsHeldBack = _cursorItem.PutBackAtScroll;
         }
         var module = _arguments?.ModulePath;
         if (_gameBarContent is null || module != _gameBarModule)

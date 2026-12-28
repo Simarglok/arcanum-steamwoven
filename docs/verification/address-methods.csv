@@ -989,6 +989,7 @@ Arcanum.World,GeneratesAtCreation,,pending,
 Arcanum.World,GiveMastery,,pending,
 Arcanum.World,GiveNpcPrototypeItem,,exempt,host
 Arcanum.World,GoalEnded,,pending,
+Arcanum.World,GoesBack,,exempt,host
 Arcanum.World,Gone,,exempt,reference
 Arcanum.World,Grenade,,pending,
 Arcanum.World,GridInsertCheck,,exempt,host

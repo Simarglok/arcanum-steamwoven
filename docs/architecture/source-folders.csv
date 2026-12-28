@@ -650,7 +650,7 @@ Godot,TerrainViewerGroundItems.cs,Items
 Godot,TerrainViewerGuardWitnesses.cs,Ai
 Godot,TerrainViewerHd.cs,Hd
 Godot,TerrainViewerHeldMouse.cs,Input
-Godot,TerrainViewerHeldThrow.cs,Combat
+Godot,TerrainViewerHeldThrowPort.cs,Combat
 Godot,TerrainViewerHeroBody.cs,Animation
 Godot,TerrainViewerHeroDeath.cs,Combat
 Godot,TerrainViewerHeroKnockdown.cs,Combat
@@ -727,10 +727,12 @@ Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
+Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
