@@ -119,6 +119,9 @@ public partial class ViewerToolsApp
                     catch (InvalidOperationException) { }
                 }
                 candidates = candidates.OrderBy(c => Math.Max(Math.Abs(c.X - home.X), Math.Abs(c.Y - home.Y))).ThenBy(c => c.Y).ThenBy(c => c.X).Take(16).ToList();
+                // First the cells beside the container with no wall between, inside a locked room too: from outside its wall the hero does not open it (ledger R6350).
+                var walls = new AreaRouteSource(map.Steps, map.Chart);
+                candidates = AreaRouteApproachPlanner.Candidates(home, home, 1).Where(c => AreaMapCensus.Stands(map.Steps, map.Chart.ToWorld(c)) && walls.RangeStepClear(c, home, passesDoors: false)).Concat(candidates).Distinct().ToList();
                 if (candidates.Count == 0) { noStand++; lines.Add($"{label} {name} NO-STAND attempt={admits}"); continue; }
                 Vector2? point = null; CellCoord stand = candidates[0]; var tried = 0;
                 foreach (var candidate in candidates)
