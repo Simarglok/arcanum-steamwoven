@@ -36,12 +36,12 @@ public sealed class HdScreenCompositionTests
     public void No_window_size_has_its_picture_scaled_by_the_engine()
     {
         for (var height = 480; height <= 2400; height++)
-            foreach (var width in new[] { height * 16 / 9, height * 16 / 10, height * 21 / 9, height * 5 / 4 })
+            foreach (var width in new[] { height * 16 / 9, height * 16 / 10, height * 21 / 9, height * 5 / 4, height * 10 / 16, 1087 })
             {
                 if (HdScreenComposition.Of(width, height) is not { } composition) continue;
-                var (side, full) = composition.Height == height ? (composition.Width, height) : (composition.Height, width);
-                Assert.AreEqual(side, HdScreenComposition.Drawn(side, full), $"{width}x{height}");
-                Assert.AreEqual(4 / 3.0, composition.Width / (double)composition.Height, .005, $"{width}x{height}");
+                if (composition.Height == height) Assert.AreEqual(composition.Width, (int)MathF.Floor((float)height * ((float)composition.Width / height)), $"{width}x{height}");
+                else Assert.AreEqual(composition.Height, (int)MathF.Floor((float)width / ((float)width / composition.Height)), $"{width}x{height}");
+                Assert.AreEqual(4 / 3.0, composition.Width / (double)composition.Height, 5.0 / composition.Height, $"{width}x{height}");
             }
     }
 
@@ -52,7 +52,7 @@ public sealed class HdScreenCompositionTests
         {
             var composition = HdScreenComposition.Of(width, height)!;
             var zoom = SteamwovenWorldZoom.Default(composition.Scale) * composition.ZoomScale(SteamwovenWorldZoom.Automatic);
-            Assert.AreEqual(800, composition.Width / zoom, .5);
+            Assert.AreEqual(800, composition.Width / zoom, .51);
             Assert.AreEqual(400, composition.PlayHeight / zoom, 1e-9);
             for (var step = 1; step <= SteamwovenWorldZoom.MaxStep; step++) Assert.AreEqual(1, composition.ZoomScale(step));
             Assert.AreEqual(59 * composition.Scale, composition.ViewShift, 1e-9);

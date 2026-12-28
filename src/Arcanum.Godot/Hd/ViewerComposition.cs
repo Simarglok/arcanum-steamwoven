@@ -36,9 +36,23 @@ internal sealed class ViewerComposition
     /// <summary>The hero stands in the middle of the play view between the strips, not of the whole screen.</summary>
     internal bool PlayViewCentred => Factor > 0 || Hd is not null;
 
-    /// <summary>A press on the black around the game (the window gives it a place outside the picture): it belongs to nothing.</summary>
-    internal bool OnBlack(InputEvent input, Viewport viewport) =>
-        PlayViewCentred && input is InputEventMouseButton { Pressed: true } press && !viewport.GetVisibleRect().HasPoint(press.Position);
+    // The buttons whose press was on the black: their release belongs to it too.
+    private readonly HashSet<MouseButton> _pressedOnBlack = [];
+
+    /// <summary>A click on the black around the game (the window gives it a place outside the picture) belongs to nothing: the press there, and the release that follows it wherever the pointer went. The release of a press inside the
+    /// picture passes, also on the black, so a drag ends.</summary>
+    internal bool OnBlack(InputEvent input, Viewport viewport)
+    {
+        if (input is not InputEventMouseButton button) return false;
+        if (!button.Pressed) return _pressedOnBlack.Remove(button.ButtonIndex);
+        if (PlayViewCentred && !viewport.GetVisibleRect().HasPoint(button.Position)) 
+        {
+            _pressedOnBlack.Add(button.ButtonIndex);
+            return true;
+        }
+        _pressedOnBlack.Remove(button.ButtonIndex);
+        return false;
+    }
 
     /// <summary>Whether a point is on the black beside HD's composition.</summary>
     internal bool BesideHd(Vector2 at, Viewport viewport) => Hd is not null && !viewport.GetVisibleRect().HasPoint(at);
@@ -62,6 +76,7 @@ internal sealed class ViewerComposition
         var stands = screen != Vector2I.Zero;
         var changed = factor != Factor || hd != Hd;
         var kept = window.ContentScaleMode == Window.ContentScaleModeEnum.Viewport && window.ContentScaleAspect == Window.ContentScaleAspectEnum.Keep && window.ContentScaleSize == screen;
+        AreaOverWorldScreen.Composed = hd is not null; // before the window's size changes: what stands over the world is placed at that signal
         if (changed || stands && !kept)
         {
             window.ContentScaleMode = stands ? Window.ContentScaleModeEnum.Viewport : Window.ContentScaleModeEnum.Disabled;

@@ -436,10 +436,12 @@ public partial class ViewerToolsApp
                 var shotWindow = (SubViewport)GetViewport();
                 var shotWas = shotWindow.Size;
                 shotWindow.Size = new(1280, 800);
+                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.Alegreya);
                 for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = shotWindow.GetTexture().GetImage();
                 Require(image.SavePng(System.IO.Path.ChangeExtension(screenShot, null) + "-screen-43.png") == Error.Ok, "the picture with Original 4:3 was not written");
+                _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
                 shotWindow.Size = shotWas;
             }
             _launcherPanel.HdScreenForSelfTest(HdScreen.Full);

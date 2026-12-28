@@ -226,9 +226,8 @@ public partial class AreaCombatHud : CanvasLayer
         _inBars = _bars is { Visible: true } && AreaGameBarPanel.BottomInset > 0;
         // As the PC's gauges: over the bars (layer 6) when they are shown, else under the hover tooltip and the windows.
         Layer = _inBars ? 6 : 2;
-        var factor = _inBars ? _bars!.Factor : AreaGameBarPanel.ScreenFactor(size);
         // ARC-UI-2452: in the Steamwoven layout the screen lies where the strips put it, at the strips' fractional scale.
-        var (origin, scale) = _inBars ? _bars!.ScreenFrame(size) : (new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor), (float)factor);
+        var (origin, scale) = _inBars ? _bars!.ScreenFrame(size) : AreaOverWorldScreen.Frame(size);
         _root.Position = origin;
         _root.Scale = new(scale, scale);
         if (_artShown)

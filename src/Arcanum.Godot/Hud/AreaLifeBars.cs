@@ -333,9 +333,8 @@ public partial class AreaHeroGauges : CanvasLayer
         _poison.Visible = inBars && _life.Poisoned;
         _compact.Visible = !inBars;
         // The bars' own placement: the 800 × 600 screen centred at the whole factor, its bottom at the window's bottom.
-        var factor = inBars ? _bars!.Factor : AreaGameBarPanel.ScreenFactor(size);
         // ARC-UI-2452: in the Steamwoven layout the screen lies where the strips put it, at the strips' fractional scale.
-        var (origin, scale) = inBars ? _bars!.ScreenFrame(size) : (new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor), (float)factor);
+        var (origin, scale) = inBars ? _bars!.ScreenFrame(size) : AreaOverWorldScreen.Frame(size);
         _root.Position = origin;
         _root.Scale = new(scale, scale);
         if (!inBars)

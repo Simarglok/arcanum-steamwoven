@@ -61,10 +61,20 @@ public partial class ViewerToolsApp
                 var black = new Vector2(-20, plan.Height / 2f);
                 var before = _worldActor.Session!.State;
                 var press = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = black, GlobalPosition = black, ButtonMask = MouseButtonMask.Left };
-                require(_composition.OnBlack(press, GetViewport()), $"{tag} a press on the black belongs to nothing");
-                foreach (var pressed in new[] { true, false })
-                    GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = black, GlobalPosition = black, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
+                var release = new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = black, GlobalPosition = black };
+                require(!_composition.OnBlack(release, GetViewport()), $"{tag} the release of a press inside the picture passes on the black");
+                require(_composition.OnBlack(press, GetViewport()) && _composition.OnBlack(release, GetViewport()) && !_composition.OnBlack(release, GetViewport()), $"{tag} a click on the black belongs to nothing, its release once");
+                // The right one too: its release alone would switch the fight off, turn the hero or put a held item back.
+                ToggleCombatMode();
+                await frames(2);
+                var (combat, facing) = (HeroInCombatMode, _worldActor.State.Facing);
+                require(combat, $"{tag} the hero is in combat mode");
+                foreach (var button in new[] { MouseButton.Left, MouseButton.Right })
+                    foreach (var pressed in new[] { true, false })
+                        GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = button, Pressed = pressed, Position = black, GlobalPosition = black }, inLocalCoords: true);
                 await frames(3);
+                require(HeroInCombatMode == combat && _worldActor.State.Facing == facing, $"{tag} a right click on the black changes neither the fight nor the hero's facing");
+                ToggleCombatMode();
                 require(_worldActor.Session!.State.CommittedCell == before.CommittedCell && _worldActor.Session.State.Phase == before.Phase, $"{tag} the hero did not answer a press on the black: {before.Phase} -> {_worldActor.Session.State.Phase}");
                 HoverAtForSelfTest(black);
                 require(!_hoverOverWorld, $"{tag} nothing of the world is under a pointer on the black");
@@ -75,6 +85,18 @@ public partial class ViewerToolsApp
                 var inside = WorldEdgeScrollDirection();
                 WorldPointerForSelfTest(null);
                 require(left is { X: -1, Y: 0 } && inside is { X: 0, Y: 0 }, $"{tag} the pointer on the black scrolls to its side, one inside does not: {left}, {inside}");
+
+                // What stands over the world is drawn at the composition's scale, with the bars and without them.
+                var over = GetViewport().GetVisibleRect().Size;
+                require(Math.Abs(AreaConversationPanel.BandTop(over) - (panel._plan!.BottomStripY - (DialogReplyBand.Height + DialogReplyBand.BarGap) * plan.Scale)) < 1.01, $"{tag} the replies end on the bottom strip: {AreaConversationPanel.BandTop(over)}");
+                await HdScreenBarsAsync(frames);
+                require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
+                var (origin, scale) = AreaOverWorldScreen.Frame(over);
+                require(Math.Abs(scale - plan.Scale) < 1e-4 && Math.Abs(AreaGameBarPanel.ScreenScale(over) - plan.Scale) < 1e-4 && origin.Length() < 1.01, $"{tag} without the bars the original's screen is the composition: {origin} x{scale}");
+                foreach (var part in new[] { (Node?)_hiddenHotkeys, _messagePopupView }.OfType<Node>())
+                    require(part.GetChild<Control>(0) is { } root && Math.Abs(root.Scale.X - plan.Scale) < 1e-4 && root.Position == origin, $"{tag} {part.Name} stands at the composition's scale: {part.GetChild<Control>(0).Scale}");
+                await HdScreenBarsAsync(frames);
+                require(!_interfaceWindows.Bar.Hidden && panel.Visible, $"{tag} F10 shows the bars");
 
                 _gameSettings = _gameSettings with { WorldZoomStep = 1 };
                 await frames(3);
@@ -89,6 +111,12 @@ public partial class ViewerToolsApp
         GD.Print("ARC-UI-6535 native-smoke hd screen PASS sizes=2");
 
         bool AreaFollowerPortraitsOutside() => _followerPortraits is { Visible: true } group && group.GetChildren().OfType<Control>().Any(part => part.Visible && !GetViewport().GetVisibleRect().Grow(1).Encloses(part.GetGlobalRect()));
+    }
+
+    private async Task HdScreenBarsAsync(Func<int, Task> frames)
+    {
+        foreach (var pressed in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.F10, PhysicalKeycode = Key.F10, Pressed = pressed });
+        await frames(4);
     }
 
     private async Task RestoreHdScreenAsync(AreaGameBarPanel panel, Func<int, Task> frames, AreaGameSettings settings, bool suspended, Window.ContentScaleModeEnum mode, Window.ContentScaleAspectEnum aspect, Vector2I content, float factor)
@@ -123,6 +151,11 @@ public partial class ViewerToolsApp
                 {
                     await HdScreenAsync(panel, frames, require, size, screen, hd);
                     await Shot("world");
+                    await CaptureSteamwovenPartsAsync($"screen-{size.X}x{size.Y}-{look}", frames);
+                    await HdScreenBarsAsync(frames);
+                    if (LevelTexts(TimeSpan.FromSeconds(20)) is { } level) PostMessage(AreaLevelMessages.Encumbrance(2, level), "screens");
+                    await CaptureSteamwovenPartsAsync($"screen-{size.X}x{size.Y}-{look}-hidden", frames);
+                    await HdScreenBarsAsync(frames);
                     OpenInventory(); await Shot("inventory"); EndInventory();
                     OpenWorldMap(); await Shot("map"); CloseWorldMapByPlayer();
                     if (SteamwovenReading() is { } document) { OpenReading(document, "looks", replaceWindows: true); await Shot("reading"); CloseReadingByPlayer(); }
@@ -151,10 +184,28 @@ public partial class ViewerToolsApp
                         AreaSmokeFramesUntilConversation();
                         GD.Print($"ARC-UI-6535 talk open={ConversationOpen} {_conversationNotice}");
                         await Shot("talk");
+                        await PressReplyRowAsync(look);
                         if (ConversationOpen) CloseWindowMode(InterfaceMode.Dialog);
                         _floaters?.Bubbles.Remove(AreaConversationState.EntityId(template.Speaker.Row)); _floaters?.Redraw();
                         (_worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations) = (focus, takes);
                         await frames(3);
+                    }
+                    // The row is pressed where it is drawn; its place and size are told in the original's pixels, to compare the looks.
+                    async Task PressReplyRowAsync(string name)
+                    {
+                        if (_conversationPanel?.FindChild("Reply2", recursive: true, owned: false) is not Control { } row) { GD.Print($"ARC-UI-6535 talk row {name}: none"); return; }
+                        var (rect, screenSize, line) = (row.GetGlobalRect(), GetViewport().GetVisibleRect().Size, row.GetInstanceId());
+                        var unit = screenSize.X / OriginalComposition.ScreenWidth;
+                        var at = rect.Position + new Vector2(rect.Size.X * .9f, rect.Size.Y / 2);
+                        foreach (var pressed in new[] { true, false })
+                        {
+                            GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, inLocalCoords: true);
+                            GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at, ButtonMask = pressed ? MouseButtonMask.Left : 0 }, inLocalCoords: true);
+                            await frames(2);
+                        }
+                        await frames(4);
+                        var answered = !IsInstanceIdValid(line) || !ConversationOpen || !row.IsVisibleInTree();
+                        GD.Print($"ARC-UI-6535 talk row {name}: at {rect.Position / unit} size {rect.Size / unit} answered={answered}");
                     }
                     async Task Shot(string place)
                     {

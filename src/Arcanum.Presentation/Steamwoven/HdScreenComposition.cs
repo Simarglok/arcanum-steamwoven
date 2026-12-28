@@ -15,7 +15,7 @@ public enum HdScreen
 /// </summary>
 /// <param name="Width">The composition's width in device pixels.</param>
 /// <param name="Height">Its height in device pixels.</param>
-/// <param name="Scale">Device pixels per original pixel.</param>
+/// <param name="Scale">Device pixels per original pixel: the window's own, as the strips take it, not that of the rounded sides.</param>
 public sealed record HdScreenComposition(int Width, int Height, double Scale)
 {
     /// <summary>A window with less than this left over beside the composition, both sides together, counts as 4:3 itself.</summary>
@@ -28,9 +28,9 @@ public sealed record HdScreenComposition(int Width, int Height, double Scale)
         var scale = Math.Min(windowWidth / (double)OriginalComposition.ScreenWidth, windowHeight / (double)OriginalComposition.ScreenHeight);
         var (width, height) = (Side(windowWidth, OriginalComposition.ScreenWidth * scale), Side(windowHeight, OriginalComposition.ScreenHeight * scale));
         if (windowWidth - width < SmallestRest && windowHeight - height < SmallestRest) return null;
-        if (windowWidth - width >= SmallestRest) (width, height) = (Shown(width, windowHeight), windowHeight);
-        else (width, height) = (windowWidth, Shown(height, windowWidth));
-        return new(width, height, Math.Min(width / (double)OriginalComposition.ScreenWidth, height / (double)OriginalComposition.ScreenHeight));
+        if (windowWidth - width >= SmallestRest) (width, height) = (Shown(width, windowHeight, DrawnWidth), windowHeight);
+        else (width, height) = (windowWidth, Shown(height, windowWidth, DrawnHeight));
+        return new(width, height, scale);
     }
 
     /// <summary>The composition's side between its two edges, each rounded by itself, as the interface of HD at full width stands.</summary>
@@ -39,18 +39,22 @@ public sealed record HdScreenComposition(int Width, int Height, double Scale)
     private static int Edge(double exact) => (int)Math.Round(exact, MidpointRounding.AwayFromZero);
 
     /// <summary>
-    /// The engine works the drawn side out again as <paramref name="full"/> times the ratio of the two sides, in single precision, and cuts the fraction off. Where that loses a pixel the picture would be
-    /// scaled by it, so the nearest side that comes out whole is taken.
+    /// The engine works the drawn side out again from <paramref name="full"/> and the ratio of the two sides, in single precision, and cuts the fraction off. Where that loses a pixel the picture would be scaled by it,
+    /// so the nearest side that comes out whole is taken.
     /// </summary>
-    private static int Shown(int side, int full)
+    private static int Shown(int side, int full, Func<int, int, int> drawn)
     {
-        foreach (var candidate in new[] { side, side + 1, side - 1 })
-            if (Drawn(candidate, full) == candidate) return candidate;
+        for (var off = 0; off <= SmallestRest; off++)
+            foreach (var candidate in new[] { side + off, side - off })
+                if (drawn(candidate, full) == candidate) return candidate;
         return side;
     }
 
-    /// <summary>What the engine draws for a side of <paramref name="side"/> beside a full one of <paramref name="full"/> pixels.</summary>
-    public static int Drawn(int side, int full) => (int)MathF.Floor((float)full * ((float)side / (float)full));
+    /// <summary>The width the engine draws for a picture of <paramref name="width"/> pixels in a window as high as the picture.</summary>
+    public static int DrawnWidth(int width, int height) => (int)MathF.Floor((float)height * ((float)width / (float)height));
+
+    /// <summary>The height the engine draws for a picture of <paramref name="height"/> pixels in a window as wide as the picture.</summary>
+    public static int DrawnHeight(int height, int width) => (int)MathF.Floor((float)width / ((float)width / (float)height));
 
     /// <summary>The camera's factor over the world zoom step in force: with the automatic setting the step grows to the composition's scale, a chosen step stays what it says.</summary>
     public double ZoomScale(int zoomSetting) => zoomSetting is >= 1 and <= SteamwovenWorldZoom.MaxStep ? 1 : Scale / SteamwovenWorldZoom.Default(Scale);
