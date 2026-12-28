@@ -985,6 +985,7 @@ Arcanum.World,GamblingAttempt,,exempt,host
 Arcanum.World,Gate,,pending,
 Arcanum.World,GeneratedOnceFacts,,pending,
 Arcanum.World,GeneratesAtCreation,,pending,
+Arcanum.World,Give,,exempt,host
 Arcanum.World,GiveMastery,,pending,
 Arcanum.World,GiveNpcPrototypeItem,,exempt,host
 Arcanum.World,GoalEnded,,pending,
