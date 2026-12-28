@@ -17,7 +17,7 @@ namespace Arcanum.World.Tests;
 
 // ARC-UI-050: the barter window's model over a session (invented prototypes, prices and entities).
 [TestClass]
-public sealed class AreaBarterTests
+public sealed partial class AreaBarterTests
 {
     private const int KitSword = 4030, Axe = 4040, Bolts = 7059;
 

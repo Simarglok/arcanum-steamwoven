@@ -126,6 +126,7 @@ public partial class ViewerToolsApp
         "container-click",
         "fire-order",
         "indoor-fade",
+        "roof-walls",
         "critter-fall",
         "disintegrate",
         "companion-click",

@@ -48,6 +48,17 @@ public sealed record AreaCompanionTemplate(AreaSpeaker Speaker, AreaCompanionFac
     public static bool CreatedHidden(GameSessionOwner session, string entity) => (session.QueryObjectFlags(entity).Object(0) & Arcanum.Simulation.Magic.SpellTargetObject.DontDraw) != 0;
 
     /// <summary>
+    /// The set the companion group is built again for (the viewer and the quest kit ask it every frame): the entities, in creation order, of the critters the session created on <paramref name="map"/> that are in the
+    /// party and shown. A dead one is no body of the group (the fallen pose draws it, as for a map companion): its death changes the set.
+    /// </summary>
+    public static string CreatedPartyEntities(GameSessionOwner session, SessionMapId map, Func<string, bool> dead)
+    {
+        ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(dead);
+        return string.Join(",", session.QueryCreatedObjects(map).Where(made => made.Kind == SessionCreatedKind.Critter && session.QueryCompanion(made.Entity).Standing != CompanionStanding.Free
+            && !CreatedHidden(session, made.Entity) && !dead(made.Entity)).Select(made => made.Entity));
+    }
+
+    /// <summary>
     /// ARC-MAGIC-050 (TI12): the companion templates of the critters the session created on <paramref name="map"/> (<paramref name="npcs"/>) that are in the party (following or waiting, not free), each with the body
     /// <paramref name="body"/> gives it: a hidden one, one without a body or follow facts, and a dead speaker are left out (<paramref name="skipped"/> hears one without follow facts). The viewer and the quest kit
     /// build their groups from it.

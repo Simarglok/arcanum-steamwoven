@@ -63,6 +63,7 @@ public partial class ViewerToolsApp
             LiesThere("with a host built anew");
             // Raised there, it is a companion again (ARC-COMBAT-6497).
             CheckRaisedCompanionHomeSmoke(entity, died);
+            await CheckRefusedRaiseSmokeAsync(entity);
             GD.Print($"ARC-COMBAT-6228 native-smoke fallen-home PASS entity={entity} map={CurrentAreaMap} died={died.X},{died.Y} mapCell={template.HomeWorld.X},{template.HomeWorld.Y}");
         }
         finally

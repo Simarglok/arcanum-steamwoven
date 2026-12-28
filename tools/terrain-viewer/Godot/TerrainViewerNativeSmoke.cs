@@ -198,6 +198,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("fire-order") == true) await RunFireOrderSmokeAsync();
                         // ARC-DEV-203 (B45, SM18): only when named, the hero's shade through a vault out of a window.
                         if (only?.Contains("indoor-fade") == true) await RunIndoorFadeSmokeAsync(result);
+                        // Only when named: the faded walls under a faded roof are not drawn (main map, --sector 1409,1314).
+                        if (only?.Contains("roof-walls") == true) await RunRoofWallsSmokeAsync();
                         // ARC-DEV-206 (B25): only when named, an NPC walked onto the agent's exit tile runs the tile's script (AI on, --hero, --sector 1452,1291) (SM28).
                         if (only?.Contains("npc-tile") == true) await RunAreaNpcTileSmokeAsync();
                         // ARC-AI-1313 (VAG2): only when named, the standpoint step's wander goal 65/66 moves an NPC about its tether within four tiles (AI on, --hero, --sector 1452,1291).

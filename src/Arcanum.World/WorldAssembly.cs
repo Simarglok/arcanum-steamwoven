@@ -91,12 +91,13 @@ public static class WorldAssembly
     /// <summary>Whether the hero leads the NPC now, following or waiting. A dead one is led no more: the kill takes it off the leader's followers (ledger CW12), while the session's party order keeps it.</summary>
     public static bool Leads(GameSessionOwner session, string npc) => session.QueryCompanion(npc).LedByPc && !session.QueryNpcDeadByLife(npc);
 
-    /// <summary>The AI host's death notice: the session tells the host of an NPC's death on <paramref name="map"/> (the focus the host writes, ARC-AI-1134).</summary>
+    /// <summary>The AI host's death and raise notices: the host reads the facts of a raised NPC's return to its leader and says its refusal; the session tells the host of an NPC's death on <paramref name="map"/> (the focus the host writes, ARC-AI-1134).</summary>
     public static void BindKillNotice(GameSessionOwner session, AreaAiHost host, int map)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
         session.KillNotice = request => { if (request.Map == map) host.NoticeKill(request.Victim, request.Killer); };
+        session.RaisedFollowers.Bind(host.RaisedFacts, host.RaisedRefused);
     }
 
     /// <summary>
@@ -172,7 +173,7 @@ public static class WorldAssembly
     public static void ReleaseReplaced(GameSessionOwner? previous)
     {
         if (previous is null) return;
-        previous.KillNotice = null; previous.DyingScript = null; previous.KillStarted = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
+        previous.KillNotice = null; previous.RaisedFollowers.Bind(null, null); previous.DyingScript = null; previous.KillStarted = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
         previous.Dispose();
     }
 
