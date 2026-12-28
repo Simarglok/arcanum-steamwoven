@@ -49,7 +49,7 @@ public partial class ViewerToolsApp
             require(!isOpen() && MainMenuOpen && _mainMenu!.Window == root, "an A held as " + window + " closed confirms no row of the menu");
             ArmPad(); PadFrame(neutral with { Confirm = true });
             require(_mainMenu.Window == AreaMenuWindow.Options, "a new A confirms the row: " + _mainMenu.Window);
-            escape(); escape();
+            _mainMenu.Back(); escape(); // the options window takes no Escape
             require(!MainMenuOpen && !WorldModal, "Escape left the menu: " + BugReportWindows());
         }
         finally { ReleaseSimulatedPadForSelfTest(); }
