@@ -74,6 +74,36 @@ public sealed class ObjectLightTests
         Assert.IsTrue(NightScenery.Is(indoor) && NightScenery.Is(noTile) && !NightScenery.Is(statue) && !NightScenery.Is(chest));
     }
 
+    // What gives the light, by the description number of its object or the colour of a critter's saved light.
+    [TestMethod]
+    [DataRow(31011, LightSourceKind.Fire)]
+    [DataRow(31008, LightSourceKind.Fire)]
+    [DataRow(30018, LightSourceKind.Fire)]
+    [DataRow(31009, LightSourceKind.Fire)]
+    [DataRow(31010, LightSourceKind.Lamp)]
+    [DataRow(15070, LightSourceKind.Lamp)]
+    [DataRow(31007, LightSourceKind.Lamp)]
+    [DataRow(4012, LightSourceKind.Room)]
+    public void The_description_of_its_object_names_the_source_of_a_light(int description, LightSourceKind kind)
+    {
+        var lamp = Object(0, 3, 2060, 2000, AreaScope.Core, Value(13, Art5), Value(14, 0xFFFFFF), Value(22, description));
+        Assert.AreEqual(LightingFailure.None, ObjectLightReader.Describe(Snapshot([lamp], [Tile(2060, 2000, 0)]), out var lights));
+        Assert.AreEqual(kind, lights.Single().SourceKind);
+    }
+
+    [TestMethod]
+    public void A_critter_wears_a_flame_or_glows_by_itself()
+    {
+        var torch = CarriedLightRules.Color(CarriedLightSize.Large);
+        long Rgb(AmbientColor c) => c.R << 16 | c.G << 8 | c.B;
+        AreaObjectRecord Critter(long color) => Object(0, ObjectLightReader.CritterType, 2060, 2000, AreaScope.Core, Value(13, Art5), Value(14, color));
+        Assert.AreEqual(LightSourceKind.Fire, ObjectLightReader.CritterPrimary(Critter(Rgb(torch)))!.SourceKind);
+        Assert.AreEqual(LightSourceKind.Magic, ObjectLightReader.CritterPrimary(Critter(0x6010FF))!.SourceKind);
+        Assert.AreEqual(LightSourceKind.Fire, CarriedLightRules.ToLight(new(2060, 2000, 0, 0, CarriedLightSize.Small)).SourceKind);
+        Assert.AreEqual(LightingFailure.None, ObjectLightReader.Describe(Snapshot([Critter(0x6010FF)], [Tile(2060, 2000, 0)]), out var lights));
+        Assert.AreEqual(LightSourceKind.Magic, lights.Single().SourceKind);
+    }
+
     [TestMethod]
     public void Nocturnal_scenery_on_an_outdoor_tile_is_built_only_at_night()
     {

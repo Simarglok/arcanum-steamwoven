@@ -63,6 +63,6 @@ public static class CarriedLightRules
         if (carried.Size == CarriedLightSize.None || !Enum.IsDefined(carried.Size)) throw new ArgumentException("A carried light needs a size.", nameof(carried));
         var sector = new AreaSectorCoordinate(carried.X >> 6, carried.Y >> 6).Packed;
         return new StationaryLight(sector, -1, carried.X, carried.Y, carried.OffsetX, carried.OffsetY, StationaryLightFlags.None,
-            (9u << 28) | ((uint)ArtNumber << 19), Color(carried.Size), "carried");
+            (9u << 28) | ((uint)ArtNumber << 19), Color(carried.Size), "carried") { SourceKind = LightSourceKind.Fire };
     }
 }

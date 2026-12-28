@@ -162,8 +162,8 @@ channel (indoor and outdoor tiles) is drawn as one item and one texture per chan
 (ARC-RENDER-3438): a channel's texture holds the texels whose winning command is on that
 channel and is transparent elsewhere, so no two share a texel and each is tinted by its
 channel's ambient, with the pixels of the per-command draw in the Legacy programs.
-Every chunk and layer texture is padded by one texel on each side
-(ARC-RENDER-3451, `ComposePadded`: 514, 258, 130 or 66 texels a side, drawn from texel 1), and the
+Every chunk and layer texture is padded by two texels on each side
+(ARC-RENDER-3451, `ComposePadded`: 516, 260, 132 or 68 texels a side, drawn from texel 2; one texel before ARC-RENDER-2208), and the
 ground it does not draw (round the square, from the neighbouring chunks, and another channel's
 texels) is kept as colour at alpha 0, which no program draws. The relit look (HD) takes a ground
 normal from those neighbours, so its normals are the same across chunk and layer borders; along

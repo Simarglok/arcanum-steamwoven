@@ -43,7 +43,7 @@ public partial class ViewerToolsApp
         var keep = !string.IsNullOrEmpty(captureDir) && captureDir.StartsWith('/');
         if (keep) DirAccess.MakeDirRecursiveAbsolute(captureDir);
         var city = string.IsNullOrWhiteSpace(OS.GetEnvironment("ARC_RELIGHT_CITY")) ? "city" : OS.GetEnvironment("ARC_RELIGHT_CITY");
-        var wasEnabled = driver.Enabled; var wasMode = AreaRelight.DeveloperMode; var wasStrength = AreaRelight.Strength; var wasVsync = DisplayServer.WindowGetVsyncMode();
+        var wasEnabled = driver.Enabled; var wasMode = AreaRelight.DeveloperMode; var wasStrength = AreaRelight.Strength; var wasTuning = AreaRelight.Tuning; var wasVsync = DisplayServer.WindowGetVsyncMode();
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime; var modal = WorldModal; var hudVisible = _hud?.Visible ?? false;
         var map = mapMode is { Area: { } mapArea, AreaStepSnapshot: { } mapSteps }
             ? new AreaMapRuntime(mapArea.Snapshot, mapSteps, mapArea.Plan.Chart) : _areaTransitions!.Current;
@@ -53,6 +53,8 @@ public partial class ViewerToolsApp
         {
             _worldFocusSimulationForSelfTest = true; _worldFocused = true; SelectSimulatedPadForSelfTest();
             driver.Enabled = true;
+            // The strengths below are absolute, so they stand on the experiment's numbers; the shots name the look's own numbers as variants.
+            AreaRelight.Tuning = RelitTuning.Experiment;
             AreaSmokePlace(map, home);
             for (var h = 0; h < 24 && driver.Clock.Hour != 22; h++) { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
             AreaRelight.SetMode(AreaRelight.Mode.Off); PushAreaAmbient();
@@ -135,6 +137,24 @@ public partial class ViewerToolsApp
                 var hours = (OS.GetEnvironment("ARC_RELIGHT_HOURS") is { Length: > 0 } list ? list : "20,23,3").Split(',').Select(h => int.TryParse(h.Trim(), out var value) && value is >= 0 and <= 23 ? value : -1).ToArray();
                 Require(hours.Length > 0 && hours.All(h => h >= 0), "ARC_RELIGHT_HOURS is a comma-separated list of hours 0..23");
                 var shotLog = new List<object>();
+                // The variable ARC_RELIGHT_VARIANTS = "name:GROUND=light,relief,bend,bevel,reach;FIRE=1.2|name2:..." captures these numbers (over the shipped ones) next to Legacy, the look before (1.6) and the shipped look;
+                // ARC_RELIGHT_TORCH=1 lets the hero wear a large light.
+                var shotVariants = new List<(string Name, AreaRelight.Mode Mode, float Strength, RelitTuning Tuning)>
+                {
+                    ("1-legacy", AreaRelight.Mode.Off, wasStrength, RelitTuning.Experiment), ("2-night-10", AreaRelight.Mode.NightAdd, 1.0f, RelitTuning.Experiment), ("3-night-16", AreaRelight.Mode.NightAdd, 1.6f, RelitTuning.Experiment),
+                };
+                if (OS.GetEnvironment("ARC_RELIGHT_VARIANTS") is { Length: > 0 } wanted)
+                {
+                    shotVariants.RemoveAt(1); shotVariants.Add(("shipped", AreaRelight.Mode.NightAdd, 1f, RelitTuning.Shipped));
+                    foreach (var text in wanted.Split('|'))
+                    {
+                        var numbers = text[(text.IndexOf(':') + 1)..].Split(';', StringSplitOptions.RemoveEmptyEntries).Select(n => n.Split('=')).ToDictionary(n => "ARC_RELIGHT_" + n[0], n => n[1]);
+                        var used = 0;
+                        shotVariants.Add((text[..text.IndexOf(':')], AreaRelight.Mode.NightAdd, 1f, RelitTuning.FromEnvironment(RelitTuning.Shipped, name => { if (!numbers.TryGetValue(name, out var number)) return null; used++; return number; })));
+                        Require(used == numbers.Count, $"every number of the variant {text} has a known name");
+                    }
+                }
+                if (OS.GetEnvironment("ARC_RELIGHT_TORCH") == "1") { Require(Wear(wielded.Item with { Light = EquipmentLight.Large }), "the wielded item is worn with a large light"); worn = true; }
                 foreach (var hour in hours)
                 {
                     for (var h = 0; h < 24 && driver.Clock.Hour != hour; h++) { driver.AdvanceHours(1, AmbientSector()); LogAreaEvents(driver); }
@@ -151,6 +171,16 @@ public partial class ViewerToolsApp
                             Look(stand);
                         }
                         else Look(Stand(lamp));
+                        // ARC_RELIGHT_DROP=1 lays what the hero carries on the ground there and steps the hero aside, for a lying item in the picture.
+                        if (OS.GetEnvironment("ARC_RELIGHT_DROP") == "1" && _inventoryHost is { } dropHost)
+                        {
+                            var under = ((AreaGridSession)_worldActor.Session!).State.CommittedCell; var laid = 0;
+                            foreach (var thing in session.QueryHeroKit().Where(k => k.Entity != wielded.Entity).Select(k => k.Entity).ToArray())
+                                if (dropHost.GridMoveItem(session, thing, _areaKitGridMove) is { } facts
+                                    && session.DropHeroItem(session.Version, thing, facts, dropHost.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed) laid++;
+                            GD.Print($"ARC-RENDER-2208 relight-city laid {laid} things at {under}");
+                            AreaSmokePlace(map, AreaSmokeStandable(map, new CellCoord(under.X + 2, under.Y - 1), 3));
+                        }
                         PushAreaAmbient(); await Frames();
                         // ARC-RENDER-2064: ARC_RELIGHT_WISP_SHOTS=1 captures the wisps' glow instead: Legacy with the glow on and off (they must be identical), the relit look (night weighted at the
                         // player's strength) without the glow and with it, and logs the wisp lights standing in reach and the lights the relit upload kept.
@@ -162,27 +192,49 @@ public partial class ViewerToolsApp
                                 AreaRelight.SetMode(AreaRelight.Mode.Off); SetWispGlow(true); PushAreaAmbient();
                                 var legacyOn = await Capture($"shot-{spotName}-h{hour:00}-1-legacy");
                                 SetWispGlow(false); var legacyOff = await Capture($"shot-{spotName}-h{hour:00}-1b-legacy-glow-off");
-                                AreaRelight.SetMode(AreaRelight.Mode.NightAdd); AreaRelight.Strength = AreaRelight.LookStrength; PushAreaAmbient();
+                                AreaRelight.SetMode(AreaRelight.Mode.NightAdd); AreaRelight.Strength = AreaRelight.LookStrength; AreaRelight.Tuning = wasTuning; PushAreaAmbient();
                                 var without = await Capture($"shot-{spotName}-h{hour:00}-2-relit-no-glow");
                                 SetWispGlow(true); var withGlow = await Capture($"shot-{spotName}-h{hour:00}-3-relit-wisp-glow");
                                 Require(Differing(legacyOn, legacyOff) == 0, "Legacy (the relit look off) is identical with the wisp glow on and off");
                                 shotLog.Add(new { Spot = spotName, Hour = hour, LegacyGlowOnOffDiffering = Differing(legacyOn, legacyOff), RelitGlowDiffering = Differing(without, withGlow),
                                     WispLights = WispRelitLights().Count(), InView = AreaRelight.InViewCount, CarriedInView = AreaRelight.CarriedInViewCount, Uploaded = AreaRelight.UploadedCount });
                             }
-                            finally { SetWispGlow(wasWisps); }
+                            finally { SetWispGlow(wasWisps); AreaRelight.Tuning = RelitTuning.Experiment; }
                         }
                         else
-                        foreach (var (variant, mode, strength) in new[] { ("1-legacy", AreaRelight.Mode.Off, wasStrength), ("2-night-10", AreaRelight.Mode.NightAdd, 1.0f), ("3-night-16", AreaRelight.Mode.NightAdd, 1.6f) })
+                        foreach (var (variant, mode, strength, tuning) in shotVariants)
                         {
-                            AreaRelight.SetMode(mode); AreaRelight.Strength = strength; PushAreaAmbient();
+                            AreaRelight.SetMode(mode); AreaRelight.Strength = strength; AreaRelight.Tuning = tuning; PushAreaAmbient();
                             await Capture($"shot-{spotName}-h{hour:00}-{variant}");
                             if (mode == AreaRelight.Mode.NightAdd && strength > 1.5f) shotLog.Add(new { Spot = spotName, Hour = hour, Density = tileCell is null ? Density(lamp) : -1, InView = AreaRelight.InViewCount });
                         }
-                        AreaRelight.SetMode(AreaRelight.Mode.Off); AreaRelight.Strength = wasStrength; PushAreaAmbient();
+                        AreaRelight.SetMode(AreaRelight.Mode.Off); AreaRelight.Strength = wasStrength; AreaRelight.Tuning = RelitTuning.Experiment; PushAreaAmbient();
                     }
                 }
                 GD.Print("ARC-RES-2050 relight-city shots " + System.Text.Json.JsonSerializer.Serialize(new { City = city, Spots = shotSpots.Count + atTiles.Length, Hours = hours, Scenes = shotLog }));
                 GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RES-2050 shots " + city);
+                return;
+            }
+            // ARC_RELIGHT_TIMING=1 only measures the time to draw a frame at the densest spot, Legacy and the look in turns: the same frame drawn 60 times without showing it (the display holds shown frames at its own rate), then read back so the graphics card has finished.
+            if (OS.GetEnvironment("ARC_RELIGHT_TIMING") == "1")
+            {
+                Look(Stand(spots[0].Lamp)); await Frames(); AreaRelight.Tuning = wasTuning; 
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                var drawn = new Dictionary<AreaRelight.Mode, List<double>> { [AreaRelight.Mode.Off] = [], [AreaRelight.Mode.NightAdd] = [] };
+                for (var turn = 0; turn < 24; turn++)
+                {
+                    var mode = turn % 2 == 0 ? AreaRelight.Mode.Off : AreaRelight.Mode.NightAdd;
+                    AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(4);
+                    using (GetViewport().GetTexture().GetImage()) { }
+                    var from = Time.GetTicksUsec();
+                    for (var i = 0; i < 60; i++) RenderingServer.ForceDraw(false);
+                    using (GetViewport().GetTexture().GetImage()) { }
+                    drawn[mode].Add((Time.GetTicksUsec() - from) / 60000d);
+                }
+                foreach (var times in drawn.Values) times.Sort();
+                GD.Print("ARC-RENDER-2208 relight-city draw " + System.Text.Json.JsonSerializer.Serialize(drawn.ToDictionary(g => g.Key == AreaRelight.Mode.Off ? "legacy" : "look",
+                    g => new { MedianMs = Math.Round(g.Value[g.Value.Count / 2], 3), LeastMs = Math.Round(g.Value[0], 3) })) + " lights=" + AreaRelight.UploadedCount);
+                GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RENDER-2208 draw time");
                 return;
             }
             var variants = new (string Name, AreaRelight.Mode Mode, float Strength)[]
@@ -264,6 +316,7 @@ public partial class ViewerToolsApp
             // Frame time at spot a: Legacy and relit (night weighted, 0.6) with the city's real lights in view, 90 frames each, vsync off.
             Look(Stand(spots[0].Lamp)); await Frames();
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            AreaRelight.Tuning = wasTuning; // the frame time is that of the shipped numbers
             async Task<object> Time90(AreaRelight.Mode mode)
             {
                 AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(6);
@@ -289,7 +342,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            AreaRelight.SetMode(wasMode); AreaRelight.Strength = wasStrength;
+            AreaRelight.SetMode(wasMode); AreaRelight.Strength = wasStrength; AreaRelight.Tuning = wasTuning;
             DisplayServer.WindowSetVsyncMode(wasVsync);
             if (worn) Wear(wielded.Item);
             driver.Enabled = wasEnabled; PushAreaAmbient();

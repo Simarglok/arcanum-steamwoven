@@ -245,6 +245,7 @@ World,OriginalScroll.cs,Input
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
+World,RelitTuning.cs,Lighting
 World,Scr*.cs,Scripts
 World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic

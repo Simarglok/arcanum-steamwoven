@@ -103,12 +103,13 @@ public sealed class AreaTerrainChunksTests
                 if (frame.Rgba[at + 3] == 255) world[(d.X + x, d.Y + y)] = (frame.Rgba[at], frame.Rgba[at + 1], frame.Rgba[at + 2], channels[command.Visual]);
             }
         }
+        const int Pad = AreaTerrainChunks.Apron;
         int across = 0, otherLayer = 0, black = 0;
         for (var level = 0; level <= AreaTerrainChunks.MaxLevel; level++)
         foreach (var chunk in chunks.Chunks)
         {
             var side = AreaTerrainChunks.PaddedSide(level); var inner = AreaTerrainChunks.Side(level); var step = 1 << level; var phase = level == 0 ? 0 : step >> 1;
-            Assert.AreEqual(inner + 2, side);
+            Assert.AreEqual(inner + 2 * Pad, side);
             foreach (AreaAmbientChannel? layer in new AreaAmbientChannel?[] { null }.Concat(chunks.ChannelsIn(chunk, channels).Select(c => (AreaAmbientChannel?)c)))
             {
                 Func<AreaDrawCommand, bool>? shown = layer is { } only ? c => channels[c.Visual] == only : null;
@@ -116,18 +117,18 @@ public sealed class AreaTerrainChunksTests
                 var padded = chunks.ComposePadded(chunk, level, shown);
                 Assert.AreEqual(side * side * 4, padded.Length);
                 var expected = new byte[padded.Length];
-                for (var i = -1; i <= inner; i++)
-                for (var j = -1; j <= inner; j++)
+                for (var i = -Pad; i < inner + Pad; i++)
+                for (var j = -Pad; j < inner + Pad; j++)
                 {
                     var key = (chunk.X * AreaTerrainChunks.ChunkSize + j * step + phase, chunk.Y * AreaTerrainChunks.ChunkSize + i * step + phase);
                     if (!world.TryGetValue(key, out var ground)) continue;
                     var inside = i >= 0 && j >= 0 && i < inner && j < inner;
                     var drawn = inside && (layer is null || ground.Channel == layer);
                     var blue = !drawn && ground is { R: 0, G: 0, B: 0 };
-                    new byte[] { ground.R, ground.G, blue ? (byte)1 : ground.B, drawn ? (byte)255 : (byte)0 }.CopyTo(expected, ((i + 1) * side + j + 1) * 4);
+                    new byte[] { ground.R, ground.G, blue ? (byte)1 : ground.B, drawn ? (byte)255 : (byte)0 }.CopyTo(expected, ((i + Pad) * side + j + Pad) * 4);
                     if (!inside) across++; else if (!drawn) otherLayer++;
                     if (blue) black++;
-                    if (inside) Assert.IsTrue(drawn ? plain.AsSpan((i * inner + j) * 4, 4).SequenceEqual(expected.AsSpan(((i + 1) * side + j + 1) * 4, 4))
+                    if (inside) Assert.IsTrue(drawn ? plain.AsSpan((i * inner + j) * 4, 4).SequenceEqual(expected.AsSpan(((i + Pad) * side + j + Pad) * 4, 4))
                         : plain[(i * inner + j) * 4 + 3] == 0, "the drawn texels are Compose's");
                 }
                 CollectionAssert.AreEqual(expected, padded, $"chunk {chunk} level {level} layer {layer}");
