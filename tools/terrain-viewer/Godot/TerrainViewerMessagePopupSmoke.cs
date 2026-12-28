@@ -33,9 +33,7 @@ public partial class ViewerToolsApp
                 && view!.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Message) && !view!.BackgroundShownForSelfTest() && view!.ArtFontsForSelfTest(),
                 $"the popup with the entry's text and icon in the original's font (up {Up()}, icon {view?.IconForSelfTest()})");
             Require(_audio is null || _interfaceSoundsPlayed == played + 1, "the entry played its sound: " + _cueNotice + BusyVoices());
-            var size = GetViewport().GetVisibleRect().Size;
-            var factor = AreaGameBarPanel.ScreenFactor(size);
-            var at = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor);
+            var (at, factor) = OriginalScreenForSmoke();
             var (x, y, width, height) = AreaMessagePopup.Window;
             var rect = _messagePopupView!.RectForSelfTest;
             Require(rect.Position.DistanceTo(at + new Vector2(x, y) * factor) < 1 && rect.Size.DistanceTo(new Vector2(width, height) * factor) < 1, $"the container's place {rect}");

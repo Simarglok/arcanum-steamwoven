@@ -238,6 +238,8 @@ public static partial class TerrainViewerSelfTest
             await AssertWindowShapeAsync(host);
             Stage("PopupScale");
             await AssertPopupScaleAsync(host);
+            Stage("OverWorldScale");
+            await AssertOverWorldScaleAsync(host);
             Stage("ViewerAudio");
             await AssertViewerAudioAsync(host);
             Stage("VisualToggleApp");

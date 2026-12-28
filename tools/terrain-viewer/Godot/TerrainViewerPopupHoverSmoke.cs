@@ -29,10 +29,9 @@ public partial class ViewerToolsApp
             var index = HoverIndex()!;
             Rect2 PopupRect()
             {
-                var size = GetViewport().GetVisibleRect().Size;
-                var factor = AreaGameBarPanel.ScreenFactor(size);
+                var (origin, factor) = OriginalScreenForSmoke();
                 var (x, y, width, height) = AreaMessagePopup.Window;
-                return new(new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor) + new Vector2(x, y) * factor, new Vector2(width, height) * factor);
+                return new(origin + new Vector2(x, y) * factor, new Vector2(width, height) * factor);
             }
             bool Free(Vector2 p) => !PopupRect().HasPoint(p) && !(_hud?.Rect.HasPoint(p) ?? false) && GetViewport().GetVisibleRect().HasPoint(p);
             async Task<List<Vector2>> PickPoints(AreaDrawCommand body)

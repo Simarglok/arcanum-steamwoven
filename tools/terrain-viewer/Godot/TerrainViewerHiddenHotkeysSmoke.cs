@@ -31,9 +31,7 @@ public partial class ViewerToolsApp
             await frames(3);
             Require(_interfaceWindows.Bar.Hidden && _hiddenHotkeys is { Visible: true } && _gameBarPanel is { Visible: false }, "the hidden bar's slots show over a hidden bar");
             var view = _hiddenHotkeys!.View;
-            var size = GetViewport().GetVisibleRect().Size;
-            var factor = AreaGameBarPanel.ScreenFactor(size);
-            var origin = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - Arcanum.Presentation.AreaGameBarLayout.ScreenHeight * factor);
+            var (origin, factor) = OriginalScreenForSmoke();
             Vector2 At(float x, float y) => origin + new Vector2(x, y) * factor;
             var rect = view.WindowRectForSelfTest;
             Require(rect.Position.IsEqualApprox(At(HotkeyBarRules.HiddenX, HotkeyBarRules.HiddenY)), $"the window at (196, 563): {rect}");

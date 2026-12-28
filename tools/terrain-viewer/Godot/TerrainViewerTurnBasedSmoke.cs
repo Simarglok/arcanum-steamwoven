@@ -136,7 +136,7 @@ public partial class ViewerToolsApp
             else {
             Require(_combatHud!.ArtShownForSelfTest() && _combatHud!.EndTurnShownForSelfTest(), "ARC-UI-1888: the art panel is drawn");
             // A control's global rectangle holds its place and its drawn size in window pixels, so both take the scale of the original's screen: the strips' in the Steamwoven look, else the whole factor.
-            var (_, scale) = OriginalScreenForSmoke(_gameBarPanel is { Visible: true });
+            var (_, scale) = OriginalScreenForSmoke();
             var origin = _combatHud!.PanelArtRectForSelfTest().Position;
             Require(_combatHud!.PanelArtRectForSelfTest().Size.IsEqualApprox(new Vector2(AreaCombatLampLayout.PanelWidth, AreaCombatLampLayout.PanelHeight) * scale), $"ARC-UI-1888: the panel keeps the original's size at the scale {scale}: {_combatHud!.PanelArtRectForSelfTest()}");
             var shareArt = _combatHud!.LampsForSelfTest()!.Select(l => AreaCombatLampLayout.LampArt(l) ?? -1).ToArray();
@@ -180,9 +180,8 @@ public partial class ViewerToolsApp
                 // Worked by hand: a band of w pixels from an even column colours w / 2 of them.
                 Require(shares.Cost > 0 && shares.Left > 0 && Count(ActionPointGaugePixel.Left) is var green && Math.Abs(green - shares.Left * 120 / 25 / 2) <= 1
                     && Count(ActionPointGaugePixel.Cost) > 0 && Count(ActionPointGaugePixel.Shortfall) == 0, $"ARC-UI-3928: the bands of {shares}: {Count(ActionPointGaugePixel.Left)} green");
-                var size = GetViewport().GetVisibleRect().Size;
-                var scale = AreaGameBarPanel.ScreenFactor(size);
-                Vector2 At(float x, float y) => new Vector2(AreaGameBarPanel.ScreenLeft(size, scale), size.Y - AreaGameBarLayout.ScreenHeight * scale) + new Vector2(x, y) * scale;
+                var (corner, unit) = OriginalScreenForSmoke();
+                Vector2 At(float x, float y) => corner + new Vector2(x, y) * unit;
                 Require(_combatHud!.GaugeCovers(At(ActionPointGaugeRules.X + 3.5f, ActionPointGaugeRules.Y + 5.5f)) && !_combatHud.GaugeCovers(At(ActionPointGaugeRules.X + 1.5f, ActionPointGaugeRules.Y + 5.5f)),
                     "ARC-UI-3928: the drawn pixels take the pointer, the ring does not");
                 Require(_hiddenHotkeys is { Visible: true }, "ARC-UI-3928: the hidden bar's slots show in the round");

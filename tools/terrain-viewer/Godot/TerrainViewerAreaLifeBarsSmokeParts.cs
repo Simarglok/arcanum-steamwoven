@@ -12,13 +12,13 @@ public partial class ViewerToolsApp
         _hoverPanel?.Visible == true ? _hoverBars?.ValuesForSelfTest() : null;
 
     /// <summary>
-    /// Where a check expects the original's 800 x 600 screen: its top left and its scale. With <paramref name="bars"/> shown in the Steamwoven look the layout plan's bottom strip says it (its top is the screen's line 441),
+    /// Where a check expects the original's 800 x 600 screen: its top left and its scale. In the Steamwoven look the layout plan's bottom strip says it (its top is the screen's line 441), the bars shown or hidden,
     /// else it is centred at the whole factor on the window's bottom. Worked out from the plan and the window, not read from the drawn bars. (ARC-DEV-5972)
     /// </summary>
-    private (Vector2 Origin, float Scale) OriginalScreenForSmoke(bool bars)
+    private (Vector2 Origin, float Scale) OriginalScreenForSmoke()
     {
         var view = GetViewport().GetVisibleRect().Size;
-        if (bars && AreaGameBarPanel.SteamwovenOn && SteamwovenHud.Plan((int)view.X, (int)view.Y) is { } plan)
+        if (AreaGameBarPanel.SteamwovenOn && SteamwovenHud.Plan((int)view.X, (int)view.Y) is { } plan)
         {
             var strips = (float)plan.StripScale;
             return (new Vector2(plan.StripLeft, plan.BottomStripY - AreaGameBarLayout.BottomTop * strips), strips);

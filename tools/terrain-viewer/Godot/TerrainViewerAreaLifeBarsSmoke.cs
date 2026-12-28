@@ -75,8 +75,7 @@ public partial class ViewerToolsApp
                     $"{when}: compact rows {_heroGauges._compact.ValuesForSelfTest()}");
                 Require(shown.HealthText == LifeBarRules.CompactNumber(life.Health) && shown.FatigueText == LifeBarRules.CompactNumber(life.Fatigue), $"{when}: compact numbers {shown}");
                 Require(shown.Poisoned == life.Poisoned && shown.PoisonText == (life.Poisoned ? LifeBarRules.CompactNumber(life.Poison) : null), $"{when}: compact poison {shown}");
-                var view = GetViewport().GetVisibleRect().Size; var factor = AreaGameBarPanel.ScreenFactor(view);
-                var origin = new Vector2(AreaGameBarPanel.ScreenLeft(view, factor), view.Y - AreaGameBarLayout.ScreenHeight * factor);
+                var (origin, factor) = OriginalScreenForSmoke();
                 var (cx, cy, cw, ch) = AreaCompactPanelLayout.Window;
                 Require(placed.Health.Position.IsEqualApprox(origin + new Vector2(cx, cy) * factor) && placed.Health.Size.IsEqualApprox(new Vector2(cw, ch) * factor),
                     $"{when}: the compact panel at the screen's bottom right {placed.Health} at factor {factor}");
@@ -122,15 +121,16 @@ public partial class ViewerToolsApp
                 var frame = _followerPortraits!.FrameForSelfTest(companion!.Entity);
                 Require(frame is { Frame: true } f && f.HealthArt == (life.Poisoned ? AreaFollowerFrameLayout.PoisonedHealthArt : AreaFollowerFrameLayout.HealthArt)
                     && f.FatigueArt == AreaFollowerFrameLayout.FatigueArt, $"{when}: the frame draws the original's art {frame} ({_portraitContent?.Detail})");
-                var view = GetViewport().GetVisibleRect().Size; var factor = AreaGameBarPanel.ScreenFactor(view);
-                Require(frame!.Value.Rect.Position.IsEqualApprox(new Vector2(AreaGameBarPanel.ScreenLeft(view, factor) + AreaFollowerFrameLayout.X * factor, AreaFollowerFrameLayout.FirstY * factor))
+                var (left, factor) = (OriginalScreenForSmoke().Origin.X, OriginalScreenForSmoke().Scale);
+                Require(frame!.Value.Rect.Position.IsEqualApprox(new Vector2(left + AreaFollowerFrameLayout.X * factor, AreaFollowerFrameLayout.FirstY * factor))
                     && frame.Value.Rect.Size.IsEqualApprox(new Vector2(AreaFollowerFrameLayout.Width, AreaFollowerFrameLayout.Height) * factor), $"{when}: frame place {frame.Value.Rect} at factor {factor}");
                 // The stage's follower (on bates mansion lev 2) has a portrait: it must read and be drawn.
                 var file = storedPortrait is { } id ? _portraitContent?.Portraits.GetValueOrDefault(id) : null;
                 Require(frame.Value.Portrait is not null && file is { Status: AreaPortraitStatus.Ready }, $"{when}: portrait {storedPortrait} drawn={frame.Value.Portrait is not null} file={file?.Status} {file?.Detail}");
                 Require(_hud is null || !_hud.Rect.Intersects(frame.Value.Rect), $"{when}: the diagnostic HUD {_hud?.Rect} starts right of the frame {frame.Value.Rect}");
                 Require(frame.Value.PortraitRect.Position.IsEqualApprox(frame.Value.Rect.Position + new Vector2(AreaFollowerFrameLayout.ImageX, AreaFollowerFrameLayout.ImageY) * factor)
-                    && frame.Value.PortraitRect.Size.IsEqualApprox(new Vector2(AreaFollowerFrameLayout.PortraitSize, AreaFollowerFrameLayout.PortraitSize) * factor),
+                    // An HD portrait is drawn on whole device pixels.
+                    && frame.Value.PortraitRect.Size.DistanceTo(new Vector2(AreaFollowerFrameLayout.PortraitSize, AreaFollowerFrameLayout.PortraitSize) * factor) < (AreaGameBarPanel.SteamwovenOn ? 1.42f : .01f),
                     $"{when}: the portrait is drawn at 4, 4 at 32 × 32: {frame.Value.PortraitRect}");
             }
             var start = CompanionLife(companion!)!.Value;
@@ -237,7 +237,7 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 120 && _gameBarPanel is not { Visible: true }; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_gameBarPanel is { Visible: true }, "the interface bars are drawn: " + _gameBarNotice);
             for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            var (origin, factor) = OriginalScreenForSmoke(_gameBarPanel!.Visible);
+            var (origin, factor) = OriginalScreenForSmoke();
             RefreshFollowerPortraits();
             var placed = _heroGauges!.PlacementForSelfTest();
             Require(placed.InBars && _heroGauges!.ShownForSelfTest(), "the gauges moved into the bars");
@@ -253,11 +253,11 @@ public partial class ViewerToolsApp
             var barsPoint = ScreenPoint(companion.Speaker.Row.Key);
             Require(barsPoint is not null, "the follower is drawn on screen with the bars");
             HoverAtForSelfTest(barsPoint);
-            var messagePortrait = _gameBarPanel.HoverPortraitForSelfTest();
+            var messagePortrait = _gameBarPanel!.HoverPortraitForSelfTest();
             var portraitShown = FollowerPortrait(companion) is not null;
             var window = HoverWindowForSelfTest;
             Require(portraitShown && messagePortrait.Image is not null && window is { Kind: AreaMessageKind.Object, Icon: null }
-                && window.Title == _hoverIndex!.Name(companion.Speaker.Row.Key) && _gameBarPanel.MessageLog.Visible && HoverTextForSelfTest is null,
+                && window.Title == _hoverIndex!.Name(companion.Speaker.Row.Key) && _gameBarPanel!.MessageLog.Visible && HoverTextForSelfTest is null,
                 $"the message window shows the follower's portrait ({portraitShown}) and name: {messagePortrait} {window} tooltip '{HoverTextForSelfTest}'");
             if (portraitShown)
                 Require(messagePortrait.Rect.Position.IsEqualApprox(origin + new Vector2(AreaGameBarLayout.HoverImage.X, AreaGameBarLayout.HoverImage.Y) * factor)
@@ -294,7 +294,7 @@ public partial class ViewerToolsApp
                 if (!had) Require(session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Spell, DetectingAlignment, true).Disposition == GameSessionDisposition.Changed, "the hero detects alignment");
                 void CheckAlignment(AreaMessageEntry? shown, int value, string what) => Require(shown is not null && shown.Icon == AreaHoverWindow.AlignmentImage(value)
                     && shown.SecondLine.EndsWith(string.Create(System.Globalization.CultureInfo.InvariantCulture, $": {value / 10}"), StringComparison.Ordinal)
-                    && _gameBarPanel.HoverPortraitForSelfTest().Image is null, $"{what}: alignment {value} in the window: {shown}");
+                    && _gameBarPanel!.HoverPortraitForSelfTest().Image is null, $"{what}: alignment {value} in the window: {shown}");
                 CheckAlignment(Rehover(), plain, "without the effect");
                 await Capture("alignment-plain");
                 const int Helm = 216, Times = 3, Step = -50;
@@ -317,7 +317,7 @@ public partial class ViewerToolsApp
                 HoverAtForSelfTest(npcPoint);
                 var npcWindow = HoverWindowForSelfTest;
                 Require(npcWindow is { Kind: AreaMessageKind.Object, Icon: not null } && npcWindow.Title == _hoverIndex!.Name(hovered.Command.Identity!.Value)
-                    && _gameBarPanel.HoverPortraitForSelfTest().Image is null, $"the other NPC's image and name in the window: {npcWindow}");
+                    && _gameBarPanel!.HoverPortraitForSelfTest().Image is null, $"the other NPC's image and name in the window: {npcWindow}");
                 CheckWindowBars(hovered.Life, pcSide: false, "other NPC in the window");
                 CheckSecondLine(hovered.Command.Identity!.Value, hovered.Life, "other NPC");
                 await Capture("bars-other");
@@ -333,14 +333,14 @@ public partial class ViewerToolsApp
                 var panelFacts = panelWindow?.CombatPanel;
                 Require(panelFacts is { Percent: >= 0 and <= 200 } && panelWindow!.Title == _hoverIndex!.Name(hovered.Command.Identity!.Value),
                     $"the combat panel of the other NPC: {panelWindow} {panelFacts}");
-                var panelArts = _gameBarPanel.MessageLog.PanelArtsForSelfTest();
+                var panelArts = _gameBarPanel!.MessageLog.PanelArtsForSelfTest();
                 var panelDraw = AreaMessageLayout.Draw(panelWindow!);
                 Require(panelDraw.Icon is null && panelDraw.Arts is { Count: > 0 } && panelDraw.Arts[0].Art == AreaCombatPanelLayout.BackgroundArt
                     && panelDraw.Texts.Any(text => text.Font == AreaMessageFont.Number && text.Text == AreaCombatPanelLayout.PercentText(panelFacts!.Percent))
                     && (panelArts.Count == 0 || panelArts[0] == AreaCombatPanelLayout.BackgroundArt),
                     $"the panel's drawing: icon {panelDraw.Icon}, arts {panelDraw.Arts?.Count}, drawn {string.Join(",", panelArts)}");
                 CheckWindowBars(hovered.Life, pcSide: false, "other NPC in combat mode");
-                GD.Print($"ARC-UI-124 native-smoke hover combat-panel PASS percent={panelFacts!.Percent} flags=0x{panelFacts.Flags:X} arts=[{string.Join(",", panelArts)}] fonts={_gameBarPanel.MessageLog.ArtFontsForSelfTest()}");
+                GD.Print($"ARC-UI-124 native-smoke hover combat-panel PASS percent={panelFacts!.Percent} flags=0x{panelFacts.Flags:X} arts=[{string.Join(",", panelArts)}] fonts={_gameBarPanel!.MessageLog.ArtFontsForSelfTest()}");
                 await Capture("bars-other-combat");
                 HoverAtForSelfTest(null);
                 if (!combatWas) ToggleCombatMode();
@@ -349,8 +349,8 @@ public partial class ViewerToolsApp
                 Require(HoverWindowForSelfTest is { CombatPanel: null, Icon: not null }, $"out of combat mode the image stays: {HoverWindowForSelfTest}");
             }
             HoverReleaseForSelfTest(); HoverAtForSelfTest(null);
-            Require(_gameBarPanel.HoverPortraitForSelfTest().Image is null && HoverWindowForSelfTest is null && HoverWindowBarsForSelfTest is null
-                && _gameBarPanel.MessageLog.Visible, "no hover, no portrait, window or bars; the message log back");
+            Require(_gameBarPanel!.HoverPortraitForSelfTest().Image is null && HoverWindowForSelfTest is null && HoverWindowBarsForSelfTest is null
+                && _gameBarPanel!.MessageLog.Visible, "no hover, no portrait, window or bars; the message log back");
             GD.Print("ARC-UI-057 native-smoke hover-window critter PASS");
             HoverReleaseForSelfTest();
             // A window the bars stay over (the inventory, by its key) keeps the gauges in the vials.
