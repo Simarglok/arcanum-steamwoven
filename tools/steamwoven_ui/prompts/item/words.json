@@ -30,7 +30,10 @@
   "clay": "fired clay is matt and rough, with throwing rings, small pits, chips and dark stains; paper, stone and leaves keep their own surface.",
   "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
   "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood.",
-  "part": "each metal looks its own: copper and brass warm and mottled with brown and orange tarnish, steel cold grey with crisp small lights, cast iron rough and dark; small dents, specks and worn bright edges in short broken marks; no long hair-like polishing strokes, no added rivets, seams or gold lines."
+  "part": "each metal looks its own: copper and brass warm and mottled with brown and orange tarnish, steel cold grey with crisp small lights, cast iron rough and dark; small dents, specks and worn bright edges in short broken marks; no long hair-like polishing strokes, no added rivets, seams or gold lines.",
+  "facets": "a real mineral: flat facets that meet in sharp straight edges, every facet with its own tone, light and colour from deep inside, a few faint inclusions and rubbed facet edges; never a smooth sweet, never a plain glass bead.",
+  "rough-stone": "a real raw stone: broken natural faces, pits, grains and fine cracks, matt where the ORIGINAL is matt, with clear depth where light goes in; never smooth candy, never glass.",
+  "cabochon": "a real polished stone with a smooth dome: colour and silky light deep inside it, a few faint fine needles and clouds, uneven depth of colour; the star is light inside the stone, not paint."
  },
  "kinds": {
   "sword": {
@@ -1497,6 +1500,101 @@
    "subject": "a tiny steam plant on a dark base: a spoked wheel on a rusty engine block at the left, two upright black steel cylinders at the right, joined by thin pipes",
    "details": "the wheel of thin dark brown iron with eight spokes, open between them; the block of rusty copper-brown sheet, a darker upright seam in it and a paler curved side plate at its right; the lower cylinder with a domed lid that overhangs, on it a stem with small screws and a grey flat valve handle that points left; the taller cylinder with a rounded top and a strong white light at its shoulder; an arched black pipe from the first cylinder to the second; from the top of the second a thin pipe that bends over to the right and runs down behind it; both cylinders black polished steel with one soft upright grey light; the low base with slanting ends, of dark brown speckled iron, cut off level at the bottom.",
    "surface": "part"
+  },
+  "inventory:i_chunk_of_stone02.art": {
+   "subject": "a big heavy block of natural stone with rounded corners, seen from one corner above",
+   "details": "three faces that run softly into each other: the top, lit, brown, umber and grey with fine wavy grain; the left face grey-brown with a dense coarse pitted relief; the right face darkest, with deep slanting furrows that fade into black at the lower right; a few pale scratched ridges where the top meets the front; hard matt rock like weathered basalt, not hide, not bark and not cloth: sharp little chips, pits and ridges with light on their upper left and shade at their lower right.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_chrystal_ball.art": {
+   "subject": "a crystal ball of dark smoked crystal with a violet and blue glow and small sparks inside",
+   "details": "the whole ball dark grey at its edge, clear and deep; in its upper middle a cloud of violet that is sky blue at its left; two round white sparks side by side above the blue patch; one large white spark in the middle and a softer grey-white one at the left of it; a group of five or six small white and pale blue sparks just below the middle; two soft grey lights at the upper right; a loose row of tiny pale dots below; one soft teal reflection near the lower right edge; the sparks are lights in the depth, not holes and not stars with rays.",
+   "surface": "facets"
+  },
+  "inventory:gem_rough_saphire.art": {
+   "subject": "a rough-cut sapphire, an uneven rounded stone of deep blue",
+   "details": "royal blue at the top, blue-green dark patches at the left and at the lower right, violet blue at the lower left with a paler lilac face; a few broad uneven faces and soft broken edges; one pale lilac three-cornered facet at the upper left with a thin violet gleam that runs from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
+   "surface": "rough-stone"
+  },
+  "inventory:gem_rough_emerald.art": {
+   "subject": "a rough-cut emerald, an uneven rounded stone of strong green",
+   "details": "a broad pale sea-green face at the upper left, teal along the left edge, bright green at the right and at the lower left, very dark green patches at the top, left of the middle and at the bottom; broad uneven faces with broken edges and small inclusions; one pale mint three-cornered facet at the upper right with a thin pale gleam that runs down from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
+   "surface": "rough-stone"
+  },
+  "inventory:gem_rough_diamond.art": {
+   "subject": "a rough-cut diamond, an uneven rounded colourless stone",
+   "details": "cold grey and pale ice blue; a white bright patch above the middle, a pale lilac broad face at the lower right, a white-blue one at the upper right and at the left; dark slate hollows at the top, right of the middle and at the bottom; one pure white three-cornered facet at the lower left with a thin white gleam that runs up from it to the bright patch: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
+   "surface": "rough-stone"
+  },
+  "inventory:gem_rough_ruby.art": {
+   "subject": "a rough-cut ruby, an uneven rounded stone of deep red",
+   "details": "brick orange-red along the top and upper right with a paler salmon face at the right, dark wine and violet in the upper middle and at the right edge, warm bright red in the lower half; broad uneven faces with broken edges and small inclusions; one pale beige three-cornered facet at the lower right with a thin salmon gleam that runs up from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_eye_of_krakatur.art": {
+   "subject": "the Eye of Kraka-tur, an oval polished black stone with cloudy light inside",
+   "details": "nearly black with a very dark violet and olive tone; dense tiny grey specks all through it like fine mineral grains; a short slanting pale green streak in the middle with a smaller one to its left; a cloudy lilac-white light low at the right with two or three sharp white glints; black at the edge; an opaque stone with a polish, not an eyeball and not glass.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_kathorn_crystal.art": {
+   "subject": "a Kathorn crystal, an angular green crystal",
+   "details": "one big many-sided front face of pale mint green with fine lighter and darker streaks and one small dark green flaw; along its left edge a long bright yellow slanting facet; round the front a rim of narrow facets in two or three steps: mid green, dark green and yellow-green at the left and below, a small black-green facet at the bottom; straight sharp edges; the crystal comes to a blunt corner on top.",
+   "surface": "facets"
+  },
+  "inventory:i_ruby.art": {
+   "subject": "a great round cut ruby of dark blood red, seen from above",
+   "details": "twelve flat facets like slices that meet round a small flat many-sided table in the middle; the table and slices differ only a little in depth of red, darkest at the right and lower right; two neighbouring slices at the upper left are lit pink, and beside the table a small part of them is white; crisp straight borders between the slices, the outer edge a regular polygon.",
+   "surface": "facets"
+  },
+  "inventory:i_blackdiamond.art": {
+   "subject": "a black diamond in side view, cut with a flat top and a pointed foot",
+   "details": "the flat dark grey top band, pale at the left; below it a big grey front facet that is white at the left and slate blue at the right, a very dark blue facet right of it; below the girdle steel blue facets that run down to the point, one pale thin edge between them; at the upper left corner a strong white flash with four short thin rays, one up, one down, one to each side; deep blue-black stone, sharp straight edges.",
+   "surface": "facets"
+  },
+  "inventory:i_geode.art": {
+   "subject": "a geode broken open: a rough brown-green stone with a hollow of violet crystals",
+   "details": "the outer shell of olive brown and grey rough rock with two pale slanting bands at the upper right and moss-coloured pits; inside it an uneven, notched ring of milky pale lilac quartz, broadest at the left and with a tongue that goes down below the middle; inside that the hollow full of small pointed amethyst crystals, dark violet at the top and paler violet below, with two or three tiny white glints.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_heartstone.art": {
+   "subject": "a Heartstone: a cluster of clear pointed crystals that grow from one root",
+   "details": "seven or eight long six-sided crystals spread like a fan: the longest one at the upper left with a bright white face; a shorter pale aqua one in the middle; a thin one right of it; a broad short one at the right with a blazing white face and pink edges; a flat blue-grey one that points to the left edge; small ones at the root in ice blue, white and dusky rose; the right root dark mauve; dark slate between the crystals; clear cold quartz with sharp edges and flat faces.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_lavarock.art": {
+   "subject": "a jagged piece of lava rock with two small chips lying below it",
+   "details": "rough porous charcoal grey rock full of tiny bubble holes and grey specks, matt; an uneven torn outline, a tongue of rock at the upper left; thin dull red edges with a little pink-grey light along the upper edge, along the right shoulder and in one short crack at the lower right; two small separate chips below, each with a dull red edge; no glow, no flames, no orange lava.",
+   "surface": "rough-stone"
+  },
+  "inventory:gem_diamond.art": {
+   "subject": "a cut diamond in side view, wide at the top and pointed at the bottom",
+   "details": "pale violet-blue and white stone with deep navy facets: a low crown with a dark navy facet at the left and a broad pale lilac one right of the middle, small dark ones at both corners; the girdle at both sides; below it a broad blazing white facet at the left, a dark one right of the middle and a small white slanting one at the right edge; pale lilac facets towards the point, one navy facet left of the point; all of them flat with sharp straight edges.",
+   "surface": "facets"
+  },
+  "inventory:gem_emereld.art": {
+   "subject": "an oval cut emerald seen from above",
+   "details": "a ring of dark green facets round the edge, a paler green one at the upper left, olive ones at the right; in the middle a bright pure green table like a wide arch whose two lower ends reach down; below it a black-green shade; two small bright green facets at the lower left and lower right; flat facets with straight edges.",
+   "surface": "facets"
+  },
+  "inventory:gem_ruby.art": {
+   "subject": "a cut ruby of bright red with a rounded three-cornered shape, the point down",
+   "details": "a flat dusky rose band of facets along the top with a pale pink one at the right corner; crimson violet facets along the left side; in the middle a bright scarlet inverted triangle with a second glowing red patch in it; dark blood red facets round it and at the lower right; flat facets with straight edges that run to the point.",
+   "surface": "facets"
+  },
+  "inventory:gem_saphire.art": {
+   "subject": "a drop-shaped cut sapphire, the point up",
+   "details": "a border of facets, light cornflower blue at both sides, brightest at the right; inside it a dark navy triangle and in this a small bright blue pointed triangle with a pale blue foot; bright ultramarine facets at the lower left and lower right, dark navy at the bottom between them; flat facets with straight edges.",
+   "surface": "facets"
+  },
+  "inventory:gem_starruby.art": {
+   "subject": "a star ruby: a smooth oval domed stone of red corundum, uncut, with a white star of light in it",
+   "details": "the dome is polished without any facets; deep red along the left and top edge, raspberry pink in the lower and right half; the star of six soft tapering rays lies a little left of and above the middle, white in its heart, cream and salmon in its rays: one ray to the right edge, one to the upper right, one to the upper left, one to the left, one to the lower left, one to the lower right; silky milky depth, not glass.",
+   "surface": "cabochon"
+  },
+  "inventory:gem_starsaphire.art": {
+   "subject": "a star sapphire: a smooth oval domed stone of grey-blue corundum, uncut, with a white star of light in it",
+   "details": "the dome is polished without any facets; deeper blue at the top and left, grey-blue and milky at the lower right, a thin pale rim of light along the upper left edge; the star of six soft tapering rays in the middle, white in its heart: a strong ray to the upper right and one to the lower left, a shorter one to the right, faint ones to the left, to the upper left and to the lower right; silky milky depth, not glass.",
+   "surface": "cabochon"
   }
  },
  "workshop_pictures_of_other_items": [60, 61, 62, 65, 68, 72, 73, 79, 140]
