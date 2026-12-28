@@ -39,7 +39,8 @@ public sealed class QuestScenarioNpcSpellWeaponRealDataTests
         var wields = new AreaEventWorld(() => world.Combat, () => null, restock: () => restock, itemScripts: () => world.Inventory.ItemScripts(session));
         var fields = world.Barter.Prototype(number)!;
         var kind = new SessionItemKind(type, number, fields.Object.Name, fields.Object.Description);
-        var (asked, worn, named, running) = (0, 0, 0, 0);
+        var (asked, worn, named, running, taken) = (0, 0, 0, 0, 0);
+        var idle = new List<string>();
         foreach (var npc in session.QueryMapInventory(new(world.MapNumber))!.Holders.Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && world.Ai.Tile(h.Entity) is not null).Select(h => h.Entity).ToArray())
         {
             if (session.AddItemToNpc(session.Version, npc, kind, _ => SessionInsertVerdict.Accepted).Item is not { } item) continue;
@@ -53,10 +54,21 @@ public sealed class QuestScenarioNpcSpellWeaponRealDataTests
             Assert.AreEqual(npc, world.SpellCaster.Item(item)!.Holder, "the cast host knows it as the NPC's");
             Assert.AreEqual(GameSessionDisposition.NoChange, session.RewieldNpc(session.Version, npc, allSlots: true, wields).Disposition, "chosen again it stays on");
             running += session.QuerySpellRuns().Runs.Count(run => run.Source?.Id == item && run.Parent?.Id == npc);
+            if (!wearSpellRuns) continue;
+            bool Wearing() => session.QuerySpellRuns().Runs.Any(run => run.Source?.Id == item && run.Triggers == (int)ItemSpellTriggerRules.Wear);
+            // One whose cast its wearer cannot take has no run to end.
+            if (!Wearing()) { idle.Add($"{npc}:{string.Join('/', session.QuerySpellRuns().Runs.Where(run => run.Source?.Id == item).Select(run => $"{run.Spell}x{run.Triggers:X}"))}"); continue; }
+            var bought = session.BarterBuy(session.Version, npc, item, 1, 0, default, new(SessionItemType.Gold, 9056, 0, 0), _ => SessionInsertVerdict.Accepted, _ => SessionInsertVerdict.Accepted,
+                world.Inventory.ItemScripts(session), wornItem: true);
+            if (bought.Failure == GameSessionFailure.InsertRefused) continue;
+            Assert.AreEqual(GameSessionDisposition.Changed, bought.Disposition, $"{npc}: {bought.Failure}");
+            taken++;
+            Assert.IsFalse(Wearing(), $"{npc}: its wear spell left with the item");
         }
-        Console.WriteLine($"npc-spell-item number={number} executors={executors} asked={asked} worn={worn} named={named} running={running}");
+        Console.WriteLine($"npc-spell-item number={number} executors={executors} asked={asked} worn={worn} named={named} running={running} taken={taken} idle={string.Join(",", idle)}");
         if (executors) Assert.IsTrue(worn > 0 && named == 0, $"worn {worn}, named {named}"); else Assert.IsTrue(worn == 0 && named > 0, $"worn {worn}, named {named}");
         Assert.AreEqual(wearSpellRuns, running > 0, $"wear spells running with their wearer as the parent: {running}");
+        Assert.AreEqual(wearSpellRuns, taken > 0, $"taken back off their wearers: {taken}");
     }
 
     [TestMethod, TestCategory("RealData")]

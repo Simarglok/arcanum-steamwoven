@@ -241,8 +241,8 @@ public partial class TerrainViewerApp
     /// (0x57E5D0); the dragged entry's icon hides in its slot and its picture (<see cref="HotkeyBarRules.DragPicture"/>) follows the pointer.</summary>
     private protected void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
-        // Only a shown bar can take the release that ends the drag.
-        if (!HotkeysActive || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
+        // Only a shown bar can take the release that ends the drag; on another participant's turn the filter takes no right press (GB12).
+        if (!HotkeysActive || AnotherHasTheTurn || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
         var empty = kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[entry].IsEmpty;
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);

@@ -1,4 +1,5 @@
 using Arcanum.Data.Traversal;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
@@ -14,11 +15,12 @@ namespace Arcanum.World;
 /// flag 0x10, ledger LR2; the owner's decision of 2026-10-21 that outside combat NPCs do not block the way), living critters do not block
 /// a planned step: the T0 PC and NPC records on it count as moved and the live actors are left out, as the original's traversal mode 4
 /// (DC5); removed objects still do not block; a living critter on the goal still refuses it (DC2, <see cref="GoalHoldsCritter"/>).
+/// A step onto one of the <paramref name="refused"/> chart cells is blocked for this source's plans, whatever the evidence says.
 /// </summary>
 public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart = null, Func<AreaOccupancy?>? occupancy = null,
     Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? portals = null, Func<bool>? crittersPass = null,
     Func<Arcanum.Data.Area.AreaObjectKey, bool>? dead = null, Func<IReadOnlySet<CellCoord>?>? knownTraps = null,
-    Func<IReadOnlySet<CellCoord>?>? fires = null) : IRouteStepSource
+    Func<IReadOnlySet<CellCoord>?>? fires = null, IReadOnlySet<CellCoord>? refused = null) : IRouteStepSource
 {
     /// <summary>ARC-WORLD-5470: the chart cells whose trap this walker knows (<see cref="AreaTrapCells"/>), as they are when a plan starts.</summary>
     public IReadOnlySet<CellCoord>? KnownTraps => knownTraps?.Invoke();
@@ -33,6 +35,7 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
 
     public RouteStepVerdict Assess(CellCoord from, NeighborDirection direction)
     {
+        if (refused?.Contains(RoutePlanner.Neighbor(from, direction)) == true) return RouteStepVerdict.Blocked;
         var outer = Hold();
         try { return AreaOccupancyRules.Route(Overlaid(Assessment(from, direction, outer), from, direction)); }
         finally { Release(outer); }
@@ -52,6 +55,25 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
             return (open, open && AreaOccupancyRules.Route(AreaOccupancyRules.Apply(assessment, from, direction, live, dead)) != RouteStepVerdict.Open);
         }
         finally { Release(outer); }
+    }
+
+    /// <summary>The step half of the range test: the target's own tile is not blocked by terrain and the first thing on the first step toward it is no wall. An object or a critter there does not count, and hides a wall behind it; a door
+    /// the walker cannot open counts unless <paramref name="passesDoors"/> (<see cref="NavigationRuleProfile.RangeTestPassesLockedDoors"/>). What stands on the target's tile is not asked. Ledger R6276-4 and R6350.</summary>
+    [OriginalFunction(0x425840, OriginalFunctionScope.Partial)]
+    public bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors)
+    {
+        if (from == target) return true;
+        var there = Chart.ToWorld(target);
+        if (!Contains(from) || Snapshot.Terrain(there)?.Disposition != CardinalTraversalDisposition.Open) return false;
+        var live = occupancy?.Invoke();
+        return Snapshot.FirstBlocker(Chart.ToWorld(from), GridReplay.MapDirection(RoutePlanner.Toward(from, target)), live?.WindowsBlock == true, portals?.Invoke(),
+            o => o.Cell != there && live?.Moved.Contains(o.Key) != true && !(o.ObjectType is AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType && dead?.Invoke(o.Key) == true),
+            cell => cell != there && live is not null && Chart.ToChart(cell) is var at && (live.Occupied.Contains(at) || live.Pieces.Contains(at))) switch
+        {
+            AreaStepBlocker.Wall => false,
+            AreaStepBlocker.Portal => passesDoors,
+            _ => true,
+        };
     }
 
     /// <summary>ARC-WORLD-073 (ledger DC4): a refused step whose deciding blocker is an object other than a wall or portal (a container,

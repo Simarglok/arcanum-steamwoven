@@ -291,7 +291,7 @@ public sealed partial class GameSessionOwner
         if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null && !moved.OnTile || total == 0) return moved;
         var paid = GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert, scripts);
         return paid.Disposition == GameSessionDisposition.Changed ? moved with { Version = Version, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
-            : paid with { Item = moved.Item, Version = Version };
+            : paid with { Item = moved.Item, ItemSpells = moved.ItemSpells, Version = Version };
     }
 
     /// <summary>

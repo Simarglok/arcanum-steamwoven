@@ -382,10 +382,9 @@ public interface IAiGoalWorld : IItemUseWorld
     AiMoverFacts Mover(string id);
     /// <summary>ARC-COMBAT-5726: a run that has the run flag runs whatever the load (the Original setting, <c>NavigationRuleProfile.OverloadedRunnerRunsOn</c>); by default the load is tested at each step.</summary>
     bool OverloadedRunsOn => false;
-    /// <summary>The first step from the object's tile toward <paramref name="toward"/> is clear (the step test of 0x425130, which the
-    /// executor asks after its own "within the goal's range" test); with <paramref name="ignoreTarget"/> (0x425840, the flight's
-    /// test) the target's own tile is not blocking for the walker and nothing but the target blocks the step. On the object's own tile
-    /// (distance 0: a pickup's item, an item used on oneself) there is no step and it answers true.</summary>
+    /// <summary>The step half of the range test 0x425130 (0x425840, ledger R6276-4), asked after the executor's own "within the goal's range" test: no wall on the first step from the object's tile toward
+    /// <paramref name="toward"/> and no blocked terrain under the target. A door counts by the rule mode, an object or a critter never. <paramref name="ignoreTarget"/> marks the flight's question, which the
+    /// original answers the same way. On the object's own tile (distance 0: a pickup's item, an item used on oneself) there is no step and it answers true.</summary>
     bool FirstStepClear(string id, string toward, bool ignoreTarget);
     AiAttackFacts AttackFacts(string id, string target);
     AiReachFacts Reach(string id, string target);

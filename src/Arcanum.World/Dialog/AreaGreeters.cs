@@ -5,7 +5,8 @@ namespace Arcanum.World;
 /// <summary>
 /// The NPCs of the shown map that hold no dialog script and are talked to all the same. In the original a click out of combat mode on any living NPC starts the talk goal 21 (0x54ED30, GT115: no test of a script,
 /// hostility, sleep or kind), and the talk request 0x57CC70 finds no script at point 9 and shows the generic greeting (GT220 to GT222): a line over the NPC and no window.
-/// They are kept apart from the conversation host's speakers, which stay the dialog NPCs: scripts, companions and the dialog window ask those, and their answers must not depend on whom the player has pointed at. An NPC is
+/// They are kept apart from the conversation host's speakers, which stay the dialog NPCs: scripts, companions and the dialog window ask those, and their answers must not depend on whom the player has pointed at
+/// (a script's own talk with one lists it as a speaker until the host is replaced, <see cref="AreaConversationHost.ScriptedTalker"/>). An NPC is
 /// listed when it is first asked for (the pointer over it, a click), each with a dialog state of its own; nothing is written to the session. An animal is one only where the rules let it speak
 /// (<see cref="Arcanum.Scripting.Dialog.DialogRuleProfile.AnimalsGreetInWords"/>, asked every time).
 /// </summary>

@@ -34,6 +34,8 @@ public partial class TerrainViewerApp : IBodiesPort
     Dictionary<AreaObjectKey, AreaDrawCommand> IBodiesPort.FallenBodies => _fallenBodies;
     IEnumerable<(AreaCompanionTemplate Template, CellCoord World)> IBodiesPort.FallenVisitorsHere(GameSessionOwner session, AreaInventoryMap shown) => FallenVisitorsHere(session, shown);
     void IBodiesPort.RedrawFallen(AreaLoadResult area, int runtimeMap, string entity) => RedrawFallen(area, runtimeMap, entity);
+    void IBodiesPort.RedrawFallen(IReadOnlySet<AreaObjectKey> bodies) => _fallen.RedrawFallen(bodies);
+    IReadOnlyList<AreaAiNpc> IBodiesPort.MapNpcs() => MapNpcs();
     void IBodiesPort.RecheckFallenBodies() => RecheckFallenBodies();
 
     private protected Dictionary<(AreaEntryIdentity Entry, int Palette), AreaBodyMoves> _bodyMoves => _bodies._bodyMoves;

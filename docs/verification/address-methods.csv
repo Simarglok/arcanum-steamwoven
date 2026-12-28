@@ -18,6 +18,7 @@ Arcanum.Data,TrapMarker,,exempt,reference
 Arcanum.Executable,InitializeArtLibrary,,pending,
 Arcanum.Executable,InitializeColourTables,,pending,
 Arcanum.Executable,ModuleGuidFromArchiveFooter,,pending,
+Arcanum.Input,BarFilterTakes,,exempt,reference
 Arcanum.Input,CharacterKeySilenced,,pending,
 Arcanum.Presentation,Add,,pending,
 Arcanum.Presentation,AddForObject,,pending,
@@ -967,7 +968,7 @@ Arcanum.World,FinishTurnedAtOnce,,exempt,reference
 Arcanum.World,FireShotEnd,,pending,
 Arcanum.World,FirstLockpicks,AreaAiHost,exempt,host
 Arcanum.World,FirstLockpicks,AreaInventoryHost,exempt,reference
-Arcanum.World,FirstStepClear,,pending,
+Arcanum.World,FirstStepClear,,exempt,host
 Arcanum.World,Fly,,exempt,host
 Arcanum.World,FollowerHurt,,exempt,host
 Arcanum.World,FollowerSkillUsers,,exempt,host
@@ -1225,6 +1226,7 @@ Arcanum.World,ScriptReaction,,exempt,host
 Arcanum.World,ScriptScenery,,exempt,host
 Arcanum.World,ScriptSteal,,pending,
 Arcanum.World,ScriptUseItemWithSkill,,exempt,host
+Arcanum.World,ScriptedTalker,,exempt,reference
 Arcanum.World,ScrollsGameView,,pending,
 Arcanum.World,ScrollsView,,pending,
 Arcanum.World,SearchItems,,exempt,host

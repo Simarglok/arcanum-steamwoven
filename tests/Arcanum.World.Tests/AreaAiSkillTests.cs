@@ -373,6 +373,32 @@ public sealed class AreaAiSkillTests
     }
 
     [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void The_locked_door_that_is_the_target_itself_is_in_reach_across_its_own_edge(RuleMode mode)
+    {
+        var lockTarget = new SessionPickLockTarget(new(new(1), "door:1"), new(OpenableKind.Portal, LockRules.LockedBit, 0, 0), 0);
+        var at = new CellCoord(10, 20);
+        var toward = NeighborDirection.XPlus;
+        var doorCell = Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(at, toward);
+        var door = new AreaStepWallEdge(new(new string('c', 64), 1, AreaSourceKind.Mobile, 1, 50, 5000, new string('d', 64), 100), new(doorCell.X, doorCell.Y), ((int)toward + 4) % 8, false, AreaStepEdgeRule.Block, "TEST", RawRotation: ((int)toward + 4) % 8);
+        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+        var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain, new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(),
+            new Dictionary<AreaStepCell, AreaStepWallEdge[]> { [door.Cell] = [door] });
+        var (session, host, npc, _) = Open(hero: true, tweak: scene => scene with { Steps = steps, PickLockTarget = target => target == "door:1" ? lockTarget : null,
+            ObjectFacts = id => id switch { "door:1" => new AreaAiObjectFacts(1, doorCell), "chest:1" => new AreaAiObjectFacts(2, doorCell), _ => null } });
+        if (mode != RuleMode.Steamwoven) session.SelectRules(mode);
+        Assert.AreEqual(at, host.Tile(npc));
+        Assert.AreEqual(mode == RuleMode.Original, host.FirstStepClear(npc, "chest:1", false), "a chest behind the door");
+        Assert.IsTrue(host.StartPickLocks(npc, "door:1", null), host.TraceOf(npc)?.Perform);
+        var now = 0L;
+        Assert.IsNotNull(Run(host, npc, ref now).SingleOrDefault(n => n.Kind == AreaAiNoticeKind.Skill)?.PickLock, "the lock is tried");
+        Assert.AreEqual(at, host.Tile(npc), "from where it stands");
+    }
+
+    [TestMethod]
     public void An_npc_picks_the_lock_the_scene_names_through_the_session_with_its_own_skill()
     {
         // ARC-COMBAT-1776 (0x42A4E0): the pick-locks attempt is the session's PickLockByNpc on the lock the scene names, with the NPC's sheet and no action points of its own.
