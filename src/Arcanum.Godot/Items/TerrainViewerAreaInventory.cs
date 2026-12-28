@@ -121,6 +121,7 @@ public partial class TerrainViewerApp
         host.PartyRows = ScriptCompanions;
         host.NpcWearer = (map, npc) => AreaEvents.NpcWieldScripts(map, npc);
         host.NpcWearerFacts = (map, npc) => AreaEvents.RestockWielder(map, npc)?.Wearer;
+        host.NpcWielder = (map, npc) => AreaEvents.RestockWielder(map, npc);
         // ARC-UI-2159: the weight test of a sale onto a slot of a merchant's doll reads the merchant's build and life state from the shown map's AI host.
         host.NpcSlotInsertCheck = npc => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.SlotInsertCheck(npc) : null;
         host.NpcGridInsertCheck = npc => _aiHost is { } ai && ReferenceEquals(ai.Session, _areaSession) ? ai.GridInsertCheck(npc) : null;

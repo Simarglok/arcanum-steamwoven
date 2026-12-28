@@ -427,7 +427,7 @@ public sealed class AreaBarter
         Line(entity, kind, direction, Parties(view.Haggle, view.Training, view.Reaction), false, count);
 
     /// <summary>ARC-WORLD-3118: the attached map whose seed lists the merchant: the shown map's, or for a companion carried here its home map (the map of its rows, wield context and restock).</summary>
-    private SessionMapId HolderMap() => _session.QueryNpcHolder(Merchant.Entity)?.Map ?? _session.QueryActor().Map;
+    private SessionMapId HolderMap() => AreaHolderWear.MapOf(_session, Merchant.Entity);
 
     /// <summary>
     /// The question of a right release before anything is lifted, quoted, priced or counted (0x57431D, ledger R6261-4): the receiver's insert check with the whole stack. The receiver of a sale is the shown
@@ -498,20 +498,7 @@ public sealed class AreaBarter
     /// ARC-UI-2138 (the release on a slot of the merchant's doll, 0x574BC1..0x574BF7, ledger IW35): the wear test 0x464D20 for the merchant as the wearer over what it wears now, <c>WrongType</c> for a slot the item cannot take (its own wear slot, a ring in
     /// either ring slot), <c>null</c> for a merchant the host cannot describe (NOT READY, the item goes back with a text); a refusal of the test, or a slot the merchant already fills, puts the item back silently (0x4673F0 prints only for the player, and an NPC's slot is never swapped).
     /// </summary>
-    public EquipmentRefusal? MerchantWearRefusal(SessionWearableItem wearable, EquipmentSlot slot)
-    {
-        ArgumentNullException.ThrowIfNull(wearable);
-        if (!AreaInventoryHost.WearSlots(wearable).Contains(slot)) return EquipmentRefusal.WrongType;
-        if (_inventory.NpcWearerNow(_session, HolderMap(), Merchant.Entity) is not { } wearer) return null;
-        var worn = new Dictionary<EquipmentSlot, EquipmentItem>();
-        var holder = _session.QueryNpcHolder(Merchant.Entity)?.Holder;
-        foreach (var listed in (holder?.Items ?? []).Where(item => item.Facts.Worn && item.Facts.Kind.Type != SessionItemType.Gold))
-        {
-            if (_inventory.HolderItemWearable(_session, listed.Entity, listed.Facts.Kind) is not { } facts) return null;
-            worn[(EquipmentSlot)listed.Facts.InventoryLocation] = facts.Item;
-        }
-        return EquipmentRules.CheckWear(wearable.Item, slot, wearer, worn);
-    }
+    public EquipmentRefusal? MerchantWearRefusal(SessionWearableItem wearable, EquipmentSlot slot) => AreaHolderWear.Refusal(_session, _inventory, Merchant.Entity, wearable, slot);
 
     /// <summary>
     /// ARC-UI-2138 (0x575360 with the location 1000 + slot, executor 0x578EA0 → 0x461CA0 → 0x466640; ledger IW35, BW5): the hero sells one of its items, worn or in its pack, onto a slot of the merchant's doll and the merchant wears it: the sale rules of
@@ -524,7 +511,7 @@ public sealed class AreaBarter
         var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
         if (line is null) return Refused("not one of the hero's items");
         // A filled slot and the wear test come before the drop (0x573850), so a slot that refuses the item draws no quote.
-        if (_session.QueryNpcHolder(Merchant.Entity)?.Holder.Items.Any(item => item.Facts.Worn && item.Facts.InventoryLocation == (int)slot) == true) return Refused("");
+        if (AreaHolderWear.Filled(_session, Merchant.Entity, slot)) return Refused("");
         var test = MerchantWearRefusal(wearable, slot);
         // NOT READY: a merchant the host cannot describe (no wearer, a worn item without wear facts) takes nothing, and says so (the original's wear test refusal alone is silent).
         if (test is null) return Refused("the merchant's wear values are not known here");

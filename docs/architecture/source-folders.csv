@@ -82,6 +82,7 @@ World,AreaHeroStrikes.cs,Combat
 World,AreaHeroTeleportInterface.cs,ChangeOfPlace
 World,AreaHeroWeaponLoss.cs,Equipment
 World,AreaHeroWearArt.cs,Equipment
+World,AreaHolderWear.cs,Equipment
 World,AreaHomes.cs,Maps
 World,AreaHover.cs,Interface
 World,AreaHoverDecision.cs,Interface

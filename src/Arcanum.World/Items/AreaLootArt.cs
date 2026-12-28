@@ -303,7 +303,7 @@ public static class AreaLootArtLayout
     /// in the steal window an attempt to steal it, 0x574EB8 → 0x575180, IW35); on a box the refused art shows (IW23) and it goes back; the
     /// hero's item on its grid or a box as in mode 0. ARC-UI-065: in the steal window the hero's item released on the holder's grid is an
     /// attempt to plant it (<see cref="AreaInventoryDropKind.Plant"/>, 0x575100; ARC-UI-1925: a worn item too, the helper only asks that the item came from the hero).
-    /// ARC-UI-1925 (IW35, IW45): in the loot window it is the move into the holder (<see cref="AreaInventoryDropKind.Give"/>, 0x575360); the holder's item released
+    /// ARC-UI-1925 (IW35, IW45): in the loot window it is the move into the holder (<see cref="AreaInventoryDropKind.Give"/>, 0x575360) at the released place or on the released slot of its doll; the holder's item released
     /// on a slot of the hero's own doll is <see cref="AreaInventoryDropKind.TakeWear"/> (0x574BF7, the wear test and then the hero's helper: worn in the loot window, a steal
     /// attempt in the steal window). NOT READY: either window's move of a holder's item within its own grid goes back.</summary>
     public static AreaInventoryDrop Release(AreaInventoryHeld held, AreaLootHit hit, AreaInventoryMode mode)
@@ -314,11 +314,16 @@ public static class AreaLootArtLayout
             if (hit.Slot is { } heroSlot) return new(AreaInventoryDropKind.TakeWear, held, Slot: heroSlot);
             return hit.Cell is { } target ? new(AreaInventoryDropKind.Take, held, GridSlot: target) : new(AreaInventoryDropKind.PutBack, held);
         }
-        // A doll slot (a location of 1000 and up, ARC-UI-072) is not a grid place of the holder: a hero's item released on it goes back.
+        // The place in the holder's grid is the cell minus the grab's offset, as in the hero's own; one before the grid puts the item back (0x574EB8). A slot of the body's doll is 1000 and up (ARC-UI-072).
+        if (mode == AreaInventoryMode.Loot && hit.Location is { } released)
+        {
+            if (released is >= 1000 and <= 1008) return new(AreaInventoryDropKind.Give, held, Slot: (Arcanum.Simulation.Equipment.EquipmentSlot)released);
+            return released - held.Offset is >= 0 and var cell ? new(AreaInventoryDropKind.Give, held, GridSlot: cell) : new(AreaInventoryDropKind.PutBack, held);
+        }
+        // In the steal window a hero's item released on a slot goes back.
         if (hit.Location is { } location and < 1000)
         {
             if (mode == AreaInventoryMode.Steal) return new(AreaInventoryDropKind.Plant, held, GridSlot: location);
-            if (mode == AreaInventoryMode.Loot) return new(AreaInventoryDropKind.Give, held, GridSlot: location);
         }
         if (hit.Location is not null || hit.TakeAll) return new(AreaInventoryDropKind.PutBack, held);
         return AreaInventoryDrag.Release(held, new AreaInventoryHit(hit.Cell, hit.Slot, hit.Icon));
