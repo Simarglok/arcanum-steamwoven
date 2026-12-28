@@ -44,14 +44,14 @@ public sealed partial class GameSessionOwner
         if (!world.RestockReady || !_inventory.Seeds.TryGetValue(map, out var seed)) return Refuse(GameSessionFailure.InventoryUnavailable);
         if (!seed.Holders.TryGetValue(container, out var row) || row.Kind != SessionHolderKind.Container || SpillCell(map, seed, container) is not null ||
             world.RestockFacts(map, container) is not { Kind: RestockHolderKind.Container } found) return Refuse(GameSessionFailure.UnknownHolder);
-        var facts = GeneratedFacts(map, container, found);
+        var facts = _restockPlans.GeneratedFacts(map, container, found);
         if ((facts.ContainerFlags & RestockRules.GeneratedOnceFlag) == 0) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, Version);
-        var plan = PlanRestock(world, map, seed, container, facts);
+        var plan = _restockPlans.Plan(world, map, seed, container, facts);
         // A call back into the session from the host may have moved it on.
         if (!IsCurrent(expected)) return Refuse(GameSessionFailure.StaleVersion);
         if (plan.Outcome == SessionRestockOutcome.Unsupported)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, new(container, plan.Outcome, 0, 0, null, [], 0, 0), Version);
-        if (!RestockFits([plan])) return Refuse(GameSessionFailure.BudgetExceeded);
+        if (!_restockPlans.Fits([plan])) return Refuse(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Refuse(GameSessionFailure.RevisionExhausted);
         var done = Regenerate(world, map, plan);
         Revise();

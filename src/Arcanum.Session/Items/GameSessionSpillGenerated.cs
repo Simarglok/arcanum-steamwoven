@@ -35,9 +35,9 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 1 || world is not { RestockReady: true } || !_inventory.Seeds.TryGetValue(map, out var seed) ||
             !seed.Holders.TryGetValue(entity, out var row) || row.Kind != SessionHolderKind.Container ||
             world.RestockFacts(map, entity) is not { Kind: RestockHolderKind.Container } found) return null;
-        var facts = GeneratedFacts(map, entity, found);
+        var facts = _restockPlans.GeneratedFacts(map, entity, found);
         if ((facts.ContainerFlags & RestockRules.GeneratedOnceFlag) == 0) return null;
-        var plan = PlanRestock(world, map, seed, entity, facts);
-        return plan.Outcome == SessionRestockOutcome.Unsupported || !RestockFits([plan]) ? null : new(world, plan);
+        var plan = _restockPlans.Plan(world, map, seed, entity, facts);
+        return plan.Outcome == SessionRestockOutcome.Unsupported || !_restockPlans.Fits([plan]) ? null : new(world, plan);
     }
 }

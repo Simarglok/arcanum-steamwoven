@@ -197,6 +197,7 @@ public partial class ViewerToolsApp
             made = session.CreateObject(session.Version, SessionCreatedKind.Critter, found.Number, map, cell).Object;
             Require(made is not null, "the session created a critter for the party");
             await Settle(6);
+            await CreatedCritterJoinsInPlaceAsync(session, made!, () => Settle(6), Require);
             Require(session.ForceJoinParty(session.Version, made!.Entity).Disposition != GameSessionDisposition.Rejected, "the critter joins the party");
             await Settle();
             SyncCreatedCompanions(session);

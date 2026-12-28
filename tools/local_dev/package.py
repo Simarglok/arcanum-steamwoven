@@ -56,6 +56,11 @@ except ImportError:
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
     import temp_folders  # type: ignore[no-redef]
+try:
+    from tools.hd_pack import pack_fonts
+except ImportError:
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
+    from tools.hd_pack import pack_fonts
 
 ROOT = Path(__file__).resolve().parents[2]
 # ARC-DEV-4710: the package is exported from the game client's own project; the tool project (tools/terrain-viewer/Godot, with the
@@ -323,6 +328,13 @@ def place_text_font(source: Path) -> None:
             if not (folder / file).is_file():
                 raise PackageError(f"the commit has {TEXT_FONT_ROOT / font} but no {TEXT_FONT_ROOT / font / file}: the licence and the font ship together")
             shutil.copyfile(folder / file, target / shipped)
+
+
+def refuse_restricted_fonts(folder: Path) -> None:
+    """ARC-UI-6531: no file of the folder is one of the fonts that may not be passed on (tools/hd_pack/restricted_fonts.json), whatever its name."""
+    found = pack_fonts.carried(folder, sorted(path.relative_to(folder) for path in folder.rglob("*")))
+    if found:
+        raise PackageError(f"{found[0]} is a font that may not be passed on: it belongs only to the player's local HD pack")
 
 
 def use_arm_template(platform: Platform, source: Path, work: Path) -> None:
@@ -663,6 +675,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         image_text = image_readme(source / platform.instruction) if platform.image else ""  # before the long build
         place_app_icon(source)
         place_text_font(source)
+        refuse_restricted_fonts(source)  # what the export packs into the .pck comes from here
         programs = movie_programs(platform.key)  # before the build too
         product = work / "out" / platform.product
         platform.export_target(product).parent.mkdir(parents=True)  # Godot refuses a Windows export path whose folder is missing
@@ -679,6 +692,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         say(runtime)
         shutil.copytree(programs, product / MOVIE_FOLDERS[platform.key])
         add_licences(platform, product, source, work, environment, logs, runner)
+        refuse_restricted_fonts(product)
         if platform.key == "mac":
             # The added folder is sealed as Godot sealed the .NET folder beside it: the same ad-hoc signature, name and entitlements.
             step("codesign-app", ["/usr/bin/codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", str(product)],

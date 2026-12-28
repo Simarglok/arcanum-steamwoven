@@ -43,6 +43,24 @@ public sealed class CreatedCritterCarryTests
         Assert.AreEqual(0, owner.QueryCreatedObjects(Cave).Count);
     }
 
+    // It joined in the frame the hero leaves the map in: no companion group names its arrival, and the cell it walked to is one of the map it left.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_walked_critter_arrives_with_the_hero_unless_the_step_names_its_place(bool named)
+    {
+        using var owner = Create();
+        var pet = MadeCritter(owner, Exterior, new(101, 200));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.RecordNpcPlace(owner.Version, Exterior, pet.Entity, new(103, 204), NeighborDirection.YPlus, (3, 4)).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, pet.Entity).Disposition);
+        CellCoord arrival = new(10, 20), own = new(11, 20);
+        MapChangeEdit[] edits = named ? [new(Cave, SessionNpcPlacement.Key(pet.Entity), SessionNpcPlacement.Encode(own, NeighborDirection.XPlus))] : [];
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, new ActorPlacement(Cave, arrival, NeighborDirection.XPlus), edits, owner.QueryTransferMoveList(new())).Disposition);
+        Assert.AreEqual(named ? own : null, owner.QueryNpcPlace(pet.Entity)?.World);
+        Assert.AreEqual((Cave, named ? own : arrival), (owner.QueryObject(pet.Entity)!.Map, owner.QueryObject(pet.Entity)!.Cell));
+        Assert.IsNull(owner.QueryNpcOffset(pet.Entity), "the offset stays behind too");
+    }
+
     [TestMethod]
     public void The_moved_critter_is_a_holder_of_the_destinations_seed_and_not_of_the_sources()
     {

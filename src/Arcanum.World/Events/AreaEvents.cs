@@ -89,6 +89,7 @@ public sealed class AreaEventWorld : ISessionScriptWorld, ISessionPartyEventWorl
     public bool RestockReady => Restock is not null;
     public Arcanum.Simulation.Items.RestockHolder? RestockFacts(SessionMapId map, string entity) => Restock?.Facts(map, entity);
     public string? RestockMerchant(SessionMapId map, string container) => Restock?.Merchant(map, container);
+    public bool RestockAreaListed(SessionMapId map, string container) => Restock?.AreaListed(map, container) ?? true;
     public bool Persistent(SessionMapId map, string item) => Restock?.Persistent(map, item) == true;
     public SessionRestockSet RestockSet(int source) => Restock?.Set(source) ?? new(SessionRestockSetStatus.Unsupported, null);
     public SessionRestockItem? RestockItem(int basicPrototype) => Restock?.Item(basicPrototype);

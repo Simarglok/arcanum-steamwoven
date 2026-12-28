@@ -111,7 +111,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **HD lines (ARC-UI-143, ARC-RENDER-2076, ARC-UI-2174).** After the rules the screen has two HD rows (a third, the experimental generated interface, was removed by ARC-UI-3142: HD On is the Steamwoven interface, HD Off the Original look) (the Game page of the options window had them until ARC-UI-146), one row of choices each:
   **HD** Off/On (the one HD setting, the `hd` line of `arcanum.cfg`, 0 or 1: On turns on the HD interface art and fonts and the relit night look, [relit look](area-lighting.md#relit-look-arc-render-2060),
   together and nothing else; Off is Legacy byte for byte, the H key included), **HD pack** Auto/Game/Custom (only where the interface pack is read from: the `hd pack` and `hd pack path` lines,
-  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17). **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
+  [HD pack source](../workflow/hd-pack.md#hd-pack-source-arc-dev-350); owner recommendation 2026-11-15, kept as its own row) (ARC-UI-3142, ARC-UI-3143: the **Generated interface (experimental)** row and its `generated interface` line are retired; an old file's line is not read and is kept; the generated chrome is removed, the pack's frames of the original art stand instead) (ARC-UI-2926: the former **Interface layout (generated)** row, the `interface layout` line and `ARC_STEAMWOVEN_LAYOUT` are removed, the fitted column is the one Steamwoven layout, [TRD](../ui/steamwoven-interface-trd.md#the-column-in-the-viewer-arc-ui-2890); an old file's `interface layout` line is not read and is kept). **World zoom** (shown only with HD On; ARC-UI-3142) Auto/1x/2x/3x/4x (ARC-UI-3059: the `world zoom` line, `auto` or a whole step 1 to 4; the Steamwoven world is drawn at that step, capped by the composition's scale plus a quarter step, default the highest step offered; the row is off while the generated interface is off and greys the steps the window does not offer; SWI-LAY-17); at the end of the row the box **Lamp glow** (ARC-UI-5807: the `strip glow` line, 0 or 1, default 0; a trial, [TRD](../ui/steamwoven-interface-trd.md)). **Migration** (ARC-UI-2174, owner decision 2026-11-15): the
   earlier launcher had HD graphics (the `visual profile` line) and HD interface (the `hd interface` line) as separate rows. A file with no `hd` line reads `hd` as On exactly when `hd interface` was 1
   (the owner's usage); `visual profile` alone does not turn it on; the old `hd interface`, `visual profile` and `relit look` lines are not read once `hd` exists, never written again and left where
   they are (the first save of the game settings group writes `hd`). The old `visual_profile_v1.json` file is not imported. The `H` key and the palette action **HD Off/On (H)** flip the same value in play.
@@ -1489,7 +1489,8 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   item stays and the window says why) and, NOT READY, an item with a throw script together with an insert-item script or a stack with a throw script;
   anything else goes on the game cursor and the window closes (ARC-COMBAT-1955: the item's removal and throw scripts run at the throw through the shown map's script host, their lines go to the message window and their eye candy plays; a throw script that
   keeps the item posts "its throw script kept it" and the item stays in the pack). Steamwoven keeps
-  the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor.
+  the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor
+  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)).
 - **Cursor.** While an item is on the game cursor, the cursor's image is the item's inventory art with its top-left corner 2 pixels
   up and left of the pointer and the cursor art over it with its top-left on the pointer (`AreaHeldCursor.Compose`, CU7; the original sets the
   hot point at (2, 2) of the item art and lays the cursor art there, ARC-UI-5392). Without the item's art the cursor stays the
@@ -2296,6 +2297,8 @@ keeps going under it too.
   the folder it was launched from (the folder of the `.app`, or of the exe); a translocated app, or a folder that cannot
   take a written file, falls back to the user folder's `reports` with the reason. A source run uses its user folder;
   an automated run its isolated folder. No upload.
+- **Gamepad (ARC-GPAD-6483).** While the report or the owner-checks overlay is open, the pad levels polled each frame reach nothing behind
+  it, and a button held while it closes is no fresh press for what is behind.
 - **Copy in Load Game (ARC-DEV-2947).** In a game with a save, Send also writes the same snapshot, details and preview into the
   save folder the Load Game window lists (`SaveLibrary`: `saves/` or `saves/map/`, an automated run's isolated folder) as a new
   numbered slot, highest plus one, never an existing slot or the quick save. Its description is `Bug report YYYY-MM-DD HH:MM - first
@@ -2317,7 +2320,8 @@ keeps going under it too.
   report, the moment holds a save, the log line before the key and a screenshot; Send writes the folder whose
   `report.md` names the build, rules, map, hero and combat, whose log holds the line and whose save loads; Escape
   closes it; Ctrl+B over the logbook and Escape close only the report; a cancelled report writes nothing; with the active-check
-  file set (a synthetic step id through `ARC_QA_ACTIVE_CHECK`) the window shows the step and `report.md` carries its `Check:` line. Marker
+  file set (a synthetic step id through `ARC_QA_ACTIVE_CHECK`) the window shows the step and `report.md` carries its `Check:` line;
+  polled frames of a gamepad change nothing behind the window (ARC-GPAD-6483; the overlay's part checks the same). Marker
   `ARC-DEV-051 native-smoke bug report PASS`. Player instruction: [alpha build](../player/alpha-build.md#9-reporting-a-bug-ctrlb).
 
 #### Owner checks overlay (ARC-DEV-2190)

@@ -31,8 +31,7 @@ a fully free font or the Codex drawing stays as the fallback; without HD the ori
 | off | always the original's font, pixel for pixel as today |
 
 Follow-ups: [#6531](https://github.com/Simarglok/arcanum-steamwoven/issues/6531) (font files in the pack), [#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533) (drawing), [#6527](https://github.com/Simarglok/arcanum-steamwoven/issues/6527)
-(repair of the fallbacks), [#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532) (launcher choice). The files enter the pack only through `tools/hd_pack/hd_pack.py`; if the [pack format](../formats/hd-pack.md) cannot hold a font file, that is part of the task, with checks of its size and type and untrusted
-paths and names. The repairs of the fallbacks are local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
+(repair of the fallbacks), [#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532) (launcher choice). The files enter the pack only through [`hd_pack.py fonts-install`](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531) (ARC-UI-6531). The repairs of the fallbacks are local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
 diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and `X x`.
 For 171 the wiring task should also take from S what Cloister Black lacks or has as another character (`<`, `>`, `\`, µ, the soft hyphen); this is the pilot's proposal, not part of the owner's choice.
 For 371 the names of the game's schematics have only two signs, `'` and `-`. Caslon Antique's `'` has another shape and comes from S (coordinator's decision); its `-` has the same shape but sits lower, so the wiring task shows both on its sheet.
@@ -174,7 +173,7 @@ original's step and at the place of its ink. *Likeness* is the correlation with 
 screen, paleness included (only the digit 1 for 171 and 230). *Ink*: ink of the role's texts. *Small letters, capitals*: height from the first to the last row with a quarter of cover; for the number fonts one height, of the digits.
 *Spacing error*: RMS difference of the letter gaps from the original's. *Feet, tops*: largest minus smallest; the hanging letters of 27, 28 and 327 make them large in the original too.
 The rows of Morpheus, Cloister Black and Caslon Antique are not from the tool: a script outside the repository made them and the *likeness* numbers above, with the same measures, at the size and on the steps named there, because the
-tool only takes fonts with an accepted licence; the script is kept beside the fonts (`backup-restricted-fonts/scripts/`, see [#6531](https://github.com/Simarglok/arcanum-steamwoven/issues/6531)).
+tool only takes fonts with an accepted licence; the script is kept beside the fonts (`local/font-pilot/restricted/scripts/` of the main checkout, [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531)).
 Candidates are sized to the original's text width; those of 483 to 92 % of it, because at the full width the lines stand too close.
 
 | ART | Face | Stroke | Ink | Small letters / digits | Capitals | Width | Spacing error | Feet | Tops |

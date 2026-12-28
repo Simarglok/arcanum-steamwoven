@@ -28,18 +28,29 @@ public sealed class CreatedCritterFlight5631Tests
     {
         internal World World = null!;
         internal AreaUseScriptHost? UseScripts;
+        /// <summary>The AI host a strike tells, the rows of the map beside the NPCs, and what the hero's items throw as (null: no throw of an item is asked).</summary>
+        internal AreaAiHost? Ai;
+        internal CellCoord Stands = To;
+        internal AreaObjectRecord[] Things = [];
+        internal IReadOnlyList<SessionGridMoveItem?>? KitMove;
+        internal IReadOnlyList<SessionWearableItem?>? KitWear;
         internal readonly List<(string Item, int Point)> ThrownScripts = [];
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
             "get_Session" => World.Session,
             "get_Map" => Map,
             "get_MapRows" => World.MapRows,
-            "get_Rows" => new[] { World.Fixture.RowA, World.Fixture.RowB },
+            "get_Rows" => new[] { World.Fixture.RowA, World.Fixture.RowB }.Concat(Things).ToArray(),
+            "get_Ai" or "get_AiBuilt" => Ai,
+            "get_Inventory" when KitMove is not null => World.Fixture.Inventory,
+            "get_KitGridMove" => KitMove,
+            "get_KitWear" => KitWear,
+            "CellLight" => AttackRules.MaxLightLevel,
             "get_Combat" => World.Fixture.Combat,
             "Host" => World.Host,
             "get_ProjectileHostOrNull" or "get_ShownHost" => World.Host,
             "LineOfFire" => World.Line,
-            "get_HeroCell" => To,
+            "get_HeroCell" => Stands,
             "LiveCell" => World.CellOf((AreaObjectRecord)args![1]!),
             "NpcCell" => World.CellOf((AreaObjectRecord)args![0]!) ?? new CellCoord((int)((AreaObjectRecord)args[0]!).WorldX!.Value, (int)((AreaObjectRecord)args[0]!).WorldY!.Value),
             "CompanionsAt" => Array.Empty<AreaObjectRecord>(),
@@ -73,6 +84,8 @@ public sealed class CreatedCritterFlight5631Tests
         public readonly AreaProjectileFlights Flights;
         public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
+        /// <summary>Where an NPC <see cref="Cells"/> does not name stands, as the host program asks it; null answers no cell.</summary>
+        public Func<AreaObjectRecord, CellCoord?>? Standing { get; set; }
         /// <summary>The companions the group of the shown map holds.</summary>
         public HashSet<string> Party { get; init; } = [];
         public readonly AreaLineOfFire Line;
@@ -115,7 +128,7 @@ public sealed class CreatedCritterFlight5631Tests
             return made;
         }
         public void Sync() => Fixture.Inventory.Resolver.SetCreated(_created.Maps(new(Map)));
-        public CellCoord? CellOf(AreaObjectRecord row) => row.Key == AreaProjectileFlights.HeroRow.Key ? To : Cells.TryGetValue(AreaUseScriptHost.EntityId(row), out var cell) ? cell : null;
+        public CellCoord? CellOf(AreaObjectRecord row) => row.Key == AreaProjectileFlights.HeroRow.Key ? To : Cells.TryGetValue(AreaUseScriptHost.EntityId(row), out var cell) ? cell : Standing?.Invoke(row);
         public World Reload() => new(Fixture.Reload(), Cells) { Party = Party };
         public void Fly() { for (var i = 0; i < 400 && Host.Count > 0; i++) _step.AdvanceHost(20); }
         public void Dispose() => Session.Dispose();

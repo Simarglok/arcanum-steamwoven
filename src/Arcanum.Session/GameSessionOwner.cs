@@ -71,6 +71,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly DropPlacement _drops;
     private readonly MapPileDecay _mapPiles;
     private readonly StaleGoldHandles _staleGold;
+    private readonly RestockPlans _restockPlans;
+    private readonly RestockDomain _restocks;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -94,6 +96,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _drops = new(_core, inventory, this);
         _mapPiles = new(_core, inventory, this);
         _staleGold = new(_core, inventory, Dropped);
+        _restockPlans = new(inventory, hero, limits, this);
+        _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
         _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
@@ -1568,12 +1572,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var decaying = _events.Any(SessionEventKinds.ItemDecay)
             ? _events.QueryPending(SessionEventKinds.ItemDecay).Select(e => e.Payload.Entities[0].Code).ToHashSet(StringComparer.Ordinal)
             : null;
-        // ARC-WORLD-094: so are the objects the pending restock events name (by map and entity), other than an NPC with a life record
-        // (the host's facts answer for it as for its timers), for a host that has no object check: the handler asks the restock host,
-        // and a missing object does nothing there (RK3). A host with an object check answers for them as for any object.
-        var restocking = _events.Any(SessionEventKinds.Restock) && world is not ISessionScriptWorld
-            ? _events.QueryPending(SessionEventKinds.Restock).Select(e => e.Payload.Entities[0]).ToHashSet()
-            : null;
         _passRespawns = respawns;
         ReportSpellEvents(spellRuns);
         _passWorld = world;
@@ -1597,7 +1595,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 entity.Code == SessionEventKinds.AbsentRole
                 || !(ObjectDestroyed(new(entity.Map), entity.Code) && (droppedDestroyed = true)) && (
                 decaying?.Contains(entity.Code) == true
-                || restocking?.Contains(entity) == true && !_life.Critters.ContainsKey(entity.Code)
                 || (_life.Critters.ContainsKey(entity.Code)
                     ? world.CritterFacts(new(entity.Map), entity.Code) is not null
                     // A host that knows objects answers for every kind; otherwise a Lock event's object exists while the
@@ -1606,7 +1603,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                     // ARC-MAGIC-041: an item the hero holds is an object a deferred call may name (the powered shield's attachee): the host's map
                     // rows do not list the hero's kit and made items.
                     : world is ISessionScriptWorld scripts ? scripts.ObjectExists(new(entity.Map), entity.Code) || HeroHeld().Any(item => item.Entity == entity.Code)
-                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer))));
+                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer)), _restocks.Held));
         }
         finally
         {
