@@ -208,7 +208,7 @@ public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult
 {
     public bool Settled => Bet?.Settled == true;
 
-    /// <summary>What the quote line takes: <see cref="Text"/> without the lines the item scripts printed; null when it stays as it is (a refused move of the stake).</summary>
+    /// <summary>What the quote line takes: <see cref="Text"/> without the lines the item scripts printed; null when it stays as it is: a won stake the hero could not take, where the original still says the won line (not copied, ledger GB6).</summary>
     public string? Line { get; init; } = Text;
 
     public IReadOnlyList<SessionScriptMessage> Printed => Bet?.Move?.Messages ?? [];
@@ -607,10 +607,11 @@ public sealed class AreaBarter
         var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         if (!result.Settled)
         {
-            var text = result.Move is not { } move ? $"refused: {result.Failure}"
-                : move.Failure == GameSessionFailure.GoldShort ? "not enough money" : $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}";
+            // The gate read the price of one unit; the coins for the whole stack are asked here, and the merchant says so (category 4, 0x57973E).
+            if (result.Move?.Failure == GameSessionFailure.GoldShort)
+                return new(gate, result, result.Won, 0, 0, BetLine(GamblingRules.LineCategory(GambleRefusal.TooPoor), price * line.Count));
             if (result.Move is { } stake) NoteRefused(stake);
-            return new(gate, result, result.Won, 0, 0, text + PrintedOf(result)) { Line = null };
+            return new(gate, result, result.Won, 0, 0, (result.Move is { } move ? $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}" : $"refused: {result.Failure}") + PrintedOf(result)) { Line = null };
         }
         var change = 0;
         string said;

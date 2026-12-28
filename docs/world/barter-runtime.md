@@ -117,7 +117,10 @@ text of each goes to `AreaBarterText.Message` (the diagnostic window) and the lo
 | The hero has no strength or room for a ware, or is a technophobe; the ware or the sold item has the no-drop flag; the merchant or its container has no strength or room | 101, 102, 115 or 111, once (`GameSessionOwner.NoteHeroTransferRefusal`), in the opening shop through `AreaScriptMessages.ShopEntries` |
 | The hero's own slot: the wear test, a no-drop item, an occupant the pack cannot take back | 100 + the code (`AreaHeroWear`) |
 | The merchant's slot, any other occupant, a transfer script's refusal | none |
-| A right-released ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven |
+| A right-released ordinary ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; a stack still takes the path of the drag ([#6496](https://github.com/Simarglok/arcanum-steamwoven/issues/6496)) |
+
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A stack the hero cannot pay after a lost bet draws the merchant's line of category 4 with the total.
+
 
 NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
