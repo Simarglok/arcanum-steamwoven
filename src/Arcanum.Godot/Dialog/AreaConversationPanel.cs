@@ -548,9 +548,10 @@ public partial class AreaConversationPanel : CanvasLayer
     {
         var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
         var factor = AreaOverWorldScreen.Scale(window);
+        var (top, bottom) = AreaOverWorldScreen.Edges(window);
         return AreaGameBarPanel.BottomInset > 0
             ? freeTop + free.Y - (DialogReplyBand.Height + DialogReplyBand.BarGap) * factor
-            : freeTop + DialogReplyBand.BoxTop(AreaOverWorldScreen.Units(free.Y, factor)) * factor;
+            : top + DialogReplyBand.BoxTop(AreaOverWorldScreen.Units(bottom - top, factor)) * factor;
     }
 
     /// <summary>ARC-UI-2024: the panel's top left corner: centred, its bottom 24 px above the bottom bar (the view's bottom without the bars), and not above

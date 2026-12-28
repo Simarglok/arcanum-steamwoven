@@ -21,6 +21,10 @@ internal static class AreaOverWorldScreen
         return (new(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor), factor);
     }
 
+    /// <summary>The top and the bottom edge of the part of the window the game stands in: the whole height, or with HD On in a window narrower than 4:3 the composition's between the black.</summary>
+    internal static (float Top, float Bottom) Edges(Vector2 size) =>
+        AreaGameBarPanel.SteamwovenOn && Strips(size) is { } plan ? (plan.Layout.Frame.Y, plan.Layout.Frame.Bottom) : (0, size.Y);
+
     // Asked several times a frame while a dialog or a line shows: worked out once per size and options.
     private static SteamwovenHudPlan? Strips(Vector2 size)
     {

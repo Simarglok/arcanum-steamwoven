@@ -125,6 +125,8 @@ public partial class ViewerToolsApp
             require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
             var (origin, scale) = AreaOverWorldScreen.Frame(size);
             require(Math.Abs(scale - strips.StripScale) < 1e-4 && origin.DistanceTo(new(strips.StripLeft, strips.TopStripY)) < 1.01, $"{tag} the original's screen is the strips': {origin} x{scale}");
+            // The popup is made with its first message; the self-test's stage OverWorldScale places it.
+            require(_hiddenHotkeys is not null && _heroGauges is not null, $"{tag} the hidden bars' parts stand: hotkeys {_hiddenHotkeys is not null}, gauges {_heroGauges is not null}");
             foreach (var part in new[] { (Node?)_hiddenHotkeys, _messagePopupView, _heroGauges }.OfType<Node>())
                 require(part.GetChild<Control>(0) is { } root && Math.Abs(root.Scale.X - scale) < 1e-4 && root.Position == origin, $"{tag} {part.Name} stands at the strips' scale: {part.GetChild<Control>(0).Position} x{part.GetChild<Control>(0).Scale}");
             require(_followerPortraits is not { } group || Math.Abs(group.ScaleForSelfTest() - scale) < 1e-4 && Math.Abs(group.OriginForSelfTest().X - origin.X) < 1e-3, $"{tag} the follower group keeps its place");

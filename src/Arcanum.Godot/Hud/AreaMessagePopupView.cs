@@ -54,10 +54,11 @@ public partial class AreaMessagePopupView : CanvasLayer
         _box.AddChild(_outline);
         GetViewport().SizeChanged += Place;
         InterfaceHd.Changed += Place;
+        AreaGameBarPanel.InsetsChanged += Place;
         Place();
     }
 
-    public override void _ExitTree() { GetViewport().SizeChanged -= Place; InterfaceHd.Changed -= Place; }
+    public override void _ExitTree() { GetViewport().SizeChanged -= Place; InterfaceHd.Changed -= Place; AreaGameBarPanel.InsetsChanged -= Place; }
 
     private void DrawBox()
     {
