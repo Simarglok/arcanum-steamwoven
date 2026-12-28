@@ -57,7 +57,7 @@ public sealed class SessionPartyState
     /// <summary>ARC-WORLD-1840: the followers of NPC leaders (see the class).</summary>
     public IReadOnlyList<SessionNpcFollower> NpcLed { get; }
 
-    /// <summary>Followers that count against the PC's max followers (forced ones do not).</summary>
+    /// <summary>The followers in the order that are not forced, the dead ones included; what counts against the max followers is <see cref="GameSessionOwner.QueryCountedFollowers"/>.</summary>
     public int NonForcedFollowers => Followers.Count(companion => !companion.Forced);
 }
 
@@ -129,8 +129,6 @@ internal sealed class PartyDomain
 
     internal SessionCompanion Get(string entity) =>
         _records.TryGetValue(entity, out var record) ? record : new(entity, CompanionStanding.Free, false, false, false);
-
-    internal int NonForcedFollowers => _order.Count(entity => !_records[entity].Forced);
 
     /// <summary>Stores a record, keeping the follower array: a follower is (re)appended at the end, others leave it.</summary>
     internal void Put(SessionCompanion record, bool append)

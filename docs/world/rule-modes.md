@@ -294,6 +294,7 @@ Implemented switches (the Original value is `true`; Steamwoven `false`):
 | Follower orders | `CompanionOrderRuleProfile` | `PresetSixAddressesNobody` | OL14 (D2) | F6's preset has no `#` and names no follower, so it does nothing; Steamwoven sends "follow" to every follower in reach (owner decision 2026-10-21, D2) |
 | Follower orders | `CompanionOrderRuleProfile` | `FarewellRangesSwapped` | OL13 (D3) | the leave farewell takes the range labelled friendly at reaction 40 or less and the hostile one above; Steamwoven the other way round (owner decision 2026-10-21, D3) |
 | Follower orders | `CompanionOrderRuleProfile` | `PortraitAddressesByNamePrefix` | OL15 (D4) | the portrait menu's order goes to the first follower in reach whose known name prefixes "name label", not necessarily the clicked one; Steamwoven gives it to the clicked follower in reach (owner decision 2026-10-21, D4) |
+| Follower orders | `CompanionOrderRuleProfile` | `RaisedRefusalIsSilent` | [R6500-2](../research/ledger/ARC-COMBAT-6500.md) | doubtful behaviour: a raised companion that the follow check refuses loses its leader without a word, so the player does not learn why it stays behind; Steamwoven refuses it the same way and lets it say the refusal line of the reason, as one that leaves for that reason does |
 
 Reserved and candidate differences, added by the slice that implements the rule (the slice records the D2 decision;
 until then both modes behave as the original):

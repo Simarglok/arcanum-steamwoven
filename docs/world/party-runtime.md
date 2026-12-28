@@ -31,7 +31,7 @@ inputs. The first matching step wins (the executable's 0x4AD950, ledger AP3):
 | 5 | `Reaction` ≤ AI field 5 | `Dislike` |
 | 6 | PC alignment above the NPC's: PC − NPC > field 6; otherwise NPC − PC > field 7 | `TooGood` / `TooBad` |
 | 7 | NPC level ≥ PC level + field 8 | `LowLevel` |
-| 8 | unless `IgnoreCharismaLimit`: `MaxFollowers` = 0 / `NonForcedFollowers` ≥ `MaxFollowers` | `NotAllowed` / `LimitReached` |
+| 8 | unless `IgnoreCharismaLimit`: `MaxFollowers` = 0 / `NonForcedFollowers` (`QueryCountedFollowers`: no dead one) ≥ `MaxFollowers` | `NotAllowed` / `LimitReached` |
 
 `FollowThresholds` carries AI fields 5..8. Differences and the level sum are computed in 32 bits
 and wrap, as in the executable. `FollowConsentRules.MaxFollowers(charisma, persuasion)` is
