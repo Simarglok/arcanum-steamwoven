@@ -25,7 +25,7 @@ import tempfile
 import time
 from typing import Callable, Sequence
 
-from . import package, release_check
+from . import licences, package, release_check
 
 ACCOUNT, REPOSITORY = "Simarglok", "Simarglok/arcanum-steamwoven"
 WEB = f"https://github.com/{REPOSITORY}"
@@ -203,6 +203,8 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
               f"- **Windows 11 x64** (`{of['win'].asset}`): unpack the whole zip into a folder you can write to and start `{package.PLAYER_NAME}.exe`. It is not signed, so "
               "Windows may warn: then choose More info > Run anyway.",
               f"- [The full instruction]({guide})", "", "The licences of the project and of what it ships are in the folders `licences` and `ffmpeg` of each package; FFmpeg's source archive is there too.", "",
+              f"By using the Windows build you accept Microsoft's [.NET Library License]({licences.DOTNET_LIBRARY_PAGE}) for two files of .NET in it, "
+              f"{' and '.join(f'`{name}`' for name in licences.DOTNET_LIBRARY_FILES)}; its text is in `licences/{licences.DOTNET_LIBRARY}`.", "",
               "| File | Bytes | SHA-256 |", "| --- | --- | --- |", *(f"| `{row['file']}` | {row['bytes']} | `{row['sha256']}` |" for row in rows)]
     return "\n".join(lines) + "\n"
 
