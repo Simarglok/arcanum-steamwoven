@@ -33,7 +33,9 @@
   "part": "each metal looks its own: copper and brass warm and mottled with brown and orange tarnish, steel cold grey with crisp small lights, cast iron rough and dark; small dents, specks and worn bright edges in short broken marks; no long hair-like polishing strokes, no added rivets, seams or gold lines.",
   "facets": "a real mineral: flat facets that meet in sharp straight edges, every facet with its own tone, light and colour from deep inside, a few faint inclusions and rubbed facet edges; never a smooth sweet, never a plain glass bead.",
   "rough-stone": "a real raw stone: broken natural faces, pits, grains and fine cracks, matt where the ORIGINAL is matt, with clear depth where light goes in; never smooth candy, never glass.",
-  "cabochon": "a real polished stone with a smooth dome: colour and silky light deep inside it, a few faint fine needles and clouds, uneven depth of colour; the star is light inside the stone, not paint."
+  "cabochon": "a real polished stone with a smooth dome: colour and silky light deep inside it, a few faint fine needles and clouds, uneven depth of colour; the star is light inside the stone, not paint.",
+  "rough-gem": "a real uncut gem crystal as in a mineral collection: natural flat crystal faces and fresh break faces that meet in hard sharp edges, every face with its own clear tone and a hard step to the next; on a few faces and corners a matt, frosted, water-worn skin with tiny pits and fine growth lines, right beside it clear glassy break faces through which one looks deep into the coloured stone; inside thin veils, short cracks and small lights; never a soft blurred blob, never a rounded sweet, no cloud, no haze. Paint it as clear as a close view of a real specimen: no brush strokes, no hatching, no parallel scratches or fibres anywhere, not brushed metal, not dyed rock, not folds.",
+  "cut-gem": "a real transparent cut gem as in a close-up of a gem collection: not a painted surface but a clear body one looks into. Through the front facets the facets of the far side are seen, bent and broken into many narrow sharp splinters of light, nearly black ones beside nearly white ones, all with straight edges that run together towards the bottom point; the colour is deepest in the depth and thinner and lighter along the rim; some front facets carry a pale clear reflection through which the inside still shows; hard full contrast from facet to facet, tiny brilliant sparkles at corners. For this stone no brush strokes, no paint texture, no grain and no scratches are visible; no blur, no cloud, no milky haze, no evenly filled flat plane."
  },
  "kinds": {
   "sword": {
@@ -1622,24 +1624,24 @@
    "surface": "facets"
   },
   "inventory:gem_rough_saphire.art": {
-   "subject": "a rough-cut sapphire, an uneven rounded stone of deep blue",
-   "details": "royal blue at the top, blue-green dark patches at the left and at the lower right, violet blue at the lower left with a paler lilac face; a few broad uneven faces and soft broken edges; one pale lilac three-cornered facet at the upper left with a thin violet gleam that runs from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
-   "surface": "rough-stone"
+   "subject": "a raw uncut sapphire crystal, a broken water-worn piece of deep blue transparent corundum",
+   "details": "six to nine big uneven crystal faces with hard edges: royal blue ones at the top, blue-green dark ones at the left and at the lower right, violet blue at the lower left with a paler frosted lilac face, a thin pale worn edge at the lower left corner; real sapphire blue. In the right half three or four clear glassy break faces with razor-sharp edges, through which one sees deep blue inner reflections and a few short cracks; matt crust only on the lilac face at the lower left. The light mark of the ORIGINAL at the upper left is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale lilac, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
   },
   "inventory:gem_rough_emerald.art": {
-   "subject": "a rough-cut emerald, an uneven rounded stone of strong green",
-   "details": "a broad pale sea-green face at the upper left, teal along the left edge, bright green at the right and at the lower left, very dark green patches at the top, left of the middle and at the bottom; broad uneven faces with broken edges and small inclusions; one pale mint three-cornered facet at the upper right with a thin pale gleam that runs down from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
-   "surface": "rough-stone"
+   "subject": "a raw uncut emerald crystal, a broken piece of green beryl",
+   "details": "six to nine big uneven crystal faces with hard edges: a broad pale sea-green frosted face at the upper left, a teal prism face along the left edge, clear bright green break faces at the right and at the lower left, very dark green faces at the top, left of the middle and at the bottom; fine cracks and mossy veils inside as real emerald has; real emerald green. The light mark of the ORIGINAL at the upper right is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale mint, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
   },
   "inventory:gem_rough_diamond.art": {
-   "subject": "a rough-cut diamond, an uneven rounded colourless stone",
-   "details": "cold grey and pale ice blue; a white bright patch above the middle, a pale lilac broad face at the lower right, a white-blue one at the upper right and at the left; dark slate hollows at the top, right of the middle and at the bottom; one pure white three-cornered facet at the lower left with a thin white gleam that runs up from it to the bright patch: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
-   "surface": "rough-stone"
+   "subject": "a raw uncut diamond crystal, colourless, with worn octahedral faces",
+   "details": "six to nine big uneven crystal faces with hard edges and small stepped growth triangles on one or two of them: cold grey and pale ice blue; a brilliant white face above the middle, a pale lilac broad face at the lower right with a white corner at the right edge, white-blue faces at the upper right and at the left; dark slate faces at the top, right of the middle and at the bottom; strong hard contrast of white, ice blue and slate, bright small sparkles on edges. The dark face right of the middle is clear like dark water, with sharp inner reflections of white and slate; the stone is water-clear, not metal. The light mark of the ORIGINAL at the lower left is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pure white, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
   },
   "inventory:gem_rough_ruby.art": {
-   "subject": "a rough-cut ruby, an uneven rounded stone of deep red",
-   "details": "brick orange-red along the top and upper right with a paler salmon face at the right, dark wine and violet in the upper middle and at the right edge, warm bright red in the lower half; broad uneven faces with broken edges and small inclusions; one pale beige three-cornered facet at the lower right with a thin salmon gleam that runs up from it to the middle: the painted light in it is a natural narrow gleam along the edge of a facet that widens to a small bright three-cornered facet at one end.",
-   "surface": "rough-stone"
+   "subject": "a raw uncut ruby crystal, a broken piece of red corundum",
+   "details": "six to nine big uneven crystal faces with hard edges: brick orange-red ones along the top and upper left, a paler salmon frosted face at the right, dark wine and violet faces in the upper middle and at the right edge, clear glowing red break faces in the lower half; real ruby red. The light mark of the ORIGINAL at the lower right is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale beige, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
   },
   "inventory:i_eye_of_krakatur.art": {
    "subject": "the Eye of Kraka-tur, an oval polished black stone with cloudy light inside",
@@ -1657,13 +1659,13 @@
    "surface": "facets"
   },
   "inventory:i_blackdiamond.art": {
-   "subject": "a black diamond in side view, cut with a flat top and a pointed foot",
-   "details": "the flat dark grey top band, pale at the left; below it a big grey front facet that is white at the left and slate blue at the right, a very dark blue facet right of it; below the girdle steel blue facets that run down to the point, one pale thin edge between them; at the upper left corner a strong white flash with four short thin rays, one up, one down, one to each side; deep blue-black stone, sharp straight edges.",
-   "surface": "facets"
+   "subject": "a transparent black diamond, smoky and deep steel blue, in side view, cut with a flat top and a pointed foot",
+   "details": "the flat dark grey top band, pale at the left; below it a big grey front facet that is white at the left and slate blue at the right, a very dark blue facet right of it; below the girdle steel blue facets that run down to the point, one pale thin edge between them. The stone is dark smoked crystal one looks into: inside the big facets the far facets show as sharp splinters of slate, steel blue, blue-black and a few nearly white ones, all with straight edges, darkest in the depth, lighter along the rim. At the upper left corner a strong white flash with four short thin rays, one up, one down, one to each side. Knife-sharp straight edges.",
+   "surface": "cut-gem"
   },
   "inventory:i_geode.art": {
-   "subject": "a geode broken open: a rough brown-green stone with a hollow of violet crystals",
-   "details": "the outer shell of olive brown and grey rough rock with two pale slanting bands at the upper right and moss-coloured pits; inside it an uneven, notched ring of milky pale lilac quartz, broadest at the left and with a tongue that goes down below the middle; inside that the hollow full of small pointed amethyst crystals, dark violet at the top and paler violet below, with two or three tiny white glints.",
+   "subject": "a real amethyst geode broken open, as in a mineral museum",
+   "details": "four clearly different layers from outside to inside. ONE: rough knobbly olive-brown and grey rock with pores, pits and grains, two pale slanting stripes of agate at the upper right and a pale one at the lower right edge. TWO: a thin border of agate in fine clear parallel layers, blue-grey, white and dark, that follows the hollow. THREE: a brush of white and pale lilac quartz: many separate small pointed crystals with sharp tips, each with a lit and a shaded side, that stand inwards all round the hollow, broadest at the left and with a tongue that goes down below the middle; never a soft white border, never beads or foam. FOUR: the hollow, wide, that goes deep into the stone: its walls are covered with cut-like six-sided amethyst points, many small ones close together, smaller and darker the deeper they stand; their flat faces and sharp tips are clearly seen, dark violet depth at the top and right, paler dusty violet crystals below, one bright white glint right of the middle and a few small ones on faces; the violet muted and greyish as in the ORIGINAL. Hard clear edges everywhere.",
    "surface": "rough-stone"
   },
   "inventory:i_heartstone.art": {
@@ -1677,24 +1679,24 @@
    "surface": "rough-stone"
   },
   "inventory:gem_diamond.art": {
-   "subject": "a cut diamond in side view, wide at the top and pointed at the bottom",
-   "details": "pale violet-blue and white stone with deep navy facets: a low crown with a dark navy facet at the left and a broad pale lilac one right of the middle, small dark ones at both corners; the girdle at both sides; below it a broad blazing white facet at the left, a dark one right of the middle and a small white slanting one at the right edge; pale lilac facets towards the point, one navy facet left of the point; all of them flat with sharp straight edges.",
-   "surface": "facets"
+   "subject": "a transparent brilliant cut diamond in side view, wide at the top and pointed at the bottom",
+   "details": "the low crown: a deep navy facet at the left, a broad pale lilac clear one right of the middle, small navy triangles at both corners; a thin straight girdle; below it, from left to right, a long blazing white facet, a narrow navy one, a narrow white one, a dark navy one and a small slanting white one at the right edge; from the narrow white one a bright nearly white rib runs straight down a third of the way to the point; then long pale lilac and violet-grey triangles that run down to the point, a small white one among them left of the middle, one navy triangle left of the point, a narrow dark navy one just left of the centre line and right of the point a brilliant white glint. Inside each of these facets smaller sharp splinters, lighter and darker; a few tiny weak sparks of rainbow colour. Colours: white, pale lilac, violet-blue, deep navy.",
+   "surface": "cut-gem"
   },
   "inventory:gem_emereld.art": {
-   "subject": "an oval cut emerald seen from above",
-   "details": "a ring of dark green facets round the edge, a paler green one at the upper left, olive ones at the right; in the middle a bright pure green table like a wide arch whose two lower ends reach down; below it a black-green shade; two small bright green facets at the lower left and lower right; flat facets with straight edges.",
-   "surface": "facets"
+   "subject": "a transparent oval cut emerald seen from above",
+   "details": "in the middle a many-sided table with straight edges, bright pure green in its upper two thirds, a wide shape whose two lower corners reach down like an arch; through the table the narrow facets of the bottom are seen as a star of lighter and darker green splinters that run together, with a few fine natural veils and tiny inclusions; under the arch a fan of narrow black-green triangles that spread downwards. Round the table a full belt of kite and triangle facets with knife-sharp edges: a paler green four-sided facet at the upper left, a weaker one at the upper right, dull olive green ones at the right side, dark green ones at the left and along the top, one bright green angular facet at the lower left and one at the lower right. The outer edge an even oval of many short straight sides.",
+   "surface": "cut-gem"
   },
   "inventory:gem_ruby.art": {
-   "subject": "a cut ruby of bright red with a rounded three-cornered shape, the point down",
-   "details": "a flat dusky rose band of facets along the top with a pale pink one at the right corner; crimson violet facets along the left side; in the middle a bright scarlet inverted triangle with a second glowing red patch in it; dark blood red facets round it and at the lower right; flat facets with straight edges that run to the point.",
-   "surface": "facets"
+   "subject": "a transparent trillion cut ruby of bright red, a rounded three-cornered shape, the point down",
+   "details": "a flat dusky rose band of clear facets along the top with a pale pink reflecting one at the right corner; crimson violet facets along the left side; in the middle a bright scarlet inverted triangle, the table, through which the facets of the bottom are seen as glowing scarlet and nearly black red splinters that run together, brightest in its middle; dark blood red facets round it and at the lower right; knife-sharp straight edges that run to the point.",
+   "surface": "cut-gem"
   },
   "inventory:gem_saphire.art": {
-   "subject": "a drop-shaped cut sapphire, the point up",
-   "details": "a border of facets, light cornflower blue at both sides, brightest at the right; inside it a dark navy triangle and in this a small bright blue pointed triangle with a pale blue foot; bright ultramarine facets at the lower left and lower right, dark navy at the bottom between them; flat facets with straight edges.",
-   "surface": "facets"
+   "subject": "a transparent drop-shaped cut sapphire, the point up",
+   "details": "a border of clear facets, light cornflower blue at both sides, brightest at the right; inside it a dark navy triangle, the table, through which the facets of the bottom are seen as sharp blue and nearly black splinters, and in this a small bright blue pointed triangle with a pale blue foot; bright ultramarine facets at the lower left and lower right, dark navy at the bottom between them; knife-sharp straight edges.",
+   "surface": "cut-gem"
   },
   "inventory:gem_starruby.art": {
    "subject": "a star ruby: a smooth oval domed stone of red corundum, uncut, with a white star of light in it",
