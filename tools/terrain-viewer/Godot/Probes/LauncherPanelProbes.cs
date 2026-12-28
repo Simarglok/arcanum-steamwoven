@@ -43,7 +43,7 @@ internal static class LauncherPanelProbes
     internal static bool HdEnabledForSelfTest(this LauncherPanel self) => !self._hd1.GetChildren().OfType<Button>().First().Disabled;
 
     /// <summary>The labels of the zoom row's buttons that are enabled (the steps the window offers, after Auto).</summary>
-    internal static IReadOnlyList<string> HdWorldZoomEnabledForSelfTest(this LauncherPanel self) => self._hdZoom.GetChildren().OfType<Button>().Where(button => !button.Disabled).Select(button => button.Text).ToArray();
+    internal static IReadOnlyList<string> HdWorldZoomEnabledForSelfTest(this LauncherPanel self) => self._hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox && !button.Disabled).Select(button => button.Text).ToArray();
 
     internal static string CancelTextForSelfTest(this LauncherPanel self) => self._cancelInstall.Text;
 
