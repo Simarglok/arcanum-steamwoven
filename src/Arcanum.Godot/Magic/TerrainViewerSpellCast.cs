@@ -123,6 +123,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
         var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
         map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
+        (map.Prototypes, map.Trapped) = (() => _createdPrototypeRead, AreaTrapped);
         map.DrawnEntityOfKey = key => _groundOnly.TryGetValue(key, out var drawn) ? drawn.Entity : null;
         map.DrawnKeyOfEntity = entity => PlacedKey(area.Snapshot.RuntimeMap, entity) is var key && _groundOnly.ContainsKey(key) ? key : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.

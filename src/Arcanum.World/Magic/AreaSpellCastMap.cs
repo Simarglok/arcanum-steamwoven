@@ -114,6 +114,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ArgumentNullException.ThrowIfNull(row);
         // ARC-TECHNOLOGY-5459: a laid trap marker is no row of the map: the cast names it by its session entity.
         if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return AreaUseScriptHost.EntityId(row);
+        // An item of another map that lies here: its place in that map's data may be one of a row of this map.
+        if (IsItem(row) && row.Key.RuntimeMap != _map) return AreaUseScriptHost.EntityId(row);
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
@@ -158,6 +160,12 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 
     /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a created object that still stands, by its session entity: a laid trap marker (<see cref="AreaTraps.LaidTarget"/>) or, since ARC-MAGIC-5489, a scenery (<see cref="AreaCreatedSceneryTargets.Target"/>); null for any other object. Null: no created object takes damage.</summary>
     public Func<string, AreaObjectAttackTarget?>? CreatedTarget { get; set; }
+
+    /// <summary>The module's prototype reader of the moment, which the row of a kit or made item on the ground takes its fields from (the sound of its break, its trap); null: such a row holds its place only.</summary>
+    public Func<Func<int, Arcanum.Data.Characters.PrototypeFile>?>? Prototypes { get; set; }
+
+    /// <summary>Whether the use script of an item on the ground with no row on this map is a trap (0x4BBDD0, <see cref="AreaUseScriptHost.IsTrap"/>), so that its break sets it off wherever it was made (ledger OD4); null: none is.</summary>
+    public Func<AreaObjectRecord, bool>? Trapped { get; set; }
 
     /// <summary>The session entity of the object the view draws under a key of its own (it has no row among the map's), so a cast's pixel pick finds it; null for any other key. <see cref="IdOf"/> takes only a laid trap marker
     /// (ARC-TECHNOLOGY-5471), an item on the ground and a junk pile (ARC-MAGIC-5837) from it.</summary>
@@ -261,15 +269,27 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
     private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
 
-    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else a bare one that names it. Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
+    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else one with its prototype's fields (a kit or made item). Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
     private AreaObjectRecord? LyingRow(string id)
     {
         if (Ground(id) is not { } lying) return null;
         var kind = lying.Item.Facts.Kind;
         if ((_rows.GetValueOrDefault(id) ?? _combat.Known(_session, _map).Item(id)) is not { } row)
-            return Arcanum.Data.Objects.CreatedObjectRows.GroundItem((int)kind.Type, kind.Prototype, id, _map, lying.Cell.X, lying.Cell.Y);
+            return MadeRow(id, kind, lying.Cell);
         return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
+    }
+
+    // The rows of the kit and made items asked for, by entity: built again on another cell, and kept once the prototypes could be read.
+    private readonly Dictionary<string, AreaObjectRecord> _madeRows = new(StringComparer.Ordinal);
+
+    private AreaObjectRecord MadeRow(string id, SessionItemKind kind, CellCoord cell)
+    {
+        if (_madeRows.TryGetValue(id, out var known) && known.WorldX == cell.X && known.WorldY == cell.Y) return known;
+        var read = Prototypes?.Invoke();
+        var row = Arcanum.Data.Objects.CreatedObjectRows.GroundItem(read, (int)kind.Type, kind.Prototype, id, _map, cell.X, cell.Y);
+        if (read is not null) _madeRows[id] = row;
+        return row;
     }
 
     /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
@@ -664,7 +684,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             return (lying, lyingFacts, true);
         // An item on the ground with no row here takes damage by its own fields (ARC-MAGIC-5837).
         if (_objects is not null && (ItemFlags(id) & OffFlag) == 0 && GroundFields(id) is { } fields
-            && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields) is { } facts)
+            && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields, Trapped is { } trap && LyingRow(id) is { } own && trap(own)) is { } facts)
             return (wear, facts, true);
         if (!_wornHolder.TryGetValue(id, out var holder)) return null;
         foreach (var item in Worn(holder))
