@@ -124,7 +124,8 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// The original's range test counts only a wall on the first step toward the target, so an NPC stands content before a door it cannot open, with its leader or the thing it wants to use behind it. Original keeps it; in Steamwoven such a
-    /// door counts as a wall. The owner's rule for doubtful behaviour of 2026-12-27. Read at each range test of an NPC the AI host runs (ledger R6276-4, 0x425840).
+    /// door counts as a wall. The owner's rule for doubtful behaviour of 2026-12-27. Read at each range test of an NPC the AI host runs and at
+    /// a refused step of the hero's Shift approach (ledger R6276-4 and R6350, 0x425840).
     /// </summary>
     public bool RangeTestPassesLockedDoors { get; init; }
 
