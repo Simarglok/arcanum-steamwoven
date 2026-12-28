@@ -55,6 +55,8 @@ public static class ViewerSettingsConfig
     public const string InterfaceLayoutLine = "interface layout";
     /// <summary>ARC-UI-3059: the Steamwoven world zoom: <c>auto</c> or a whole step 1 to 4 (a missing or unknown value reads as <c>auto</c>).</summary>
     public const string WorldZoom = "world zoom";
+    /// <summary>The glow of the bottom strip, 0 or 1. (ARC-UI-5807)</summary>
+    public const string StripGlow = "strip glow";
     public const string HdPack = "hd pack";
     public const string HdPackPath = "hd pack path";
     /// <summary>The line of the old HD graphics setting (ARC-UI-2174: no longer read or written; an old file keeps it).</summary>
@@ -66,7 +68,7 @@ public static class ViewerSettingsConfig
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, StripGlow, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
         PadPauseLine, PadHoldsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
@@ -127,6 +129,7 @@ public static class ViewerSettingsConfig
             AutoSwitchWeapons = Flag(read, AutoSwitch) ?? defaults.AutoSwitchWeapons,
             FollowerSkills = Flag(read, FollowerSkills) ?? defaults.FollowerSkills,
             HdInterface = hdInterface,
+            StripGlow = Flag(read, StripGlow) ?? defaults.StripGlow,
             WorldZoomStep = read.Get(WorldZoom) is { } zoomText && int.TryParse(zoomText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var zoomStep) && zoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? zoomStep : SteamwovenWorldZoom.Automatic,
             HdPackSource = HdPackSourceResolver.TryParseMode(read.Get(HdPack)?.ToLowerInvariant(), out var mode) ? mode : defaults.HdPackSource,
             HdPackPath = folder,
@@ -158,6 +161,7 @@ public static class ViewerSettingsConfig
             new(ViolenceFilter, Flag(settings.ViolenceFilter)), new(Brightness, Number(settings.Brightness)), new(TextDuration, Number(settings.TextDuration)),
             new(Hd, Flag(settings.HdInterface)),
             new(WorldZoom, settings.WorldZoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? Number(settings.WorldZoomStep) : "auto"),
+            new(StripGlow, Flag(settings.StripGlow)),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(PadSchemeLine, Choice(settings.Controls.Pad)), new(TouchSchemeLine, Choice(settings.Controls.Touch)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
             new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)),

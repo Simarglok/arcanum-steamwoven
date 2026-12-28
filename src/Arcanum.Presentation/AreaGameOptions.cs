@@ -214,6 +214,9 @@ public sealed record AreaGameSettings
     /// redraws and the relit lighting is on, together. The name is the earlier interface switch (ARC-UI-095); the saved line is <c>hd</c>.</summary>
     public bool HdInterface { get; init; }
 
+    /// <summary>The lamps and columns of the bottom strip glow and their levels move smoothly in the Steamwoven look (default off; the settings line is <c>strip glow</c>). (ARC-UI-5807)</summary>
+    public bool StripGlow { get; init; }
+
     /// <summary>ARC-UI-3059: the world's zoom in the Steamwoven look, in whole steps: 0 = automatic (the highest step the window offers), else 1 to 4 (a step above the window's cap reads as the cap, see <see cref="SteamwovenWorldZoom"/>).
     /// Read only while the Steamwoven look is on; the settings line is <c>world zoom</c>.</summary>
     public int WorldZoomStep { get; init; }
