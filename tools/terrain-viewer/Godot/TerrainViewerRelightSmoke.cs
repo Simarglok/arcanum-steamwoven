@@ -320,8 +320,8 @@ public partial class ViewerToolsApp
             if (keep)
             {
                 var n = 0;
-                foreach (var (kind, texture) in _canvas.RelightFrames().Where(f => f.Kind is AreaRelight.KindObject or AreaRelight.KindCritter).Take(24))
-                    texture.GetImage().SavePng($"{captureDir}/sprite-{(kind == AreaRelight.KindCritter ? "critter" : "object")}-{n++:00}.png");
+                foreach (var (kind, texture) in _canvas.RelightFrames().Where(f => f.Kind is not (RelitSurfaceKind.None or RelitSurfaceKind.Ground or RelitSurfaceKind.Roof)).Take(24))
+                    texture.GetImage().SavePng($"{captureDir}/sprite-{(kind == RelitSurfaceKind.Critter ? "critter" : "object")}-{n++:00}.png");
             }
 
             // Frame time: Legacy and relit, with the real lights, 5 and 20 more. Vsync off so the frame is not rounded to the display's.

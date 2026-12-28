@@ -23,6 +23,8 @@ public sealed record ObjectLight(AreaObjectKey Object, int Type, int Slot, long 
     /// <summary>ARC-DEV-353: a light of a critter (an NPC or a companion). A critter's light moves with it (ledger LT10, LT12), so the
     /// viewer carries it with the critter instead of leaving it where the sector loaded it.</summary>
     public bool Critter => Type == ObjectLightReader.CritterType;
+    /// <summary>ARC-RENDER-2208: what gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
+    public LightSourceKind SourceKind { get; init; }
 }
 
 /// <summary>The object lights of the core sectors of one strict area snapshot, with their light ART frames.</summary>
@@ -145,7 +147,9 @@ public static class ObjectLightReader
                 var failure = Word(art, flags, out var id, out var bits);
                 if (failure != LightingFailure.None || id is not { } light) return failure;
                 if (found.Count == MaxLights) return LightingFailure.LimitExceeded;
-                found.Add(new(o.Key, o.Type, slot, x, y, offsetX, offsetY, bits, light, Rgb(color), (objectFlags & ObjectOffFlag) != 0, nocturnal, outdoor));
+                var rgb = Rgb(color);
+                found.Add(new(o.Key, o.Type, slot, x, y, offsetX, offsetY, bits, light, rgb, (objectFlags & ObjectOffFlag) != 0, nocturnal, outdoor)
+                { SourceKind = o.Type == CritterType ? LightSourceKinds.OfCritter(rgb) : LightSourceKinds.OfDescription(Number(LightSourceKinds.DescriptionSlot)) });
                 return LightingFailure.None;
             }
             var failure = Add(-1, Number(ArtSlot), Number(FlagsSlot), Number(ColorSlot));
@@ -190,7 +194,9 @@ public static class ObjectLightReader
         if (Word(Number(ArtSlot), Number(FlagsSlot), out var id, out var flags) != LightingFailure.None || id is not { } light) return null;
         var (offsetX, offsetY) = (Number(OffsetXSlot) ?? 0, Number(OffsetYSlot) ?? 0);
         if (offsetX is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset || offsetY is < -StationaryLightReader.MaxOffset or > StationaryLightReader.MaxOffset) return null;
-        return new(row.Key, row.Type, -1, x, y, (int)offsetX, (int)offsetY, flags, light, Rgb(Number(ColorSlot)), ((uint)(Number(ObjectFlagsSlot) ?? 0) & ObjectOffFlag) != 0, false, false);
+        var color = Rgb(Number(ColorSlot));
+        return new(row.Key, row.Type, -1, x, y, (int)offsetX, (int)offsetY, flags, light, color, ((uint)(Number(ObjectFlagsSlot) ?? 0) & ObjectOffFlag) != 0, false, false)
+        { SourceKind = LightSourceKinds.OfCritter(color) };
     }
 
     /// <summary>The light's flags as the original's load leaves them (LT4, LT13): a nocturnal light that is built (at night,

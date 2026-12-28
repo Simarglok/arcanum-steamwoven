@@ -195,7 +195,7 @@ public partial class ViewerToolsApp
             worn = true;
             await Frames();
             // ---- 2. and 3. Frame times, shader loop against Godot's own lights ----------------------------------------------------------------------------------------------
-            var spriteFrames = _canvas.RelightFrames().Where(f => f.Kind is AreaRelight.KindObject or AreaRelight.KindCritter).Take(24)
+            var spriteFrames = _canvas.RelightFrames().Where(f => f.Kind is not (RelitSurfaceKind.None or RelitSurfaceKind.Ground or RelitSurfaceKind.Roof)).Take(24)
                 .Select(f => (f.Kind, Image: f.Texture.GetImage())).ToArray();
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
             var rid = viewport.GetViewportRid();
@@ -305,14 +305,14 @@ public partial class ViewerToolsApp
                 {
                     var column = spriteIndex % 8; var row = spriteIndex / 8; spriteIndex++;
                     spriteHolder.AddChild(new Sprite2D { Centered = false, Position = new Vector2(70 + column * 140, 70 + row * 130),
-                        Texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), NormalTexture = Normal(image, kind == AreaRelight.KindCritter ? SpriteKind.Critter : SpriteKind.Object) } });
+                        Texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), NormalTexture = Normal(image, kind == RelitSurfaceKind.Critter ? SpriteKind.Critter : SpriteKind.Object) } });
                 }
                 generate.Stop();
                 GD.Print($"ARC-RES-2000 relight-cycle native scene {actual.X}x{actual.Y}: backdrop {dayImage.GetWidth()}x{dayImage.GetHeight()}, {spriteIndex} sprite frames, normals generated in {generate.ElapsedMilliseconds} ms");
                 AddChild(probeLayer); _canvas.Visible = false;
                 var native = new Dictionary<string, object>();
-                // Energy: the look's strength times about 0.9 (the night weight at this hour, 1 minus the ambient's luminance).
-                var lightEnergy = AreaRelight.LookStrength * .9f;
+                // Energy: the experiment's strength 1.6 times about 0.9 (the night weight at this hour, 1 minus the ambient's luminance).
+                var lightEnergy = 1.6f * .9f;
                 var zoom = viewport.CanvasTransform.Scale; var origin = viewport.CanvasTransform.Origin;
                 var lights = new List<PointLight2D>();
                 void SetLights(AreaRelight.Light[] set)
