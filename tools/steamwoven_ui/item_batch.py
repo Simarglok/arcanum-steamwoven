@@ -6,13 +6,14 @@
     python3 -B tools/steamwoven_ui/item_batch.py sizes [--part N/M]
     python3 -B tools/steamwoven_ui/item_batch.py sheet --list LIST.tsv --masters DIR --only SET:N[:PALETTE],... --out SHEET.png [--decide TEXT]
     python3 -B tools/steamwoven_ui/item_batch.py refused --batch NAME [--only SHEET,...]
+    python3 -B tools/steamwoven_ui/item_batch.py twin --list LIST.tsv --only SET:N,... --accepted DIR --out DIR
     python3 -B tools/steamwoven_ui/item_batch.py study [--part N/M]
     python3 -B tools/steamwoven_ui/item_batch.py self-test
 
 `LIST.tsv` is the census table of the item pictures (#6176) or any table with its columns `number`, `set`, `file`, `kind`. `inbox` writes `inbox/<batch>/` for `codex_batch.py run`: only
 rows of `make` = `draw`; small items share a picture. `build` cuts the results into masters (4 px a unit, exactly the original's frame) with numbers and failed checks in `metrics.json`;
 `variants` makes the rows `recolour` and `size`, the further palettes too, from masters; `sizes` measures which sizes of the game's garments a rule can make; `refused` sets what moderation
-refused aside at once. Everything is written below the ignored `local/` only. Exit 0 = all passed, 1 = something failed a check (it is still written), 2 = an input could not be used.
+refused aside at once; `twin` makes such a picture from the accepted other view of the same item where both originals are one drawing (`item_twin.py`). Everything is written below the ignored `local/` only. Exit 0 = all passed, 1 = something failed a check (it is still written), 2 = an input could not be used.
 """
 from __future__ import annotations
 
@@ -357,6 +358,51 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
     return failed
 
 
+def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> int:
+    """`<set>-<number>.png` from the accepted master of the item's other view, one row after the other. Where the two originals are two drawings no picture is
+    written, and one of an earlier run is taken away; a picture this command did not make is never touched."""
+    from PIL import Image
+    import item_core as core
+    import item_twin
+    if out.resolve() == accepted.resolve():
+        raise ValueError(f"--out is the folder of the accepted masters, {accepted}: give another")
+    earlier = read_metrics(out)
+    foreign = [row.stem for row in chosen if (out / f"{row.stem}.png").exists() and not earlier.get(row.stem, {}).get("made", "").startswith("twin of ")]
+    if foreign:
+        raise ValueError(f"{out} holds {', '.join(foreign)}, not made by this command: give another --out")
+    new, failed = {}, 0
+    for row in chosen:
+        other = "paper" if row.set == "inventory" else "inventory"
+        file, path = pictures.game.tables[other].get(row.number), accepted / f"{other}-{row.number}.png"
+        entry = {"file": row.file, "palette": row.palettes[0], "made": f"twin of {other}-{row.number}"}
+        (out / f"{row.stem}.png").unlink(missing_ok=True)
+        if not file or not path.is_file():
+            entry["failures"] = [f"no accepted {path}"]
+        else:
+            with Image.open(path) as image:
+                master = core.rgba(image)
+            twin, wanted = core.rgba(pictures.picture(file, 0)), core.rgba(pictures.picture(row.file, row.palettes[0]))
+            if master.shape[:2] != (twin.shape[0] * core.K, twin.shape[1] * core.K):
+                entry["failures"] = [f"{path}: {master.shape[1]}x{master.shape[0]}, not {core.K} times {twin.shape[1]}x{twin.shape[0]}"]
+            else:
+                matrix = item_twin.fit(twin, wanted)
+                measured = item_twin.measure(twin, wanted, matrix)
+                entry |= {"turn": measured["numbers"], "failures": [f"another drawing, not a twin: {text}" for text in measured["gates"]]}
+            if not entry["failures"]:
+                picture, result = item_twin.make(master, core.K, matrix, wanted)
+                out.mkdir(parents=True, exist_ok=True)
+                core.image(picture).save(out / f"{row.stem}.png")
+                entry |= {**result["numbers"], "failures": result["gates"]}
+        new[row.stem] = entry
+        failed += bool(entry["failures"])
+        numbers = {k: v for k, v in entry.items() if k not in ("failures", "file", "palette", "made")}
+        say(f"{row.stem} {row.file} ({entry['made']}): " + ("ok" if not entry["failures"] else "FAILED: " + "; ".join(entry["failures"])) + f" {numbers}")
+    out.mkdir(parents=True, exist_ok=True)
+    write_metrics(out, new)
+    say(f"item twin: {len(chosen) - failed} made, {failed} failed")
+    return failed
+
+
 def size_survey(pictures, part: int = 0, parts: int = 1, say=print) -> int:
     """Which smaller size of a garment (`_L`, `_M`, `_S`) a rule makes from which larger one: tab-separated, measured on the originals themselves."""
     import item_core as core
@@ -459,10 +505,10 @@ def part_of(text: str) -> tuple[int, int]:
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = top.add_subparsers(dest="command", required=True)
-    add = {name: sub.add_parser(name) for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "study", "self-test")}
-    for name in ("inbox", "variants", "sheet"):
+    add = {name: sub.add_parser(name) for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin", "study", "self-test")}
+    for name in ("inbox", "variants", "sheet", "twin"):
         add[name].add_argument("--list", required=True, help="the table of the pictures")
-        add[name].add_argument("--only", required=name == "sheet", help="SET:N,SET:N (inventory or paper, the table's number)")
+        add[name].add_argument("--only", required=name in ("sheet", "twin"), help="SET:N,SET:N (inventory or paper, the table's number)")
     for name in ("inbox", "variants"):
         add[name].add_argument("--group", help="the rows of one group")
     for name in ("inbox", "build", "refused"):
@@ -476,13 +522,15 @@ def parser() -> argparse.ArgumentParser:
     for name in ("variants", "sheet"):
         add[name].add_argument("--masters", required=True)
     add["sheet"].add_argument("--out", required=True)
+    add["twin"].add_argument("--accepted", required=True, help="a folder of accepted masters that holds the item's other view")
+    add["twin"].add_argument("--out", required=True, help="the folder of the new masters")
     add["sheet"].add_argument("--decide", default="DECIDE: is each NEW picture the same item as the ORIGINAL, crisp and painted, with no part added or lost?")
     add["sheet"].add_argument("--notes", help="a JSON file {\"inventory-4001\": \"one line under the item: how the new picture differs\"}")
     for name in ("sizes", "study"):
         add[name].add_argument("--part", default="1/1", help="N/M: every M-th case from the N-th")
-    for name in ("inbox", "build", "variants", "sizes", "sheet", "refused"):
+    for name in ("inbox", "build", "variants", "sizes", "sheet", "refused", "twin"):
         add[name].add_argument("--local-root", help="default: the main checkout's local/steamwoven-ui")
-    for name in ("inbox", "variants", "sizes", "sheet"):
+    for name in ("inbox", "variants", "sizes", "sheet", "twin"):
         add[name].add_argument("--game-root", default=str(GAME), help=f"the player's installed game (default: {GAME})")
     return top
 
@@ -512,6 +560,8 @@ def run(args: argparse.Namespace) -> int:
         print(f"item sheet: wrote {args.out}")
         return 0
     chosen = item_source.choose(rows, args.only, getattr(args, "group", None))
+    if args.command == "twin":
+        return int(make_twins(chosen, pictures, Path(args.accepted).expanduser(), schematic.checked_out_dir(Path(args.out))) > 0)
     if args.command == "inbox":
         drawn = [row for row in chosen if row.make == "draw"]
         if args.only and len(drawn) != len(chosen):

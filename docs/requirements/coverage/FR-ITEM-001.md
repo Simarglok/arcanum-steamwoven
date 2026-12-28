@@ -46,9 +46,9 @@ the inventory art and the paper doll stay, as in the original.
 
 An NPC and a container take the original's weight and grid room test (ARC-UI-2571, ARC-UI-5163, `AreaAiHost.GridInsertCheck`), and generated gold lies in containers.
 
-## Left
+An item given in the loot window is refused by a body that cannot carry it and by a body, container or junk pile without a free place; it stays with the hero, who reads the line of `item.mes` (ARC-UI-6252, [ledger](../../research/ledger/ARC-UI-6252.md)).
 
-An item given in the loot window ignores the receiver's weight and room ([#6252](https://github.com/Simarglok/arcanum-steamwoven/issues/6252)).
+## Left
 
 ## Documents
 

@@ -83,7 +83,7 @@ internal static class DirectFrameWarm
     {
         if (_pack is not { } pack || Waiting.Count == 0 || InterfaceHd.DirectPending > 0) return;
         Ahead.RemoveAll(held => !Counts(held.Entry));
-        long ahead = AheadBytes, batch = 0;
+        long ahead = AheadBytes + InterfaceHd.PlacedBytes, batch = 0;
         while (Waiting.TryPeek(out var frame))
         {
             var bytes = Bytes(frame, _scale);
@@ -96,7 +96,23 @@ internal static class DirectFrameWarm
             Ahead.Add((frame, entry));
             ahead += bytes; batch += bytes;
         }
-        PeakAheadBytes = Math.Max(PeakAheadBytes, ahead);
+        PeakAheadBytes = Math.Max(PeakAheadBytes, AheadBytes);
+    }
+
+    /// <summary>Room within the budget for a copy a control on the screen wants for its place: it goes before the copies made ahead, the last named of which are left to their first draw. False when there is none.</summary>
+    internal static bool MakeRoom(long bytes)
+    {
+        var placed = InterfaceHd.PlacedBytes + bytes;
+        if (placed > _budget) return false;
+        for (var i = Ahead.Count - 1; i >= 0 && placed + AheadBytes > _budget; i--)
+        {
+            var (frame, entry) = Ahead[i];
+            if (!Counts(entry)) continue;
+            InterfaceHd.DropDirect(frame, entry);
+            LeftOut.Add(frame);
+            Ahead.RemoveAt(i);
+        }
+        return true;
     }
 
     /// <summary>A self-test's smaller budget; null restores <see cref="BudgetBytes"/>.</summary>

@@ -696,8 +696,10 @@ public sealed partial class GameSessionOwner
         if (applied.Disposition == GameSessionDisposition.Changed && walk is not null && linePlan is null)
         {
             var later = walk.Where(step => step.Fate != SpillFate.Destroyed).Select(step => step.Entity).ToHashSet(StringComparer.Ordinal);
+            var gone = TakenAwaySince(walk.Select(step => step.Entity));
             foreach (var step in walk)
             {
+                if (gone(step.Entity)) continue;
                 if (step.Fate == SpillFate.Destroyed) { DestroyObject(step.Entity); continue; }
                 later.Remove(step.Entity);
                 if (step.Placed is { } placed)
@@ -708,6 +710,7 @@ public sealed partial class GameSessionOwner
                 SettleDrop(step.Entity, target.Map, target.Baseline.Cell, later);
                 ScheduleDecay(step.Entity, target.Map);
             }
+            applied = applied with { Version = Version }; // a script of the pile may have changed the session after the break
         }
         if (applied.Disposition == GameSessionDisposition.Rejected && (failure != GameSessionFailure.None || messages.Count > 0)) return Result(applied.Disposition, applied.Failure);
         if (applied.Disposition != GameSessionDisposition.Changed || hit.Break != ObjectBreak.SceneryRespawns) return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
