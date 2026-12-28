@@ -147,6 +147,9 @@ class InterfaceMeasureTests(unittest.TestCase):
         centre = [interface_roles.rendered(face, "I", 2.0).max() * 255 for face in (plain, strong)]
         self.assertAlmostEqual(centre[0], 120, delta=1)
         self.assertAlmostEqual(centre[1], 180, delta=1)
+        inks = [metrics.edges(face.glyph("I")) for face in (plain, strong)]  # 120 is under the ink threshold of 128, 180 over it
+        self.assertIsNone(inks[0])
+        self.assertEqual(inks[1], (0.0, 4.0, float(-strong.baseline), 8.0 - strong.baseline))
 
     def test_the_haze_goes_before_the_gain_and_the_letter_stays(self) -> None:
         values = font_pilot.levels(16)

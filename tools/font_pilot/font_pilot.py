@@ -181,6 +181,8 @@ class BitmapFace:
         factor = metrics.SUPER // scale
         resample = Image.NEAREST if scale == 1 else Image.BILINEAR
         big = np.asarray(image.resize((image.width * factor, image.height * factor), resample), dtype=float) / 255
+        if self.strength is not None and scale != 1:  # the edges are those of the drawn letter, the gain included
+            big = np.minimum(big * self.strength, 1.0)
         return metrics.make_glyph(big, 0, self.baseline * metrics.SUPER)
 
     def draw(self, layer: Image.Image, text: str, x: float, top: float, k: float) -> None:
