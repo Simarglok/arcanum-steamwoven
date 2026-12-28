@@ -878,7 +878,7 @@ number	set	file	kind	group	make	master	width	height	palettes	palettes_used	size	
 2022	paper	P_black_rag.ART	undershirt	jackets	draw	-	124	144	0	0	-	any	inventory:I_black_rag.ART,ground:g_clothes00.ART,schematic:I_black_rag.ART	8106 Heavy Rags	yes	on a map (1 placed)
 2023	paper	P_BrownJacket_M.ART	jacket	jackets	draw	-	90	138	0	0	M	any	inventory:I_BrownJacket_M.ART,ground:g_clothes00.ART,schematic:I_BrownJacket_M.ART	8110 Wool Jacket	yes	on a map (15 placed)
 2024	paper	P_BrownJacket_S.ART	jacket	jackets	size	paper:2023	81	124	0	0	S	any	inventory:I_BrownJacket_S.ART,ground:g_clothes00.ART,schematic:I_BrownJacket_S.ART	8118 Small Wool Jacket	yes	on a map (4 placed)
-2025	paper	P_red_rag.ART	undershirt	jackets	recolour	paper:2022	124	144	0	0	-	any	inventory:I_red_rag.ART,ground:g_clothes00.ART,schematic:I_red_rag.ART	8126 Large Wool Jacket	yes	stock: stock list 11
+2025	paper	P_red_rag.ART	undershirt	jackets	draw	-	124	144	0	0	-	any	inventory:I_red_rag.ART,ground:g_clothes00.ART,schematic:I_red_rag.ART	8126 Large Wool Jacket	yes	stock: stock list 11
 2026	paper	P_BlueJacket_M.ART	jacket	jackets	recolour	paper:2023	90	138	0	0	M	any	inventory:I_BlueJacket_M.ART,ground:g_clothes00.ART,schematic:I_BlueJacket_M.ART	8130 Jacket	yes	on a map (8 placed)
 2027	paper	P_BlueJacket_S.ART	jacket	jackets	size	paper:2026	81	124	0	0	S	any	inventory:I_BlueJacket_S.ART,ground:g_clothes00.ART,schematic:I_BlueJacket_S.ART	8138 Small Jacket	yes	on a map (2 placed)
 2028	paper	P_white_rag.ART	undershirt	jackets	draw	-	124	144	0	0	-	any	inventory:i_white_rag.ART,ground:g_clothes00.ART,schematic:i_white_rag.ART	8146 Rags	yes	on a map (2 placed)
