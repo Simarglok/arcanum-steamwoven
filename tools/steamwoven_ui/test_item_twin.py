@@ -1,12 +1,15 @@
 """ARC-UI-6367: an item picture from its twin (`item_twin.py`) on synthetic daggers; no game data."""
 from __future__ import annotations
 
+import contextlib
+import io
 import math
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -86,6 +89,22 @@ class Turn(unittest.TestCase):
         self.assertTrue(result["gates"], result)
 
 
+    def test_each_limit_refuses_alone(self):
+        source = small(dagger())
+        alone = lambda wanted, matrix: twin.measure(source, wanted, matrix)["gates"]
+        self.assertEqual(alone(source, np.eye(3)), [])
+        for name, wrong, word in (("overlap", 2.0, "overlap"), ("outline_p95", -1.0, "outline")):
+            with mock.patch.dict(twin.SAME, {name: wrong}):
+                gates = alone(source, np.eye(3))
+            self.assertEqual(len(gates), 1, gates)
+            self.assertIn(word, gates[0])
+        corners = np.array(((0, 0), (SIZE[0], 0), SIZE, (0, SIZE[1])), float)
+        bent = twin.homography(SIZE, corners + ((7, 0), (-7, 0), (0, 0), (0, 0)))         # the pommel far, the point near
+        gates = alone(small(turned(dagger(), corners + ((7, 0), (-7, 0), (0, 0), (0, 0)), SIZE)[0]), bent)
+        self.assertEqual(len(gates), 1, gates)
+        self.assertIn("far side", gates[0])
+
+
 class Light(unittest.TestCase):
     def test_the_picture_takes_the_light_of_the_wanted_original(self):
         wanted, matrix = turned(dagger(light=2.6), slanting(), (60, 68))
@@ -129,7 +148,47 @@ class Ends(unittest.TestCase):
         np.testing.assert_allclose(twin._inside(source, core.K, far, SIZE), far)
 
 
+    def test_the_last_touch_puts_a_shifted_picture_back(self):
+        source = dagger()
+        off = np.eye(3)
+        off[0, 2], off[1, 2] = 0.9, -0.8
+        back = twin.settle(source, core.K, off, small(source))
+        self.assertLess(np.abs(back[:2, 2] + (back[:2, :2] - np.eye(2)) @ np.array(SIZE) / 2).max(), 0.35)
+
+
 class Command(unittest.TestCase):
+    def run_command(self, folder: Path, source, wanted, accepted) -> int:
+        """`twin` through `run`, on one made-up item in place of the game."""
+        files = {"i.art": small(wanted), "p.art": small(source)}
+        pictures = SimpleNamespace(game=SimpleNamespace(tables={"paper": {1: "p.art"}, "inventory": {1: "i.art"}}), picture=lambda file, palette: core.image(files[file]))
+        (folder / "in").mkdir(exist_ok=True)
+        core.image(accepted).save(folder / "in" / "paper-1.png")
+        (folder / "list.tsv").write_text("number\tset\tfile\tkind\n1\tinventory\ti.art\tdagger\n", encoding="utf-8")
+        args = item_batch.parser().parse_args(["twin", "--list", str(folder / "list.tsv"), "--only", "inventory:1", "--accepted", str(folder / "in"), "--out", str(folder / "out"), "--local-root", str(folder)])
+        with mock.patch("item_source.Pictures", return_value=pictures), mock.patch("schematic_items.Game"), mock.patch("schematic.checked_out_dir", side_effect=Path), contextlib.redirect_stdout(io.StringIO()):
+            return item_batch.run(args)
+
+    def test_a_refused_twin_leaves_no_picture_and_exit_1(self):
+        source = dagger()
+        wanted, _ = turned(source, slanting(), (60, 68))
+        other, _ = turned(dagger(guard=(8, 14)), slanting(), (60, 68))
+        strange = dagger(guard=(0, 24))
+        strange[: 24 * core.K] = np.roll(strange[: 24 * core.K], 5 * core.K, 1)
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            made = folder / "out" / "inventory-1.png"
+            self.assertEqual(self.run_command(folder, source, wanted, source), 0)
+            self.assertTrue(made.is_file())
+            with mock.patch.object(twin, "WENT_DARK", -1):                         # a check of the made picture fails: it is written to be looked at
+                self.assertEqual(self.run_command(folder, source, wanted, source), 1)
+            self.assertIn("are black", item_batch.read_metrics(folder / "out")["inventory-1"]["failures"][0])
+            self.assertTrue(made.is_file())
+            self.assertEqual(self.run_command(folder, strange, other, strange), 1)
+            self.assertFalse(made.exists(), "the picture of the earlier run")
+            self.assertIn("another drawing", item_batch.read_metrics(folder / "out")["inventory-1"]["failures"][0])
+            self.assertEqual(self.run_command(folder, source, wanted, source[:-core.K]), 1)
+            self.assertIn("not 4 times", item_batch.read_metrics(folder / "out")["inventory-1"]["failures"][0])
+
     def test_a_twin_is_written_and_a_missing_one_is_named(self):
         source = dagger()
         wanted, _ = turned(source, slanting(), (60, 68))

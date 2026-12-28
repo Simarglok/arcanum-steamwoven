@@ -354,7 +354,8 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
 
 
 def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> int:
-    """`<set>-<number>.png` from the accepted master of the item's other view, one row after the other. Where the two originals are two drawings nothing is written, only the numbers."""
+    """`<set>-<number>.png` from the accepted master of the item's other view, one row after the other. Where the two originals are two drawings no picture is
+    written, and one of an earlier run is taken away: a file in `out` always passed the last run's fit."""
     from PIL import Image
     import item_core as core
     import item_twin
@@ -363,6 +364,7 @@ def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> 
         other = "paper" if row.set == "inventory" else "inventory"
         file, path = pictures.game.tables[other].get(row.number), accepted / f"{other}-{row.number}.png"
         entry = {"file": row.file, "palette": row.palettes[0], "made": f"twin of {other}-{row.number}"}
+        (out / f"{row.stem}.png").unlink(missing_ok=True)
         if not file or not path.is_file():
             entry["failures"] = [f"no accepted {path}"]
         else:
@@ -370,10 +372,11 @@ def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> 
                 master = core.rgba(image)
             twin, wanted = core.rgba(pictures.picture(file, 0)), core.rgba(pictures.picture(row.file, row.palettes[0]))
             if master.shape[:2] != (twin.shape[0] * core.K, twin.shape[1] * core.K):
-                raise ValueError(f"{path}: {master.shape[1]}x{master.shape[0]}, not {core.K} times {twin.shape[1]}x{twin.shape[0]}")
-            matrix = item_twin.fit(twin, wanted)
-            measured = item_twin.measure(twin, wanted, matrix)
-            entry |= {"turn": measured["numbers"], "failures": [f"another drawing, not a twin: {text}" for text in measured["gates"]]}
+                entry["failures"] = [f"{path}: {master.shape[1]}x{master.shape[0]}, not {core.K} times {twin.shape[1]}x{twin.shape[0]}"]
+            else:
+                matrix = item_twin.fit(twin, wanted)
+                measured = item_twin.measure(twin, wanted, matrix)
+                entry |= {"turn": measured["numbers"], "failures": [f"another drawing, not a twin: {text}" for text in measured["gates"]]}
             if not entry["failures"]:
                 picture, result = item_twin.make(master, core.K, matrix, wanted)
                 out.mkdir(parents=True, exist_ok=True)

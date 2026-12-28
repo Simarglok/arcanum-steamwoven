@@ -107,15 +107,15 @@ The worn and the inventory picture of an item are often one rendering, turned, m
 python3 -B tools/steamwoven_ui/item_batch.py twin --list docs/ui/item-pictures.tsv --only paper:153 --accepted DIR --out DIR
 ```
 
-1. **Is it one drawing?** The two originals are laid over each other by a turn with a slight perspective, from 24 directions, plain and mirrored. It is one drawing when they overlap by at least 0.85, the outlines are at most 1.25 units apart (95th percentile) and the far side is not under 0.65 of the near one. Otherwise nothing is written: the picture waits for another service. Do not loosen the limits; a stretched twin shows a guard from the wrong side.
+1. **Is it one drawing?** The two originals are laid over each other by a turn with a slight perspective, from 24 directions, plain and mirrored. It is one drawing when they overlap by at least 0.85, the outlines are at most 1.25 units apart (95th percentile) and the far side is not under 0.65 of the near one. Otherwise only the numbers are written: the picture waits for another service. Do not loosen the limits; a stretched twin shows a guard from the wrong side.
 2. **One resampling** of the accepted master through that turn, moved and sized a little so that a pommel or a guard ends inside the frame.
 3. **The light is the original's own.** A highlight does not turn with the item: the twin's broad light is taken off and the original's put in, the strokes stay. The first way, a plain shift of the colour, left lit wood and steel black; the mean colour did not see it, so `went_dark` counts such units (limit 2).
-4. **Look at what the twin cannot show**: the end of a pommel, a ring seen from another side, the colours of small parts. A small part may be drawn by hand from the original's pixels, and the sheet says so.
+4. **Look at what the twin cannot show**: the end of a pommel, a ring seen from another side, the colours of small parts. Where the turn bends a straight part, lay the parts of the painter's full-size result one by one at their places in the original, each with one resampling, and say so on the sheet.
 
 | Refused picture | Outlines, units | Result |
 | --- | --- | --- |
 | stiletto, inventory 53 | 0.75 | made from the worn 53 |
-| finely crafted dagger, inventory 54 | 0.75 | made from the worn 54, mirrored; pommel, rings and grip redrawn by a script of the task; its guard is more arched than the original's, as in the twin |
+| finely crafted dagger, inventory 54 | 0.75 | one drawing by its outline, but the turn alone gave a tilted, arched guard and brown streaks on the blade, so a script of the task put it together from the parts of the twin at its full size: blade, grip with rings, middle of the guard, its end, stones and claws, each through a turn of its own |
 | Mystic Great Sword, worn 153 | 0.56 | made from the inventory 153 |
 | Sword of Sickness, worn 142 | 1.76 | another service: guard and pommel ring are seen from another side |
 | hexed dagger, worn 46 | 2.25 | another service: open rings of the guard and gold lines on the blade, which the inventory picture does not show |
