@@ -32,6 +32,10 @@ internal sealed class HeroKitTables
     public IReadOnlyList<SessionGridMoveItem?>? GridMove { get; private set; }
     /// <summary>The art numbers on the ground.</summary>
     public IReadOnlyList<uint?>? Art { get; private set; }
+    /// <summary>The art number on the ground of the kit item <paramref name="entity"/> ("kit:N", counted from 1); null for any other item.</summary>
+    internal uint? ArtOf(string entity) =>
+        entity.StartsWith("kit:", StringComparison.Ordinal) && int.TryParse(entity.AsSpan(4), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && Art is { } kit && number <= kit.Count ? kit[number - 1] : null;
     /// <summary>The weights of the weapons that an attack throws.</summary>
     public IReadOnlyList<int?>? ThrowWeight { get; private set; }
     /// <summary>The spells.</summary>

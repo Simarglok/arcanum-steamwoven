@@ -48,17 +48,17 @@ public sealed class SpellEyeCandyRealDataTests
         }
     }
 
-    // TT8 (0x4BCB70): what a fired native trap (30000..30006) plays on its triggerer, entry 3 * n of the trap list; a shot's (30002) is a sound with no picture, the bow.
+    // TT8 (0x4BCB70): what a fired native trap (30000..30006) plays on its triggerer (entry 3 * n of the trap list) and on each victim (3 * n + 1); a shot's (30002) is a sound with no picture, the bow.
     [TestMethod, TestCategory("RealData")]
-    public void The_installed_trap_shot_fires_with_a_sound_and_no_picture()
+    public void The_installed_traps_fire_with_these_pictures_and_sounds()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required for the opt-in eye-candy check; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var table = SpellEyeCandyTable.OpenTrap(stack).Table!;
-        var fired = Enumerable.Range(0, 7).Select(n => $"{30000 + n}:{(table.At(3 * n) is { } e ? $"{(e.Art is null ? "-" : "art")}/{e.Sound}" : "none")}").ToArray();
-        Console.WriteLine(string.Join(' ', fired));
-        Assert.AreEqual("30002:-/4060", fired[2]);
+        string Of(int place) => string.Join(' ', Enumerable.Range(0, 7).Select(n => table.At(3 * n + place)).Select((e, n) => $"{30000 + n}:{(e.Art is null ? "-" : e.Flags)}/{e.Sound}/{e.Light}"));
+        Assert.AreEqual("30000:-/-1/ 30001:Foreground, Translucent, Animates/24095/1 30002:-/4060/ 30003:-/4080/ 30004:Foreground, Translucent, Animates/24095/1 30005:Foreground, Background, Translucent, Animates/24105/1 30006:Foreground, Background, Translucent, Animates/-1/1", Of(0), "triggerer");
+        Assert.AreEqual("30000:-/-1/ 30001:Foreground, Translucent, Animates/-1/ 30002:-/-1/ 30003:-/-1/ 30004:Foreground, Translucent, Animates/-1/ 30005:-/-1/ 30006:-/-1/", Of(1), "victim");
     }
 
     [TestMethod, TestCategory("RealData")]

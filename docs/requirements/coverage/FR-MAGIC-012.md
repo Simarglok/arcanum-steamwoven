@@ -56,8 +56,6 @@ An NPC, a companion and a creature made while playing show the cast effect on th
 
 Eye candy has no tint and no autoscale ([#5770](https://github.com/Simarglok/arcanum-steamwoven/issues/5770), parked: no installed entry carries either flag).
 
-The weapon pane draws no icons and no hover description (no issue).
-
 ## Documents
 
 [Magick implementation plan](../../research/magic-implementation-plan.md), [Technology research](../../research/technology-evidence.md#the-window-and-its-gate-fr-item-018-fr-magic-012), [Technology degrees](../../world/tech-degrees-runtime.md), [schematics window](../../world/schematic-window-runtime.md), [cast in the viewer](../../world/spell-cast-host.md#the-viewer-arc-magic-015), [eye candy](../../world/spell-cast-host.md#eye-candy-arc-magic-017), [missile and turn](../../world/spell-cast-host.md#the-missile-arc-magic-018), [spell panel](../../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053)

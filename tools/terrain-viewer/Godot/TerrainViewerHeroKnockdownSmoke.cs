@@ -97,9 +97,11 @@ public partial class ViewerToolsApp
                 void Step() { Frame(); SyncAreaInventory(); }
                 Step();
                 var pools = Pools();
+                var cries = _cuePlays.GetValueOrDefault("hero dying");
                 Require(session.Kill(session.Version, SessionLifeTarget.Hero).Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the standing hero is killed");
                 for (var i = 0; i < 100 && _heroKnockdown is not { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }; i++) Step();
                 Require(_heroKnockdown.Stage == AreaKnockdownStage.Falling && Pools() == pools, $"the dying hero falls and its pool waits: {_heroKnockdown.Stage} {Pools()} of {pools}");
+                Require(_audio is null || _cuePlays.GetValueOrDefault("hero dying") == cries + 1, $"the dying hero is heard once: {_cuePlays.GetValueOrDefault("hero dying")} after {cries}, last {_cueNotice}");
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
                 Step(); Step();
                 Require(_heroKnockdown.Stage == AreaKnockdownStage.Standing && Pools() == pools + 1, $"the hero raised in its fall stands over its pool: {_heroKnockdown.Stage} {Pools()} of {pools + 1}");
