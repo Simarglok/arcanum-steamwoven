@@ -459,6 +459,20 @@ public sealed class RestockStateTests
     }
 
     [TestMethod]
+    public void A_held_event_of_an_npc_that_joined_the_hero_ends_at_the_next_window()
+    {
+        using var owner = Owner(seed: Window("smith"));
+        Schedule(owner, "smith");
+        Show(owner, "box");
+        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single().Postponed);
+        Assert.AreEqual(0, Fire(owner, new ScriptWorld("box")).Restocks.Count, "held");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "smith").Disposition);
+        Show(owner, "box");
+        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });
+        Assert.AreEqual(0, owner.QueryRestocks().Count);
+    }
+
+    [TestMethod]
     public void An_event_of_an_npc_the_hero_leads_does_not_wait_for_another_window()
     {
         using var owner = Owner(seed: Window("smith"));

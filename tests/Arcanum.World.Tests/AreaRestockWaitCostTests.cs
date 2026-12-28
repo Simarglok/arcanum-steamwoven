@@ -16,7 +16,7 @@ public sealed class AreaRestockWaitCostTests
     private const int JourneyHours = 240, PlayFrames = 3_600, FrameMs = 16;
     private const uint GeneratedOnce = RestockRules.GeneratedOnceFlag;
 
-    private sealed record Cost(int Firings, int MostInOneFrame, double JourneyMs, double WorstStepMs, double PlayMs, int Pending);
+    private sealed record Cost(int Firings, int MostInOneFrame, double JourneyMs, double WorstStepMs, double PlayMs, double WindowMs, int Pending);
 
     // A window that lists none of the holders; ten days on the world map in one-hour steps, then a minute of ordinary play at 60 frames a second.
     private static Cost Measure(IReadOnlyList<string> holders)
@@ -51,7 +51,12 @@ public sealed class AreaRestockWaitCostTests
         var travelled = journey.Elapsed.TotalMilliseconds;
         var play = Stopwatch.StartNew();
         for (var frame = 0; frame < PlayFrames; frame++) Frame();
-        return new(firings, most, travelled, worst, play.Elapsed.TotalMilliseconds, session.QueryRestocks().Count);
+        var played = play.Elapsed.TotalMilliseconds;
+        // Another window that lists none of them: every event is looked up once more, and none fires.
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), new([], []) { Window = true }).Failure);
+        play.Restart();
+        Frame();
+        return new(firings, most, travelled, worst, played, play.Elapsed.TotalMilliseconds, session.QueryRestocks().Count);
     }
 
     private sealed class Screen : IAreaRestockScreen
@@ -95,7 +100,8 @@ public sealed class AreaRestockWaitCostTests
         var all = Measure(holders);
         Console.WriteLine($"restock holders: containers={containers} (generated once, never waiting: {once}) npcs={npcs} total={holders.Count}");
         foreach (var (name, cost) in new[] { ("no event", none), ("all waiting", all) })
-            Console.WriteLine($"{name}: firings={cost.Firings} mostInOneFrame={cost.MostInOneFrame} journey={cost.JourneyMs:F1} ms worstStep={cost.WorstStepMs:F2} ms play of {PlayFrames} frames={cost.PlayMs:F1} ms");
+            Console.WriteLine($"{name}: firings={cost.Firings} mostInOneFrame={cost.MostInOneFrame} journey={cost.JourneyMs:F1} ms worstStep={cost.WorstStepMs:F2} ms play of {PlayFrames} frames={cost.PlayMs:F1} ms first frame of another window={cost.WindowMs:F2} ms");
+        Assert.AreEqual((114, 96), (containers, npcs), "the census changed: update docs/world/barter-runtime.md");
         Assert.AreEqual((holders.Count, holders.Count), (all.Firings, all.Pending));
     }
 }

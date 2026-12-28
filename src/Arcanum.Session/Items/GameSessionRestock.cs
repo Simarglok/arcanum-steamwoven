@@ -257,13 +257,15 @@ public sealed partial class GameSessionOwner
 
     private readonly RestockWaits _restockWaits = new();
 
-    // A due restock event that waits for its holder's window stays in the queue, unasked and unlogged, until the attached lists change and one lists the holder. A destroyed holder's event is let go, to end.
+    private bool LedOrDead(string holder) => QueryPcLeader(holder) is not null || QueryNpcDeadByLife(holder);
+
+    // A due restock event that waits for its holder's window stays in the queue, unasked and unlogged, until the attached lists change and one lists the holder. The event of a holder that is destroyed, dead or led by the hero is let go, to end (RK3).
     private bool RestockHeld(GameEvent due)
     {
         if (due.Kind != SessionEventKinds.Restock || due.Payload.Values[1] != SessionEventKinds.RestockWindowDelayMs) return false;
         if (_restockWaits.Asked(due.Sequence, _inventory.SeedGeneration)) return true;
         var holder = due.Payload.Entities[0];
-        if (ObjectDestroyed(new(holder.Map), holder.Code) || RestockListing(holder.Code) is var (_, seed) && seed.Holders.ContainsKey(holder.Code)) return false;
+        if (ObjectDestroyed(new(holder.Map), holder.Code) || LedOrDead(holder.Code) || RestockListing(holder.Code) is var (_, seed) && seed.Holders.ContainsKey(holder.Code)) return false;
         _restockWaits.Add(due.Sequence, _inventory.SeedGeneration);
         return true;
     }
@@ -304,7 +306,7 @@ public sealed partial class GameSessionOwner
         // The attached list is a window of the main map without this holder, or the holder is a companion dismissed here whose home list nobody read: the original restocks it where it stands, this event waits until its list is shown. One the
         // hero leads or a dead one gets nothing wherever it is (RK3).
         if (!seed.Holders.ContainsKey(entity.Code) && (seed.Source.Window || QueryEntityChanges(entity.Code, EntityAwayProperty).Any(away => away.Value == map.RuntimeMap)))
-            return QueryPcLeader(entity.Code) is null && !QueryNpcDeadByLife(entity.Code) ? Postpone(none, window: true) : Report(none, []);
+            return LedOrDead(entity.Code) ? Report(none, []) : Postpone(none, window: true);
         // Any other object the host does not know is missing, and nothing happens.
         if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind)) return Report(none, []);
         var holder = GeneratedFacts(stock, entity.Code, facts);
