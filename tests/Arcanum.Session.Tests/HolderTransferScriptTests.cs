@@ -183,7 +183,7 @@ public sealed class HolderTransferScriptTests
         DialogParticipantId pc = new(1), npc = new(2);
         var name = owner.QueryItemName("kit:2", owner.QueryHeroKit().Single(item => item.Entity == "kit:2").Kind.Name);
         var virgil = Hosted(owner, "virgil", C(ScrCatalogue.Action.ReturnSkipDefault));
-        var port = new SessionDialogItemTakePort(owner, pc, who => who == npc ? "virgil" : null, Accept, scripts: virgil);
+        var port = new SessionDialogItemTakePort(owner, pc, who => who == npc ? "virgil" : null, _ => Accept, scripts: virgil);
         Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new TakeItemCommand(npc, pc, name)));
         CollectionAssert.DoesNotContain(List(owner, "virgil"), "kit:2");
     }

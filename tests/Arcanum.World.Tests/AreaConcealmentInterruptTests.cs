@@ -56,6 +56,54 @@ public sealed class AreaConcealmentInterruptTests
         }
     }
 
+    // Ledger ST1, R6478-3 (0x45EE90, 0x45EFA0): without a crouch ART the call ends after its interrupt; the host answers for the body the critter has now.
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_follower_without_a_crouch_art_is_interrupted_and_sneaks_under_Steamwoven_only(RuleMode mode, bool sneaks)
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        f.Session.SelectRules(mode);
+        f.Session.ForceJoinParty(f.Session.Version, f.B);
+        var asked = new List<AreaAiAttackArtRequest>();
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f), new AreaAiNpc(f.B, f.RowB, new(40, 10))])
+            with { AttackArt = (npc, wanted) => { asked.Add(wanted); return npc.Entity == f.B ? AreaAiAttackArt.NoFile(wanted) : null; } });
+        host.Frame(0);
+        Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the follower has a run");
+
+        Toggle(f, host);
+
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Hero));
+        Assert.AreEqual(sneaks, f.Session.IsConcealed(SessionCombatant.Critter(f.B)));
+        Assert.AreEqual(sneaks, host.Find(f.B)!.Concealed, "what its gait and an observer's check read");
+        Assert.AreEqual(sneaks ? AiExecutorRules.ConcealedAnimation : 0, host.ShownAnimation(f.B));
+        Assert.AreEqual(0, Runs(f, f.B).Length, "the interrupt comes first");
+        if (!sneaks) Assert.AreEqual(new AreaAiAttackArtRequest(AiExecutorRules.ConcealedAnimation, 0, 0), asked.Single(wanted => wanted.Animation == AiExecutorRules.ConcealedAnimation));
+    }
+
+    [TestMethod]
+    public void A_hero_whose_shape_has_no_crouch_art_does_not_sneak_under_Original()
+    {
+        var f = AreaAiHostRebindTests.Open();
+        using var _ = f;
+        f.Session.SelectRules(RuleMode.Original);
+        var shaped = true;
+        var host = f.Build(f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]) with { HeroHasCrouchArt = () => !shaped });
+        host.Frame(0);
+
+        Toggle(f, host);
+        Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Hero));
+        shaped = false;
+        Toggle(f, host);
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Hero));
+        Toggle(f, host);
+        shaped = true;
+        host.Retire();
+        f.Session.ToggleHeroConcealment(f.Session.Version);
+        Assert.IsTrue(f.Session.IsConcealed(SessionCombatant.Hero), "a retired host is not asked");
+    }
+
     [TestMethod]
     public void Clearing_in_combat_mode_starts_the_fidget_of_the_hero_and_of_its_follower()
     {

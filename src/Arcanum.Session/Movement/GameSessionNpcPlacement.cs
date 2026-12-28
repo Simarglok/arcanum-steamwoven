@@ -82,15 +82,24 @@ public sealed partial class GameSessionOwner
     /// lists it. A value already recorded is no change. The place is saved with the session, so a load, a map change or a window move stands the NPC
     /// where it was left; an entity that is not a mobile object (`oid:`) or a cell or facing outside the packing is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>).
     /// ARC-RENDER-5384: <paramref name="offset"/> is the pixel offset kept with the place in the same change; null leaves the field as it is.
+    /// The body of a companion the host has again (it died in the group) is recorded on its companion cell.
+    /// A critter the session created that is walked by the host after it left the party loses the companion cell it had there, so its next join and the residency read this place (ARC-WORLD-6229); a map NPC's group keeps driving it by that cell.
     /// </summary>
     public GameSessionMutationResult RecordNpcPlace(GameSessionVersion expected, SessionMapId map, string entity, CellCoord world, NeighborDirection facing, (int X, int Y)? offset = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
         if (!SessionValidation.Entity(entity) || !entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal) || !SessionNpcPlacement.Fits(world, facing) || offset is { } far && !SessionNpcOffset.Fits(far)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (offset is { } kept)
-            return ApplyChanges(expected, null, [new(map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing)), new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept))]);
-        return SetMapChange(expected, map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing));
+        // One record (ARC-COMBAT-6228): a companion's own (npc.cell, on the map it stands on) is the one kept up to date, as every record of its group clears npc.pos. A critter the session created has its walked place as that record, so the companion cell goes (ARC-WORLD-6229).
+        var place = SessionNpcPlacement.Encode(world, facing);
+        var companionCell = MapChangeKey.ForEntity(entity, CompanionCellProperty);
+        var companion = QueryMapChange(map, companionCell) is not null;
+        var created = SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter;
+        if (!companion && offset is null) return SetMapChange(expected, map, SessionNpcPlacement.Key(entity), place);
+        List<MapChangeEdit> edits = [new(map, SessionNpcPlacement.Key(entity), companion && !created ? null : place)];
+        if (companion) edits.Add(new(map, companionCell, created ? null : place));
+        if (offset is { } kept) edits.Add(new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept)));
+        return ApplyChanges(expected, null, edits);
     }
 
     /// <summary>The place recorded for the NPC, or null when none is (it stands on its map data's cell) or the value is unreadable.</summary>

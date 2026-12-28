@@ -315,7 +315,7 @@ direct branch stays inside `.text`.
 | --- | --- | --- | --- |
 | RK15 | regeneration 0x463E20 (0x464069..0x46407E), best items 0x4654F0 | After the line loop (also when it ran no line: a set without lines or one the getter left empty, RK6–RK7), an object whose type (read at the start) is 16 (NPC) calls 0x4654F0 with a null target (two zero words); a PC (type 15) is not dressed here. A source of 0 jumps from the clear to the end (0x4640B0) before it, so such a regeneration dresses nobody. 0x4654F0 calls 0x465170 for slots 1000 to 1008 in increasing order with the object and the target passed through, as at the pre-made hero's start (WB6), so the choice is WB1–WB5 for the NPC. A container's flag and source clearing (RK10) follows at 0x464081 and does not concern an NPC. | Original |
 
-The session runs it in `FireRestock` after each NPC regeneration that is not `Unsupported` (`Regenerated` or `Cleared`), with the host's
+The session runs it in the answer to `IRestockPort.Regenerate` (`GameSessionRestock.cs`) after each NPC regeneration that is not `Unsupported` (`Regenerated` or `Cleared`), with the host's
 wearer, chooser and item facts, and records what the NPC wears (`inventory.npcWorn`, snapshot schema 57); an item the session made for
 the NPC is then worn in the session's lists, a seed item it took off is in its pack.
 

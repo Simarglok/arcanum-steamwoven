@@ -278,6 +278,15 @@ public sealed class SessionCritterCombat
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts with { Traits = traits },
         Loaded, Experience, Monstrous, Level, _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
 
+    /// <summary>The same NPC asleep or awake (critter flag 0x1000) as the session's written flags have it over the map data's: a sleeper seated in a bed in play is asleep to the checks too.</summary>
+    internal SessionCritterCombat WithWrittenSleep(SessionObjectFlags written)
+    {
+        var flags = (written.CritterSet & Sleeping) != 0 ? _flags | CombatantFlags.Sleeping : (written.CritterCleared & Sleeping) != 0 ? _flags & ~CombatantFlags.Sleeping : _flags;
+        return flags == _flags ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
+            _storedResistances, _ownLight, flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
+            _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = UnarmedBody, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };
+    }
+
     internal SessionCritterCombat WithUnarmedBody(UnarmedBodySpell body) => body == UnarmedBody ? this : new(Entity, _stats, _worn, _basicSkills, _techSkills, _baseArmorClass,
         _storedResistances, _ownLight, _flags, _material, _criticalBody, _race, _gender, Facts, Loaded, Experience, Monstrous, Level,
         _natural, KillFacts, _sheet, StoredEffects, _laid) { UnarmedBody = body, DataSpellFlags = DataSpellFlags, SpeedShift = SpeedShift, SectorAptitude = SectorAptitude, MonstrousBits = MonstrousBits };

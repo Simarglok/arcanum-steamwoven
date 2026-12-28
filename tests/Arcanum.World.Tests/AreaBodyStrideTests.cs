@@ -313,7 +313,7 @@ public sealed class AreaBodyStrideTests
     }
 
     // Every live question answered neutrally, but the body's timing.
-    private sealed class Live : ICompanionBodiesLive, IAiSceneLive
+    internal sealed class Live : ICompanionBodiesLive, IAiSceneLive
     {
         public GaitTiming? Timing { get; set; }
         public string? Asked { get; set; }

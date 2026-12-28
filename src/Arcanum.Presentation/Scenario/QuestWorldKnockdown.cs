@@ -68,7 +68,7 @@ public sealed partial class QuestWorld
     public int HeroStops => _knockdownLive?.Stops ?? 0;
 
     // The viewer's NpcAnimationClip: the hero's stun from its body's ART (only after a knockdown was asked for), an NPC's poses read from its body's visual; null ends the goal at once.
-    private AreaAiScene WithKnockdown(AreaAiScene scene) => scene with { AnimationClip = StunClip, AttackArt = ActionArt, HeroIdle = _fidgets is null ? scene.HeroIdle : HeroIdle };
+    private AreaAiScene WithKnockdown(AreaAiScene scene) => scene with { AnimationClip = StunClip, AttackArt = ActionArt, HeroHasCrouchArt = () => (_extraArt ??= new(_stack)).HeroHasCrouchArt(Session), HeroIdle = _fidgets is null ? scene.HeroIdle : HeroIdle };
 
     private AiAnimationClip? StunClip(string entity, int animation)
     {

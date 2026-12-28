@@ -74,6 +74,39 @@ public sealed class AreaCritterArmedArtCensusRealDataTests
         Assert.AreEqual(0, differ.Count, "a body would be timed by another ART than the one it is drawn with");
     }
 
+    /// <summary>The bodies the concealment 0x45EE90 refuses under the Original rules (ledger ST1, R6478-3): the dog among them, no race's body, and none that is drawn crouching.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_installed_bodies_without_a_crouch_art_are_animals_automata_and_unique_npcs()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var tables = new[] { AreaMappingRole.MonsterNames, AreaMappingRole.UniqueNpcNames }
+            .ToDictionary(role => role, role => AreaObjectArt.ReadNameTable(stack.Read(stack.Resolve(AreaObjectArt.MappingPath(role)).Winner!).Bytes!)!);
+        string? Name(AreaMappingRole role, int number) => tables[role].GetValueOrDefault(number);
+        var arts = new AreaCritterArtFiles(Name, path => stack.Resolve(path).Winner is not null, (path, count) => stack.Resolve(path).Winner is { } winner ? stack.ReadStart(winner, count).Bytes : null);
+        var sources = stack.Plan.SearchOrder.Where(s => s.Kind == ContentSourceKind.Archive).Select((s, i) => (Key: new AreaInputKey(AreaSourceRole.Archive, i), s.Path)).ToDictionary(s => s.Key, s => s.Path);
+        using var archives = new AreaArtArchives();
+        var differ = new List<string>();
+        // Null: the body has no stand, so nothing wears it.
+        bool? Crouches(uint body)
+        {
+            if (AreaCreatedCritterArt.Load(body, sources, Name, archives).Visual is not { } visual) return null;
+            var has = arts.Armed(body, new(AreaBodyMoveArt.Concealed, 0, 0)) is not { Missing: true };
+            if (has == (AreaBodyMoveArt.LoadArmed(visual, sources[visual.Entry.Source], AreaBodyMoveArt.Concealed, 0, 0, archives).Status == AreaBodyMoveStatus.ArtMissing)) differ.Add($"0x{body:X8}");
+            return has;
+        }
+        var races = Enumerable.Range(0, 10).SelectMany(n => Enumerable.Range(0, 9).Select(a => Crouches((2u << 28) | ((uint)(n & 1) << 27) | ((uint)(n / 2) << 24) | ((uint)a << 20)))).ToArray();
+        string[] Without(AreaMappingRole role, uint art, int shift) =>
+            [.. tables[role].Where(row => Crouches(art | ((uint)row.Key << shift)) == false).Select(row => row.Value).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+        var monsters = Without(AreaMappingRole.MonsterNames, 12u << 28, 23);
+        var unique = Without(AreaMappingRole.UniqueNpcNames, 13u << 28, 20);
+        Console.WriteLine($"crouch races={races.Count(r => r == true)} without={races.Count(r => r == false)} monsters-without={monsters.Length} [{string.Join(",", monsters)}] unique-without={unique.Length} [{string.Join(",", unique)}]");
+        Assert.AreEqual(0, differ.Count, "the rule and the drawing disagree: " + string.Join(",", differ));
+        Assert.IsTrue(races.Any(r => r == true) && races.All(r => r != false), "every race's body crouches");
+        Assert.AreEqual((23, 25), (monsters.Length, unique.Length));
+    }
+
     /// <summary>The stealth walk every installed body is drawn with, for every weapon part and shield it can show, is the file its step is timed by (#6340).</summary>
     [TestMethod, TestCategory("RealData")]
     public void Every_installed_stealth_walk_is_drawn_from_the_art_that_times_it()

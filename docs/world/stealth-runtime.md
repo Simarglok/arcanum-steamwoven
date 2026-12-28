@@ -12,7 +12,7 @@ Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md
 
 - The retail 1.0.7.4 `Arcanum.exe`, read statically per the [original executable check](../research/original-executable-check.md)
   by two independent readers: rows ST1–ST6 of the [verification ledger](../research/ledger/skills.md#stealth-arc-skills-008).
-  They agree on every row (ST1's hotkey refusal of a stunned or paralysed PC was read by one reader only). No rule-mode switch.
+  They agree on every row (ST1's hotkey refusal of a stunned or paralysed PC was read by one reader only). One rule-mode switch, for a body without a crouch ART (below).
 - Sight, hearing and the margin's terms: [AW1–AW12](../research/ledger/npc-ai.md#npc-ai-awareness-arc-res-056).
 
 ## Rules
@@ -20,6 +20,7 @@ Snapshot schema 35. Requirements: [FR-AI-002](../requirements/story-social-ai.md
 | Rule | Behaviour (original) | API |
 | --- | --- | --- |
 | Toggle (ST1) | The hero's concealment turns to the opposite and every follower in the follower list takes the new state; a waiting NPC has left that list and is not touched (HK2); no check, action points, fate or experience; refused for a dead or unconscious hero. | `ToggleHeroConcealment` |
+| No crouch ART (ST1, R6478-3) | Original: a critter whose body has no crouch ART (a dog, an automaton, a hero in the shape of an animal), or none for the weapon and shield it shows, keeps its flag clear, able to act or not, each of the group asked for itself; a hero without one does not start to sneak while its followers do. Steamwoven conceals it (`MissingCrouchArtPreventsConcealment`, [rule modes](rule-modes.md)). | `AskCrouchArt`, answered by the AI host for the body the critter has now |
 | Join, leave (ST2) | A new or unwaited follower takes the hero's state; one that leaves (dismissed or by loyalty) or begins waiting (the wait is a leave, ARC-COMBAT-4116) loses it, a waiter with its follower tree. A wait that runs out writes nothing (ARC-COMBAT-4126). | `JoinParty`, `ForceJoinParty`, `UnwaitParty`, `LeaveParty` |
 | End (ST4) | A dialog's start ends the hero's and that NPC's; an attack on the hero or on an NPC the hero leads (following or waiting) ends the hero's and the follower list's, even when it misses; a waiting victim's stays, and so does an attacker outside the victim's party (the hero attacking its own follower is in it and loses its own). Nothing else ends it (not a map change or a load). | `BeginReactionConversation`, `AttackCritter` |
 | Gait (ST3) | Below expert the stealth walk and no run; an expert the ordinary walk and no run; a master runs while it has fatigue. | `StealthRules.Gait` |
@@ -49,7 +50,7 @@ that is concealed is drawn in the crouch (animation 5) with the weapon and shiel
 
 - The observers: the AI host's sight and hearing checks ask `HeroProwlingMargin` for a concealed hero (ARC-AI-1518, so the target scan, witnesses and the unseen master prowler rule see it); a concealed follower asks `NpcProwlingMargin` (ARC-AI-1560: its own prowling level and training from the sheet the session levelled it to, its own light and worn armour's silent-move terms, its blindness and crippled limbs; not the local PC's effectiveness) and carries the concealed and master-prowler facts (the original's 0x45EDE0 takes any critter); worn armour's silent-move adjustments are saved since schema 106 (ARC-AI-1578; a save of schema 105 or older restores them as 0, because the older save held none); the examine lines (ST6)
   and script condition 51 are not wired.
-- Not modelled: the refusal to conceal a critter without a crouch art (ST1, #6484), the hotkey's refusal of a stunned or paralysed PC (ST1, one reader only), the stealth gait of a follower the AI host does not hold, summoned NPCs created concealed (ST2), the right-click and goal
+- Not modelled: the hotkey's refusal of a stunned or paralysed PC (ST1, one reader only), the stealth gait of a follower the AI host does not hold, summoned NPCs created concealed (ST2), the right-click and goal
   54 ends (ST4), NPC attacks on the hero (no NPC attack path yet), the 2 action points per step in a turn-based round and the light
   avoidance of the path search (ST3), the shadow (ST6), the multiplayer records.
 

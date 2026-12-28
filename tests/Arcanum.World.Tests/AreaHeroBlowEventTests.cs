@@ -32,12 +32,20 @@ public sealed class AreaHeroBlowEventTests
         internal Dictionary<AreaObjectKey, CellCoord> Cells = [];
         internal Func<AreaObjectKey, AreaCombatTarget?> Critter = _ => null;
         internal readonly List<string> Stopped = [];
+        /// <summary>The flights and the missile of a weapon that flies, and how it is thrown (null: it is no thrown weapon).</summary>
+        internal AreaProjectileFlights? Flights;
+        internal SessionThrow? Throw;
+        internal AttackOutcome? Outcome;
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             switch (method!.Name)
             {
                 case "get_AiBuilt": return Ai;
+                case "get_Flights": return Flights;
+                case nameof(IHeroStrikeLive.ShotFlight) when Flights is not null: return (1, 10);
+                case nameof(IHeroStrikeLive.HeroThrow): return Throw;
+                case nameof(IHeroStrikeLive.ShotPending): Outcome = ((SessionAttackResult)args![0]!).Resolution?.Outcome; return null;
                 case "get_Combat": return Combat;
                 case nameof(IHeroStrikeLive.HeroLineOfFire): return Line;
                 case nameof(IHeroStrikeLive.TargetOf): return Critter((AreaObjectKey)args![0]!);
@@ -107,18 +115,19 @@ public sealed class AreaHeroBlowEventTests
         }
 
         // A weapon on the ranged path; the ports give it no missile.
-        public void WieldBow()
+        public void WieldBow() { Wield(CombatSkill.Bow); Assert.IsTrue(AreaHeroBlows.RangedPath(F.Session.QueryHeroAttack())); }
+
+        public void Wield(CombatSkill skill)
         {
             var kind = new SessionItemKind(SessionItemType.Weapon, 6049, 7013, 7014);
             var item = F.Session.CreateItemForHero(F.Session.Version, kind, _ => SessionInsertVerdict.Accepted).Item!;
             var values = new EquipmentItem
             {
                 Kind = EquipmentItemKind.Weapon, HitPoints = 1000, MaxHitPoints = 1000,
-                Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Range = 10, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15 },
+                Weapon = new EquipmentWeapon { Skill = skill, Range = 10, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15 },
             };
             Assert.AreEqual(GameSessionDisposition.Changed,
                 F.Session.Equip(F.Session.Version, item, EquipmentSlot.Weapon, new SessionWearableItem(kind, [], false, values), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
-            Assert.IsTrue(AreaHeroBlows.RangedPath(F.Session.QueryHeroAttack()));
         }
 
         // The whole hit step on the aimed scenery; what stopped the line.
@@ -130,8 +139,37 @@ public sealed class AreaHeroBlowEventTests
             return _live.Stopped;
         }
 
+        // One blow at NPC A with a weapon that flies; whether the check decided a hit.
+        public bool Shoot(bool thrown)
+        {
+            _live.Flights = new AreaProjectileFlights(_ports);
+            _live.Throw = thrown ? new(15) { Target = Beside } : null;
+            var target = F.Combat.Target(F.Session, F.A)!;
+            AreaHeroBlows.Critter(_ports, F.Session, new(target, target.Build.Combat!, null), new(target, target.Build.Combat!, null), 1, new(0, false));
+            var shot = F.Session.QueryShotsInFlight().Single();
+            Assert.AreEqual(thrown, F.Session.QueryThrownShot(shot) is not null);
+            return _live.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
+        }
+
         public (DangerState State, string? Focus) Follower => F.Session.QueryDanger(F.B) is var danger ? (danger.State, danger.Focus?.Entity) : default;
         public void Dispose() => F.Dispose();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_hit_that_flies_is_told_at_the_shot_for_an_arrow_and_only_at_the_strike_for_a_thrown_weapon(bool thrown)
+    {
+        for (var attempt = 0; attempt < 300; attempt++)
+        {
+            using var scene = new Scene(RuleMode.Steamwoven, Far, Beside);
+            scene.Wield(thrown ? CombatSkill.Melee : CombatSkill.Bow);
+            for (var spent = 0; spent < attempt; spent++) scene.F.Session.Roll("test.spend", 1, 100);
+            if (!scene.Shoot(thrown)) continue;
+            Assert.AreEqual(thrown, scene.Host.TraceOf(scene.F.A)?.Event is null);
+            return;
+        }
+        Assert.Fail("no hit within the bounded run");
     }
 
     [TestMethod]

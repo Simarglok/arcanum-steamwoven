@@ -24,7 +24,7 @@ public sealed class AreaAiShotTests
     private static readonly CellCoord HeroCell = new(14, 20), NpcCell = new(10, 20);
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
-    private static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
+    internal static string Entity(int index) => "oid:" + Key(index).ObjectIdSha256;
     private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
     private static AreaFieldValue Array(int slot, params long[] values) =>
         new(slot, AreaPresence.Array, AreaValueOrigin.Instance, null, [.. values.Select((value, key) => new AreaSparseElement(key, [value]))], null);
@@ -56,7 +56,7 @@ public sealed class AreaAiShotTests
         ], true, true, true);
 
 
-    private sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Bow);
+    internal sealed record Scene(GameSessionOwner Session, AreaAiHost Host, string Npc, string Bow);
 
     /// <summary>ARC-AI-1655: an item script host for the NPC pickup tests: one script (print line 1 with the entry type 6, then return run default or skip default) on item 2 at one point; the NPC line is answered as text.</summary>
     internal sealed class PickupScripts : ISessionItemScriptHost
@@ -145,7 +145,7 @@ public sealed class AreaAiShotTests
             Openable = new SessionOpenableBaseline(Arcanum.Simulation.Locks.OpenableKind.Container, 0, 0, 0),
         }), null, null, null);
 
-    private static Scene Open(Func<string, string, SessionShot, CellCoord, CellCoord, bool>? launch, bool bystander = false, AreaObjectRecord? blockerRow = null,
+    internal static Scene Open(Func<string, string, SessionShot, CellCoord, CellCoord, bool>? launch, bool bystander = false, AreaObjectRecord? blockerRow = null,
         Func<AreaObjectRecord, AreaObjectAttackTarget?>? objectTarget = null, Func<string, AreaObjectRecord, SessionShot, CellCoord, CellCoord, bool>? launchAtObject = null,
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult, AreaStrikeWeapon?>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
@@ -905,7 +905,7 @@ public sealed class AreaAiShotTests
     }
 
     // ARC-AI-1309: the item search's ground. A loose weapon is a bow-shaped row (type 5) with the item flags and worth the search reads (fields 36 and 40) lying at a cell of the seed.
-    private static (AreaObjectRecord Row, SessionSeedItem Seed) Loose(int index, CellCoord at, uint flags = 0, int worth = 1, SessionItemType type = SessionItemType.Weapon, int weight = 3, int[]? scripts = null)
+    internal static (AreaObjectRecord Row, SessionSeedItem Seed) Loose(int index, CellCoord at, uint flags = 0, int worth = 1, SessionItemType type = SessionItemType.Weapon, int weight = 3, int[]? scripts = null)
     {
         return (Item(index, 0, flags, weight, worth, -1), new SessionSeedItem(Entity(index), new(BowKind with { Type = type, Prototype = BowPrototype + index }, weight, 0, -1, type == SessionItemType.Ammo ? 5 : null, scripts ?? []) { AmmoType = type == SessionItemType.Ammo ? 0 : null }, at));
     }

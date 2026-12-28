@@ -168,10 +168,12 @@ public partial class ViewerToolsApp
         // An item on the game cursor (no window): a same-map teleport puts it back.
         var refusedLift = HoldItemOnGameCursor(plain, "talk-teleport smoke");
         require(refusedLift is null && GameCursorItemForSelfTest == plain, "an item of the hero's is on the game cursor: " + refusedLift);
+        _itemSounds.Clear();
         var here = _mapTransfers!.Map;
         var at = here.Chart.ToWorld(AreaSmokeStandable(here, ((AreaGridSession)_worldActor.Session!).State.CommittedCell, 4));
         await ApplyScriptTeleportAsync(new(new(here.RuntimeMap, SessionEventKinds.PlayerEntity), 4998, checked((int)at.X), checked((int)at.Y)), require);
         require(GameCursorItemForSelfTest is null, "the item on the game cursor went back");
+        RequireHeardItemSounds("a teleport with an item on the game cursor", $"drop {plain}");
         results.Add(new { Window = "game cursor", PutBack = true });
         return results;
 

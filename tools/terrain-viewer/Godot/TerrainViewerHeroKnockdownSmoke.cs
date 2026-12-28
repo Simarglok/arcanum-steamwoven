@@ -134,9 +134,13 @@ public partial class ViewerToolsApp
             // Lying, the hero takes no press and does not walk on the stick.
             var cell = grid.State.CommittedCell;
             var dropsBefore = _worldClickDrops;
+            var heldDown = HoldForPutBackSounds(session);
             WorldRouteClick(Screen(far!.Value));
             Require(_worldRouteClick == "ignored (the hero is down)" && !HeroWalking, $"a ground press while down does nothing: {_worldRouteClick}");
             Require(_worldClickDrops == dropsBefore + 1 && _worldClickDropReason == _worldRouteClick, "ARC-INPUT-3133: the dropped press is counted with its reason");
+            Require(_gameCursorItem is null, "the press of a lying hero puts the held item back");
+            if (heldDown is not null) RequireHeardItemSounds("a press of a lying hero", $"drop {heldDown}");
+            GD.Print($"ARC-UI-6493 put back by a lying hero's press: {heldDown ?? "not driven (nothing to lift)"}");
             for (var i = 0; i < 20; i++) Frame(new Vec2(1, 0));
             Require(grid.State.CommittedCell == cell && grid.State.Phase == MovementPhase.Settled && _heroKnockdown.Stage == AreaKnockdownStage.Down, $"the stick did not move the lying hero: {cell} -> {grid.State.CommittedCell}");
 
