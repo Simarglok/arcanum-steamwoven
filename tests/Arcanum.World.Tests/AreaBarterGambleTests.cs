@@ -340,6 +340,121 @@ public sealed class AreaBarterGambleTests
         Assert.IsTrue(won && lost);
     }
 
+    private static GameSessionOwner BoltGambler(bool original, bool wins, int gold = 1000)
+    {
+        for (ulong seed = 0; seed < 600; seed++)
+        {
+            var session = Session(5, gold: gold, seed: seed, bolts: true);
+            if (original) session.SelectRules(RuleMode.Original);
+            Barter(session, [], MerchantSkill(3, 0)).Open();
+            if (wins ? session.QueryGamblingRoll() is <= 90 : session.QueryGamblingRoll() is >= 96) return session;
+            session.Dispose();
+        }
+        throw new AssertFailedException("no seed throws the wanted roll");
+    }
+
+    private static int Units(GameSessionOwner session, string item) => session.QueryAmmo(item)?.Units ?? 0;
+
+    // 0x578AEA to 0x578B69 (ledger R6496-1): the chosen count moves on a win, and a loss pays the unit price for it.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_bet_on_a_stack_asks_and_stakes_the_chosen_units(bool original)
+    {
+        using var winner = BoltGambler(original, wins: true);
+        var changes = new List<int>();
+        var barter = Barter(winner, changes, MerchantSkill(3, 0));
+        var price = barter.CheckGamble("bolts").Price;
+        var stake = barter.AskStake("bolts");
+        Assert.AreEqual((20, "bolts", original), (stake!.Line.Count, stake.Line.Entity, stake.Thrown is not null));
+        var won = barter.Gamble("bolts", 3, stake.Thrown);
+        Assert.AreEqual((true, true, 0, 1000, "line0"), (won.Settled, won.Won, won.Paid, winner.QueryGold(), won.Text));
+        Assert.AreEqual((17, 3), (Units(winner, "bolts"), winner.QueryHeroAmmo().Sum(stack => winner.QueryAmmo(stack.Entity)!.Value.Units)));
+        CollectionAssert.AreEqual(new[] { GamblingRules.WonReaction(stake.Line.Worth, 3, ReactionRules.Category(50)) }, changes, "the merchant minds the units it lost");
+
+        using var loser = BoltGambler(original, wins: false);
+        var losing = Barter(loser, [], MerchantSkill(3, 0));
+        var asked = losing.AskStake("bolts")!;
+        var lost = losing.Gamble("bolts", 3, asked.Thrown);
+        Assert.AreEqual((true, false, 3 * price, 1000 - 3 * price, $"line1 {3 * price}"), (lost.Settled, lost.Won, lost.Paid, loser.QueryGold(), lost.Text));
+        Assert.AreEqual(20, Units(loser, "bolts"), "a loss moves none");
+        Assert.IsNull(losing.Gamble("bolts", 21).Bet, "more than the stack is no bet");
+        Assert.IsNull(losing.Gamble("bolts", 0).Bet);
+    }
+
+    [TestMethod]
+    public void A_single_item_a_refused_ware_and_a_stack_of_one_are_not_asked()
+    {
+        using var session = BoltGambler(original: true, wins: true);
+        var barter = Barter(session, [], MerchantSkill(3, 0));
+        var before = (session.Version, session.QueryGamblingRoll());
+        Assert.IsNull(barter.AskStake("axe"));
+        Assert.IsNull(barter.AskStake("vest"), "the gate refuses the worn vest");
+        Assert.IsNull(barter.AskStake("kit:1"));
+        Assert.IsNull(Barter(session, [], null).AskStake("bolts"), "no gambler");
+        Assert.AreEqual(before, (session.Version, session.QueryGamblingRoll()), "nothing is thrown for a bet that is not asked");
+        Assert.IsTrue(barter.Buy("bolts", 19).Moved);
+        Assert.IsNull(barter.AskStake("bolts"), "one unit is staked at once");
+    }
+
+    // 0x578FAE: the coins are asked for the chosen units, so a hero who cannot pay the stack stakes a part of it; equal coins do.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_coins_cover_the_chosen_units_not_the_stack(bool original)
+    {
+        int price;
+        using (var asked = Session(5, bolts: true)) price = Barter(asked, [], MerchantSkill(3, 0)).CheckGamble("bolts").Price;
+        foreach (var wins in new[] { true, false })
+        {
+            using var session = BoltGambler(original, wins, gold: 4 * price);
+            var barter = Barter(session, [], MerchantSkill(3, 0));
+            var (roll, stake) = (session.QueryGamblingRoll(), barter.AskStake("bolts")!);
+            var refused = barter.Gamble("bolts", 5, stake.Thrown);
+            Assert.AreEqual((false, $"line4 {5 * price}", 4 * price, 20), (refused.Settled, refused.Line, session.QueryGold(), Units(session, "bolts")));
+            Assert.AreEqual(original, session.QueryGamblingRoll() != roll || stake.Thrown is not null, "Original has used the roll up, Steamwoven keeps it");
+            if (original) continue;
+            var settled = barter.Gamble("bolts", 4, barter.AskStake("bolts")!.Thrown);
+            Assert.AreEqual((true, wins, wins ? 4 * price : 0), (settled.Settled, settled.Won, session.QueryGold()));
+            Assert.AreEqual(roll, settled.Bet!.Check!.Check.Roll, "the roll kept through the refusal decides");
+        }
+    }
+
+    // Cancel and 0 end the question without a bet: nothing is called after AskStake.
+    [TestMethod]
+    public void An_unsettled_bet_uses_up_the_roll_and_the_fate_point_in_Original_alone()
+    {
+        foreach (var original in new[] { false, true })
+        {
+            using var session = BoltGambler(original, wins: false);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.GrantHeroFatePoint(session.Version).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ArmHeroFate(session.Version, FateKind.Gambling).Disposition);
+            var barter = Barter(session, [], MerchantSkill(3, 0));
+            var before = (session.Version, session.QueryRandom().Draws, session.QueryGold());
+            var stake = barter.AskStake("bolts")!;
+            Assert.AreEqual(!original, session.HeroFateArmed(FateKind.Gambling));
+            Assert.AreEqual((original ? 2 : 0, original ? 1 : 0), ((int)(session.QueryRandom().Draws - before.Item2), (int)(session.Version.Revision - before.Item1.Revision)));
+            Assert.AreEqual((before.Item3, 20), (session.QueryGold(), Units(session, "bolts")));
+            if (original) Assert.AreEqual((stake.Thrown!.Check!.NextGamblingRoll, true, true), (session.QueryGamblingRoll(), stake.Thrown.FateUsed, stake.Thrown.Check.Success));
+            else Assert.IsNull(stake.Thrown);
+        }
+    }
+
+    // A won item without room: the original has thrown by then too.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_won_stake_without_room_uses_up_the_roll_in_Original_alone(bool original)
+    {
+        using var session = BoltGambler(original, wins: true);
+        var barter = new AreaBarter(session, new AreaInventoryHost([], _ => SessionInsertVerdict.NoRoom), Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity,
+            () => MerchantSkill(3, 0), Line);
+        var (draws, revision) = (session.QueryRandom().Draws, session.Version.Revision);
+        var result = barter.Gamble("axe");
+        Assert.AreEqual((false, true), (result.Settled, result.Won));
+        Assert.AreEqual((original ? 2 : 0, original ? 1 : 0), ((int)(session.QueryRandom().Draws - draws), (int)(session.Version.Revision - revision)));
+    }
+
     [TestMethod]
     public void A_refused_gate_runs_nothing_and_says_nothing()
     {

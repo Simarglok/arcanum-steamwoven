@@ -294,6 +294,7 @@ public partial class ViewerToolsApp
             var firstBuy = BuyCheapest();
             var firstOwner = firstShop.Owner!;
             await ShopQuantitySmokeAsync();
+            await ShopBetQuestionSmokeAsync(firstShop);
             // ARC-UI-069: the shop in the original's look; its Back clicked in the art.
             await ShopArtForSmoke(Require, back: true);
             Require(_mainMenu!.Window == AreaMenuWindow.CharacterEditor && CharacterEditorShown && _mainMenu.Creation!.Kit is null, "the shop's Back returned to the editor");
