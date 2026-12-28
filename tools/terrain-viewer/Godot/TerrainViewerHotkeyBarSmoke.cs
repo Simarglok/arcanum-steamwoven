@@ -57,7 +57,7 @@ public partial class ViewerToolsApp
                 GetViewport().PushInput(new InputEventMouseMotion { Position = start, GlobalPosition = start });
                 _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
                 if (at != away) GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-                // ARC-UI-6452: the rest is told here, so none comes frames later, when a pane has opened.
+                // The rest is told here, so none comes frames later, when a pane has opened.
                 _gameBarPanel?.RestForSelfTest();
             }
             var hovers = new List<string>();

@@ -3,7 +3,7 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-UI-6452 (R6445-5, R6452-1): the bars' names and the pane's change come when the pointer has rested 36 ms.</summary>
+/// <summary>The bars' names and the pane's change come when the pointer has rested 36 ms (R6445-5, R6452-1).</summary>
 [TestClass]
 public sealed class PointerRestTests
 {

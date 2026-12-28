@@ -94,7 +94,7 @@ public partial class ViewerToolsApp
             Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
             PostMessage(AreaLevelMessages.Encumbrance(4, texts), "smoke message");
             Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "an entry took the window back");
-            // ARC-UI-6452 (R6445-5): the window changes with the pointer's rest, not with a move.
+            // The window changes with the pointer's rest, not with a move (R6445-5).
             Move(empty + new Vector2(0, 30) * panel.Factor);
             Require(!panel.RestForSelfTest(0) && !_messageLog.PaneMode, "a move over the strip left the window to the log");
             Rest();

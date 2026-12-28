@@ -23,7 +23,7 @@ internal static class AreaGameBarPanelProbes
 
     internal static string HoverTextForSelfTest(this AreaGameBarPanel self) => self._messageLog.HoverTextForSelfTest();
 
-    /// <summary>ARC-UI-6452: the pointer has rested for <paramref name="milliseconds"/> since the motion just pushed, with no frame between (a frame can take the hover away). False when that is no rest yet, or none is waited for.</summary>
+    /// <summary>The pointer has rested for <paramref name="milliseconds"/> since the motion just pushed, with no frame between (a frame can take the hover away). False when that is no rest yet, or none is waited for.</summary>
     internal static bool RestForSelfTest(this AreaGameBarPanel self, long milliseconds = Arcanum.Presentation.Hud.PointerRest.RestMilliseconds)
     {
         var told = false;

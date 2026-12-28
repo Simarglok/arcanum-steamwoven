@@ -1,7 +1,7 @@
 namespace Arcanum.Presentation.Hud;
 
 /// <summary>
-/// ARC-UI-6452 (ledger R6452-1): the pointer coming to rest, as the original's polled mouse tells it to the in-game filter (0x4FF5A0, mouse event 7): once, when
+/// The pointer coming to rest (ledger R6452-1), as the original's polled mouse tells it to the in-game filter (0x4FF5A0, mouse event 7): once, when
 /// <see cref="RestMilliseconds"/> have passed since the last move, and again only after another move. Times are milliseconds of one real-time clock. Godot-free,
 /// caller-serialized.
 /// </summary>

@@ -242,7 +242,7 @@ public partial class ViewerToolsApp
                 Require(_gameBar.Hovered != button && _gameBarPanel!.FrameForSelfTest(button) == 0, $"{button} goes Idle when the GUI drags the held press off it: {pointer.State()}");
                 SendButton(away, false);
                 Require(_gameBar.Held is null, $"the GUI gives the release outside to {button}, which took the press: {pointer.State()}");
-                // ARC-UI-6452 (0x538220): dragged onto another button, that one takes the pointer with the first move after the release.
+                // Dragged onto another button, that one takes the pointer with the first move after the release (0x538220).
                 var other = button == AreaBarButton.Logbook ? AreaBarButton.Map : AreaBarButton.Logbook;
                 var there = _gameBarPanel!.ButtonCentreForSelfTest(other);
                 Move(at); SendButton(at, true);
@@ -456,7 +456,7 @@ public partial class ViewerToolsApp
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
             // ARC-UI-3902: the motion's enter runs inside the push, so the hover is read at once (the frames the ARC-UI-3108 wait ran were where the engine took it away).
-            // ARC-UI-6452 (R6445-5): the entering lights the button only; the name comes with the pointer's rest.
+            // The entering lights the button only; the name comes with the pointer's rest (R6445-5).
             Move(character);
             Require(_gameBar.HoverMessage is not null && panel.HoverTextForSelfTest() == "", $"the entering writes no name: '{panel.HoverTextForSelfTest()}'");
             Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a move is no rest");
