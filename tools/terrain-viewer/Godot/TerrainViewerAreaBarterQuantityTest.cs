@@ -93,17 +93,17 @@ public partial class ViewerToolsApp
             Require(unit > 0 && gold == 1000 && MerchantBolts() == 20, "the stack is for sale");
 
             // A right release asks the receiver before the question (R6261-4): a stack without room stays, unasked and unpaid.
-            void RefusedRightRelease(AreaInventoryDropKind kind, string item, Func<object?> units)
+            void RefusedRightRelease(AreaInventoryDropKind kind, string item, string large, int rows, Func<object?> units)
             {
                 var (coins, held, revision, quote) = (owner.QueryGold(), units(), owner.Version, _barterText.Quote);
-                owner.AttachItemArtSizes((entity, _) => entity == item ? (320u, (InventoryGridRules.ContainerRows + 1) * 32u) : null);
+                owner.AttachItemArtSizes((entity, _) => entity == large ? (320u, (uint)rows * 32u) : null);
                 BarterDrop(new(kind, new(item, null, 0)));
                 owner.AttachItemArtSizes((entity, placed) => InventoryItemArtSize(owner, entity, placed));
                 Require(!panel.Asking && Equals(units(), held) && owner.QueryGold() == coins && owner.Version == revision && _barterText.Quote == quote && _barterText.Message.StartsWith("refused:", StringComparison.Ordinal),
-                    $"a right-released {item} without room stays: {_barterText.Message}");
+                    $"a right-released {item} without room stays: {_barterText.Message}, quote {_barterText.Quote}, revision {owner.Version.Revision}");
             }
-            RefusedRightRelease(AreaInventoryDropKind.Buy, "bolts", () => MerchantBolts());
-            RefusedRightRelease(AreaInventoryDropKind.Sell, owner.QueryHeroKit().Single().Entity, () => owner.QueryHeroKit().Count);
+            RefusedRightRelease(AreaInventoryDropKind.Buy, "bolts", "bolts", InventoryGridRules.CritterRows + 1, () => MerchantBolts());
+            RefusedRightRelease(AreaInventoryDropKind.Sell, owner.QueryHeroKit().Single().Entity, "axe", InventoryGridRules.CritterRows, () => owner.QueryHeroKit().Count);
 
             // Buy: the press asks (mode 13 over the barter window, count 0 of 20); nothing has moved; the frame and the buttons do nothing (QW6).
             panel.BuyButtonsForSelfTest().Single(button => button.Text.StartsWith("Buy: bolts", StringComparison.Ordinal)).EmitSignal(BaseButton.SignalName.Pressed);
