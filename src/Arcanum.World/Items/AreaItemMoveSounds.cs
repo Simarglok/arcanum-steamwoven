@@ -26,6 +26,10 @@ public static class AreaItemMoveSounds
     /// ammunition (0x579232).</summary>
     public static ItemSoundAction Counted(SessionItemType type) => type == SessionItemType.Ammo ? ItemSoundAction.Pickup : ItemSoundAction.Drop;
 
+    /// <summary>Whether a release on the use icon puts the item back with its drop sound, before the use and whatever comes of it: always but for a usable item whose use is a throw, which in the own window goes onto
+    /// the game cursor silently.</summary>
+    public static bool UseIcon(AreaItemUseFacts? facts, bool ownWindow) => !ownWindow || facts is not { CanUseBox: true, UseIsThrow: true };
+
     /// <summary>Whether a settled bet plays the drop sound again: the item won moves to the hero (0x579B60, 0x579422); a lost bet moves nothing, and won ammunition is silent.</summary>
     public static bool WonBet(bool won, SessionItemType? type) => won && type is not (null or SessionItemType.Ammo or SessionItemType.Gold);
 }

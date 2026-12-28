@@ -42,6 +42,13 @@ public partial class ViewerToolsApp
             .FirstOrDefault(pair => pair.Item is not null && _barter.CanTrade(view, pair.Line, false) && AreaBarterArtLayout.ItemRect(pair.Item, area.LootScroll) is not null);
         Require(asked.Item is not null, "the merchant shows a stack of ammunition she can buy");
         var rect = AreaBarterArtLayout.ItemRect(asked.Item!, area.LootScroll)!.Value;
+        // The shop's wares have rows on no shown map: a right release before any lift sounds too, then asks how many.
+        _itemSounds.Clear();
+        area.RightReleaseAt(new(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f));
+        for (var frame = 0; frame < 8 && !panel.Asking; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Require(panel.Asking, "the right release asks how many");
+        RequireHeardItemSounds("a right release in the opening shop", $"lift {asked.Item!.Entity}", $"drop {asked.Item.Entity}");
+        panel.CancelQuantity();
         // With a kit (ARC_STEAMWOVEN_KIT) its look is asked too, at the size whose step the kit holds; any other size is the run's own.
         var window = GetWindow();
         var (scaleMode, scaleAspect, scaleSize, scaleFactor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);

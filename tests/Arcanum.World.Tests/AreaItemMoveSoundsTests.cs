@@ -32,6 +32,17 @@ public sealed class AreaItemMoveSoundsTests
     }
 
     [TestMethod]
+    public void TheUseIconPutsTheItemBackWithItsSoundUnlessTheOwnWindowThrowsIt()
+    {
+        var bomb = new AreaItemUseFacts("bomb", AreaItemUseFacts.GenericType, AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag, 0, false, false);
+        Assert.IsFalse(AreaItemMoveSounds.UseIcon(bomb, ownWindow: true), "lifted for a throw");
+        Assert.IsTrue(AreaItemMoveSounds.UseIcon(bomb, ownWindow: false), "another holder's window throws nothing");
+        Assert.IsTrue(AreaItemMoveSounds.UseIcon(bomb with { ItemFlags = AreaItemUseFacts.UseIsThrowFlag }, ownWindow: true), "an item that cannot be used");
+        Assert.IsTrue(AreaItemMoveSounds.UseIcon(bomb with { ItemFlags = AreaItemUseFacts.CanUseBoxFlag }, ownWindow: true), "a plain use");
+        Assert.IsTrue(AreaItemMoveSounds.UseIcon(null, ownWindow: true), "facts that do not read");
+    }
+
+    [TestMethod]
     public void CoinsDropAndAmmunitionIsPickedUpAfterTheirCountAndOnlyAWonItemSoundsAgain()
     {
         Assert.AreEqual(ItemSoundAction.Drop, AreaItemMoveSounds.Counted(SessionItemType.Gold));

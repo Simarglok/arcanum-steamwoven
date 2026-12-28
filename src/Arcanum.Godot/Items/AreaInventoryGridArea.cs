@@ -34,7 +34,7 @@ public partial class AreaInventoryGridArea : Control
     public event Action<AreaInventoryDrop>? DropRequested;
     /// <summary>A left press took this item onto the cursor (0x5755A0).</summary>
     public event Action<string>? ItemLifted;
-    /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view was clicked, a question or another mode came.</summary>
+    /// <summary>The held item went back without a release in the window (0x575770): the window closed, its round view or one of its buttons was clicked, a question or another mode came.</summary>
     public event Action<string>? ItemWentBack;
     /// <summary>ARC-UI-025: a right release with nothing held on an item of the doll or the grid (ARC-UI-032: the release, IW5).</summary>
     public event Action<AreaInventoryHeld>? UseRequested;
@@ -653,7 +653,8 @@ public partial class AreaInventoryGridArea : Control
     /// </summary>
     private void ReleaseOn(PressButton button)
     {
-        (Held, _overGamble) = (null, false);
+        PutBack();
+        _overGamble = false;
         if (button.Stat is not null) return;
         ButtonSound(button.Button, Arcanum.Presentation.AreaGameBarLayout.ReleaseSound);
         // The app re-renders or changes the window: after this input event returns.

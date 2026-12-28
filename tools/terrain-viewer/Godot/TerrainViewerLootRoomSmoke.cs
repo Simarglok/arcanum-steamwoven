@@ -151,7 +151,7 @@ public partial class ViewerToolsApp
                 _itemSounds.Clear();
                 loot.RightReleaseAt(new(spot.X + spot.Width / 2f, spot.Y + spot.Height / 2f));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                RequireItemSounds($"a right release on {full.Entity} without room");
+                RequireHeardItemSounds($"a right release on {full.Entity} without room");
             }
 
             // A second Take all changes nothing for the plain items: the room did not grow.

@@ -9,19 +9,20 @@ namespace Arcanum.TerrainViewer;
 internal sealed partial class ViewerSound
 {
     internal int _dropSounds;
-    /// <summary>The item sounds asked for last, also without a sound output: the tools compare them.</summary>
-    internal readonly Queue<(string Item, ItemSoundAction Action)> _itemSounds = new();
-    // Which prototype an item has that neither the map nor the hero's kit names (the wares of the opening shop); set with the window that shows it.
-    private Func<string, int?>? _itemPrototype;
+    /// <summary>The item sounds asked for last, also without a sound output, with the sound's id (null: the item's facts do not read, nothing sounds): the tools compare them.</summary>
+    internal readonly Queue<(string Item, ItemSoundAction Action, int? Id)> _itemSounds = new();
+    // Which prototype an item has that neither the map nor the hero's kit names (the wares of the opening shop): one answer for each window that shows items.
+    private readonly List<Func<string, int?>> _itemPrototypes = [];
     // The item a one-click take asked for, until its move is answered: such a take has no lift and no release of its own.
-    private string? _clicked;
+    private (string Item, SoundItem? Facts)? _clicked;
     private InventoryMutationResult? _answered;
 
     /// <summary>A window's doll and grid sounds from now on: an item lifted plays its pickup sound, one that goes back by itself its drop sound.</summary>
     internal void SoundItemsOf(AreaInventoryGridArea area, Func<string, int?> prototype)
     {
-        area.ItemLifted += item => { _itemPrototype = prototype; PlayTakenItemSound(item); };
-        area.ItemWentBack += item => { _itemPrototype = prototype; PlayReleasedItemSounds(item); };
+        _itemPrototypes.Add(prototype);
+        area.ItemLifted += PlayTakenItemSound;
+        area.ItemWentBack += item => PlayReleasedItemSounds(item);
     }
 
     /// <summary>A release of the held item, or a right release that moves the item under it at once: runs <paramref name="move"/> with the sounds that are not the move's own.</summary>
@@ -43,20 +44,28 @@ internal sealed partial class ViewerSound
         move(drop);
     }
 
-    /// <summary>A take by one click of a list's button: one pickup sound when the item came, for a stack after its count.</summary>
-    internal void TakeByClick(string item, Action<string> take) { _clicked = item; take(item); }
+    /// <summary>A take by one click of a list's button: one pickup sound when the item came, for a stack after its count (<paramref name="asking"/>: the count is still open).</summary>
+    internal void TakeByClick(string item, Action<string> take, Func<bool> asking)
+    {
+        _clicked = (item, DropSoundFacts(item));
+        take(item);
+        if (!asking()) _clicked = null;
+    }
+
+    /// <summary>The count was cancelled: the click took nothing.</summary>
+    internal void ForgetClick() => _clicked = null;
 
     /// <summary>What the session answered to a move between two holders.</summary>
     internal void MoveAnswered(string item, InventoryMutationResult result)
     {
         _answered = result;
-        if (_clicked == item && result.Disposition == GameSessionDisposition.Changed) PlayTakenItemSound(item);
+        if (_clicked is { } clicked && clicked.Item == item && result.Disposition == GameSessionDisposition.Changed) PlayItemSound(item, clicked.Facts, ItemSoundAction.Pickup);
         _clicked = null;
     }
 
     /// <summary>The sound facts of an item about to move (read before the move): the coins sound as gold, null for an item whose facts do not read.</summary>
     internal SoundItem? DropSoundFacts(string item) => item == SessionHeroGrid.GoldEntity ? new SoundItem(0, 0, 0, SoundCueRules.GoldDescription)
-        : (EntitySounds(item) ?? (_itemPrototype?.Invoke(item) is { } prototype ? PrototypeSounds(prototype) : null)) is { } fields ? SessionSoundCues.Item(fields) : null;
+        : (EntitySounds(item) ?? (_itemPrototypes.Select(prototype => prototype(item)).FirstOrDefault(number => number is not null) is { } known ? PrototypeSounds(known) : null)) is { } fields ? SessionSoundCues.Item(fields) : null;
 
     /// <summary>An item's pickup sound: it was lifted, taken by one click, or came onto the cursor from its slot.</summary>
     internal void PlayTakenItemSound(string item) => PlayItemSound(item, DropSoundFacts(item), ItemSoundAction.Pickup);
@@ -65,8 +74,9 @@ internal sealed partial class ViewerSound
     internal void PlayItemSound(string item, SoundItem? facts, ItemSoundAction action)
     {
         if (_itemSounds.Count == 16) _itemSounds.Dequeue();
-        _itemSounds.Enqueue((item, action));
-        if (_audio is null || facts is null || SoundCueRules.Item(action, facts) is not { } cue) return;
+        var cue = facts is null ? null : SoundCueRules.Item(action, facts);
+        _itemSounds.Enqueue((item, action, cue?.Id));
+        if (_audio is null || cue is null) return;
         if (PlayInterfaceSound(cue.Id, action == ItemSoundAction.Drop ? "item dropped" : "item taken") && action == ItemSoundAction.Drop) _dropSounds++;
     }
 

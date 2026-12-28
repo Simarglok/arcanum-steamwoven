@@ -559,6 +559,13 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(cycles.SequenceEqual([1, 0]), "a release over the pressed button cycles (next, then previous); a release elsewhere does not: " + string.Join(",", cycles));
             Require(buttonSounds.Count(id => id == AreaGameBarLayout.PressSound) == 3 && buttonSounds.Count(id => id == AreaGameBarLayout.ReleaseSound) == 2, "press and release sounds: " + string.Join(",", buttonSounds));
+            // An item in hand goes back with its drop sound before the arrow acts (0x574FD0 calls 0x575770 first).
+            _itemSounds.Clear();
+            area.Hold(new("axe", null, 0));
+            area.PressAt(right); area.ReleaseAt(right);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.Held is null, "the arrow put the held axe back");
+            RequireItemSounds("an item in hand over a cycle arrow", "drop axe");
             // ARC-UI-3370 (IW48): the cycle and arrange buttons' frames by state.
             var frameStates = await ButtonFrameStatesAsync(area, AreaWindowButton.CycleLeft, AreaWindowButton.CycleRight, AreaWindowButton.Arrange);
             Require(frameStates == "PASS arts=757:3,758:3,340:2", frameStates);
@@ -758,9 +765,13 @@ public partial class ViewerToolsApp
             panel.DiagnosticSwitch = false;
 
             var (holeX, holeY) = AreaInventoryHole.Corner(AreaInventoryMode.Barter);
+            _itemSounds.Clear();
+            var last = panel.ArtView!.Grid.First(item => item.Entity != SessionHeroGrid.GoldEntity).Entity;
+            area.Hold(new(last, null, 0));
             area.ReleaseAt(new(holeX + 10, holeY + 10));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!BarterOpen, "a release on the round view closed the window");
+            RequireItemSounds("a held item over the round view", $"drop {last}");
             GD.Print("ARC-UI-5614 self-test held-window-buttons " + await HeldWindowButtonsForSelfTestAsync(heldFrame));
             return $"original look: quote, sell {paid} and buy {price} by drag, right-release sale {resale}, {wearMoves}, {slotSale}, {heroToggle}, switch, round-view close";
         }

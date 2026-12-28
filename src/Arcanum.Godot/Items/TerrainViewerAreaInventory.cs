@@ -320,7 +320,7 @@ public partial class TerrainViewerApp
         if (_inventoryPanel is not null) return;
         _inventoryPanel = new AreaInventoryPanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
         _inventoryPanel.CloseRequested += EndInventory;
-        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) _sound.TakeByClick(item, TakeFromBody); };
+        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) _sound.TakeByClick(item, TakeFromBody, () => _quantityMove is not null); };
         _inventoryPanel.TakeAllRequested += () => { if (!ContentsWindow) TakeAllFromBody(); };
         _inventoryPanel.ArrangeRequested += ArrangeFromWindow;
         _inventoryPanel.StatRequested += ShowStatLines;
@@ -602,7 +602,7 @@ public partial class TerrainViewerApp
                 return;
             case AreaInventoryDropKind.UseIcon:
                 // The item goes back to its place, with its sound unless it is lifted for a throw, and is used: at the hero with a Shift key held, with no target otherwise (IW6).
-                if (holder is not null || _inventoryHost.UseFacts(session, item, _areaKitUse) is not { CanUseBox: true, UseIsThrow: true }) _sound.PlayReleasedItemSounds(item);
+                if (AreaItemMoveSounds.UseIcon(_inventoryHost.UseFacts(session, item, _areaKitUse), holder is null)) _sound.PlayReleasedItemSounds(item);
                 UseHeroItem(item, AreaItemUseSource.UseIcon, Godot.Input.IsKeyPressed(Key.Shift));
                 return;
             default:

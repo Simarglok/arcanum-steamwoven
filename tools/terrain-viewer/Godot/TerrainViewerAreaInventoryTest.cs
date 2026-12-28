@@ -538,7 +538,7 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_areaSession.QueryPcInventory().Any(item => item.Entity == taken.Entity) && _areaSession.QueryPcInventory().Count == before + 1
                 && !panel.ViewForSelfTest!.LootGrid.Any(item => item.Entity == taken.Entity), "the release on the hero's grid took it: " + _inventoryStatus);
-            RequireItemSounds("an item dragged out of a body", $"lift {taken.Entity}", $"drop {taken.Entity}");
+            RequireHeardItemSounds("an item dragged out of a body", $"lift {taken.Entity}", $"drop {taken.Entity}");
             dragged = taken.Entity;
         }
         GD.Print($"ARC-UI-052 native-smoke loot-art PASS holder={view.Holder} image={view.HolderImage} grid={view.LootGrid.Count} drawn={drawn} not-in-grid={view.Loot.Count - view.LootGrid.Count} dragged={dragged}");
@@ -621,7 +621,7 @@ public partial class ViewerToolsApp
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_inventoryPanel._bar == new QuantityBar(0, coins), "the gold drop asks: " + _inventoryStatus);
                 InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
-                RequireItemSounds("coins on the drop icon: the release, then the count", $"lift {pile.Entity}", $"drop {pile.Entity}", $"drop {pile.Entity}");
+                RequireHeardItemSounds("coins on the drop icon: the release, then the count", $"lift {pile.Entity}", $"drop {pile.Entity}", $"drop {pile.Entity}");
                 var coin = LastQuantityMoveForSelfTest?.Item;
                 var lying = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == coin);
                 Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && lying is { Kind.Type: SessionItemType.Gold } && lying.Cell == session.QueryActor().Cell
@@ -731,7 +731,7 @@ public partial class ViewerToolsApp
         var placed = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == drop.Entity);
         Require(LastGroundDropForSelfTest is { Disposition: GameSessionDisposition.Changed } && placed is not null && placed.Cell == session.QueryActor().Cell
             && !session.QueryPcInventory().Any(item => item.Entity == drop.Entity), "the drop icon dropped the item on the hero's tile: " + _inventoryStatus);
-        RequireItemSounds("an item on the drop icon", $"lift {drop.Entity}", $"drop {drop.Entity}");
+        RequireHeardItemSounds("an item on the drop icon", $"lift {drop.Entity}", $"drop {drop.Entity}");
         var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == drop.Entity));
         var back = pile is null ? _inventoryHost!.PickUp(session, drop.Entity) : _inventoryHost!.Loot(session, pile.Entity, drop.Entity);
         Require(back.Disposition == GameSessionDisposition.Changed && session.QueryPcInventory().Any(item => item.Entity == drop.Entity), "taken back: " + back.Failure);
@@ -870,7 +870,7 @@ public partial class ViewerToolsApp
             Require(panel._bar == new QuantityBar(0, liftStack.Units), "the lift asks how many: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == liftStack.Entity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one unit is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
-            RequireItemSounds("ammunition onto the cursor: the put back, then the count", $"drop {liftStack.Entity}", $"lift {liftStack.Entity}");
+            RequireHeardItemSounds("ammunition onto the cursor: the put back, then the count", $"drop {liftStack.Entity}", $"lift {liftStack.Entity}");
             var cursor = _gameCursorItem!; _gameCursorItem = null;
             var from = HeroCellNow(liftGrid);
             var thrownAt = PerformHeroThrow(cursor, new(from.X + 3, from.Y));
@@ -902,7 +902,7 @@ public partial class ViewerToolsApp
             Require(panel._bar == new QuantityBar(0, coins), "the gold lift asks how many coins: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == SessionHeroGrid.GoldEntity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one coin is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
-            RequireItemSounds("coins onto the cursor: the put back, then the count", $"drop {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
+            RequireHeardItemSounds("coins onto the cursor: the put back, then the count", $"drop {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
             var coinCursor = _gameCursorItem!; _gameCursorItem = null;
             var coinFrom = HeroCellNow(goldGrid);
             var coinThrow = PerformHeroThrow(coinCursor, new(coinFrom.X + 3, coinFrom.Y));

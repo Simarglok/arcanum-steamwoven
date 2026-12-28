@@ -127,6 +127,7 @@ public partial class TerrainViewerApp
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);
+        _sound.ForgetClick();
         if (move.BarterSell is not null) { CancelBarterQuantity(move); return; }
         if (!InventoryOpen || !InventoryActive) return;
         _inventoryStatus = $"nothing moved: {move.Name} stays";

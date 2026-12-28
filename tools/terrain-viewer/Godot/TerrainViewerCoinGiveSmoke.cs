@@ -56,11 +56,11 @@ public partial class ViewerToolsApp
                 await CoinGiveCaptureAsync($"{panel.Holder}-{name}", require);
                 require(panel.Asking && _quantityMove is { GiveTo: { } to, Item: SessionHeroGrid.GoldEntity } asked && to == panel.Holder && asked.Units == gold,
                     $"a {name} of {gold} coins asks how many: {_inventoryStatus}");
-                RequireItemSounds($"a {name} of coins, before the count", $"lift {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
+                RequireHeardItemSounds($"a {name} of coins, before the count", $"lift {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
                 panel.PressQuantity(QuantityAction.Digit, Count);
                 if (accept) panel.AcceptQuantity(); else panel.CancelQuantity();
                 await Frames(() => _quantityMove is null);
-                RequireItemSounds("the answer to the count");
+                RequireHeardItemSounds("the answer to the count");
                 var moved = accept ? Count : 0;
                 require(!panel.Asking && session.QueryGold() == gold - moved && Lying() == before + moved,
                     $"{name}, {(accept ? "Accept" : "Cancel")}: {moved} coins in the holder ({before} -> {Lying()}, the hero {gold} -> {session.QueryGold()}): {_inventoryStatus}");
