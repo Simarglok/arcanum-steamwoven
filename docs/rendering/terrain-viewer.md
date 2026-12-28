@@ -1373,20 +1373,20 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   `ARC-UI-025 use item=… source=… step=…` and `ARC-UI-025 ground-drop item=… disposition=… cell=… pile=…`; the native smoke right-clicks
   a worn item (nothing), uses the first usable grid item when the hero holds one, drags a taken item onto *Drop* and takes it back
   (`ARC-UI-025 native-smoke drop-use PASS`).
-- **Quantity window (ARC-UI-029).** A dead NPC's gold pile or ammunition stack of more than one unit taken with its *Take* button,
-  and an ammunition stack of the hero's dropped (the *Drop* icon or button), first ask how many units move: a row above the doll
+- **Quantity window (ARC-UI-029).** A gold pile or an ammunition stack of the hero's with more than one unit, dropped (the *Drop* icon or button)
+  or given to a looted holder, first asks how many units move: a row above the doll
   shows "How many of NAME? COUNT of MAXIMUM" with *All*, *+1*, *-1*, *Accept* and *Cancel* (the original's bar mode 9,
   [ledger QW1–QW6](../research/ledger/ui-audio.md#quantity-window-arc-ui-029)). It starts at 0; the keypad digits append (capped
   at the stack), Backspace and Delete erase the last digit, Enter accepts, Escape and I cancel; the main-row digits do nothing.
   While it asks the rest of the window, the doll and the grid do nothing (QW6); closing the window cancels it. Accept with 0 moves
   nothing. The moves are the session's `TakeGoldFromNpc`, `TakeAmmoFromNpc`, (a junk pile's, ARC-UI-1328) `TakeGoldFromJunkPile`, `TakeAmmoFromJunkPile` and `DropHeroAmmo`
-  ([stack drop](../world/inventory-runtime.md#stack-drop-and-the-quantity-window-arc-ui-029)). *Take all* moves whole stacks
-  without asking, a gold pile too (QW1; a session without a hero refuses the gold, as it has none to hold it); a stack of one unit moves at once by the same stack path. The new stack keeps the moved
+  ([stack drop](../world/inventory-runtime.md#stack-drop-and-the-quantity-window-arc-ui-029)). A take from a dead NPC, a container or a junk pile and *Take all* move whole stacks
+  without asking, a gold pile too (QW1, R5773-1; a session without a hero refuses the gold, as it has none to hold it); a stack of one unit moves at once by the same stack path. The new stack keeps the moved
   stack's kind (the original makes the type's base prototype, QW5; every installed stack is one). A dead NPC with two gold piles
-  answers with its first pile (the session's `TakeGoldFromNpc`, NT1), so a take from the second asks with its coins but moves from
+  answers with its first pile (the session's `TakeGoldFromNpc`, NT1), so a take from the second moves its count from
   the first (no installed NPC holds two). The loot list
   shows a gold pile's coins (×N) and the header the hero's gold and its four ammunition counts (arrows, bullets, charges, fuel; IW9).
-  A junk pile's stacks ask the same way (ARC-UI-1328): the session moves the count and leaves the rest in the pile, which keeps its items and its dissolve rules (a window that shows it keeps it standing; closing it dissolves one item or none); a container's stacks asked since ARC-WORLD-101. NOT READY: the question in the barter window. **Art pane (ARC-UI-1884).** With the interface bars up and art 298 read, the question is the original's pane in the bottom strip
+  A junk pile's stacks are taken the same way (ARC-UI-1328); the pile keeps its other items and its dissolve rules (a window that shows it keeps it standing; closing it dissolves one item or none). NOT READY: the question in the barter window. **Art pane (ARC-UI-1884).** With the interface bars up and art 298 read, the question is the original's pane in the bottom strip
   instead of the diagnostic row ([QW3a](../research/ledger/ui-audio.md#quantity-window-arc-ui-029); `QuantityPaneRules`, `AreaQuantityPaneView`): the background art 298 over the message
   window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which sound on the press; up and down count on the press and at each repeat while held, ARC-UI-5598, the rest act on the release over them), the kind's icon at (269, 534) (an item art of
   place 2, `item_paper.mes`: gold, or the stack's ammunition type; none for a type the pane leaves unset) and the count in the roller font (art 25, black) at (404, 545), six
@@ -1417,7 +1417,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   session keeps at no location at the first free place; worn items left out, as the original's grid view), cut
   to the shown rows and scrolled by the mouse wheel (maximum 4 rows, a container 88), the Take all button (808) at (301, 47), and the
   hero's pack, grid, counts and boxes as in the own window (no doll, no weight lines). A body's item pressed and released on the hero's
-  grid is taken through the same path as its Take button (a stack asks how many; PROJECT: into the first free cells); released on a
+  grid is taken through the same path as its Take button (a stack whole; PROJECT: into the first free cells); released on a
   box (which shows the refused art 348 / 347) or elsewhere it goes back; ARC-UI-065: a right release on a body's item takes it the same
   way (IW36). The hero's item released on the holder's grid, or right-released, goes into the holder; more than one coin or unit of ammunition asks how many
   (`AreaLootMoves`, R5773), and the picture is no target. The debug mode's diagnostic

@@ -586,7 +586,7 @@ public partial class TerrainViewerApp
                 return;
             case AreaInventoryDropKind.Take:
                 // ARC-UI-052: the holder's item released on the hero's grid is taken as its Take button takes it (PROJECT: into the hero's
-                // first free cells, not the cell it was released on; a stack asks how many first, QW1).
+                // first free cells, not the cell it was released on).
                 GD.Print($"ARC-UI-052 loot drag take item={item} cell={drop.GridSlot?.ToString() ?? "-"}");
                 TakeFromBody(item);
                 return;
@@ -672,7 +672,7 @@ public partial class TerrainViewerApp
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder) return;
         // ARC-SKILLS-010: in steal mode a take is a theft of the whole item (no quantity window: the drag runs the steal at once).
         if (holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Steal, item); return; }
-        // ARC-UI-029: a gold pile or an ammunition stack of more than one unit asks how many first.
+        // A gold pile or an ammunition stack goes the stack path, whole and without a question (R5773-1).
         if (TakeStackFromBody(holder, item)) return;
         var result = _inventoryHost!.Loot(_areaSession!, holder, item);
         if (AreaInventoryHost.Moved(result)) _sound.PlayTakenItemSound(item);

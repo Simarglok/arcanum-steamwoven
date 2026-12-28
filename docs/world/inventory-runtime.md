@@ -1023,8 +1023,8 @@ targeting cursor of an item that needs a target (lockpicks excepted) and a trap 
 
 The original asks how many units of a gold or ammunition stack a move to another holder takes (interface mode 13,
 [ledger QW1–QW6](../research/ledger/ui-audio.md#quantity-window-arc-ui-029)). The rules of the question are
-`Arcanum.Presentation.Hud.QuantityBar` (engine-free): `Ask` says whether a move asks or how many it moves at once (one unit, a put
-into a looted holder and Take all move at once), `Open` starts at 0 with the stack's units as the maximum, `Apply` is a press (All,
+`Arcanum.Presentation.Hud.QuantityBar` (engine-free): `Ask` says whether a move asks or how many it moves at once (one unit, what
+the hero takes from a looted holder and Take all move at once), `Open` starts at 0 with the stack's units as the maximum, `Apply` is a press (All,
 up, down, a keypad digit capped at the maximum, Backspace or Delete). The host shows it and makes the move with the count accepted.
 
 - **Ammunition drop.** `DropHeroAmmo(expected, stack, count, newStackKind)` drops `count` units of one of the hero's ammunition stacks
