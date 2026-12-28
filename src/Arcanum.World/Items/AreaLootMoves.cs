@@ -29,6 +29,13 @@ public static class AreaLootMoves
         return session.NoteHeroTransferRefusal(given);
     }
 
+    /// <summary>How many coins or units the hero's stack holds: what a give may ask about.</summary>
+    public static int HeroUnits(GameSessionOwner session, string stack, SessionItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return kind.Type == SessionItemType.Gold ? session.QueryGold() : session.QueryAmmo(stack)?.Units ?? 0;
+    }
+
     /// <summary>
     /// The question of a right release before anything is lifted (0x574262 to 0x574430, R5773-4): the holder's insert check with the whole stack. The refusal, which the player reads, or null when the
     /// move may go on; no script has run and the no-drop flag was not asked.
