@@ -5,4 +5,4 @@ then asked for a creature that was no more.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | With a hero who knows a Summon spell, summon a creature near a few enemies and let it fight. End the spell (click it off on the maintain bar), then at once attack an enemy near the place where the creature stood. | The creature is gone and leaves no empty place that blocks the way. The enemies go on fighting and answer your attack. | open |
+| 1 | With a hero who knows a Summon spell, summon a creature near a few enemies and let it fight. End the spell (click it off on the maintain bar). As soon as the creature has vanished, attack an enemy near the place where the creature stood. | The creature is gone and leaves no empty place that blocks the way. The enemies go on fighting and answer your attack. | open |
