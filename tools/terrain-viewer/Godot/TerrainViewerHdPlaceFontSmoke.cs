@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
                 Hd(true);
             }
             CheckPlaceTexts(arts, stack, Require, report);
-            GD.Print($"{PlaceFontCode} native-smoke interface-fonts PASS " + JsonSerializer.Serialize(new { pack = pack?.Id ?? "none", fontFiles = files?.Status.ToString() ?? "no pack", places = report }));
+            GD.Print("ARC-UI-6533 native-smoke interface-fonts PASS " + JsonSerializer.Serialize(new { pack = pack?.Id ?? "none", fontFiles = files?.Status.ToString() ?? "no pack", places = report }));
         }
         finally
         {
