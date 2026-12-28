@@ -167,6 +167,7 @@ public partial class ViewerToolsApp
             Require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 1, FateUsed: true, Noticed: false } }, "a fated theft: " + _inventoryStatus);
             Require(HeroHolds(item) && !VictimHolds(item) && InventoryOpen, "the item moved to the hero and the window stays: " + _inventoryStatus);
             var stolenAlignment = _lastPickPocket!.Value.Result.Alignment;
+            if (art) await StealWithoutRoomStepAsync(session, victim, item, plant: true, null, Require);
             Fated();
             _lastPickPocket = null;
             // The fated plant: a drag from the hero's grid to a free place of the victim's shown rows in the original look, else Plant.
@@ -189,6 +190,8 @@ public partial class ViewerToolsApp
             await Plant(item, "+plant");
             Require(_lastPickPocket is { Result: { Moved: 1, FateUsed: true, Alignment: null } }, "a fated plant: " + _inventoryStatus);
             Require(!HeroHolds(item) && VictimHolds(item), "the item moved back to the victim: " + _inventoryStatus);
+            if (art && VictimPoint(item) is not null)
+                await StealWithoutRoomStepAsync(session, victim, item, plant: false, async () => { Fated(); _lastPickPocket = null; await Steal(item); }, Require);
             // The hero's coins go the same way, at most 100 of them and with no quantity window (ARC-SKILLS-5776, PP10, R5776-1).
             if (InventoryOpen && session.QueryGold() is > 0 and var coins)
             {
@@ -271,6 +274,39 @@ public partial class ViewerToolsApp
             _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
         }
+    }
+
+    // The item, sized by the art hook above any grid, is right-released: no skill run, no attempt, no sound, nothing moved; the hero reads the line about its own item in both rule modes and about the victim's
+    // under Steamwoven only (R6503-1). A drag of the same item, where the caller gives one, still makes its attempt, which moves nothing.
+    private async Task StealWithoutRoomStepAsync(GameSessionOwner session, string victim, string item, bool plant, Func<Task>? drag, Action<bool, string> require)
+    {
+        var what = plant ? "a plant the victim has no room for" : "a theft the hero has no room for";
+        var (panel, grid) = (_inventoryPanel!, _inventoryPanel!._area);
+        session.AttachItemArtSizes((entity, kind) => entity == item ? (320u, 200u * 32u) : InventoryItemArtSize(session, entity, kind));
+        try
+        {
+            var shown = panel.ViewForSelfTest!;
+            var at = plant ? AreaInventoryGridArea.CellCentre(shown.Grid.First(entry => entry.Entity == item).Slot)
+                : CentreOf(AreaLootArtLayout.ItemRect(shown.LootGrid.First(entry => entry.Entity == item), grid.LootScroll)!.Value);
+            var (revision, posted) = (session.Version, _itemRefusalMessagesPosted);
+            _lastPickPocket = null;
+            _itemSounds.Clear();
+            grid.RightReleaseAt(at);
+            // frames: the release is a deferred call and the message is posted by the frame after it
+            for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            require(_lastPickPocket is null && !_pickPocketTrying && _pickPocketPending is null && HeroRunsHost() is { SkillRun: null } && session.Version == revision, $"{what} starts no attempt: {_inventoryStatus}");
+            require(InventoryOpen && _pickPocketVictim == victim && _inventoryStatus!.Contains("no free room", StringComparison.Ordinal), $"{what}: the window stays and says why: {_inventoryStatus}");
+            RequireHeardItemSounds(what);
+            var lines = plant || !session.Rules.Items.RefusedRightReleaseStealIsSilent ? 1 : 0;
+            require(_itemRefusalMessagesPosted == posted + lines, $"{what} posts {lines} line(s) ({_itemRefusalMessagesPosted - posted})");
+            if (drag is not null)
+            {
+                await drag();
+                require(_lastPickPocket is { Result: { Disposition: GameSessionDisposition.Changed, Moved: 0, FateUsed: true } }, $"a drag of the same item makes its attempt: {_inventoryStatus}");
+            }
+            GD.Print($"ARC-UI-6503 native-smoke steal-room {(plant ? "plant" : "steal")} PASS item={item} lines={lines} drag={(drag is null ? "-" : "attempted")}");
+        }
+        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); }
     }
 
     // A failed theft plays the skill clip on the hero's body once the attempt is made, in the order of its frames, and leaves it standing; a round that started with it ends the run and shows none.
