@@ -713,7 +713,7 @@ public partial class TerrainViewerApp
             }
         }
         if (key.Unicode is > 0 and < 0x10000 && !char.IsControl((char)key.Unicode) && _mainMenu.Window != AreaMenuWindow.PickCharacter)
-            MainMenuCommand(() => _mainMenu.Type((char)key.Unicode));
+            MainMenuCommand(() => _mainMenu.Type((char)key.Unicode, () => PlayBarSound(AreaGameBarLayout.MenuPressSound, "menu letter")));
     }
 
     // ARC-INPUT-2648: the keys whose press the open menu saw; only their release acts (reset when another menu instance is up).
