@@ -2307,16 +2307,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             { PcMessage = noDrop ? NoDropMessage : null, ItemSpells = spells?.Steps ?? [] };
     }
 
-    /// <summary>ARC-MAGIC-022: the pickup executor (0x4CBAA0, IU10) through <paramref name="triggers"/> for an item that entered the hero's
-    /// list (not for an ammunition item merged into a stack: it is deleted, and the original returns before the pickup).</summary>
-    private InventoryMutationResult PickedUp(InventoryMutationResult result, ISessionItemTriggers? triggers)
-    {
-        // ARC-WORLD-1131: an item the insert check refused was laid on the ground, not inserted: no pickup.
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is not { } item || _durability.Destroyed.Contains(item) ||
-            result.Verdict is not null and not SessionInsertVerdict.Accepted || result.PcMessage is not null)
-            return result;
-        return result with { ItemSpells = [.. result.ItemSpells, triggers.Fire(Arcanum.Simulation.Magic.ItemSpellTriggerRules.Pickup, item, SessionSpellCaster.Hero)], Version = Version };
-    }
+    private InventoryMutationResult PickedUp(InventoryMutationResult result, ISessionItemTriggers? triggers) =>
+        NpcTakeSpells.PickedUp(result, triggers, _durability.Destroyed.Contains) is { } fired ? result with { ItemSpells = [.. result.ItemSpells, fired], Version = Version } : result;
 
     private InventoryMutationResult RejectItem(GameSessionFailure failure, SessionInsertVerdict? verdict = null) =>
         new(GameSessionDisposition.Rejected, failure, null, verdict, new(_identity, _revision));

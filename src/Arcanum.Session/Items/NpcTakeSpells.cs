@@ -32,4 +32,15 @@ internal sealed class NpcTakeSpells(SessionCore core, ISessionItemTriggers? trig
     }
 
     internal IReadOnlyList<SessionItemTriggerResult> Steps => _steps;
+
+    /// <summary>ARC-MAGIC-022: the pickup executor (0x4CBAA0, IU10) through <paramref name="triggers"/> for an item that entered the hero's list, from an NPC or from anywhere else (not for an ammunition item merged into a
+    /// stack: it is deleted, and the original returns before the pickup). Null when nothing fired.</summary>
+    internal static SessionItemTriggerResult? PickedUp(InventoryMutationResult result, ISessionItemTriggers? triggers, Func<string, bool> destroyed)
+    {
+        // ARC-WORLD-1131: an item the insert check refused was laid on the ground, not inserted: no pickup.
+        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.Item is not { } item || destroyed(item) ||
+            result.Verdict is not null and not SessionInsertVerdict.Accepted || result.PcMessage is not null)
+            return null;
+        return triggers.Fire(ItemSpellTriggerRules.Pickup, item, SessionSpellCaster.Hero);
+    }
 }

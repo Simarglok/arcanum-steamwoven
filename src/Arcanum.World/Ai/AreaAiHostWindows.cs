@@ -35,6 +35,7 @@ public sealed partial class AreaAiHost
     {
         if (request.Kind == AiPathKind.Near && request.Range > 0 && StepsAside(request.Target)) return NearThroughWindow(id, request, to, plan) ?? round ?? (metWindow ? plan(default) : null);
         var path = round ?? (metWindow ? plan(default) : null);
+        // A walk near an item or a door plans here with the budget of its distance (NearRoute), so at a range of 2 or more it could turn between two tiles while the doorway burns. No calm goal asks for more than 1 there.
         return path is not null && path.Steps.Any(step => Burns(id, step)) ? RoundFires(id, request, to, plan, new(RoundFires: true)) ?? path : path;
     }
 
