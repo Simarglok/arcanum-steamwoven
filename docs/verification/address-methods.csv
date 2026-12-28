@@ -1152,7 +1152,6 @@ Arcanum.World,ProcessTurn,,pending,
 Arcanum.World,Push,,exempt,host
 Arcanum.World,PushBump,,exempt,host
 Arcanum.World,QuestGiverReaction,,exempt,host
-Arcanum.World,Queue,AreaEyeCandyPlaces,exempt,reference
 Arcanum.World,QueueCast,,pending,
 Arcanum.World,QueueDoorTeleport,,exempt,reference
 Arcanum.World,QueueGoal,AreaHeroRunsHost,exempt,host

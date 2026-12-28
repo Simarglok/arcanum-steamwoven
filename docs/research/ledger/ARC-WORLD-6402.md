@@ -16,6 +16,7 @@ It goes on from [R6391-6](ARC-WORLD-6391.md) and [GH1 to GH13](items.md#a-critte
 
 `AreaCreatedCritters` tells the session of each generator copy without a source (`GameSessionOwner.AttachGeneratorCopyGold`), and the session notes the gold pile the copy lists. With `ItemRuleProfile.StaleGoldHandleSharesStack` (Original)
 the copy's gold is the generator's stack as long as that pile is in the copy's list. Steamwoven reads the copy's own list, as before (GH8).
+Coins the hero puts into the body of such a copy (ARC-UI-6393) follow the handle too: in Original they go to the generator's stack, the pile in the window does not grow and they cannot be taken back there (0x464830); in Steamwoven they join the copy's own pile.
 
 At the Ashbury merchant (17096) the chest's coins move at the barter open (0x572640) to the stack the handle names: in Original to the generator's, where they stay after the merchant's death, in Steamwoven to the merchant's own.
 

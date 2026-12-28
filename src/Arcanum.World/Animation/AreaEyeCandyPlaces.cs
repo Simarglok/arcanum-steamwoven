@@ -22,7 +22,7 @@ internal sealed class AreaEyeCandyPlaces(Func<GoalHandle, int, bool> holds, Func
     /// <summary>The places the run holds for the entry it shows, or null when it has none yet.</summary>
     public EyeCandyPlaces? Of(GoalHandle run, int entry) => _held.TryGetValue(run, out var held) && held.Entry == entry ? held.Places : null;
 
-    /// <summary>An eye candy is queued in the run (0x4CCF70 with play flag 0x2): it remembers the places that are free now and holds none of them.</summary>
+    /// <summary>An eye candy is queued in the run (ledger R6439-1 to R6439-5): it remembers the places that are free now and holds none of them.</summary>
     public void Queue(GoalHandle run, string owner, int entry, EyeCandyParts parts)
     {
         _queued.Add((run, entry, FirstFree(owner, parts)));
