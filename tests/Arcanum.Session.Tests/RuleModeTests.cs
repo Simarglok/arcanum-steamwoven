@@ -122,8 +122,8 @@ public sealed class RuleModeTests
         Assert.IsTrue(GameRules.Original.Combat.ProjectileWades);
         Assert.IsFalse(GameRules.Steamwoven.Combat.ProjectileWades);
         // A follower's run: its start, its end and its gait (R5879).
-        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, RangeTestPassesLockedDoors: true, FollowerAlwaysRuns: true });
-        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, RangeTestPassesLockedDoors: false, FollowerAlwaysRuns: false });
+        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, RangeTestPassesLockedDoors: true, HeroRangeTestRefusesBlockedGround: true, FollowerAlwaysRuns: true });
+        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, RangeTestPassesLockedDoors: false, HeroRangeTestRefusesBlockedGround: false, FollowerAlwaysRuns: false });
         // A calm NPC's way through a window (R5777-2).
         Assert.IsTrue(GameRules.Original.Navigation.CalmNpcJumpsWindows);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.CalmNpcJumpsWindows);

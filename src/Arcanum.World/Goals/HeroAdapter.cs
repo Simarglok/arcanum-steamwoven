@@ -260,6 +260,22 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range, Func<CellCoord, bool>? accept = null) =>
         ApproachCell(grid, _live.RouteSource(grid), _live.Session?.Rules.Navigation.FarClickDoesNotMove != true, x, y, range, accept);
 
+    /// <summary>The cell the hero walks to for a use or an approach of the target at the world cell (x, y): the approach cell from which the range test's step passes (0x425840, ledger R6350), so that no walk ends with a wall between.
+    /// Null when no such cell is reached: a target inside a closed room is not taken from outside. To a door on blocked ground the hero walks in Original too, though it is not worked there: the original's path to a target of range 2 leaves the
+    /// step onto the target's tile untested, the one to a container or a creature does not (0x427990).</summary>
+    public CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal = false)
+    {
+        var source = _live.RouteSource(grid); var target = grid.Chart.ToChart(new(x, y));
+        return ApproachCell(grid, x, y, range, cell => ReachStepClear(source, cell, target, portal, onGround: !portal));
+    }
+
+    // The step half of the range test, as AreaAiHost.FirstStepClear asks it for an NPC (ledger R6350): a wall, beside the target too, and in Original blocked terrain under the target. A door that is the target itself never counts; the first step meets it only from the neighbouring tile.
+    private bool ReachStepClear(AreaRouteSource source, CellCoord from, CellCoord target, bool portal, bool onGround = true)
+    {
+        var rules = _live.Session?.Rules.Navigation;
+        return source.RangeStepClear(from, target, rules?.RangeTestPassesLockedDoors == true || portal && AiExecutorRules.Distance(from, target) <= 1, onGround && rules?.HeroRangeTestRefusesBlockedGround == true);
+    }
+
     // ---- the turn (goal 53) ----
 
     /// <summary>
@@ -654,13 +670,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool ChargeUse(string target) => Ports.ChargeUse(target);
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
-    // The step half of the range test, as AreaAiHost.FirstStepClear asks it for an NPC (ledger R6350): terrain under the target and a wall, beside the target too. A door that is the target itself never counts; the first step meets it only from the neighbouring tile.
     public bool StepTowardClear(string target)
     {
         if (Ports.UsableFromHere(target) is { } usable) return usable;
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
-        var (from, to) = (grid.State.CommittedCell, Chart(grid, known.Tile));
-        return _live.RouteSource(grid).RangeStepClear(from, to, _live.Session?.Rules.Navigation.RangeTestPassesLockedDoors == true || known.Portal && AiExecutorRules.Distance(from, to) <= 1);
+        return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
     }
     public IAiDoorWorld? Doors => Ports.Doors;
     public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);

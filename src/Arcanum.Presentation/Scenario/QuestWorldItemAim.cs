@@ -193,6 +193,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
 
     public AreaGridSession? Grid => world.Hero.Session as AreaGridSession;
     public CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range) => world.Actions.Adapter.ApproachCell(grid, x, y, range);
+    public CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal) => world.Actions.Adapter.ReachCell(grid, x, y, range, portal);
 
     public void Log(string line) { }
 }

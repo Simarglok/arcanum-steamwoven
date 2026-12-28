@@ -43,7 +43,8 @@ public sealed class HeroTalkGoalsTests
         bool IAiHeroWalkWorld.StepUnpaid => Unpaid;
         public CellCoord? RefusedCell;
         public bool Walled;
-        public bool StepTowardClear(string target) => !Walled;
+        public HashSet<CellCoord> WalledFrom = [];
+        public bool StepTowardClear(string target) => !Walled && !WalledFrom.Contains(At);
         public HashSet<CellCoord> Windows = [];
         public bool WindowOn(CellCoord from, CellCoord next) => Windows.Contains(next);
         public bool WindowJumpEndsOrder { get; set; }
@@ -823,6 +824,36 @@ public sealed class HeroTalkGoalsTests
         var (last, w) = UseThroughWindow(new World { Npc = new(target, 10), Range = 2, RefusedCell = new(12, 10), Unpaid = unpaid, WindowJumpEndsOrder = true });
         Assert.AreEqual((new CellCoord(11, 10), acts), (w.At, w.Log.Contains("use " + Npc)));
         Assert.AreEqual((AiRunEnd.EndStep, acts || unpaid ? 0 : 1), (last.End, w.GuardEnds), "an unpaid tile ends the run without a test");
+    }
+
+    [TestMethod]
+    [DataRow(GoalType.UseObject, 2)]
+    [DataRow(GoalType.UseContainer, 1)]
+    public void AUseWithAWallBetweenWalksToAClearCellFirst(GoalType goal, int range)
+    {
+        // The target is in range at once, but a wall stands on the first step toward it (0x425130, ledger R6350).
+        var w = new World { Npc = new(11, 10), Range = range, WalledFrom = { new(10, 10) }, Approach = new(11, 11) };
+        Drive(UseRun(goal), w);
+        CollectionAssert.AreEqual(new[] { "step 11,11", "use " + Npc }, w.Log);
+    }
+
+    [TestMethod]
+    public void AUseWithAWallBetweenAndNoClearCellEndsWithoutTheUse()
+    {
+        var w = new World { Npc = new(11, 10), Range = 1, Walled = true, NoApproach = true };
+        Drive(UseRun(GoalType.UseContainer), w);
+        Assert.AreEqual(0, w.Log.Count, string.Join(" ", w.Log));
+    }
+
+    [TestMethod]
+    public void AnApproachThatArrivesBehindAWallGoesOnToAClearCell()
+    {
+        var w = new World { Npc = new(13, 10), Range = 1, WalledFrom = { new(12, 10) } };
+        var run = UseRun(GoalType.UseContainer);
+        while (w.At != new CellCoord(12, 10)) run = AiExecutorRules.StepHeroWalk(run, w).Run!;
+        w.Approach = new(12, 11);
+        Drive(run, w);
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "step 12,11", "use " + Npc }, w.Log);
     }
 
     [TestMethod]
