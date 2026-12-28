@@ -486,7 +486,10 @@ public partial class AreaGameBarPanel : CanvasLayer
         var strip = _strips[AreaBarStrip.Bottom];
         var at = strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop);
         _pointerRest.Move((long)Time.GetTicksMsec(), Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
-        Raise(_bar.Moved());
+        // Nothing is drawn again for a motion that brings the pointer onto no button.
+        var hovered = _bar.Hovered;
+        var effect = _bar.Moved();
+        if (_bar.Hovered != hovered) Raise(effect);
     }
 
     /// <summary>Tells the host of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="Time.GetTicksMsec"/>).</summary>
