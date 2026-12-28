@@ -28,8 +28,8 @@ public sealed class JunkPileCensusOriginalTests
             var inspection = owner.Inspect();
             if (!inspection.IsComplete) continue;
             maps++;
-            // The number the inventory reads for a holder is the one the session's seed asks for a junk pile (AreaInventoryMap).
-            held += AreaInventoryReader.Read(inspection.Snapshot!).Inventory?.Holders.Count(h => h.Scope == AreaScope.Core && h.Prototype == Arcanum.Session.SessionObjectFacts.JunkPilePrototypeFile) ?? 0;
+            // The number the inventory reads for a holder is the one the session's seed asks for a junk pile (AreaInventoryMap), and its place is the pile's cell there.
+            held += AreaInventoryReader.Read(inspection.Snapshot!).Inventory?.Holders.Count(h => h.Scope == AreaScope.Core && h.Prototype == Arcanum.Session.SessionObjectFacts.JunkPilePrototypeFile && h.WorldX is not null && h.WorldY is not null) ?? 0;
             foreach (var row in inspection.Snapshot!.Objects.Where(r => r.Scope == AreaScope.Core && r.Type == ContainerType && r.PrototypeNumber == JunkPilePrototype))
             {
                 piles++;
@@ -41,7 +41,7 @@ public sealed class JunkPileCensusOriginalTests
         Console.WriteLine($"ARC-WORLD-063 census maps={maps} junk-piles={piles} blocking={blocking} on={string.Join(",", onMaps.Select(p => $"{p.Key}:{p.Value}"))}");
         Assert.AreEqual(80, maps);
         Assert.AreEqual(15, piles, "the documented census: 15 junk piles on 10 interiors");
-        Assert.AreEqual(piles, held, "each is a holder of its map's inventory");
+        Assert.AreEqual(piles, held, "each is a holder of its map's inventory with a place");
         Assert.AreEqual(0, blocking, "every placed junk pile carries OF_NO_BLOCK (0x400)");
     }
 }

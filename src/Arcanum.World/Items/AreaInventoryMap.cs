@@ -113,13 +113,15 @@ public sealed class AreaInventoryMap
         var dead = life.Where(pair => pair.Value == true).Select(pair => pair.Key).ToHashSet();
         var unknown = life.Count(pair => pair.Value is null);
         static string Id(AreaObjectKey key) => "oid:" + key.ObjectIdSha256;
+        static bool IsPile(AreaInventoryHolder holder) => holder.Type == AreaInventoryHolderType.Container && holder.Prototype == SessionObjectFacts.JunkPilePrototypeFile;
         var seed = new SessionMapInventorySeed(
             inventory.Holders.Select(holder => new SessionSeedHolder(Id(holder.Key), (SessionHolderKind)holder.Type, dead.Contains(holder.SourceIndex),
                 holder.SubstituteInventory is not null, holder.Scripts.Select(script => script.Sap).ToArray(),
                 inventory.ListOf(holder.SourceIndex).Select(item => Id(item.Key)).ToArray())
                 {
                     StaleGoldHandle = StaleGoldStack(inventory, holder) is { } stack ? Id(stack.Key) : null,
-                    JunkPile = holder.Type == AreaInventoryHolderType.Container && holder.Prototype == SessionObjectFacts.JunkPilePrototypeFile,
+                    JunkPile = IsPile(holder),
+                    PileCell = IsPile(holder) && holder.WorldX is { } pileX && holder.WorldY is { } pileY ? new CellCoord(checked((int)pileX), checked((int)pileY)) : null,
                 }).ToArray(),
             inventory.Items.Select(item => new SessionSeedItem(Id(item.Key),
                 new(new((SessionItemType)item.Type, item.Prototype, item.Name, item.Description), item.Weight, item.Complexity,

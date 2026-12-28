@@ -52,6 +52,17 @@ internal sealed class MapPileDecay
         return seed.Holders.TryGetValue(_inventory.Lists.HolderOf(entity)!, out var holder) ? holder.JunkPile : seed.Source.Window ? null : false;
     }
 
+    /// <summary>
+    /// The junk pile of <paramref name="map"/> an item was given to, for the dissolve check when the item is destroyed in it (ledger JP5); null for an item that lies in none, or when the
+    /// pile's cell is not known.
+    /// </summary>
+    internal StandingPile? PileOf(SessionMapId map, string entity) =>
+        _inventory.Lists.HolderOf(entity) is { } holder && IsPile(map, holder) && _inventory.Seeds[map] is var seed && seed.Holders[holder] is { PileCell: { } cell } row
+            ? new(new(map, holder, new() { Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, JunkPile = true, Cell = cell }), seed, row) : null;
+
+    /// <summary>A junk pile of the map's data with the seed that lists it.</summary>
+    internal sealed record StandingPile(SessionObjectTarget Target, InventoryDomain.Seed Seed, SessionSeedHolder Holder);
+
     /// <summary>Whether the item is in the list the session keeps of a container.</summary>
     internal bool Holds(string entity) => _inventory.Lists.HolderOf(entity) is { } holder && _inventory.Lists.IsContainer(holder);
 

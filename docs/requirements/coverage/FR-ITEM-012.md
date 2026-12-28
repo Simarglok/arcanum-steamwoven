@@ -18,6 +18,8 @@ Piles of the map's data take, give and dissolve as the session's do (ARC-DEV-310
 
 An item given to a pile of the map's data decays in two days too, and a taken one loses the event (ARC-WORLD-6254, R6254-1).
 
+Such a pile dissolves when a decay leaves one item or none, and at the close whatever its last item is (ARC-WORLD-6495, R6495-1).
+
 Gold and ammunition join the stack of their prototype in the pile, by a drop and as a new pile gathers the loose items (ARC-WORLD-5774, R5774-1, R5774-2).
 
 An item with an insert-item script goes into the pile as any other and runs its script there, with the pile as the triggerer (ARC-WORLD-6247, R5774-1, R6247-1).
@@ -25,8 +27,6 @@ An item with an insert-item script goes into the pile as any other and runs its 
 Evidence: `JunkPileInsertScriptTests`, `AreaPileInsertOriginalTests`, `JunkPileStackMergeStateTests`, `ItemDecayStateTests`, `JunkPileStateTests`, `MapJunkPileStateTests`, `MapPileDecayStateTests`, smoke stage `junk`.
 
 ## Left
-
-A junk pile of the map's data does not dissolve when an item in it decays, nor at the close with a given item in it ([#6495](https://github.com/Simarglok/arcanum-steamwoven/issues/6495)).
 
 An item with a get script lies beside a new pile, but no installed item has one ([#6248](https://github.com/Simarglok/arcanum-steamwoven/issues/6248)).
 

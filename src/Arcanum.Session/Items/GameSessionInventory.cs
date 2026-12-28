@@ -115,6 +115,9 @@ public sealed record SessionSeedHolder(string Entity, SessionHolderKind Kind, bo
 
     /// <summary>The container is a junk pile (description 3023, prototype 3043): an item given to it decays there.</summary>
     public bool JunkPile { get; init; }
+
+    /// <summary>The cell a junk pile stands on, where the last item left in it is dropped (0x463540); null for any other holder.</summary>
+    public CellCoord? PileCell { get; init; }
 }
 
 /// <summary>
