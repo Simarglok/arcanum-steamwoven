@@ -142,6 +142,9 @@ A documentation-only change runs only the last one. Tests on your own game files
 
 ## Licence
 
-The project's own code and documentation are under the [MIT licence](LICENSE). It does not cover Arcanum or other third-party
-material ([notices](THIRD-PARTY-NOTICES.md)). The one picture here made from the game's art is the
+The [MIT licence](LICENSE) covers only the project's own code and documentation, not Arcanum and not the products of others that
+the project uses (the engine, libraries, fonts, tools). Each of those stays under its own licence: the
+[third-party notices](THIRD-PARTY-NOTICES.md) say what was taken, from where and on which terms. Whoever uses the project
+commercially has to remove or license the parts that are free only for non-commercial use; they are marked there (today there
+are none). The one picture here made from the game's art is the
 [app icon](assets/app-icon/README.md), drawn after its emblem.

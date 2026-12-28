@@ -33,6 +33,8 @@ Findings (each is an error, the exit code is 1 when there is one):
               it needs Python 3.10+).
 * ``instructions``, ``where`` a path or command that the instructions of the agents name, or a file that the page "where is what" names, and
               nobody has (``tools/local_dev/docs_instructions.py``, ARC-DEV-5911).
+* ``notice`` a font folder, package reference or pinned tool without its row in THIRD-PARTY-NOTICES.md, or an incomplete row
+              (``tools/local_dev/notices.py``, ARC-DEV-6525).
 * ``one-file`` AGENTS.md above its size limit, or a CLAUDE.md or CLAUDE.local.md that would hide it (the same module, ARC-DEV-6171).
 
 Links inside fenced code blocks and inline code are examples, not links.
@@ -389,7 +391,8 @@ def check(root: Path, files: list[str], known_orphans: tuple[str, ...] | None = 
         problems += root_check_problems(texts)
     if "arcanum" in present:    # nor a launcher
         import_from_repository()
-        from tools.local_dev import docs_instructions
+        from tools.local_dev import docs_instructions, notices
+        problems += notices.problems_of(present, root)
         problems += docs_instructions.problems_of(present, texts, docs_instructions.launcher_parser(root))
     problems += source_problems(present, texts, KNOWN_MISSING_SOURCES if known_orphans is None else {})
     return problems
