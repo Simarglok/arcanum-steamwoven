@@ -48,6 +48,8 @@ public partial class ViewerToolsApp
         {
             foreach (var accept in new[] { false, true })
             {
+                // frames: a release of the step before reaches the app by a deferred call
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _itemSounds.Clear();
                 release();
                 await Frames(() => panel.Asking);
