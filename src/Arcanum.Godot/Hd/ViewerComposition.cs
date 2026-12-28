@@ -45,7 +45,7 @@ internal sealed class ViewerComposition
     {
         if (input is not InputEventMouseButton button) return false;
         if (!button.Pressed) return _pressedOnBlack.Remove(button.ButtonIndex);
-        if (PlayViewCentred && !viewport.GetVisibleRect().HasPoint(button.Position)) 
+        if (PlayViewCentred && !viewport.GetVisibleRect().HasPoint(button.Position))
         {
             _pressedOnBlack.Add(button.ButtonIndex);
             return true;
