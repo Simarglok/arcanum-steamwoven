@@ -194,6 +194,7 @@ World,AreaStrikeWeapon.cs,Combat
 World,AreaTalkPresentation.cs,Dialog
 World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
+World,AreaThrowAtBed.cs,Combat
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
@@ -446,13 +447,19 @@ Session,HdTextFontChoice.cs,Launcher
 Session,HeroDropRemoval.cs,Items
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
+Session,ItemRefusalMessages.cs,Items
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,MapPileDecay.cs,Items
 Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RefusedRemoval.cs,Items
+Session,RestockDomain*.cs,Items
+Session,RestockPlans.cs,Items
+Session,RestockWaits.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
@@ -739,6 +746,7 @@ Godot,ViewerSoundAreaMusic.cs,Sound
 Godot,ViewerSoundDialogVoice.cs,Dialog
 Godot,ViewerSoundEyeCandy.cs,Sound
 Godot,ViewerSoundInterface.cs,Sound
+Godot,ViewerSoundItemMoves.cs,Sound
 Godot,ViewerSoundMenuMusic.cs,Sound
 Godot,ViewerSoundScripts.cs,Sound
 Godot,ViewerSoundTravelMusic.cs,Sound

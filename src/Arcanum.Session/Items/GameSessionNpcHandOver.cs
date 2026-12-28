@@ -104,36 +104,43 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-SCRIPT-5456 (ledger TK2, TK5: the fallback never looks at who gave the item): <see cref="SettleRefusedHandover"/> for the item of a follower whose hand-over did not end with the NPC: laid on <paramref name="placeAt"/> on the
-    /// actor's map, or destroyed (null). Refused before any effect: an invalid input, the version, an item not in the follower's list, one whose removal has a script or spell runs (<see cref="GameSessionFailure.ItemScriptUnsupported"/>,
-    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>), a kind the ground does not hold, a cell it cannot hold, a full store, the revision. One revision.
+    /// actor's map, or destroyed (null). Refused before any effect: an invalid input, the version, an item not in the follower's list, one whose removal has a script <paramref name="scripts"/> cannot run (<see cref="GameSessionFailure.ItemScriptUnsupported"/>)
+    /// or that is the source of a spell run without the standing executors (<see cref="GameSessionFailure.ItemEffectUnsupported"/>), a kind the ground does not hold, a cell it cannot hold, a full store, the revision. The removal's steps are the hero's, with the follower as the holder
+    /// and the triggerer, and mark it to re-wield (flag 0x40) whether it wore the item or not. One revision, and those of the spell steps and scripts.
     /// </summary>
-    internal InventoryMutationResult SettleRefusedHandoverOf(GameSessionVersion expected, string from, string item, Arcanum.Simulation.Movement.CellCoord? placeAt, ISessionItemScriptHost? scripts)
+    internal InventoryMutationResult SettleRefusedHandoverOf(GameSessionVersion expected, string from, string item, Arcanum.Simulation.Movement.CellCoord? placeAt, ISessionItemScriptHost? scripts, SessionNpcWieldScripts? npcWearer = null)
     {
         ThrowIfDisposed();
         if (!SessionValidation.Entity(from) || !SessionValidation.Entity(item)) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!NpcHolderSeed(from, out _, out _, out _) || QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is not { Entity: not null } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
+        SessionInventoryItem? Held() => QueryHolderItems(from)?.FirstOrDefault(listed => listed.Entity == item) is { Entity: not null } listed ? listed : null;
+        if (!NpcHolderSeed(from, out _, out _, out _) || Held() is not { } held) return RejectItem(GameSessionFailure.ItemNotAvailable);
+        var worn = held.Facts.Worn;
         var facts = WithMoveScripts(item, held.Facts, scripts);
-        if (held.Facts.Worn) facts = WithWieldScripts(item, facts, scripts);
-        if (facts.HasScript(SessionScriptPoint.RemoveItem) || held.Facts.Worn && facts.HasScript(SessionScriptPoint.WieldOff)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        if (HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
-        if (held.Facts.Worn && !_inventory.CanDress(from)) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        if (placeAt is not { } cell)
+        if (worn) facts = WithWieldScripts(item, facts, scripts);
+        if (worn && !_inventory.CanDress(from)) return RejectItem(GameSessionFailure.BudgetExceeded);
+        SessionPlacedItem? ground = null;
+        if (placeAt is null && !_durability.Records.ContainsKey(item) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
+        if (placeAt is { } cell && !DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
+        if (placeAt is { } at && GroundRecordOf(from, item, held.Facts, at, out ground) is { } full) return RejectItem(full);
+        var wieldOff = worn && facts.HasScript(SessionScriptPoint.WieldOff);
+        var removal = new RefusedRemoval(item, from, from, worn, wieldOff, facts.HasScript(SessionScriptPoint.RemoveItem), facts.Complexity)
         {
-            if (!_durability.Records.ContainsKey(item) && _durability.Count >= _limits.MaxDurabilityRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-            DestroyObject(item);
+            Gone = () => Held() is null,
+            TakeOff = () => UnwearNpcItem(from, item),
+            Unlisted = () => MarkCheckWield(from),
+        };
+        return SettleRemoved(removal, scripts, wieldOff && npcWearer is not null ? new(from, npcWearer.Target, NpcStatsOverSheet(from, npcWearer.Stored)) : null, () =>
+        {
+            if (ground is null) DestroyObject(item);
+            else
+            {
+                LayNpcItem(from, Held()!.Facts, ground);
+                SettleDrop(item, _actor.Map, ground.Cell);
+                ScheduleDecay(item, _actor.Map);
+            }
             Revise();
-            return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
-        }
-        if (!DropCellFits(cell)) return RejectItem(GameSessionFailure.DropTileUnfit);
-        if (GroundRecordOf(from, held.Entity, held.Facts, cell, out var ground) is { } full) return RejectItem(full);
-        LayNpcItem(from, held.Facts, ground!);
-        SettleDrop(item, _actor.Map, cell);
-        ScheduleDecay(item, _actor.Map);
-        MarkCheckWield(from);
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version);
+        });
     }
 
     // The ground record an item of an NPC's list gets when it leaves the list for a cell of the actor's map without a map change of its own seed (a hand-over's fallback, ARC-MAGIC-5723 a throw), or why it cannot have one. A later pickup and a save
@@ -189,6 +196,7 @@ public sealed partial class GameSessionOwner
         if (kind == SessionHolderKind.Container) _inventory.AddToContainer(to, added);
         else _inventory.AddToNpc(to, added);
         StoreInsertPlace(to, item, container: kind == SessionHolderKind.Container);
+        _mapPiles.Entered(to, item);
         MarkCheckWield(from);
         if (kind == SessionHolderKind.Npc) MarkCheckWield(to);
     }

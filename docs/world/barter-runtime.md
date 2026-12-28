@@ -103,11 +103,26 @@ script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBa
 
 `AreaBarterText` holds two texts of the open window: `Quote`, the quote line of the original look, and `Message`, the project's own last text for the diagnostic window. A finished trade (`AreaBarterTrade.Line` null)
 leaves the quote line, as the transfer 0x578EA0 does; its report `bought NAME for N (reaction +2)` goes to `Message` and the log alone, like the quantity question of a stack and its cancel. A drop of an item the
-pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. A refusal, the no-money line and a bet's line still take the quote line.
+pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. The no-money line and a bet's lines are the merchant's too and take the quote line.
 
 The lines item scripts print at the window's open, a trade or a won bet go to the message window by their entry types (`AreaScriptMessages`; ledger R6258-1): the game bar's, which stays shown under the barter window
 (the popup when F10 hid the bar), and the menu's bottom one in the opening shop. Smoke stage `barter` holds both on the live window. Tests: `AreaBarterTests`, the viewer self-test.
-Still the project's own text on the quote line: a refusal of the move, the arrange button and the wear moves of the hero's own doll ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)).
+### After a refused move (ARC-SCRIPT-6261)
+
+The quote line holds the merchant's words alone ([ledger R6261-1 to R6261-4](../research/ledger/ARC-SCRIPT-6261.md)): a refused move, the arrange button, the wear moves of the hero's doll and a slot that refuses the item leave it as it is; the project's
+text of each goes to `AreaBarterText.Message` (the diagnostic window) and the log. Without a voice (`AreaBarter.Lines` null) the no-money line is the project's own.
+
+| Refusal | Message window (`mes\item.mes`) |
+| --- | --- |
+| The hero has no strength or room for a ware, or is a technophobe; the ware or the sold item has the no-drop flag; the merchant or its container has no strength or room | 101, 102, 115 or 111, once (`GameSessionOwner.NoteHeroTransferRefusal`), in the opening shop through `AreaScriptMessages.ShopEntries` |
+| The hero's own slot: the wear test, a no-drop item, an occupant the pack cannot take back | 100 + the code (`AreaHeroWear`) |
+| The merchant's slot, any other occupant, a transfer script's refusal | none |
+| A right-released ordinary ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; a stack still takes the path of the drag ([#6496](https://github.com/Simarglok/arcanum-steamwoven/issues/6496)) |
+
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A stack the hero cannot pay after a lost bet draws the merchant's line of category 4 with the total.
+
+
+NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -132,7 +147,7 @@ set with a buy line unless the buy or loot line fails, which empties the set in 
 ## Restock event (ARC-WORLD-094)
 
 The session runs the restock event (`SessionEventKinds.Restock`, `inventory.restock`; [event queue](game-event-queue-runtime.md))
-through the rules above. Code: `GameSessionRestock.cs`; tests:
+through the rules above. Code: `RestockDomain.cs` (the event), `RestockPlans.cs`, `GameSessionRestock.cs`; tests:
 [`RestockStateTests`](../../tests/Arcanum.Session.Tests/RestockStateTests.cs).
 
 | Step | Original | Session |
@@ -167,11 +182,16 @@ a pending one travels with the followers ([TL33](../architecture/original-time-l
 `AreaInventoryHost.HolderOn`); the scripts of the goods run on the shown map. While that list is not read (it stands in another window of the main map than the shown one) its event waits a minute at a time. An item given to it on another map keeps its own persistent flag. One the hero leads is left alone at the firing (RK3). An event in an older save already names the map its NPC stands on, so it needs no
 conversion; one that had fired away from home before this change did nothing and is gone, and the next window open sets a new one.
 
+ARC-WORLD-6231: the main map is shown as a window of 3 × 3 sectors, and the original restocks a holder anywhere on the open map at the event's own time ([R6231-1](../research/ledger/ARC-WORLD-6231.md)). An event of a holder the shown window does not list
+is asked once and set again 61 seconds of game time on (`RestockWindowDelayMs`; the length marks the event, also in a save). From then on it stays due in the queue, held without a firing or a log line (`RestockDomain.Held`, `GameEventPassRequest.Held`), until a window lists the holder: it runs in the first pass after that window opens, or at the end of the 61 seconds when the window opens within them; the goods are the same to a player, who cannot see them before that. A follower of the hero and a dead NPC get nothing at once. Such an event runs as off screen, because it came due while the
+holder was not shown, so a chest that is on screen when the hero arrives is restocked and not put off again. A chest whose merchant is not found waits too while the search area reaches into sectors the window does not hold (`RestockAreaListed`). A save keeps a waiting event; no field and no schema number changes.
+The held events are looked up again only when the attached lists change. 210 holders of the main map can wait at once (114 containers, 96 NPCs; `AreaRestockWaitCostTests` counts them and plays ten days of travel).
+
 The session postpones a firing a minute (`SessionRestockFiring.Postponed`) when the pass has no restock host, the holder's map seed
 is not attached, the deleted-item budget cannot hold the clear's records, or the session-wide added-item, pile or stack budgets could
 not hold every line and a pile after the clear, or (ARC-WORLD-100) the generated-container budget (4096) is full; nothing is cleared then. A postponement or a reschedule whose new event is refused
-(a full event budget) reports it in `SessionRestockFiring.ScheduleFailure`. With a host that checks objects (`ISessionScriptWorld`)
-a restock event of a missing holder is dropped by the queue, which is the same "nothing" as RK3.
+(a full event budget) reports it in `SessionRestockFiring.ScheduleFailure`. The queue asks no host whether the
+holder exists (`ChecksOwnEntities`): the handler ends the event of a destroyed holder, and of one a whole map does not list, with the "nothing" of RK3.
 
 ## Restock in the viewer (ARC-WORLD-096)
 
@@ -237,7 +257,7 @@ event finds no source (`RestockRules.Fire` → nothing). The draws come from `Re
 | --- | --- | --- |
 | `GenerateContainerOnce(expected, container, world)` | partner setup 0x572640 (call site 0x572779) → 0x463E20, RK12 | The first open in loot mode, which the host calls before `ScheduleRestock` for a container of the actor's map. Without flag 0x200, or once generated, no change. Otherwise the clear (persistent items stay, RK5) and the seeded generation as at a restock event; with a source the container is then recorded as generated. Flag 0x200 with source 0 (none installed) is only cleared and keeps its flag. An unreachable set (RK7) clears, generates nothing and is recorded. A container the session cannot regenerate (a set it does not admit, no seed facts from the host) keeps its list: outcome `Unsupported`; a holder's transfer script is no gate, ARC-SCRIPT-2857, no change. Refused before any effect: an invalid entity, the version, a host not ready yet (`RestockReady` false) or no seed for the map
 (`InventoryUnavailable`), a container the seed or the host does not list as one or a spilled one, a full record, list or generated budget (4096), the revision. One revision. |
-| `FireRestock` (event `inventory.restock`) | 0x464180 → 0x463C60 → 0x463E20, RK3, RK10 | A container with flag 0x200 that the decision regenerates (on its own with flag 0x400, or through its merchant) draws seeded and is recorded; the merchant's own regeneration before it keeps the session's draws. Without the host's seed facts it keeps its list (`Unsupported`, as before). |
+| `RestockDomain.Fire` (event `inventory.restock`) | 0x464180 → 0x463C60 → 0x463E20, RK3, RK10 | A container with flag 0x200 that the decision regenerates (on its own with flag 0x400, or through its merchant) draws seeded and is recorded; the merchant's own regeneration before it keeps the session's draws. Without the host's seed facts it keeps its list (`Unsupported`, as before). |
 | `ISessionRestockWorld.GeneratedOnceFacts(map, container)` | 0x463E20 (field 2), 0x441B60 (field 0x10E) | The host's part of the seed: the container's tile x and the PC's player name bytes (the host's PC, else its prototype's; empty when unset). The default answers null (no seed facts). Asked only for a container with a source: flag 0x200 with source 0 is cleared without a seed. |
 | `QueryContainerGenerated(map, container)` | 0x4EFDD0 | Whether the session generated the container (its source and flag cleared). |
 
@@ -368,7 +388,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   script condition `is identified` still read the stored flag.
 - **Buy-object script** (point 17): not run; a merchant that has one refuses every sale below Expert haggle. The original runs it at
   every sale quote (twice below Expert), so its side effects repeat on hover.
-- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, or on coins in a companion's window ([R6453-1](../research/ledger/ARC-UI-6453.md)), opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: a refused move, the arrange button and the hero's own wear moves write the project's own text on the quote line ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
+- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, or on coins in a companion's window ([R6453-1](../research/ledger/ARC-UI-6453.md)), opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: the quote line holds the merchant's words alone ([after a refused move](#after-a-refused-move-arc-script-6261)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
 - **Paperdoll**: the merchant's worn items are not offered (the original reaches them only through its paperdoll); the follower menu and
   follower cycling open nothing.
 - The uninitialised "buys everything" flag of a set without a buy line and of an out-of-range source (BT8): read as 0 (buys nothing).

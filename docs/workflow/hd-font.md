@@ -90,6 +90,9 @@ at cap 0.5) and a larger round-trip error (0.079 against 0.059 mean), a local ob
   The nine larger ones trace well with the defaults (mean round-trip error 0.04 to 0.10 against 0.12 for the small ones). **Courier10** needs `--level-cap 0.5 --alpha-max 1.0`: at the default cap 0.42 its
   strokes come out bolder than the original's. **Garmond6 and Garmond8** stay blobby at either setting (strokes of one pixel), so they were left to a Codex delivery ([#2329](https://github.com/Simarglok/arcanum-steamwoven/issues/2329)),
   installed in ARC-UI-2329 as generated frames. The pack side: [hd-pack.md](hd-pack.md#traced-fonts-in-the-pack-arc-dev-361).
+- **Cut frames (ARC-UI-6527).** `python3 -B tools/hd_font/frame_edges.py` compares every font frame of the installed pack with the original's: `cut` is HD ink on a side of
+  the frame the original leaves empty (exit code 1), `lost` a stroke the original carries to the side at full strength and the HD frame does not have there. It
+  sees the sides only: a letter wrongly cut inside its frame needs the eye. Run it after every new font delivery, before and after the install. On 2026-12-28 the whole pack had no finding after the repairs of ARC-UI-6527.
 - **Owner check (slice 3):** compare the traced text with the 1x text at UI scales 1, 1.5, 2, 3 and 4 on the main menu (327), options (27, 229), the
   character sheet (27, 229, 171), the dialog box and floaters (229), the world map (840), save/load (27) and the pre-made browser (27, 171). The 6 to
   9 px fonts (Garamond 6/8/9, Courier 10, Pork 12) stay bitmap or get the stroke-aware step first; the reading windows use some of them (ledger WR6-WR8:

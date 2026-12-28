@@ -1,5 +1,6 @@
 using Arcanum.Simulation.Events;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
 
 namespace Arcanum.Session;
 
@@ -43,6 +44,9 @@ public interface ISessionRestockWorld : ISessionEventWorld
     /// <summary>The first NPC of the game-window-sized area around the container (0x440FC0, NPCs only, in the host's list order) whose
     /// substitute container (0x45F650: no leader, within 20 tiles) the container is; null when none is.</summary>
     string? RestockMerchant(SessionMapId map, string container);
+    /// <summary>Whether the host lists every NPC of the area <see cref="RestockMerchant"/> searches around the container. False at the edge of a window of the main map, whose neighbour is not read: a merchant that is not found there may still
+    /// stand there, and the event waits.</summary>
+    bool RestockAreaListed(SessionMapId map, string container) => true;
     /// <summary>Whether the item carries the persistent item flag 0x2000 (field 0x57), which keeps it through a regeneration.</summary>
     bool Persistent(SessionMapId map, string item);
     /// <summary>The inventory source set of a source number.</summary>
@@ -117,7 +121,7 @@ public sealed record SessionRegenerateResult(GameSessionDisposition Disposition,
 
 /// <summary>A restock event that came due (ARC-WORLD-094, ledger RK3): the object, its map, the rules' decision and the regenerations it
 /// made (the merchant's first, then the container's). <see cref="Postponed"/>: the session could not run it yet (no restock host, the
-/// map's seed not attached, a full deleted-item budget) and scheduled it again a minute on.</summary>
+/// map's seed not attached, a full deleted-item budget; or a window of the main map that does not list the holder) and scheduled it again about a minute on.</summary>
 public sealed record SessionRestockFiring(GameEvent Event, SessionMapId Map, string Holder, RestockDecision Decision,
     IReadOnlyList<SessionRestockRegeneration> Regenerations)
 {
@@ -133,8 +137,28 @@ public sealed record SessionRestockFiring(GameEvent Event, SessionMapId Map, str
 /// <see cref="RestockRules"/> decide, and a regeneration deletes every item of the holder's current list but the persistent ones and
 /// creates a gold pile and the set's items with labelled session rolls. Contract: docs/world/barter-runtime.md.
 /// </summary>
-public sealed partial class GameSessionOwner
+public sealed partial class GameSessionOwner : IRestockPlanPort, IRestockPort
 {
+    // What the plans and the events ask back.
+    DurabilityDomain IRestockPlanPort.Durability => _durability;
+    int IRestockPlanPort.GoldRecordCount => GoldRecordCount;
+    int IRestockPlanPort.AmmoRecordCount => AmmoRecordCount;
+    CellCoord? IRestockPlanPort.SpillCell(SessionMapId map, InventoryDomain.Seed seed, string holder) => SpillCell(map, seed, holder);
+    CellCoord? IRestockPlanPort.DroppedCell(SessionMapId map, InventoryDomain.Seed seed, string item) => DroppedCell(map, seed, item);
+    SessionRollResult IRestockPort.Roll(string label, int min, int max) => Roll(label, min, max);
+    bool IRestockPort.ObjectDestroyed(SessionMapId map, string entity) => ObjectDestroyed(map, entity);
+    string? IRestockPort.QueryPcLeader(string critter) => QueryPcLeader(critter);
+    bool IRestockPort.QueryNpcDeadByLife(string npc) => QueryNpcDeadByLife(npc);
+    long? IRestockPort.QueryMapChange(SessionMapId map, MapChangeKey key) => QueryMapChange(map, key);
+    IReadOnlyList<(SessionMapId Map, long Value)> IRestockPort.QueryEntityChanges(string entity, string property) => QueryEntityChanges(entity, property);
+    // ARC-WORLD-103: an NPC wields its best items at the end of its own regeneration, before the container's (RK15).
+    SessionRestockRegeneration IRestockPort.Regenerate(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, RestockPlan plan) =>
+        Regenerate(world, map, plan) is var regeneration && plan.Kind == SessionHolderKind.Npc &&
+            regeneration.Outcome != SessionRestockOutcome.Unsupported ? regeneration with { Wield = WieldNpcBest(world, map, seed, plan.Holder) } : regeneration;
+
+    // A due restock event, decided with the host and the report of the pass that fires it.
+    internal GameEventHandlerOutcome FireRestock(GameEventFiring firing) => _restocks.Fire(firing, PassWorldAs<ISessionRestockWorld>(), _passRestocks);
+
     /// <summary>
     /// The restock schedule at an inventory window open on <paramref name="holder"/> standing on the actor's map (0x4640C0, called by 0x5727B0 for
     /// the shown object in every mode, RK2): with <paramref name="hasSource"/> (the host's: an NPC's or container's inventory source is
@@ -154,7 +178,7 @@ public sealed partial class GameSessionOwner
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         if (!hasSource || _inventory.Generated.Contains(new(_actor.Map, holder))) return NoChange();
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        var failure = ScheduleRestockEvent(_actor.Map, holder);
+        var failure = _restocks.Schedule(_actor.Map, holder);
         return failure == GameSessionFailure.None ? Changed() : Reject(failure);
     }
 
@@ -188,17 +212,17 @@ public sealed partial class GameSessionOwner
         SessionRegenerateResult Refuse(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, Version);
         if (!SessionEventKinds.RestockHolder(holder)) return Refuse(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return Refuse(GameSessionFailure.StaleVersion);
-        if (!world.RestockReady || RestockListing(holder) is not var (map, seed)) return Refuse(GameSessionFailure.InventoryUnavailable);
+        if (!world.RestockReady || _restocks.Listing(holder) is not var (map, seed)) return Refuse(GameSessionFailure.InventoryUnavailable);
         if (!seed.Holders.TryGetValue(holder, out var row) || world.RestockFacts(map, holder) is not { } found ||
             (found.Kind == RestockHolderKind.Npc ? SessionHolderKind.Npc : found.Kind == RestockHolderKind.Container ? SessionHolderKind.Container : (SessionHolderKind?)null) != row.Kind)
             return Refuse(GameSessionFailure.UnknownHolder);
-        var facts = GeneratedFacts(map, holder, found);
-        var plan = PlanRestock(world, map, seed, holder, facts);
+        var facts = _restockPlans.GeneratedFacts(map, holder, found);
+        var plan = _restockPlans.Plan(world, map, seed, holder, facts);
         // A call back into the session from the host may have moved it on.
         if (!IsCurrent(expected)) return Refuse(GameSessionFailure.StaleVersion);
         if (plan.Outcome == SessionRestockOutcome.Unsupported)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, new(holder, plan.Outcome, 0, 0, null, [], 0, 0), Version);
-        if (!RestockFits([plan])) return Refuse(GameSessionFailure.BudgetExceeded);
+        if (!_restockPlans.Fits([plan])) return Refuse(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return Refuse(GameSessionFailure.RevisionExhausted);
         var done = Regenerate(world, map, plan);
         // RK15: only a regeneration that read a set dresses the NPC; a source of 0 ends after the clear.
@@ -219,158 +243,6 @@ public sealed partial class GameSessionOwner
         foreach (var item in _inventory.AddedTo(holder))
             _inventory.MarkSummoned(item.Entity);
     }
-
-    // The attached seed that lists a holder standing on the actor's map (InventoryDomain.StandingHolderSeed), for an NPC whose away record names that map its home map's.
-    private (SessionMapId Map, InventoryDomain.Seed Seed)? RestockListing(string holder) => _inventory.StandingHolderSeed(_actor.Map, holder,
-        home => QueryMapChange(home, MapChangeKey.ForEntity(holder, EntityAwayProperty)) == _actor.Map.RuntimeMap);
-
-    // The holder's restock event replaced by a new one: after a restock.delay roll, or after the given delay (the retry). The rolled draw
-    // comes after the budget checks, so a refusal draws nothing.
-    private GameSessionFailure ScheduleRestockEvent(SessionMapId map, string holder, long? delayMs = null)
-    {
-        var now = _clock.QueryClockSnapshot().GameTimestampMs;
-        var entity = new GameEventEntity(map.RuntimeMap, holder);
-        if (!_events.Any(SessionEventKinds.Restock, e => e.Payload.Entities[0] == entity) &&
-            (_events.Count >= _events.Limits.MaxPending || _events.QueryPending(SessionEventKinds.Restock).Length >= SessionEventKinds.MaxRestocks))
-            return GameSessionFailure.EventBudgetExceeded;
-        if (_events.NextSequence == long.MaxValue || now > long.MaxValue - RestockRules.MaxDelayMs) return GameSessionFailure.EventBudgetExceeded;
-        long delay;
-        if (delayMs is { } given) delay = given;
-        else
-        {
-            // VPG5: the original's 15-bit draw reaches only 12 hours plus 32,767 ms; Steamwoven draws the intended 12..24 hours.
-            var roll = Roll(RestockDelayLabel, (int)RestockRules.MinDelayMs,
-                (int)(_rules.Items.RestockDelayIsNarrow ? RestockRules.NarrowMaxDelayMs : RestockRules.MaxDelayMs));
-            if (roll.Roll is null) return roll.Failure;
-            // The quarter delay of a multiplayer game is not modelled.
-            delay = RestockRules.Delay(roll.Roll.Value, multiplayer: false);
-        }
-        var scheduled = _events.ScheduleAfter(SessionEventKinds.Restock, GameEventPayload.Of([entity], now, delay), delay, EventClocks(now));
-        return scheduled.Disposition is GameEventScheduleDisposition.Added or GameEventScheduleDisposition.Replaced ? GameSessionFailure.None
-            : GameSessionFailure.EventConflict;
-    }
-
-    internal const string RestockDelayLabel = "restock.delay";
-
-    // The restock event (type 0x16; 0x464180 → 0x463C60, RK3): the host's facts decide through RestockRules.Fire; a container on screen is
-    // scheduled again; a regeneration (the merchant's first, when it has a source of its own, then the container's) is one revision. The
-    // event is never repeated otherwise: a holder that does nothing gets no new event.
-    [Arcanum.Simulation.OriginalFunction(0x464180, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    internal GameEventHandlerOutcome FireRestock(GameEventFiring firing)
-    {
-        var entity = firing.Event.Payload.Entities[0];
-        // ARC-SCRIPT-2913 (TL33): the map is always the actor's: the queue fires an event of a scoped kind only while the PC is on its map (GameEventQueue.NextEligible; the original parks the other maps' events in their files), and the actor's map cannot change
-        // during a pass (PlaceActor refuses with InvalidEventPass). So a restock never regenerates a holder that stands on a map that is not shown, and the created items' scripts always run on the shown map (NewNpcEntry).
-        // The event travels with a companion (MoveFollowerEvents), so one dismissed on another map than its home has its event here and its list on its home map's seed (stock; ARC-WORLD-5892).
-        var map = new SessionMapId(entity.Map);
-        GameEventHandlerOutcome Report(RestockDecision decision, IReadOnlyList<SessionRestockRegeneration> regenerations, bool postponed = false,
-            GameSessionFailure scheduled = GameSessionFailure.None)
-        {
-            _passRestocks?.Add(new(firing.Event, map, entity.Code, decision, regenerations) { Postponed = postponed, ScheduleFailure = scheduled });
-            return GameEventHandlerOutcome.Completed;
-        }
-        GameEventHandlerOutcome Postpone(RestockDecision decision) =>
-            Report(decision, [], postponed: true, ScheduleRestockEvent(map, entity.Code, SessionEventKinds.RestockRetryDelayMs));
-        var none = new RestockDecision(RestockStep.None, false);
-        if (PassWorldAs<ISessionRestockWorld>() is not { RestockReady: true } world || RestockListing(entity.Code) is not var (stock, seed)) return Postpone(none);
-        // An NPC recorded as standing here whose home list or record nobody read yet (it stands in another window of the map than the shown one) waits for it; any other object the host does not know is missing, and nothing happens.
-        if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind))
-            return QueryEntityChanges(entity.Code, EntityAwayProperty).Any(away => away.Value == map.RuntimeMap) ? Postpone(none) : Report(none, []);
-        var holder = GeneratedFacts(stock, entity.Code, facts);
-        string? merchant = null;
-        RestockHolder? merchantFacts = null;
-        // Only an off-screen container that does not regenerate alone looks for its merchant (RK3).
-        if (holder.Kind == RestockHolderKind.Container && RestockRules.InventorySource(holder) != 0 &&
-            (holder.ContainerFlags & RestockRules.RegeneratesAloneFlag) == 0 && !holder.OnScreen &&
-            world.RestockMerchant(map, entity.Code) is { } found && found != entity.Code && SessionEventKinds.RestockHolder(found) &&
-            world.RestockFacts(map, found) is { Kind: RestockHolderKind.Npc } user)
-            (merchant, merchantFacts) = (found, user);
-        var decision = RestockRules.Fire(holder, merchantFacts);
-        if (decision.Step == RestockStep.None) return Report(decision, []);
-        if (decision.Step == RestockStep.Reschedule) return Report(decision, [], scheduled: ScheduleRestockEvent(map, entity.Code));
-        var plans = new List<RestockPlan>();
-        if (decision.Step == RestockStep.RegenerateMerchantAndContainer && decision.MerchantRegenerates)
-            plans.Add(PlanRestock(world, stock, seed, merchant!, merchantFacts!.Value));
-        plans.Add(PlanRestock(world, stock, seed, entity.Code, holder));
-        if (!RestockFits(plans)) return Postpone(decision);
-        if (_revision == long.MaxValue) return GameEventHandlerOutcome.Refused;
-        // ARC-WORLD-103: an NPC wields its best items at the end of its own regeneration, before the container's (RK15).
-        var done = plans.Select(plan => Regenerate(world, stock, plan) is var regeneration && plan.Kind == SessionHolderKind.Npc &&
-            regeneration.Outcome != SessionRestockOutcome.Unsupported ? regeneration with { Wield = WieldNpcBest(world, stock, seed, plan.Holder) } : regeneration).ToArray();
-        if (done.Any(regeneration => regeneration.Outcome != SessionRestockOutcome.Unsupported)) Revise();
-        return Report(decision, Array.AsReadOnly(done));
-    }
-
-    // What one regeneration will do: the holder's kind, its set (null for one that clears only), the items its clearing deletes and the
-    // ones that stay (persistent), or an unsupported holder or set that keeps everything. ARC-WORLD-100: a container with flag 0x200 draws
-    // from the original generator at Seed, and with a source it is recorded as generated once (Generates).
-    private sealed record RestockPlan(string Holder, SessionHolderKind Kind, SessionRestockOutcome Outcome, RestockSet? Set,
-        IReadOnlyList<string> Deleted, IReadOnlyList<SessionInventoryItem> Kept, int? Seed = null, bool Generates = false);
-
-    private RestockPlan PlanRestock(ISessionRestockWorld world, SessionMapId map, InventoryDomain.Seed seed, string holder, RestockHolder facts)
-    {
-        var kind = facts.Kind == RestockHolderKind.Npc ? SessionHolderKind.Npc : SessionHolderKind.Container;
-        RestockPlan Unsupported() => new(holder, kind, SessionRestockOutcome.Unsupported, null, [], []);
-        // A holder of the map's seed as that kind; a spilled container's items lie on the ground. ARC-SCRIPT-2857 (NT2): a holder's transfer script (point 32) is no gate here: a created item has no parent, so 0x461810 never
-        // reaches the parented transfer 0x461CA0 for it.
-        if (facts.Kind == RestockHolderKind.Other || !seed.Holders.TryGetValue(holder, out var row) || row.Kind != kind ||
-            kind == SessionHolderKind.Container && SpillCell(map, seed, holder) is not null) return Unsupported();
-        // ARC-WORLD-100: a container with flag 0x200 (0x463E20, RK10) seeds its draws from the hero and the host's tile x and name bytes;
-        // without them it keeps its list.
-        var source = RestockRules.InventorySource(facts);
-        int? draws = null;
-        // A source of 0 draws nothing, so it needs no seed.
-        if (kind == SessionHolderKind.Container && (facts.ContainerFlags & RestockRules.GeneratedOnceFlag) != 0 && source != 0)
-        {
-            if (world.GeneratedOnceFacts(map, holder) is not { PlayerName: { } name } once) return Unsupported();
-            draws = RestockRules.GeneratedOnceSeed(GeneratedOncePc([.. name]), once.LocationX);
-        }
-        SessionRestockSet? read = null;
-        if (source != 0)
-        {
-            read = world.RestockSet(source);
-            if (read is null || !Enum.IsDefined(read.Status) || read.Status == SessionRestockSetStatus.Unsupported) return Unsupported();
-            if (read.Status == SessionRestockSetStatus.Read && (read.Set?.Lines is not { } lines || lines.Count > RestockRules.MaxLines)) return Unsupported();
-        }
-        // The clear (0x463B30 with keep 1, RK5): every entry of the current list, worn items and gold included, but the persistent ones.
-        // A source of 0 (only a first open's container with flag 0x200 reaches here with one) ends the regeneration after it.
-        var current = _inventory.Current(seed, row, item => DroppedCell(map, seed, item)).ToArray();
-        var kept = current.Where(item => world.Persistent(map, item.Entity)).ToArray();
-        var deleted = current.Where(item => !kept.Contains(item)).Select(item => item.Entity).ToArray();
-        // After the lines, and only with a source, the container's source and flag 0x200 are cleared (0x4EFDD0, RK10); an unreachable
-        // set (RK7) generates nothing but reaches that clearing too.
-        var generates = draws is not null && source != 0;
-        return read?.Status == SessionRestockSetStatus.Read
-            ? new(holder, kind, SessionRestockOutcome.Regenerated, read.Set, deleted, kept, draws, generates)
-            : new(holder, kind, SessionRestockOutcome.Cleared, null, deleted, kept, draws, generates);
-    }
-
-    // Whether the session-wide budgets hold the plans; otherwise nothing is cleared yet. A deletion of an item that is not a made one keeps
-    // a deleted-item record; the item, pile and stack budgets must hold every line and a pile after the clear, or the clear would leave an
-    // empty list; and (ARC-WORLD-100) every container generated once is recorded.
-    private bool RestockFits(IReadOnlyCollection<RestockPlan> plans)
-    {
-        var records = plans.SelectMany(plan => plan.Deleted).Count(item => SessionMadeItem.Number(item) is null && !_durability.Records.ContainsKey(item));
-        if (_durability.Count + records > _limits.MaxDurabilityRecords) return false;
-        var lines = plans.Sum(plan => plan.Set?.Lines.Count + 1 ?? 0);
-        var freed = plans.SelectMany(plan => plan.Deleted).Count(item => _inventory.NpcOf(item) is not null);
-        return _inventory.NpcHeld - freed + lines <= _limits.MaxNpcItems && GoldRecordCount + plans.Count <= _limits.MaxGoldRecords &&
-            AmmoRecordCount + lines <= _limits.MaxAmmoRecords && _inventory.Generated.Count + plans.Count(plan => plan.Generates) <= SessionInventoryState.MaxGenerated &&
-            // ARC-WORLD-103: and the record of every NPC its wield dresses.
-            _inventory.DressedNpcs + plans.Count(plan => plan.Kind == SessionHolderKind.Npc && plan.Outcome != SessionRestockOutcome.Unsupported &&
-                _inventory.WornBy(plan.Holder) is null) <= SessionInventoryState.MaxNpcWorn;
-    }
-
-    // ARC-WORLD-100: the host's facts of a container the session generated once have no source and no flag 0x200 any more (RK10).
-    private RestockHolder GeneratedFacts(SessionMapId map, string holder, RestockHolder facts) =>
-        facts.Kind == RestockHolderKind.Container && _inventory.Generated.Contains(new(map, holder))
-            ? facts with { InventorySource = 0, ContainerFlags = facts.ContainerFlags & ~RestockRules.GeneratedOnceFlag }
-            : facts;
-
-    // ARC-WORLD-100: the PC of a generated-once seed (0x40DA50): the hero's race (stat 27, the source's index) and gender (stat 26: female
-    // 0, male 1), which no session effect changes, and its background (field 0x101), with the host's name bytes; none without a hero.
-    private RestockSeedPc? GeneratedOncePc(byte[] name) => _hero is not { } hero ? null
-        : new(HeroDomain.SourceRace(hero.State.Race), hero.State.Gender == Arcanum.Simulation.Character.CharacterGender.Female ? 0 : 1, hero.State.Background, name);
 
     // The regeneration (0x463E20, RK4–RK6): the clear, the coins (a new pile, or the kept pile's coins grow) and each line's item, created
     // and moved in; an item the holder's insert check refuses is destroyed. ARC-WORLD-103: the NPC's wield of its best items follows it

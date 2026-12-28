@@ -108,10 +108,10 @@ internal sealed class CombatDomain
     /// <summary>The NPC is no longer concealed.</summary>
     internal void Reveal(string npc) => _concealed.Remove(npc);
 
-    /// <summary>The hero starts to sneak and everyone in its follower tree with it, in the order of the tree.</summary>
-    internal void ConcealHeroWith(IReadOnlyList<string> followers)
+    /// <summary>The hero starts to sneak and these of its follower tree with it, in the order of the tree; without <paramref name="hero"/> only they do (a hero whose body cannot).</summary>
+    internal void ConcealHeroWith(bool hero, IReadOnlyList<string> followers)
     {
-        HeroConcealed = true;
+        HeroConcealed |= hero;
         foreach (var follower in followers) Conceal(follower);
     }
 

@@ -369,7 +369,7 @@ public sealed partial class AreaAiHost
     // host runs is its own.
     // ARC-COMBAT-4136: a hero follower outside the companion group (the scene's LedOut) is a live critter of the map, as in the original, so another NPC's run reads it as it is.
     public SessionLifeTarget? AiLifeTarget(string entity) =>
-        !_followers.ContainsKey(entity) && !_ledOut.Contains(entity) && _session.QueryCompanion(entity).LedByPc ? null : RawBuild(entity)?.Target;
+        !_followers.ContainsKey(entity) && !_ledOut.Contains(entity) && WorldAssembly.Leads(_session, entity) ? null : RawBuild(entity)?.Target;
 
     // ARC-DEV-135 (MIG13 S5): an interrupt of every run of the NPC at a level (0x424070, GS17; the first refusal stops the walk) with the end nodes of each run it ended. True: it
     // freed a run (or marked the stepped one done); Succeeded is the original's answer (no run, a no-interrupt goal left running and a run that ended all succeed; a refusal, or the

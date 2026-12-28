@@ -16,7 +16,7 @@ namespace Arcanum.Session;
 /// <param name="session">The owner.</param>
 /// <param name="playerCharacter">The one PC the port answers for.</param>
 /// <param name="entityOf">The session entity of a dialog NPC, or null for one the host does not map.</param>
-/// <param name="insertCheck">The host's insert check for the NPC.</param>
+/// <param name="insertCheckOf">The host's insert check for an NPC, by its entity.</param>
 /// <param name="locationOf">The cell of a dialog NPC on the shown map, or null for one the host cannot place; needed only for a refused hand-over to an NPC the PC leads.</param>
 /// <param name="scripts">ARC-MAGIC-1823 (ledger IE3, IE4, IE6): the shown map's item script host; with it a hero's item with a wield-off (25), remove-item (28) or insert-item (21) script runs them as the move does (<see cref="GameSessionOwner.GiveItemToNpc"/>); without one such an item is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>, Rejected).</param>
 /// <param name="prepare">Called with an entity before its list is read or moved into, for a host that attaches the seed of the map listing it first (a companion carried here from its home map).</param>
@@ -25,7 +25,7 @@ public sealed class SessionDialogItemTakePort(
     GameSessionOwner session,
     DialogParticipantId playerCharacter,
     Func<DialogParticipantId, string?> entityOf,
-    SessionInsertCheck insertCheck,
+    Func<string, SessionInsertCheck> insertCheckOf,
     Action<string>? prepare = null,
     Func<string, CellCoord?>? locationOf = null,
     ISessionItemScriptHost? scripts = null,
@@ -33,7 +33,7 @@ public sealed class SessionDialogItemTakePort(
 {
     private readonly GameSessionOwner _session = session ?? throw new ArgumentNullException(nameof(session));
     private readonly Func<DialogParticipantId, string?> _entityOf = entityOf ?? throw new ArgumentNullException(nameof(entityOf));
-    private readonly SessionInsertCheck _insertCheck = insertCheck ?? throw new ArgumentNullException(nameof(insertCheck));
+    private readonly Func<string, SessionInsertCheck> _insertCheckOf = insertCheckOf ?? throw new ArgumentNullException(nameof(insertCheckOf));
 
     /// <summary>The session's answer to the last move through this port; null before the first and when nothing was moved.</summary>
     public InventoryMutationResult? LastResult { get; private set; }
@@ -47,7 +47,7 @@ public sealed class SessionDialogItemTakePort(
             if (locationOf?.Invoke(npc) is not { } at) return DialogCommandResult.Rejected;
             cell = at;
         }
-        var settled = giver is null ? _session.SettleRefusedHandover(_session.Version, item, cell) : _session.SettleRefusedHandoverOf(_session.Version, giver, item, cell, scripts);
+        var settled = giver is null ? _session.SettleRefusedHandover(_session.Version, item, cell, scripts) : _session.SettleRefusedHandoverOf(_session.Version, giver, item, cell, scripts, npcWearer?.Invoke(giver));
         LastResult = settled;
         return settled.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }
@@ -64,8 +64,9 @@ public sealed class SessionDialogItemTakePort(
             .FirstOrDefault(item => _session.QueryItemName(item.Entity, item.Kind.Name) == command.ItemName);
         if (held.Entity is not null)
         {
-            var result = _session.GiveItemToNpc(_session.Version, npc, held.Entity, _insertCheck, scripts: scripts);
+            var result = _session.GiveItemToNpc(_session.Version, npc, held.Entity, _insertCheckOf(npc), scripts: scripts);
             LastResult = result;
+            if (result.Disposition == GameSessionDisposition.Rejected) _session.NoteHandoverRefused(result);
             // ARC-WORLD-1283: the item's remove check (the no-drop flag) fails the transfer too, before the insert check; the original's fallback is the same (0x416091).
             if (result.Disposition == GameSessionDisposition.Rejected && result.Failure is GameSessionFailure.InsertRefused or GameSessionFailure.ItemNotDroppable) return Settle(npc, held.Entity);
             // ARC-SCRIPT-2827: the recipient's transfer script declined the item (0x461CA0 returns 0, as for a refused insert): the same fallback.
@@ -74,7 +75,7 @@ public sealed class SessionDialogItemTakePort(
         }
         // TK5: the first follower that holds one, in the order the condition asks them (SessionDialogItemHoldPort), gives it. The NPC itself being that follower keeps it.
         if (SessionDialogItemHoldPort.FirstFollowerHolding(_session, command.ItemName, prepare) is not var (giver, item) || giver == npc) return DialogCommandResult.Applied;
-        var handed = _session.HandItemBetweenNpcs(_session.Version, giver, npc, item, _insertCheck, scripts, npcWearer?.Invoke(giver));
+        var handed = _session.HandItemBetweenNpcs(_session.Version, giver, npc, item, _insertCheckOf(npc), scripts, npcWearer?.Invoke(giver));
         LastResult = handed;
         // TK2: the fallback does not look at who gave the item.
         if (handed.DeclinedBy is not null || handed.Disposition == GameSessionDisposition.Rejected && handed.Failure is GameSessionFailure.InsertRefused or GameSessionFailure.ItemNotDroppable) return Settle(npc, item, giver);

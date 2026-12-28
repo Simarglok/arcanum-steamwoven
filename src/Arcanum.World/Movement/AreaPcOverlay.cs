@@ -252,7 +252,7 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 
     /// <summary>
     /// Ledger DC7: the dead critters of the map data that lie off their row on the shown map, by entity, for the drop map: where the AI host has it (it walked, was pushed or its body was pulled), else its recorded
-    /// place, else the cell it was recorded on as a companion (one that died in the party, of this map or of another; every later move of the body writes the recorded place, and a companion's record on its home map clears an older one there).
+    /// place, else the cell it was recorded on as a companion (one that died in the party, of this map or of another; every later move of the body writes that same record, and a companion's record on its home map clears an older place there).
     /// The overlay holds no cell for them, because a body blocks no step (DC2). One switched off, destroyed or away on another map is not among them; the created ones are <see cref="CreatedTiles"/>'s.
     /// </summary>
     public IReadOnlyDictionary<string, CellCoord> MovedBodies()

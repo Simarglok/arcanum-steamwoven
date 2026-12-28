@@ -162,6 +162,9 @@ public static class JunkPileRules
     /// <summary>The prototype a new junk pile is created from (description 3023 + 20).</summary>
     public const int Prototype = Description + 20;
 
+    /// <summary>The name number (field 22) of a new pile, which a script's name test reads (installed prototype 3043).</summary>
+    public const int NameNumber = 1200;
+
     /// <summary>The object flags of a new pile (0x468930 writes them on the prototype, ledger R5837-1): invulnerable (0x400000) among them, so a spell that spares the invulnerable does not take a pile and no damage reaches one.</summary>
     public const int ObjectFlags = 0x404430;
 

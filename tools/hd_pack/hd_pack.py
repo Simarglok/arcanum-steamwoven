@@ -15,6 +15,7 @@ unlisted extras). Nothing here contains or produces original art; it moves local
   relayout   move every entry to its place of the layout map (interface/<screen>/<kind>/<art>-f<NNN>.png, ARC-DEV-376), with backup and receipt
   index      rewrite the pack's INDEX.md and index.tsv from its manifest and layout-map.tsv
   refresh    take edited PNGs into the manifest (new size and SHA-256 of the listed files that changed, ARC-DEV-376)
+  fonts-install  put font files of the player's own into the pack's fonts/ folder and its list fonts/fonts.json (ARC-UI-6531); the manifest stays as it is
   backups prune  list the backups the owner's rule keeps and those it lets go (ARC-DEV-4432); removes only with --apply
 
 Every command that writes takes --dry-run, which prints the same plan and changes nothing; backups prune is a dry run unless --apply is given.
@@ -40,11 +41,11 @@ import tempfile
 import time
 
 try:
-    from tools.hd_pack import layout
+    from tools.hd_pack import layout, pack_fonts
     from tools.steamwoven_ui import pngio
-except ImportError:  # run as a script: python3 tools/hd_pack/hd_pack.py
-    import layout  # type: ignore[no-redef]
+except ImportError:  # run as a script, also isolated: python3 -I -B tools/hd_pack/hd_pack.py
     sys.path.append(str(Path(__file__).resolve().parents[2]))
+    from tools.hd_pack import layout, pack_fonts
     from tools.steamwoven_ui import pngio
 
 GAME_SUPPORT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game"
@@ -237,6 +238,10 @@ def verify(pack: Path, deep: bool) -> tuple[list[str], dict]:
             problems.append(f"size {p.stat().st_size} != {e['bytes']}: {rel}")
         elif deep and sha256(p) != e["sha256"]:
             problems.append(f"sha256 mismatch: {rel}")
+    font_problems, fonts = pack_fonts.problems(pack)
+    problems += font_problems
+    if fonts:
+        listed |= {pack_fonts.LIST} | {row["file"] for f in fonts for row, _, _ in pack_fonts.files_of(f)}
     recipe = manifest.get("recipe", {}).get("file")
     if recipe:
         listed.add(recipe)
@@ -244,7 +249,7 @@ def verify(pack: Path, deep: bool) -> tuple[list[str], dict]:
             problems.append(f"missing recipe: {recipe}")
     files = set(snapshot(pack)) - {".hd-pack.lock"}
     info = {"manifestSha256": msha, "entries": len(manifest["entries"]), "id": manifest.get("id"), "scale": manifest.get("scale"),
-            "perFolder": {}, "unlisted": sorted(files - listed - {"manifest.json"})}
+            "fonts": fonts, "perFolder": {}, "unlisted": sorted(files - listed - {"manifest.json"})}
     laid_out = (pack / layout.MAP_FILE).is_file()
     for e in manifest["entries"]:
         folder = "/".join(e["file"].split("/")[:2]) if laid_out else e["file"].split("/")[0]
@@ -256,6 +261,8 @@ def cmd_status(a) -> int:
     problems, info = verify(a.installed, a.deep)
     print(f"pack {a.installed}\n  id {info['id']} scale {info['scale']} entries {info['entries']} manifest sha256 {info['manifestSha256']}")
     print("  entries per folder:", ", ".join(f"{k} {v}" for k, v in sorted(info["perFolder"].items())))
+    for f in info["fonts"]:
+        print(f"  font of art {', '.join(map(str, f['arts']))}: {f['name']} {f['version']}, {f['file']} sha256 {f['sha256'][:12]}")
     unlisted = info["unlisted"]
     print(f"  files not in the manifest ({len(unlisted)}):", ", ".join(unlisted[:8]) + (" ..." if len(unlisted) > 8 else ""))
     print(f"  integrity ({'deep' if a.deep else 'size'}): " + ("OK" if not problems else f"{len(problems)} problems, first: {problems[0]}"))
@@ -648,10 +655,12 @@ def cmd_rollback(a) -> int:
         raise PackError("a refresh cannot be rolled back: the edited PNGs are the only copy of your edits. Put an older PNG back from your own copy and run refresh again")
     if receipt.get("kind") == "menu":
         raise PackError("a menu-art receipt cannot be rolled back: hd_pack.py no longer installs main-menu-16x9.png (ARC-DEV-3030). The game reads that file (ARC-UI-3483): restore it by hand if you want the older one back")
-    if receipt.get("status") not in ("applied", "failed", "started", "rolling-back", "rolled-back") or receipt.get("kind") not in ("update", "relayout"):
+    if receipt.get("status") not in ("applied", "failed", "started", "rolling-back", "rolled-back") or receipt.get("kind") not in ("update", "relayout", "fonts"):
         raise PackError("receipt has an unknown kind or status")
     if receipt["kind"] == "relayout":
         return rollback_relayout(a, receipt)
+    if receipt["kind"] == "fonts":
+        return rollback_fonts(a, receipt)
     current = sha256(inst / "manifest.json")
     interrupted = receipt["status"] in ("started", "failed") and current == receipt["oldManifestSha256"]  # files copied, manifest not yet
     if current != receipt["newManifestSha256"] and not interrupted:
@@ -947,7 +956,7 @@ def cmd_refresh(a) -> int:
 
 KEEP_NEWEST = 20  # the owner's rule R7 (docs/workflow/local-data.md, 2026-12-10): the newest 20 backups
 KEEP_DAYS = 30    # and every backup of the last 30 days
-RECEIPT_KINDS = ("update", "relayout", "refresh")
+RECEIPT_KINDS = ("update", "relayout", "refresh", "fonts")
 FINISHED = ("applied", "rolled-back")
 UNFINISHED = ("started", "failed", "rolling-back")
 BACKUP_MARKS = ("manifest.json", "RECEIPT.json")  # what makes a folder a backup; removed last, so an interrupted removal can be run again
@@ -1274,6 +1283,173 @@ def cmd_splash(a) -> int:
     return 1 if bad else 0
 
 
+# ---- fonts (ARC-UI-6531) ------------------------------------------------------------------------
+
+def fonts_plan(a) -> dict:
+    """What fonts-install would write: every source file is read and checked here, once, and the checked bytes are what is written."""
+    source = pack_fonts.parse(pack_fonts.read_file(a.list.parent, a.list.name, pack_fonts.MAX_LIST), source=True)
+    if not source:
+        raise PackError(f"{a.list} names no font")
+    blobs = {row["file"]: pack_fonts.checked(a.fonts, row["from"], row, limit, is_font) for f in source for row, limit, is_font in pack_fonts.files_of(f)}
+    new = [pack_fonts.pack_entry(f) for f in source]
+    list_path, damaged = a.installed / pack_fonts.LIST, False
+    try:
+        old = pack_fonts.installed(a.installed) or []
+    except pack_fonts.FontRefused as e:
+        if not a.replace:
+            raise PackError(f"the pack's font list is damaged ({e}); nothing was changed (--replace keeps it in the backup and writes a new one)") from e
+        old, damaged = [], True
+    names = lambda f: {row["file"] for row, _, _ in pack_fonts.files_of(f)}
+    out = [f for f in old if f not in new and any(set(f["arts"]) & set(n["arts"]) or names(f) & names(n) for n in new)]
+    if out and not a.replace:
+        raise PackError(f"the pack has another font for {', '.join(f['name'] for f in out)}; nothing was changed (--replace keeps the old files in the backup)")
+    fonts = sorted([f for f in old if f not in out and f not in new] + new, key=lambda f: min(f["arts"]))
+    raw = pack_fonts.list_bytes(fonts)
+    pack_fonts.parse(raw)
+    before = {rel for f in old for rel in names(f)}
+    keep = {rel for f in fonts for rel in names(f)}
+    todo = {rel: data for rel, data in blobs.items() if not (a.installed / rel).is_file() or sha256(a.installed / rel) != hashlib.sha256(data).hexdigest()}
+    unknown = sorted(rel for rel in todo if not damaged and rel not in before and os.path.lexists(a.installed / rel))
+    if unknown:
+        raise PackError(f"the pack holds {unknown[0]}, which its font list does not name; nothing was changed")
+    return {"fonts": new, "raw": raw, "todo": todo, "gone": sorted(rel for rel in before - keep if (a.installed / rel).is_file()),
+            "oldList": list_path.read_bytes() if list_path.is_file() else None}
+
+
+def drop_parts(inst: Path, rels: list[str]) -> None:
+    """The half-written copies an interrupted write of these files left (atomic_write's names)."""
+    for rel in rels:
+        p = inst / rel
+        p.with_name(f".{p.name}.part").unlink(missing_ok=True)
+
+
+def cmd_fonts_install(a) -> int:
+    guard_installed(a.installed, a.allow_symlink)
+    guard_backup(a.backup_root, a.installed)
+    inst = a.installed
+    backup = a.backup_root / f"{a.task}-fonts-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+    with contextlib.nullcontext() if a.dry_run else Lock(inst.parent):  # planned under the lock that covers the writes
+        damaged, _ = verify(inst, deep=False)
+        damaged = [p for p in damaged if not p.startswith(("font file ", f"{pack_fonts.LIST}: "))]  # a damaged font or list is what an install repairs
+        if damaged:
+            raise PackError(f"the installed pack is already damaged ({damaged[0]}; {len(damaged)} problems); nothing was changed")
+        for path in sorted(a.backup_root.glob("*-fonts-*/RECEIPT.json")):  # a second run would not know what the first one already wrote
+            try:
+                earlier = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(earlier, dict) and earlier.get("kind") == "fonts" and earlier.get("pack") == inst.name and earlier.get("status") in UNFINISHED:
+                raise PackError(f"an earlier fonts-install did not finish; roll it back first: python3 -I -B tools/hd_pack/hd_pack.py rollback {path.parent} --installed {inst}")
+        plan = fonts_plan(a)
+        for f in plan["fonts"]:
+            print(f"  art {', '.join(map(str, f['arts']))}: {f['name']} {f['version']} -> {f['file']} ({f['bytes']} bytes, sha256 {f['sha256'][:12]}), {len(f['termsFiles'])} terms files")
+        if not plan["todo"] and not plan["gone"] and plan["raw"] == plan["oldList"]:
+            print("up to date")
+            return 0
+        msha, new_list = sha256(inst / "manifest.json"), hashlib.sha256(plan["raw"]).hexdigest()
+        replaced = sorted(rel for rel in {*plan["todo"], *plan["gone"]} if (inst / rel).is_file())
+        print(f"fonts {inst}: {len(plan['todo'])} files to write, {len(plan['gone'])} to remove, then {pack_fonts.LIST} ({new_list[:12]}); manifest.json stays {msha[:12]}")
+        if a.dry_run:
+            print(f"DRY-RUN: nothing changed; {len(replaced)} old files and the old list would go to {backup}")
+            return 0
+        if backup.exists():
+            raise PackError(f"backup folder exists, refusing to reuse it: {backup}")
+        before = snapshot(inst)
+        backup.mkdir(parents=True)
+        shutil.copy2(inst / "manifest.json", backup / "manifest.json")
+        for rel in replaced:
+            atomic_copy(inst / rel, backup / rel)
+        if plan["oldList"] is not None:
+            (backup / pack_fonts.LIST).parent.mkdir(exist_ok=True)
+            atomic_write(backup / pack_fonts.LIST, plan["oldList"])
+        receipt = {"kind": "fonts", "pack": inst.name, "task": a.task, "createdUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "started",
+                   "oldManifestSha256": msha, "newManifestSha256": msha,
+                   "oldListSha256": None if plan["oldList"] is None else hashlib.sha256(plan["oldList"]).hexdigest(), "newListSha256": new_list,
+                   "replaced": [{"file": rel, "sha256": sha256(backup / rel)} for rel in replaced], "added": sorted(set(plan["todo"]) - set(replaced))}
+        atomic_write(backup / "RECEIPT.json", json.dumps(receipt, indent=1).encode())
+        undo = f"python3 -I -B tools/hd_pack/hd_pack.py rollback {backup} --installed {inst}"
+        try:
+            for rel, data in plan["todo"].items():
+                (inst / rel).parent.mkdir(parents=True, exist_ok=True)
+                atomic_write(inst / rel, data)
+            atomic_write(inst / pack_fonts.LIST, plan["raw"])
+            for rel in plan["gone"]:
+                (inst / rel).unlink()
+            prune_empty_dirs(inst, plan["gone"])
+        except (OSError, KeyboardInterrupt) as e:
+            drop_parts(inst, [*plan["todo"], pack_fonts.LIST])
+            receipt["status"] = "failed"
+            atomic_write(backup / "RECEIPT.json", json.dumps(receipt, indent=1).encode())
+            raise PackError(f"the font install was interrupted ({e!r}). Roll back with: {undo}") from e
+        allowed, after = {pack_fonts.LIST, *plan["todo"], *plan["gone"]}, snapshot(inst)
+        bad, _ = verify(inst, deep=False)
+        bad += [f"changed outside the plan: {k}" for k in sorted(set(before) | set(after)) if k not in allowed and before.get(k) != after.get(k)]
+        if sha256(inst / "manifest.json") != msha or sha256(inst / pack_fonts.LIST) != new_list:
+            bad.append("the manifest or the font list is not the planned one")
+        receipt["status"] = "failed" if bad else "applied"
+        atomic_write(backup / "RECEIPT.json", json.dumps(receipt, indent=1).encode())
+    for b in bad[:20]:
+        print("FAIL", b)
+    print(f"{'FAIL' if bad else 'PASS'} fonts-install: {len(plan['todo'])} files written, {len(plan['gone'])} removed, {pack_fonts.LIST} {new_list[:12]}, manifest {msha[:12]} unchanged, backup {backup}")
+    if bad:
+        print(f"roll back with: {undo}")
+    return 1 if bad else 0
+
+
+def rollback_fonts(a, receipt: dict) -> int:
+    """The list and the font files as they were before one fonts-install; the manifest is not touched, so later pack updates do not matter."""
+    inst, path = a.installed, a.installed / pack_fonts.LIST
+    old = None
+    if receipt["oldListSha256"] is not None:
+        old = (a.backup / pack_fonts.LIST).read_bytes() if (a.backup / pack_fonts.LIST).is_file() else b""
+        if hashlib.sha256(old).hexdigest() != receipt["oldListSha256"]:
+            raise PackError("the backup's font list does not match its receipt")
+    try:
+        listed = pack_fonts.parse(old) if old is not None else []
+    except pack_fonts.FontRefused:  # the install repaired a damaged list; going back brings it back as it was
+        listed = []
+    keep = {row["file"] for f in listed for row, _, _ in pack_fonts.files_of(f)}
+    for r in receipt["replaced"]:
+        pack_fonts.pack_path(r["file"], pack_fonts.FONT_TYPES + pack_fonts.TERMS_TYPES)
+        if not (a.backup / r["file"]).is_file() or sha256(a.backup / r["file"]) != r["sha256"]:
+            raise PackError(f"backup lacks a valid copy of {r['file']}")
+    added = [pack_fonts.pack_path(rel, pack_fonts.FONT_TYPES + pack_fonts.TERMS_TYPES) for rel in receipt["added"]]
+    with contextlib.nullcontext() if a.dry_run else Lock(inst.parent):
+        current = sha256(path) if path.is_file() else None
+        if current != receipt["newListSha256"] and not (receipt["status"] in ("started", "failed", "rolling-back") and current == receipt["oldListSha256"]):
+            raise PackError("the pack's font list is not the one this install wrote (another install followed); refusing to roll back over it")
+        gone = [rel for rel in added if rel not in keep and (inst / rel).is_file()]
+        print(f"rollback fonts {receipt['task']}: restore {len(receipt['replaced'])} old files, remove {len(gone)}, {'the old list back' if old is not None else 'no list'}")
+        if a.dry_run:
+            print("DRY-RUN: nothing changed")
+            return 0
+        atomic_write(a.backup / "RECEIPT.json", json.dumps({**receipt, "status": "rolling-back"}, indent=1).encode())
+        for r in receipt["replaced"]:
+            atomic_copy(a.backup / r["file"], inst / r["file"])
+        drop_parts(inst, [*added, *(r["file"] for r in receipt["replaced"]), pack_fonts.LIST])
+        if old is not None:
+            atomic_write(path, old)
+        elif path.is_file():
+            path.unlink()
+        for rel in gone:
+            (inst / rel).unlink()
+        prune_empty_dirs(inst, [*gone, pack_fonts.LIST])
+        found = verify(inst, deep=False)[0]
+        notes = [p for p in found if p.startswith(("font file ", f"{pack_fonts.LIST}: "))]  # as before the install, which may have repaired them
+        problems = [p for p in found if p not in notes] + [f"not restored: {r['file']}" for r in receipt["replaced"] if sha256(inst / r["file"]) != r["sha256"]] \
+            + [f"not removed: {rel}" for rel in gone if (inst / rel).exists()]
+        if (sha256(path) if path.is_file() else None) != receipt["oldListSha256"]:
+            problems.append(f"{pack_fonts.LIST} is not the old one")
+        ok = not problems
+        atomic_write(a.backup / "RECEIPT.json", json.dumps({**receipt, "status": "rolled-back" if ok else "failed"}, indent=1).encode())
+    for p in problems[:20]:
+        print("FAIL", p)
+    for p in notes[:20]:
+        print("note: as before the install,", p, "(fonts-install repairs it)")
+    print(f"{'PASS' if ok else 'FAIL'} rollback")
+    return 0 if ok else 1
+
+
 def cmd_mirror(a) -> int:
     problems, _ = verify(a.src, deep=False)
     if problems:
@@ -1283,17 +1459,19 @@ def cmd_mirror(a) -> int:
         raise PackError(f"{a.dst} is the source or inside the game's own folder; mirror writes only to a copy elsewhere (iCloud), never to an installed pack")
     if a.dst.is_dir() and symlinks_in(a.dst):
         raise PackError(f"{a.dst} holds symbolic links; refusing to write through them")
-    src_manifest_sha = load_manifest(a.src)[1]
+    fonts_sha = lambda: sha256(a.src / pack_fonts.LIST) if (a.src / pack_fonts.LIST).is_file() else None
+    src_manifest_sha, src_fonts_sha = load_manifest(a.src)[1], fonts_sha()
     if a.dst.exists() and a.dst.is_symlink():
         print(f"note: {a.dst} is a symbolic link; writing through it to {a.dst.resolve()}")
     todo, orphans = [], []
     src_files = {k for k in snapshot(a.src) if k != ".hd-pack.lock"}
+    src_listed = {e["file"]: (e["sha256"], e["bytes"]) for e in load_manifest(a.src)[0]["entries"]}
+    held = set() if a.with_fonts else {k for k in src_files if k.startswith(pack_fonts.FOLDER) and k not in src_listed}  # ARC-UI-6531: the player's own fonts leave the device only when asked for
     try:  # what the destination's own manifest says its files are: a listed file with the same hash and size is not re-read
         dst_listed = {e["file"]: (e["sha256"], e["bytes"]) for e in load_manifest(a.dst)[0]["entries"]}
     except PackError:
         dst_listed = {}
-    src_listed = {e["file"]: (e["sha256"], e["bytes"]) for e in load_manifest(a.src)[0]["entries"]}
-    for rel in sorted(src_files):
+    for rel in sorted(src_files - held):
         s, d = a.src / rel, a.dst / rel
         if not d.is_file():
             todo.append(rel)
@@ -1306,13 +1484,15 @@ def cmd_mirror(a) -> int:
         orphans = sorted(set(snapshot(a.dst)) - src_files - {".hd-pack.lock"})
     todo.sort(key=lambda r: r == "manifest.json")  # the manifest last, so a partial copy never names a missing file
     print(f"mirror {a.src} -> {a.dst}: {len(todo)} files to copy, {len(orphans)} files only in the destination (kept, never deleted)")
+    if held:
+        print(f"  {len(held)} files of the player's own fonts are not copied (--with-fonts copies them)")
     for rel in todo[:12]:
         print("  copy", rel)
     if a.dry_run or not todo:
         print("DRY-RUN: nothing changed" if a.dry_run else "up to date")
         return 0
     with Lock(a.src.parent):
-        if load_manifest(a.src)[1] != src_manifest_sha:
+        if load_manifest(a.src)[1] != src_manifest_sha or fonts_sha() != src_fonts_sha:
             raise PackError("the source pack changed while planning the mirror; run again")
         for rel in todo:
             atomic_copy(a.src / rel, a.dst / rel)
@@ -1809,6 +1989,11 @@ def parser() -> argparse.ArgumentParser:
     s = add("mirror", cmd_mirror, "copy a pack's missing files to another folder (the iCloud copy)")
     s.add_argument("--src", type=Path, default=DEFAULT_INSTALLED); s.add_argument("--dst", type=Path, default=DEFAULT_COPY, help=f"the copy folder (default: the iCloud/Obsidian hd_pack/{PACK_ID})")
     s.add_argument("--dry-run", action="store_true"); s.add_argument("--deep", action="store_true", help="hash content-named files too (reads the destination fully)")
+    s.add_argument("--with-fonts", action="store_true", help="also copy the pack's fonts/ folder (font files the player may not be allowed to pass on)")
+    s = add("fonts-install", cmd_fonts_install, "put the player's own font files into the installed pack (ARC-UI-6531)"); installed(s); write(s)
+    s.add_argument("--fonts", type=Path, required=True, help="the folder with the font files and their terms, as the list names them")
+    s.add_argument("--list", type=Path, default=pack_fonts.RESTRICTED, help="the source list (default: tools/hd_pack/restricted_fonts.json)")
+    s.add_argument("--replace", action="store_true", help="take the place of other fonts the pack has for the same arts (the old files go to the backup)")
     s = add("stage", cmd_stage, "run the importer into a staging folder")
     s.add_argument("--plan", type=Path, required=True); s.add_argument("--staging", type=Path, required=True)
     s.add_argument("--module", type=Path, default=DEFAULT_MODULE); s.add_argument("--fresh", action="store_true"); s.add_argument("--dry-run", action="store_true")
@@ -1867,7 +2052,7 @@ def main(argv=None) -> int:
     args = parser().parse_args(argv)
     try:
         return args.fn(args)
-    except PackError as e:
+    except (PackError, pack_fonts.FontRefused) as e:
         print(f"FAIL {e}", file=sys.stderr)
         return 2
 

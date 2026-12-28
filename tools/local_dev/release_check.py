@@ -33,15 +33,16 @@ RUNTIME = (r"(?:System|Microsoft)(?:\.[A-Za-z0-9]+)*\.dll|GodotSharp\.dll|ICShar
            r"createdump(?:\.exe)?|lib[A-Za-z.]+\.dylib|"
            r"(?:clretwrc|clrgc|clrgcexp|clrjit|coreclr|hostfxr|hostpolicy|mscordaccore|mscordaccore_amd64_amd64_[0-9.]+|mscordbi|mscorrc|msquic)\.dll")
 FFMPEG = r"ffmpeg(?:\.exe)?|ffprobe(?:\.exe)?|ffmpeg-[0-9.]+\.tar\.xz|COPYING\.[A-Za-z0-9.-]+|LICENSE\.(?:llvm\.txt|md)|SOURCE\.txt|build\.json"
-LICENCE = "|".join(re.escape(name) for name in (*licences.NEEDED, *(name for _, name in package.text_font_files() if name.endswith("-OFL.txt"))))
+FONT_LICENCES = tuple(name for _, name in package.text_font_files() if name.endswith("-OFL.txt"))
 NAME = re.escape(package.PLAYER_NAME)
 
 
 def _files(key: str, own: str, engine: str, resources: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
     """The product's own files and those of others, as two patterns over a path inside it."""
     data = resources + r"data_Arcanum\.TerrainViewer_" + package.DATA_FOLDERS[key][0] + "/"
+    licence = "|".join(re.escape(name) for name in (*licences.needed(key), *FONT_LICENCES))
     return (re.compile(rf"{own}|{data}(?:{OWN_ASSEMBLY})"),
-            re.compile(rf"{engine}|{data}(?:{RUNTIME})|{resources}ffmpeg/(?:{FFMPEG})|{resources}licences/(?:{LICENCE})"))
+            re.compile(rf"{engine}|{data}(?:{RUNTIME})|{resources}ffmpeg/(?:{FFMPEG})|{resources}licences/(?:{licence})"))
 
 
 FILES = {
@@ -164,7 +165,7 @@ def check_product(product: Path, key: str, commit: str, identity: Identity) -> l
                 found += check_pack(relative, data, identity)
             elif not relative.endswith(".tar.xz"):  # compressed; verify_output compares it with its pinned SHA-256
                 found += [f"{relative}: {kind}" for kind in personal(data, is_own, identity)]
-    found += [f"licence text {name} is missing" for name in licences.absent(product / licences.FOLDERS[key])]
+    found += [f"licence text {name} is missing" for name in licences.absent(product / licences.FOLDERS[key], key)]
     try:
         ffmpeg_build.verify_output(product / package.MOVIE_FOLDERS[key], key)
     except (ffmpeg_build.BuildError, OSError) as error:

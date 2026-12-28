@@ -187,7 +187,11 @@ public partial class ViewerToolsApp
                 var here = portalGrid.Chart.ToWorld(portalGrid.State.CommittedCell);
                 PressR();
                 Require(HeroInCombatMode, "R entered combat mode before the portal");
+                var heldAtPortal = HoldForPutBackSounds(session);
                 PortalTeleport(SessionSpellCaster.Hero, new(here.X, here.Y));
+                Require(_gameCursorItem is null, "the portal puts the held item back");
+                if (heldAtPortal is not null) RequireHeardItemSounds("an area portal with an item on the game cursor", $"drop {heldAtPortal}");
+                GD.Print($"ARC-UI-6493 put back at an area portal: {heldAtPortal ?? "not driven (nothing to lift)"}");
                 await (_lastLoad ?? Task.CompletedTask);
                 for (var frame = 0; frame < 5; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(HeroInCombatMode, "a same-map area-portal landing keeps combat mode");

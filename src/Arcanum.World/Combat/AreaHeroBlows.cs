@@ -294,7 +294,8 @@ public static class AreaHeroBlows
         {
             // ARC-COMBAT-2164 (EX15, 0x4B3170): an attack that does not fly and struck a line-of-fire blocker notifies the aimed critter in the Original setting, the blocker (accidental) in Steamwoven.
             if (result.Shot is null && struck.Entity != (aimed ?? goal).Entity) live.AiBuilt?.HeroBlockerAttacked(AreaHeroAttackEvents.IdOf(live, aimed ?? goal), struck.Entity, noise);
-            else live.AiBuilt?.HeroAttacked(struck.Entity, noise);
+            // A thrown weapon tells at the strike, as any thrown item (AreaProjectileFlights.ThrownItemStrikes).
+            else if (result.Shot is not { } flown || owner.QueryThrownShot(flown) is null) live.AiBuilt?.HeroAttacked(struck.Entity, noise);
         }
         // A refused attack, or one the resolver refused, ends the goal: repeating it would refuse again.
         goal.Stop = result.Disposition == GameSessionDisposition.Rejected || result.Resolution?.Refusal is { } refusal && refusal != AttackRefusal.None;

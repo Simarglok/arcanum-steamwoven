@@ -644,7 +644,8 @@ dialogs that offer a `JO` from their start are rare (see the dialog census). It
 follows the player placed 6 cells away (on a cell it can walk to) to within 2
 and is drawn there,
 unless a roof over its cell hides it (the player outside the building). The
-stage `follow-town` runs the same follow smoke alone in the town window.
+stage `follow-town` runs the same follow smoke alone in the town window. Its companion then dies there (ARC-COMBAT-6228): the AI host has the body, and it is drawn, on the cell it died on.
+The hero then raises it there by the spell and once more by the scroll (ARC-COMBAT-6497): it is in the group in the next frame, on the cell it lay on, and follows and is attacked by a click as before.
 The transfer smoke then carries it (`ARC-WORLD-037 native-smoke carry PASS`:
 it stands with the player on the destination and is drawn there, or hidden by a
 roof). A companion is covered by a roof at the cell it stands on, not at its T0
@@ -991,7 +992,8 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   key or ammunition; else the first living one that is no follower, killed through the session's life domain) is looted with the window's Take all. The session's art hook sizes the items
   as 10-wide frames as high as the hero's free rows allow (so some but not all fit; the viewer's own hook is attached again at the end). The take moves the items that fit and leaves the
   rest in the body with the status "no free room in the grid", no item of the hero is held outside the grid, a second Take all changes nothing, and once the hook gives the items one cell
-  each the next Take all takes more: `ARC-DEV-333 native-smoke loot-room PASS`. NONE without a body of two plain items or when the hero's free rows cannot split them.
+  each the next Take all takes more. Then one item sized as the body's whole grid is given and fills it, and the next is given by a drag and by a right release: it stays with the hero and the message window shows line 102 each time
+  (ARC-UI-6252; `ARC_AREA_LOOT_GIVE_CAPTURE=PATH` saves the view): `ARC-DEV-333 native-smoke loot-room PASS`. NONE without a body of two plain items or when the hero's free rows cannot split them.
 - **Route NPCs walk (ARC-DEV-170, B06, SM05).** Only when named (`--stages npc-resident`, with a hero, AI on, a town: `--sector 1409,1314`): after 30 s of game time (the fold's forced
   placement) the route NPCs within 24 cells of the hero are recorded; after 90 s at least one stands 3 or more cells from its first cell through the walks the AI host started (unforced
   waypoint and standpoint steps, goal 7); F7, 20 s, F8 leave every recorded NPC on its saved cell: `ARC-DEV-170 native-smoke npc-resident PASS`.
