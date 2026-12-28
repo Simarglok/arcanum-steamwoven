@@ -191,7 +191,7 @@ public sealed class GameEventQueue
                 Order? position = null;
                 while (true)
                 {
-                    var next = NextEligible(domain, now, request.ActiveMap, position);
+                    var next = NextEligible(domain, now, request, position);
                     if (next is not { } order) break;
                     if (outcomes.Count == request.Budget)
                     {
@@ -330,7 +330,7 @@ public sealed class GameEventQueue
         return GameEventFailure.None;
     }
 
-    private Order? NextEligible(GameEventDomain domain, long now, int activeMap, Order? after)
+    private Order? NextEligible(GameEventDomain domain, long now, GameEventPassRequest request, Order? after)
     {
         var lower = after is { } a ? new Order(a.DeadlineMs, a.Sequence + 1) : new Order(long.MinValue, long.MinValue);
         var upper = new Order(now, long.MaxValue);
@@ -338,8 +338,8 @@ public sealed class GameEventQueue
         foreach (var order in DomainSet(domain).GetViewBetween(lower, upper))
         {
             if (order.Sequence >= _passWatermark) continue;
-            var scope = _events[order.Sequence].ScopeMap;
-            if (scope == 0 || scope == activeMap) return order;
+            var due = _events[order.Sequence];
+            if ((due.ScopeMap == 0 || due.ScopeMap == request.ActiveMap) && request.Held?.Invoke(due) != true) return order;
         }
         return null;
     }

@@ -21,9 +21,9 @@ public sealed class AreaAiBedAttackTests
     private static readonly AreaObjectRecord BedRow = new(new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 5, 500L, new string('f', 64), 100), 0, 3, 9999, "p", "p", "r", "s", AreaScope.Core, null,
         BedCell.X, BedCell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
 
-    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host, AreaBedOccupancy Occupancy, List<string> Struck) Open(Func<AreaBedOccupancy, string?> sleeper, AreaAiObjectFacts? facts = null, bool asleep = true, CellCoord? heroAt = null)
+    private static (AreaAiHostRebindTests.Fixture F, AreaAiHost Host, AreaBedOccupancy Occupancy, List<string> Struck) Open(Func<AreaBedOccupancy, string?> sleeper, AreaAiObjectFacts? facts = null, bool asleep = true, CellCoord? heroAt = null, bool standpoint = false)
     {
-        var f = AreaAiHostRebindTests.Open();
+        var f = AreaAiHostRebindTests.Open(standpointA: standpoint ? (BedCell.X, BedCell.Y) : null);
         var occupancy = new AreaBedOccupancy();
         var struck = new List<string>();
         var target = new AreaObjectAttackTarget(Bed, BedRow, DamageableObjectKind.Scenery,
@@ -64,6 +64,21 @@ public sealed class AreaAiBedAttackTests
         Assert.AreEqual(-30, notice.Result?.Resolution?.Difficulty?.Invocation, "SC16: the check's invocation modifier is -30: " + host.TraceOf(f.B)?.Hit + " / " + notice.Result?.Resolution?.Refusal);
         Assert.AreEqual(hp, f.Session.QueryHeroLife()!.Status.HitPoints, "the hero is not struck");
         StringAssert.Contains(host.TraceOf(f.B)?.Item, "pulled out");
+    }
+
+    [TestMethod]
+    public void A_melee_blow_at_the_sleeper_itself_wakes_it_before_the_check()
+    {
+        // The attack event of an attack that does not fly comes before the check (0x4B3170): out of the bed the target is no sleeper to it, and the bed's -30 is for a blow on the bed.
+        var (f, host, occupancy, _) = Open(_ => "A", standpoint: true);
+        using var _ = f;
+
+        host.Hit(f.B, f.A);
+
+        Assert.IsNull(occupancy.Occupant(BedRow.Key), host.TraceOf(f.A)?.Route);
+        var difficulty = host.DrainNotices().First(n => n.Kind == AreaAiNoticeKind.Hit).Result?.Resolution?.Difficulty ?? throw new AssertFailedException("no check");
+        Assert.AreEqual(0, difficulty.Invocation);
+        Assert.AreNotEqual(-50, difficulty.Awareness);
     }
 
     [TestMethod]

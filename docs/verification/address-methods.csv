@@ -1312,6 +1312,7 @@ Arcanum.World,TakingDamageStops,,exempt,host
 Arcanum.World,TakingDamageVetoes,,pending,
 Arcanum.World,TargetClass,,exempt,host
 Arcanum.World,TellFollowers,,pending,
+Arcanum.World,ThrowPress,,exempt,host
 Arcanum.World,ThrowableWeapon,,pending,
 Arcanum.World,TileBlocked,,pending,
 Arcanum.World,TileCritters,,exempt,host

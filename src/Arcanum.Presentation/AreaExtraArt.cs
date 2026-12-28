@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Session;
 using Arcanum.World;
 
 namespace Arcanum.Presentation;
@@ -142,6 +143,10 @@ public sealed class AreaExtraArt : IDisposable
 
     /// <summary>The ART that times an attack, a skill or a throw of the body <paramref name="aid"/> (<see cref="AreaCritterArtFiles.Armed"/>); null also while the name table of a monster or unique NPC does not read.</summary>
     public AreaAiAttackArt? CritterArmedArt(uint aid, AreaAiAttackArtRequest wanted) => CritterNamesRead(aid) ? CritterFiles.Armed(aid, wanted) : null;
+
+    /// <summary>Whether the body the hero has now has a crouch ART (<see cref="AreaAiScene.HeroHasCrouchArt"/>): asked of the files for the monster shape a spell gave it; its own race's always has one.</summary>
+    public bool HeroHasCrouchArt(GameSessionOwner session) => session.QueryTraitArt(SessionSpellCaster.Hero) is not { IsValid: true } shape
+        || CritterArmedArt(AreaNpcWornArt.TraitArt(0, shape), new(AreaBodyMoveArt.Concealed, 0, 0)) is not { Missing: true };
 
     /// <summary>The step timing of the body <paramref name="aid"/> with the weapon part and shield it shows (<see cref="AreaCritterArtFiles.Timing"/>); null also while the name table of a monster or unique NPC does not read.</summary>
     public GaitTiming? CritterTiming(uint aid, (int Weapon, int Shield) shown) => CritterNamesRead(aid) ? CritterFiles.Timing(aid, shown.Weapon, shown.Shield) : null;

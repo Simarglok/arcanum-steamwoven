@@ -24,6 +24,9 @@ public sealed record AreaAiAttackArt(int Animation, int Weapon, int Shield, int 
 
     /// <summary>True for <see cref="NoFile"/>.</summary>
     public bool Missing { get; init; }
+
+    /// <summary>Whether this is the crouch ART (animation 5) of the weapon part and shield asked for, not a barer one in its place: the missing-art repair has no row for it. Bare hands (weapon part 1) are named as none.</summary>
+    public bool IsCrouchOf(AreaAiAttackArtRequest wanted) => !Missing && Weapon == (wanted.Weapon == WeaponArtRules.Unarmed ? 0 : wanted.Weapon) && Shield == wanted.Shield;
 }
 
 /// <summary>
