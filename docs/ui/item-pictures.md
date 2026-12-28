@@ -45,15 +45,15 @@ python3 -B tools/steamwoven_ui/item_census.py sheets --game "$GAME" --out DIR  #
 | --- | ---: | ---: | ---: |
 | Numbers in the table | 712 | 415 | 1,127 |
 | Different file names | 652 | 369 | |
-| **To draw** (`draw`) | 527 | 176 | **703** |
-| Made by a rule from another picture: `recolour` | 13 | 6 | 19 |
+| **To draw** (`draw`) | 527 | 177 | **704** |
+| Made by a rule from another picture: `recolour` | 13 | 5 | 18 |
 | Made by a rule from another picture: `size` | 31 | 26 | 57 |
 | Further colours by palette, made by a rule | 43 | 31 | 74 |
 | The same picture as another number (`same`) | 17 | 122 | 139 |
 | Not needed (`none`) | 124 | 85 | 209 |
 
-Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 703 drawings 118
-have a long side of at most 32 px, 214 of 33 to 64, 280 of 65 to 128 and 91 more (the largest 234).
+Most worn pictures of helmets, boots, gloves, rings, amulets, shields and plate armour are the inventory picture itself. Of the 704 drawings 118
+have a long side of at most 32 px, 214 of 33 to 64, 280 of 65 to 128 and 92 more (the largest 234).
 
 **Images.** Measured on the schematic drawings #4240 (2026-12-26, provenance records of its 44 batches): 77 images for 23 pictures, 3.3 a picture,
 and 5 refusals among 82 requests; this includes the search for the style. The same rate gives about 2,300 images for 701 drawings; at 2 a picture,
@@ -112,7 +112,7 @@ Read from the client's code; the original's side from the ledger ([IW22](../rese
 ## Rules of the table
 
 - `same`: every pixel equal in the first palette.
-- `recolour`: measured (one size, outlines equal to 99.5 %, light and shade correlated by 0.80 or more), then looked at. Eleven of the measured rows have
+- `recolour`: measured (one size, outlines equal to 99.5 %, light and shade correlated by 0.80 or more), then looked at. Twelve of the measured rows have
   a sign, an emblem, an ornament or another weave of their own and are `draw`.
 - `size`: only the pairs of the tracked list [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv). Many garments are one rendering, mirrored,
   scaled and cut off. `item_batch.py sizes` makes one size from the other by rule and measures the result; 96 of 121 pairs from a larger to a smaller
@@ -140,7 +140,7 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | 5 | `machine-parts` | #6209 | 28 | 28 | 0 | 0 | the gun parts (chassis, chambers) |
 | 6 | `daggers-1` | #6185 | 22 | 22 | 0 | 0 | blades: seldom, when named as an item on a table |
 | 7 | `daggers-2` | #6186 | 22 | 22 | 0 | 0 | blades: seldom, when named as an item on a table |
-| 8 | `jackets` | #6193 | 23 | 10 | 13 | 0 | - |
+| 8 | `jackets` | #6193 | 23 | 11 | 12 | 0 | - |
 | 9 | `gems` | #6212 | 19 | 19 | 0 | 0 | - |
 | 10 | `chemicals` | #6211 | 22 | 22 | 0 | 0 | black powder, nitroglycerin, saltpeter, fertilizer and acids by name: describe the vessel only |
 | 11 | `rings-amulets-1` | #6199 | 20 | 20 | 0 | 6 | the necromantic signs with a skull |
@@ -148,7 +148,7 @@ contact sheets are in the image archive of ARC-RES-6176 as `ARC-RES-6176-<group>
 | 13 | `materials-traps` | #6210 | 19 | 19 | 0 | 0 | the traps |
 | 14 | `leather-1` | #6189 | 16 | 9 | 7 | 0 | - |
 | 15 | `leather-2` | #6190 | 16 | 10 | 6 | 12 | - |
-| 16 | `robes-dresses` | #6194 | 24 | 21 | 3 | 26 | the barbarian clothes and dresses, if a body is drawn: the garment lies empty |
+| 16 | `robes-dresses` | #6194 | 24 | 22 | 2 | 26 | the barbarian clothes and dresses, if a body is drawn: the garment lies empty |
 | 17 | `swords-1` | #6187 | 16 | 15 | 1 | 4 | blades: seldom |
 | 18 | `swords-2` | #6188 | 16 | 16 | 0 | 5 | blades: seldom |
 | 19 | `bows` | #6204 | 24 | 24 | 0 | 0 | seldom |

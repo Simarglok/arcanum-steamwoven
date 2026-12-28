@@ -75,4 +75,64 @@ public sealed class InterfaceResampleTests
             Assert.AreEqual(scale, one, 1e-6);
         }
     }
+
+    [TestMethod]
+    public void A_copy_for_a_whole_place_is_the_plain_one_and_a_fractional_place_keeps_the_centre()
+    {
+        // A white dot in the middle of a black 20 x 20 frame redrawn at 4x.
+        const int size = 20, pack = 4;
+        var source = new byte[size * pack * size * pack * 4];
+        for (var y = 0; y < size * pack; y++)
+            for (var x = 0; x < size * pack; x++)
+            {
+                var i = (y * size * pack + x) * 4;
+                source[i] = source[i + 1] = source[i + 2] = x is >= 36 and < 44 && y is >= 36 and < 44 ? (byte)255 : (byte)0;
+                source[i + 3] = 255;
+            }
+        var whole = InterfaceResample.ResamplePlaced(source, 80, 80, size, size, 2.4, 0, 0);
+        CollectionAssert.AreEqual(InterfaceResample.ResampleStraight(source, 80, 80, 48, 48), whole.Rgba);
+        foreach (var scale in new[] { 1.28, 1.8, 2.4 })
+        {
+            double off = 0;
+            for (var step = 0; step < InterfaceResample.PlaceSteps; step++)
+            {
+                var (rgba, width, height) = InterfaceResample.ResamplePlaced(source, 80, 80, size, size, scale, step, 0);
+                double sum = 0, at = 0;
+                for (var y = 0; y < height; y++)
+                    for (var x = 0; x < width; x++) { var v = Pixel(rgba, width, x, y).R; sum += v; at += v * (x + 0.5); }
+                // A pixel says only how much of the dot it holds, not where in it: that is the rest of one place, and it cancels over all of them.
+                var error = (at / sum - (double)step / InterfaceResample.PlaceSteps) / scale - size / 2.0;
+                Assert.IsTrue(Math.Abs(error) <= 0.05, $"scale {scale}, step {step}: {error:F3} units off");
+                off += error;
+                Assert.IsTrue(Enumerable.Range(0, width * height).All(i => rgba[i * 4 + 3] == 255), "an opaque frame stays opaque to its edge");
+            }
+            Assert.AreEqual(0, off / InterfaceResample.PlaceSteps, 0.005, $"scale {scale}");
+        }
+    }
+
+    [TestMethod]
+    public void Parts_that_meet_in_the_frame_meet_on_the_device()
+    {
+        for (var step = 0; step < InterfaceResample.PlaceSteps; step++)
+        {
+            var whole = InterfaceResample.PlacedPixels((double)step / InterfaceResample.PlaceSteps, 0, 37, 1.8);
+            var at = whole.First;
+            for (var part = 0; part < 37; part++)
+            {
+                var (first, end) = InterfaceResample.PlacedPixels((double)step / InterfaceResample.PlaceSteps, part, part + 1, 1.8);
+                Assert.AreEqual(at, first);
+                at = end;
+            }
+            Assert.AreEqual(whole.End, at);
+        }
+    }
+
+    [TestMethod]
+    public void A_copy_for_a_place_refuses_bad_numbers()
+    {
+        var source = new byte[16 * 16 * 4];
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => InterfaceResample.ResamplePlaced(source, 16, 16, 4, 4, double.NaN, 0, 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => InterfaceResample.ResamplePlaced(source, 16, 16, 4, 4, 1.8, 16, 0));
+        Assert.ThrowsExactly<ArgumentException>(() => InterfaceResample.ResamplePlaced(source, 16, 15, 4, 4, 1.8, 0, 0));
+    }
 }

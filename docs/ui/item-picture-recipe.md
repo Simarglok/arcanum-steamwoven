@@ -98,7 +98,7 @@ The words are set after the painting with `tools/steamwoven_ui/item_lettering.py
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; a few lone green pixels, slips of the original's palette, are left out; green that is drawn stays. A palette without colour (silver) gives a picture without colour.
-- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 19 stay, eleven with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
+- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 18 stay, twelve with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
 ## Files
@@ -128,7 +128,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/` and `archive/ARC-UI-6192/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/` and `archive/ARC-UI-6195/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -144,6 +144,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chain mail, part 2 ([#6192](https://github.com/Simarglok/arcanum-steamwoven/issues/6192)) | 16: 10 drawn, 6 by rule or script | none |
 | Plate armour ([#6198](https://github.com/Simarglok/arcanum-steamwoven/issues/6198)) | 23: 3 by the pilot, 7 drawn, 13 by rule or script | none |
 | Jackets and undershirts ([#6193](https://github.com/Simarglok/arcanum-steamwoven/issues/6193)) | 23: 11 drawn, 12 by rule | none |
+| Robes, dresses, barbarian clothes ([#6194](https://github.com/Simarglok/arcanum-steamwoven/issues/6194)) | 24 and 26 further colours of the robes: 2 by the pilot (dress 2167), 19 drawn, 3 by script, the colours by script | none |
+| Suits ([#6195](https://github.com/Simarglok/arcanum-steamwoven/issues/6195)) | 24: 5 drawn, 19 by rule or script | none |
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
@@ -188,3 +190,12 @@ Chain mail part 2, plate and jackets:
 - **A lace drawn by a script looks like a flat pretzel**: the bows of 2022, of the inventory 2025 and of the inventory 2031 are the painted bow of the worn 2028, scaled and coloured.
 - **Glints cut off at a ceiling turn flat**: bright spots are pressed together softly, with the mean of the picture kept.
 - **Emblems and signs on plate** are taken off or put on by a script after the recolour: 2136 is the plate 2086 without its emblem; 2128, 2130 and 2131 are 2126 with the light, stars and signs of their own.
+
+Robes, dresses, barbarian clothes and suits:
+
+- **Moderation** refused none; 26 requests, one of them a repeat because the picture came back with another aspect.
+- **White cloth**: a weave laid evenly over the picture turns the near white places grey, though the mean light is right, and the cloth reads as sackcloth at game size. The threads fade out towards white, and light and deep slits are measured place by place, not over the whole picture (robe 2100).
+- **The gate for fine detail** (1.2 of the enlarged original) is missed by 18 of the 48 pictures of the group #6194, all of them robes, 14 of them further colours (0.84 to 1.16; the four drawn ones 1.08 to 1.19). A coarser weave passes it and looks like sackcloth; the owner accepted them with the red line on the sheet. A script of the task that makes pictures must write the failures of the check into `metrics.json`: one that left them out showed the colours as passed.
+- **Robes in other colours**: the tool's palette rule left hard patches in the lights of the cloth, so they were made with light-to-colour curves, cloth and trim apart.
+- **Specks of the original can be meant**: the pinkish spots on the shirt of the worn brown suits (2163, 2168, 2169) were taken out as slips of the palette and came back as soft stains on the owner's word. Name such specks on the sheet before taking them out.
+- **One rendering, several items**: the worn robe 2100 is the worn 2102 without its red, with the cuffs of its own drawing; the barbarian sets 2143 and 2144 are 2142 with another mail.

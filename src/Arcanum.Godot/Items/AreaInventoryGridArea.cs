@@ -314,6 +314,7 @@ public partial class AreaInventoryGridArea : Control
 
     public override void _EnterTree()
     {
+        HdFramePlaces.Watch(this);
         AreaGameBarPanel.KitBackgroundChanged += RedrawForKit;
         InterfaceHd.Changed += RedrawForKit;
     }
