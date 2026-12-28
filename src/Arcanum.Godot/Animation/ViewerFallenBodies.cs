@@ -40,6 +40,8 @@ internal interface IFallenBodiesPort
     bool TryBodyVisual(AreaVisualKey key, out AreaVisualRecord visual);
     /// <summary>The visual an NPC is drawn with now; null when it has no body here.</summary>
     AreaVisualRecord? BodyVisualOf(AreaLoadResult area, string entity);
+    /// <summary>The row of an NPC or a created critter of the shown map, with the map that holds it.</summary>
+    (AreaInventoryMap Map, AreaObjectRecord Row)? NpcRowOf(AreaLoadResult area, string entity);
     /// <summary>Reads the pose of an animation in the art of a body.</summary>
     AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation);
     /// <summary>The bodies are redressed for what their NPCs wear now.</summary>
@@ -212,13 +214,23 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
     }
 
     // The fallen half of a body whose art changed (RedrawBody), also of a companion of another home map: its poses go for every map it was shown on (ARC-COMBAT-5673).
-    internal void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity)
+    internal void RedrawFallen(AreaLoadResult area, int runtimeMap, string entity, bool asWanted = false)
     {
         foreach (var stale in _fallenPoses.Keys.Where(k => k.Entity == entity).ToArray()) _fallenPoses.Remove(stale);
         if (!_lyingShows.TryGetValue((runtimeMap, entity), out var show) || _client.BodyVisualOf(area, entity) is not { } visual) return;
-        var load = _client.ReadFallenPose(area, visual, show.Load.Pose!.Animation);
+        var load = _client.ReadFallenPose(area, visual, asWanted ? show.Wanted : show.Load.Pose!.Animation);
         if (load.Pose is null) { GD.Print($"ARC-RENDER-4167 worn-body entity={entity} fallen pose not read, kept: {load.Detail}"); return; }
         _lyingShows[(runtimeMap, entity)] = show with { Load = load };
+    }
+
+    /// <summary>The bodies of these objects changed (a monster body came or went, ARC-RENDER-6353): the poses read from the old ones go, and the shows of those that lie take the new art's frames at the same times.
+    /// The animation is the one the kill asked for: a death ends the spell first (ledger UE2), so a substitute the monster's art had in its place is not the own body's.</summary>
+    internal void RedrawFallen(IReadOnlySet<AreaObjectKey> bodies)
+    {
+        _fallenStamp = null;
+        if (_scene.Area is not { } area) return;
+        foreach (var (map, entity) in _fallenPoses.Keys.Select(k => (k.Map, k.Entity)).Union(_lyingShows.Keys).ToArray())
+            if (_client.NpcRowOf(area, entity) is { } found && bodies.Contains(found.Row.Key)) RedrawFallen(area, map, entity, asWanted: true);
     }
 
     /// <summary>The NPCs of the shown map the session killed or knocked out are drawn fallen: the dying animation the kill chose (the fall after a reload), or the fall-down animation while unconscious, played from the moment the view

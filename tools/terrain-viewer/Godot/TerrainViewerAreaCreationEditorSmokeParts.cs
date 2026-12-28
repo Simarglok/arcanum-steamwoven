@@ -85,16 +85,28 @@ public partial class ViewerToolsApp
         // writes have no frame between them; a capture's frames come after the checks, with the pointer brought on again.
         void Motion(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         Motion(art.PointForSelfTest(40, 160));
+        editor.RestForSelfTest();
         require(messageLog.Shown is { Kind: AreaMessageKind.Message }, $"a hover within 3 s of a refusal is dropped: {messageLog.Shown?.Kind}");
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
         var hoverMove = art.PointForSelfTest(41, 161);
+        if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } movingCapture)
+        {
+            // A pointer that keeps moving over the gauge: a move in every frame, so no frame tells a rest.
+            for (var i = 0; i < 12; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); Motion(art.PointForSelfTest(40 + i % 2, 160)); }
+            using var movingImage = GetViewport().GetTexture().GetImage();
+            require(movingImage.SavePng(System.IO.Path.ChangeExtension(movingCapture, null) + "-moving.png") == Error.Ok, "the moving capture saved");
+        }
         Motion(hoverMove);
+        // The text comes with the pointer's rest (ledger R6473-1).
+        require(messageLog.Shown is not { Kind: AreaMessageKind.Hover }, $"a move over the gauge writes nothing: '{messageLog.Shown?.Title}'");
+        require(editor.RestForSelfTest(), "the pointer rested on the gauge");
         var alignmentText = art.Texts.Hint(102);
         require(alignmentText is { Length: > 0 } && messageLog.Shown is { Kind: AreaMessageKind.Hover } hovered && hovered.Title == alignmentText && messageView.IconForSelfTest() == AreaMessageLayout.Icon(AreaMessageKind.Hover)
             && messageView.ShownTextForSelfTest().Length > 0, $"the alignment gauge's hover is written to the bottom message window: '{messageLog.Shown?.Title}' / '{messageView.ShownTextForSelfTest()}'");
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hoverCapture)
         {
             Motion(hoverMove);
+            editor.RestForSelfTest();
             await Frames(2);
             using var hoverImage = GetViewport().GetTexture().GetImage();
             require(hoverImage.SavePng(System.IO.Path.ChangeExtension(hoverCapture, null) + "-hover.png") == Error.Ok, "the hover capture saved");
@@ -147,6 +159,7 @@ public partial class ViewerToolsApp
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             var (spx, spy) = AreaCharacterSheetSpellsLayout.Icon(0);
             Motion(art.Spells.PointForSelfTest(spx + 5, spy + 5));
+            editor.RestForSelfTest();
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } hintCapture2)
             {

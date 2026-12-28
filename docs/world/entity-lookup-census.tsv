@@ -73,7 +73,6 @@ src/Arcanum.World/Ai/AreaAiHostCritters.cs	Gone	combat-by-map	1	right	the map ro
 src/Arcanum.World/Ai/AreaAiHostPerception.cs	Exists	combat-by-map	1	right	the map row or the host, else IAreaKnownObjects.StandsHere for a body carried here
 src/Arcanum.World/Ai/AreaAiHostRoutes.cs	GoneForTeleport	record-of-map	1	right	whether an NPC of the map went to another one; a companion is told by its own state
 src/Arcanum.World/Ai/AreaAiHostRoutes.cs	ScriptTeleportRefusal	record-of-map	1	right	whether an NPC of the map went to another one; a follower is refused before
-src/Arcanum.World/Interface/AreaPointerPick.cs	Settle	row	1	right	the key of an id the cast map just listed on the tile; the cast map holds the carried companions and the created critters beside the rows of the shown map
 src/Arcanum.World/Items/AreaBarter.cs	View	seed-holder	1	never	the container of a shop; the merchant itself goes through QueryNpcHolder
 src/Arcanum.World/Party/AreaCompanionOrders.cs	Target	entity-of-key	1	right	the map key, else IAreaKnownObjects.CritterOf
 src/Arcanum.World/Party/AreaCompanions.cs	HomeCell	record-of-map	1	right	the callers pass the home map
@@ -113,12 +112,14 @@ src/Arcanum.World/Items/AreaRestock.cs	WornUseArt	seed-holder	1	right	the caller
 src/Arcanum.World/Combat/AreaRoundScan.cs	Critters	row	1	right	the walk over the map rows; the group and the created critters are added beside it
 src/Arcanum.World/Combat/AreaRoundScan.cs	Critters	seed-holder	1	right	the walk over the map rows; the group and the created critters are added beside it
 src/Arcanum.World/Combat/AreaRoundScan.cs	Facts	row	1	right	a critter without a map row is asked of the session by identity
+src/Arcanum.World/Dialog/AreaConversation.cs	ScriptedTalker	snapshot-by-entity	1	right	a carried companion is a listed speaker, found first; a critter the session created is asked of IAreaKnownObjects.Critter next
 src/Arcanum.World/Items/AreaShopMerchant.cs	FirstNpc	row	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	FirstNpc	seed-holder	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	MerchantRow	row	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	Wearable	row	1	never	an item of a shop container
 src/Arcanum.World/Magic/AreaSpellCastMap.cs	Id	entity-of-key	1	right	the map key, else the key of a visitor or created critter the cast map holds
 src/Arcanum.World/Magic/AreaSpellCastMap.cs	IdOf	entity-of-key	1	right	an item lying on the shown map under its row's key; critters are found by their keys before it, an item of another map or window by the view's own key after it
+src/Arcanum.World/Magic/AreaSpellCastMap.cs	SessionPlaces	entity-of-key	1	never	asked for the map's own item rows only, a critter's row is refused before it; an item of another map comes from the session's ground
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	CarriedBody	row	1	right	the map rows only say that the object needs no other lookup
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	Items	seed-holder	1	right	the list of the map that keeps the object, which StateMap finds for a companion, alive or dead
 src/Arcanum.World/Scripts/AreaUseScriptHostObjectQueries.cs	NameOf	record-of-map	1	right	the home map of the row

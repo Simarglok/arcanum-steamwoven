@@ -76,13 +76,11 @@ public sealed record AreaScriptWorld
     public required Func<uint?> HeroWeaponUseArt { get; init; }
     /// <summary>What an NPC holds on the weapon location; null when not read: get weapon type of it stops the run. (ARC-SCRIPT-3528, MSC3.)</summary>
     public required Func<string, AreaScriptWielded?> NpcWeapon { get; init; }
-    /// <summary>An NPC's facts for a script's stop attacking (109); the session's defaults for one the AI host does not hold. (ARC-SCRIPT-052.)</summary>
+    /// <summary>An NPC's facts for a script's stop attacking (109), the host's interrupt of its runs among them; the session's defaults for one the AI host does not hold. (ARC-SCRIPT-052.)</summary>
     public required Func<string, SessionPeaceFacts> PeaceFacts { get; init; }
 
     // What a run tells the map it did.
 
-    /// <summary>The host's part of each NPC's stop attacking (its animation interrupt), told after the session took it. (ARC-SCRIPT-052.)</summary>
-    public required Action<SessionPeaceStep> Stopped { get; init; }
     /// <summary>Told the entity of each critter the run created, right after it exists, so its inventory is generated (the original's create finish runs the restock body 0x463C60, OM16, RK14). (ARC-DEV-386, E1-c4.)</summary>
     public required Action<string> CritterMade { get; init; }
     /// <summary>Told the critter a use run's transform made, before the run's later actions on it, so the AI host runs it by then. (ARC-SCRIPT-3915.)</summary>

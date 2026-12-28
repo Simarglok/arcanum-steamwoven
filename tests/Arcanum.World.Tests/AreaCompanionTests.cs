@@ -1506,7 +1506,8 @@ public sealed class AreaCompanionTests
         var entity = template.Entity;
         Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, entity).Disposition);
         CellCoord At(int x) => new(checked((int)f.Speaker.WorldX + x), checked((int)f.Speaker.WorldY));
-        Assert.AreEqual(1, AreaCompanionPlacement.Edits(template, first, At(1), NeighborDirection.YPlus).Count, "no stored home cell either");
+        CollectionAssert.AreEquivalent(new[] { AreaCompanionPlacement.Key(entity), SessionNpcPlacement.Key(entity) },
+            AreaCompanionPlacement.Edits(template, first, At(1), NeighborDirection.YPlus).Select(edit => edit.Key).ToArray(), "its place, and no stored home cell either");
         var arrive = AreaCompanionGroup.Arrive(template, first, second, At(2), NeighborDirection.YPlus);
         Assert.IsTrue(arrive.All(edit => edit.Key != AreaCompanionPlacement.MapKey(entity)), "no away change names a home map");
         Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyChanges(session.Version, new ActorPlacement(second, At(2), NeighborDirection.XPlus), arrive, session.QueryTransferMoveList(new())).Disposition);

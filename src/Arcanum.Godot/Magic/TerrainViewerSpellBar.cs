@@ -91,7 +91,7 @@ public partial class TerrainViewerApp
     {
         PlayBarSound(AreaGameBarLayout.PressSound, "spell pane college");
         _spellBarPressesForSelfTest++;
-        if (_spellCollege == college) return;
+        if (_spellCollege == college || AnotherHasTheTurn) return; // GB12
         _spellCollege = college;
         _spellBarShown = null;
     }
@@ -103,7 +103,7 @@ public partial class TerrainViewerApp
         if (!over || ConversationOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "spell pane spell");
         _spellBarPressesForSelfTest++;
-        PressPaneSpell(spell);
+        if (!AnotherHasTheTurn) PressPaneSpell(spell); // GB12
         RefreshAreaStatus();
     }
 
@@ -111,7 +111,7 @@ public partial class TerrainViewerApp
     /// mode's text area (0x5509C0). Leaving keeps it (0x550720 acts in the message mode only).</summary>
     private void SpellBarEntered(bool college, int number)
     {
-        if (!_messageLog.PaneMode) return;
+        if (!_messageLog.PaneMode || AnotherHasTheTurn) return;
         AdoptSpellData();
         var data = _spellData?.Data;
         var name = college ? AreaSpellsPage.CollegeName(data, number) : AreaSpellsPage.SpellName(data, number);

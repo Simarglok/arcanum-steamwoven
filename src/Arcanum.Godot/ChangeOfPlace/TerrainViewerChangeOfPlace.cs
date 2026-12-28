@@ -213,18 +213,20 @@ public partial class TerrainViewerApp
     private sealed class CaveChangeHost(TerrainViewerApp app, AreaGridSession grid) : IChangeOfPlaceHost
     {
         public IReadOnlyList<AreaCompanion>? Carried { get; private set; }
-        public SessionMoveList? MoveList { get; private set; }
 
         public bool DestinationListed(int map) => app._areaTransitions?.Maps.Contains(map) == true;
 
         public SessionTransferFacts TransferFacts(ChangeOfPlaceRequest request) => app.TransferFacts();
 
-        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
-            ChangeOfPlaceReadiness.Ready;
+        // The followers' interrupt and combat-mode exit (0x4D3E20) come before the payload, whose map change ends their runs.
+        public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
+        {
+            app.LeaveFollowersCombatMode(moveList);
+            return ChangeOfPlaceReadiness.Ready;
+        }
 
         public ChangeOfPlaceArrival Arrive(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList)
         {
-            MoveList = moveList;
             if (app._areaCompanions is not { } group) return new(request.Destination, grid.State.Facing, []);
             var carry = group.Carry(destination, request.Destination, moveList);
             Carried = carry.Carried;

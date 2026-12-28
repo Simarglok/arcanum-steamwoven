@@ -76,6 +76,30 @@ class Master(unittest.TestCase):
             self.assertTrue(soft.any())
             self.assertTrue((core.lean(master[master[..., 3] > 0][:, :3], core.KEYS[key]) < 40).all())
 
+    def test_a_point_a_little_over_the_frame_is_drawn_in_and_the_rest_stays(self):
+        cut = np.zeros((420, 100, 4))
+        cut[20:390, 30:70] = (120, 120, 120, 255)             # at 10 px a unit: 3..7 by 2..39 units
+        cut[200:210, 30:70] = (250, 250, 250, 255)            # a mark at 20..21
+        params, size = (1.0, 1.0, 0.0, -2.0), (10, 36)          # 0 to 37: over at both ends
+        over = core.seat(cut, 10, params, size)
+        self.assertEqual(over[0], (0.0, 0.0))
+        self.assertAlmostEqual(over[1][0], core.SEAT_EDGE)
+        self.assertAlmostEqual(over[1][1], 1 + core.SEAT_EDGE)
+        plain, lost = core.warp(cut, 10, params, size)
+        whole, _ = core.warp(cut, 10, params, size, over)
+        self.assertGreater(plain[-1, 20, 3], 250)
+        self.assertLess(whole[-1, 20, 3], 128)
+        self.assertGreater(whole[-3, 20, 3], 250)
+        np.testing.assert_allclose(whole[60:84], plain[60:84])   # the middle, with the mark, is where the fit put it
+        self.assertGreater(plain[74, 20, 0], 200)
+        self.assertGreater(lost, 0.02)
+        self.assertAlmostEqual(core._drawn_in_share(cut, 10, params, size, over), lost, places=2)   # nothing of it is lost
+
+    def test_a_drawing_far_over_the_frame_stays_cut(self):
+        cut = np.zeros((420, 100, 4))
+        cut[20:390, 30:70] = (120, 120, 120, 255)
+        self.assertEqual(core.seat(cut, 10, (1.0, 1.0, 0.0, 0.0), (10, 30))[1], (0.0, 0.0))
+
     def test_a_smooth_drawing_fails(self):
         self.assertTrue(any(f.startswith("smooth") for f in one(texture=False)[1]["failures"]))
 

@@ -45,6 +45,27 @@ public sealed class TrapShotFlightTests
         Assert.AreEqual(0, fired.Count);
     }
 
+    // TT8 (0x4BCB70): each victim's eye candy comes after its own effect and before the next victim's, also for a shot that found no shooter.
+    [TestMethod]
+    public void A_run_tells_its_host_of_each_victim_after_its_effect()
+    {
+        var (owner, caster, _, events) = Flying();
+        using var __ = owner;
+        var told = new List<string>();
+        var before = HeroHitPoints(owner);
+        caster.TrapFires = _ => told.Add("fires");
+        caster.TrapVictimHandled = (_, victim) => told.Add($"{victim} {before - HeroHitPoints(owner)}");
+        caster.ApplyTrapEffect(Firing(30001, Counters(0, 0, 4, 4), TrapRules.SquareTwoFlag));
+        CollectionAssert.AreEqual(new[] { "fires", $"{Guard} 0", $"{Hero} 4" }, told);
+        told.Clear();
+        caster.ApplyTrapEffect(Shot() with { Shooters = [] });
+        CollectionAssert.AreEqual(new[] { "fires", $"{Hero} 4" }, told);
+        told.Clear();
+        caster.ApplyTrapEffect(Firing(30001, 0, 0, triggerer: null));
+        CollectionAssert.AreEqual(new[] { "fires" }, told, "no triggerer and no square: no victim");
+        Assert.AreEqual(0, events.Count);
+    }
+
     [TestMethod]
     public void A_shot_flies_from_the_shooters_tile_to_the_victims_and_the_event_and_the_damage_come_at_the_strike()
     {

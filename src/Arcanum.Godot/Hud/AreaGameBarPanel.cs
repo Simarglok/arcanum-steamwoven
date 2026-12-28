@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
@@ -95,9 +96,11 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     /// <summary>A pointer event on the bars changed something: the host plays the sounds and runs the button's function.</summary>
     public event Action<AreaBarEffect>? Effect;
-    /// <summary>The pointer moved while the bars are shown: its place on the original's 800×600 screen (ARC-UI-023: the hover name is
-    /// written again on each move, and a move over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
-    public event Action<Vector2>? PointerMoved;
+    /// <summary>The pointer came to rest while the bars are shown: its place on the original's 800×600 screen (R6445-5: the hover name is
+    /// written at each rest, and a rest over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
+    public event Action<int, int>? PointerRested;
+
+    private readonly PointerRest _pointerRest = new();
 
     /// <summary>The message window of the bottom strip (ARC-UI-023).</summary>
     public AreaMessageLogView MessageLog => _messageLog;
@@ -119,6 +122,22 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// <summary>The part of a window of <paramref name="size"/> the bars leave free: its top and its size. ARC-UI-2510: in the Steamwoven layout the free width is the column's (the windows stand in the column,
     /// not over the world beside it); it starts at <see cref="FreeLeft"/>. Without the layout it is the whole window's width.</summary>
     public static (float Top, Vector2 Size) FreeArea(Vector2 size) => (TopInset, new(_freeWidth > 0 ? _freeWidth : size.X, Math.Max(1, size.Y - TopInset - BottomInset)));
+
+    /// <summary>F10 hides the bars, which play else: the item windows keep the strips' room, as the original's window never moves with the bar (ledger R6394-2).</summary>
+    internal static bool RoomKept
+    {
+        get => _roomKept;
+        set { if (_roomKept == value) return; _roomKept = value; InsetsChanged?.Invoke(); }
+    }
+    private static bool _roomKept;
+
+    /// <summary>The free part for an item window in the original look: <see cref="FreeArea"/>, or while <see cref="RoomKept"/> the part the shown strips would leave without the Steamwoven layout.</summary>
+    internal static (float Top, Vector2 Size) WindowArea(Vector2 size)
+    {
+        if (BottomInset > 0 || !RoomKept) return FreeArea(size);
+        var factor = ScreenFactor(size);
+        return (AreaGameBarLayout.TopHeight * factor, new(size.X, Math.Max(1, size.Y - (AreaGameBarLayout.TopHeight + AreaGameBarLayout.BottomHeight) * factor)));
+    }
 
     /// <summary>ARC-UI-2603: the rectangle in window pixels the strips leave free, for what must stay clear of them (a text bubble's placement). In the Steamwoven layout it is
     /// the frame's width (the whole frame, ARC-UI-2890) between the strips; without the layout (the HD option off) the strips are the original's and the whole window stands, as before.</summary>
@@ -397,7 +416,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _buttons[button] = rect;
             _strips[spec.Strip].AddChild(rect);
         }
-        // ARC-UI-1111: the clock window, with the invisible button over it (GB9): it follows the same pointer rules, silently.
+        // ARC-UI-1111: the clock window, with the invisible button over it (GB11): it follows the same pointer rules, silently.
         _clock = new AreaClockView();
         _clock.MouseEntered += () => Raise(_bar.Enter(AreaBarButton.Clock));
         _clock.MouseExited += () => Raise(_bar.Exit(AreaBarButton.Clock));
@@ -481,7 +500,18 @@ public partial class AreaGameBarPanel : CanvasLayer
     {
         if (input is not InputEventMouseMotion motion || !Visible) return;
         var strip = _strips[AreaBarStrip.Bottom];
-        PointerMoved?.Invoke(strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop));
+        var at = strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop);
+        _pointerRest.Move((long)Time.GetTicksMsec(), Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
+        // Nothing is drawn again for a motion that brings the pointer onto no button.
+        var hovered = _bar.Hovered;
+        var effect = _bar.Moved();
+        if (_bar.Hovered != hovered) Raise(effect);
+    }
+
+    /// <summary>Tells the host of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="Time.GetTicksMsec"/>).</summary>
+    internal void TellRest(long now)
+    {
+        if (_pointerRest.Take(now) is { } at) PointerRested?.Invoke(at.X, at.Y);
     }
 
     /// <summary>ARC-UI-1111: the sky the clock window shows (null: black), drawn from the clock arts the panel was given.</summary>
@@ -551,12 +581,14 @@ public partial class AreaGameBarPanel : CanvasLayer
             changed = true;
         }
         if (changed) Render();
+        if (Visible) TellRest((long)now);
     }
 
     private void OnVisibilityChanged()
     {
         if (!Visible)
         {
+            _pointerRest.Reset();
             foreach (var feedback in _downFeedback.Values)
             {
                 feedback.DrawnSince = null;
@@ -570,7 +602,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void Raise(AreaBarEffect effect)
     {
         Render();
-        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged) Effect?.Invoke(effect);
+        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverCleared || effect.WritesClock) Effect?.Invoke(effect);
     }
 
     /// <summary>Redraws the button frames from the bar state and the message window from the log.</summary>
@@ -917,6 +949,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         GetViewport().SizeChanged -= Place;
         InterfaceHd.Changed -= Place;
         SetTopScreen(null);
+        RoomKept = false;
         SetInsets(0, 0, 0, 0);
     }
 

@@ -59,7 +59,7 @@ public sealed class QuestScenarioNpcThrowCriticalMissRealDataTests
         var heroRecord = session.QueryHeroLife()!.Record.State;
         foreach (var start in QuestScenarioNpcThrowRealDataTests.Starts(at).Take(40))
         {
-            if (!world.Actions.Place(start)) continue;
+            if (!world.Actions.Place(start) || QuestScenarioNpcThrowRealDataTests.LineObject(world, at, start) is not null) continue;
             try
             {
                 world.Combat.LendItemFieldsForSmoke(dagger, lent);

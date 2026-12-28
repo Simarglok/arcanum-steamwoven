@@ -609,7 +609,7 @@ public sealed class SessionItemSpellTests
         Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure}");
         var sold = owner.BarterSellWorn(owner.Version, "merchant", Coat, EquipmentSlot.Armor, Offer(), 0, default, Accept, triggers: triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
-        Assert.AreEqual(4, sold.ItemSpells.Count, "the hero's unwear and remove, the merchant's pickup and wear");
+        Assert.AreEqual(5, sold.ItemSpells.Count, "the hero's run end, unwear and drop, the merchant's pickup and wear");
         Assert.AreEqual(Coat, owner.QueryNpcWorn("merchant")!.Worn.Single(w => w.Slot == EquipmentSlot.Armor).Item);
         var firings = sold.ItemSpells.SelectMany(step => step.Spells).Select(spell => spell.Firing.Spell).ToArray();
         CollectionAssert.AreEqual(new[] { 170, 170, 170, 170 }, firings, "every step names the coat's spell");
@@ -629,7 +629,36 @@ public sealed class SessionItemSpellTests
         var sold = owner.BarterSellWorn(owner.Version, "merchant", Coat, EquipmentSlot.Armor, Offer(), 5, default, Accept, triggers: triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
         Assert.AreEqual(gold + 5, owner.QueryGold(), "the price is paid");
-        Assert.AreEqual(3, sold.ItemSpells.Count, "remove, pickup and wear: a pack item has no unwear");
+        Assert.AreEqual(4, sold.ItemSpells.Count, "run end, drop, pickup and wear: a pack item has no unwear");
+    }
+
+    // Ledger R6414-1: a coat with a lasting wear spell, sold onto the merchant's doll and bought back.
+    [TestMethod]
+    public void A_worn_item_bought_back_leaves_no_wear_spell_on_the_npc()
+    {
+        var record = Record150();
+        var owner = CreateWith(HalfElf());
+        using var _ = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior, InventoryStateTests.Seed()).Failure);
+        var caster = new SessionSpellCaster(owner, n => n == 150 ? record : null, new Map(owner), new Events(),
+            id => id == Coat ? new SessionItemSpells(Coat, owner.QueryNpcWorn(Brute)?.Worn.Any(w => w.Item == Coat) == true ? Brute : SessionSpellCaster.Hero, 7, [150, 10000, 10000, 10000, 10000], -1, -20) : null);
+        var triggers = new SessionItemTriggers(caster, new NoCombat());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(new(77), new([new(Brute, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        var sold = owner.BarterSellWorn(owner.Version, Brute, Coat, EquipmentSlot.Armor, Offer(), 0, default, Accept, triggers: triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
+        var wear = Runs(owner).Single(run => run.Source?.Id == Coat && run.Parent?.Id == Brute).Id;
+        var gold = new SessionItemKind(SessionItemType.Gold, 9056, 3200, 33200);
+
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.BarterBuy(owner.Version, Brute, Coat, 1, 0, default, gold, Accept, Accept, wornItem: true).Failure, "no host could end its run");
+        owner.StandingItemTriggers = () => triggers;
+        var back = owner.BarterBuy(owner.Version, Brute, Coat, 1, 0, default, gold, Accept, Accept, wornItem: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, back.Disposition, $"{back.Failure}");
+        CollectionAssert.Contains(back.ItemSpells.SelectMany(step => step.Stopped).ToArray(), wear);
+        Assert.AreEqual(150, back.ItemSpells.SelectMany(step => step.Spells).Single().Firing.Spell, "the unwear's recast");
+        // The recast takes the freed slot, so the mask tells the two apart; its first tick ends it.
+        Assert.AreEqual((int)Unwear, Runs(owner).Single().Triggers, "the wear spell is off the npc");
+        Tick(owner, caster);
+        Assert.AreEqual(0, Runs(owner).Length);
     }
 
     // ---- ARC-MAGIC-022: pickup and drop through the session's inventory moves (IU9, IU10) ----
@@ -658,7 +687,7 @@ public sealed class SessionItemSpellTests
 
         var given = owner.GiveItemToNpc(owner.Version, "merchant", Coat, Accept, triggers);
         Assert.AreEqual(GameSessionDisposition.Changed, given.Disposition, $"{given.Failure}");
-        var drop = given.ItemSpells.Single();
+        var drop = given.ItemSpells.Single(step => step.Spells.Count > 0);
         Assert.AreEqual(new ItemSpellFiring(0, 170, ItemSpellAim.Parent, true), drop.Spells.Single().Firing, "the drop's withdrawal recasts at the holder");
         Assert.AreEqual(SessionItemSpellOutcome.Started, drop.Spells.Single().Outcome, "the coat counts as the hero's while it withdraws");
         Assert.AreEqual(hp - 2, HitPoints(owner));
@@ -675,10 +704,14 @@ public sealed class SessionItemSpellTests
         var run = use.Attempt!.RunId!.Value;
         Assert.AreEqual(Wand, owner.QuerySpellRuns()[run]!.Source!.Id, "a lasting run with the wand as source");
         Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.GiveItemToNpc(owner.Version, "merchant", Wand, Accept).Failure);
-        var gone = owner.GiveItemToNpc(owner.Version, "merchant", Wand, Accept, triggers);
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.BarterSell(owner.Version, "merchant", Wand, 1, 5, default, Accept).Failure);
+        owner.StandingItemTriggers = () => triggers;
+        var gold = owner.QueryGold();
+        var gone = owner.BarterSell(owner.Version, "merchant", Wand, 1, 5, default, Accept);
+        Assert.AreEqual(gold + 5, owner.QueryGold(), "the barter window's sale is paid");
         Assert.AreEqual(GameSessionDisposition.Changed, gone.Disposition, $"{gone.Failure}");
-        CollectionAssert.AreEqual(new[] { run }, gone.ItemSpells.Single().Stopped.ToArray(), "0x457450 ends the wand's run");
-        Assert.AreEqual(0, gone.ItemSpells.Single().Spells.Count, "record 164 has no drop trigger");
+        CollectionAssert.AreEqual(new[] { run }, gone.ItemSpells.SelectMany(step => step.Stopped).ToArray(), "0x457450 ends the wand's run");
+        Assert.IsTrue(gone.ItemSpells.All(step => step.Spells.Count == 0), "record 164 has no drop trigger");
     }
 
     [TestMethod]

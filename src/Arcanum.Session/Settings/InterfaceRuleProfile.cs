@@ -80,11 +80,23 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool HeldListPressRepeats { get; init; }
 
+    /// <summary>
+    /// Ledger R6394-2 (ARC-UI-6394): with the bar hidden by F10 inside an item window the original asks a stack's quantity in the hidden strip: nothing is seen, and only the keys answer (a gameplay bug of the
+    /// original, owner rule 2026-10-28). Steamwoven brings the bar back with the question, as the windows do; Original keeps the unseen question.
+    /// </summary>
+    public bool QuantityAskedInHiddenBar { get; init; }
+
+    /// <summary>
+    /// Ledger R6394-1 (ARC-UI-6457): while the opening shop asks how many of a stack move, the original's Escape is the menu's (0x546EE0): it leaves the shop for the character editor, and the shop's next
+    /// opening makes the pack anew, so what was bought is lost (a gameplay trap of the original, owner rules 2026-10-28 and 2026-12-27). Steamwoven's Escape cancels the question and the shop stays; Original keeps the leave.
+    /// </summary>
+    public bool EscapeLeavesAskingShop { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, FollowerCycleButtonsSilent = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, FollowerCycleButtonsSilent = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

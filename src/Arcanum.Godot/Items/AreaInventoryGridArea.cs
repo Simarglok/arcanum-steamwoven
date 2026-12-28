@@ -307,7 +307,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var texture in look.Textures)
         {
             if (texture is not HdInterfaceTexture hd) continue;
-            hd.ScaleSource = _deviceScale;
+            (hd.ScaleSource, hd.HalfSize) = (_deviceScale, false);
             if (_watched.Add(hd)) hd.Changed += _onTextureChanged;
         }
     }
@@ -918,7 +918,7 @@ public partial class AreaInventoryGridArea : Control
     {
         _runs.Clear(); _heldRuns.Clear();
         _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false; _fills.Clear(); _onFillPaints.Clear(); _onFill = false;
-        _lensRing.Clear();
+        _lensRing.Clear(); MinimumStrengthForSelfTest = null;
         DrawFrame();
         _flatFaces.Show(_flatItems);
         _rings.Show(_ringItems);
@@ -985,6 +985,20 @@ public partial class AreaInventoryGridArea : Control
     // The colour a grid item's picture is multiplied by (ledger R5763-1), with HD on too (the pack holds no picture of a broken item, as the original has none).
     private static Color ItemTint(bool broken) => broken
         ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
+
+    // Whether a slot of a doll shows an item: a held one leaves its slot to the cover.
+    private bool Wears(IEnumerable<AreaDollSlot> doll, Arcanum.Simulation.Equipment.EquipmentSlot slot) => doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity is { } worn && worn != Held?.Entity;
+
+    // The line with the minimum strength on a too heavy weapon's picture, in the font of the window's weight lines; none on a weapon without a picture. (ledger R6331-1)
+    private void MinimumStrengthLine(AreaInventoryArtLook look, string weapon, Arcanum.Session.SessionDollRatings ratings, Func<int, int, int, (int X, int Y, int Width, int Height)> place)
+    {
+        if (look.Fonts?.Text is not { } face || look.Worn(weapon) is not { } picture) return;
+        MinimumStrengthForSelfTest = (look.Texts.MinimumStrength(ratings.WeaponMinimumStrength), place(picture.GetWidth(), picture.GetHeight(), AreaTextFontLayout.LineHeight(face.Frames)));
+        Block(face, MinimumStrengthForSelfTest.Value.Text, MinimumStrengthForSelfTest.Value.Place);
+    }
+
+    /// <summary>The line of the last draw with its place in units, null when no weapon was too heavy.</summary>
+    internal (string Text, (int X, int Y, int Width, int Height) Place)? MinimumStrengthForSelfTest { get; private set; }
 
     private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
 
@@ -1138,6 +1152,7 @@ public partial class AreaInventoryGridArea : Control
             else if (service.Image is { } image && look.Art.GetValueOrDefault(image) is { } picture)
             {
                 var (ix, iy, iw, ih) = AreaServiceArtLayout.ImageRect(picture.GetWidth(), picture.GetHeight());
+                if (picture is HdInterfaceTexture halved) halved.HalfSize = true;
                 DrawTextureRect(picture, Scaled(ix, iy, iw, ih), false);
             }
             // ARC-UI-2795 (exe 0x576520): the quote line is font 0x682C74 (art 229, white).
@@ -1197,9 +1212,12 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = true;
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
-            else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            if (_onFill) MinimumStrengthLine(look, entry!.Entity!, _view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
             _onFill = false;
         }
+        // The covers of the empty slots come after all worn pictures. (0x5778BE)
+        foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
+            if (!Wears(_view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         if (Held is { } held)
         {
             var placed = _view.Grid.FirstOrDefault(item => item.Entity == held.Entity);
@@ -1366,9 +1384,11 @@ public partial class AreaInventoryGridArea : Control
                     _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
                 _onFill = false;
             }
+            foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
+                if (!Wears(view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
@@ -1397,9 +1417,12 @@ public partial class AreaInventoryGridArea : Control
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity)
                     Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.BodyRatings!, (width, height, line) => AreaTooHeavyLine.TwoThirds(rect, width, height, line));
                 _onFill = false;
             }
+            foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
+                if (!Wears(view.BodyDoll, slot) && !SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover)
+                    DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
             if (view.BodyRatings is { } ratings)
             {
                 // The damage rating ends at the right edge of its box, the armour rating starts at the left edge of its box (0x576AF7..0x576C38); ARC-UI-2795: the other party's rating is font 0x682C74 (art 229, white).

@@ -354,17 +354,19 @@ public sealed partial class GameSessionOwner
     /// (<see cref="InventoryMutationResult.Scripts"/>, <see cref="InventoryMutationResult.InsertScript"/>), before the move is applied; a run the session cannot apply refuses the move with nothing changed; without a host an item with
     /// such a script is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). The NPC's own wield on the receiving side is its re-wield (flag 0x40), not this call.
     /// ARC-WORLD-1284: a moved item that is not merged marks the NPC with its re-wield bit (NPC flag 0x40, <see cref="Arcanum.Simulation.Ai.DangerFlags.CheckWield"/>). One revision.
-    /// ARC-MAGIC-022: an item that is the source of a spell run needs <paramref name="triggers"/> (else
-    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>); with one, the removal's spell steps run after the move
-    /// (<see cref="ISessionItemTriggers.Remove"/>, <see cref="InventoryMutationResult.ItemSpells"/>).
+    /// An item that is the source of a spell run, or worn with the item spells mark, needs <paramref name="triggers"/> or the host's <see cref="StandingItemTriggers"/> (else
+    /// <see cref="GameSessionFailure.ItemEffectUnsupported"/>); the removal's spell steps then run at their places (<see cref="NpcTakeSpells"/>, <see cref="InventoryMutationResult.ItemSpells"/>).
     /// </summary>
     public InventoryMutationResult GiveItemToNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck,
         ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null)
     {
-        var result = GiveToNpc(expected, npc, item, insertCheck, triggers, scripts);
-        // A recipient's transfer script that declined the give (DeclinedBy) left the item with the hero: its removal spell steps do not run.
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.DeclinedBy is not null) return result;
-        return result with { ItemSpells = [triggers.Remove(item, SessionSpellCaster.Hero)], Version = Version };
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(insertCheck);
+        if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item))
+            return RejectItem(GameSessionFailure.InvalidItem);
+        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
+        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
+        return GiveItemTo(npc, SessionHolderKind.Npc, item, insertCheck, identify: false, triggers, scripts);
     }
 
     /// <summary>
@@ -381,26 +383,12 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
-        var result = GiveItemTo(container, SessionHolderKind.Container, item, insertCheck, identify: false, triggers, scripts);
-        if (triggers is null || result.Disposition != GameSessionDisposition.Changed || result.DeclinedBy is not null) return result;
-        return result with { ItemSpells = [triggers.Remove(item, SessionSpellCaster.Hero)], Version = Version };
-    }
-
-    private InventoryMutationResult GiveToNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck, ISessionItemTriggers? triggers,
-        ISessionItemScriptHost? scripts)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(insertCheck);
-        if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item))
-            return RejectItem(GameSessionFailure.InvalidItem);
-        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        return GiveItemTo(npc, SessionHolderKind.Npc, item, insertCheck, identify: false, triggers, scripts);
+        return GiveItemTo(container, SessionHolderKind.Container, item, insertCheck, identify: false, triggers, scripts);
     }
 
     // The move of GiveItemToNpc after its input, version and holder checks, into an NPC's or (ARC-WORLD-090) a container's list;
-    // identify marks the moved item identified in the same revision (a barter window's sale, BT5); without triggers (ARC-MAGIC-022) an
-    // item that is the source of a spell run is refused.
+    // identify marks the moved item identified in the same revision (a barter window's sale, BT5); without triggers and without the
+    // host's standing ones an item that is the source of a spell run, or worn with the item spells mark, is refused.
     private InventoryMutationResult GiveItemTo(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
         ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, NpcWearer? slotWearer = null, IReadOnlyList<int>? slotPoints = null)
     {
@@ -459,10 +447,12 @@ public sealed partial class GameSessionOwner
         if (scripts is null && (wornPoints.Count > 0 || wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // The script host answers for the shown map's rows, so the scripts of an item whose row is another map's seed row are not run: refused, never moved with a script skipped.
         if (held.Origin is { } rowMap && rowMap != _actor.Map && carried is null && (wieldOff || removeOwn || insertOwn || wieldOn)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-        // ARC-MAGIC-022: a worn item with the item spells mark would leave without its unwear (0x4CBFC0). ARC-UI-2570: the sale onto a merchant's slot gives the host (its unwear step).
-        if (_equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells && !(slotPoints is not null && triggers is not null)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
-        // ARC-MAGIC-022: the removal ends the item's runs and runs its drop (IU9) only through an item trigger host.
-        if (triggers is null && HasItemRuns(item)) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
+        // The removal (0x467860, ledger R6414-1) ends the item's runs and fires a worn item's unwear and the drop through the caller's executors or the host's standing ones; without any, a source of a run or a marked worn item stays.
+        // A dry run does not ask for the standing ones (a host may build its cast host for the answer): that they are set is enough.
+        var marked = _equipment.SlotOf(item) is { } markedIn && _equipment.Worn[markedIn].ItemSpells;
+        var spells = _transferDryRun && (triggers ?? (object?)StandingItemTriggers) is not null ? null
+            : new NpcTakeSpells(_core, triggers ?? Asked(StandingItemTriggers, nameof(StandingItemTriggers)), item, SessionSpellCaster.Hero, worn, marked || HasItemRuns(item));
+        if (spells?.Refusal is { } unready) return RejectItem(unready);
         // ARC-WORLD-085: the host's insert check for the NPC sees the item's weight facts.
         var weights = _inventory.Weights.TryGetValue(item, out var row) ? row : default;
         var facts = _inventory.WithAmmo(item, InventoryDomain.MadeFacts(held.Kind, complexity) with { Weight = weights.Weight, MagicWeight = weights.MagicWeight });
@@ -480,13 +470,20 @@ public sealed partial class GameSessionOwner
         if (identify && into is null && !_inventory.Identified.Contains(item) && _inventory.Identified.Count >= SessionInventoryState.MaxIdentified)
             return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        var (revision, seeds) = (_revision, _inventory.SeedGeneration);
+        var (revision, seeds, fromMap) = (_revision, _inventory.SeedGeneration, _actor.Map);
         var verdict = insertCheck(new SessionInventoryItem(item, facts));
         ThrowIfDisposed();
         if (_revision != revision || _inventory.SeedGeneration != seeds) return RejectItem(GameSessionFailure.StaleVersion, verdict);
         if (verdict != SessionInsertVerdict.Accepted) return RejectItem(GameSessionFailure.InsertRefused, verdict);
+        if (!_transferDryRun && spells?.BeforeMove() == true)
+        {
+            // What the executors ran may have moved the item or the hero: then nothing is given here.
+            ThrowIfDisposed();
+            if (HeroListed(item) != held || _actor.Map != fromMap || StackChanged(into) || (_equipment.SlotOf(item) is not null) != worn)
+                return RejectItem(GameSessionFailure.StaleVersion, verdict) with { ItemSpells = spells.Steps };
+        }
         if (atLine && (runs is not null || wieldOff || removeOwn || insertOwn || wieldOn))
-            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, wieldOn, insertOwn), verdict, runs, scripts!, slotWearer);
+            return GiveAtLine(npc, kind, item, held, complexity, into, identify, (wieldOff, removeOwn, wieldOn, insertOwn), verdict, runs, scripts!, slotWearer, spells) with { ItemSpells = spells?.Steps ?? [] };
         // ARC-MAGIC-2252, ARC-SCRIPT-4094: a dry run (QueryNamedItemTransfer) ends where the move would apply, after the move's own checks: no script runs, nothing is applied.
         if (_transferDryRun) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, item, verdict, Version);
         if (into is { } target)
@@ -515,7 +512,8 @@ public sealed partial class GameSessionOwner
         }
         if (into is not null) DestroyObject(item);
         Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version);
+        spells?.AfterWieldOff(destroyed: into is not null);
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, into?.Entity ?? item, verdict, Version) { ItemSpells = spells?.Steps ?? [] };
     }
 
 
@@ -529,7 +527,7 @@ public sealed partial class GameSessionOwner
     /// gold (<see cref="TakeGoldFromNpc"/>) or, for a session without a hero, a key (<see cref="GameSessionFailure.ItemTypeUnsupported"/>; a key otherwise folds into the hero's key list, ARC-WORLD-123), and the rules of
     /// <see cref="LootItem"/>. One revision. ARC-UI-1926: a worn item is refused unless <paramref name="unwield"/> takes it off its slot as the loot of a body does (the barter window's doll
     /// view: 0x575200 → 0x5788C0 → 0x461CA0, whose removal 0x466E00 → 0x467860 unwields; ARC-DEV-1338: the pick-pocket steal), over the NPC's own wield context when <paramref name="npcWearer"/> gives it. ARC-MAGIC-022: with <paramref name="triggers"/> the pickup executor runs after the move
-    /// (<see cref="InventoryMutationResult.ItemSpells"/>).
+    /// (<see cref="InventoryMutationResult.ItemSpells"/>); the item's runs, its unwear and its drop are the removal's (<see cref="NpcTakeSpells"/>, over <see cref="StandingItemTriggers"/>).
     /// </summary>
     public InventoryMutationResult TakeItemFromNpc(GameSessionVersion expected, string npc, string item, SessionInsertCheck insertCheck,
         ISessionItemScriptHost? scripts = null, ISessionItemTriggers? triggers = null, bool unwield = false, SessionNpcWieldScripts? npcWearer = null) =>
@@ -965,8 +963,8 @@ public sealed partial class GameSessionOwner
     private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind, bool ownList = false)
     {
         // ARC-DEV-4901 (ledger GH1..GH4, Original): the critter's gold is the stack its handle names, whoever lists it; its own list is not looked at.
-        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldPile(holder) is { } named) { yield return named.Pile; yield break; }
-        if (!ownList && kind == SessionHolderKind.Npc && SharedGoldHandleActive(holder, out _)) yield break;
+        if (!ownList && kind == SessionHolderKind.Npc && _staleGold.Pile(holder) is { } named) { yield return named.Pile; yield break; }
+        if (!ownList && kind == SessionHolderKind.Npc && _staleGold.Active(holder, out _)) yield break;
         foreach (var (map, seed) in _inventory.Seeds)
             if (seed.Holders.TryGetValue(holder, out var row) && row.Kind == kind && (kind == SessionHolderKind.Npc || SpillCell(map, seed, holder) is null))
                 foreach (var entity in row.Items)
@@ -975,30 +973,6 @@ public sealed partial class GameSessionOwner
         if (kind == SessionHolderKind.Npc || _inventory.Lists.IsContainer(holder))
             foreach (var item in _inventory.AddedTo(holder))
                 if (item.Kind.Type == SessionItemType.Gold) yield return (item.Entity, _inventory.Piles[item.Entity], null);
-    }
-
-    // ARC-DEV-4901: the stale gold handle of an NPC the Original setting reads through: the handle of its seed row, until a real gold insert repairs it (GH4: a gold
-    // pile the session added to the NPC; the added piles are saved, so the repair is kept without a schema step).
-    private bool SharedGoldHandleActive(string npc, out string? handle)
-    {
-        handle = null;
-        if (!_rules.Items.StaleGoldHandleSharesStack) return false;
-        foreach (var seed in _inventory.Seeds.Values)
-            if (seed.Holders.TryGetValue(npc, out var row) && row.Kind == SessionHolderKind.Npc && row.StaleGoldHandle is { } named) handle = named;
-        return handle is not null && !_inventory.AddedTo(npc).Any(item => item.Kind.Type == SessionItemType.Gold);
-    }
-
-    // The pile the handle names, with the holder that lists it (its parent). Null when no handle is active, or when the stack is gone (destroyed, taken, dropped or not in an
-    // attached seed): the original then reads a dead or released object (GH8 F0, case a: the destroyed stack's phantom amount; case b: a released slot), which is not modelled;
-    // the NPC then has no gold, and its next pile is a new one that repairs the handle (GH3, GH4).
-    private ((string Entity, int Quantity, SessionItemFacts? Facts) Pile, string Parent)? SharedGoldPile(string npc)
-    {
-        if (!SharedGoldHandleActive(npc, out var handle) || handle is null || _inventory.Taken.Contains(handle) || Dropped(handle)) return null;
-        foreach (var seed in _inventory.Seeds.Values)
-            if (seed.Items.TryGetValue(handle, out var item) && item.Facts is { Kind.Type: SessionItemType.Gold } facts &&
-                seed.Holders.Values.FirstOrDefault(row => row.Kind == SessionHolderKind.Npc && row.Items.Contains(handle)) is { } parent)
-                return ((handle, _inventory.Piles.TryGetValue(handle, out var tracked) ? tracked : facts.Quantity ?? 0, facts), parent.Entity);
-        return null;
     }
 
     // ARC-SCRIPT-2827: the script host answers for the rows of a holder the shown map's seed lists with the point. ARC-WORLD-3215: and for a companion carried here (listed with the point by its

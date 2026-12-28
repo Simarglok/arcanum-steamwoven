@@ -115,7 +115,7 @@ public sealed class NoDropTransferStateTests
         CollectionAssert.AreEqual(new[] { GameSessionOwner.NoDropMessage }, owner.TakeItemRefusalReceipts().Select(r => r.Message).ToArray(), "ARC-SCRIPT-3995: message 111 for the message window");
     }
 
-    private sealed class QuietHost(GameSessionOwner session) : ISessionItemScriptHost
+    internal sealed class QuietHost(GameSessionOwner session) : ISessionItemScriptHost
     {
         public ScrSlot? Slot(ScrObjectRef attachee, int point) => null;
         public ScrScriptLookup Script(int number) => ScrScriptLookup.Missing;

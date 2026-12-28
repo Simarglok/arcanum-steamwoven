@@ -45,6 +45,32 @@ public sealed class QuestScenarioShiftWindowRealDataTests
         Assert.AreEqual(!opens, world.Actions.NoWalkEnds.Contains(container.Entity), "the refusal is told");
     }
 
+    // A door two tiles from where the hero stands after the window: past a blocked tile it is worked, and with blocked terrain under the door itself in Steamwoven only (0x425840, ledger R6350).
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void A_shift_click_on_a_door_behind_a_window_works_it_past_a_blocked_tile_and_on_one_in_Steamwoven_only(RuleMode rules, bool past)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        const string cellar = "vendigroth underground";
+        using var world = past ? QuestWorld.Open(root, cellar, QuestWorld.MapStart(root, cellar)) : QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, default, sector: new(1236, 1650));
+        var (stand, end, at) = past ? (new CellCoord(1862, 2000), new CellCoord(1860, 2001), new CellCoord(1862, 2003)) : (new(79094, 105612), new(79096, 105611), new(79098, 105609));
+        world.UseRules(rules);
+        world.StartAi();
+        world.Frames(10);
+        var door = Arcanum.World.AreaUseScriptHost.EntityId(world.Area.Snapshot.Objects.Single(o => o.Type == 1 && o.WorldX == at.X && o.WorldY == at.Y));
+        Assert.IsTrue(world.Actions.Place(stand), "the hero's cell");
+        world.Frames(2);
+        world.Actions.Requests.Apply(new Arcanum.World.ObjectClickRequest(door, Shift: true));
+        world.Frames(200);
+        Assert.AreEqual(end, world.HeroCell, "the window and one tile");
+        var works = past || rules == RuleMode.Steamwoven;
+        Assert.AreEqual(works, world.Log.Of("door").Any(e => e.Subject == door), "the door is worked");
+        Assert.AreEqual(!works, world.Actions.NoWalkEnds.Contains(door), "the refusal is told");
+    }
+
     // The clear first step (0x425840) of the two-tile reach over the installed walls: a container seen from two tiles away on a straight line.
     [TestMethod, TestCategory("RealData")]
     public void The_step_toward_a_target_two_tiles_away_is_not_clear_through_a_wall()

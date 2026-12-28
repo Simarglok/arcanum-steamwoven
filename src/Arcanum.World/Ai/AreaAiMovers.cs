@@ -219,6 +219,15 @@ public sealed class AreaAiMovers
         Version++;
     }
 
+    /// <summary>Breaks off the NPC's window jump under way at <paramref name="nowMs"/>: it stands on the centre of the tile it is on (<see cref="AreaAiMover.CellAt"/>, ledger R6352-4). False when none is under way.</summary>
+    public bool BreakJump(string entity, long nowMs)
+    {
+        if (!_movers.TryGetValue(entity, out var mover) || !mover.Jumping || !mover.Stepping(nowMs)) return false;
+        _movers[entity] = mover with { Cell = mover.CellAt(nowMs), From = null, StepMs = 0, ShiftMs = null, Rest = (0, 0), RestFrom = (0, 0), Carrying = false };
+        Version++;
+        return true;
+    }
+
     public void Clear() { _movers.Clear(); Version++; }
 
     /// <summary>ARC-DEV-359: forgets the NPC's mover (a created critter that left the world); none for an NPC with no mover.</summary>

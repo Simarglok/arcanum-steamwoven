@@ -208,6 +208,60 @@ public sealed class AreaEyeCandyHostTests
         Assert.AreEqual(1, f.Host.Shown().Count(s => s.Eye.Tag == 41));
     }
 
+    private static string Places(AreaEyeCandyHost host, string owner = Hero) =>
+        string.Join(' ', host.Shown().Where(s => s.Owner == owner).OrderBy(s => s.Eye.Tag).Select(s => $"{s.Eye.Tag}:{s.Places.Foreground},{s.Places.Background},{s.Places.Underlay}"));
+
+    // Ledger R6439-2: each part takes the first free place of its own list at the begin; a place is free again when its effect has ended.
+    [TestMethod]
+    public void An_effect_takes_the_first_free_place_of_each_list_also_one_an_ended_effect_left()
+    {
+        using var f = new Fixture();
+        f.Entries[20] = new(0x2000, Fore | SpellEyeCandyFlags.Background | SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0);
+        f.Entries[21] = new(0x2100, SpellEyeCandyFlags.Underlay | SpellEyeCandyFlags.Animates | SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0);
+        foreach (var (entry, tag) in new[] { (11, 1), (20, 2), (21, 3) }) { Assert.IsTrue(f.Host.Play(Hero, entry, 0, tag)); f.Run(40); }
+        Assert.IsTrue(f.Host.Play("npc:other", 11, 0, 9)); f.Run(40);
+        Assert.AreEqual("1:0,-1,-1 2:1,0,-1 3:-1,-1,0", Places(f.Host));
+        Assert.AreEqual("9:0,-1,-1", Places(f.Host, "npc:other"));
+        Assert.AreEqual(1, f.Host.Remove(Hero, 11, 1, anyTag: false));
+        Assert.IsTrue(f.Host.Play(Hero, 20, 0, 4)); f.Run(40);
+        Assert.AreEqual("2:1,0,-1 3:-1,-1,0 4:0,1,-1", Places(f.Host), "the third foreground is in the place the first left, its background behind the second's");
+        f.Run(2000);
+        Assert.AreEqual("2:1,0,-1 3:-1,-1,0 4:0,1,-1", Places(f.Host), "a looping effect keeps its places over its rounds");
+        // R6439-4: nothing of it is saved; a host of a loaded session gives places in the order of the goal table.
+        var loaded = new AreaEyeCandyHost(f.Session, i => f.Entries.GetValueOrDefault(i), (art, parts) => f.Facts);
+        CollectionAssert.AreEqual(new[] { 0, 1 }, loaded.Shown().Where(s => s.Owner == Hero && s.Parts.Foreground).OrderBy(s => s.Handle.Slot).Select(s => s.Places.Foreground).ToArray());
+    }
+
+    // Ledger R6439-3 and R6439-5: the run searches once, so a queued effect begins in the places that were free at its add, even when a lower one is free by then.
+    [TestMethod]
+    public void A_queued_eye_candy_begins_in_the_place_that_was_free_when_it_was_queued()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 1)); f.Run(40);
+        Assert.IsTrue(f.Host.Play(Hero, 10, 0, 2));
+        Assert.IsTrue(f.Host.Play(Hero, 10, AiExecutorRules.PlayStack, 3)); f.Run(40);
+        Assert.AreEqual("1:0,-1,-1 2:1,-1,-1", Places(f.Host));
+        Assert.AreEqual(1, f.Host.Remove(Hero, 11, 1, anyTag: false));
+        f.Run(500);
+        Assert.AreEqual("3:1,-1,-1", Places(f.Host));
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 4)); f.Run(40);
+        Assert.AreEqual("3:1,-1,-1 4:0,-1,-1", Places(f.Host), "a later one lies over it");
+    }
+
+    [TestMethod]
+    public void A_queued_eye_candy_whose_place_another_took_goes_to_the_first_free_one()
+    {
+        using var f = new Fixture();
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 1)); f.Run(40);
+        Assert.IsTrue(f.Host.Play(Hero, 10, 0, 2)); f.Run(40);
+        // The effect before it has begun, so the free place is 2; a third effect takes it before the queued one begins.
+        Assert.IsTrue(f.Host.Play(Hero, 10, AiExecutorRules.PlayStack, 3));
+        Assert.IsTrue(f.Host.Play(Hero, 11, 0, 4)); f.Run(40);
+        Assert.AreEqual("1:0,-1,-1 2:1,-1,-1 4:2,-1,-1", Places(f.Host));
+        f.Run(340);
+        Assert.AreEqual("1:0,-1,-1 3:1,-1,-1 4:2,-1,-1", Places(f.Host), "nothing is lost");
+    }
+
     [TestMethod]
     public void The_goal_46_and_the_fire_goal_run_through_the_same_host()
     {
@@ -544,6 +598,19 @@ public sealed class AreaEyeCandyHostTests
         Assert.IsTrue(f.Session.InterruptGoal(run, GoalInterruptRules.MaxLevel).Succeeded);
         Assert.IsTrue(f.Host.PlacesFree("npc:mage", new(true, false, false)));
         Assert.AreEqual(0, f.Host.Lights().Count(), "the light goes with it");
+    }
+
+    [TestMethod]
+    public void A_cast_that_started_before_an_effect_begins_has_the_lower_place()
+    {
+        using var f = new Fixture();
+        // Nobody looked at the shown effects between the cast's start and the begin.
+        var run = Casting(f, "npc:mage", 10);
+        Assert.IsTrue(f.Host.Play("npc:mage", 11, 0, 7)); f.Run(40);
+        Assert.AreEqual("-1:0,-1,-1 7:1,-1,-1", Places(f.Host, "npc:mage"));
+        Assert.IsTrue(f.Session.InterruptGoal(run, GoalInterruptRules.MaxLevel).Succeeded);
+        Casting(f, "npc:mage", 10);
+        Assert.AreEqual("-1:0,-1,-1 7:1,-1,-1", Places(f.Host, "npc:mage"), "a later cast is in the place the first left");
     }
 
     // The add tests the places before it takes one: a cast that shows already, or the one before it in the queue, is not in its own way.

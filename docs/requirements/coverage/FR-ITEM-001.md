@@ -50,8 +50,6 @@ An NPC and a container take the original's weight and grid room test (ARC-UI-257
 
 An item given in the loot window ignores the receiver's weight and room ([#6252](https://github.com/Simarglok/arcanum-steamwoven/issues/6252)).
 
-The message of an Alt move from too far away is not printed (no issue).
-
 ## Documents
 
 [Session inventory](../../world/inventory-runtime.md), [items on the ground](../../world/inventory-runtime.md#placed-items-arc-world-059), [drop cell](../../world/inventory-runtime.md#drop-cell-arc-combat-010), [items on the ground in the viewer](../../world/inventory-runtime.md#ground-items-in-the-viewer-arc-render-033), [inventory window](../../rendering/terrain-viewer.md#inventory-window-pickup-and-loot-arc-ui-004), [T0 inventory](../../world/area-inventory-view.md)

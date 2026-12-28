@@ -88,6 +88,7 @@ public sealed partial class QuestWorld
             objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), heroKit: () => _premade?.KitDurability, dropMap: () => DropMap());
         // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
         // ARC-MAGIC-5489: and a created scenery.
+        WireGroundItems(map);
         var sceneries = CreatedSceneryTargets();
         map.CreatedTarget = entity => TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
@@ -98,7 +99,7 @@ public sealed partial class QuestWorld
             Combat = SpellCombatWorld(),
             Ai = () => _ai,
             TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
-            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, DamageStepEnded = WieldAfterSpell, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
+            UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, DamageStepEnded = WieldAfterSpell, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), TrapVictimHandled = null, EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
             Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
             ItemScripts = () => Inventory.ItemScripts(owner),
             Summon = made =>

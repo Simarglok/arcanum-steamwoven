@@ -223,7 +223,7 @@ public partial class TerrainViewerApp
     private bool Trade(string entity, bool sell, int? units = null)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return false;
-        // ARC-UI-3343 (QW1): an ammunition stack of more than one unit asks how many move, in both directions of the barter.
+        // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
         var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
@@ -248,7 +248,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other ammunition stack asks (the
+    /// ARC-UI-3343 (ledger QW1, QW2): the cross-holder move of a barter stores the request and reads the quantity: a stack of one unit trades at once, any other stack, ammunition or a companion's or the hero's coins, asks (the
     /// loot window's whole-stack rule does not apply to a barter, so both directions ask). Opens the quantity window (interface mode 13, bar mode 9) over the barter window and returns true; false
     /// when the line is no stack of more than one unit (the trade goes on at once) or the question could not open (nothing moves, the window says so).
     /// </summary>
@@ -256,17 +256,17 @@ public partial class TerrainViewerApp
     {
         if (_barterPanel is null || _barter is null) return false;
         var view = _barter.View();
-        var line = (sell ? view.Hero : view.Wares).FirstOrDefault(l => l.Entity == entity);
+        var line = _barter.Offered(view, entity, sell);
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
         if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
         var name = line.Text.Replace($" ×{line.Count}", "");
-        if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
+        if (!OpenQuantityMode())
         {
             _barterText.Note($"not moved: the quantity window did not open for {name}");
             SyncAreaBarter(force: true);
             return true;
         }
-        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _areaSession?.QueryAmmo(entity)?.AmmoType };
+        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _barterSession?.QueryAmmo(entity)?.AmmoType };
         _barterText.Note($"how many of {name}? (0..{line.Count})");
         _barterPanel.AskQuantity(name, line.Count, _barterText.Message, entity);
         GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
