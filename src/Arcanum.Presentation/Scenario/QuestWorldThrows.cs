@@ -26,7 +26,7 @@ public sealed partial class QuestWorld
     /// <summary>The location notifications queued for critters a thrown item's script made (ARC-DEV-402, TG9).</summary>
     public List<(string Entity, CellCoord Cell)> CreationNotices { get; } = [];
 
-    /// <summary>The group is bound again over the session's placements (the viewer's <c>BindAreaCompanions</c> after a placement was recorded): nothing the group walked is written first.</summary>
+    /// <summary>The group is bound again over the session's placements (the viewer's <c>BindAreaCompanions</c> after a placement was recorded): only where a companion that died fell is written first, nothing the others walked.</summary>
     public void RebindCompanions()
     {
         _bodiesStamp = "?"; // no set of entities reads so: the bind runs

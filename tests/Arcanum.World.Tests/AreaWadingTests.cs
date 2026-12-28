@@ -159,4 +159,19 @@ public sealed class AreaWadingTests
         }
         Assert.AreEqual(sunk ? 15 : 0, AreaWading.Lying(Body(), data, sinkable).WadeRows, "an upright body has its lowest rows in the water");
     }
+
+    /// <summary>An effect on what lies on a tile is in the water exactly when the drawn body is, whatever the stored flags say; without a drawn body they hold.</summary>
+    [TestMethod]
+    [DataRow(0u), DataRow(AreaOverlayPartRules.Wading), DataRow(AreaOverlayPartRules.WalksOnWater), DataRow(AreaOverlayPartRules.Wading | AreaOverlayPartRules.WalksOnWater)]
+    public void An_effect_is_in_the_water_with_the_drawn_body(uint stored)
+    {
+        const uint Shrunk = 0x80; const int TileAnchor = 300;
+        foreach (var sunk in new[] { true, false })
+        {
+            var flags = AreaWading.OfDrawn(stored | Shrunk, AreaBodyStyleRules.Sink(Body(3), sunk));
+            Assert.AreEqual((sunk, Shrunk), (AreaOverlayPartRules.Wades(flags), flags & Shrunk));
+            Assert.AreEqual(sunk ? TileAnchor + 15 : TileAnchor, AreaOverlayPartRules.PlacePart(Body(3), 100, 100, flags & ~Shrunk, false, false).Destination.Y);
+        }
+        Assert.AreEqual(stored | Shrunk, AreaWading.OfDrawn(stored | Shrunk, null));
+    }
 }

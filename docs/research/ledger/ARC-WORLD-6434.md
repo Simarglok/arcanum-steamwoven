@@ -12,4 +12,4 @@ Source: [#6434](https://github.com/Simarglok/arcanum-steamwoven/issues/6434). It
 
 **Checked.** The smoke stage `wading` leaves a pool and creates an upright scenery, a piece of a wall of fire and a trap's marker on the shore and in the water, and compares the anchor and the see-through rows.
 
-**Left.** An effect that plays on something lying in water stays 15 pixels above it ([#6441](https://github.com/Simarglok/arcanum-steamwoven/issues/6441)).
+**After it.** An effect that plays on something lying in water: [ARC-RENDER-6441](ARC-RENDER-6441.md).

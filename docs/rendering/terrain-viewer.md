@@ -1390,7 +1390,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   instead of the diagnostic row ([QW3a](../research/ledger/ui-audio.md#quantity-window-arc-ui-029); `QuantityPaneRules`, `AreaQuantityPaneView`): the background art 298 over the message
   window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which sound on the press; up and down count on the press and at each repeat while held, ARC-UI-5598, the rest act on the release over them), the kind's icon at (269, 534) (an item art of
   place 2, `item_paper.mes`: gold, or the stack's ammunition type; none for a type the pane leaves unset) and the count in the roller font (art 25, black) at (404, 545), six
-  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; without the bars, or when the background, any of the five buttons or the count's font did not read, it is the question as before.
+  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; when the background, any of the five buttons or the count's font did not read, it is the question as before. The opening shop has no bars, so the same pane stands in the menu's bottom strip, cut to the hole between the menu's strips (R6394-1, ARC-UI-6394). Over a bar F10 hid the row waits unseen outside the window, which stands still.
   The pane draws the Legacy art and, with the HD profile, the HD frames of the arts that have them; with the Generated profile the background and the three buttons 299, 33 and 32 are generated chrome ([S15](hd-interface-density.md#viewer-slice-s15-arc-ui-1818), ARC-UI-1818); the icon, the + and − buttons and the count stay pictures. The self-test takes 2 of 12 synthetic arrows by keypad and buttons, cancels with Escape, and drops 1 of the 2
   (`ARC-UI-029 self-test quantity`); the native smoke drops one unit of an ammunition stack of the hero's
   through its *Drop* button, keypad 1 and Enter, and takes it back (`ARC-UI-029 native-smoke quantity PASS`; the crash site holds no
@@ -3082,7 +3082,7 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   health and fatigue (under a dialog too) and the world has the whole window, as it does under the bars.
 - The window modes 4, 5, 7–11, 14, 15, 19 and 20 (barter, world map, logbook, inventory, sheet, loot, steal, schematics,
   reading, identify and repair) bring a hidden bar back while they are open; the quantity picker over barter, inventory,
-  loot or steal keeps it, and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
+  loot or steal keeps it (hidden by F10 inside such a window it comes back with the question in Steamwoven and only after the answer under the Original rules, R6394-2), and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
   not bring it back. `InterfaceBarVisibility` (`Arcanum.World`) follows the mode stack's steps.
 - M and K work over a hidden bar (ARC-UI-3741, IB6): the key that opens a pane brings the bar back, the same key's close
   hides it again; a pane closed another way (its button, a window) leaves the bar shown. F10 over an open pane hides it with

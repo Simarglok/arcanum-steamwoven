@@ -137,7 +137,8 @@ public static class AreaCompanionPlacement
         ArgumentNullException.ThrowIfNull(template);
         var edit = Edit(template, map, world, facing);
         // ARC-MAGIC-050: a created critter has no home map data to point at: the session holds it on the map it stands on.
-        if (template.Created) return [edit];
+        // Its walked place is the session's record of where it stands (the object directory, the AI host's restore and the drop map read it), so it goes along and is right when the critter leaves the group or dies in it.
+        if (template.Created) return [edit, new(map, SessionNpcPlacement.Key(template.Entity), SessionNpcPlacement.Encode(world, facing))];
         return [edit, new(template.Home, HomeKey(template.Entity), edit.Value is null ? null : Encode(template.HomeWorld, NeighborDirection.XPlus)), NoNpcPlace(template.Home, template.Entity)];
     }
 
@@ -853,6 +854,7 @@ public sealed class AreaCompanionGroup
                 new(from, AreaCompanionPlacement.Key(template.Entity), null),
                 new(from, SessionTeleportedMark.Key(template.Entity), null),
                 new(destination, AreaCompanionPlacement.Key(template.Entity), AreaCompanionPlacement.Encode(arrival, facing)),
+                new(destination, SessionNpcPlacement.Key(template.Entity), SessionNpcPlacement.Encode(arrival, facing)),
                 new(destination, SessionTeleportedMark.Key(template.Entity), SessionNpcPlacement.Fits(arrival, facing) ? SessionNpcPlacement.Encode(arrival, facing) : null),
             ];
         return Arrive(template.Entity, template.Home, template.HomeWorld, from, destination, arrival, facing);
