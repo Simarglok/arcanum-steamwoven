@@ -121,7 +121,7 @@ public sealed class AreaRoofGrid
 
     /// <summary>A roof is faded when it exists, is not filled and carries the fade bit.</summary>
     [OriginalFunction(0x439FA0, OriginalFunctionScope.Partial)]
-    internal bool IsFaded(long x, long y) => Art(x, y) is { } art && (art & FillBit) == 0 && (art & FadeBit) != 0;
+    public bool IsFaded(long x, long y) => Art(x, y) is { } art && (art & FillBit) == 0 && (art & FadeBit) != 0;
 
     /// <summary>
     /// Whether a roof covers the tile: only an indoor tile (<paramref name="indoor"/>) can be covered, by the block holding

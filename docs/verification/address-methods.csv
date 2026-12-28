@@ -1049,6 +1049,7 @@ Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
 Arcanum.World,IsInDialog,,exempt,host
+Arcanum.World,IsLeftOut,,exempt,host
 Arcanum.World,IsMonsterOfType,,exempt,host
 Arcanum.World,IsProwling,,exempt,host
 Arcanum.World,IsSurrendered,,exempt,host
