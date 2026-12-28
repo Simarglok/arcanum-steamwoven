@@ -41,6 +41,7 @@ public sealed class LauncherHdSettings
         (_panel, _port) = (panel, port);
         panel.HdRequested += ChooseHd;
         panel.HdWorldZoomRequested += ChooseWorldZoom;
+        panel.HdScreenRequested += ChooseScreen;
         panel._effects.Chosen += ChooseEffects;
         panel._pages.Turned += Apply;
         panel.HdPackRequested += ChoosePack;
@@ -61,7 +62,7 @@ public sealed class LauncherHdSettings
         var settings = _port.Settings();
         var note = settings.HdInterface ? _packNote : OffNote;
         _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource, _problem.Length == 0 ? note : note + " | " + _problem,
-            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects);
+            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen);
         Apply();
     }
 
@@ -87,6 +88,14 @@ public sealed class LauncherHdSettings
         if (step is < 0 or > SteamwovenWorldZoom.MaxStep || step != settings.WorldZoomStep && !SteamwovenWorldZoom.Offered(step, _port.WorldScale())) return;
         _port.Save(settings with { WorldZoomStep = step });
         GD.Print($"ARC-UI-3059 launcher world zoom={(step == 0 ? "auto" : step + "x")}");
+        Saved();
+    }
+
+    private void ChooseScreen(HdScreen screen)
+    {
+        if (!Enum.IsDefined(screen)) return;
+        _port.Save(_port.Settings() with { HdScreen = screen });
+        GD.Print($"ARC-UI-6535 launcher screen={screen}");
         Saved();
     }
 

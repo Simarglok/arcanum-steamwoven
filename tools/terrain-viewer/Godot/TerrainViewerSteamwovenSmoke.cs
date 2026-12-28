@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow or stones");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" or "screen" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow, screen or stones");
             list.Add((name, options));
         }
         return list;
@@ -188,6 +188,12 @@ public partial class ViewerToolsApp
                     SteamwovenHud.Options = options;
                     continue;
                 }
+                if (variant == "screen")
+                {
+                    await CaptureHdScreensAsync(panel, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
                 if (variant == "glow")
                 {
                     await CheckStripGlowAsync(panel, window, frames, Require);
@@ -305,11 +311,11 @@ public partial class ViewerToolsApp
             async Task WaitSettledAsync() => await WaitFramesResampledAsync(frames);
             async Task EnterCompositionAsync(Vector2I size, bool composition)
             {
-                _originalCompositionForced = composition; _originalCompositionTarget = composition ? size : null;
+                _composition._forced = composition; _composition._target = composition ? size : null;
                 var (width, height) = composition ? OriginalComposition.VirtualSize(size.X, size.Y) : (size.X, size.Y);
                 if (!composition) { window.ContentScaleMode = Window.ContentScaleModeEnum.Viewport; window.ContentScaleAspect = Window.ContentScaleAspectEnum.Ignore; window.ContentScaleFactor = 1; window.ContentScaleSize = size; }
-                else SyncOriginalComposition();
-                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncOriginalComposition(); await frames(1); }
+                else SyncComposition();
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncComposition(); await frames(1); }
                 require((Vector2I)window.GetVisibleRect().Size == new Vector2I(width, height), $"[legacy {size.X}x{size.Y}] the viewport is {width}x{height}, got {window.GetVisibleRect().Size}");
                 panel.Relayout();
                 await WaitSettledAsync();
@@ -375,8 +381,8 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            _originalCompositionForced = null; _originalCompositionTarget = null;
-            SyncOriginalComposition();
+            _composition._forced = null; _composition._target = null;
+            SyncComposition();
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleFactor = savedContentFactor; window.ContentScaleSize = savedContentSize;
             _gameSettings = _gameSettings with { HdInterface = savedHd };
             SyncInterfaceHd();

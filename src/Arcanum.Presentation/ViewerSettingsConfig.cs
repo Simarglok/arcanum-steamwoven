@@ -55,6 +55,8 @@ public static class ViewerSettingsConfig
     public const string InterfaceLayoutLine = "interface layout";
     /// <summary>ARC-UI-3059: the Steamwoven world zoom: <c>auto</c> or a whole step 1 to 4 (a missing or unknown value reads as <c>auto</c>).</summary>
     public const string WorldZoom = "world zoom";
+    /// <summary>The part of the window the game takes with HD On: <c>full</c>, or <c>original</c> for the original's 4:3; any other value reads as <c>full</c>. (ARC-UI-6535)</summary>
+    public const string HdScreenLine = "hd screen";
     /// <summary>The glow of the bottom strip, 0 or 1. (ARC-UI-5807)</summary>
     public const string StripGlow = "strip glow";
     /// <summary>The other settings of the glow: <c>weak</c>, <c>medium</c> or <c>strong</c>, the parts that give light and the smooth change of the levels 0 or 1; and the light of the world in its three groups, <c>a</c>, <c>b</c> or <c>c</c>. (ARC-UI-6538)</summary>
@@ -71,7 +73,7 @@ public static class ViewerSettingsConfig
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
         PadPauseLine, PadHoldsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
@@ -127,6 +129,7 @@ public static class ViewerSettingsConfig
             AutoSwitchWeapons = Flag(read, AutoSwitch) ?? defaults.AutoSwitchWeapons,
             FollowerSkills = Flag(read, FollowerSkills) ?? defaults.FollowerSkills,
             HdInterface = hdInterface,
+            HdScreen = Choice(read, HdScreenLine, defaults.HdScreen),
             HdEffects = Effects(read),
             WorldZoomStep = read.Get(WorldZoom) is { } zoomText && int.TryParse(zoomText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var zoomStep) && zoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? zoomStep : SteamwovenWorldZoom.Automatic,
             HdPackSource = HdPackSourceResolver.TryParseMode(read.Get(HdPack)?.ToLowerInvariant(), out var mode) ? mode : defaults.HdPackSource,
@@ -179,7 +182,7 @@ public static class ViewerSettingsConfig
             new(Difficulty, Number(settings.Difficulty)), new(TurnBased, Flag(settings.TurnBased)), new(FastTurnBased, Flag(settings.FastTurnBased)), new(AutoAttack, Flag(settings.AutoAttack)),
             new(TextFloaters, Number(settings.Floats)), new(FloatSpeed, Number(settings.FloatSpeed)), new(CombatTaunts, Flag(settings.CombatTaunts)), new(AutoSwitch, Flag(settings.AutoSwitchWeapons)), new(FollowerSkills, Flag(settings.FollowerSkills)),
             new(ViolenceFilter, Flag(settings.ViolenceFilter)), new(Brightness, Number(settings.Brightness)), new(TextDuration, Number(settings.TextDuration)),
-            new(Hd, Flag(settings.HdInterface)),
+            new(Hd, Flag(settings.HdInterface)), new(HdScreenLine, Choice(settings.HdScreen)),
             new(WorldZoom, settings.WorldZoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? Number(settings.WorldZoomStep) : "auto"),
             .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),

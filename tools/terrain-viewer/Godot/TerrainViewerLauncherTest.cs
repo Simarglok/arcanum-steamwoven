@@ -348,7 +348,7 @@ public partial class ViewerToolsApp
                 _hdSwitchOffered = false;
                 Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation && !_gameSettings.HdInterface && Lines().SequenceEqual(open), "H over the launcher changed nothing: " + string.Join(" | ", Lines()));
             }
-            Require(Lines().Length == 20 && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 21 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)
@@ -422,6 +422,28 @@ public partial class ViewerToolsApp
             Require(new GameSettingsStore(false).Load() is { WorldZoomStep: 1 }, "a step that does not exist is refused");
             _launcherPanel.HdWorldZoomForSelfTest(0);
             Require(Lines()[11] == "World zoom: Auto" && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=auto", StringComparison.Ordinal), "Auto is saved at once: " + Lines()[11]);
+            // The part of the window: Full width by default, saved at once, another value refused; the row fits with two monitors beside it. (ARC-UI-6535)
+            Require(Lines()[19] != "Monitor: hidden", "two monitors are attached here: " + Lines()[19]);
+            Require(Lines()[20] == "Screen: Full width", "the screen list shows with HD On: " + Lines()[20]);
+            _launcherPanel.HdScreenForSelfTest(HdScreen.Original);
+            Require(Lines()[20] == "Screen: Original 4:3" && new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Original }
+                    && System.IO.File.ReadAllText(gameSettingsPath).Contains("hd screen=original", StringComparison.Ordinal), "Original 4:3 is saved at once: " + Lines()[20]);
+            _launcherPanel.HdScreenForSelfTest((HdScreen)7);
+            Require(new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Original }, "a screen that does not exist is refused");
+            await Layout("HD On with the screen list");
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } screenShot)
+            {
+                var shotWindow = (SubViewport)GetViewport();
+                var shotWas = shotWindow.Size;
+                shotWindow.Size = new(1280, 800);
+                for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                using var image = shotWindow.GetTexture().GetImage();
+                Require(image.SavePng(System.IO.Path.ChangeExtension(screenShot, null) + "-screen-43.png") == Error.Ok, "the picture with Original 4:3 was not written");
+                shotWindow.Size = shotWas;
+            }
+            _launcherPanel.HdScreenForSelfTest(HdScreen.Full);
+            Require(Lines()[20] == "Screen: Full width" && new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Full }, "Full width again: " + Lines()[20]);
             await LauncherEffectsForSelfTest(gameSettingsPath, Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
@@ -437,7 +459,7 @@ public partial class ViewerToolsApp
             LauncherHdPackFolderForSelfTest(System.IO.Path.Combine(hdFolder, "missing"));
             Require(Lines()[10].EndsWith("| that folder cannot be used", StringComparison.Ordinal) && new GameSettingsStore(false).Load().HdPackPath == hdFolder, "a missing folder is refused and the saved one stays");
             _launcherPanel.HdForSelfTest(false);
-            Require(Lines()[8] == "HD: Off" && Lines()[11] == "World zoom: hidden"
+            Require(Lines()[8] == "HD: Off" && Lines()[20] == "Screen: hidden" && Lines()[11] == "World zoom: hidden"
                     && new GameSettingsStore(false).Load() is { HdInterface: false }, "HD Off is saved and hides the world zoom row");
             // The relit look is a part of HD: wanted exactly with the HD profile; the old lines stay untouched in the file (ignored, not rewritten into anything).
             Require(!RelitLookWanted(VisualProfile.Legacy) && RelitLookWanted(VisualProfile.Hd) && System.IO.File.ReadAllText(gameSettingsPath).Contains("relit look=1", StringComparison.Ordinal), "the relit look follows HD only; an old relit look line is ignored");
