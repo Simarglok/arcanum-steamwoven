@@ -23,8 +23,13 @@ public partial class ViewerToolsApp
         async Task Frames(int count) { for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         await Frames(2);
         var coins = panel.ViewForSelfTest!.LootGrid.Single(entry => entry.Kind.Type == SessionItemType.Gold);
-        int Lying() => session.QueryHolderItems(body)!.Single(item => item.Entity == coins.Entity).Facts.Quantity;
-        if (AreaLootArtLayout.ItemRect(coins, grid.LootScroll) is not { } rect) return "not driven (the coins lie below the shown rows)";
+        int? Lying() => session.QueryHolderItems(body)!.Single(item => item.Entity == coins.Entity).Facts.Quantity;
+        void TakeBack()
+        {
+            Require(AreaInventoryHost.Moved(AreaLootMoves.TakeStack(session, _inventoryHost!, body, coins.Entity, coins.Kind, 5)), "the coins come back");
+            SyncAreaInventory();
+        }
+        if (AreaLootArtLayout.ItemRect(coins, grid.LootScroll) is not { } rect) { TakeBack(); return "not driven (the coins lie below the shown rows)"; }
         ClearLevelMessages();
         var (gold, units, posted) = (session.QueryGold(), Lying(), _itemRefusalMessagesPosted);
         grid.SetHeroDoll(true);
@@ -43,8 +48,7 @@ public partial class ViewerToolsApp
         var line = LevelTexts(TimeSpan.FromSeconds(30))?.Text(AreaLevelTexts.ItemPath, 103);
         Require(line is not null && _messageLog.Shown == AreaMessageEntry.Text(AreaMessageKind.Message, line), "the message window shows line 103");
         grid.SetHeroDoll(false);
-        Require(AreaInventoryHost.Moved(AreaLootMoves.TakeStack(session, _inventoryHost!, body, coins.Entity, coins.Kind, 5)), "the coins come back");
-        SyncAreaInventory();
+        TakeBack();
         ClearLevelMessages();
         return "PASS line 103 once";
     }

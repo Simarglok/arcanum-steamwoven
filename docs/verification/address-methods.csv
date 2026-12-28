@@ -1018,6 +1018,7 @@ Arcanum.World,HitObjectFocus,,exempt,reference
 Arcanum.World,HitReached,,pending,
 Arcanum.World,HitScripts,,exempt,host
 Arcanum.World,HolderImage,,pending,
+Arcanum.World,HolderItemWearTested,,exempt,host
 Arcanum.World,HolderPortrait,AreaInventoryHost,exempt,host
 Arcanum.World,HolderPortrait,AreaLootArtLayout,exempt,host
 Arcanum.World,HostileToHero,,pending,
