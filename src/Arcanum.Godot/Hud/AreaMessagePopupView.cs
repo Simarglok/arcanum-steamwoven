@@ -6,7 +6,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-3740 (ledger IB7, IB9): the compact message popup drawn: the 385 × 84 container at (210, 479) of the 800 × 600 screen, placed
-/// like the <see cref="AreaCompactPanel"/> (whole factor, centred, at the window's bottom, in both layouts), filled and outlined, with
+/// like the <see cref="AreaCompactPanel"/> (<see cref="AreaOverWorldScreen"/>), filled and outlined, with
 /// the message window's icon and texts in the original's fonts. It takes the pointer over its rectangle, so the world under it gets
 /// neither hover nor click, as the original's window. ARC-UI-3912: a hovered object's window (with a critter's portrait and bars) and a
 /// pane's hover text are drawn here too. <see cref="AreaMessagePopup"/> holds when it shows.
@@ -53,10 +53,12 @@ public partial class AreaMessagePopupView : CanvasLayer
         _outline.Draw += () => DrawOutline(_outline);
         _box.AddChild(_outline);
         GetViewport().SizeChanged += Place;
+        InterfaceHd.Changed += Place;
+        AreaGameBarPanel.InsetsChanged += Place;
         Place();
     }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+    public override void _ExitTree() { GetViewport().SizeChanged -= Place; InterfaceHd.Changed -= Place; AreaGameBarPanel.InsetsChanged -= Place; }
 
     private void DrawBox()
     {

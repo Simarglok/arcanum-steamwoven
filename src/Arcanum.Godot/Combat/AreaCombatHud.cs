@@ -82,6 +82,7 @@ public partial class AreaCombatHud : CanvasLayer
         AddChild(_list);
         GetViewport().SizeChanged += Place;
         AreaGameBarPanel.InsetsChanged += Place;
+        InterfaceHd.Changed += Place;
         Hide();
     }
 
@@ -89,6 +90,7 @@ public partial class AreaCombatHud : CanvasLayer
     {
         GetViewport().SizeChanged -= Place;
         AreaGameBarPanel.InsetsChanged -= Place;
+        InterfaceHd.Changed -= Place;
     }
 
     private static TextureRect ArtRect(string name, Control.MouseFilterEnum filter) => new()

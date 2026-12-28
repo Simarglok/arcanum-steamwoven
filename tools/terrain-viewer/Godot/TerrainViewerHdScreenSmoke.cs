@@ -1,7 +1,9 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
+using Arcanum.Session;
 using Arcanum.Session.Settings;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 using GamepadLab.Core;
@@ -104,13 +106,36 @@ public partial class ViewerToolsApp
                 require(Math.Abs(_camera.Camera.Zoom.X - 1) < 1e-4, $"{tag} a chosen step is a whole one: {_camera.Camera.Zoom.X}");
                 await HdScreenAsync(panel, frames, (ok, why) => require(ok, tag + " full width: " + why), size, HdScreen.Full);
                 require(_composition is { Hd: null, Factor: 0 } && _camera is { ZoomScale: 1, ViewShift: 0, PlayHeight: 0 } && panel._plan is { StripLeft: > 0 }, $"{tag} Full width has no composition");
+                await CheckOverFullWidthAsync(tag + " full width:");
             }
             await HdScreenAsync(panel, frames, require, new Vector2I(1024, 768), HdScreen.Original);
             require(_composition is { Hd: null, Factor: 0 }, "in a 4:3 window both choices are the same");
+            await CheckOverFullWidthAsync("[hd 1024x768]");
             foreach (var size in new[] { new Vector2I(2560, 1440), new Vector2I(1024, 1000) }) await CheckOriginalEdgeAsync(panel, frames, require, size);
         }
         finally { await RestoreHdScreenAsync(panel, frames, settings, suspended, mode, aspect, content, factor); _worldFocused = focused; WorldPointerForSelfTest(null); HoverReleaseForSelfTest(); }
         GD.Print("ARC-UI-6535 native-smoke hd screen PASS sizes=2 original=2");
+
+        // At full width too what stands over the world keeps the strips' place and scale when F10 hides them. (ARC-UI-6558)
+        async Task CheckOverFullWidthAsync(string tag)
+        {
+            var strips = panel._plan!;
+            var size = GetViewport().GetVisibleRect().Size;
+            var lines = AreaGameBarPanel.ScreenScale(size);
+            require(Math.Abs(AreaConversationPanel.BandTop(size) - (strips.BottomStripY - (DialogReplyBand.Height + DialogReplyBand.BarGap) * strips.StripScale)) < 1.01, $"{tag} the replies end on the bottom strip: {AreaConversationPanel.BandTop(size)}");
+            await HdScreenBarsAsync(frames);
+            require(_interfaceWindows.Bar.Hidden && !panel.Visible, $"{tag} F10 hides the bars");
+            var (origin, scale) = AreaOverWorldScreen.Frame(size);
+            require(Math.Abs(scale - strips.StripScale) < 1e-4 && origin.DistanceTo(new(strips.StripLeft, strips.TopStripY)) < 1.01, $"{tag} the original's screen is the strips': {origin} x{scale}");
+            // The popup is made with its first message; the self-test's stage OverWorldScale places it.
+            require(_hiddenHotkeys is not null && _heroGauges is not null, $"{tag} the hidden bars' parts stand: hotkeys {_hiddenHotkeys is not null}, gauges {_heroGauges is not null}");
+            foreach (var part in new[] { (Node?)_hiddenHotkeys, _messagePopupView, _heroGauges }.OfType<Node>())
+                require(part.GetChild<Control>(0) is { } root && Math.Abs(root.Scale.X - scale) < 1e-4 && root.Position == origin, $"{tag} {part.Name} stands at the strips' scale: {part.GetChild<Control>(0).Position} x{part.GetChild<Control>(0).Scale}");
+            require(_followerPortraits is not { } group || Math.Abs(group.ScaleForSelfTest() - scale) < 1e-4 && Math.Abs(group.OriginForSelfTest().X - origin.X) < 1e-3, $"{tag} the follower group keeps its place");
+            require(Math.Abs(AreaGameBarPanel.ScreenScale(size) - lines) < 1e-4, $"{tag} the floating lines keep their size: {lines} -> {AreaGameBarPanel.ScreenScale(size)}");
+            await HdScreenBarsAsync(frames);
+            require(!_interfaceWindows.Bar.Hidden && panel.Visible, $"{tag} F10 shows the bars");
+        }
 
         bool AreaFollowerPortraitsOutside() => _followerPortraits is { Visible: true } group && group.GetChildren().OfType<Control>().Any(part => part.Visible && !GetViewport().GetVisibleRect().Grow(1).Encloses(part.GetGlobalRect()));
     }
@@ -223,18 +248,51 @@ public partial class ViewerToolsApp
                         AreaSmokeFramesUntilConversation();
                         GD.Print($"ARC-UI-6535 talk open={ConversationOpen} {_conversationNotice}");
                         await Shot("talk");
+                        // The replies by themselves: at full width the speaker's line lies over them. (#6562)
+                        _floaters?.Bubbles.Remove(AreaConversationState.EntityId(template.Speaker.Row)); _floaters?.Redraw();
+                        await Shot("replies");
                         await PressReplyRowAsync(look);
                         if (ConversationOpen) CloseWindowMode(InterfaceMode.Dialog);
                         _floaters?.Bubbles.Remove(AreaConversationState.EntityId(template.Speaker.Row)); _floaters?.Redraw();
                         (_worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations) = (focus, takes);
                         await frames(3);
+                        await PartyShotsAsync(template.Entity, template.HomeOrigin);
                     }
-                    // The row is pressed where it is drawn; its place and size are told in the original's pixels, to compare the looks.
+                    // A follower's portrait and the lines over the heads, with the bars and without them. (ARC-UI-6558)
+                    async Task PartyShotsAsync(string follower, CellCoord home)
+                    {
+                        var session = _areaSession!;
+                        if (session.ForceJoinParty(session.Version, follower).Disposition == GameSessionDisposition.Rejected) { GD.Print("ARC-UI-6558 party: the companion did not join"); return; }
+                        var clock = _floaterClockForSelfTest;
+                        try
+                        {
+                            AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, home, 1));
+                            for (var f = 0; f < 600 && _followerPortraits?.EntitiesForSelfTest.Contains(follower) != true; f++) AreaSmokeFrame();
+                            _floaterClockForSelfTest = true;
+                            Bubble(HeroFloater, "Shall we go on?", persistent: true);
+                            _floaters!.Field.Add(follower, "Damage 7", FloaterColor.Red);
+                            // The line rises to where it draws whole, and stays there: the clock stands.
+                            for (var step = 1; _floaters.Field.Lines(follower) is [var line] && line.Offset > 2 * _floaters.LineHeight; step++) _floaters.Field.Advance(step * FloaterRules.StepMs, 2);
+                            await Shot("party");
+                            await HdScreenBarsAsync(frames);
+                            await Shot("party-hidden");
+                            await HdScreenBarsAsync(frames);
+                        }
+                        finally
+                        {
+                            _floaterClockForSelfTest = clock;
+                            _floaters?.Bubbles.Remove(HeroFloater); _floaters?.Field.Clear(); _floaters?.Redraw();
+                            session.LeaveParty(session.Version, follower, new PartyLeave(Force: true));
+                            BindAreaCompanions();
+                            PublishWorldSelection();
+                        }
+                    }
+                    // The row is pressed where it is drawn; its place and size are told in the pixels of the strips' screen, to compare the looks.
                     async Task PressReplyRowAsync(string name)
                     {
                         if (_conversationPanel?.FindChild("Reply2", recursive: true, owned: false) is not Control { } row) { GD.Print($"ARC-UI-6535 talk row {name}: none"); return; }
-                        var (rect, screenSize, line) = (row.GetGlobalRect(), GetViewport().GetVisibleRect().Size, row.GetInstanceId());
-                        var unit = screenSize.X / OriginalComposition.ScreenWidth;
+                        var (rect, (origin, unit), line) = (row.GetGlobalRect(), AreaOverWorldScreen.Frame(GetViewport().GetVisibleRect().Size), row.GetInstanceId());
+                        if (panel._plan is { } strips) (origin, unit) = (new(strips.StripLeft, strips.TopStripY), (float)strips.StripScale);
                         var at = rect.Position + new Vector2(rect.Size.X * .9f, rect.Size.Y / 2);
                         foreach (var pressed in new[] { true, false })
                         {
@@ -244,7 +302,7 @@ public partial class ViewerToolsApp
                         }
                         await frames(4);
                         var answered = !IsInstanceIdValid(line) || !ConversationOpen || !row.IsVisibleInTree();
-                        GD.Print($"ARC-UI-6535 talk row {name}: at {rect.Position / unit} size {rect.Size / unit} answered={answered}");
+                        GD.Print($"ARC-UI-6535 talk row {name}: at {(rect.Position - origin) / unit} size {rect.Size / unit} answered={answered}");
                     }
                     async Task Shot(string place)
                     {
