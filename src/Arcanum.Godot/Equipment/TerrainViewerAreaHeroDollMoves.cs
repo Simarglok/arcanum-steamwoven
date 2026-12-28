@@ -80,9 +80,8 @@ public partial class TerrainViewerApp
         if (drop.GridSlot is null && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused) { RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name)); return; }
         if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
         {
-            var units = stack.Type == SessionItemType.Gold ? session.QueryGold() : session.QueryAmmo(item)?.Units ?? 0;
-            var move = new AreaQuantityMove(item, name, null, stack, units) { GiveTo = holder };
-            if (QuantityBar.Ask((int)stack.Type, units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count); else AskQuantity(move);
+            var move = new AreaQuantityMove(item, name, null, stack, AreaLootMoves.HeroUnits(session, item, stack)) { GiveTo = holder };
+            if (QuantityBar.Ask((int)stack.Type, move.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count); else AskQuantity(move);
             return;
         }
         var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
