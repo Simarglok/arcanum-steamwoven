@@ -242,16 +242,6 @@ public partial class ViewerToolsApp
                 Require(_gameBar.Hovered != button && _gameBarPanel!.FrameForSelfTest(button) == 0, $"{button} goes Idle when the GUI drags the held press off it: {pointer.State()}");
                 SendButton(away, false);
                 Require(_gameBar.Held is null, $"the GUI gives the release outside to {button}, which took the press: {pointer.State()}");
-                // Dragged onto another button, that one takes the pointer with the first move after the release (0x538220).
-                var other = button == AreaBarButton.Logbook ? AreaBarButton.Map : AreaBarButton.Logbook;
-                var there = _gameBarPanel!.ButtonCentreForSelfTest(other);
-                Move(at); SendButton(at, true);
-                GetViewport().PushInput(new InputEventMouseMotion { Position = there, GlobalPosition = there, ButtonMask = MouseButtonMask.Left });
-                Require(_gameBar.Held == button && _gameBar.Hovered is null, $"{other} takes no pointer while {button} is held: {pointer.State()}");
-                SendButton(there, false);
-                Move(there + Vector2.One);
-                Require(_gameBar.Held is null && _gameBar.Hovered == other, $"{other} takes the pointer after the release: {pointer.State()}");
-                pointer.Park();
             }
             void Key(Key key, char unicode = '\0')
             {
@@ -463,14 +453,13 @@ public partial class ViewerToolsApp
             Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
                 $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
             await CaptureHudAsync("name-rested", Frames);
-            // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest.
+            // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest (no wait for a draw: an undrawn window would let the pointer rest).
             async Task Moving(int count)
             {
                 for (var i = 0; i < count; i++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     Move(character + new Vector2(i % 2, 0));
-                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
             _messageLog.ClearHover(); panel.MessageLog.Render();
@@ -480,6 +469,18 @@ public partial class ViewerToolsApp
             Move(character + Vector2.One);
             Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a further move writes nothing");
             Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor", "the next rest writes the name again");
+            // Dragged from a held button onto another one, that one takes the pointer with the first move after the release (0x538220).
+            using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
+            {
+                var there = panel.ButtonCentreForSelfTest(AreaBarButton.Logbook);
+                Move(character); SendButton(character, true);
+                GetViewport().PushInput(new InputEventMouseMotion { Position = there, GlobalPosition = there, ButtonMask = MouseButtonMask.Left });
+                Require(_gameBar.Held == AreaBarButton.Character && _gameBar.Hovered is null, $"Logbook takes no pointer while Character is held: {pointer.State()}");
+                SendButton(there, false);
+                Move(there + Vector2.One);
+                Require(_gameBar.Held is null && _gameBar.Hovered == AreaBarButton.Logbook && !AnyWindowOpen, $"Logbook takes the pointer after the release: {pointer.State()}");
+                pointer.Park();
+            }
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
                 // The production way: the frames tell the rest by the clock (the hover is emitted, so no engine event can take it away).
