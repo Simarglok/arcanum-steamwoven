@@ -29,7 +29,7 @@ public sealed class DropMapCreatedCritter6443Tests
     }
 
     private static AreaDropMap Drop(CreatedCritterLine5547Tests.World world, AreaPcOverlay overlay) =>
-        AreaDropMap.Now(world.Grid, [], overlay.Pc() ?? AreaOccupancy.None, new HashSet<AreaObjectKey>(), _ => false, overlay.KnownTraps(), overlay.CreatedTiles());
+        AreaDropMap.Now(world.Grid, [], overlay.Pc() ?? AreaOccupancy.None, new HashSet<AreaObjectKey>(), _ => false, overlay.KnownTraps(), overlay.CreatedTiles(), overlay.MovedBodies());
 
     private static void Holds(CreatedCritterLine5547Tests.World world, AreaPcOverlay overlay, string when, CellCoord? living = null, CellCoord? body = null)
     {

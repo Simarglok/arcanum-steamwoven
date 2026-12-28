@@ -358,7 +358,7 @@ public partial class TerrainViewerApp
         if (_worldActor.Session is not AreaGridSession session || _readyArea is not { } area || _areaSession is not { } owner) return null;
         var occupancy = AreaPcOccupancy() ?? AreaOccupancy.None;
         var map = CurrentAreaMap;
-        return AreaDropMap.Now(session, area.Snapshot.Objects, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps(), PcOverlay.CreatedTiles());
+        return AreaDropMap.Now(session, area.Snapshot.Objects, occupancy, ObjectTargets()?.Gone(owner) ?? new HashSet<AreaObjectKey>(), row => AreaCritterDead(owner, map, row), PcOverlay.KnownTraps(), PcOverlay.CreatedTiles(), PcOverlay.MovedBodies());
     }
 
     // Whether a critter row is dead in the session or its map data (a drop's and a line of fire's dead test).
