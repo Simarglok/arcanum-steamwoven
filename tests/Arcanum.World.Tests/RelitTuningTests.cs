@@ -27,6 +27,26 @@ public sealed class RelitTuningTests
     }
 
     [TestMethod]
+    public void Each_group_of_a_look_changes_only_its_own_numbers()
+    {
+        var shipped = RelitTuning.Shipped;
+        foreach (var look in new[] { RelitLook.Softer, RelitLook.Brighter })
+        {
+            var ground = RelitTuning.For(look, RelitLook.OriginalLike, RelitLook.OriginalLike);
+            Assert.AreNotEqual(shipped.Ground, ground.Ground);
+            Assert.AreEqual(shipped, ground with { Ground = shipped.Ground });
+            var objects = RelitTuning.For(RelitLook.OriginalLike, look, RelitLook.OriginalLike);
+            Assert.AreNotEqual(shipped.Wall, objects.Wall);
+            Assert.AreEqual(look != RelitLook.Brighter, objects.Roof.Dark, "only the brighter look lights the roofs");
+            Assert.AreEqual(shipped, objects with { Wall = shipped.Wall, Scenery = shipped.Scenery, Item = shipped.Item, Roof = shipped.Roof });
+            var people = RelitTuning.For(RelitLook.OriginalLike, RelitLook.OriginalLike, look);
+            Assert.AreNotEqual(shipped.Critter, people.Critter);
+            Assert.AreEqual(shipped, people with { Critter = shipped.Critter, Fire = shipped.Fire, Lamp = shipped.Lamp, Magic = shipped.Magic, Room = shipped.Room, Glow = shipped.Glow });
+        }
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => RelitTuning.For((RelitLook)3, default, default));
+    }
+
+    [TestMethod]
     public void A_drawn_command_has_the_surface_kind_of_its_art_class()
     {
         Assert.AreEqual(RelitSurfaceKind.Ground, RelitTuning.KindOf(true, 0));

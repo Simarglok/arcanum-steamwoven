@@ -6,6 +6,9 @@ namespace Arcanum.World;
 /// <summary>ARC-RENDER-2208: what a drawn item is for the relit look; <see cref="None"/> is not relit (masks, hover rings, highlight). The numbers are the shader's <c>relight_kind</c>.</summary>
 public enum RelitSurfaceKind { None = 0, Ground = 1, Wall = 2, Scenery = 3, Item = 4, Critter = 5, Roof = 6 }
 
+/// <summary>ARC-RENDER-2208: the looks compared on the sheets (A, B, C), one for each group (<see cref="RelitTuning.For"/>).</summary>
+public enum RelitLook { OriginalLike = 0, Softer = 1, Brighter = 2 }
+
 /// <summary>
 /// ARC-RENDER-2208: how one surface kind takes the relit light. The term of a light is <c>falloff x (Light x flat + Relief x (lit - flat))</c>, where <c>flat</c> is what a flat surface would get from the
 /// light and <c>lit</c> what the pixel with its normal gets: <see cref="Light"/> is brightness added to what the original light already gives, <see cref="Relief"/> only turns the surface's shape towards and away from the light.
@@ -58,12 +61,38 @@ public sealed record RelitTuning
     /// The look of the game: the original light says where it is bright, so little is added to it, and the relief shows from which side it comes. The luminance is read two texels away, so the grain of a large floor stays calm.
     /// A critter gets a little more added light than the ground: its shape turns more of it away from the lamps than flat ground does, and it would stand darker than the original shows it. Roofs keep the outdoor light alone, as in the original (ledger RF2): the lamps stand under them.
     /// </summary>
-    public static RelitTuning Shipped { get; } = new()
+    public static RelitTuning Shipped { get; } = For(RelitLook.OriginalLike, RelitLook.OriginalLike, RelitLook.OriginalLike);
+
+    /// <summary>The numbers of a look for each group: the ground; walls, scenery, lying items and roofs (<paramref name="objects"/>); critters with the light sources (<paramref name="people"/>).</summary>
+    public static RelitTuning For(RelitLook ground, RelitLook objects, RelitLook people)
     {
-        Ground = new(.3f, 5f, .3f, 0f, 2), Wall = new(.3f, 2.2f, .8f, .3f, 2), Scenery = new(.3f, 2.2f, .8f, .4f, 2), Item = new(.3f, 2.2f, .8f, .4f, 2), Critter = new(.5f, 1.8f, .6f, .6f, 2),
-        Roof = default(RelitSurface) with { Reach = 1 },
-        Fire = 1.2f, Lamp = 1f, Magic = 1.2f, Room = .8f, Glow = 1.6f, Cap = 1.8f, Floor = .8f,
-    };
+        var noRoof = default(RelitSurface) with { Reach = 1 };
+        var (wall, scenery, roof) = objects switch
+        {
+            RelitLook.OriginalLike => (new RelitSurface(.3f, 2.2f, .8f, .3f, 2), new RelitSurface(.3f, 2.2f, .8f, .4f, 2), noRoof),
+            RelitLook.Softer => (new RelitSurface(.2f, 1.4f, .8f, .3f, 2), new RelitSurface(.2f, 1.4f, .8f, .4f, 2), noRoof),
+            RelitLook.Brighter => (new RelitSurface(.7f, 2.6f, .8f, .3f, 2), new RelitSurface(.7f, 2.6f, .8f, .4f, 2), new RelitSurface(.4f, 2f, .5f, 0f, 1)),
+            _ => throw new ArgumentOutOfRangeException(nameof(objects)),
+        };
+        var lit = new RelitTuning
+        {
+            Ground = ground switch
+            {
+                RelitLook.OriginalLike => new(.3f, 5f, .3f, 0f, 2),
+                RelitLook.Softer => new(.2f, 3f, .3f, 0f, 2),
+                RelitLook.Brighter => new(.7f, 5f, .3f, 0f, 2),
+                _ => throw new ArgumentOutOfRangeException(nameof(ground)),
+            },
+            Wall = wall, Scenery = scenery, Item = scenery, Roof = roof, Critter = default, Cap = 1.8f, Floor = .8f,
+        };
+        return people switch
+        {
+            RelitLook.OriginalLike => lit with { Critter = new(.5f, 1.8f, .6f, .6f, 2), Fire = 1.2f, Lamp = 1f, Magic = 1.2f, Room = .8f, Glow = 1.6f },
+            RelitLook.Softer => lit with { Critter = new(0f, 1.4f, .6f, .6f, 2), Fire = 1f, Lamp = 1f, Magic = 1f, Room = 1f, Glow = 1f },
+            RelitLook.Brighter => lit with { Critter = new(.8f, 3f, .6f, .6f, 2), Fire = 1.6f, Lamp = 1.3f, Magic = 1.6f, Room = .8f, Glow = 2.2f },
+            _ => throw new ArgumentOutOfRangeException(nameof(people)),
+        };
+    }
 
     public RelitSurface Of(RelitSurfaceKind kind) => kind switch
     {
