@@ -1,3 +1,4 @@
+using GamepadLab.Core;
 using Arcanum.World;
 using Godot;
 
@@ -26,6 +27,7 @@ public partial class ViewerToolsApp
             }
         }
         void Push(Key key) { GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }); GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false }); }
+        void PushPad(JoyButton button) { foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = down }); }
         try
         {
             _worldFocused = true;
@@ -72,6 +74,43 @@ public partial class ViewerToolsApp
             _quitPanel.PressForSelfTest(false);
             await Frames(1);
             Require(!QuitAsking && ends.Count == 0, "the No button answers no");
+
+            // A gamepad's B answers no; its other buttons are swallowed.
+            clock += 5_000; HandleCloseRequest();
+            await Frames(1);
+            PushPad(JoyButton.X); PushPad(JoyButton.Start); PushPad(JoyButton.DpadDown);
+            await Frames(1);
+            Require(QuitAsking && ends.Count == 0, "the pad's other buttons change nothing under the question");
+            PushPad(JoyButton.B);
+            await Frames(1);
+            Require(!QuitAsking && !WorldModal && !WorldMenuPause && ends.Count == 0, "the pad's B answers no: the game goes on");
+            Require(_areaSession.Version.Revision == revision, "the pad's no left the session alone");
+
+            // Its A answers yes.
+            clock += 5_000; HandleCloseRequest();
+            await Frames(1);
+            PushPad(JoyButton.A);
+            await Frames(1);
+            Require(ends.SequenceEqual(["yes"]) && !QuitAsking, "the pad's A answers yes and the game ends: " + string.Join(",", ends));
+            _quitGate.Answered(); ends.Clear();
+
+            // The pad's levels are polled each frame too, past the event the box took: nothing behind the box reads them, nor a button still held when
+            // it closes. The Menu button opens the palette over the plain game (first, to see that the frames arrive). No engine frame runs between.
+            var neutral = new RawInputFrame(SimulatedPadId, default);
+            void PadFrame(RawInputFrame level) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { level }, "ARC-GPAD-6428 smoke: polled pad"));
+            void ArmPad() { for (var frame = 0; frame < 3; frame++) PadFrame(neutral); }
+            SelectSimulatedPadForSelfTest(); ArmPad();
+            PadFrame(neutral with { Settings = true });
+            Require(PaletteOpen, "a polled Menu button opens the palette over the plain game");
+            ToggleWorldSettings();
+            clock += 5_000; HandleCloseRequest(); ArmPad();
+            PadFrame(neutral with { Settings = true });
+            Require(QuitAsking && !PaletteOpen, "a polled button reaches nothing under the question");
+            ArmPad();
+            GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.A, Pressed = true });
+            PadFrame(neutral with { Confirm = true, Settings = true });
+            Require(ends.SequenceEqual(["yes"]) && !QuitAsking && !PaletteOpen, "a button held as the pad's A said yes is no fresh press for the game behind");
+            ReleaseSimulatedPadForSelfTest(); _quitGate.Answered(); ends.Clear();
 
             // Yes ends the game.
             clock += 5_000; HandleCloseRequest();

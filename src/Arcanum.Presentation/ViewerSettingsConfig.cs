@@ -62,8 +62,12 @@ public static class ViewerSettingsConfig
     public const string PadSchemeLine = "pad scheme";
     public const string TouchSchemeLine = "touch scheme";
     public const string PromptStyleLine = "prompt style";
+    /// <summary>The pad schemes' switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
+    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
+        RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine];
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
+        PadPauseLine, PadHoldsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -129,14 +133,23 @@ public static class ViewerSettingsConfig
             Pad = Choice(read, PadSchemeLine, defaults.Pad),
             Touch = Choice(read, TouchSchemeLine, defaults.Touch),
             Prompts = Choice(read, PromptStyleLine, defaults.Prompts),
+            PadPreferences = new(Flag(read, PadPauseLine) ?? defaults.PadPreferences.PauseRealTime, Choice(read, PadHoldsLine, defaults.PadPreferences.Holds))
+            {
+                LeftStick = Stick(read, LeftDeadzoneLine, LeftSensitivityLine),
+                RightStick = Stick(read, RightDeadzoneLine, RightSensitivityLine),
+            },
         };
     }
+
+    private static StickTuning Stick(ArcanumConfigRead read, string deadzone, string sensitivity)
+        => new(Int(read, deadzone, 0, StickTuning.Max) ?? StickTuning.Middle, Int(read, sensitivity, 0, StickTuning.Max) ?? StickTuning.Middle);
 
     /// <summary>The lines of <paramref name="settings"/>. A folder path the file cannot hold (white space at an end, a control character, over
     /// <see cref="AreaGameSettingsCodec.MaxPath"/>) is not stored: its line is removed.</summary>
     public static IReadOnlyList<ArcanumConfigChange> GameChanges(AreaGameSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        var pad = settings.PadPreferences.Validated();
         var path = settings.HdPackPath is { Length: <= AreaGameSettingsCodec.MaxPath } folder && ArcanumConfig.ValidValue(folder) ? folder : null;
         return
         [
@@ -147,6 +160,9 @@ public static class ViewerSettingsConfig
             new(WorldZoom, settings.WorldZoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? Number(settings.WorldZoomStep) : "auto"),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(PadSchemeLine, Choice(settings.Controls.Pad)), new(TouchSchemeLine, Choice(settings.Controls.Touch)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
+            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)),
+            new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),
+            new(RightDeadzoneLine, Number(pad.RightStick.Deadzone)), new(RightSensitivityLine, Number(pad.RightStick.Sensitivity)),
         ];
     }
 

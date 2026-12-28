@@ -18,7 +18,7 @@ they also fire for a creature created by script action 52 or one that appeared f
 
 ## Left
 
-A tile script does not fire for a summoned creature at its creation nor for the companions of a teleport on the same map (no issue).
+Nothing known: the tile script of a summoned creature (ARC-MAGIC-053) and of the companions of a teleport on the same map (ARC-SCRIPT-2959) runs.
 
 ## Documents
 

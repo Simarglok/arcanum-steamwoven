@@ -116,20 +116,22 @@ public sealed class AreaRestockHost
     /// <summary>
     /// The merchant search of an off-screen container (0x463D2F..0x463D72, RK3): the NPCs of the game-window-sized area around it (0x440FC0
     /// with the NPC mask: the tile rectangle that holds the four corners of a window-sized screen rectangle centred on the container's
-    /// tile, RK9), in the seed's order, the first whose substitute container (0x45F650: no leader at T0 or in the session, field 0x126,
-    /// within 20 tiles) it is; null when none is. ARC-WORLD-2357: an NPC stands where the AI host has it now (<see cref="AreaInventoryHost.NpcLiveCell"/>), else on its T0 cell; the container on its T0 cell.
+    /// tile, RK9), the first whose substitute container (<see cref="AreaInventoryHost.SubstituteContainer"/>, 0x45F650: no leader, field 0x126,
+    /// within 20 tiles) it is; null when none is. The list skips a destroyed or switched off object (0x440B40) and not a dead one: a monster generator is off, so its copies answer for the
+    /// chest and the generator does not (ledger R6391-3). The critters the session created come first, the newest before the older (an object is added at the head of its sector's list; the project's order after a load too, VL10), then the map's NPCs in the seed's
+    /// order. ARC-WORLD-2357: an NPC stands where the AI host has it now (<see cref="AreaInventoryHost.NpcLiveCell"/>), else on its T0 cell; the container on its T0 cell.
     /// </summary>
     public string? Merchant(SessionMapId map, string container)
     {
         if (Holder(map.RuntimeMap, container) is not { Holder.Kind: SessionHolderKind.Container } found || Cell(found.Map, container) is not { } at)
             return null;
-        var inventoryMap = found.Map;
         var (minX, minY, maxX, maxY) = Vicinity(at, _screen.WindowSize);
-        foreach (var npc in inventoryMap.Seed.Holders.Where(holder => holder.Kind == SessionHolderKind.Npc))
-            if (_inventory.LiveCell(inventoryMap, npc.Entity) is { } cell && cell.X >= minX && cell.X <= maxX && cell.Y >= minY && cell.Y <= maxY &&
-                inventoryMap.Substitute(npc.Entity) is { } substitute && substitute.Entity == container && _session.QueryLeader(npc.Entity) is null &&
-                Arcanum.Simulation.Ai.AiExecutorRules.Distance(cell, substitute.Cell) <= AreaBarterMerchant.SubstituteRange)
-                return npc.Entity;
+        var made = _inventory.Resolver.CreatedOn(map.RuntimeMap).OrderByDescending(entity => SessionCreatedObject.Number(entity)).Select(entity => (Map: _inventory.Resolver.CreatedMap(entity)!, Entity: entity));
+        var placed = found.Map.Seed.Holders.Where(holder => holder.Kind == SessionHolderKind.Npc).Select(holder => (found.Map, holder.Entity));
+        foreach (var (own, npc) in made.Concat(placed))
+            if (_inventory.SubstituteContainer(_session, npc) == container && _inventory.SubstituteReachCell(_session, npc) is { } cell && cell.X >= minX && cell.X <= maxX && cell.Y >= minY && cell.Y <= maxY &&
+                !AreaCreatedCritters.Gone(_session, map.RuntimeMap, npc, own.Row(npc)))
+                return npc;
         return null;
     }
 

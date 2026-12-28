@@ -43,9 +43,7 @@ public partial class AreaHotkeyBarView : Control
     internal Vector2 _ghostHot;
     /// <summary>A drag's picture is drawn now.</summary>
     internal bool PictureShown => _ghost is { Visible: true } && IsVisibleInTree();
-    /// <summary>ARC-UI-5488: the canvas layer of an icon that stands in for the cursor: over the bars, the portraits, the gauges, the windows and the change of place's veil (8), under the panels outside the stack that own the input (19 and up).</summary>
-    internal const int PointerIconLayer = 9;
-    internal CanvasLayer _ghostLayer = null!;
+    internal AreaPointerLayer _ghostLayer = null!;
     /// <summary>A smoke's pointer in window pixels (a pushed motion does not move the system's); null: the real one.</summary>
     internal Vector2? _pointerForSelfTest;
     internal AreaHotkeyBarLook? _look;
@@ -194,10 +192,10 @@ public partial class AreaHotkeyBarView : Control
             AddChild(rect);
         }
         if (!Compact) AddLight();
-        _ghost = new TextureRect { Name = "Dragged", MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 1 };
-        AddChild(_ghost);
-        _ghostLayer = new CanvasLayer { Name = "DraggedLayer", Layer = PointerIconLayer };
+        _ghost = new TextureRect { Name = "Dragged", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        _ghostLayer = new AreaPointerLayer { Name = "DraggedLayer" };
         AddChild(_ghostLayer);
+        _ghostLayer.AddChild(_ghost);
         Render();
     }
 
@@ -237,15 +235,12 @@ public partial class AreaHotkeyBarView : Control
         if (IsNodeReady()) Render();
     }
 
-    /// <summary>The app started (<paramref name="icon"/> follows the pointer, which is at <paramref name="hot"/> in it; null none; <paramref name="asPointer"/>: it stands in for the cursor art, so nothing of the game covers it) or ended (<paramref name="dragging"/> false) a drag.</summary>
-    public void SetDrag(bool dragging, Texture2D? icon, Vector2 hot = default, bool asPointer = false)
+    /// <summary>The app started (<paramref name="icon"/> follows the pointer, which is at <paramref name="hot"/> in it; null none; nothing of the game covers it) or ended (<paramref name="dragging"/> false) a drag.</summary>
+    public void SetDrag(bool dragging, Texture2D? icon, Vector2 hot = default)
     {
         _dragging = dragging;
         _ghostHot = hot;
-        Node home = dragging && asPointer ? _ghostLayer : this;
-        if (_ghost.GetParent() != home) { _ghost.GetParent().RemoveChild(_ghost); home.AddChild(_ghost); }
-        // A canvas layer cuts the filter the bar's strip hands down (Linear at a fractional scale), so the icon takes it by name.
-        _ghost.TextureFilter = home == this ? TextureFilterEnum.ParentNode : InheritedFilter();
+        _ghost.TextureFilter = AreaPointerLayer.FilterOf(this);
         _ghost.Texture = icon;
         _ghost.Visible = dragging && icon is not null;
         if (_ghost.Visible) FollowPointer();
@@ -283,6 +278,15 @@ public partial class AreaHotkeyBarView : Control
         return ((at * point + new Vector2(.5f, .5f)).Floor() - (at.Origin + new Vector2(.5f, .5f)).Floor()) / at.Scale - point;
     }
 
+    // The rectangle of the recent-action icon (index) in the kit's strip, in the view's units; null without the kit's plan.
+    private Rect2? RecentSeat(int index)
+    {
+        if (!IsInsideTree() || AreaGameBarPanel.ColumnMenuPlan(GetViewportRect().Size) is not { } plan) return null;
+        var (x, y) = IconSeats.Recent(index, plan.Layout.Column.BottomStrip);
+        var size = _recent[index].Size;
+        return new Rect2(GetGlobalTransformWithCanvas().AffineInverse() * new Vector2((float)x, (float)y) - size / 2, size);
+    }
+
     // ARC-UI-5253: the look or the window's step changed, so the kit's pictures are taken again.
     private void KitChanged()
     {
@@ -294,21 +298,13 @@ public partial class AreaHotkeyBarView : Control
 
     public override void _Process(double delta)
     {
-        // A canvas layer does not hide with the control above it.
-        _ghostLayer.Visible = IsVisibleInTree();
         if (_ghost.Visible) FollowPointer();
-    }
-
-    private TextureFilterEnum InheritedFilter()
-    {
-        for (Node? node = this; node is CanvasItem item; node = node.GetParent()) if (item.TextureFilter != TextureFilterEnum.ParentNode) return item.TextureFilter;
-        return TextureFilterEnum.ParentNode;
     }
 
     // The pointer is at the picture's hot point (HotkeyBarRules.DragPicture).
     private void FollowPointer()
     {
-        _ghostLayer.Transform = GetGlobalTransformWithCanvas();
+        _ghostLayer.Follow(this);
         _ghost.Size = _ghost.Texture?.GetSize() ?? Vector2.Zero;
         _ghost.Position = (_pointerForSelfTest is { } at ? GetGlobalTransformWithCanvas().AffineInverse() * at : GetLocalMousePosition()) - _ghostHot;
     }
@@ -395,13 +391,17 @@ public partial class AreaHotkeyBarView : Control
             _counts[i].Visible = slot is { Hidden: false, Count: not null };
             _counts[i].Text = slot?.Count ?? "";
         }
-        _kitFaces.Show(faces);
         for (var i = 0; i < _recent.Length && !Compact; i++)
         {
             var frames = look?.Recent.ElementAtOrDefault(i);
             // A button's frames (GB4): idle 0, down one step; the icons' two frames show frame 0 under the pointer.
             _recent[i].Texture = frames is { Length: > 0 } ? frames[AreaGameBarLayout.Frame(_recentHeld == i ? AreaBarButtonLook.Down : AreaBarButtonLook.Idle, frames.Length)] : null;
+            // In the kit's strip the icon stands in the middle of the place its board has for it; the button keeps its own for the pointer. (ARC-UI-6386)
+            var seat = _kitStrip && _recent[i].Texture is not null ? RecentSeat(i) : null;
+            if (seat is { } at) faces.Add(new(0, _recent[i].Texture, at));
+            _recent[i].SelfModulate = seat is null ? Colors.White : new Color(1, 1, 1, 0);
         }
+        _kitFaces.Show(faces);
         RenderLamp();
     }
 }

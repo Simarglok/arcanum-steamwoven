@@ -5,7 +5,7 @@ using Arcanum.Session.Launcher;
 namespace Arcanum.Presentation;
 
 /// <summary>Why the launcher screen shows before the main menu (owner decision 2026-10-28, ARC-RES-074 question 2 A).</summary>
-public enum LauncherShowReason { None, Requested, FirstRun, FolderGone, InstallationChanged, ShowAtStart }
+public enum LauncherShowReason { None, Requested, FirstRun, FolderGone, InstallationChanged, ShowAtStart, NewBuild }
 
 /// <summary>ARC-DEV-3519: the stages of the installation from Steam, in order.</summary>
 public enum SteamInstallStage { Waiting, Downloading, Found, Importing, Done }
@@ -64,9 +64,10 @@ public sealed class LauncherScreen
     public string? Notice { get; private set; }
 
     /// <summary>The start's reason (Godot-free): requested first, then the first of a missing stored folder, a stored folder that is
-    /// no longer a game folder, a changed installation and "show at start"; none for a stored ready folder of the same installation.
-    /// It is <see cref="LauncherShowReason.None"/> exactly when <see cref="GameFolderStartup.ShowLauncher"/> is false and not requested.</summary>
-    public static LauncherShowReason Decide(LauncherSettings settings, GameFolderStartup startup, bool requested)
+    /// no longer a game folder, a changed installation, "show at start" and a newer build found by an earlier look (ARC-DEV-6423); none for a stored
+    /// ready folder of the same installation without any of them.</summary>
+    /// <param name="running">The running build when it may look for a newer one; null for a run that never does.</param>
+    public static LauncherShowReason Decide(LauncherSettings settings, GameFolderStartup startup, bool requested, ViewerBuildInfo? running = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(startup);
@@ -74,7 +75,9 @@ public sealed class LauncherScreen
         if (settings.GameRoot is null) return LauncherShowReason.FirstRun;
         if (startup.StoredCheck is not { Ready: true }) return LauncherShowReason.FolderGone;
         if (startup.IdentityChanged) return LauncherShowReason.InstallationChanged;
-        return settings.ShowAtStart ? LauncherShowReason.ShowAtStart : LauncherShowReason.None;
+        if (settings.ShowAtStart) return LauncherShowReason.ShowAtStart;
+        return running is not null && settings is { LookForUpdates: true, FoundUpdate: { } found } && found.Opens(running.Commit, running.Time)
+            ? LauncherShowReason.NewBuild : LauncherShowReason.None;
     }
 
     /// <summary>A folder the player chose (<see cref="GameFolderLocator.Choose"/>'s check): it becomes the folder Play opens even when
@@ -115,6 +118,12 @@ public sealed class LauncherScreen
 
     /// <summary>ARC-UI-3453: the three start-up movies skipped (off by default), stored by Play.</summary>
     public void SetSkipStartupMovies(bool on) { Settings = Settings with { SkipStartupMovies = on }; Notice = null; }
+
+    /// <summary>Whether a start looks for a newer build. (ARC-DEV-6399)</summary>
+    public void SetLookForUpdates(bool on) { Settings = Settings with { LookForUpdates = on }; Notice = null; }
+
+    /// <summary>The newer build to remember; stored by the host at once, and kept here so that Play does not write an older memory. (ARC-DEV-6423)</summary>
+    public void SetFoundUpdate(LauncherFoundUpdate? found) => Settings = Settings with { FoundUpdate = found };
 
     /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by Play and used from that start on.</summary>
     public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
@@ -404,6 +413,7 @@ public sealed class LauncherScreen
         LauncherShowReason.FolderGone => "The stored game folder is no longer a game folder the game can open.",
         LauncherShowReason.InstallationChanged => "The installation in the game folder changed since it was stored.",
         LauncherShowReason.ShowAtStart => "Shown at every start.",
+        LauncherShowReason.NewBuild => "A new build is published.",
         _ => "",
     };
 

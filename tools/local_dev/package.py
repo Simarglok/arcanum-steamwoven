@@ -25,11 +25,14 @@ from this machine's stored build. Without it, or with another build in the packa
 
 ARC-DEV-5808: the macOS packages are Apple Silicon only, and the player's one also comes as a compressed disk image (mac_image.py), installed
 beside its .app by the same run. An image that cannot be made, checked or unmounted installs nothing.
+
+ARC-DEV-6398: every package holds the licence texts that publishing it needs (licences.py); without one of them nothing is installed.
 """
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -45,12 +48,14 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, mac_image, sdk as sdk_folder
+    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder, temp_folders
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
+    import licences  # type: ignore[no-redef]
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
+    import temp_folders  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parents[2]
 # ARC-DEV-4710: the package is exported from the game client's own project; the tool project (tools/terrain-viewer/Godot, with the
@@ -187,6 +192,11 @@ def resolve(root: Path, ref: str) -> tuple[str, str]:
     return commit, git(root, "show", "-s", "--format=%cs", commit)
 
 
+def commit_time(root: Path, commit: str) -> str:
+    """The commit's time in UTC (2026-12-28T01:02:03Z), by which the launcher tells the newer of two builds (ARC-DEV-6399)."""
+    return datetime.fromtimestamp(int(git(root, "show", "-s", "--format=%ct", commit)), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def pinned_sdk(root: Path, commit: str) -> str:
     """The SDK version the packaged commit's own global.json pins (ARC-DEV-3775: not this checkout's, which may differ)."""
     try:
@@ -200,7 +210,7 @@ def dotnet_root(environment: dict[str, str]) -> Path:
     return Path(environment["DOTNET_ROOT"])
 
 
-def build_environment(base: dict[str, str], commit: str, date: str, version: str, profiling: bool = False) -> dict[str, str]:
+def build_environment(base: dict[str, str], commit: str, date: str, version: str, profiling: bool = False, time: str = "") -> dict[str, str]:
     """The canonical toolchain (docs/workflow/toolchain.md: the pinned SDK first, the Godot shell sentinel) and the
     commit stamp the viewer project reads as MSBuild properties (ViewerBuildInfo)."""
     sdk = sdk_folder.folder(base, version=version)
@@ -209,7 +219,7 @@ def build_environment(base: dict[str, str], commit: str, date: str, version: str
     environment = {key: value for key, value in base.items()
                    if key in KEPT_VARIABLES or not key.startswith(DROPPED_PREFIXES)}
     environment.update({"DOTNET_ROOT": str(sdk), "PATH": os.pathsep.join([str(sdk), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
-                        "__GODOT_SHELL_ENV_SET": "1", "ArcanumPackageCommit": commit, "ArcanumPackageDate": date})
+                        "__GODOT_SHELL_ENV_SET": "1", "ArcanumPackageCommit": commit, "ArcanumPackageDate": date, "ArcanumPackageTime": time})
     # MSBuild reads it as a property: the debug export of the profiling package compiles the game as the release export does
     # (Directory.Build.props, the viewer project). Never taken from the caller's shell.
     environment.pop("ArcanumProfiling", None)
@@ -492,6 +502,17 @@ def disk_image(platform: Platform, product: Path, text: str, work: Path, source:
     return image
 
 
+def add_licences(platform: Platform, product: Path, source: Path, work: Path, environment: dict[str, str], logs: Path, runner: Runner) -> None:
+    """ARC-DEV-6398: the licence texts inside the product, before it is signed or zipped."""
+    data = next(path for path in product.rglob(f"data_*_{DATA_FOLDERS[platform.key][0]}") if path.is_dir())  # check_runtime found exactly one
+    fonts = tuple((path, name) for path, name in text_font_files() if name.endswith("-OFL.txt"))
+    try:
+        licences.write(product, platform.key, data, source, GODOT, work, environment, fonts,
+                       lambda name, command: step(name, command, source, environment, logs, runner, IMAGE_MINUTES))
+    except licences.LicenceError as error:
+        raise PackageError(str(error)) from error
+
+
 def zip_folder(folder: Path, archive: Path) -> None:
     """The folder as one zip (its name the zip's top folder), the file a player copies to the Windows PC."""
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as handle:
@@ -611,7 +632,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
     commit, date = resolve(root, ref)
     say(f"commit {commit} ({date}) from {ref}")
     version = pinned_sdk(root, commit)
-    environment = build_environment(dict(os.environ if base is None else base), commit, date, version, platform.profiling)
+    environment = build_environment(dict(os.environ if base is None else base), commit, date, version, platform.profiling, commit_time(root, commit))
     if runner is run_logged:
         check_tools(environment, version)
     output.mkdir(parents=True, exist_ok=True)
@@ -624,6 +645,9 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
     work = Path(tempfile.mkdtemp(prefix="arcanum-package-")).resolve()
     say(f"work {work} logs {logs}")
     try:
+        environment = dict(environment)
+        (work / "tmp").mkdir()
+        temp_folders.isolate(environment, work / "tmp")  # ARC-DEV-6415: the .NET SDK leaves empty folders there, also in Godot's own build
         source = work / "source"
         extract(root, commit, source)
         if platform.profiling:
@@ -654,6 +678,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         runtime = check_runtime(platform, product, version)
         say(runtime)
         shutil.copytree(programs, product / MOVIE_FOLDERS[platform.key])
+        add_licences(platform, product, source, work, environment, logs, runner)
         if platform.key == "mac":
             # The added folder is sealed as Godot sealed the .NET folder beside it: the same ad-hoc signature, name and entitlements.
             step("codesign-app", ["/usr/bin/codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", str(product)],

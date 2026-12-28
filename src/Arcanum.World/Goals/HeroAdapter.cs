@@ -165,6 +165,8 @@ public interface IHeroPorts
     bool HeroAttackRepeats(string target) => false;
     void AttackEnds(string target, AiExecutorReason reason) { }
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
+    /// <summary>A use, loot or pickup ended behind the window the hero jumped (Original, ledger R6352-3): the status line must not keep saying it started.</summary>
+    void HeroClickWindowEnds(GoalType goal, string target) { }
     AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => null;
     bool HeroThrowItem(string item, CellCoord tile) => false;
     void HeroThrowEnds(string item, AiExecutorReason reason) { }
@@ -224,7 +226,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
-    // ARC-WORLD-4588: goal 38 takes its range once, then it and MoveNear test distance alone.
+    // ARC-WORLD-4588: goal 38 takes its range once, then it and MoveNear test the distance and the use rule from the hero's cell.
     // A nearby exit behind a blocked step needs the exact stand tile. Once usable, the current
     // tile satisfies even that zero range. The goal keeps the clicked key and RequestUse checks
     // the real step again. With no safe route leave the ordinary refusal in place.
@@ -257,6 +259,21 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     /// <summary>The approach cell the objects' approaches pick for the world cell (x, y), with the session's far-click rule.</summary>
     public CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range, Func<CellCoord, bool>? accept = null) =>
         ApproachCell(grid, _live.RouteSource(grid), _live.Session?.Rules.Navigation.FarClickDoesNotMove != true, x, y, range, accept);
+
+    /// <summary>The cell the hero walks to for a use or an approach of the target at the world cell (x, y): the approach cell from which the range test's step passes (0x425840, ledger R6350), so that the hero goes round to a target behind
+    /// a wall. When no such cell is reached, any approach cell: the hero walks up to the target as in the original (the second plan of 0x427990, ledger R6276-2) and its order ends there, or a talk begins on the next click.</summary>
+    public CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal = false)
+    {
+        var source = _live.RouteSource(grid); var target = grid.Chart.ToChart(new(x, y));
+        return ApproachCell(grid, x, y, range, cell => ReachStepClear(source, cell, target, portal)) ?? ApproachCell(grid, x, y, range);
+    }
+
+    // The step half of the range test, as AreaAiHost.FirstStepClear asks it for an NPC (ledger R6350): a wall, beside the target too, and in Original blocked terrain under the target. A door that is the target itself never counts; the first step meets it only from the neighbouring tile.
+    private bool ReachStepClear(AreaRouteSource source, CellCoord from, CellCoord target, bool portal)
+    {
+        var rules = _live.Session?.Rules.Navigation;
+        return source.RangeStepClear(from, target, rules?.RangeTestPassesLockedDoors == true || portal && AiExecutorRules.Distance(from, target) <= 1, rules?.HeroRangeTestRefusesBlockedGround == true);
+    }
 
     // ---- the turn (goal 53) ----
 
@@ -637,6 +654,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public SessionGoalStepAnswer? StepHeroStun(GoalRun run) => Ports.StepHeroStun(run);
     public SessionGoalStepAnswer? StepHeroFidget(GoalRun run) => Ports.StepHeroFidget(run);
     public void HeroFidgetEnds() => Ports.HeroFidgetEnds();
+    public void HeroBreaksJump() => _live.Push?.BreakJump();
     public void HeroCentres() { _stride.Centre(); _live.Push?.Centre(); }
     public void HeroCentresAtTurn(CellCoord at, CellCoord next) { if (Arcanum.Simulation.Combat.LineOfFireRules.Rotation(at, next) != _live.ActorFacing) { _stride.Turn(); _live.Push?.Centre(); } }
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
@@ -651,15 +669,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool ChargeUse(string target) => Ports.ChargeUse(target);
     public void UseObject(string target) => Ports.UseObject(target);
     public void PickUpObject(string target) => Ports.PickUpObject(target);
-    // Beside the target the step enters the target's own tile, which the original does not count; no way of ours goes on from there.
     public bool StepTowardClear(string target)
     {
         if (Ports.UsableFromHere(target) is { } usable) return usable;
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
-        var (from, to) = (grid.State.CommittedCell, Chart(grid, known.Tile));
-        if (AiExecutorRules.Distance(from, to) <= 1) return true;
-        var (source, direction) = (_live.RouteSource(grid), RoutePlanner.Toward(from, to));
-        return source.Assess(from, direction) == RouteStepVerdict.Open || source.StepEntersCritter(from, direction);
+        return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
     }
     public IAiDoorWorld? Doors => Ports.Doors;
     public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
@@ -674,6 +688,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool HeroAttackRepeats(string target) => Ports.HeroAttackRepeats(target);
     public void AttackEnds(string target, AiExecutorReason reason) => Ports.AttackEnds(target, reason);
     public void HeroClickNoWalkEnds(GoalType goal, string target) => Ports.HeroClickNoWalkEnds(goal, target);
+    public void HeroClickWindowEnds(GoalType goal, string target) => Ports.HeroClickWindowEnds(goal, target);
     public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => Ports.HeroBeginThrow(item, tile);
     public bool HeroThrowItem(string item, CellCoord tile) => Ports.HeroThrowItem(item, tile);
     public void HeroThrowEnds(string item, AiExecutorReason reason) => Ports.HeroThrowEnds(item, reason);

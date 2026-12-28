@@ -245,7 +245,7 @@ Each is a GitHub issue (numbers in the PR).
 
 Owner decision 2026-12-20: a finished worker leaves no temporary data behind. The cleanup of that day removed 115 GB
 (`local/steamwoven-ui/work/<TASK>` of 42 closed tasks) and 30 GB (579 Claude scratch folders of removed workspaces).
-Backups stay: `backup-pre-*` and `hd-pack-backups` are never touched by these rules.
+Backups are not touched by these rules: the copies of the kit have [their own](#copies-of-the-shared-kit-arc-dev-6405), `hd-pack-backups` has R7.
 
 | # | Rule |
 | --- | --- |
@@ -289,6 +289,81 @@ its names first, while the scratch folders of a removed project cannot be told a
 not named after a path (not starting with `-`), such as a hand-made `/private/tmp/claude-<uid>/shots`, is named as skipped and left for the owner (it breaks T2). Before each removal the 24 hour and open-file checks run
 again; `lsof` failing (exit above 1) refuses the whole sweep. It prints the count and size. Either mode changes nothing else and takes neither
 `artifacts/` nor the rest of `local/`.
+
+## Copies of the shared kit (ARC-DEV-6405)
+
+Owner decision 2026-12-27, for `local/steamwoven-ui/{masters,baked,provenance}`. The [HD pack's own copies](hd-pack.md#prune-old-backups-arc-dev-4432)
+(`hd-pack-backups`) keep their rule R7.
+
+1. **Before every write only the replaced files are copied**, to `backup-pre-<TASK>/` (`-2`, `-3` for a later run; `backup-pre-bake-<date>` for the plain run
+   of `kit_install.py`): the old files, `copy.json` (what is replaced, what is added) and the hashes of the whole kit before and after. Kept 14 days.
+2. **Once a day, before the first write of the day, the whole kit is copied** to `backup-full-<date>/`, compared by hashes. The last three are kept. When this copy
+   cannot be made (space, an error, a difference) nothing is written. On APFS the copies are clones, which take space only for what the kit has replaced since.
+   `kit_install.py full-copy` makes the copy of the day alone, with no installation.
+3. **`./arcanum tidy --kit-copies` removes older copies**: a dry run that prints the list; `--apply` removes, under the kit's lock. The coordinator shows the
+   owner the list before the first `--apply` (the owner's word on it is recorded in #6405).
+
+`kit_install.py` makes both copies under the kit's lock, for `parts`, the plain run and `restore`; it is the only tool that writes the shared kit. The other kit tools, whose default output is the shared kit, are refused by
+[`kit_guard.py`](../../tools/steamwoven_ui/kit_guard.py) when they open, replace or remove a file of `masters/`, `baked/`, `provenance/rule/` or `provenance/fit/`: give them `--out`, `--masters` or `--local-root` with a copy
+of the kit (`cp -cR`). The other folders of `provenance/` are the notes of image generation about its own runs; it writes them, and the daily full copy holds them.
+`python3 -B tools/steamwoven_ui/kit_install.py restore backup-pre-<TASK>` puts the kit back as it was before that run: old files back, added ones removed. It stops
+before writing when a later run changed one of the same files, and copies the present state first, so it can itself be undone. `restore backup-full-<date>` puts the
+whole kit back, with the loss of everything installed since. `--dry-run` lists the files.
+
+What `tidy --kit-copies` does with a folder `backup-pre-*` or `backup-full-*`:
+
+- **A full copy is told by its content** (tasks before ARC-DEV-6405 made full copies under `backup-pre-<TASK>` too): every file its `kit.sha` lists, or without that list every baked picture
+  of the four manifests and at least 90 % of the masters. The newest three stay, however old.
+- **What stays whole:** a copy of one run younger than 14 days; a copy a tracked file of `origin/main` names (a tool with a pinned input, such as `menu_plate_edge.py`); one
+  with an open file; one that holds a link or a folder `other-service`; one without the kit's folders or with another name; an incomplete `backup-full-*`; and always
+  `backup-pre-2026-12-25-old-masters`, whose masters exist nowhere else.
+- **What stays of a copy that goes:** a master or record whose content is neither in the kit, nor in the image archive (a file under `final/` that still has its registered content; the drafts beside it go to the trash by R4), nor in a copy that stays;
+  a baked picture whose master is known nowhere; every file outside the kit's layout. Each is named and left in its place; one copy of a content is enough.
+- `lsof` or the lock not answering refuses the whole run.
+
+## Our entries in the temporary folder (ARC-DEV-6400)
+
+On 2026-12-27 `$TMPDIR` held 252,000 entries, most of them ours. Who makes them, and why none stays now:
+
+| Name | Maker | Now |
+| --- | --- | --- |
+| `arcanum_nofocus-<hex>` (210,000) | clang: four empty folders for each build of the focus guard, a library for two processors | clang works in a folder of the build that goes with it (`focus_guard.build`) |
+| `arc-steamwoven-kit-*` (331, 7 GB), `arc-dev-408-*` (8,900) and other `arc-*` | the viewer's smokes, when the viewer quit or was killed before its `finally` | they lie in the viewer's isolated folder (`ViewerAutomatedStorage.TempFolder`), and that one in the folder of `./arcanum smoke` |
+| `arcanum-smoke-*` (576) | `./arcanum smoke`: the settings folder of each failed or stopped run | removed after every run, also a failed or stopped one; `--keep-settings` keeps it as `arcanum-smoke-kept-*`, which its user removes |
+| `arcanum-test-home-*` (73) | `run_tests.py` and the test modules, when stopped | the runner ends its test processes and removes their homes |
+
+A stop is SIGHUP, SIGINT or SIGTERM. After a SIGKILL nothing can clean up: the maker's process id is in the name, and the next run of the same kind removes the folder of a dead process (an `arcanum-run-*` only after a day without a change: the command of a killed run lives on).
+
+`./arcanum tidy --temp` (dry run; `--apply` removes) clears what older runs left, directly in `$TMPDIR`: only folders whose whole name fits one of the patterns in
+[`temp_folders.py`](../../tools/local_dev/temp_folders.py), only of this user, with no change below them for 24 hours, no open file (`lsof`), no running command that names them and no
+living process in the name. A name without a process id that ends in a plain word (`arcanum-smoke-captures`) may be made by hand and stays. It prints counts, not names. `lsof` or `ps` not answering refuses the run. Other entries, such as `tmp.*`, `.tmp*` and nameless ones, are not told
+apart from other programs' and stay.
+
+### The nameless empty folders (ARC-DEV-6415)
+
+On 2026-12-28 about 30,000 empty folders without a telling name lay there. Each kind of command was run once with its own empty `TMPDIR`:
+
+| Name | Maker | Now |
+| --- | --- | --- |
+| six letters and digits (22,600) | the .NET SDK 10: two for each `dotnet build` and `dotnet test`, also when Godot builds the C# project | a `dotnet` run of `./arcanum run` has its own `TMPDIR`, `arcanum-run-<pid>-*`, which goes with it; the packager's is in its work folder |
+| a GUID (5,400) | the .NET SDK 8, the same way; nearly all are from before the project moved to SDK 10 on 2026-12-24 | hardly any new ones; the same folder of the run |
+| `.tmp` and six letters or digits (2,000) | not ours: the Codex CLI makes by far the most of them ([how it was found](#who-makes-the-tmp-folders)) | stays; Codex's to clean |
+
+`git`, `gh`, `node`, the Python tests, `dotnet restore`, `dotnet msbuild -getProperty` and Godot without a C# build leave no such folder.
+
+- What a command run with `--kind dotnet` writes to `$TMPDIR` is gone after the run: a result to keep goes to a path of your own. The other kinds keep the folder they were given.
+- NuGet's locks (`NuGetScratch`) stay in the shared folder (`NUGET_SCRATCH`), since they guard the package folder that all runs share.
+- A `dotnet` or a Godot build started outside the queue's `dotnet` kind and the packager still leaves two folders.
+
+#### Who makes the `.tmp` folders
+
+Codex without an account, on a local stand-in for its server, left none, so real runs were compared instead: the creation times of the 2,007 folders against the start and end
+of the 182 image batches of those days (`codex_batch.py`; the times are in the records of its outbox, 5 s added to the end).
+
+- 1,743 folders (87 %) were made while a batch ran; the batches cover 5 % of the time. One batch made none.
+- 45 batches had an equal stretch without a batch right before them: 465 folders came during these batches, 5 in the stretches before.
+- 264 folders were made outside the batches: 236 within the life of some other Codex session (within 10 s of it, by the times of the session files, which were not opened; to the second it is 211), 28 have no explanation.
+- The one folder that is not empty holds Codex's own runtime files.
 
 ## Owner questions
 

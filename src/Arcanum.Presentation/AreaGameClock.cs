@@ -25,7 +25,7 @@ public readonly record struct AreaClockFace(int Offset, int MoonArt, long Refres
 
 /// <summary>
 /// ARC-UI-1111: the clock of the original's top interface strip, Godot-free (ledger GB8–GB12; the clock refresh 0x5522F0 and its event
-/// 0x5526F0, the clock button's release in the in-game filter 0x54B5D0, the time and date text 0x45AC20 and 0x45AC70). A 128 × 30
+/// 0x5526F0, the pointer entering the clock button in the in-game filter 0x54B5D0, the time and date text 0x45AC20 and 0x45AC70). A 128 × 30
 /// window at (648, 5) shows a sky that scrolls once a game day: the day strip (art 207, 384 px) and the moon piece of the day's phase
 /// (art 208–215, 128 px) repeat, the window's centre marks the game time, and a 5 px needle (art 216) stands at (708, 6).
 /// </summary>
@@ -159,7 +159,7 @@ public sealed class AreaGameClock
 }
 
 /// <summary>
-/// ARC-UI-1111: the text a click on the clock writes (ledger GB11): the label of message 22 and the time, then three spaces, the label of
+/// ARC-UI-1111: the text the pointer entering the clock writes (ledger GB11): the label of message 22 and the time, then three spaces, the label of
 /// message 23 and the date, as one entry of the hover kind.
 /// </summary>
 public static class AreaClockText

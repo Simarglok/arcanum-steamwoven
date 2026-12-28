@@ -77,6 +77,7 @@ public partial class TerrainViewerApp
         // ARC-UI-2024 (DB2): consumed without effect while the dialog's hook is set.
         if (!over || ConversationOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "magick weapon button");
+        if (AnotherHasTheTurn) return; // GB12
         // As the Spells toggle (BarSpells): a window open keeps the mode as it is.
         if (WorldModal) { _gameBarNotice = "magick weapon: ignored while a window is open"; RefreshAreaStatus(); return; }
         ToggleWeaponPaneInStrip();
@@ -108,7 +109,7 @@ public partial class TerrainViewerApp
     {
         if (!over || ConversationOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "magick weapon slot");
-        ActivateItemSlot(slot);
+        if (!AnotherHasTheTurn) ActivateItemSlot(slot); // GB12
         RefreshAreaStatus();
     }
 
@@ -116,7 +117,7 @@ public partial class TerrainViewerApp
     /// the spell's number), in the mode's text area (0x5509C0). Leaving keeps it.</summary>
     private void WeaponBarSlotEntered(int slot)
     {
-        if (!_messageLog.PaneMode || _itemPaneItem is not { } item || SpellCasterNow()?.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count) return;
+        if (!_messageLog.PaneMode || AnotherHasTheTurn || _itemPaneItem is not { } item || SpellCasterNow()?.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count) return;
         AdoptSpellData();
         var name = AreaSpellsPage.SpellName(_spellData?.Data, spells.Spells[slot]);
         if (_messageLog.ShowPaneName(MagickWeaponPaneRules.BarMode, name)) _gameBarPanel?.MessageLog.Render();

@@ -116,6 +116,16 @@ public partial class TerrainViewerApp
     {
         view.CountFont = TextFonts()?.Title;
         view.StandInFont = TextFonts()?.Text;
+        ReadHotkeyArt();
+        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
+        if (_hotkeyBarShown == shown) return;
+        _hotkeyBarShown = shown;
+        view.Bind(HotkeyBarLook(session));
+    }
+
+    // The bar's and its panes' art and the item icons, read once a module; the opening shop's quantity pane needs them before the bars show.
+    private void ReadHotkeyArt()
+    {
         var module = _arguments?.ModulePath;
         if (_hotkeyBarContent is null || module != _hotkeyBarModule)
         {
@@ -136,10 +146,6 @@ public partial class TerrainViewerApp
             // ARC-UI-053: the spell pane draws the same art.
             _spellBarShown = null;
         }
-        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
-        if (_hotkeyBarShown == shown) return;
-        _hotkeyBarShown = shown;
-        view.Bind(HotkeyBarLook(session));
     }
 
     /// <summary>The bars were hidden: a drag going on ends with no change (no release can reach them).</summary>
@@ -225,8 +231,8 @@ public partial class TerrainViewerApp
     private bool HotkeyItemDragged => _hotkeyDrag is not null && _hotkeyDragsItem;
     private bool _hotkeyDragsItem;
 
-    /// <summary>ARC-UI-5488 (HK15): a spell's, a skill's or an item spell's icon is on the pointer now and stands in for the cursor art. The icon is then over everything the game draws
-    /// (<see cref="AreaHotkeyBarView.PointerIconLayer"/>); the cursor stays when the icon is not drawn and over a panel outside the stack, so the pointer is never lost.</summary>
+    /// <summary>ARC-UI-5488 (HK15): a spell's, a skill's or an item spell's icon is on the pointer now and stands in for the cursor art. The icon is over everything the game draws
+    /// (<see cref="AreaPointerLayer"/>); the cursor stays when the icon is not drawn and over a panel outside the stack, so the pointer is never lost.</summary>
     private bool HotkeyIconDragged => _hotkeyDrag is not null && !_hotkeyDragsItem && !PanelOutsideStackOpen && ActiveHotkeyView is { PictureShown: true };
 
     private bool HotkeyItemHeld => _inventoryPanel?.Held is not null && InventoryOpen;
@@ -235,15 +241,15 @@ public partial class TerrainViewerApp
     /// (0x57E5D0); the dragged entry's icon hides in its slot and its picture (<see cref="HotkeyBarRules.DragPicture"/>) follows the pointer.</summary>
     private protected void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
-        // Only a shown bar can take the release that ends the drag.
-        if (!HotkeysActive || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
+        // Only a shown bar can take the release that ends the drag; on another participant's turn the filter takes no right press (GB12).
+        if (!HotkeysActive || AnotherHasTheTurn || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
         var empty = kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[entry].IsEmpty;
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);
         var shown = kind == HotkeyDragSourceKind.Entry ? session.QueryHotkeys().Entries[entry] : payload!;
         _hotkeyDragsItem = shown.Kind == HotkeyKind.Item;
         var (picture, hot) = HotkeyBarRules.DragPicture(shown, First(HotkeyIcon(shown)), InventoryItemArt, texture => (texture.GetWidth(), texture.GetHeight()));
-        view.SetDrag(true, picture, new Vector2(hot.X, hot.Y), asPointer: !_hotkeyDragsItem);
+        view.SetDrag(true, picture, new Vector2(hot.X, hot.Y));
         GD.Print($"ARC-UI-027 hotkey-drag start {kind} entry={entry} {Describe(shown)}");
     }
 

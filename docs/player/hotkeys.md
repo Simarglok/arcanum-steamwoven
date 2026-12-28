@@ -26,6 +26,9 @@ are this project's own.
 | F | Fate Point window (the bar's Fate Points button too): twelve buttons, one for each fate; a press arms the fate (one point) and a second press takes it back; Space or F closes it |
 | M | Spell pane, shown or hidden (on the key's release, while the hero can cast) |
 | K | Skill pane (Prowling, Pick Pocket, Disarm Traps, Repair), shown or hidden in the bottom bar's message window (on the key's release; the same as the Skills button; needs the interface bars) |
+| O | Options, over an open window too (on the key's release) |
+| Home | Centre the view on the hero (on the key's release) |
+| Enter | Type an order to the companions in the bottom bar's message window (needs the interface bars) |
 | W | World map; in the [debug mode](alpha-build.md#7-debug-mode) it also lists every area with **Teleport** |
 | Num Lock | Run by default on or off (the original's Num Lock lock; on a keyboard that has the key) |
 | Arrow keys | Pan the camera |
@@ -41,7 +44,7 @@ are this project's own.
 | Space | Turn-based on or off (also the default combat mode of the options) |
 | E | End the hero's turn in a turn-based round (on the key's release) |
 | `,` `.` `/` held while clicking a foe | Called shot at the head, the arms, the legs |
-| Alt + left click (combat mode) | Attack an object (a door, a window, a container, scenery) or loot a corpse |
+| Alt + left click (combat mode) | Attack an object (a door, a window, a container, scenery, a wall) or loot a corpse; with the left Alt key, attack a follower |
 
 **Quick bar**
 
@@ -70,6 +73,7 @@ are this project's own.
 | --- | --- |
 | Left click | Walk there, or use, talk to, pick up or attack (combat mode) what is under the pointer |
 | Ctrl + left click on the ground | Run there; walk there instead while the Always run setting is on. On a Mac, Ctrl+click works the same |
+| Alt + left click on a loose item or a dead body (outside combat mode) | Pull it onto the hero's tile from a neighbouring tile; from farther away nothing moves and the message window says so |
 | Shift while using an item or casting a spell | Use it on the hero, cast it at the hero |
 | Alt held at a spell's target cursor | Let an aggressive spell pick the hero's party too |
 | Right click | Cancel a spell's target cursor |
@@ -85,7 +89,7 @@ are this project's own.
 | Window | Keys |
 | --- | --- |
 | Inventory | I or Escape closes; 1 … 0 puts the held item on a quick slot |
-| Quantity box | keypad digits type (the main-row digits do not), Backspace or Delete erases, Enter accepts, Escape or I cancels |
+| Quantity box | keypad digits type (the main-row digits do not), Backspace or Delete erases, Enter accepts, Escape or I cancels (under the Original rules Escape in the opening shop leaves the shop for the character editor) |
 | Character sheet | C or Escape closes |
 | Logbook | L or Escape closes; Tab switches the tab |
 | Technological schematics | T or Escape closes; Tab assembles |
@@ -108,10 +112,9 @@ are this project's own.
 | Ctrl+Shift+F9 | Diagnostic palette |
 | Ctrl+Shift+J | Debug mode: the open inventory, loot, barter, identify or repair window changes between the original look and the diagnostic view |
 | Ctrl+Shift+F10 | [Diagnostic panel](alpha-build.md#8-showing-and-hiding-the-diagnostic-panel) shown or hidden |
-| Shift held while the packaged game starts | Opens the launcher (debug mode, settings) |
+| Shift held while the packaged game starts | Opens the launcher (debug mode, settings, updates) |
+| Tab, the arrows, Enter or Space on the launcher | Go through its buttons and press one; a gamepad does the same with its cross and its lower button |
 
 **Not there yet.** These original keys do nothing yet (the diagnostic panel, when shown, names them
-`Reserved: … (NOT IMPLEMENTED)`): O (options; Escape opens them),
-V (version), Home (centre on the hero), Enter (message), F12 (screenshot). Attacking a follower
-(left Alt + click in combat mode) is refused as not ready yet. `,` `.` `/` pressed alone also show the reserved notice;
+`Reserved: … (NOT IMPLEMENTED)`): V (version), F12 (screenshot). `,` `.` `/` pressed alone also show the reserved notice;
 held during an attack click they aim as listed under *Combat*.

@@ -29,6 +29,7 @@ public sealed class WadingCensusRealDataTests
             if (!prototypes.TryGetValue(number, out var prototype)) prototypes[number] = prototype = catalog.ReadPrototype(number).Prototype;
             return prototype is not null && prototype.Fields.TryGetValue(slot, out var held) ? held.Number ?? 0 : 0;
         }
+        var flat = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var tiles = new SortedDictionary<string, int>(StringComparer.Ordinal); var disallowed = 0; var walksOnWater = 0; var wrong = 0;
         foreach (var map in catalog.Maps)
         {
@@ -55,6 +56,11 @@ public sealed class WadingCensusRealDataTests
                 if ((flags & 0x4000000) != 0) disallowed++;
                 if ((flags & 0x40000) != 0) walksOnWater++;
                 var wades = (flags & 0x20000) != 0; var wet = sinkable.Contains((place.X, place.Y));
+                if (wades && (flags & 0x4) != 0)
+                {
+                    var kind = $"{map.Name}: type {item.Type}";
+                    flat[kind] = flat.GetValueOrDefault(kind) + 1;
+                }
                 if (!wades && !wet) continue;
                 if (wades != wet && item.Type is 15 or 16) wrong++;
                 var key = $"t{item.Type}{(mobile ? "m" : "s")}:{(wades ? "flag" : "none")}/{(wet ? "wet" : "dry")}{((flags & 0x4000000) != 0 ? "/no" : "")}";
@@ -64,12 +70,30 @@ public sealed class WadingCensusRealDataTests
             if (sinkable.Count + counts.Count > 0)
                 Console.WriteLine($"{map.Name}: sinkable={sinkable.Count} name-open={walkable} sample={sample} objects {string.Join(" ", counts.Select(p => $"{p.Key}={p.Value}"))}");
         }
+        // Ledger ARC-RENDER-6355: weapons, ammunition, armour and one pile of money; no scenery.
+        Assert.AreEqual((15, 0), (flat.Values.Sum(), flat.Count(p => p.Key.EndsWith("type 3", StringComparison.Ordinal))), "things that lie flat in water");
+        Console.WriteLine("flat and wading: " + string.Join(", ", flat.Select(p => $"{p.Key} = {p.Value}")));
         Console.WriteLine($"disallowed={disallowed} walksOnWater={walksOnWater} creatures-flag-against-tile={wrong}");
         var protos = catalog.PrototypeNumbers.Select(n => (n, P: catalog.ReadPrototype(n).Prototype)).Where(p => p.P is not null)
             .Select(p => (p.n, p.P!.Type, F: unchecked((uint)(p.P.Fields.GetValueOrDefault(18)?.Number ?? 0)))).Where(p => (p.F & 0x4060000) != 0).ToArray();
         // The installed 1.0.7.4 data (2026-12-27, ledger R6282-2): no name of a sinkable tile closes it, and nothing stores the flag that keeps the wading.
         CollectionAssert.AreEqual(new[] { 120147, 7935, 1152, 831, 942, 25, 508, 2085, 14169, 5, 1317 }, tiles.Values.ToArray(), string.Join(" ", tiles));
         Assert.AreEqual((0, 0, 298, 0), (disallowed, walksOnWater, wrong, protos.Length));
+    }
+
+    /// <summary>Every item prototype lies flat (object flag 0x4), so an item no map data describes does too; the junk pile's prototype is upright (ledger R6356-2, R6356-3).</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Every_item_prototype_lies_flat()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var catalog = WorldCatalog.Open(stack);
+        var read = catalog.PrototypeNumbers.Select(n => (N: n, P: catalog.ReadPrototype(n).Prototype)).Where(p => p.P is not null)
+            .Select(p => (p.N, p.P!.Type, F: unchecked((uint)(p.P.Fields.GetValueOrDefault(18)?.Number ?? 0)))).ToArray();
+        var items = read.Where(p => p.Type is >= 5 and <= 14).ToArray();
+        Assert.AreEqual((798, 798), (items.Length, items.Count(p => (p.F & 4) != 0)));
+        Assert.AreEqual(0u, read.Single(p => p.N == Arcanum.Simulation.Items.JunkPileRules.Prototype).F & 4, "a pile a drop makes is upright: nothing but its prototype gives it flags");
     }
 
     /// <summary>The steps from dry ground onto a sinkable tile and back that nothing blocks, on the maps a player wades on and in the window of Shrouded Hills.</summary>

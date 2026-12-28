@@ -223,7 +223,7 @@ public static partial class TerrainViewerSelfTest
         }
         if(edge is not { } at) throw new InvalidOperationException("AREA_OWNER_HD_NO_EDGE");
         var packChunks=terrain.Intersecting(at.X-1500,at.Y-1500,3000,3000).Select(chunk=>HdNearestPack.Chunk(terrain,chunk)).ToArray();
-        var root=System.IO.Directory.CreateTempSubdirectory("arc-hd-layers-").FullName;
+        var root=ViewerAutomatedStorage.TempFolder("arc-hd-layers-");
         var sources=new List<HdFrameSource>();
         var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasSprites=canvas.WorldSpritesFromPack;
         var budget=HdDeviceBudget.Ceiling(4);

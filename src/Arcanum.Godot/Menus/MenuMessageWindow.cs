@@ -21,8 +21,20 @@ internal sealed partial class MenuMessageWindow : Control
         Position = new Vector2(0, AreaGameBarLayout.BottomTop);
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_view);
+        _hole = new Control { Name = "PaneHole", Position = new(HoleLeft, 0), Size = new(HoleWidth, AreaGameBarLayout.BottomHeight), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_hole);
+        PanePlace = new Control { Name = "PanePlace", Position = new(-HoleLeft, 0), Size = new(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight), MouseFilter = MouseFilterEnum.Ignore };
+        _hole.AddChild(PanePlace);
         SetArt(_art);
     }
+
+    // The menu's strips stand over the bar's bottom window and leave this hole in it (ledger MW32).
+    private const int HoleLeft = 200, HoleWidth = 400;
+
+    private readonly Control _hole;
+
+    /// <summary>The bottom strip's own coordinates for a pane in the message window's place. Over the original's strips it is cut to their hole; the kit's strip is drawn for the whole pane.</summary>
+    internal Control PanePlace { get; }
 
     /// <summary>The kit's bottom strip under the window holds the frame already, so the view draws none over it.</summary>
     public Func<bool>? KitFrame { get; init; }
@@ -42,6 +54,9 @@ internal sealed partial class MenuMessageWindow : Control
     {
         if (!IsVisibleInTree()) return;
         var below = KitFrame?.Invoke() == true;
+        _hole.ClipContents = !below;
+        // The pane takes the bar's bottom window from the message: beside the hole nothing of the message shows.
+        _view.Visible = below || !PanePlace.GetChildren().OfType<Control>().Any(pane => pane.Visible);
         if (_view._kit.FrameBelow != below) { _view._kit.FrameBelow = below; _view.Render(); }
         if (AreaGameBarPanel.TwoStripScreen(GetViewportRect().Size) is null) { Release(); return; }
         _scale ??= new(this);

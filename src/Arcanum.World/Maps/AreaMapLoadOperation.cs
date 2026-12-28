@@ -21,6 +21,19 @@ internal static class AreaMapLoadOperation
 
     internal static TerrainLoadResult Execute(long generation, TerrainViewerArguments arguments, CancellationToken token)
     {
+        var bound = false;
+        try { return Execute(generation, arguments, surround: true, ref bound, token); }
+        catch (Exception refused) when (bound && refused is AreaException or AreaIncompleteException or InvalidOperationException && !token.IsCancellationRequested)
+        {
+            // What is drawn around the map never keeps the player out of it; a fault of the map itself fails again here.
+            Console.WriteLine($"ARC-RENDER-3179 load stage=surround refused={(refused as AreaException)?.Issue.Code.ToString() ?? refused.Message}: the map loads without the sectors around it");
+            return Execute(generation, arguments, surround: false, ref bound, token);
+        }
+    }
+
+    /// <summary>One load. <paramref name="bound"/> is set while the generated sectors around the map are being read, so a refusal in that time may be theirs.</summary>
+    private static TerrainLoadResult Execute(long generation, TerrainViewerArguments arguments, bool surround, ref bool bound, CancellationToken token)
+    {
         var started = Environment.TickCount64;
         // ARC-DEV-367: the worker's stages print as load.worker.NAME (and the whole as load.worker).
         using var lap = PerfProbe.Lap("load.worker");
@@ -39,13 +52,13 @@ internal static class AreaMapLoadOperation
         // ARC-DATA-037: the map patch is applied under the session's data rules (Steamwoven by default).
         var data = arguments.DataRules ?? Arcanum.Data.Fixes.DataFixProfile.Steamwoven;
         var created = centre is { } around ? AreaMapPlans.CreateWindow(stack, catalog, mapName, new(checked((int)around.X), checked((int)around.Y)), data: data)
-            : AreaMapPlans.Create(stack, catalog, mapName, data);
+            : AreaMapPlans.Create(stack, catalog, mapName, data, surround);
         if (created.Status != AreaMapPlanStatus.Ready) throw new InvalidOperationException("AREA_MAP_PLAN_" + created.Status.ToString().ToUpperInvariant());
         var mapPlan = created.Plan!;
         RequireSame(mapPlan.Files.Where(f => f.Key.Role == AreaSourceRole.Resource2).Select(f => f.Path), arguments.ResourcePath);
         RequireSame(mapPlan.Files.Where(f => f.Key.Role == AreaSourceRole.Resource1).Select(f => f.Path), arguments.ActorResourcePath!);
         Console.WriteLine($"ARC-RENDER-017 load stage=plan map={mapPlan.Map.Name} catalogue={mapPlan.Plan.CatalogueMap} sectors={mapPlan.Map.SectorFiles.Count}" +
-            (centre is { } shown ? $" window={shown.X},{shown.Y}" : string.Empty));
+            (centre is { } shown ? $" window={shown.X},{shown.Y}" : $" around={mapPlan.Plan.Surround.Count}"));
         token.ThrowIfCancellationRequested();
         lap.Step("transitions");
         // ARC-WORLD-031: the map's transitions and the maps this mode can open, from the same stack.
@@ -63,6 +76,7 @@ internal static class AreaMapLoadOperation
         token.ThrowIfCancellationRequested();
 
         lap.Step("open");
+        bound = mapPlan.Plan.Surround.Count > 0;
         using var owner = mapPlan.Open();
         lap.Step("read");
         AreaStepSnapshot? steps = null;
@@ -74,6 +88,7 @@ internal static class AreaMapLoadOperation
             // The arrival when admitted, else near the sector asked, else the map-list start (ARC-RENDER-024).
             return chart with { Spawn = chart.ToChart(Spawn(steps, mapPlan.StartTile, snapshot, arguments.AreaMapArrival, arguments.AreaMapSector)) };
         }, mapPlan.Limits);
+        bound = false;
         var snapshot = area.Snapshot; var plan = area.Plan;
         // ARC-RENDER-3129: the canvas's terrain chunks are built here, not on the main thread's window swap.
         lap.Step("chunks");
@@ -137,7 +152,9 @@ internal static class AreaMapLoadOperation
             (arguments.ActorResourcePath!, actorIdentity)], token);
         lap.Step("scene");
 
-        var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null);
+        // This plan is of the map's own terrain, inside its bounds; what is drawn around the map is in the area plan alone.
+        var outside = mapPlan.Plan.Surround.Select(s => (s.Coordinate.X, s.Coordinate.Y)).ToHashSet();
+        var terrainCommands = SizedFilter.Kept(plan.Commands, command => command.Identity is null && !outside.Contains((command.MapX >> 6, command.MapY >> 6)));
         var terrain = TerrainScenePlan.CreateSynthetic(plan.WorldBounds, terrainCommands.Select((command, index) =>
             new TerrainPlanInput(index, new(command.Frame.PayloadSha256, command.Frame.Entry.Ordinal, command.Frame.Entry.Flags,
                 command.Frame.Entry.DecodedBytes, command.Frame.Entry.NameSha256, command.Frame.Group, command.Frame.Frame, command.Frame.Palette),

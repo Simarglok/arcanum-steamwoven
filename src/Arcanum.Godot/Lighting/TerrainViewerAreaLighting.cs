@@ -204,7 +204,7 @@ public partial class TerrainViewerApp
             BindFrameParticipants(driver.Frame);
             _unlitFrame = (CurrentAreaMap, _frameTap);
         }
-        driver.Tick(hostMilliseconds, WorldMenuPause, WorldFrozenFrame);
+        driver.Tick(hostMilliseconds, WorldPause, WorldFrozenFrame);
         LogAreaEvents(driver.Frame);
     }
 
@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
         public void HandleEncounters(long hostMs) => app.HandleEncounterNotices(hostMs);
         public void TickUnlit(long hostMs) => app.TickUnlitFrame(hostMs);
         public void DropUnlit() => app.DropUnlitFrame();
-        public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldMenuPause, app.AmbientSector(), app.WorldFrozenFrame);
+        public bool TickAmbient(long hostMs) => (_ticked = app._areaAmbient!).Tick(hostMs, app.WorldPause, app.AmbientSector(), app.WorldFrozenFrame);
         public void LogEvents()
         {
             app.LogAreaEvents(_ticked!);
@@ -378,9 +378,9 @@ public partial class TerrainViewerApp
     /// (<see cref="AreaLocalLighting.LightLevel"/>): the shown map's ambient for the game hour, its sector lights as posed now and the lights
     /// the creatures carry (the hero's worn light, the NPCs' and companions'), whatever the viewer's lighting toggle shows. Full light (255, which
     /// has the penalty of the original's white, 254) on a map without lighting, before one is shown, or for a cell the lighting has no tile for, where the original's
-    /// sampler answers 0 and the colour is white.
+    /// sampler answers 0 and the colour is white. With <paramref name="portalRotation"/>, the level of a door or window that stands there (<see cref="AreaPortalLightLevel"/>).
     /// </summary>
-    private protected int AreaCellLightLevel(long worldX, long worldY)
+    private protected int AreaCellLightLevel(long worldX, long worldY, int? portalRotation = null)
     {
         const int Full = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel, Reach = 1024;
         if (_cellLightForSelfTest is { } fixedLevel) return fixedLevel;
@@ -393,17 +393,21 @@ public partial class TerrainViewerApp
             var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(worldX - local.Chart.OriginX)), checked((int)(worldY - local.Chart.OriginY)));
             view = carried(placement, new TerrainRect(tile.X + 40 - Reach, tile.Y + 20 - Reach, 2 * Reach, 2 * Reach)) ?? local;
         }
-        return view.LightLevel(worldX, worldY, driver.Selection.Pair);
+        return portalRotation is { } rotation ? view.PortalLightLevel(worldX, worldY, rotation, driver.Selection.Pair) : view.LightLevel(worldX, worldY, driver.Selection.Pair);
     }
+
+    /// <summary>The light level a check reads for a door or window (ledger R6385-1): of the light it is drawn with, not of its own tile.</summary>
+    private protected int AreaPortalLightLevel(AreaPortal portal) => AreaCellLightLevel(portal.Cell.X, portal.Cell.Y, portal.Art.Rotation);
 
     /// <summary>ARC-WORLD-1149 smoke seam: a stage that judges something other than the darkness penalty (the tech-products grenade, in the dark cave)
     /// fixes the level every check reads at full light for its throws; null: the shown lighting's.</summary>
     private protected int? _cellLightForSelfTest;
 
-    /// <summary>ARC-WORLD-1149: the light level at the cell a critter row stands on now (<see cref="AreaCellLightLevel"/>); full light for a row without a cell.</summary>
+    /// <summary>ARC-WORLD-1149: the light level at the cell a row stands on now (<see cref="AreaCellLightLevel"/>), a door's or window's own (<see cref="AreaPortalLightLevel"/>); full light for a row without a cell.</summary>
     private protected int AreaRowLightLevel(AreaObjectRecord row)
     {
         if (row.WorldX is null || row.WorldY is null) return Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
+        if (_areaPortals is { } portals && portals.TryGet(row.Key, out var portal)) return AreaPortalLightLevel(portal);
         var (x, y) = LiveWorldCell(row);
         return AreaCellLightLevel(x, y);
     }
@@ -550,7 +554,7 @@ public partial class TerrainViewerApp
     {
         if (_areaAmbient is not { } driver) return " | lighting: not loaded (unlit)";
         var clock = driver.Clock; var selection = driver.Selection;
-        var flow = driver.MenuPaused ? "PAUSED (the menu is open)" : clock.PauseDisposition.Paused ? $"PAUSED ({clock.PauseDisposition.Reason})"
+        var flow = driver.MenuPaused ? (WorldMenuPause ? "PAUSED (the menu is open)" : "PAUSED (the pad scheme)") : clock.PauseDisposition.Paused ? $"PAUSED ({clock.PauseDisposition.Reason})"
             : $"time flows {GameTimeFlow.GameMillisecondsPerHostMillisecond}x";
         return $" | {clock.Hour:00}:{clock.Minute:00} day {clock.DayIndex + 1} {(clock.IsDay ? "DAY" : "NIGHT")} {flow} | ambient scheme {selection.SchemeId}"
             + $"{(selection.FromMapDefault ? " (map default)" : " (sector)")} hour {selection.Hour} {(driver.Enabled ? "ON" : "OFF (unlit source)")}"

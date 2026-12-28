@@ -4,6 +4,7 @@ using Arcanum.Input;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -93,7 +94,7 @@ public partial class ViewerToolsApp
             GD.Print("ARC-UI-013 options smoke FAILED: " + why);
             throw new InvalidOperationException("ARC-UI-013 options smoke: " + why);
         }
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-013-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-013-");
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
         _saveLibraryForSelfTest = new(directory);
@@ -137,11 +138,11 @@ public partial class ViewerToolsApp
             // installed Morph30 font's height (MW4).
             var art = panel._art;
             var places = art.ButtonsForSelfTest();
-            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest().SequenceEqual(["Game", "Video", "Sound", "Done"]),
+            Require(panel.ArtMode && _menuArtContent is { ArtReady: true } && panel.ButtonsForSelfTest().SequenceEqual(["Game", "Video", "Sound", "Controls", "Done"]),
                 "the options window shows the game's art and page labels: " + _menuArtContent?.Detail + " " + string.Join("|", panel.ButtonsForSelfTest()));
-            Require(places.Count == 4 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
+            Require(places.Count == 5 && places.Select((place, slot) => place.Y == AreaMenuArtLayout.OptionsFirstButtonY + AreaMenuArtLayout.OptionsButtonStep * slot
                 && place.X + place.Width / 2 == AreaMenuArtLayout.OptionsButtonX && place.Width > 0 && place.Height == 33).All(ok => ok),
-                "the page labels stand centred at (130, 221 + 40 i): " + string.Join(" ", places));
+                "the page labels stand centred at (130, 213 + 34 i): " + string.Join(" ", places));
             Require(art._hovered == -1, "no page label is lit while the focus is on the first control: " + art._hovered);
             Require(Controls().SequenceEqual(["Difficulty: Moderate", "Violence Filter: Off", "Default Combat Mode: Real Time", "Auto Attack: On", "Auto Switch Weapons: Off", "Always Run: Off", "Follower Skills: On", "Rules: Steamwoven"]), "Game page: " + string.Join("|", Controls()));
             // ARC-UI-061: the shown controls take the first slots: four in the first column, the fifth to the eighth in the second (as drawn).
@@ -190,7 +191,7 @@ public partial class ViewerToolsApp
             Require(!_gameSettings.AutoSwitchWeapons && Controls()[4] == "Auto Switch Weapons: Off" && _gameSettingsStore?.Load().AutoSwitchWeapons == false, "and off again: " + Controls()[4]);
             // The evidence log's line is the Video page's last (ARC-UI-1737; ARC-UI-1797: the log and its task marker are one line, Off, On, Task 1 to 8).
             Key(Godot.Key.V, 'v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10" && Controls()[7] == "Evidence Log: Off", "the Video page holds Text Duration and the evidence log's one line: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10" && Controls()[5] == "Evidence Log: Off", "the Video page holds Text Duration and the evidence log's one line: " + string.Join("|", Controls()));
             // ARC-UI-1797: Text Duration is shown, changes at once and is saved in the settings file (no text bubble reads it yet).
             panel.ChangeForSelfTest(1, 1);
             Require(_gameSettings.TextDuration == 7 && Controls()[1] == "Text Duration: 7/10" && _gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load().TextDuration == 7, "Text Duration 7 is saved: " + Controls()[1]);
@@ -198,15 +199,15 @@ public partial class ViewerToolsApp
             Require(_gameSettings.TextDuration == 6 && _gameSettingsStore?.Load().TextDuration == 6, "and back at the original's default 6");
             // ARC-GPAD-1376: the evidence log is off at the start, a session writes its closed lines to the device's own folder and ends cleanly.
             Require(!EvidenceRecording && _evidenceTask == 0, "the evidence log starts off");
-            panel.ChangeForSelfTest(7, 1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[7] == "Evidence Log: On", "the Evidence Log line turned the log on");
-            panel.ChangeForSelfTest(7, 1);
-            Require(_evidenceTask == 1 && Controls()[7] == "Evidence Log: Task 1", "the next step started task 1");
+            panel.ChangeForSelfTest(5, 1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "the Evidence Log line turned the log on");
+            panel.ChangeForSelfTest(5, 1);
+            Require(_evidenceTask == 1 && Controls()[5] == "Evidence Log: Task 1", "the next step started task 1");
             RecordEvidence(EvidenceCommand.Examine, EvidenceOutcome.WrongTarget);
-            panel.ChangeForSelfTest(7, -1);
-            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[7] == "Evidence Log: On", "back to On: the task ended, the log runs");
-            panel.ChangeForSelfTest(7, -1);
-            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[7] == "Evidence Log: Off", "the line turned it off again");
+            panel.ChangeForSelfTest(5, -1);
+            Require(EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: On", "back to On: the task ended, the log runs");
+            panel.ChangeForSelfTest(5, -1);
+            Require(!EvidenceRecording && _evidenceTask == 0 && Controls()[5] == "Evidence Log: Off", "the line turned it off again");
             var evidenceFiles = System.IO.Directory.GetFiles(System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), "evidence"), "evidence-*.jsonl");
             Require(evidenceFiles.Length == 1, "one evidence file in the isolated folder: " + evidenceFiles.Length);
             var evidenceLines = System.IO.File.ReadAllLines(evidenceFiles[0]);
@@ -215,21 +216,28 @@ public partial class ViewerToolsApp
                 && evidenceEvents.Select(e => e!.Value.Kind).SequenceEqual([EvidenceKind.SessionStart, EvidenceKind.TaskStart, EvidenceKind.Command, EvidenceKind.TaskEnd, EvidenceKind.SessionEnd])
                 && evidenceEvents[2]!.Value is { Command: EvidenceCommand.Examine, Outcome: EvidenceOutcome.WrongTarget, Task: 1, Scheme: EvidenceScheme.Original },
                 "the file holds the session's closed lines: " + string.Join(" | ", evidenceLines));
-            // ARC-GPAD-1463: the Controls line (the Video page's, ARC-UI-1737) changes at run time, no restart, and is saved at once in the smoke's own settings
-            // file; ARC-GPAD-1374: the prompt style is the Video page's. The strip shows nothing while the mouse is in hand and names the pad when one is used.
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[5] == "Controls: Original", "the Video page holds the Controls line before the prompt style: " + string.Join("|", Controls()));
-            panel.ChangeForSelfTest(5, 1);
-            Require(Controls()[5] == "Controls: A Direct" && _gameSettings is { Pad: Arcanum.Input.PadScheme.Direct, Touch: Arcanum.Input.TouchScheme.Off },
-                "the Controls line changed at once: " + Controls()[5]);
+            // ARC-GPAD-1463: the Controls line of the page Controls changes at run time, no restart, and is saved at once in the smoke's own settings
+            // file; ARC-GPAD-1374: the prompt style is beside it. The strip shows nothing while the mouse is in hand and names the pad when one is used.
+            Key(Godot.Key.C, 'c');
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls()[0] == "Controls: Original", "the page Controls holds the Controls line before the prompt style: " + string.Join("|", Controls()));
+            panel.ChangeForSelfTest(0, 1);
+            Require(Controls()[0] == "Controls: A Direct" && _gameSettings is { Pad: Arcanum.Input.PadScheme.Direct, Touch: Arcanum.Input.TouchScheme.Off },
+                "the Controls line changed at once: " + Controls()[0]);
             Require(_gameSettingsStore is { Persistent: true } && _gameSettingsStore.Load() is { Pad: Arcanum.Input.PadScheme.Direct, Touch: Arcanum.Input.TouchScheme.Off },
                 "the Controls line is saved in the settings file");
-            Key(Godot.Key.V, 'v');
-            Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls().Length == 8 && Controls()[0] == "Brightness: 0/9" && Controls()[4] == "Combat Taunts: On" && Controls()[5] == "Controls: A Direct" && Controls()[6] == "Prompt style: Auto", "the Video page holds the brightness, the text duration, the floats, the taunts, the prompt style and the evidence log: " + string.Join("|", Controls()));
-            panel.ChangeForSelfTest(6, 1); panel.ChangeForSelfTest(6, 1);
-            Require(Controls()[6] == "Prompt style: PlayStation" && _gameSettings.Prompts == Arcanum.Input.PromptStyle.PlayStation
-                && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[6]);
+            Key(Godot.Key.C, 'c');
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls && Controls().SequenceEqual(["Controls: A Direct", "Prompt style: Auto", "Pad Pause: On", "Pad Holds: Hold",
+                "Left Deadzone: 5/10", "Left Speed: 5/10", "Right Deadzone: 5/10", "Right Speed: 5/10"]), "the page Controls holds its eight lines: " + string.Join("|", Controls()));
+            panel.ChangeForSelfTest(4, 1);
+            Require(Controls()[4] == "Left Deadzone: 6/10" && _gameSettingsStore?.Load().PadPreferences.LeftStick.Deadzone == 6, "a stick's slider changed and is saved: " + Controls()[4]);
+            panel.ChangeForSelfTest(4, -1);
+            panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
+            Require(Controls()[1] == "Prompt style: PlayStation" && _gameSettings.Prompts == Arcanum.Input.PromptStyle.PlayStation
+                && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[1]);
             // ARC-UI-1737 (OH1): the Brightness slider is the Video page's first line; the pixels are checked below, on the Sound page (the Video page redraws its own slider).
+            Key(Godot.Key.V, 'v');
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);
+            Key(Godot.Key.C, 'c');
             Require(PromptStripForSelfTest.Length == 0 && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options, "the mouse shows no strip and no window was reset");
             // A pad in hand (the second simulated one, a DualSense: never device 0): after the hysteresis the strip names it with its family, over the open window.
             var clock = 1000.0;
@@ -249,13 +257,13 @@ public partial class ViewerToolsApp
             clock += .3; await Frames(2);
             Require(PromptStripForSelfTest.Length == 0, "a key takes the strip away: " + PromptStripForSelfTest);
             _controllerClockForSelfTest = null; _padIdentityForSelfTest = null;
-            panel.ChangeForSelfTest(6, 1); panel.ChangeForSelfTest(6, 1); panel.ChangeForSelfTest(6, 1);
-            Require(_gameSettings.Prompts == Arcanum.Input.PromptStyle.Auto, "the prompt style wrapped back to Auto: " + Controls()[6]);
-            Require(_mainMenu!.Page == AreaOptionsPage.Video, "still on the Video page");
-            panel.ChangeForSelfTest(5, 1); panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.TouchPad } && Controls()[5] == "Controls: C Touch+pad", "C Touch+pad: " + Controls()[5]);
-            panel.ChangeForSelfTest(5, 1);
-            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.Off } && Controls()[5] == "Controls: Original", "back to Original: " + Controls()[5]);
+            panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1); panel.ChangeForSelfTest(1, 1);
+            Require(_gameSettings.Prompts == Arcanum.Input.PromptStyle.Auto, "the prompt style wrapped back to Auto: " + Controls()[1]);
+            Require(_mainMenu!.Page == AreaOptionsPage.Controls, "still on the page Controls");
+            panel.ChangeForSelfTest(0, 1); panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.TouchPad } && Controls()[0] == "Controls: C Touch+pad", "C Touch+pad: " + Controls()[0]);
+            panel.ChangeForSelfTest(0, 1);
+            Require(_gameSettings is { Pad: Arcanum.Input.PadScheme.Off, Touch: Arcanum.Input.TouchScheme.Off } && Controls()[0] == "Controls: Original", "back to Original: " + Controls()[0]);
             // ARC-DEV-350: the HD pack problem box: the reason on screen, Continue closes it, Close game quits (the smoke takes the quit over).
             var quits = 0;
             _hdPackProblemQuitForSelfTest = () => quits++;
@@ -266,6 +274,40 @@ public partial class ViewerToolsApp
             ShowHdPackProblem("again");
             _hdPackProblemPanel.PressCloseGameForSelfTest();
             Require(!_hdPackProblemPanel.IsOpen && quits == 1, "Close game asked to quit once");
+            // The keys as before (Enter and Escape continue); a gamepad's A continues, its B closes the game, its other buttons are swallowed.
+            void AnswerBox(InputEvent press, InputEvent release, bool open, int quitsAfter, string what)
+            {
+                ShowHdPackProblem(what);
+                GetViewport().PushInput(press); GetViewport().PushInput(release);
+                Require(_hdPackProblemPanel!.IsOpen == open && quits == quitsAfter && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
+                    $"{what}: open {_hdPackProblemPanel.IsOpen}, quits {quits}");
+            }
+            foreach (var key in new[] { Godot.Key.Enter, Godot.Key.Escape })
+                AnswerBox(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true }, new InputEventKey { Keycode = key, PhysicalKeycode = key }, open: false, 1, $"{key} continues");
+            foreach (var (button, open, after, what) in new[]
+                { (JoyButton.X, true, 1, "the pad's X does nothing"), (JoyButton.A, false, 1, "the pad's A continues"), (JoyButton.B, false, 2, "the pad's B closes the game") })
+                AnswerBox(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button, Pressed = true }, new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = button }, open, after, what);
+            // The pad's levels are polled each frame too: the menu behind the box reads none, nor the A still held when the box closes. No engine frame runs between.
+            var neutral = new RawInputFrame(SimulatedPadId, default);
+            void PadFrame(RawInputFrame level) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { level }, "ARC-GPAD-6428 smoke: polled pad"));
+            void ArmPad() { for (var frame = 0; frame < 3; frame++) PadFrame(neutral); }
+            SelectSimulatedPadForSelfTest(); ArmPad();
+            var unmoved = _mainMenu!.OptionsFocus;
+            PadFrame(neutral with { MenuDown = true });
+            var focus = _mainMenu.OptionsFocus; var lines = string.Join("|", Controls());
+            Require(focus != unmoved && focus is (0 or 1), $"a polled cross moves the menu's focus to a line of the page without the box: {unmoved} to {focus}");
+            ShowHdPackProblem("polled"); ArmPad();
+            PadFrame(neutral with { MenuDown = true }); ArmPad();
+            Require(_mainMenu.OptionsFocus == focus, "the cross moves nothing behind the box: " + _mainMenu.OptionsFocus);
+            GetViewport().PushInput(new InputEventJoypadButton { Device = SimulatedPadId, ButtonIndex = JoyButton.A, Pressed = true });
+            PadFrame(neutral with { Confirm = true });
+            Require(!_hdPackProblemPanel.IsOpen && _mainMenu.Window == AreaMenuWindow.Options && string.Join("|", Controls()) == lines,
+                "the A that closed the box changes nothing in the menu: " + string.Join("|", Controls()));
+            ArmPad(); PadFrame(neutral with { Confirm = true });
+            Require(string.Join("|", Controls()) != lines, "a new A is the menu's again");
+            ReleaseSimulatedPadForSelfTest();
+            panel.ChangeForSelfTest(focus, -1);
+            Require(string.Join("|", Controls()) == lines, "the line is back: " + Controls()[focus]);
             _hdPackProblemQuitForSelfTest = null;
             await Frames(2);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } capture)

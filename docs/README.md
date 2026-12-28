@@ -62,7 +62,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Crash Site day/night ambient and cave lighting (ARC-RENDER-010, ARC-RENDER-012)](rendering/area-lighting.md)
 - [Actor anchor and original wall fade (ARC-RENDER-011)](rendering/terrain-viewer.md#actor-anchor-and-wall-fade-arc-render-011)
 - [ARC-RENDER-008 passability overlay](rendering/passability-overlay.md)
-- [HD presentation contract: scaled crop, Legacy anchors, per-frame fallback, toggle (ARC-RENDER-013) — no HD runtime yet](rendering/hd-presentation-contract.md)
+- [HD presentation contract: scaled crop, Legacy anchors, per-frame fallback, toggle (ARC-RENDER-013)](rendering/hd-presentation-contract.md)
 - [HD interface art: U1/U2 methods and rules](rendering/hd-interface-art.md)
 - [HD pack gap census: interface arts, fonts, portraits and bitmaps the installed pack still lacks (ARC-RES-2946)](rendering/hd-pack-gap-census.md)
 - [HD pack quality audit of icons and pictures per category: spells, icons, schematics, cursors, portraits, with a recommended source each (ARC-RES-3144)](rendering/hd-pack-picture-quality-audit.md)
@@ -74,6 +74,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Original look of the inventory, loot, character, logbook and world-map windows (ARC-UI-051: plan; inventory done; ARC-UI-052: loot done; ARC-UI-065: steal done)](ui/original-windows.md)
 - [ARC-UI-001 display/UI validation](input/display-ui-validation.md)
 - [Gamepad prototype evidence](input/gamepad-prototype.md)
+- [Gamepad interface concept](ui/console-interface/README.md): references, rules and the inventory of our screens (ARC-GPAD-6418)
 - [Synthetic movement study](input/gamepad-movement-study.md)
 - [Bounded local-pathfinding study](input/arcanum-pathfinding-study.md)
 
@@ -98,6 +99,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Dead code and leftovers of old iterations (ARC-RES-3381)](research/dead-code-audit-2026-11-26.md): evidence table, owner questions and the removal issues under #3377
 - [Game rules still in the Godot viewer and a plan to move them out (ARC-RES-4343)](research/viewer-rules-inventory.md): inventory by system with line counts, target projects, sliced plan with the smoke stages each slice makes headless, ADR proposal on the client's location
 - [Crash Site scenery placement and overlap (ARC-RES-008)](research/scenery-placement.md)
+- [The inventory paper doll: body, layer order, places (ARC-UI-4410)](research/paper-doll-layers.md)
 
 ## Player
 

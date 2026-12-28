@@ -4,4 +4,4 @@ An NPC paralysed or stoned on its way ends its walk at its next step, whichever 
 
 ## Left
 
-A paralysed or stoned hero's walk still resumes after the hold: [#6267](https://github.com/Simarglok/arcanum-steamwoven/issues/6267). A held NPC at a closed door opens it first in the original: [#6262](https://github.com/Simarglok/arcanum-steamwoven/issues/6262).
+A paralysed or stoned hero's walk still resumes after the hold: [#6267](https://github.com/Simarglok/arcanum-steamwoven/issues/6267). A held NPC at a closed door: [ARC-AI-6262](FR-COMBAT-001.ARC-AI-6262.md).

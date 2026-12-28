@@ -236,7 +236,7 @@ public sealed class AreaOpeningShopTests
 
     /// <summary>A v119 prototype (the Data tests' builder): every slot of the type in order; an int value for an int32 slot, a key→script
     /// map for a script array; the item spell slots none; every other slot absent.</summary>
-    private static byte[] Prototype(int number, int type, Dictionary<int, object> values)
+    internal static byte[] Prototype(int number, int type, Dictionary<int, object> values)
     {
         // An item's five spell slots (49..53) hold 10000 for none.
         for (var slot = 49; slot <= 53; slot++) values.TryAdd(slot, 10000);

@@ -539,6 +539,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "verify":
         report = verify(masters, out, args.steps)
     else:
+        if not args.dry_run and out.resolve() == (local / "baked").resolve() and out.is_dir():  # ARC-DEV-6405: the shared kit is written with its copies made first
+            print(f"BAKE bake FAIL: {out} is the shared kit; it is written only by tools/steamwoven_ui/kit_install.py, which copies what it replaces")
+            return 1
         only = {t.strip() for t in args.only.split(",") if t.strip()} if args.only else None
         report = bake(masters, out, args.steps, only, args.prune, args.dry_run, not args.no_kit)
     for line in report.lines:

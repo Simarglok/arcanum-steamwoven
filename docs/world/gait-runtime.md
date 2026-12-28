@@ -78,6 +78,9 @@ keyboards have no Num Lock key; the palette option works everywhere.
   first frame. A follower's and an NPC's window step takes the time of its own vault ART and is
   drawn with it. A body whose art jumps none (a unique NPC, an animal; `WindowJumpRules.MayJump`) meets a window as a wall in its
   plan and its steps (`AreaOccupancy.WindowsBlock`).
+- Under Original the jump costs no action points, passes a trap on the far tile, and ends the whole walk when it is the
+  last step of the stored path (8 steps at most); Steamwoven treats it as any step. Whoever is paralysed or stoned in the
+  middle stands on the tile it is on, in both ([R6352](../research/ledger/ARC-AI-6352.md)).
 - Where to see it: map mode ([ARC-RENDER-017](../rendering/area-map-mode.md)), for
   example `./arcanum map "fal'kins maze"` or `"vendigroth underground"`: the two complete
   interiors with window-jump steps reachable from their starts (22 directed steps). The
@@ -149,7 +152,10 @@ An NPC, a companion and a created critter step with the ARTs of their own body, 
 
 (The other bodies beyond a third: `AreaBodyStrideTests.InstalledWalkArtsAndTheirTileTimesAgainstTheHumans`, opt-in.)
 
-**Bounded.** A stealth walk is timed by the ART of the shown weapon and still drawn with the weapon of the map art ([#6340](https://github.com/Simarglok/arcanum-steamwoven/issues/6340)).
+A stealth walk is drawn from the file that times it: the ART of the weapon and shield the body shows ([#6340](https://github.com/Simarglok/arcanum-steamwoven/issues/6340), `AreaBodyMoves.Showing`), empty hands out of combat mode and
+the wielded weapon in it ([when both hold](../research/ledger/ARC-RENDER-6340.md)).
+
+**Bounded.** The original looks for the bare stealth ART of a body only (0x41CE60): when it exists and the one of the shown weapon does not, it draws its "bad art" picture. Here the ART without the shield, then the bare one is drawn and timed.
 
 ## Checks
 

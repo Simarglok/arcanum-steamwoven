@@ -651,6 +651,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   as a workaround, and never force-push. If the merge is refused or its result is
   unclear, read the PR state first instead of retrying. After a merge, read back
   the MERGED state and merge commit, and report the merged PR.
+- GitHub deletes a PR's branch by itself after the merge (repository setting, 2026-12-27); a session does it only for the members of a [group or stack](#groups-and-stacks-of-game-tasks), HD groups included.
 - Owner rule 2026-11-11: a change that alters what the player sees (a drawn
   element, an HD art, a layout, a colour) shows the result before it is merged:
   one **composite image** in the thread with every version labelled (before,
@@ -793,8 +794,13 @@ It opens no PR and takes no merge turn; it is not done until the joined PR has m
 (`./arcanum smoke github-tests`) and the structure check, which `verify-pr` would otherwise run first on the joined head:
 
 ```sh
-python3 -B -c 'from tools.local_dev import smoke_zones as z, structure_check as s; print(*s.faults(z.changed_files("origin/main")[0]) or ["STRUCTURE ok"], sep="\n")'
+python3 -B -m tools.local_dev.structure_check
 ```
+
+It takes a few seconds and needs no build. It names each fault and ends in `STRUCTURE FAIL` (exit 1), also when a large
+class or a file is over its limit in `code-structure.tsv`; else it ends in `STRUCTURE ok` with the lines the two large
+classes have left. A slice of a stack adds the branch below as the argument (without one it is `origin/main`). The joining
+worker runs it after each merge: limits that every task keeps alone can break once the tasks are together.
 
 **Joining.** One worker makes the joined branch and its PR, under the code of the group's lowest issue
 (`arc-type-n-slug-group`, or `-stack`):
@@ -813,8 +819,8 @@ python3 -B -c 'from tools.local_dev import smoke_zones as z, structure_check as 
 5. Then take the merge turn once: the last merge of `main` and what `verify-pr` asks for on that head; then merge as usual.
 6. After the merge check that every joined issue is closed (close one that is not, with a link to the PR), and that every single
    PR, if a task had opened one, is shown as merged or is closed with a comment that names the joined PR. GitHub
-   marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open. The
-   single branches are not deleted.
+   marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open.
+   Then delete the members' branches on GitHub (`git push origin --delete BRANCH`, each by its name): GitHub itself deletes only the joined PR's branch.
 
 **Trifles** the joining worker repairs itself: what changes no behaviour (a comment, a registry row, a missing `.uid` file, a
 doc line). The PR names each, and the joined review looks at it. A fault in the code goes to its author
@@ -868,8 +874,8 @@ merge of several PRs at once: each PR must pass its own
 `./arcanum smoke verify-pr` (a docs-only PR: `docs_check.py`) on the files it
 merges. A PR whose base is not `main` is never merged, nor is one that says
 `Stacked on #P` while `gh pr view P --json state` is not `MERGED`, whatever its
-base. A session does not delete the lower branch; the merge commands stay as
-above.
+base. GitHub deletes the lower branch after its merge; the merge commands stay
+as above.
 
 **Before an upper PR merges**, after the lower PR has merged:
 

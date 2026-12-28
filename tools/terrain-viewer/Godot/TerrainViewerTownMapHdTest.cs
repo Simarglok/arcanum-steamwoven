@@ -49,7 +49,7 @@ public static partial class TerrainViewerSelfTest
         Require(godot.GetData().AsSpan().SequenceEqual(tile.Rgba), "the reader and Godot decode a tile to the same pixels (the original look draws the same pixels as before)");
         const string Path = "townmap/ashbury/ashbury000748.bmp";
 
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3106-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3106-selftest-");
         try
         {
             var written = HdInterfacePackWriter.Write(System.IO.Path.Combine(root, "pack"), "town-selftest", Scale, [], DateTimeOffset.UnixEpoch, townTiles:

@@ -229,6 +229,55 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
         return _createdOver[key] = (occupancy ?? AreaOccupancy.None).WithHeld(stamp.Cells);
     }
 
+    /// <summary>
+    /// Ledger DC7: the world tiles the critters the session created on the shown map stand on now, for the drop map: where the AI host walked it, else its recorded place, else its creation tile. The dead are
+    /// told apart, because a tile's list holds them and the path's gate (DC2) lets them pass. One switched off or destroyed is on no tile; one of the companion group is the group's, whose tiles the overlay holds. The session names
+    /// them, so one the host has not synced yet is among them.
+    /// </summary>
+    public (IReadOnlyList<CellCoord> Living, IReadOnlyList<CellCoord> Bodies) CreatedTiles()
+    {
+        List<CellCoord> living = [], bodies = [];
+        if (live.Session is not { } session) return (living, bodies);
+        var (map, ai, group) = (new SessionMapId(live.Map), live.Ai, live.Companions);
+        foreach (var made in session.QueryCreatedObjects(map))
+        {
+            if (made.Kind != SessionCreatedKind.Critter || group?.Companions.Any(c => c.Entity == made.Entity) == true) continue;
+            // The host knows the flags of its row; one it has not synced has only the session's.
+            if (AreaCreatedCritters.Gone(session, live.Map, made.Entity, 0) || ai?.Gone(made.Entity) == true) continue;
+            var cell = ai?.Movers.Of(made.Entity)?.Cell ?? (session.QueryNpcPlace(made.Entity) is { } place && place.Map == map ? place.World : made.Cell);
+            (ai?.MoverDead(made.Entity) ?? session.QueryNpcDead(made.Entity) ? bodies : living).Add(cell);
+        }
+        return (living, bodies);
+    }
+
+    /// <summary>
+    /// Ledger DC7: the dead critters of the map data that lie off their row on the shown map, by entity, for the drop map: where the AI host has it (it walked, was pushed or its body was pulled), else its recorded
+    /// place, else the cell it was recorded on as a companion (one that died in the party, of this map or of another; every later move of the body writes the recorded place, and a companion's record on its home map clears an older one there).
+    /// The overlay holds no cell for them, because a body blocks no step (DC2). One switched off, destroyed or away on another map is not among them; the created ones are <see cref="CreatedTiles"/>'s.
+    /// </summary>
+    public IReadOnlyDictionary<string, CellCoord> MovedBodies()
+    {
+        var bodies = new Dictionary<string, CellCoord>(StringComparer.Ordinal);
+        if (live.Session is not { } session) return bodies;
+        var (map, ai, group) = (new SessionMapId(live.Map), live.Ai, live.Companions);
+        void Add(string entity, CellCoord cell)
+        {
+            if (SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter || bodies.ContainsKey(entity) || !(ai?.MoverDead(entity) ?? session.QueryNpcDeadByLife(entity))) return;
+            if (group?.Companions.Any(c => c.Entity == entity) == true) return;
+            var home = new SessionMapId(EntityHomes.HomeOf(session, entity) ?? live.Map);
+            if (AreaCompanionPlacement.Where(session, home, entity).Map != map || AreaCreatedCritters.Gone(session, home.RuntimeMap, entity, 0) || ai?.Gone(entity) == true) return;
+            bodies.Add(entity, cell);
+        }
+        foreach (var mover in ai?.Movers.All ?? [])
+            if (ai!.Movers.IsMoved(mover.Entity)) Add(mover.Entity, mover.Cell);
+        foreach (var place in session.QueryNpcPlaces(map))
+            if (ai?.Movers.Of(place.Entity) is null) Add(place.Entity, place.World);
+        foreach (var change in session.QueryMapChanges(map))
+            if (change.Key is { Scope: MapChangeScope.Entity, Property: AreaCompanionPlacement.Property, Entity: { } entity } && ai?.Movers.Of(entity) is null
+                && AreaCompanionPlacement.Decode(change.Value) is { } placed) Add(entity, placed.World);
+        return bodies;
+    }
+
     // Its own method: a lambda in WithCreated would allocate its closure at every call.
     private static CellCoord[] CreatedCells(IReadOnlyList<AreaAiNpc> list, AreaChart chart, AreaCompanionGroup? group) =>
         [.. list.Where(made => group is null || !group.Absent.Contains(made.Row.Key) && !group.Companions.Any(c => c.Entity == made.Entity)).Select(made => chart.ToChart(new(made.Origin.X, made.Origin.Y)))];

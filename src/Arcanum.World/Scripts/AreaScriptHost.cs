@@ -263,7 +263,8 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (point == ScrPoint.Use) return Queries?.Slot(attachee, point);
         // ARC-SCRIPT-2198: an object this host holds no speaker for (a call-ex or change script on another object of the shown map, at any point) is the use host's to answer.
         if (point != ScrPoint.Dialog || Speaker(attachee) is null) return Queries?.Slot(attachee, point);
-        if (LoadedSlot(Speaker(attachee)!) is not { } loaded) return null;
+        // An NPC loaded without a dialog slot: a slot a change script placed is the use host's to answer, listed as a speaker or not.
+        if (LoadedSlot(Speaker(attachee)!) is not { } loaded) return Queries?.Slot(attachee, point);
         // ARC-DEV-081: a carried companion's slot is its home map's key (AreaConversationState.MapOf).
         var stateMap = _state.MapOfEntity(attachee.Code);
         long? Read(string property) => _session.QueryObjectChange(stateMap, MapChangeKey.ForEntity(attachee.Code, property));
@@ -498,7 +499,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             if (Queries is { } use && use.CanWriteUseSlot(writeback)) use.WriteUseSlot(writeback);
             return;
         }
-        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || Speaker(attachee) is not { } speaker || LoadedSlot(speaker) is not { } loaded) return;
+        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || SlotBaseline(attachee) is not { } loaded) return;
         // the refusal already told is the run's; a refused slot write here does not replace it
         var (rejection, refusal) = (LastRejection, LastRefusal);
         WriteDialogSlot(writeback, loaded, attachee);
@@ -551,7 +552,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
-                || Speaker(slotAttachee) is not { } slotSpeaker || LoadedSlot(slotSpeaker) is not { } slotLoaded) return Reject("the dialog slot write has no speaker with a loaded slot");
+                || SlotBaseline(slotAttachee) is not { } slotLoaded) return Reject("the dialog slot write has no speaker with a loaded slot");
             slotWrite = (slotLoaded, slotAttachee);
         }
         // ARC-SCRIPT-1563: a script's damage and heal go through the shown map's use host (the talk set holds them only while it answers); one it cannot apply refuses the run whole, before anything applies.
@@ -673,6 +674,10 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         var (loaded, attachee) = placed;
         return WriteDialogSlot(writeback, loaded, attachee);
     }
+
+    // What a speaker's dialog slot write is stored against: the loaded element, or zeros for one a change script made (TZ97); null without either.
+    private ScrSlot? SlotBaseline(ScrObjectRef attachee) => Speaker(attachee) is not { } speaker ? null
+        : LoadedSlot(speaker) ?? (Slot(attachee, ScrPoint.Dialog) is null ? null : new ScrSlot(0, 0, 0));
 
     private bool WriteDialogSlot(ScrWriteback writeback, ScrSlot loaded, ScrObjectRef attachee)
     {

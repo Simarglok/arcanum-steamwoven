@@ -15,7 +15,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertInterfaceHdAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-ui-089-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-ui-089-selftest-");
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-089 interface HD self-test: " + why); }
         const int W = 8, H = 4;
         var legacy = new byte[W * H * 4];
@@ -104,6 +104,7 @@ public static partial class TerrainViewerSelfTest
             {
                 Require(cachedImage is not null && cachedImage.HasMipmaps() && cachedImage.GetWidth() == W * 4 && cachedImage.GetHeight() == H * 4, "ARC-DEV-376: the converted frame binds with its mip chain");
                 Require(resolved.Rgba is { } resolvedRgba && cachedImage!.GetData().AsSpan(0, resolvedRgba.Length).SequenceEqual(resolvedRgba), "ARC-DEV-376: the cached level 0 is the PNG's pixels");
+                Require(HdOptimizedStore.TryLevel(pack, keyed.Hd!, legacy, 1) is { } half && half.AsSpan().SequenceEqual(HdOptimizedCache.Level(cachedImage!.GetData(), W * 4, H * 4, 1)), "ARC-RENDER-5636: one level of the cached chain");
             }
             Require(texture.IsHd, "ARC-DEV-376: the texture still draws HD");
             // ARC-DEV-382: the first bind recorded the frame's alpha pass; the second one (same frame) binds the same image without repeating it.

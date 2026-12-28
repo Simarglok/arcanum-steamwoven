@@ -56,5 +56,10 @@ public sealed class QuestScenarioCreatedRoundRealDataTests
         Assert.IsTrue(subturns > 0, "the creature got a subturn");
         Assert.IsNotNull(world.Ai.TraceOf(creature)?.Hit, "and struck the hero");
         Assert.AreEqual(1, round!.Participants.Count(p => p.Entity == creature));
+        // Issue 6443: the drop map has it on the tile it walked to and no more on the one it was made on.
+        var stands = world.Ai.Tile(creature)!.Value;
+        Assert.AreNotEqual(cell, stands, "it walked to the hero");
+        Assert.IsTrue(world.DropMap().HasCritter(stands), "on its present tile");
+        Assert.IsFalse(world.DropMap().HasCritter(cell), "not on its creation tile");
     }
 }

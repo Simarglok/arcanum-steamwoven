@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Arcanum.Data;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
@@ -71,5 +72,49 @@ public sealed class AreaCritterArmedArtCensusRealDataTests
             + string.Join("\n", differ.Take(20)));
         Assert.IsTrue(drawn >= 100 && missing > 0 && skill > 0 && thrown > 0, "the installed bodies were not read");
         Assert.AreEqual(0, differ.Count, "a body would be timed by another ART than the one it is drawn with");
+    }
+
+    /// <summary>The stealth walk every installed body is drawn with, for every weapon part and shield it can show, is the file its step is timed by (#6340).</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Every_installed_stealth_walk_is_drawn_from_the_art_that_times_it()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var tables = new[] { AreaMappingRole.MonsterNames, AreaMappingRole.UniqueNpcNames }
+            .ToDictionary(role => role, role => AreaObjectArt.ReadNameTable(stack.Read(stack.Resolve(AreaObjectArt.MappingPath(role)).Winner!).Bytes!)!);
+        string? Name(AreaMappingRole role, int number) => tables[role].GetValueOrDefault(number);
+        byte[]? Start(string path, int count) => stack.Resolve(path).Winner is { } winner ? stack.ReadStart(winner, count).Bytes : null;
+        var arts = new AreaCritterArtFiles(Name, path => stack.Resolve(path).Winner is not null, Start);
+        var sources = stack.Plan.SearchOrder.Where(s => s.Kind == ContentSourceKind.Archive).Select((s, i) => (Key: new AreaInputKey(AreaSourceRole.Archive, i), s.Path)).ToDictionary(s => s.Key, s => s.Path);
+        var bodies = Enumerable.Range(0, 10).SelectMany(n => Enumerable.Range(0, 9).Select(a => (2u << 28) | ((uint)(n & 1) << 27) | ((uint)(n / 2) << 24) | ((uint)a << 20)))
+            .Concat(tables[AreaMappingRole.MonsterNames].SelectMany(row => Enumerable.Range(0, 8).Select(a => (12u << 28) | ((uint)row.Key << 23) | ((uint)a << 20))))
+            .Concat(tables[AreaMappingRole.UniqueNpcNames].Select(row => (13u << 28) | ((uint)row.Key << 20)));
+        using var archives = new AreaArtArchives();
+        var names = new HashSet<string>(); var differ = new List<string>(); int drawn = 0, compared = 0, walks = 0, strides = 0;
+        foreach (var body in bodies)
+        {
+            if (AreaCreatedCritterArt.Load(body, sources, Name, archives).Visual is not { } visual || !names.Add(AreaDataOwner.CritterArtPath(body, Name))) continue;
+            var path = sources[visual.Entry.Source];
+            if (AreaBodyMoveArt.Load(visual, path, archives) is not { Status: AreaBodyMoveStatus.Ready } moves) continue;
+            drawn++;
+            var loads = new Dictionary<(int, int, int), AreaBodyArmedLoad>();
+            var own = new HashSet<GaitStride>();
+            foreach (var weapon in Enumerable.Range(0, 15)) foreach (var shield in new[] { 0, 1 })
+            {
+                if (arts.Timing(body, weapon, shield) is not { } timing) continue;
+                var shown = moves.Showing(ActorDiagnosticAction.Sneak, weapon, shield, (a, w, s) => loads.TryGetValue((a, w, s), out var load) ? load : loads[(a, w, s)] = AreaBodyMoveArt.LoadArmed(visual, path, a, w, s, archives));
+                var art = shown.For(ActorDiagnosticAction.Sneak)!;
+                if (shown.Sneak is null) walks++;
+                var header = ArtDecoder.InspectHeader(Start(art.Name, ArtDecoder.HeaderBytes)!);
+                var stride = header.PhysicalGroupCount > 2 && GaitStride.Of(ArtDecoder.InspectFrameTable(Start(art.Name, ArtDecoder.FrameTableEnd(header))!)) is { IsValid: true } read ? read : shown.Sneak is null ? GaitTiming.HumanFixed.Walk : GaitTiming.HumanFixed.Sneak;
+                compared++; own.Add(stride);
+                if (stride != timing.Sneak) differ.Add($"0x{body:X8} weapon {weapon} shield {shield}: {art.Name}");
+            }
+            if (own.Count > 1) strides++;
+        }
+        Console.WriteLine($"stealth-art bodies={drawn} compared={compared} drawn-as-walk={walks} bodies-with-several-strides={strides} differ={differ.Count}\n" + string.Join("\n", differ.Take(20)));
+        Assert.IsTrue(drawn >= 100 && compared > 1000 && strides > 0, "the installed bodies were not read");
+        Assert.AreEqual(0, differ.Count, "a stealth walk would be timed by another ART than the one it is drawn with");
     }
 }

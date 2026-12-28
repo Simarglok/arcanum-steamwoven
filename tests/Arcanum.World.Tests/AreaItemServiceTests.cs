@@ -105,10 +105,10 @@ public sealed class AreaItemServiceTests
         // ARC-UI-1907 (IS4, IS6): gold is type 8, inside 5..14: the original quotes it like any item, with no line of the project's.
         using var session = Session();
         var identify = Service(session, ItemServiceKind.Identify).Click(SessionHeroGrid.GoldEntity);
-        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.AlreadyIdentified, 0), (identify.Action, identify.Quote!.Value.Status, identify.Paid), identify.Text);
+        Assert.AreEqual((AreaItemServiceAction.Refused, ItemServiceStatus.AlreadyIdentified, 0), (identify.Action, identify.Quote!.Value.Status, identify.Paid), identify.Text);
         Assert.AreEqual(1000, session.QueryGold());
         var repair = new AreaItemService(Barter(session, Data()), ItemServiceKind.Repair, () => Repairer(10, SkillTraining.Expert)).Click(SessionHeroGrid.GoldEntity);
-        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.NothingToRepair), (repair.Action, repair.Quote!.Value.Status), repair.Text);
+        Assert.AreEqual((AreaItemServiceAction.Refused, ItemServiceStatus.NothingToRepair), (repair.Action, repair.Quote!.Value.Status), repair.Text);
         var unknown = Service(session, ItemServiceKind.Identify).Click("nothing:1");
         Assert.AreEqual(AreaItemServiceAction.None, unknown.Action);
     }
@@ -124,9 +124,8 @@ public sealed class AreaItemServiceTests
         using var session = Session(rules);
         if (kind == ItemServiceKind.Repair) Damage(session, "kit:1", 20);
         var service = Service(session, kind);
-        var quoted = service.Click(kind == ItemServiceKind.Identify ? "kit:2" : "kit:1");
+        var quoted = service.Rest(kind == ItemServiceKind.Identify ? "kit:2" : "kit:1")!;
         Assert.AreEqual(ItemServiceStatus.Quoted, quoted.Quote!.Value.Status, "the first item is quoted");
-        service.Click(SessionHeroGrid.GoldEntity);
         var draws = session.QueryRandom().Draws;
         var confirm = service.Click(SessionHeroGrid.GoldEntity);
         Assert.AreEqual(pays && kind == ItemServiceKind.Repair ? 2 : 0, session.QueryRandom().Draws - draws, "the repairer's invocation spends two draws (IS7)");
@@ -159,60 +158,110 @@ public sealed class AreaItemServiceTests
         Assert.AreEqual(damaged, session.QueryItemCondition(SessionHeroGrid.GoldEntity, damaged), "no record is kept for the pile: the baseline is read back");
     }
 
+    // The window with generated lines, as in play: "quote:first:price" of the plain generator and "class:group"; <paramref name="draws"/> counts the quotes made.
+    private static AreaItemService Spoken(GameSessionOwner session, ItemServiceKind kind, List<int> draws) =>
+        new(Barter(session, Data()), kind, () => Repairer(4, SkillTraining.Expert),
+            (first, _, price) => { draws.Add(first); return $"quote:{first}:{price?.ToString() ?? "-"}"; }, group => $"class:{group}");
+
     [TestMethod]
-    public void The_second_click_pays_and_identifies_and_the_item_is_then_refused()
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_resting_pointer_quotes_an_item_once_and_an_empty_place_clears_it(RuleMode rules)
     {
-        using var session = Session();
-        var service = Service(session, ItemServiceKind.Identify);
-        var first = service.Click("kit:2");
-        Assert.AreEqual((AreaItemServiceAction.Selected, 0), (first.Action, first.Paid), "the first click quotes only");
-        Assert.AreEqual((1000, 100, false), (session.QueryGold(), session.QueryNpcGold("merchant"), session.QueryItemIdentified("kit:2")));
-        var second = service.Click("kit:2");
-        Assert.AreEqual((AreaItemServiceAction.Done, 100), (second.Action, second.Paid), second.Text);
+        using var session = Session(rules);
+        var draws = new List<int>();
+        var service = Spoken(session, ItemServiceKind.Identify, draws);
+        Assert.IsNull(service.Rest(null), "nothing remembered: an empty place changes nothing");
+        Assert.AreEqual(AreaItemServiceAction.Quoted, service.Rest("kit:2")!.Action);
+        var view = service.View();
+        Assert.AreEqual(("kit:2", 100, "quote:5800:100"), (view.Selected, view.KeptPrice, view.Message));
+        Assert.IsNull(service.Rest("kit:2"), "the same item again");
+        Assert.AreEqual(1, draws.Count, "one line is drawn for one rest");
+        Assert.AreEqual(0, service.Rest(null)!.Paid);
+        view = service.View();
+        Assert.AreEqual((null, ItemServiceRules.NoPrice, ""), (view.Selected, view.KeptPrice, view.Message));
+        Assert.AreEqual(AreaItemServiceAction.Quoted, service.Rest("kit:2")!.Action, "it is quoted anew after an empty place");
+        Assert.AreEqual((1000, false), (session.QueryGold(), session.QueryItemIdentified("kit:2")), "a rest pays nothing");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void One_click_pays_and_identifies_rested_on_or_not_and_the_item_is_then_refused(RuleMode rules, bool rested)
+    {
+        using var session = Session(rules);
+        var service = Spoken(session, ItemServiceKind.Identify, []);
+        if (rested) service.Rest("kit:2");
+        var paid = service.Click("kit:2");
+        Assert.AreEqual((AreaItemServiceAction.Done, 100), (paid.Action, paid.Paid), paid.Text);
         Assert.AreEqual((900, 200, true), (session.QueryGold(), session.QueryNpcGold("merchant"), session.QueryItemIdentified("kit:2")));
-        var third = service.Click("kit:2");
-        Assert.AreEqual((AreaItemServiceAction.Refused, ItemServiceStatus.AlreadyIdentified, 0), (third.Action, third.Quote!.Value.Status, third.Paid));
+        Assert.AreEqual((ItemServiceRules.NoPrice, ""), (service.View().KeptPrice, service.View().Message), "line and price are cleared");
+        var again = service.Click("kit:2");
+        Assert.AreEqual((AreaItemServiceAction.Refused, ItemServiceStatus.AlreadyIdentified, 0), (again.Action, again.Quote!.Value.Status, again.Paid));
         Assert.AreEqual(900, session.QueryGold(), "nothing more is paid");
     }
 
     [TestMethod]
-    public void A_hero_with_too_little_gold_is_told_so_and_nothing_changes()
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_answer_of_a_click_that_paid_nothing_stays_in_steamwoven_only(RuleMode rules)
     {
-        using var session = Session();
+        using var session = Session(rules);
         Assert.AreEqual(GameSessionFailure.None, session.GiveGoldToNpc(session.Version, "merchant", 950, Data().GoldKind(), AreaInventoryHost.DiagnosticInsertCheck).Failure);
-        var service = Service(session, ItemServiceKind.Identify);
-        service.Click("kit:2");
-        var second = service.Click("kit:2");
-        Assert.AreEqual((AreaItemServiceAction.NoMoney, 0, 50, false), (second.Action, second.Paid, session.QueryGold(), session.QueryItemIdentified("kit:2")));
+        var stays = rules == RuleMode.Steamwoven;
+        var service = Spoken(session, ItemServiceKind.Identify, []);
+        var poor = service.Click("kit:2");
+        Assert.AreEqual((AreaItemServiceAction.NoMoney, 0, 50, false, "class:2000"), (poor.Action, poor.Paid, session.QueryGold(), session.QueryItemIdentified("kit:2"), poor.Text));
+        Assert.AreEqual((stays ? "class:2000" : "", stays ? "kit:2" : null), (service.View().Message, service.View().Selected));
+        Assert.AreEqual(stays, service.Rest("kit:2") is null, "Steamwoven: the rest that follows the click does not replace the answer");
+        var repair = Spoken(session, ItemServiceKind.Repair, []);
+        Assert.AreEqual((AreaItemServiceAction.Refused, 0), (repair.Click("kit:1").Action, session.QueryGold() - 50));
+        Assert.AreEqual(stays ? "quote:6000:-" : "", repair.View().Message, "nothing to repair");
     }
 
     [TestMethod]
-    public void A_refused_item_after_a_quoted_one_costs_nothing_in_steamwoven()
+    [DataRow(RuleMode.Original, 900)]
+    [DataRow(RuleMode.Steamwoven, 1000)]
+    public void The_release_of_the_reply_click_pays_in_the_original_setting_only(RuleMode rules, int gold)
     {
-        // The Original setting keeps the first item's price (ledger IS5; ItemServiceRulesTests); the session's default setting does not.
+        using var session = Session(rules);
+        var service = Spoken(session, ItemServiceKind.Identify, []);
+        var step = service.Click("kit:2", ofReply: true);
+        Assert.AreEqual((gold, gold < 1000), (session.QueryGold(), session.QueryItemIdentified("kit:2")), step.Text);
+        Assert.AreEqual(gold < 1000 ? "" : "quote:5800:100", service.View().Message);
+    }
+
+    [TestMethod]
+    public void A_click_on_a_refused_item_after_a_rest_on_a_quoted_one_costs_nothing_in_steamwoven()
+    {
         using var session = Session();
         Assert.IsFalse(session.Rules.Items.ServiceKeepsStalePrice);
         var service = Service(session, ItemServiceKind.Identify);
-        service.Click("kit:2");
-        service.Click("kit:1");
-        var confirm = service.Click("kit:1");
-        Assert.AreEqual((AreaItemServiceAction.Refused, 0, 1000), (confirm.Action, confirm.Paid, session.QueryGold()));
+        service.Rest("kit:2");
+        var click = service.Click("kit:1");
+        Assert.AreEqual((AreaItemServiceAction.Refused, 0, 1000), (click.Action, click.Paid, session.QueryGold()));
     }
 
     [TestMethod]
-    public void A_refused_item_after_a_quoted_one_keeps_the_stale_price_in_the_original_setting()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_click_on_a_refused_item_pays_the_price_of_the_item_rested_on_before_in_the_original_setting(bool restedOnBoth)
     {
-        // Ledger IS5: after quoting A (100) and refusing B, the next event on B finds the kept price 100 and pays it for nothing.
+        // Ledger IS5: the refused quote of the identified sword leaves the axe's price 100, and the click pays it for nothing.
         using var session = Session(RuleMode.Original);
         Assert.IsTrue(session.Rules.Items.ServiceKeepsStalePrice);
         var service = Service(session, ItemServiceKind.Identify);
-        service.Click("kit:2");
-        var refusedQuote = service.Click("kit:1");
-        Assert.AreEqual((AreaItemServiceAction.Selected, ItemServiceStatus.AlreadyIdentified), (refusedQuote.Action, refusedQuote.Quote!.Value.Status));
-        Assert.AreEqual(100, service.View().KeptPrice, "the refusal leaves the price of the first item");
-        var confirm = service.Click("kit:1");
-        Assert.AreEqual((AreaItemServiceAction.Done, 100, 900), (confirm.Action, confirm.Paid, session.QueryGold()), confirm.Text);
+        service.Rest("kit:2");
+        if (restedOnBoth) service.Rest("kit:1");
+        Assert.AreEqual(100, service.View().KeptPrice);
+        var click = service.Click("kit:1");
+        Assert.AreEqual((AreaItemServiceAction.Done, 100, 900), (click.Action, click.Paid, session.QueryGold()), click.Text);
         Assert.IsFalse(session.QueryItemIdentified("kit:2"), "the item that was quoted is not the one served");
+        // An empty place between the two drops the price.
+        service.Rest("kit:2"); service.Rest(null);
+        Assert.AreEqual((AreaItemServiceAction.Refused, 900), (service.Click("kit:1").Action, session.QueryGold()));
     }
 
     [TestMethod]
@@ -231,7 +280,6 @@ public sealed class AreaItemServiceTests
         Assert.AreEqual(ItemServiceStatus.NothingToRepair, untouched.Status);
 
         var draws = session.QueryRandom().Draws;
-        service.Click("kit:1");
         var done = service.Click("kit:1");
         Assert.AreEqual(AreaItemServiceAction.Done, done.Action, done.Text);
         Assert.AreEqual(expected.Cost, done.Paid);
@@ -252,7 +300,6 @@ public sealed class AreaItemServiceTests
             Damage(session, "kit:1", 20);
             var before = session.QueryItemCondition("kit:1", Stock())!.Value;
             var service = Service(session, ItemServiceKind.Repair, points: 0, training: training);
-            service.Click("kit:1");
             var done = service.Click("kit:1");
             Assert.AreEqual(AreaItemServiceAction.Done, done.Action, done.Text);
             var after = done.Condition!.Value;
@@ -271,7 +318,6 @@ public sealed class AreaItemServiceTests
         var master = Service(session, ItemServiceKind.Repair, training: SkillTraining.Master);
         var quote = master.View().Items.Single(item => item.Entity == "kit:1").Quote;
         Assert.AreEqual((ItemServiceStatus.Quoted, true), (quote.Status, quote.Price >= 2));
-        master.Click("kit:1");
         var done = master.Click("kit:1");
         Assert.AreEqual(AreaItemServiceAction.Done, done.Action, done.Text);
         Assert.IsFalse(session.QueryItemCondition("kit:1", Stock())!.Value.Broken, "a master clears the destroyed bit of the current art");

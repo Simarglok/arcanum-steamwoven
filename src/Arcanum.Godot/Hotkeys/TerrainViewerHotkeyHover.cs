@@ -164,6 +164,16 @@ public partial class TerrainViewerApp
     private AreaItemWindowContext? ItemWindowContext(GameSessionOwner? session, string? entity) =>
         session?.QueryItemViewer() is { } viewer && _gameBarContent?.Texts is { } texts ? new(viewer, texts, session, entity) : null;
 
+    /// <summary>The still-pointer branch of the barter, identify and repair windows describes the item first (HK25); with the bars on but not drawn only its examine script runs. PROJECT: the
+    /// original has no interface-on test here; it keeps an automated run without bars quiet.</summary>
+    private void DescribeRestedItem(string item)
+    {
+        if (_areaSession is not { } session || !InterfaceBarsOn) return;
+        _hotkeyDescriptionsForSelfTest++;
+        if (_gameBarPanel is { Visible: true }) DescribeItem(session, item);
+        else if (InventoryItemKind(session, item) is not null) ItemExamineAllows(session, item, out _);
+    }
+
     /// <summary>The inventory window's still pointer rested on an item (or on none): a new item under it is described (0x573C74); the
     /// window keeps the last description when the pointer rests on no item.</summary>
     private void InventoryPointerStill(string? item)

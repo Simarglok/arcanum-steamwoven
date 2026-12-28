@@ -14,7 +14,7 @@ public static partial class TerrainViewerSelfTest
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-RENDER-3095 direct frame warm self-test: " + why); }
         const int W = 8, H = 4, Count = 6;
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3095-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3095-selftest-");
         var item = new Node2D();
         host.AddChild(item);
         try
@@ -75,6 +75,32 @@ public static partial class TerrainViewerSelfTest
             Draw(late);
             foreach (var texture in textures) Draw(texture);
             Require(Since() == (0, 0) && late.AreaScale == 2.4 && textures.All(texture => texture.AreaScale == 2.4), $"AC2: after the warm-up every frame draws the new scale's copy ({Since()})");
+
+            // The same at a whole scale of the chain (2 and 1): the earlier copy meanwhile, then the level, no decode on the main thread, the bytes counted against the budget. (ARC-RENDER-5636)
+            foreach (var whole in new[] { 2, 1 })
+            {
+                device = whole;
+                using (InterfaceHd.HoldDirectWorkers())
+                {
+                    foreach (var texture in textures) Draw(texture);
+                    Require(Since() == (0, 0) && textures.All(texture => texture.IsAreaResampled && texture.AreaScale != whole), $"scale {whole}: the earlier copies draw while the levels are made ({Since()})");
+                }
+                DirectFrameWarm.Target(pack, InterfaceHd.DirectScale(device, 4));
+                DirectFrameWarm.Add(frames.Take(5));
+                await Settle();
+                Require(DirectFrameWarm.Warmed == 5 && DirectFrameWarm.AheadBytes == 2L * 4 * W * whole * H * whole, $"scale {whole}: two undrawn levels wait ({DirectFrameWarm.Warmed}, {DirectFrameWarm.AheadBytes})");
+                foreach (var texture in textures.Append(late)) Draw(texture);
+                var opened = Claimed(frames[4]);
+                Draw(opened);
+                Require(Since() == (0, 0) && textures.Append(late).Append(opened).All(texture => texture.AreaScale == whole) && DirectFrameWarm.AheadBytes == 0, $"scale {whole}: every draw takes its level ({Since()})");
+            }
+
+            // The bound holds for the levels too (frames of their own, which have no copy yet).
+            DirectFrameWarm.BudgetForSelfTest(2L * 4 * W * 2 * H * 2);
+            DirectFrameWarm.Target(pack, 2);
+            DirectFrameWarm.Add([.. frames.Take(3).Select(frame => frame with { })]);
+            await Settle();
+            Require(DirectFrameWarm.Warmed == 2 && DirectFrameWarm.OverBudget == 1 && DirectFrameWarm.AheadBytes == 2L * 4 * W * 2 * H * 2, $"scale 2: the budget is kept ({DirectFrameWarm.Warmed}, {DirectFrameWarm.OverBudget}, {DirectFrameWarm.AheadBytes})");
 
             // AC4: the budget holds two copies of three; a frame left out is made at its draw as before.
             (width, height) = InterfaceResample.PixelSize(W, H, 1.333);

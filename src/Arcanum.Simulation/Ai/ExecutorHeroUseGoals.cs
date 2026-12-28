@@ -17,8 +17,8 @@ public static partial class AiExecutorRules
                 if (target is null || world.ObjectTarget(target) is not { } known) return End(AiExecutorReason.ObjectGone);
                 return new(Move.Next, 2, Top: goal with { Range = known.UseRange });
             case 2:
-                if (target is null || world.ObjectTarget(target) is not { } there || world.Tile() is not { } at) return End(AiExecutorReason.ObjectGone);
-                return Distance(at, there.Tile) <= goal.Range ? Next(3) : new(Move.Push, Frame: new GoalFrame(GoalType.MoveNear, target) { Range = goal.Range });
+                if (target is null || NearReached(goal, world) is not { } reached) return End(AiExecutorReason.ObjectGone);
+                return reached ? Next(3) : new(Move.Push, Frame: new GoalFrame(GoalType.MoveNear, target) { Range = goal.Range });
             case 3:
                 // 0x4284A0: a portal goes on to 5 (the target is copied into the door slot) and 6; anything else acts at node 4.
                 if (target is null || world.ObjectTarget(target) is not { } kind) return End(AiExecutorReason.ObjectGone);

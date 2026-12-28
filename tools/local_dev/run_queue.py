@@ -35,7 +35,7 @@ import threading
 import time
 from typing import Any, Callable, Sequence
 
-from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sdk as sdk_folder, sleep_state, start_check
+from . import config, crash_report, focus_guard, memory_state, menubar, run_log, sdk as sdk_folder, sleep_state, start_check, temp_folders
 
 SCHEMA = "arcanum-run-queue-v1"
 KINDS = ("window", "headless", "export", "dotnet", "quick", "solo")
@@ -1590,6 +1590,20 @@ def unguarded_report(day: str | None = None) -> list[str]:
     return out
 
 
+def own_temporary(kind: str, environment: dict[str, str]) -> Path | None:
+    """ARC-DEV-6415: a `dotnet` run's own temporary folder, set in `environment`; the caller removes it when the command has ended. The .NET SDK
+    leaves two empty folders there for each build and test. None for the other kinds, inside a run that has one, and when it cannot be made."""
+    if kind != "dotnet" or temp_folders.PATTERNS[temp_folders.RUN].fullmatch(Path(environment.get("TMPDIR", "")).name):
+        return None
+    try:
+        path = temp_folders.make(temp_folders.RUN)
+    except OSError as error:
+        say(f"note: no temporary folder of the run's own: {error}")
+        return None
+    temp_folders.isolate(environment, path)
+    return path
+
+
 def shutdown_build_servers(environment: dict[str, str], live: Sequence[dict[str, Any]], own_seq: int,
                            call: Callable[..., Any] = subprocess.run) -> str | None:
     """ARC-DEV-300: `dotnet build-server shutdown` with the pinned SDK of `environment` (never the first `dotnet` on the
@@ -1691,7 +1705,12 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                 return LOW_MEMORY_EXIT
         environment = dict(os.environ)  # the parent's ticket and kind stay
         put_sdk_first(environment)  # ARC-DEV-3775: the parent may belong to a checkout that pins another major version
-        code = subprocess.call(list(command), env=environment)
+        temporary = own_temporary(kind, environment)
+        try:
+            code = subprocess.call(list(command), env=environment)
+        finally:
+            if temporary is not None:
+                shutil.rmtree(temporary, ignore_errors=True)
         if code == 0 and hold is not None:
             hold()
         return code
@@ -1739,6 +1758,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     reason: list[str] = []
     exit_code = 1
     environment: dict[str, str] = {}
+    temporary: Path | None = None  # ARC-DEV-6415: a dotnet run's own temporary folder
     guard: str | None = None  # ARC-DEV-4491: how the focus guard was loaded (window and solo runs)
     memory: memory_state.MemoryState | None = None
     refused = False
@@ -1784,7 +1804,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                     watch = _start_watch(watch_sleep or sleep_state.Watch, ticket["seq"])
                 streams: dict[str, Any] = {} if output is None else {
                     "stdin": subprocess.DEVNULL, "stdout": output, "stderr": subprocess.STDOUT}
-                child = subprocess.Popen(list(command), env=environment, start_new_session=True,
+                child_environment = dict(environment)  # the shutdown of the build servers comes after the folder is gone
+                temporary = own_temporary(kind, child_environment)
+                child = subprocess.Popen(list(command), env=child_environment, start_new_session=True,
                                          pass_fds=(fd,) if kind in HOLD_KINDS else (), **streams)
         finally:
             if output is not None:
@@ -1824,6 +1846,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         # ARC-DEV-4079: before the place is given up, a group whose owner in this run ended without stopping it
         while _end_orphans(ticket["seq"], time.time()):
             time.sleep(GROUP_POLL_SECONDS)
+        if temporary is not None:
+            shutil.rmtree(temporary, ignore_errors=True)
         if watch is not None:  # while a stop is still only recorded: a slept run reads the power log, which takes seconds
             slept = _judge_sleep(watch, ticket, log)
         if stopped:  # ARC-DEV-3767: also one that was only recorded while this run was ending: the caller's chain stops

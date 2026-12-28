@@ -39,13 +39,18 @@ public partial class AreaDialogBoxView : Control
         AddChild(_rings);
     }
 
-    public override void _EnterTree() => InterfaceHd.Changed += QueueRedraw;
+    public override void _EnterTree() => InterfaceHd.Changed += TextFontChanged;
 
     public override void _ExitTree()
     {
-        InterfaceHd.Changed -= QueueRedraw;
+        InterfaceHd.Changed -= TextFontChanged;
         Release();
     }
+
+    // The HD switch changed the text font's widths too. (ARC-UI-4339)
+    private void TextFontChanged() { LayText(); QueueRedraw(); }
+
+    private void LayText() { if (_art is { } art && _text is { Length: > 0 } text) _lines = AreaDialogBoxLayout.Lines(art.Font.Font, text, art.LineHeight); }
 
     // ARC-UI-3347: the accept and cancel buttons of the kit, through the round-part layer.
     internal readonly AreaKitRoundPartsLayer _rings = new();
@@ -94,7 +99,8 @@ public partial class AreaDialogBoxView : Control
         var art = _art ?? throw new InvalidOperationException("ARC-WORLD-120: the dialog box art is not set");
         if (!Visible || kind != _kind) { _hovered = -1; _pressed = -1; }
         (_text, _kind) = (text, kind);
-        _lines = AreaDialogBoxLayout.Lines(art.Font.Font, text, art.LineHeight);
+        _lines = [];
+        LayText();
         _buttons = AreaDialogBoxLayout.Buttons(kind);
         Position = new Vector2(point.X, point.Y);
         Visible = true;

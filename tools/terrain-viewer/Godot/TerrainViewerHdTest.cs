@@ -19,7 +19,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertHdPresentationAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-hd-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-hd-selftest-");
         using var cache = new TerrainTextureCache();
         var synthetic = SyntheticActorFixture.Create();
         cache.UploadActor(synthetic.Result.ActorTextures);
@@ -195,7 +195,7 @@ public static partial class TerrainViewerSelfTest
     private static async Task AssertWorldHdPresentationAsync(Node host)
     {
         var native = DisplayServer.GetName() != "headless";
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-hd-world-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-hd-world-");
         var fixture = WorldFixture();
         using var cache = new TerrainTextureCache();
         cache.Upload(fixture.Result.Textures); cache.UploadStatic(fixture.Result.StaticTextures); cache.UploadActor(fixture.Result.ActorTextures);

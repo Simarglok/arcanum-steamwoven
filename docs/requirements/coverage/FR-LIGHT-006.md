@@ -4,7 +4,7 @@ Status: Implemented
 
 ## Implemented
 
-The channel by ART type and the tile/facade bit, the object color by tile class and light for bodies and the actor (the actor's tile is the step-commit cell, as in the original, ARC-DEV-203), the wall gradient, a 40×20 grid for terrain.
+The channel by ART type and the tile/facade bit, the object color by tile class and light for bodies and the actor (the actor's tile is the step-commit cell, as in the original, ARC-DEV-203), the wall gradient, doors and windows lit from the visible side of their edge (ARC-RENDER-6385), a 40×20 grid for terrain.
 
 Evidence: the smoke stages `critter-light` and `worn-light`.
 

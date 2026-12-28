@@ -20,7 +20,7 @@ public partial class ViewerToolsApp
             GD.Print("ARC-UI-012 scene flow smoke FAILED: " + why);
             throw new InvalidOperationException("ARC-UI-012 scene flow smoke: " + why);
         }
-        var directory = System.IO.Directory.CreateTempSubdirectory("arc-ui-012-").FullName;
+        var directory = ViewerAutomatedStorage.TempFolder("arc-ui-012-");
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
         _saveLibraryForSelfTest = new(directory);

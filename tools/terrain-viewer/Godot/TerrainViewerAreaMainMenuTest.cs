@@ -61,7 +61,7 @@ public partial class ViewerToolsApp
     internal void PrepareMainMenuForSelfTest()
     {
         if (!SelfTestBootstrap) throw new InvalidOperationException("AREA_MAIN_MENU_SELF_TEST_ONLY");
-        _mainMenuDirectoryForSelfTest = System.IO.Directory.CreateTempSubdirectory("arc-ui-011-").FullName;
+        _mainMenuDirectoryForSelfTest = ViewerAutomatedStorage.TempFolder("arc-ui-011-");
         _saveLibraryForSelfTest = new(_mainMenuDirectoryForSelfTest);
         _heroLoaderForSelfTest = SyntheticHero;
         // ARC-UI-038: the synthetic menu has no shop map: the opening shop is the kit alone, with the reason.
@@ -119,6 +119,17 @@ public partial class ViewerToolsApp
             InputWorld(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = false });
         }
         string[] Buttons() => [.. _mainMenuPanel!.ButtonsForSelfTest()];
+        // The interface sounds the letters ask for, through the production key route (press and release).
+        void Sounds(string letters, string why, params int[] expected)
+        {
+            var bars = _gameBarForSelfTest;
+            _gameBarForSelfTest = true; _gameBarSoundsForSelfTest.Clear();
+            try { foreach (var letter in letters) Letter(letter); }
+            finally { _gameBarForSelfTest = bars; }
+            var asked = _gameBarSoundsForSelfTest.Select(sound => sound.Id).ToArray();
+            _gameBarSoundsForSelfTest.Clear();
+            Require(asked.SequenceEqual(expected), $"{why}: sounds {string.Join(",", asked)}");
+        }
         try
         {
             // Opened by the publication: modal, the root window with the offered buttons and the hidden ones named.
@@ -129,11 +140,11 @@ public partial class ViewerToolsApp
                 && _mainMenuPanel!.NoteForSelfTest().Contains("Credits: ", StringComparison.Ordinal), "the hidden buttons are named: " + _mainMenuPanel!.NoteForSelfTest());
             Require(GetSelfTestSnapshot().Hud.Contains(" | main menu open", StringComparison.Ordinal), "HUD open status");
             // The root ignores Escape; a letter of a hidden button (M) or of no button (Q) does nothing; the menu owns F7 and L.
-            InventoryKey(Key.Escape); Letter('m'); Letter('q'); QuickKey(Key.F7); InventoryKey(Key.L);
+            InventoryKey(Key.Escape); Sounds("mq", "a letter of no shown button is silent"); QuickKey(Key.F7); InventoryKey(Key.L);
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main && !library.AutoSlot.Exists && !LogbookOpen, "Escape, M, Q, F7 and L did nothing");
 
             // Single player: "Last Save" with no save stays on the window.
-            Letter('s');
+            Sounds("s", "a button's letter plays the text button's press once", AreaGameBarLayout.MenuPressSound);
             Require(_mainMenu!.Window == AreaMenuWindow.SinglePlayer && Buttons().SequenceEqual(["New Game  (N)", "Load Game  (L)", "Last Save  (S)", "Cancel  (C)"]),
                 "single player buttons: " + string.Join("|", Buttons()));
             Letter('S');
@@ -211,7 +222,7 @@ public partial class ViewerToolsApp
             Require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.NewCharacter && _mainMenu.Notice == "Your character needs a name.",
                 "Accept refused the default name: " + _mainMenu?.Notice);
             _mainMenuPanel.NameClickForSelfTest();
-            foreach (var letter in "Dainn") Letter(letter);
+            Sounds("Dainn", "the name field's letters are silent");
             InventoryKey(Key.Backspace);
             Require(_mainMenuPanel.CreationForSelfTest().Contains("Name: Dain|"), "typing shows the caret: " + string.Join("|", _mainMenuPanel.CreationForSelfTest()));
             InventoryKey(Key.Enter);

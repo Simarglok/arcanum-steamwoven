@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
         async Task Draw() { await Frame(); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-dev-1398-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-dev-1398-");
         _saveLibraryForSelfTest = new(saves);
         var aiBefore = _aiForSmoke;
         try
@@ -70,7 +70,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-3845: the moves leg's state: its start cell and the one AI host it keeps.
             AreaAiHost? aiHost = null; AreaStepCell? startCell = null; long aiSteps = 0; var walkStalls = 0;
             // ARC-DEV-2734: one walk on the shown window to the nearest cell of a wanted sector deep enough beyond the centre sector to move the window,
-            // with the stream stage's route helpers; the view follows the hero (it was put on the hero before the first walk).
+            // with the stream stage's route helpers; the view is put on the hero after every frame of the walk.
             async Task Walk(Func<AreaSectorCoordinate, bool> wanted, string what)
             {
                 var centre = _mapWindowCentre!.Value; var logged = _mapStreamLog.Count; var frames = 0;
@@ -94,7 +94,7 @@ public partial class ViewerToolsApp
                     // frames: the synthetic smoke clock steps once per iteration (0.1 s of walk, 0.1 s of wall time while a window loads), so the count bounds the walk
                     while (frames < 8000)
                     {
-                        AreaSmokeFrame(); frames++; SmokeSteer(path, goalWorld, ref leg);
+                        AreaSmokeFrame(); frames++; _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom); SmokeSteer(path, goalWorld, ref leg);
                         // ARC-DEV-3845: a smoke does not tick the area clock by itself; the AI host's goal runs step only in a ticked frame.
                         if (movesOnly) TickAreaClock(_talkSmokeHostMs += 100);
                         if (MapStreamInFlight) await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);

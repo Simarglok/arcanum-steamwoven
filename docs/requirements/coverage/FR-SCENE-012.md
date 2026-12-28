@@ -10,8 +10,6 @@ Changes after T0 are taken into account for doors and windows in map mode (ARC-W
 
 ## Left
 
-The blocking pieces a spell creates (Wall of Force, Wall of Stone) stand in the picture and stop nobody (no issue).
-
 An object moved after the map load keeps the offsets of its data ([#5144](https://github.com/Simarglok/arcanum-steamwoven/issues/5144) for NPCs).
 
 ## Documents
