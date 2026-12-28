@@ -78,4 +78,69 @@ public partial class ViewerToolsApp
         viewport.Size = was;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
+
+    /// <summary>
+    /// The tab "HD effects" over the player's game folder. With a kit (ARC_STEAMWOVEN_KIT) the live sample shows, its light grows with the strength, a part switched off gives none, and with the glow off the
+    /// strip is the kit's own. With ARC_LAUNCHER_EFFECTS_SHOTS=DIR the pages are saved at 1280x800 and 1920x1080. (ARC-UI-6538)
+    /// </summary>
+    private async Task LauncherEffectsSmokeAsync(Action<bool, string> require)
+    {
+        var (panel, window) = (_launcherPanel!, GetWindow());
+        var (saved, scale) = (_gameSettings, (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize));
+        var folder = System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_EFFECTS_SHOTS");
+        async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+        async Task Shot(string name)
+        {
+            if (folder is not { Length: > 0 }) return;
+            await Frames(3);
+            using var image = GetViewport().GetTexture().GetImage();
+            System.IO.Directory.CreateDirectory(folder);
+            require(image.SavePng(System.IO.Path.Combine(folder, $"{name}-{image.GetWidth()}x{image.GetHeight()}.png")) == Error.Ok, "a picture of the launcher is saved");
+        }
+        async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); var sample = panel._effects.Sample; if (sample.Visible) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
+        byte[] Sample() { using var image = panel._effects.Sample._picture.GetTexture().GetImage(); return image.GetData(); }
+        var glow = HdEffects.Defaults with { Glow = true };
+        try
+        {
+            foreach (var wanted in folder is { Length: > 0 } ? new Vector2I[] { new(1280, 800), new(1920, 1080) } : [window.Size])
+            {
+                // The pictures have the asked size on any monitor.
+                if (folder is { Length: > 0 }) (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, wanted);
+                await Frames(10);
+                panel._pages.Turn(0);
+                panel.HdForSelfTest(false);
+                await Shot("hd-off");
+                await Effects(HdEffects.Defaults);
+                await Shot("settings");
+                panel._pages.Turn(1);
+                require(panel._pages.Shown == 1, "the tab opens");
+                if (SteamwovenKitStore.Root is null) { require(!panel._effects.Sample.Visible, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
+                for (long until = 0; !panel._effects.Sample.Visible && SmokeWaiting(ref until);) await Frames(1);
+                require(panel._effects.Sample.Visible, "the sample shows over the kit and the game's art");
+                for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await Frames(1);
+                await Effects(HdEffects.Defaults);
+                var off = Sample();
+                await Shot("effects-off");
+                double before = 0;
+                foreach (var strength in Enum.GetValues<StripGlowStrength>())
+                {
+                    await Effects(glow with { Strength = strength });
+                    var light = Sample().Zip(off, (lit, dark) => (double)Math.Max(lit - dark, 0)).Sum();
+                    require(light > before, $"the sample is lit more at {strength}: {light} after {before}");
+                    before = light;
+                    await Shot("effects-" + strength.ToString().ToLowerInvariant());
+                }
+                await Effects(glow with { Lamps = false, HealthColumn = false, FatigueColumn = false });
+                require(Sample().AsSpan().SequenceEqual(off), "a glow with no part on is the strip without light");
+            }
+        }
+        finally
+        {
+            (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = scale;
+            _gameSettings = saved with { HdInterface = !saved.HdInterface };
+            panel._pages.Turn(0);
+            panel.HdForSelfTest(saved.HdInterface);
+        }
+        GD.Print($"ARC-UI-6538 native-smoke launcher effects PASS kit={SteamwovenKitStore.Root is not null}");
+    }
 }

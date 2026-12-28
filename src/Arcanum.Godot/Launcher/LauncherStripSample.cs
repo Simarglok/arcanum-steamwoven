@@ -15,11 +15,11 @@ public partial class LauncherStripSample : HBoxContainer
     /// <summary>The screen the strip is laid out for; the sample shows its pixels one for one.</summary>
     private static readonly Vector2I Screen = new(1600, 1200);
     /// <summary>The parts shown, in units of the strip.</summary>
-    private static readonly Rect2[] Parts = [new(0, 24, 62, 90), new(212, 24, 84, 90), new(738, 24, 62, 90)];
+    private static readonly Rect2[] Parts = [new(0, 24, 62, 90), new(214, 22, 80, 44), new(738, 24, 62, 90)];
     private const double TurnSeconds = 3;
     private static readonly (double Health, double Fatigue, int Progress)[] Turns = [(.85, .75, 223), (.45, .4, 323)];
 
-    private readonly SubViewport _picture = new() { Size = Screen, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible, HandleInputLocally = false, GuiDisableInput = true };
+    internal readonly SubViewport _picture = new() { Size = Screen, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible, HandleInputLocally = false, GuiDisableInput = true };
     private readonly SteamwovenKitView _strip = new() { Name = "Strip" };
     private readonly Control _units = new() { Name = "Units", MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.Linear };
     private readonly AreaVialGauge _health = new() { Name = "Health" }, _fatigue = new() { Name = "Fatigue" };
@@ -30,7 +30,7 @@ public partial class LauncherStripSample : HBoxContainer
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private string? _module;
     private double _age;
-    private int _turn;
+    internal int _turn;
 
     public LauncherStripSample()
     {
@@ -98,12 +98,12 @@ public partial class LauncherStripSample : HBoxContainer
         _glow.Place((_units.Position, unit));
         if (GetChildCount() == 1)
             foreach (var part in Parts)
-                AddChild(new TextureRect { Texture = new AtlasTexture { Atlas = _picture.GetTexture(), Region = new Rect2(_units.Position + part.Position * unit, part.Size * unit) }, MouseFilter = MouseFilterEnum.Ignore });
+                AddChild(new TextureRect { Texture = new AtlasTexture { Atlas = _picture.GetTexture(), Region = new Rect2(_units.Position + part.Position * unit, part.Size * unit) }, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         Visible = true;
         Turn(atOnce: true);
     }
 
-    private void Turn(bool atOnce)
+    internal void Turn(bool atOnce)
     {
         _age = 0;
         var (health, fatigue, progress) = Turns[_turn];

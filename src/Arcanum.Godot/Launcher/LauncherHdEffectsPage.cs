@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 public partial class LauncherHdEffectsPage : VBoxContainer
 {
-    private const int LabelWidth = 190, ShortButton = 74, LongButton = 150, GroupGap = 10;
+    private const int LabelWidth = 220, ShortButton = 74, LongButton = 150, GroupGap = 3;
     private static readonly Color Dark = new(.15f, .1f, .05f), Grey = new(.3f, .3f, .3f);
     private static readonly string[] OffOn = ["Off", "On"], Looks = ["A: near original", "B: softer", "C: brighter"];
 

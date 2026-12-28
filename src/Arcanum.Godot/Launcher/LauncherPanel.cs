@@ -152,7 +152,7 @@ public partial class LauncherPanel : CanvasLayer
         chooseRow.AddChild(_choose); chooseRow.AddChild(_install); chooseRow.AddChild(MakeSteamButton()); chooseRow.AddChild(_cancelInstall);
         MakeSteamGuide(dark);
         _rules = new HBoxContainer { Name = "Rules" };
-        _rules.AddChild(new Label { Text = "Rules:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30) });
+        _rules.AddChild(new Label { Text = "Rules:", Modulate = dark, CustomMinimumSize = new Vector2(120, 30), VerticalAlignment = VerticalAlignment.Center });
         foreach (var mode in Enum.GetValues<RuleMode>())
         {
             var button = MakeButton(mode.ToString(), mode.ToString(), () => { if (!_rendering) RulesRequested?.Invoke(mode); });
