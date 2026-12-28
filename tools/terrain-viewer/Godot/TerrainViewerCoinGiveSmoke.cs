@@ -43,27 +43,48 @@ public partial class ViewerToolsApp
             grid.ReleaseAt(to);
         }
         var cellOfHolder = new Vector2(AreaLootArtLayout.GridX + AreaLootArtLayout.CellPixels / 2f, AreaLootArtLayout.GridY + AreaLootArtLayout.CellPixels / 2f);
-        (string Name, Action Release)[] ways = [("right release", () => grid.RightReleaseAt(Coins())), ("drag", () => Drag(cellOfHolder))];
-        foreach (var (name, release) in ways)
+        Vector2 HolderCoins()
+        {
+            var entity = panel.ViewForSelfTest!.Loot.First(line => line.StackKind is { Type: SessionItemType.Gold }).Entity;
+            var rect = AreaLootArtLayout.ItemRect(panel.ViewForSelfTest.LootGrid.First(item => item.Entity == entity), grid.LootScroll);
+            require(rect is not null, "the holder's coins lie on a shown row of its grid");
+            return new(rect!.Value.X + AreaLootArtLayout.CellPixels / 2f, rect.Value.Y + AreaLootArtLayout.CellPixels / 2f);
+        }
+        void DragBack()
+        {
+            grid.PressAt(HolderCoins());
+            require(grid.Held is { Partner: true }, "a press on the holder's coins holds them");
+            grid.ReleaseAt(AreaInventoryGridArea.CellCentre(0));
+        }
+        (string Name, Action Release, Action TakeBack)[] ways =
+            [("right release", () => grid.RightReleaseAt(Coins()), () => grid.RightReleaseAt(HolderCoins())), ("drag", () => Drag(cellOfHolder), DragBack)];
+        foreach (var (name, release, takeBack) in ways)
         {
             foreach (var accept in new[] { false, true })
             {
+                // frames: a release of the step before reaches the app by a deferred call
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                _itemSounds.Clear();
                 release();
                 await Frames(() => panel.Asking);
                 await CoinGiveCaptureAsync($"{panel.Holder}-{name}", require);
                 require(panel.Asking && _quantityMove is { GiveTo: { } to, Item: SessionHeroGrid.GoldEntity } asked && to == panel.Holder && asked.Units == gold,
                     $"a {name} of {gold} coins asks how many: {_inventoryStatus}");
+                RequireHeardItemSounds($"a {name} of coins, before the count", $"lift {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
                 panel.PressQuantity(QuantityAction.Digit, Count);
                 if (accept) panel.AcceptQuantity(); else panel.CancelQuantity();
                 await Frames(() => _quantityMove is null);
+                RequireHeardItemSounds("the answer to the count");
                 var moved = accept ? Count : 0;
                 require(!panel.Asking && session.QueryGold() == gold - moved && Lying() == before + moved,
                     $"{name}, {(accept ? "Accept" : "Cancel")}: {moved} coins in the holder ({before} -> {Lying()}, the hero {gold} -> {session.QueryGold()}): {_inventoryStatus}");
             }
-            // The coins given join a stack that lay there; the same count comes back out of it.
-            TakeFromBody(panel.ViewForSelfTest!.Loot.First(line => line.StackKind is { Type: SessionItemType.Gold }).Entity);
-            if (panel.Asking) { panel.PressQuantity(QuantityAction.Digit, Count); panel.AcceptQuantity(); }
-            require(session.QueryGold() == gold && Lying() == before, $"{name}: the coins came back: {_inventoryStatus}");
+            // The coins given join a stack that lay there; the same release takes the stack back whole and asks nothing (R5773-1).
+            takeBack();
+            await Frames(() => panel.Asking || Lying() == 0);
+            await CoinGiveCaptureAsync($"{panel.Holder}-{name}-back", require);
+            require(!panel.Asking && _quantityMove is null && session.QueryGold() == gold + before && Lying() == 0, $"{name}: the coins came back whole ({before} lay there, the hero had {gold}): {_inventoryStatus}");
+            (gold, before) = (gold + before, 0);
         }
         var picture = new Vector2(AreaLootArtLayout.Image.X + AreaLootArtLayout.CellPixels, AreaLootArtLayout.Image.Y + AreaLootArtLayout.CellPixels);
         require(AreaLootArtLayout.HitTest(picture.X, picture.Y, 0, (0, 0)) == AreaLootHit.None, "the picture is no place of either grid");

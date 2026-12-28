@@ -164,11 +164,13 @@ public partial class ViewerToolsApp
             _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point, GlobalPosition = point });
             for (var i = 0; i < 40 && !InventoryOpen; i++) SelfTestAreaFrame();
             Require(InventoryOpen && WindowPanelsMatchStack && _inventoryPanel!.Holder == "syn:body" && _inventoryPanel.TakeButtonsForSelfTest().Count == 3, "the press opened the body to loot");
+            var clicked = _inventoryPanel!.ViewForSelfTest!.Loot[0].Entity; _itemSounds.Clear();
             _inventoryPanel!.TakeButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_areaSession.QueryPcInventory().Count == 2 && _inventoryPanel!.ViewForSelfTest!.Loot.Count == 2 && !_inventoryPanel._takeAll.Disabled,
                 "the take button moved the item: " + _inventoryPanel!.MessageForSelfTest());
             Require(_inventoryPanel!.MessageForSelfTest().StartsWith("took ", StringComparison.Ordinal), "window message " + _inventoryPanel!.MessageForSelfTest());
+            RequireItemSounds("a take by one click", $"lift {clicked}");
             var quantity = await QuantityForSelfTestAsync(host);
             // ARC-SKILLS-005: a healing line gets a use button that runs the heal through the app; the synthetic line names no item
             // the host knows (and this session has no hero), so the app finds no healing item and reports it.
@@ -208,6 +210,7 @@ public partial class ViewerToolsApp
             // ARC-UI-019: a press on a grid item holds it and its release on another cell asks the app for the move; this item is unknown here.
             _inventoryPanel.Render(new AreaInventoryView([], null, null, []) { Grid = [new("syn:box", 0, 2, 1, "box")] }, null);
             var area = _inventoryPanel._area;
+            _itemSounds.Clear();
             area.PressAt(AreaInventoryGridArea.CellCentre(1));
             Require(area.Held == new AreaInventoryHeld("syn:box", null, 1), "the press holds the box with its grab offset");
             area.ReleaseAt(AreaInventoryGridArea.CellCentre(16));
@@ -217,8 +220,21 @@ public partial class ViewerToolsApp
             area.ReleaseAt(new(-20, -20));
             await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_inventoryStatus.EndsWith(" went back to its place", StringComparison.Ordinal), "a release outside puts it back: " + _inventoryStatus);
+            RequireItemSounds("a move with no facts and a put back", "lift syn:box", "drop syn:box", "lift syn:item", "drop syn:item");
+            // What the drop icon, the use icon and an unread item do after the release is the app's; the sound comes first, once.
+            foreach (var icon in new[] { AreaInventoryIcon.Drop, AreaInventoryIcon.Use })
+            {
+                _inventoryPanel.Render(new AreaInventoryView([], null, null, []) { Grid = [new("syn:box", 0, 2, 1, "box")] }, null);
+                area.PressAt(AreaInventoryGridArea.CellCentre(0));
+                area.ReleaseAt(AreaInventoryGridArea.IconCentre(icon));
+                await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
+                RequireItemSounds($"the {icon} icon", "lift syn:box", "drop syn:box");
+            }
+            _inventoryPanel.Render(new AreaInventoryView([], null, null, []) { Grid = [new("syn:box", 0, 2, 1, "box")] }, null);
+            area.PressAt(AreaInventoryGridArea.CellCentre(0));
             InventoryKey(Key.Escape);
             Require(!InventoryOpen && MainMenuOpen && WindowPanelsMatchStack && TargetsMatchStack, "Escape opened the menu, which closed the loot window (mode 10)");
+            RequireItemSounds("the window closed over a held item", "lift syn:box", "drop syn:box");
             InventoryKey(Key.Escape);
             Require(!MainMenuOpen, "Escape continued play");
             return $"walk to pick up and its ground-click cancel, pickup from the item's tile, I/Escape toggle, loot by take button, {quantity}, heal use button, pick a lock button, repair button, wear and take-off buttons";
@@ -233,9 +249,9 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-UI-029 over the synthetic body (its arrows ×12 and coins ×7 after the weapon was taken): a take asks how many through the
-    /// production keys and buttons, a cancel moves nothing, gold needs a hero (this session has none), and a drop of the taken arrows
-    /// asks again and lays the chosen units on the actor's tile. Returns a summary.
+    /// ARC-UI-029 over the synthetic body (its arrows ×12 and coins ×7 after the weapon was taken): a take moves the stack whole and asks
+    /// nothing, gold needs a hero (this session has none), and a drop of the taken arrows asks how many through the production keys and
+    /// buttons and lays the chosen units on the actor's tile; a cancel moves nothing. Returns a summary.
     /// </summary>
     private async Task<string> QuantityForSelfTestAsync(Node host)
     {
@@ -246,11 +262,30 @@ public partial class ViewerToolsApp
         Button Take(string entity) => panel.TakeButtonsForSelfTest()[panel.ViewForSelfTest!.Loot.ToList().FindIndex(line => line.Entity == entity)];
         Require(panel.ViewForSelfTest!.Loot.Any(line => line.Entity == "syn:coins" && line.Text.EndsWith(" ×7", StringComparison.Ordinal) && line.Units == 7),
             "the gold pile shows its coins");
-        // The arrows: keypad 1 then 5 is clamped to 12, Backspace leaves 1, +1 makes 2, Enter takes 2.
+        // The takes ask nothing (R5773-1): the twelve arrows move whole; the coins go to the session at once, which has no hero to hold gold.
         Take("syn:arrows").EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel.Asking && panel._bar == new QuantityBar(0, 12) && panel._takeAll.Disabled && panel._area.Blocked,
-            "the take asks with the rest of the window inert: " + _inventoryStatus);
+        var hero = LastQuantityMoveForSelfTest?.Item;
+        Require(InventoryOpen && !panel.Asking && !TargetModeOpen(InterfaceMode.QuantityPicker) && LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed }
+            && hero is not null && session.QueryAmmo(hero)?.Units == 12 && panel.ViewForSelfTest!.Loot.All(line => line.Entity != "syn:arrows"), "the take moved all 12 arrows at once: " + _inventoryStatus);
+        RequireItemSounds("a stack taken by one click, whole", "lift syn:arrows");
+        Take("syn:coins").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frame();
+        Require(!panel.Asking && LastQuantityMoveForSelfTest is { Failure: GameSessionFailure.GoldUnavailable } && session.QueryNpcGold("syn:body") == 7,
+            "no hero holds gold: " + _inventoryStatus);
+        var gold = LastQuantityMoveForSelfTest!.Value.Failure;
+        RequireItemSounds("coins refused after a click");
+        async Task DropArrows(int units)
+        {
+            var line = panel.ViewForSelfTest!.Pc.ToList().FindIndex(entry => entry.Entity == hero);
+            Require(line >= 0 && panel.ViewForSelfTest.Pc[line].Units == units, "the hero's stack is listed with its units");
+            panel.DropButtonsForSelfTest()[line].EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            Require(panel.Asking && panel._bar == new QuantityBar(0, units), "the drop asks: " + _inventoryStatus);
+        }
+        // The drop asks: keypad 1 then 5 is clamped to 12, Backspace leaves 1, +1 makes 2, Enter drops 2.
+        await DropArrows(12);
+        Require(panel._takeAll.Disabled && panel._area.Blocked, "the drop asks with the rest of the window inert: " + _inventoryStatus);
         // ARC-DEV-110 (MIG16 S3): the question is interface mode 13 over the inventory window, which keeps its window.
         Require(TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && InventoryOpen && WindowPanelsMatchStack && _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker
             && CursorMode == AreaCursorMode.Window, "the question is mode 13 over the inventory: " + StackText());
@@ -263,43 +298,34 @@ public partial class ViewerToolsApp
         InventoryKey(Key.Key1);
         Require(panel._bar!.Value.Count == 2, "a main-row digit does nothing (QW4)");
         InventoryKey(Key.Enter);
-        var hero = LastQuantityMoveForSelfTest?.Item;
-        Require(InventoryOpen && !panel.Asking && LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo("syn:arrows")?.Units == 10
-            && hero is not null && session.QueryAmmo(hero)?.Units == 2, "Enter took 2 arrows: " + _inventoryStatus);
+        var dropped = LastQuantityMoveForSelfTest?.Item;
+        Require(InventoryOpen && !panel.Asking && LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo(hero!)?.Units == 10 && dropped is not null
+            && session.QueryPlacedItems().Any(item => item.Entity == dropped) && session.QueryAmmo(dropped)?.Units == 2, "Enter dropped 2 arrows: " + _inventoryStatus);
         Require(!TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && _interfaceWindows.Stack.Current != InterfaceMode.QuantityPicker && WindowPanelsMatchStack,
             "Accept left mode 13 and kept the inventory: " + StackText());
-        // The coins: I cancels (the window stays; Escape would open the menu, which closes the window with the question); All then Accept asks the session, which has no hero to hold gold.
-        Take("syn:coins").EmitSignal(BaseButton.SignalName.Pressed);
-        await Frame();
-        Require(panel._bar == new QuantityBar(0, 7), "the coins ask");
+        RequireItemSounds("ammunition on the ground: the release, then the count", $"drop {hero}", $"lift {hero}");
+        // I cancels (the window stays; Escape would open the menu, which closes the window with the question).
+        await DropArrows(10);
         InventoryKey(Key.I);
-        Require(InventoryOpen && !panel.Asking && _inventoryStatus.StartsWith("nothing moved", StringComparison.Ordinal) && !panel._takeAll.Disabled,
+        Require(InventoryOpen && !panel.Asking && session.QueryAmmo(hero!)?.Units == 10 && _inventoryStatus.StartsWith("nothing moved", StringComparison.Ordinal) && !panel._takeAll.Disabled,
             "I cancelled the question only: " + _inventoryStatus);
+        RequireItemSounds("a cancelled count: the release alone", $"drop {hero}");
         Require(!TargetModeOpen(InterfaceMode.QuantityPicker) && TargetsMatchStack && WindowPanelsMatchStack, "Cancel left mode 13: " + StackText());
-        Take("syn:coins").EmitSignal(BaseButton.SignalName.Pressed);
-        await Frame();
+        // All, one less, then the Accept button.
+        await DropArrows(10);
         panel.QuantityButtonsForSelfTest()[0].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(panel._bar!.Value.Count == 7, "All");
+        Require(panel._bar!.Value.Count == 10, "All");
+        panel.QuantityButtonsForSelfTest()[2].EmitSignal(BaseButton.SignalName.Pressed);
+        await Frame();
         panel.QuantityButtonsForSelfTest()[3].EmitSignal(BaseButton.SignalName.Pressed);
         await Frame();
-        Require(LastQuantityMoveForSelfTest is { Failure: GameSessionFailure.GoldUnavailable } && session.QueryNpcGold("syn:body") == 7,
-            "no hero holds gold: " + _inventoryStatus);
-        var gold = LastQuantityMoveForSelfTest!.Value.Failure;
-        // The taken arrows: a drop asks; 1 lies on the actor's tile and 1 stays.
-        var line = panel.ViewForSelfTest!.Pc.ToList().FindIndex(entry => entry.Entity == hero);
-        Require(line >= 0 && panel.ViewForSelfTest.Pc[line].Units == 2, "the hero's stack is listed with its units");
-        panel.DropButtonsForSelfTest()[line].EmitSignal(BaseButton.SignalName.Pressed);
-        await Frame();
-        Require(panel._bar == new QuantityBar(0, 2), "the drop asks: " + _inventoryStatus);
-        InventoryKey(Key.Kp1); InventoryKey(Key.KpEnter);
-        var dropped = LastQuantityMoveForSelfTest?.Item;
-        Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo(hero!)?.Units == 1 && dropped is not null
-            && session.QueryPlacedItems().Any(item => item.Entity == dropped) && session.QueryAmmo(dropped)?.Units == 1, "one arrow dropped: " + _inventoryStatus);
+        Require(!panel.Asking && LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryAmmo(hero!)?.Units == 1, "the Accept button dropped 9 of 10: " + _inventoryStatus);
+        RequireItemSounds("a second count, by the button", $"drop {hero}", $"lift {hero}");
         // The header's ammunition counts are the hero's (QueryHeroAmmo); this session has no hero, so they stay 0.
         Require(panel.HeaderForSelfTest().Contains("| arrows 0 | bullets 0 | charges 0 | fuel 0", StringComparison.Ordinal), "the header's counts: " + panel.HeaderForSelfTest());
-        GD.Print($"ARC-UI-029 self-test quantity took=2 cancelled=1 gold={gold} dropped=1");
-        return "quantity window (take 2 of 12 arrows by keypad and buttons, I cancel, gold without a hero, drop 1 of 2)";
+        GD.Print($"ARC-UI-029 self-test quantity took=12 cancelled=1 gold={gold} dropped=2+9");
+        return "quantity window (12 arrows taken whole, gold without a hero, drop 2 of 12 by keypad and buttons, I cancel, drop 9 of 10)";
     }
 
     /// <summary>Replaces the viewer's inventory seeds (explicit test launch only) and attaches them to the area session.</summary>
@@ -513,12 +539,14 @@ public partial class ViewerToolsApp
             var rect = AreaLootArtLayout.ItemRect(taken, area.LootScroll)!.Value;
             var free = Enumerable.Range(0, Arcanum.Session.SessionHeroGrid.Slots).First(cell => AreaInventoryDrag.ItemAt(view.Grid, cell) is null);
             var before = _areaSession!.QueryPcInventory().Count;
+            _itemSounds.Clear();
             area.PressAt(new(rect.X + rect.Width / 2, rect.Y + rect.Height / 2));
             Require(area.Held is { Partner: true } held && held.Entity == taken.Entity, "the press on the body's grid holds its item");
             area.ReleaseAt(AreaInventoryGridArea.CellCentre(free));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_areaSession.QueryPcInventory().Any(item => item.Entity == taken.Entity) && _areaSession.QueryPcInventory().Count == before + 1
                 && !panel.ViewForSelfTest!.LootGrid.Any(item => item.Entity == taken.Entity), "the release on the hero's grid took it: " + _inventoryStatus);
+            RequireHeardItemSounds("an item dragged out of a body", $"lift {taken.Entity}", $"drop {taken.Entity}");
             dragged = taken.Entity;
         }
         GD.Print($"ARC-UI-052 native-smoke loot-art PASS holder={view.Holder} image={view.HolderImage} grid={view.LootGrid.Count} drawn={drawn} not-in-grid={view.Loot.Count - view.LootGrid.Count} dragged={dragged}");
@@ -594,12 +622,14 @@ public partial class ViewerToolsApp
             // items lie there), and the coin is taken back from the ground (or the pile) into the hero's gold.
             if (coins > 1)
             {
+                _itemSounds.Clear();
                 area.PressAt(AreaInventoryGridArea.CellCentre(pile.Slot));
                 Require(area.Held is not null, "the press holds the gold pile");
                 area.ReleaseAt(AreaInventoryGridArea.IconCentre(AreaInventoryIcon.Drop));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Require(_inventoryPanel._bar == new QuantityBar(0, coins), "the gold drop asks: " + _inventoryStatus);
                 InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
+                RequireHeardItemSounds("coins on the drop icon: the release, then the count", $"lift {pile.Entity}", $"drop {pile.Entity}", $"drop {pile.Entity}");
                 var coin = LastQuantityMoveForSelfTest?.Item;
                 var lying = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == coin);
                 Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && lying is { Kind.Type: SessionItemType.Gold } && lying.Cell == session.QueryActor().Cell
@@ -702,12 +732,14 @@ public partial class ViewerToolsApp
         var drop = _inventoryPanel.ViewForSelfTest!.Grid.FirstOrDefault(item => taken.Contains(item.Entity) && session.QueryAmmo(item.Entity) is not { Units: > 1 }
             && _inventoryHost!.GridMoveItem(session, item.Entity, _areaKitGridMove) is { NoDrop: false, ScriptPoints.Count: 0 });
         Require(drop is not null, "a taken item to drop");
+        _itemSounds.Clear();
         area.PressAt(AreaInventoryGridArea.CellCentre(drop!.Slot));
         area.ReleaseAt(AreaInventoryGridArea.IconCentre(AreaInventoryIcon.Drop));
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var placed = session.QueryPlacedItems().FirstOrDefault(item => item.Entity == drop.Entity);
         Require(LastGroundDropForSelfTest is { Disposition: GameSessionDisposition.Changed } && placed is not null && placed.Cell == session.QueryActor().Cell
             && !session.QueryPcInventory().Any(item => item.Entity == drop.Entity), "the drop icon dropped the item on the hero's tile: " + _inventoryStatus);
+        RequireHeardItemSounds("an item on the drop icon", $"lift {drop.Entity}", $"drop {drop.Entity}");
         var pile = session.QueryJunkPiles().FirstOrDefault(p => p.Items.Any(item => item.Entity == drop.Entity));
         var back = pile is null ? _inventoryHost!.PickUp(session, drop.Entity) : _inventoryHost!.Loot(session, pile.Entity, drop.Entity);
         Require(back.Disposition == GameSessionDisposition.Changed && session.QueryPcInventory().Any(item => item.Entity == drop.Entity), "taken back: " + back.Failure);
@@ -840,11 +872,13 @@ public partial class ViewerToolsApp
         // lands; the smoke gives the flight up and takes the unit back.
         if (session.QueryHeroAmmo().FirstOrDefault(entry => entry.Units >= 2) is { } liftStack && _combatHost is not null && _worldActor.Session is AreaGridSession liftGrid)
         {
+            _itemSounds.Clear();
             LiftToGameCursor(liftStack.Entity, "smoke");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel._bar == new QuantityBar(0, liftStack.Units), "the lift asks how many: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == liftStack.Entity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one unit is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
+            RequireHeardItemSounds("ammunition onto the cursor: the put back, then the count", $"drop {liftStack.Entity}", $"lift {liftStack.Entity}");
             var cursor = _gameCursorItem!; _gameCursorItem = null;
             var from = HeroCellNow(liftGrid);
             var thrownAt = PerformHeroThrow(cursor, new(from.X + 3, from.Y));
@@ -870,11 +904,13 @@ public partial class ViewerToolsApp
         {
             if (!InventoryOpen) { OpenInventory(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
             var coins = session.QueryGold();
+            _itemSounds.Clear();
             LiftToGameCursor(SessionHeroGrid.GoldEntity, "smoke");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(panel._bar == new QuantityBar(0, coins), "the gold lift asks how many coins: " + _inventoryStatus);
             InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
             Require(GameCursorItemForSelfTest == SessionHeroGrid.GoldEntity && GameCursorCountForSelfTest == 1 && !InventoryOpen, $"one coin is on the cursor and the window closed ({GameCursorItemForSelfTest}, {GameCursorCountForSelfTest}, open {InventoryOpen}): {_inventoryStatus}");
+            RequireHeardItemSounds("coins onto the cursor: the put back, then the count", $"drop {SessionHeroGrid.GoldEntity}", $"drop {SessionHeroGrid.GoldEntity}");
             var coinCursor = _gameCursorItem!; _gameCursorItem = null;
             var coinFrom = HeroCellNow(goldGrid);
             var coinThrow = PerformHeroThrow(coinCursor, new(coinFrom.X + 3, coinFrom.Y));
@@ -897,10 +933,9 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>
-    /// ARC-UI-1328 (QW1, QW5, NT1, AM4, JP5): part of a gold pile and of an ammunition stack taken out of a junk pile through the loot window: the hero drops
-    /// coins twice and part of its ammunition stack on its tile (a junk pile, the coins one stack: R5774-1), the window opens on the pile, a Take button of the 5 coins asks
-    /// (mode 13), keypad 4 and Enter move 4 and leave 1 in the pile, a one-unit line moves at once, the ammunition stack's Take asks too and keeps the rest; what
-    /// is left is taken by the buttons, the hero holds what it held before, and closing the window dissolves the pile.
+    /// ARC-UI-1328 (QW5, NT1, AM4, JP5, R5773-1): a gold pile and an ammunition stack taken out of a junk pile through the loot window: the hero drops
+    /// coins twice and part of its ammunition stack on its tile (a junk pile, the coins one stack: R5774-1), the window opens on the pile, the Take buttons of the 5 coins and of the
+    /// 2 units move them whole without a question, the hero holds what it held before, and closing the window dissolves the pile.
     /// </summary>
     private async Task JunkPileStackSmoke()
     {
@@ -953,28 +988,15 @@ public partial class ViewerToolsApp
         int Units(string entity) => panel.ViewForSelfTest!.Loot.FirstOrDefault(line => line.Entity == entity)?.Units ?? 0;
         Require(Units(coinsA.Item!) == 5 && Units(coinsB.Item!) == 0 && Units(arrows.Item!) == 2, "the pile lists the stacks with their units");
         var afterDrops = session.QueryGold();
-        // Five coins: the question asks (mode 13), 4 move and 1 stays in the pile.
+        // Five coins, then two arrows: a take asks nothing and leaves nothing (R5773-1); the pile stands with the window.
         Take(coinsA.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel._bar == new QuantityBar(0, 5) && TargetModeOpen(InterfaceMode.QuantityPicker), "the pile's coins ask: " + _inventoryStatus);
-        InventoryKey(Key.Kp4); InventoryKey(Key.Enter);
-        Require(LastQuantityMoveForSelfTest is { Disposition: GameSessionDisposition.Changed } && session.QueryGold() == afterDrops + 4 && Units(coinsA.Item!) == 1
-            && session.QueryJunkPiles().Any(p => p.Entity == pile.Entity && p.Items.Any(item => item.Entity == coinsA.Item)) && !panel.Asking, "4 of 5 coins moved, 1 stays: " + _inventoryStatus);
-        // The one coin left moves at once (no question); the pile stands with the window.
-        Take(coinsA.Item!).EmitSignal(BaseButton.SignalName.Pressed);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(!panel.Asking && session.QueryGold() == afterDrops + 5 && session.IsItemDestroyed(coinsA.Item!) && Units(coinsA.Item!) == 0 && InventoryOpen, "the last coin moved at once: " + _inventoryStatus);
+        Require(!panel.Asking && !TargetModeOpen(InterfaceMode.QuantityPicker) && session.QueryGold() == afterDrops + 5 && session.IsItemDestroyed(coinsA.Item!) && Units(coinsA.Item!) == 0 && InventoryOpen,
+            "the 5 coins moved at once: " + _inventoryStatus);
         Require(session.QueryGold() == coins, $"the hero holds the coins it had again: {session.QueryGold()} of {coins}");
-        // Two arrows: the question asks, 1 moves into the hero's stack and 1 stays in the pile.
-        var heroUnits = session.QueryAmmo(ammo.Entity)!.Value.Units;
         Take(arrows.Item!).EmitSignal(BaseButton.SignalName.Pressed);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(panel.Asking && panel._bar == new QuantityBar(0, 2), "the pile's arrows ask: " + _inventoryStatus);
-        InventoryKey(Key.Kp1); InventoryKey(Key.Enter);
-        Require(session.QueryAmmo(ammo.Entity)?.Units == heroUnits + 1 && session.QueryAmmo(arrows.Item!)?.Units == 1 && Units(arrows.Item!) == 1, "1 of 2 arrows moved, 1 stays: " + _inventoryStatus);
-        Take(arrows.Item!).EmitSignal(BaseButton.SignalName.Pressed);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Require(session.QueryAmmo(ammo.Entity)?.Units == held && session.IsItemDestroyed(arrows.Item!), "the last arrow moved at once: " + _inventoryStatus);
+        Require(!panel.Asking && session.QueryAmmo(ammo.Entity)?.Units == held && session.IsItemDestroyed(arrows.Item!) && Units(arrows.Item!) == 0, "the 2 arrows moved at once: " + _inventoryStatus);
         EndInventory();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(session.QueryJunkPiles().All(p => p.Entity != pile.Entity || p.Items.Count > 0) && session.QueryGold() == coins, "the window closed on the pile");

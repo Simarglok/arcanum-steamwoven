@@ -107,7 +107,10 @@ public sealed partial class AreaUseScriptHost
     private CellCoord? LyingCell(string entity) => _session.QueryPlacedItems().FirstOrDefault(placed => placed.Entity == entity && placed.Map.RuntimeMap == _shownMap)?.Cell;
 
     /// <summary>ARC-SCRIPT-2335: whether the host reads a row for the object (the shown map's, a loaded map's or a created critter's).</summary>
-    public bool KnowsObject(ScrObjectRef obj) => Row(obj) is not null;
+    public bool KnowsObject(ScrObjectRef obj) => Row(obj) is not null || IsMadePile(obj);
+
+    // A junk pile the session made is in no map row: the triggerer of the insert-item script of what enters it. It answers as the container it is, a bare one of its prototype.
+    private bool IsMadePile(ScrObjectRef obj) => obj.Map == _shownMap && GameSessionOwner.ObjectOriginOf(obj.Code) == SessionObjectOrigin.JunkPile;
 
     /// <summary>ARC-SCRIPT-3530: the companion the object names while the party holds it on the shown map, under the shown map's number (as the talk host and this host's follower
     /// and vicinity lists name it) or its home map's (as a deferred call's role and a tile script's triggerer do); else null.</summary>
@@ -190,7 +193,7 @@ public sealed partial class AreaUseScriptHost
     // SG3: the object's own name number (field 22) and spell flags (field 20) of any type, from its row's effective fields.
     // The PC has no row: its name number is not modelled and reads 0, its spell flags none.
     // ARC-SCRIPT-2323: an item the shown map has no row for answers by the row it carried here, else by its kind (a made or script-created item has no row: its name is its prototype's, or the one a script gave it).
-    public int NameOf(ScrObjectRef obj) => (Row(obj) ?? (IsPc(obj) ? null : CarriedItemRow(obj))) is { } row ? NameOf(_session, row) : IsPc(obj) ? 0 : RowlessItemName(obj);
+    public int NameOf(ScrObjectRef obj) => (Row(obj) ?? (IsPc(obj) ? null : CarriedItemRow(obj))) is { } row ? NameOf(_session, row) : IsPc(obj) ? 0 : IsMadePile(obj) ? JunkPileRules.NameNumber : RowlessItemName(obj);
 
     private int RowlessItemName(ScrObjectRef obj) => _session.QueryPrototypeItemKind(obj.Code) is { } kind ? _session.QueryItemName(obj.Code, kind.Name) : 0;
 
@@ -222,8 +225,8 @@ public sealed partial class AreaUseScriptHost
     // SG4: the item in that inventory location (the hero's worn slots; a holder's items by their location).
     public int? WieldedItemName(ScrObjectRef obj, int location) => Items(obj).FirstOrDefault(item => item.Location == location)?.Name;
 
-    /// <summary>OV3: a row's type field; the PC (no row) is type 15, a scenery the session created (no row: a spell's fire, which is the attacker of its burn) type 3.</summary>
-    public int? ObjectType(ScrObjectRef obj) => IsPc(obj) ? PcType : Row(obj)?.Type ?? (GameSessionOwner.ObjectOriginOf(obj.Code) == SessionObjectOrigin.Scenery ? CombatFieldReader.SceneryType : null);
+    /// <summary>OV3: a row's type field; the PC (no row) is type 15, a scenery the session created (no row: a spell's fire, which is the attacker of its burn) type 3, a junk pile it made type 2.</summary>
+    public int? ObjectType(ScrObjectRef obj) => IsPc(obj) ? PcType : Row(obj)?.Type ?? (IsMadePile(obj) ? ContainerObjectType : GameSessionOwner.ObjectOriginOf(obj.Code) == SessionObjectOrigin.Scenery ? CombatFieldReader.SceneryType : null);
 
     private sealed record HeldItem(int Name, int? Location);
 

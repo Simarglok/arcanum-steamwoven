@@ -109,6 +109,7 @@ public static partial class TerrainViewerSelfTest
                 Require(half.AreaImageBytes() is { } halfBytes && halfBytes.AsSpan().SequenceEqual(Level(whole == 2 ? 2 : 3, false)), $"at scale {whole} it is the level the chain showed");
             }
             Require(InterfaceHd.DirectMainDecodes == decodes, "the half-size picture decoded nothing on the main thread");
+            await AssertPlacedFramesAsync(host, frame);
             device = 4f;
             Require(texture.IsHd && !texture.IsAreaResampled, "the pack's scale draws the frame as it is");
             device = 1.8f;

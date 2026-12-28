@@ -116,7 +116,7 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     /// </summary>
     public void AskQuantity(string name, int maximum, string? message = null, string? entity = null)
     {
-        _area.Hold(null);
+        _area.PutBack();
         _area.HiddenEntity = entity;
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
@@ -296,14 +296,14 @@ public partial class AreaBarterPanel : CanvasLayer, IAreaQuantityHost
     }
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
-    public void PutBackHeld() => _area.Hold(null);
+    public void PutBackHeld() => _area.PutBack();
 
     public void CloseView()
     {
         // ARC-UI-3343: a question still up when the window closes ends with it, nothing moves.
         if (_bar is not null) { _bar = null; _quantity.Hide(); _area.Blocked = false; _area.HiddenEntity = null; SetOthersDisabled(false); }
         // ARC-UI-064: an item held on the cursor goes back first (0x575770, IW1): it never left its place.
-        _area.Hold(null);
+        _area.PutBack();
         View = null; _art = null; Hide(); _roundView.Visible = false;
         GetViewport().GuiReleaseFocus();
     }

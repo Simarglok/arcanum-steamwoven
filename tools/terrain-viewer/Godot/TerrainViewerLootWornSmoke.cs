@@ -101,6 +101,7 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-UI-1918 loot-worn {await HeroDollWindowStepAsync(grid, panel.ViewForSelfTest!, "loot")} heroWorn={heroWorn.Length}");
             // ARC-UI-1925 (IW35, IW45): the cross-holder moves of the hero's doll slots: the item taken by the drag worn on a free hero slot, given to the body and taken and worn again.
             GD.Print($"ARC-UI-1925 loot-worn {(dragged is null ? "not driven (no item taken by the drag)" : await HeroDollLootMovesStepAsync(grid, panel, session, body.Entity, mapId, dragged))}");
+            GD.Print($"ARC-UI-6260 loot-worn {(dragged is null ? "loot swap not driven" : await LootSwapSoundsAsync(grid, panel, session, body.Entity, dragged))}");
             GD.Print($"ARC-UI-6393 loot-worn give coins={await GiveCoinsThroughWindowAsync(Require)}");
             // ARC-UI-1924 (IW46): the hero's hot spots of the same window (hidden until its doll toggle is set).
             GD.Print($"ARC-UI-1924 loot-worn {await StatHotSpotsStepAsync(grid, panel.ViewForSelfTest!, "loot")}");

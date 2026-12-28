@@ -69,6 +69,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly ObjectFlagDomain _writtenFlags;
     private readonly SpellRunDomain _spells;
     private readonly DropPlacement _drops;
+    private readonly MapPileDecay _mapPiles;
     private readonly StaleGoldHandles _staleGold;
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
@@ -91,6 +92,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
         _drops = new(_core, inventory, this);
+        _mapPiles = new(_core, inventory, this);
         _staleGold = new(_core, inventory, Dropped);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
@@ -2065,14 +2067,14 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// One revision. The caller checked the item and the cell. ARC-COMBAT-017: a thrown item is laid down without the drop's decay
     /// (<paramref name="decays"/> false: the throw's plain placement 0x4415C0 schedules none, ledger ID4).
     /// </summary>
-    internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true, string? into = null)
+    internal void PlaceHeroItem(string entity, Arcanum.Simulation.Movement.CellCoord cell, bool decays = true, string? into = null, ISessionItemScriptHost? scripts = null)
     {
         var placed = _inventory.TakeFromHero(entity, _actor.Map, cell);
         _equipment.TakeOff(entity);
         _inventory.LayOnGround(placed);
         // ARC-WORLD-063: the drop's placement may put it into a junk pile; ARC-WORLD-062: every drop on the ground then schedules the
         // item's decay (ledger ID4). A thrown item's plain placement does neither.
-        if (decays) _drops.Lay(entity, placed.Map, cell, into);
+        if (decays) _drops.Lay(entity, placed.Map, cell, into, scripts);
         Revise();
     }
 

@@ -103,11 +103,26 @@ script, which no installed script reaches. Tests: `TradeLineRulesTests`, `AreaBa
 
 `AreaBarterText` holds two texts of the open window: `Quote`, the quote line of the original look, and `Message`, the project's own last text for the diagnostic window. A finished trade (`AreaBarterTrade.Line` null)
 leaves the quote line, as the transfer 0x578EA0 does; its report `bought NAME for N (reaction +2)` goes to `Message` and the log alone, like the quantity question of a stack and its cancel. A drop of an item the
-pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. A refusal, the no-money line and a bet's line still take the quote line.
+pointer never rested on quotes it first, before the price and money tests and a stack's quantity question (0x575200, 0x575360), and that quote stays after the trade; a doll slot that refuses the item comes before the quote and draws none. The no-money line and a bet's lines are the merchant's too and take the quote line.
 
 The lines item scripts print at the window's open, a trade or a won bet go to the message window by their entry types (`AreaScriptMessages`; ledger R6258-1): the game bar's, which stays shown under the barter window
 (the popup when F10 hid the bar), and the menu's bottom one in the opening shop. Smoke stage `barter` holds both on the live window. Tests: `AreaBarterTests`, the viewer self-test.
-Still the project's own text on the quote line: a refusal of the move, the arrange button and the wear moves of the hero's own doll ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)).
+### After a refused move (ARC-SCRIPT-6261)
+
+The quote line holds the merchant's words alone ([ledger R6261-1 to R6261-4](../research/ledger/ARC-SCRIPT-6261.md)): a refused move, the arrange button, the wear moves of the hero's doll and a slot that refuses the item leave it as it is; the project's
+text of each goes to `AreaBarterText.Message` (the diagnostic window) and the log. Without a voice (`AreaBarter.Lines` null) the no-money line is the project's own.
+
+| Refusal | Message window (`mes\item.mes`) |
+| --- | --- |
+| The hero has no strength or room for a ware, or is a technophobe; the ware or the sold item has the no-drop flag; the merchant or its container has no strength or room | 101, 102, 115 or 111, once (`GameSessionOwner.NoteHeroTransferRefusal`), in the opening shop through `AreaScriptMessages.ShopEntries` |
+| The hero's own slot: the wear test, a no-drop item, an occupant the pack cannot take back | 100 + the code (`AreaHeroWear`) |
+| The merchant's slot, any other occupant, a transfer script's refusal | none |
+| A right-released ordinary ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; a stack still takes the path of the drag ([#6496](https://github.com/Simarglok/arcanum-steamwoven/issues/6496)) |
+
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A stack the hero cannot pay after a lost bet draws the merchant's line of category 4 with the total.
+
+
+NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -368,7 +383,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   script condition `is identified` still read the stored flag.
 - **Buy-object script** (point 17): not run; a merchant that has one refuses every sale below Expert haggle. The original runs it at
   every sale quote (twice below Expert), so its side effects repeat on hover.
-- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, or on coins in a companion's window ([R6453-1](../research/ledger/ARC-UI-6453.md)), opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: a refused move, the arrange button and the hero's own wear moves write the project's own text on the quote line ([#6261](https://github.com/Simarglok/arcanum-steamwoven/issues/6261)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
+- **Count dialog** for stacks (ARC-UI-3343, ledger QW1–QW6): a press, a drag or a release on an ammunition stack of more than one unit, bought or sold, or on coins in a companion's window ([R6453-1](../research/ledger/ARC-UI-6453.md)), opens the quantity window (interface mode 13 over the barter window; the bottom strip's pane, or the diagnostic row); Accept trades the count shown at the unit quote × count (`AreaBarter.Buy/Sell(entity, units)`), Cancel and a count of 0 move nothing, a stack of one unit trades at once. **Trade text**: the quote line holds the merchant's words alone ([after a refused move](#after-a-refused-move-arc-script-6261)); the line of a purchase script is [#6257](https://github.com/Simarglok/arcanum-steamwoven/issues/6257). **Gambling** (FR-ITEM-019): see [Gambling](#gambling-arc-ui-1740); the opening shop's docked window has the bet box too ([ARC-UI-1806](#gambling-in-the-opening-shop-arc-ui-1806)).
 - **Paperdoll**: the merchant's worn items are not offered (the original reaches them only through its paperdoll); the follower menu and
   follower cycling open nothing.
 - The uninitialised "buys everything" flag of a set without a buy line and of an out-of-range source (BT8): read as 0 (buys nothing).

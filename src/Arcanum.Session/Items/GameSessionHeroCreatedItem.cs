@@ -62,7 +62,7 @@ public sealed partial class GameSessionOwner
             }
             Revise();
             // ARC-SCRIPT-3957 (CIM2): only the insert check's refusal has a message.
-            if (verdict is { } refused) NoteItemRefused(refused);
+            if (verdict is { } refused) _refusals.Refused(refused);
             return new(GameSessionDisposition.Changed, GameSessionFailure.None, entity, verdict, Version);
         }
         finally { _pendingMade = pendingBefore; }
@@ -91,7 +91,7 @@ public sealed partial class GameSessionOwner
         var stack = merges ? into!.Value.Entity : entity;
         AddAmmoUnits(stack, ammo.AmmoType, ammo.Units);
         Revise();
-        if (verdict != SessionInsertVerdict.Accepted) NoteItemRefused(verdict);
+        if (verdict != SessionInsertVerdict.Accepted) _refusals.Refused(verdict);
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, stack, verdict, Version);
     }
 
@@ -137,7 +137,7 @@ public sealed partial class GameSessionOwner
         }
         Revise();
         var moved = _revision;
-        if (verdict is { } refused) NoteItemRefused(refused);
+        if (verdict is { } refused) _refusals.Refused(refused);
         ScrRunResult? insertRun = taken && hasInsert ? runs.Run(SessionScriptPoint.InsertItem, entity, SessionEventKinds.PlayerEntity, null) : null;
         ThrowIfDisposed();
         return AtLineEnded(runs, entity, verdict, insertRun, moved) with { DeclinedBy = declined ? SessionScriptPoint.Get : null };

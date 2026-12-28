@@ -497,6 +497,6 @@ public sealed partial class GameSessionOwner
         var insert = RunPileInsert(scripts, source.Entity, holder, npcTriggerer: false, source.Units == count ? SessionEventKinds.PlayerEntity : null);
         if (insert.Failure != GameSessionFailure.None) return insert.Refused(RejectItem(insert.Failure));
         var report = new CreatedScripts { AfterSource = true };
-        return MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst);
+        return _mapPiles.Given(holder, MoveUnits(source, count, into, into is null ? () => NewNpcStack(holder, newStackKind, source.AmmoType, count, insertCheck, kind, scripts, report, ground: true, sourceMoved: sourceFirst) : null, insert, report, () => ContainerStackOf(holder, newStackKind.Prototype), sourceFirst), grown: into is not null);
     }
 }
