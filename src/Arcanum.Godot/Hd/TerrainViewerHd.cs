@@ -242,14 +242,14 @@ public partial class TerrainViewerApp
 
     private void PaletteVisualToggle() => RequestVisualToggle("palette");
 
-    /// <summary>ARC-UI-089: per frame, the interface art follows the active pack and the HD interface setting (ARC-UI-095: its own saved
-    /// switch, not the visual profile).</summary>
+    /// <summary>Per frame, the interface art and the bottom strip's glow follow the active pack and their saved settings, not the visual profile. (ARC-UI-089, ARC-UI-095, ARC-UI-5807)</summary>
     private protected void SyncInterfaceHd()
     {
         // Windows that draw interface textures by hand repaint once when the switch or the pack changed.
         EnsureHdTextFont();
         HdOptimizedStore.ConversionAllowed = _visualStore?.Persistent == true; // ARC-DEV-376: an automated run reads the cache, never writes it
         if (InterfaceHd.Configure(_canvas?.HdSource?.Pack, _gameSettings.HdInterface)) InterfaceHd.RedrawAll(GetTree().Root);
+        StripGlow.Configure(_gameSettings.StripGlow && InterfaceHd.Enabled);
         SyncOriginalComposition();
         SyncSteamwovenWorldZoom();
     }

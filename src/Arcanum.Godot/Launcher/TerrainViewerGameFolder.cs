@@ -165,7 +165,7 @@ public partial class TerrainViewerApp
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherPanel.HdRequested += LauncherHd;
-            _launcherPanel.HdWorldZoomRequested += LauncherHdWorldZoom;
+            _launcherPanel.HdLookRequested += LauncherHdLook;
             _launcherPanel.HdPackRequested += LauncherHdPack;
             _launcherPanel.InstallRequested += LauncherInstallRequested;
             _launcherPanel.InstallChosen += (installer, target) => _ = LauncherInstallAsync(installer, target);

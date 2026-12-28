@@ -426,6 +426,12 @@ public partial class ViewerToolsApp
             Require(new GameSettingsStore(false).Load() is { WorldZoomStep: 1 }, "a step that does not exist is refused");
             _launcherPanel.HdWorldZoomForSelfTest(0);
             Require(Lines()[11] == "World zoom: Auto" && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=auto", StringComparison.Ordinal), "Auto is saved at once: " + Lines()[11]);
+            // The glow of the bottom strip: off by default, saved at once, beside the zoom, which it leaves alone. (ARC-UI-5807)
+            Require(new GameSettingsStore(false).Load() is { StripGlow: false }, "the strip's glow is off by default");
+            _launcherPanel.HdStripGlowForSelfTest(true);
+            Require(new GameSettingsStore(false).Load() is { StripGlow: true, WorldZoomStep: 0 } && System.IO.File.ReadAllText(gameSettingsPath).Contains("strip glow=1", StringComparison.Ordinal), "the strip's glow is saved at once");
+            _launcherPanel.HdStripGlowForSelfTest(false);
+            Require(new GameSettingsStore(false).Load() is { StripGlow: false }, "and taken back");
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
             await Start(true);

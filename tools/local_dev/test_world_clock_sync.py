@@ -96,8 +96,8 @@ class WorldClockSyncTests(unittest.TestCase):
                          "a rule reads the session's frame clocks (WorldMilliseconds), not Godot time; any other read has its line in HOST_READS")
 
     def test_the_tools_read_the_microsecond_clock_only_to_measure(self):
-        # The relight smokes measure frame times; TerrainViewerWorldSmokeParts.cs gives the world time back after a smoke's own.
-        allowed = {"TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerWorldSmokeParts.cs"}
+        # The relight smokes and the strip glow's measure frame times; TerrainViewerWorldSmokeParts.cs gives the world time back after a smoke's own.
+        allowed = {"TerrainViewerStripGlowSmoke.cs", "TerrainViewerRelightSmoke.cs", "TerrainViewerRelightCitySmoke.cs", "TerrainViewerRelightCycleSmoke.cs", "TerrainViewerWorldSmokeParts.cs"}
         self.assertEqual(set(), microsecond_readers(GODOT) - allowed, "the microsecond host clock is the world clock's fallback only")
 
     def test_a_planted_read_of_either_clock_is_counted(self):
