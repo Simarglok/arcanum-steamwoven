@@ -215,29 +215,26 @@ public partial class ViewerToolsApp
                 GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RES-2050 shots " + city);
                 return;
             }
-            // ARC-RENDER-2208: ARC_RELIGHT_TIMING=1 only measures the graphics card's time of a frame at the densest spot (the display holds the frame time itself at its own rate), Legacy and the look in turns.
+            // ARC-RENDER-2208: ARC_RELIGHT_TIMING=1 only measures the time to draw a frame at the densest spot, Legacy and the look in turns: the same frame drawn 60 times without showing it (the display holds shown frames at its own rate), then read back so the graphics card has finished.
             if (OS.GetEnvironment("ARC_RELIGHT_TIMING") == "1")
             {
                 Look(Stand(spots[0].Lamp)); await Frames(); AreaRelight.Tuning = wasTuning; 
                 DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
-                var target = GetViewport().GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(target, true);
-                var gpu = new Dictionary<AreaRelight.Mode, List<double>> { [AreaRelight.Mode.Off] = [], [AreaRelight.Mode.NightAdd] = [] };
-                for (var turn = 0; turn < 6; turn++)
+                var drawn = new Dictionary<AreaRelight.Mode, List<double>> { [AreaRelight.Mode.Off] = [], [AreaRelight.Mode.NightAdd] = [] };
+                for (var turn = 0; turn < 24; turn++)
                 {
                     var mode = turn % 2 == 0 ? AreaRelight.Mode.Off : AreaRelight.Mode.NightAdd;
-                    AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(12);
-                    for (var i = 0; i < 150; i++)
-                    {
-                        AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                        gpu[mode].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(target));
-                    }
+                    AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(4);
+                    using (GetViewport().GetTexture().GetImage()) { }
+                    var from = Time.GetTicksUsec();
+                    for (var i = 0; i < 60; i++) RenderingServer.ForceDraw(false);
+                    using (GetViewport().GetTexture().GetImage()) { }
+                    drawn[mode].Add((Time.GetTicksUsec() - from) / 60000d);
                 }
-                RenderingServer.ViewportSetMeasureRenderTime(target, false);
-                foreach (var times in gpu.Values) times.Sort();
-                GD.Print("ARC-RENDER-2208 relight-city gpu " + System.Text.Json.JsonSerializer.Serialize(gpu.ToDictionary(g => g.Key == AreaRelight.Mode.Off ? "legacy" : "look",
-                    g => new { MedianMs = Math.Round(g.Value[g.Value.Count / 2], 3), P95Ms = Math.Round(g.Value[(int)(g.Value.Count * .95)], 3) })) + " lights=" + AreaRelight.UploadedCount);
-                Require(gpu[AreaRelight.Mode.NightAdd][0] > 0, "the graphics card's time is measured");
-                GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RENDER-2208 gpu time");
+                foreach (var times in drawn.Values) times.Sort();
+                GD.Print("ARC-RENDER-2208 relight-city draw " + System.Text.Json.JsonSerializer.Serialize(drawn.ToDictionary(g => g.Key == AreaRelight.Mode.Off ? "legacy" : "look",
+                    g => new { MedianMs = Math.Round(g.Value[g.Value.Count / 2], 3), LeastMs = Math.Round(g.Value[0], 3) })) + " lights=" + AreaRelight.UploadedCount);
+                GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RENDER-2208 draw time");
                 return;
             }
             var variants = new (string Name, AreaRelight.Mode Mode, float Strength)[]

@@ -297,7 +297,7 @@ the timing and captures up to three spots at least 700 px apart (each with at le
 
 Numbers by surface and light source (ARC-RENDER-2208): `--env "ARC_RELIGHT_VARIANTS=name:GROUND=0.3,5,0.3,0,2;FIRE=1.2|name2:..."` with `ARC_RELIGHT_SHOTS=1` captures Legacy, the look before (1.6), the shipped numbers and each
 variant (over the shipped ones); `ARC_RELIGHT_TORCH=1` gives the hero a large light, `ARC_RELIGHT_DROP=1` lays the hero's things on the ground. It works on any lit map with `ARC_RELIGHT_AT`. `ARC_RELIGHT_TIMING=1` (city scene) measures only the
-graphics card's time of a frame, Legacy and the look in turns. The strengths 0.6 to 1.6 of this page stand on `RelitTuning.Experiment`, the numbers of the experiment.
+time to draw a frame without showing it, Legacy and the look in turns. The strengths 0.6 to 1.6 of this page stand on `RelitTuning.Experiment`, the numbers of the experiment.
 
 The PNGs under `ARC_RELIGHT_CAPTURE` are derived from the player's art: keep them outside git. The lab:
 `experiments/relight-lab/README.md`.
