@@ -659,7 +659,7 @@ public partial class HdInterfaceTexture : Texture2D
         _activeScale = InterfaceHd.Pack?.Scale ?? 1;
         _activeRatio = _activeScale;
         if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || _frame?.Hd is not { } query) return null;
-        if (!ReferenceEquals(_hdFor, pack)) { _hdFor = pack; _hd = null; _hdCanvas = null; _failed = false; DropArea(); DropPlaced(); }
+        ForPack(pack);
         if (ItemPicture)
         {
             if (AreaCanvas(pack, query) is { } picture) return picture;
@@ -709,6 +709,13 @@ public partial class HdInterfaceTexture : Texture2D
             else _failed = true;
         }
         return _hdCanvas;
+    }
+
+    // Forgets what was made from another pack.
+    private void ForPack(HdPack pack)
+    {
+        if (ReferenceEquals(_hdFor, pack)) return;
+        _hdFor = pack; _hd = null; _hdCanvas = null; _failed = false; DropArea(); DropPlaced();
     }
 
     private void DropArea() { _area = null; _areaCanvas = null; _areaFrom = null; }
@@ -784,6 +791,8 @@ public partial class HdInterfaceTexture : Texture2D
         if (!tile && !transpose && Placed(toCanvasItem, rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
         else if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
             RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, whole.Rect, hd.GetRid(), whole.Source, modulate);
+        else if (!tile && !transpose && Active() is { } other && StandInPart(other, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } pixels)
+            RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, rect, Shown(toCanvasItem, other).GetRid(), pixels, modulate);
         else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, rect, (tile ? _legacy : Shown(toCanvasItem, Source())).GetRid(), tile, modulate, transpose);
         if (!tile) NoteDraw();
         if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, !tile && Active() is not null, modulate);
@@ -813,6 +822,7 @@ public partial class HdInterfaceTexture : Texture2D
         // An item's copy is rounded to whole pixels on each side by itself.
         var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
         var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
+        if (StandInPart(hd, srcRect) is { } pixels) source = pixels;
         var drawn = rect;
         // The clip ends half a texel inside the part. In the 4× chain that is an eighth of a pixel and bound nothing; in one level it is the middle of the last pixel, which its rounding moves.
         var level = _areaFrom is { Level: > 0 } && ReferenceEquals(hd, _areaCanvas);

@@ -27,6 +27,8 @@ internal static class HdFramePlaces
     // Drew a pack frame and is not looked up yet; under no watched root.
     private static readonly HashSet<Rid> Unknown = [], Foreign = [];
     private static readonly List<Rid> Gone = [];
+    // Left the tree: they draw anew when they come back.
+    private static readonly HashSet<Rid> Left = [];
     private static bool _listening;
 
     /// <summary>The controls under <paramref name="root"/> may draw copies made for their place, until it leaves the tree.</summary>
@@ -59,8 +61,8 @@ internal static class HdFramePlaces
         if (!known.Shown.Contains(drawn)) known.Shown.Add(drawn);
     }
 
-    /// <summary>What the control's last draw shows is kept for it (<see cref="Show"/>).</summary>
-    internal static bool Keeps(Rid item) => Items.TryGetValue(item, out var known) && known.Shown.Count > 0;
+    /// <summary>What the control's last draw shows is kept for it (<see cref="Show"/>), or it is off the screen for good or until its next draw.</summary>
+    internal static bool Keeps(Rid item) => Items.TryGetValue(item, out var known) ? known.Shown.Count > 0 : Left.Contains(item);
 
     /// <summary>Has the control draw again.</summary>
     internal static void Redraw(Rid item)
@@ -86,7 +88,8 @@ internal static class HdFramePlaces
             }
             else if (known.Stood < RestFrames && ++known.Stood == RestFrames) known.Canvas.QueueRedraw();
         }
-        foreach (var item in Gone) Items.Remove(item);
+        if (Left.Count > 4096) Left.Clear();
+        foreach (var item in Gone) { Items.Remove(item); Left.Add(item); }
         Gone.Clear();
     }
 
@@ -94,7 +97,7 @@ internal static class HdFramePlaces
     {
         void Walk(Node node)
         {
-            if (node is CanvasItem canvas && Unknown.Remove(canvas.GetCanvasItem())) Items[canvas.GetCanvasItem()] = new(canvas) { Device = Device(canvas) };
+            if (node is CanvasItem canvas && Unknown.Remove(canvas.GetCanvasItem())) { Items[canvas.GetCanvasItem()] = new(canvas) { Device = Device(canvas) }; Left.Remove(canvas.GetCanvasItem()); }
             if (Unknown.Count > 0) foreach (var child in node.GetChildren(true)) Walk(child);
         }
         foreach (var root in Roots) if (GodotObject.IsInstanceValid(root) && root.IsInsideTree()) Walk(root);

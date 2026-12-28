@@ -39,11 +39,42 @@ public static partial class TerrainViewerSelfTest
             Require(texture.PlacedCount.Ready > 2 && texture.IsHd, $"at rest again it has copies for the new places: {texture.PlacedCount}");
             Require(InterfaceHd.DirectMainDecodes == decodes, "nothing was decoded on the main thread");
             Require(rects.All(rect => HdFramePlaces.Keeps(rect.GetCanvasItem())), "what a control at rest shows is kept, also when the texture lets its copy go");
+            // HD off and on again, with the controls at rest: the copies are asked for anew.
+            var pack = InterfaceHd.Pack;
+            InterfaceHd.Configure(pack, false);
+            await Frames(2);
+            Require(!texture.IsHd && texture.PlacedCount == (0, 0), "HD off lets the copies go");
+            InterfaceHd.Configure(pack, true);
+            await Settled();
+            Require(texture.PlacedCount == (2, 0), $"HD on again: both places have their copy: {texture.PlacedCount}");
+            // A texture new to a control at rest.
+            var next = (HdInterfaceTexture)InterfaceHd.Texture(frame);
+            rects[1].Texture = next;
+            await Settled();
+            Require(next.PlacedCount == (1, 0), $"a new texture of a control at rest gets its copy: {next.PlacedCount}");
+            // No room for copies: the ordinary picture draws, not the copy of another size.
+            DirectFrameWarm.BudgetForSelfTest(0);
+            root.Scale = new Vector2(2.6f, 2.6f) * unit;
+            await Settled();
+            Require(texture.PlacedCount.Waiting == 0 && texture.IsHd && texture.HdScale == 4, $"without room the mip chain draws ({texture.PlacedCount}, {texture.HdScale})");
+            DirectFrameWarm.BudgetForSelfTest(null);
+            // Drawn at half the size its window claims: a copy also where that size is a whole scale.
+            var half = (HdInterfaceTexture)InterfaceHd.Texture(frame);
+            half.ScaleSource = () => 2;
+            rects[1].Texture = half;
+            rects[1].ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize;
+            root.Scale = new Vector2(2, 2) * unit;
+            rects[1].Size = new Vector2(frame.Width, frame.Height) / 2;
+            await Settled();
+            Require(half.PlacedCount == (1, 0), $"the half-size picture has its own copy at scale 2: {half.PlacedCount}");
+            root.Scale = new Vector2(1.8f, 1.8f) * unit;
+            await Settled();
             asked = InterfaceHd.DirectRequests;
+            rects[1].Texture = null;
             root.Scale = new Vector2(2, 2) * unit;
             await Settled();
             Require(InterfaceHd.DirectRequests == asked && texture.IsHd && texture.HdScale == 4, "a whole scale draws from the mip chain as before");
         }
-        finally { root.QueueFree(); stray.QueueFree(); await Frames(2); }
+        finally { DirectFrameWarm.BudgetForSelfTest(null); root.QueueFree(); stray.QueueFree(); await Frames(2); }
     }
 }

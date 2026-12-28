@@ -3637,8 +3637,8 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
 - **Copies for a frame's place (ARC-RENDER-3085).** At a fractional scale most frames start between two device pixels, so the ordinary copy was filtered a second time at the draw. In the strips and the item windows
   (`HdFramePlaces.Watch`) a frame that has stood still 3 frames gets a copy made for its place: `InterfaceResample.ResamplePlaced` averages what lies under each device pixel, with the place rounded to 1/16 pixel, and
   the copy is drawn one texel per pixel. The frame does not move. The scale is read from the control that draws, so no claim is needed; the flag-and-race picture of the identify and repair windows gets one for its half size, at every scale.
-  Until it is made, and while the control moves, the ordinary HD picture draws. A texture keeps up to 16 places; these copies live on the video card only, and with those of the warm-up they stay within the 160 MiB.
-  A control keeps what its last draw shows, because it does not draw again while at rest. Measured at 2560 × 1440 with the kit: 42 copies, 13 MiB, and the ordinary copies fell from 128 to 120 MiB. At the scales 1 and 2 nothing changes.
+  Until it is made, and while the control moves, the ordinary HD picture draws. A texture keeps up to 16 places; these copies live on the video card only, and with those made ahead and not drawn yet they stay within the 160 MiB: where all do not fit, the far tiles of the world map are left to their first draw.
+  A control keeps what its last draw shows, because it does not draw again while at rest. Measured at 2560 × 1440 with the kit: 42 copies, 13 MiB, beside the 128 MiB of ordinary copies. At the scales 1 and 2 nothing changes.
 - **Not covered.** A scale from the pack's up (4), which draws the whole chain; a window opened before its copies are ready
   draws as before; art drawn premultiplied never uses a copy, art that claims no scale only one made for its place.
 
