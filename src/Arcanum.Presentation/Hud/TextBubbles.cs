@@ -102,11 +102,8 @@ public static class TextBubbleRules
     /// three times the vertical 0–2 by 190 and 290, the constants of the original's 800 × 600 view) gives an order of the slots, and the first whose rect
     /// lies wholly in the view wins; none fits: slot 0. The constants stand for the view's centre (400, 300) here: they are taken from the centre of
     /// a view of any size (a project adaptation; at 800 × 600 they are the original's). The slot is kept, so a bubble follows its object without moving.
+    /// Where the view's own middle is not the point that stands for (400, 300), that point is (<paramref name="cx"/>, <paramref name="cy"/>); a part of the view may be <paramref name="taken"/>, and a rect that touches it does not lie in the view. (ARC-UI-6562)
     /// </summary>
-    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight) =>
-        ChooseSlot(anchorX, anchorY, width, height, viewLeft, viewTop, viewWidth, viewHeight, viewLeft + viewWidth / 2, viewTop + viewHeight / 2);
-
-    /// <summary>The same choice where the view's own middle is not the point that stands for the original screen's (400, 300): that point is (<paramref name="cx"/>, <paramref name="cy"/>); a part of the view may be <paramref name="taken"/>, and a rect that touches it does not lie in the view. (ARC-UI-6562)</summary>
     [OriginalFunction(0x4D63B0, OriginalFunctionScope.Partial)]
     public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight, int cx, int cy, (int Left, int Top, int Right, int Bottom)? taken = null)
     {
@@ -120,6 +117,10 @@ public static class TextBubbleRules
         }
         return 0;
     }
+
+    /// <summary>The same choice with the regions counted from the view's own middle.</summary>
+    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight) =>
+        ChooseSlot(anchorX, anchorY, width, height, viewLeft, viewTop, viewWidth, viewHeight, viewLeft + viewWidth / 2, viewTop + viewHeight / 2);
 }
 
 /// <summary>One bubble in the table: its owner, text and layout, colour, whether it never expires, when it was made and its life.</summary>
