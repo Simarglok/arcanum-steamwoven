@@ -111,15 +111,16 @@ public partial class AreaFloaterLayer : CanvasLayer
     internal IReadOnlyList<(string Owner, BubbleColor Color, int Slot, Rect2 Rect, IReadOnlyList<(string Text, Vector2 Position)> Lines)> LayOutBubbles()
     {
         var drawn = new List<(string, BubbleColor, int, Rect2, IReadOnlyList<(string, Vector2)>)>();
-        var (view, middle) = BubbleSpace?.Invoke() ?? new(_bubbleSurface.GetRect(), null);
+        var (view, middle, replies) = BubbleSpace?.Invoke() ?? new(_bubbleSurface.GetRect(), null);
         var factor = DrawScale;
         var (left0, top0, width0, height0) = ((int)(view.Position.X / factor), (int)(view.Position.Y / factor), (int)(view.Size.X / factor), (int)(view.Size.Y / factor));
         var (cx, cy) = middle is { } m ? ((int)MathF.Round(m.X / factor), (int)MathF.Round(m.Y / factor)) : (left0 + width0 / 2, top0 + height0 / 2);
+        (int, int, int, int)? taken = replies is { } r ? ((int)MathF.Floor(r.Position.X / factor), (int)MathF.Floor(r.Position.Y / factor), (int)MathF.Ceiling(r.End.X / factor), (int)MathF.Ceiling(r.End.Y / factor)) : null;
         foreach (var bubble in Bubbles.Bubbles.ToArray())
         {
             if (BubbleAnchor(bubble.Owner) is not { } anchor) continue;
             var ax = (int)Math.Round(anchor.X / factor); var ay = (int)Math.Round(anchor.Y / factor);
-            var slot = bubble.Slot ?? TextBubbleRules.ChooseSlot(ax, ay, bubble.Layout.Width, bubble.Layout.Height, left0, top0, width0, height0, cx, cy);
+            var slot = bubble.Slot ?? TextBubbleRules.ChooseSlot(ax, ay, bubble.Layout.Width, bubble.Layout.Height, left0, top0, width0, height0, cx, cy, taken);
             if (bubble.Slot is null) Bubbles.SetSlot(bubble.Owner, slot);
             var (left, top) = TextBubbleRules.SlotPosition(slot, ax, ay, bubble.Layout.Width, bubble.Layout.Height);
             var lines = bubble.Layout.Lines.Select((l, i) => (l.Text, new Vector2(left + l.Left, top + i * BubbleLineHeight) * factor)).ToArray();

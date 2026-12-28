@@ -106,15 +106,16 @@ public static class TextBubbleRules
     public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight) =>
         ChooseSlot(anchorX, anchorY, width, height, viewLeft, viewTop, viewWidth, viewHeight, viewLeft + viewWidth / 2, viewTop + viewHeight / 2);
 
-    /// <summary>The same choice where the view's own middle is not the point that stands for the original screen's (400, 300): that point is (<paramref name="cx"/>, <paramref name="cy"/>). (ARC-UI-6562)</summary>
+    /// <summary>The same choice where the view's own middle is not the point that stands for the original screen's (400, 300): that point is (<paramref name="cx"/>, <paramref name="cy"/>); a part of the view may be <paramref name="taken"/>, and a rect that touches it does not lie in the view. (ARC-UI-6562)</summary>
     [OriginalFunction(0x4D63B0, OriginalFunctionScope.Partial)]
-    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight, int cx, int cy)
+    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight, int cx, int cy, (int Left, int Top, int Right, int Bottom)? taken = null)
     {
         var h = anchorX < cx - 20 ? 0 : anchorX < cx + 20 ? 1 : 2;
         var v = anchorY < cy - 110 ? 0 : anchorY < cy - 10 ? 1 : 2;
         foreach (var slot in Orders[h + 3 * v])
         {
             var (left, top) = SlotPosition(slot, anchorX, anchorY, width, height);
+            if (taken is { } t && left < t.Right && left + width > t.Left && top < t.Bottom && top + height > t.Top) continue;
             if (left >= viewLeft && top >= viewTop && left + width <= viewLeft + viewWidth && top + height <= viewTop + viewHeight) return slot;
         }
         return 0;

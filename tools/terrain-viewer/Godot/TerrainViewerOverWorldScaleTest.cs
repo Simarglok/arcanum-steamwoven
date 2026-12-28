@@ -101,8 +101,8 @@ public static partial class TerrainViewerSelfTest
     private static void CheckBubblesOverReplies(SubViewport viewport, Rect2 band, float scale, bool hd, string at, Action<bool, string> require)
     {
         Vector2 window = viewport.Size;
-        require(AreaBubbleSpace.Of(window, playViewCentred: true, band.Position.Y) == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"the 4:3 pictures take no notice of the replies {at}");
-        var space = AreaBubbleSpace.Of(window, playViewCentred: false, band.Position.Y);
+        require(AreaBubbleSpace.Of(window, playViewCentred: true, band) == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"the 4:3 pictures take no notice of the replies {at}");
+        var space = AreaBubbleSpace.Of(window, playViewCentred: false, band);
         if (!hd) { require(space == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"HD Off takes no notice of the replies {at}: {space}"); return; }
         var layer = new AreaFloaterLayer(null) { BubbleSpace = () => space };
         viewport.AddChild(layer);
@@ -121,7 +121,8 @@ public static partial class TerrainViewerSelfTest
                         var (ax, ay) = ((int)Math.Round(x / scale), (int)Math.Round(y / scale));
                         var (width, height) = ((int)MathF.Round(rect.Size.X / scale), (int)MathF.Round(rect.Size.Y / scale));
                         var free = Enumerable.Range(0, 8).Any(slot => TextBubbleRules.SlotPosition(slot, ax, ay, width, height) is var (left, top)
-                            && left >= 0 && top >= 0 && (left + width) * scale <= window.X - scale && (top + height) * scale <= band.Position.Y - scale);
+                            && left >= 0 && top >= 0 && (left + width) * scale <= window.X - scale && (top + height) * scale <= window.Y - scale
+                            && !band.Grow(scale).Intersects(new Rect2(left * scale, top * scale, width * scale, height * scale)));
                         if (rect.Intersects(band)) { covered++; require(!free, $"the line of a speaker at {anchor} lies on the replies {band} {at}, though a place was free: {rect}"); }
                         else kept++;
                     }
