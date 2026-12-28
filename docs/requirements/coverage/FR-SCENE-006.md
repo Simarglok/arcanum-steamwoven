@@ -8,7 +8,7 @@ Order by Y, X and ranks inside a cell, deterministic; walls in front of the acto
 
 ## Left
 
-Inside a building an actor north of a wall can be hidden by it (no issue).
+A faded wall under a faded roof is drawn translucent, the original leaves it out ([#6486](https://github.com/Simarglok/arcanum-steamwoven/issues/6486)). That a wall behind a nearer wall, a corner post or a door can cover the hero is as in the original ([R5784-1](../../research/ledger/ARC-RES-5784.md)).
 
 The tie-break of equal ranks is a project policy, not the original's (no issue).
 
