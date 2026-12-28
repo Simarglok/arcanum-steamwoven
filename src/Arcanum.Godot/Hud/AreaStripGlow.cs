@@ -43,8 +43,9 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         shader_type canvas_item;
         const int TUBES = 10;
         uniform float unit = 1.0;                 // device pixels a unit
-        uniform vec4 column[2];                   // the liquids: left, top, right, bottom, device pixels
-        uniform vec3 column_light[2];             // colour times strength; black: no light
+        uniform vec4 column[2];                   // the liquids, health and fatigue: left, top, right, bottom, device pixels
+        uniform vec3 health_light;                // colour times strength; black: no light
+        uniform float fatigue_light;              // the strength of the blue; 0: no light
         uniform vec4 tube[TUBES];
         uniform float tube_light[TUBES];
         uniform vec3 tube_colour = vec3(0.0);
@@ -67,11 +68,13 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         void fragment() {
             vec3 light = vec3(0.0);
             bool in_liquid = false;
+            float blue = 0.0;
             for (int i = 0; i < 2; i++) {
-                if (column_light[i] == vec3(0.0)) continue;
+                if (i == 0 ? health_light == vec3(0.0) : fatigue_light <= 0.0) continue;
                 vec4 c = column[i];
                 if (liquid_kept && at.y >= c.y && at.x >= c.x && at.x <= c.z) in_liquid = true;
-                light += column_light[i] * line(vec2(max(c.x - at.x, at.x - c.z), at.y) / unit, c.y / unit, c.w / unit, column_shape.x, column_shape.y);
+                float falls = line(vec2(max(c.x - at.x, at.x - c.z), at.y) / unit, c.y / unit, c.w / unit, column_shape.x, column_shape.y);
+                if (i == 0) light = health_light * falls; else blue = fatigue_light * falls;
             }
             float tubes = 0.0;
             for (int i = 0; i < TUBES; i++) {
@@ -82,13 +85,21 @@ internal sealed class AreaStripGlow(CanvasItem strip)
             light += tube_colour * tubes;
             if (light != vec3(0.0) && !in_liquid) {
                 // About linear light: squared, raised, back. A third of what comes back has the light's own colour (varnish and polish), the rest the material's; close to the light a part of the material's
-                // colour gives way, or yellow brass would turn white in blue light. What is bright already is raised less and never cut, so the grain and the relief stay.
+                // colour gives way. What is bright already is raised less and never cut, so the grain and the relief stay.
                 float peak = max(light.r, max(light.g, light.b));
                 vec3 own = COLOR.rgb * COLOR.rgb;
                 vec3 back = light * mix(own, vec3(dot(own, vec3(0.30, 0.59, 0.11))), 0.35);
                 own *= mix(vec3(1.0), light / peak, 0.25 * (1.0 - exp(-0.6 * peak)));
                 vec3 room = max(1.0 - own, vec3(0.001));
                 COLOR.rgb = sqrt(own + room * (1.0 - exp(-back / room)));
+            }
+            if (blue > 0.0 && !in_liquid) {
+                // Red and green stay. Warm material (brass, wood) takes blue only up to a limit about the brass's own green, so it stays warm and a bright edge is not raised at all; a neutral one (steel, glass) takes more
+                // the brighter it is, black none.
+                vec3 own = COLOR.rgb * COLOR.rgb;
+                float neutral = smoothstep(0.3, 0.95, min(own.r, min(own.g, own.b)) / max(max(own.r, max(own.g, own.b)), 1e-6));
+                float limit = min(0.42 * (1.0 - exp(-COLOR.g / 0.06)) + neutral * COLOR.g, 1.0);
+                COLOR.b = sqrt(own.b + max(limit * limit - own.b, 0.0) * (1.0 - exp(-blue)));
             }
         }
         """;
@@ -171,15 +182,16 @@ internal sealed class AreaStripGlow(CanvasItem strip)
             new(place.Origin.X + units.Left * place.Unit, place.Origin.Y + units.Top * place.Unit, place.Origin.X + units.Right * place.Unit, place.Origin.Y + units.Bottom * place.Unit);
         // The poison's art has a pale surface over its fill line, which belongs to the liquid; the others show the glass there.
         var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, _levels[0] > 0 && _health == StripGlowRules.Poisoned ? _levels[0] + LifeBarRules.GaugeLip : _levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, _levels[1]) };
-        var colours = new[] { _health, StripGlowRules.Fatigue };
-        var light = colours.Select((colour, i) => liquids[i] is null ? Vector3.Zero : new Vector3(colour.R, colour.G, colour.B) * gain).ToArray();
+        var health = liquids[0] is null ? Vector3.Zero : new Vector3(_health.R, _health.G, _health.B) * gain;
+        var fatigue = liquids[1] is null ? 0 : gain * StripGlowRules.FatigueGain;
         var columns = Vectors(liquids.Select(liquid => liquid is { } lit ? Device(lit) : Vector4.Zero));
         var shape = new Vector4(StripGlowRules.ColumnSoft, StripGlowRules.ColumnReach, StripGlowRules.TubeSoft, StripGlowRules.TubeReach);
         foreach (var material in _vials.Select(vial => vial.Material).Append(_material))
         {
             material.SetShaderParameter("unit", place.Unit);
             material.SetShaderParameter("column", columns);
-            material.SetShaderParameter("column_light", light);
+            material.SetShaderParameter("health_light", health);
+            material.SetShaderParameter("fatigue_light", fatigue);
             material.SetShaderParameter("column_shape", shape);
         }
         _material.SetShaderParameter("tube", Vectors(StripGlowRules.Tubes.Select(tube => Device((tube.Left, StripGlowRules.TubeTop, tube.Right, StripGlowRules.TubeBottom)))));

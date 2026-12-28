@@ -118,10 +118,23 @@ public partial class ViewerToolsApp
             if (System.Environment.GetEnvironmentVariable("ARC_STRIP_GLOW_TIMES") == "1") { await MeasureGlowAsync(panel, window, strip, frames, require); return; }
             foreach (var size in SteamwovenSizes())
             {
-                GlowSettings(true, false);
+                // From the second size on the window changes with the light on: the light must follow by itself.
+                var lit = size != SteamwovenSizes()[0];
+                GlowSettings(true, lit);
+                if (lit) { StripGlow.SetStrength(StripGlowStrength.Medium); var (_, life, progress) = GlowStates.First(state => state.Name == "half"); GlowShow(panel, strip, life, progress, atOnce: true); }
                 window.ContentScaleSize = size;
                 await FitWindowToRenderTargetAsync(panel, window, size, frames, require);
                 for (long until = 0; (Vector2I)window.GetVisibleRect().Size != size && SmokeWaiting(ref until);) await frames(1);
+                strip.Kit = panel._experience.Kit;
+                await frames(4);
+                await WaitFramesResampledAsync(frames);
+                using var followed = lit ? Strip() : null;
+                Image Strip()
+                {
+                    var rect = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
+                    using var whole = GetViewport().GetTexture().GetImage();
+                    return whole.GetRegion(new Rect2I((Vector2I)rect.Position.Round(), (Vector2I)rect.Size.Floor()));
+                }
                 async Task<Image> Shot(string look, string name, AreaLife life, int progress)
                 {
                     GlowSettings(look != "original", look is not ("original" or "off"));
@@ -134,9 +147,7 @@ public partial class ViewerToolsApp
                     await WaitFramesResampledAsync(frames);
                     require(_heroGauges!.ValuesForSelfTest().Health == LifeBarRules.GaugeFill(life.Health, life.MaxHealth, LifeBarRules.GaugeHeight), "the gauges hold the values of the picture");
                     if (capture) await CaptureHudAsync($"steamwoven-glow-{size.X}x{size.Y}-{look}-{name}", frames);
-                    var rect = panel.StripRectForSelfTest(AreaBarStrip.Bottom);
-                    using var whole = GetViewport().GetTexture().GetImage();
-                    return whole.GetRegion(new Rect2I((Vector2I)rect.Position.Round(), (Vector2I)rect.Size.Floor()));
+                    return Strip();
                 }
                 var unit = 0f;
                 int Differ(Image a, Image b, Rect2? units = null)
@@ -158,6 +169,7 @@ public partial class ViewerToolsApp
                         var where = $"[{size} {name} {strength}]";
                         if (name == "empty") { require(Differ(off, on) == 0, $"{where} an empty column and an unlit lamp give no light: {Differ(off, on)}"); continue; }
                         require(panel._glow.State.Shown && Differ(off, on, new Rect2(8, 90, 6, 28)) > 0 && Differ(off, on, new Rect2(746, 90, 8, 28)) > 0, $"{where} the light falls beside both columns");
+                        if (name == "half" && strength == StripGlowStrength.Medium && followed is not null) require(followed.GetSize() == on.GetSize() && Differ(followed, on) == 0, $"{where} the light followed the window's new size: {Differ(followed, on)} bytes differ");
                         if (name == "half") require(Differ(off, on, new Rect2(16, 58, 24, 6)) > 0, $"{where} the light falls on the empty glass over the liquid");
                         require(Differ(off, on, new Rect2(15, 113, 26, 5)) == 0, $"{where} the liquid keeps its pixels");
                         foreach (var (what, rect) in GlowKept()) require(Differ(off, on, rect) == 0, $"{where} {what} keeps its pixels: {Differ(off, on, rect)} bytes differ");
