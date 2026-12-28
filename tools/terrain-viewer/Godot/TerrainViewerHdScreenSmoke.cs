@@ -113,6 +113,7 @@ public partial class ViewerToolsApp
             require(_composition is { Hd: null, Factor: 0 }, "in a 4:3 window both choices are the same");
             await CheckOverFullWidthAsync("[hd 1024x768]");
             foreach (var size in new[] { new Vector2I(2560, 1440), new Vector2I(1024, 1000) }) await CheckOriginalEdgeAsync(panel, frames, require, size);
+            await CheckBlackAboveAndBelowAsync(panel, frames, require);
         }
         finally { await RestoreHdScreenAsync(panel, frames, settings, suspended, mode, aspect, content, factor); _worldFocused = focused; WorldPointerForSelfTest(null); HoverReleaseForSelfTest(); }
         GD.Print("ARC-UI-6535 native-smoke hd screen PASS sizes=2 original=2");
