@@ -457,7 +457,7 @@ replaced while they played: `RESULT SKIP`);
   import it, and its `OFL.txt` as `<id>-OFL.txt`) into the extracted project's `hd-text/`, and both package presets export
   that folder (`include_filter`), so every licence ships with its font in every package. The viewer reads
   `res://hd-text/<name>.bin` and, in a source run, the file under `assets/`; with neither, HD text falls back to the bitmap
-  font. A commit without a font's folder builds without it; one with the font but no licence fails. The names the viewer
+  font. EB Garamond (`ebgaramond`, ARC-UI-6533) goes the same way for two fonts of [the interface's places](../ui/steamwoven-interface-fonts.md#the-fonts-of-the-places-arc-ui-6533) (`AreaHdFontPlaces.ProjectFiles`). A commit without a font's folder builds without it; one with the font but no licence fails. The names the viewer
   reads are `AreaHdTextFontSpec`'s; `tools/local_dev/test_package.py` compares them with the build's list and the committed
   files with their SHA-256 in `tools/font_pilot/candidates.json`.
 - **App icon** (ARC-DEV-3457): `project.godot` sets `config/icon.steamwoven_package="res://app-icon.png"`. The build

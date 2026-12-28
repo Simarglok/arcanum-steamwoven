@@ -145,6 +145,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Presentation/AreaSlotAssignment.cs", _ALL, "shared render"), ("src/Arcanum.Presentation/AreaCarriedTexels.cs", _ALL, "shared render"),
     ("src/Arcanum.Presentation/AreaPanelArt.cs", _ALL, "shared UI"), ("src/Arcanum.Presentation/AreaTextFonts.cs", _ALL, "shared UI"),
     (_C + "Interface/AreaTextFonts.cs", _ALL, "shared UI"), ("src/Arcanum.Presentation/AreaInterfaceWindows.cs", _ALL, "shared UI"),
+    ("assets/fonts/", _ALL, "shared UI"), ("src/Arcanum.Presentation/AreaHdFontPlaces.cs", _ALL, "shared UI"),
     ("src/Arcanum.Presentation/ViewerStoragePaths.cs", _ALL, "viewer settings paths"),
     ("*.csproj", _ALL, "project"), ("*.sln", _ALL, "project"), ("*.props", _ALL, "build settings"), ("*.targets", _ALL, "build settings"),
     ("*.rsp", _ALL, "build settings"), ("global.json", _ALL, "SDK pin"), ("*packages*.lock.json", _ALL, "packages"),

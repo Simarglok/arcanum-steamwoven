@@ -88,6 +88,7 @@ TEXT_FONTS = (
     ("yrsa", "Yrsa[wght].ttf", "yrsa-wght.bin"),
     ("gentium", "GentiumBookPlus-Bold.ttf", "gentium-bold.bin"),
     ("grenze", "Grenze[wght].ttf", "grenze-wght.bin"),
+    ("ebgaramond", "EBGaramond[wght].ttf", "ebgaramond-wght.bin"),  # ARC-UI-6533: two places of the interface (AreaHdFontPlaces.ProjectFiles)
 )
 TEXT_FONT_ROOT = Path("assets/fonts")
 TEXT_FONT_TARGET = "hd-text"

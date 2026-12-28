@@ -141,7 +141,7 @@ class BitmapFace:
         self.art = art
         # `cut` takes off the faint haze around the redraw's letters before any gain (levels)
         self.images = {index: image.point(levels(cut)) for index, image in images.items()} if images is not None and cut else images
-        self.strength = strength  # the viewer's area copy of an HD font with its cover multiplied (AreaArtFontFace.Strength, ART 27 and 327)
+        self.strength = strength  # the viewer's area copy of an HD font with its cover multiplied (AreaHdFontVariant.Gain)
         x = art.frames[ord("x") - 31]
         rows = np.nonzero(np.frombuffer(x.red, np.uint8).reshape(x.height, x.width).max(axis=1) >= 128)[0]
         self.baseline = int(rows.max()) + 1  # original rows from the line's top

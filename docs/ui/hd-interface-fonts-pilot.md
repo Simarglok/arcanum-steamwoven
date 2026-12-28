@@ -2,8 +2,8 @@
 
 Issue [#6519](https://github.com/Simarglok/arcanum-steamwoven/issues/6519), part of the Steamwoven interface epic
 [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446). It follows the path of the [text font pilot](hd-text-fonts-pilot.md)
-(ART 229) for the eight fonts that still use the Codex redraw. **The game is not changed**; the viewer still draws the fonts of the
-[font note](steamwoven-interface-fonts.md).
+(ART 229) for the eight fonts that still use the Codex redraw. The game draws the choice since ARC-UI-6533
+([font note](steamwoven-interface-fonts.md#the-fonts-of-the-places-arc-ui-6533)); this page keeps the comparison.
 
 **Owner's request (2026-12-28):** find similar ready fonts for the Codex ones, take the nearest, and compare original, Codex and found fonts.
 The measure is the original: the owner wants strokes thinner than the older HD fonts (2026-11-19), but not paler than the original.
@@ -96,7 +96,7 @@ allowed; not sold alone; a changed version may not use a Reserved Font Name). Pa
 
 Taken on 2026-12-28 from the pinned commit into the ignored `local/font-pilot/fonts/`, for comparison only. **The project's MIT licence does not cover any of these fonts**: each stays under
 its own SIL Open Font License 1.1, which allows non-commercial and commercial use, passing on with a program and changes (a changed version stays under the OFL and drops a Reserved Font Name).
-The chosen one, EB Garamond (ART 28 and 483), goes into git with its `OFL.txt` and an entry in `THIRD-PARTY-NOTICES.md` in the wiring task.
+The chosen one, EB Garamond (ART 28 and 483), is in git with its `OFL.txt` ([`assets/fonts/ebgaramond/`](../../assets/fonts/ebgaramond/README.md), ARC-UI-6533).
 
 ### Rejected
 

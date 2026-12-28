@@ -474,6 +474,7 @@ public static class AreaInterfaceArt
             }
             // ARC-UI-4283: the text font (art 229) is the one the HD text font replaces while the HD interface is on.
             if (AreaHdText.IsTargetArt(number, name)) AreaHdText.Mark(frames);
+            AreaHdFontPlaces.Mark(frames, number, name);
             return new(number, AreaInterfaceArtStatus.Ready, name, frames, $"{path} {count} frames", metadata.Header.FramesPerSecond,
                 identity);
         }
