@@ -44,12 +44,14 @@ internal interface IDropPort
 /// <summary>An item that entered a junk pile: a stack that <paramref name="Joined"/> another is destroyed once its script has run.</summary>
 internal readonly record struct PileEntry(string Entity, string Pile, bool Joined);
 
-/// <summary>Where an item that was dropped comes to lie: in a junk pile, in a stack of its kind there, or loose. It holds no state of its own.</summary>
+/// <summary>Where an item that was dropped comes to lie: in a junk pile, in a stack of its kind there, or loose. All it holds is which emptied stacks wait for their script.</summary>
 internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory, IDropPort session)
 {
     private readonly SessionCore _core = core;
     private readonly InventoryDomain _inventory = inventory;
     private readonly IDropPort _session = session;
+    // Stacks whose units already joined another, until their script has run and they are destroyed: a placement a script leads to must not take them for coins that lie there.
+    private readonly HashSet<string> _joined = new(StringComparer.Ordinal);
 
     /// <summary>
     /// ARC-WORLD-063: the drop's placement (0x466E50 → 0x466EF0, ledger JP1–JP3): an item the session laid on the ground at
@@ -67,7 +69,7 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
         if (_inventory.Objects.PileOf(entity) is not null) return;
         var (width, height) = _session.GridSize(entity);
         var piles = _inventory.Objects.Piles.Where(pile => pile.Map == map && pile.Cell == cell).ToArray();
-        var loose = _session.LooseAt(map, cell).Where(item => item != entity && notYetDropped?.Contains(item) != true).ToArray();
+        var loose = _session.LooseAt(map, cell).Where(item => item != entity && !_joined.Contains(item) && notYetDropped?.Contains(item) != true).ToArray();
         // At the bound of the session's records every stack stays an item of its own: no coin is lost.
         var merges = _session.CanMerge(loose.Length + 1);
         var placement = JunkPileRules.Place(
@@ -86,10 +88,14 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     // The scripts run after the whole placement, so a script that takes an item out of the pile, or dissolves the pile, finds it complete. A stack that joined another is destroyed whatever its script did (0x43CCA0).
     private void RunEntries(List<PileEntry> entries, SessionMapId map, ISessionItemScriptHost? scripts)
     {
+        foreach (var entry in entries)
+            if (entry.Joined) _joined.Add(entry.Entity);
         foreach (var (entity, pile, joined) in entries)
         {
             if (joined ? _session.Lies(entity) : _inventory.Objects.PileOf(entity)?.Entity == pile) _session.RunInsertItem(entity, pile, map, scripts);
-            if (joined) _session.Destroy(entity);
+            if (!joined) continue;
+            _joined.Remove(entity);
+            _session.Destroy(entity);
         }
     }
 

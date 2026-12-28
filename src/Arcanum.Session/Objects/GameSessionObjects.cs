@@ -696,8 +696,10 @@ public sealed partial class GameSessionOwner
         if (applied.Disposition == GameSessionDisposition.Changed && walk is not null && linePlan is null)
         {
             var later = walk.Where(step => step.Fate != SpillFate.Destroyed).Select(step => step.Entity).ToHashSet(StringComparer.Ordinal);
+            var gone = TakenAwaySince(walk.Select(step => step.Entity));
             foreach (var step in walk)
             {
+                if (gone(step.Entity)) continue;
                 if (step.Fate == SpillFate.Destroyed) { DestroyObject(step.Entity); continue; }
                 later.Remove(step.Entity);
                 if (step.Placed is { } placed)

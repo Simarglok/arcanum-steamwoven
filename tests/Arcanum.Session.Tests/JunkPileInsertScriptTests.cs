@@ -189,4 +189,38 @@ public sealed class JunkPileInsertScriptTests
         Drop(owner, "cup");
         Assert.AreEqual(("idol cup", 2), (Piled(owner), lines.Count), "swept into a new pile it runs once more");
     }
+
+    [TestMethod]
+    public void Coins_that_wait_for_their_script_are_lost_in_no_other_pile_the_script_leads_to()
+    {
+        var (owner, host, _) = Hero(rune: true, gold: true);
+        using var _ = owner;
+        var ran = false;
+        // The rune's script destroys the rune, so the pile dissolves and drops the coins again while the scripted hoard, whose coins they took, still waits for its own script.
+        host.OnScript = () => { if (!ran) { ran = true; owner.DestroyObject("rune"); } };
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.DropHeroGold(owner.Version, 10, GoldPile).Disposition);
+        var view = owner.QueryMapInventory(Exterior)!;
+        Assert.AreEqual(55, view.Ground.Select(lying => lying.Item).Concat(view.JunkPiles.SelectMany(pile => pile.Items)).Sum(item => item.Facts.Quantity ?? 0), "40, 5 and the 10 dropped");
+        Assert.AreEqual((375, true), (owner.QueryGold(), owner.IsItemDestroyed("hoard")));
+    }
+
+    [TestMethod]
+    public void An_item_of_a_destroyed_or_broken_container_that_a_script_destroyed_before_its_turn_is_not_laid_down()
+    {
+        foreach (var broken in new[] { false, true })
+        {
+            using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+            SessionItemFacts Kept(int prototype, params int[] scripts) => Facts(SessionItemType.Generic, prototype, scripts: scripts) with { Invulnerable = true };
+            Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new([new("crate", SessionHolderKind.Container, false, false, [], ["a", "b", "c"])],
+                [new("a", Kept(5650), null), new("b", Kept(5651, SessionScriptPoint.InsertItem), null), new("c", Kept(5652), null)])).Failure);
+            var host = new RemoveItemScriptTests.Host(owner);
+            host.Slots[("b", SessionScriptPoint.InsertItem)] = InsertScript;
+            host.Programs[InsertScript] = Program(C(ScrCatalogue.Action.ReturnRunDefault));
+            host.OnScript = () => { if (!owner.IsItemDestroyed("a")) owner.DestroyObject("a"); };
+            owner.StandingItemScripts = () => host;
+            var done = broken ? owner.DamageObject(owner.Version, ObjectDamageStateTests.Target("crate", Arcanum.Simulation.Combat.DamageableObjectKind.Container, with: b => b with { Cell = There }), 1000).Disposition : owner.DestroyMapContainer(owner.Version, Exterior, "crate", There, junkPile: false).Disposition;
+            Assert.AreEqual(GameSessionDisposition.Changed, done);
+            Assert.AreEqual((true, "c b"), (owner.IsItemDestroyed("a"), Piled(owner)), broken ? "broken" : "destroyed");
+        }
+    }
 }
