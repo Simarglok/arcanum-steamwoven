@@ -320,7 +320,7 @@ public partial class TerrainViewerApp
         if (_inventoryPanel is not null) return;
         _inventoryPanel = new AreaInventoryPanel { InterfaceRules = () => _areaSession?.Rules.Interface }; AddChild(_inventoryPanel); _inventoryPanel.DiagnosticSwitch = DebugMode;
         _inventoryPanel.CloseRequested += EndInventory;
-        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) _sound.TakeByClick(item, TakeFromBody); };
+        _inventoryPanel.TakeRequested += item => { if (!ContentsWindow) _sound.TakeByClick(item, taken => TakeFromBody(taken)); };
         _inventoryPanel.TakeAllRequested += () => { if (!ContentsWindow) TakeAllFromBody(); };
         _inventoryPanel.ArrangeRequested += ArrangeFromWindow;
         _inventoryPanel.StatRequested += ShowStatLines;
