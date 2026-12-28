@@ -46,10 +46,11 @@ public static class AreaCompanionPlacement
     /// <summary>
     /// The place the hero's new companion joined from (ARC-WORLD-5873): where the AI host walked or turned it on <paramref name="map"/>, while no companion cell is recorded for it. The join (0x45DE90) writes neither
     /// the location nor the rotation. The first placement recorded (<see cref="Edits(AreaCompanionTemplate, SessionMapId, CellCoord, NeighborDirection)"/>) takes the walked place away, so only a join finds one (or, once, a save from before this rule whose companion stands as its map data has it). Null for a
-    /// free NPC and for a critter the session created, which keeps starting from its template (its walked place is the session's only record of where it stands).
+    /// free NPC. A critter the session created keeps its walked place, the session's record of where it stands: every companion record writes it too, and the host's record (<see cref="GameSessionOwner.RecordNpcPlace"/>) takes the companion cell away, so the
+    /// one found here is always its present one (ARC-WORLD-6229).
     /// </summary>
     internal static (CellCoord World, NeighborDirection Facing)? JoinedFrom(GameSessionOwner session, AreaCompanionTemplate template, SessionMapId map) =>
-        !template.Created && map == template.Home && session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free
+        map == template.Home && session.QueryCompanion(template.Entity).Standing != CompanionStanding.Free
             && Where(session, template.Home, template.Entity) is { Error: null, Placement: null } where && where.Map == map
             && session.QueryNpcPlace(template.Entity) is { } place && place.Map == map ? (place.World, place.Facing) : null;
 

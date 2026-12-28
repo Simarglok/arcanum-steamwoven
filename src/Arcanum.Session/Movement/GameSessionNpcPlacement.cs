@@ -82,15 +82,21 @@ public sealed partial class GameSessionOwner
     /// lists it. A value already recorded is no change. The place is saved with the session, so a load, a map change or a window move stands the NPC
     /// where it was left; an entity that is not a mobile object (`oid:`) or a cell or facing outside the packing is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>).
     /// ARC-RENDER-5384: <paramref name="offset"/> is the pixel offset kept with the place in the same change; null leaves the field as it is.
+    /// A critter the session created that is walked by the host after it left the party loses the companion cell it had there, so its next join and the residency read this place (ARC-WORLD-6229); a map NPC's group keeps driving it by that cell.
     /// </summary>
     public GameSessionMutationResult RecordNpcPlace(GameSessionVersion expected, SessionMapId map, string entity, CellCoord world, NeighborDirection facing, (int X, int Y)? offset = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
         if (!SessionValidation.Entity(entity) || !entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal) || !SessionNpcPlacement.Fits(world, facing) || offset is { } far && !SessionNpcOffset.Fits(far)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (offset is { } kept)
-            return ApplyChanges(expected, null, [new(map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing)), new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept))]);
-        return SetMapChange(expected, map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing));
+        var place = new MapChangeEdit(map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing));
+        var companionCell = MapChangeKey.ForEntity(entity, CompanionCellProperty);
+        var created = SessionCreatedObject.KindOf(entity) == SessionCreatedKind.Critter && QueryMapChange(map, companionCell) is not null;
+        if (offset is null && !created) return SetMapChange(expected, map, place.Key, place.Value!.Value);
+        List<MapChangeEdit> edits = [place];
+        if (offset is { } kept) edits.Add(new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept)));
+        if (created) edits.Add(new(map, companionCell, null));
+        return ApplyChanges(expected, null, edits);
     }
 
     /// <summary>The place recorded for the NPC, or null when none is (it stands on its map data's cell) or the value is unreadable.</summary>
