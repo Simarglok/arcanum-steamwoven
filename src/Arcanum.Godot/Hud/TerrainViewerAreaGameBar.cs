@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
     private ObjectMark? _gameClockSession;
     private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
-    internal string? ClockLineForSelfTest { get; private set; }
+    internal string? ClockLineForSelfTest { get; private protected set; }
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
     /// them. ARC-UI-3623: off while F10 has hidden the bar. The dialog start's description is made only then (0x567460); the viewer asks the same of the barter window's still pointer (PROJECT).</summary>
@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
             HideSpellBar();
             HideWeaponBar();
             HideSkillBar();
-            HideQuantityPane();
+            SyncQuantityOffBar();
             HideOrderLine();
             HideMapNoteEntry();
             return;
@@ -78,6 +78,7 @@ public partial class TerrainViewerApp
         if (_gameBarPanel is null)
         {
             _gameBarPanel = new AreaGameBarPanel(); AddChild(_gameBarPanel);
+            _gameBar.Refuses = _messageLog.Refuses = () => AnotherHasTheTurn;
             _gameBarPanel.Effect += GameBarEffect;
             _gameBarPanel.PointerMoved += GameBarPointerMoved;
         }
@@ -142,7 +143,7 @@ public partial class TerrainViewerApp
         SyncBarCounters();
         SyncFateCounter();
         SyncSkillBar();
-        SyncQuantityPane();
+        SyncQuantityPane(_gameBarPanel._strips[AreaBarStrip.Bottom]);
         SyncOrderLine();
         SyncMapNoteEntry();
     }
@@ -159,12 +160,12 @@ public partial class TerrainViewerApp
         _gameClock.Tick(session.QueryClockSnapshot().GameTimestampMs);
     }
 
-    /// <summary>ARC-UI-1111 (GB11): the click on the clock writes its time and date as a hover entry of the message log: "Time: hh:mm:ss",
-    /// three spaces, "Date: d/m/y" in the system's date order. The original runs this whatever the bar mode; the bars' own hiding
-    /// under the other windows and the dialog's hook (ARC-UI-2024) are the only guards here.</summary>
-    private protected void ClockButton()
+    /// <summary>ARC-UI-1111 (GB11): the pointer entering the clock writes its time and date as a hover entry of the message log: "Time: hh:mm:ss",
+    /// three spaces, "Date: d/m/y" in the system's date order, once for each entering: it keeps the second of the entering while the pointer
+    /// rests. Another's turn stops it in <see cref="AreaGameBar.Enter"/>, the dialog's hook (ARC-UI-2024) here, a pane and the 3 s rule in the log.</summary>
+    private protected void WriteClockLine()
     {
-        // ARC-UI-2024 (DB2): the dialog's hook consumes the clock press too (the bars stay under the dialog).
+        // ARC-UI-2024 (DB2): the dialog's hook consumes the clock's event too (the bars stay under the dialog).
         if (ConversationOpen) return;
         if (_areaSession is not { } session || _gameBarContent is not { } content) return;
         var snapshot = session.QueryClockSnapshot();
@@ -189,6 +190,7 @@ public partial class TerrainViewerApp
     {
         foreach (var id in effect.Sounds) PlayBarSound(id, "bar button");
         if (effect.HoverChanged) GameBarHover();
+        if (effect.WritesClock) WriteClockLine();
         if (effect.Act is { } button) RunBarButton(button, effect);
         if (effect.Sounds.Count > 0 || effect.Act is not null) RefreshAreaStatus();
     }
@@ -231,7 +233,6 @@ public partial class TerrainViewerApp
                 if (AreaGameBarRules.FateRefusal(_fate.Active, _fate.IsOpen, BarSurfaces()) is { } fate) _gameBarNotice = fate;
                 else _fate.Toggle("button");
                 break;
-            case AreaBarButton.Clock: ClockButton(); break;
             case AreaBarButton.Sleep:
                 // ARC-WORLD-1160: the bar button runs the same opener as the key S (its own decision answers a dead or unconscious hero).
                 // A dead hero gets nothing from the opener, even the close.
@@ -281,7 +282,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-023: the bar's hover name is a hover entry of the message log (GB5, ML2): written when the pointer enters a
-    /// button and again on each move while it is there, shown only in the message mode and when no entry was stored in the last 3 s;
+    /// button and again on each move while it is there (the original: at each rest of 36 ms, R6445-5, not done), shown only in the message mode and when no entry was stored in the last 3 s;
     /// leaving the button takes it away.</summary>
     private void GameBarHover()
     {
@@ -292,7 +293,7 @@ public partial class TerrainViewerApp
 
     private void GameBarPointerMoved(Vector2 screen)
     {
-        if (_gameBar.HoverMessage is not null) GameBarHover();
+        if (_gameBar.HoverMessage is not null && !AnotherHasTheTurn) GameBarHover();
         // A move over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); a move above it
         // gives the spells or skills pane's window to the log (0x54B7C0), not the weapon's spells.
         var down = _gameBar.IsOn(AreaBarButton.Spells) || _gameBar.IsOn(AreaBarButton.Skills);

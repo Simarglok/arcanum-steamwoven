@@ -1390,7 +1390,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   instead of the diagnostic row ([QW3a](../research/ledger/ui-audio.md#quantity-window-arc-ui-029); `QuantityPaneRules`, `AreaQuantityPaneView`): the background art 298 over the message
   window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which sound on the press; up and down count on the press and at each repeat while held, ARC-UI-5598, the rest act on the release over them), the kind's icon at (269, 534) (an item art of
   place 2, `item_paper.mes`: gold, or the stack's ammunition type; none for a type the pane leaves unset) and the count in the roller font (art 25, black) at (404, 545), six
-  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; without the bars, or when the background, any of the five buttons or the count's font did not read, it is the question as before.
+  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; when the background, any of the five buttons or the count's font did not read, it is the question as before. The opening shop has no bars, so the same pane stands in the menu's bottom strip, cut to the hole between the menu's strips (R6394-1, ARC-UI-6394). Over a bar F10 hid the row waits unseen outside the window, which stands still.
   The pane draws the Legacy art and, with the HD profile, the HD frames of the arts that have them; with the Generated profile the background and the three buttons 299, 33 and 32 are generated chrome ([S15](hd-interface-density.md#viewer-slice-s15-arc-ui-1818), ARC-UI-1818); the icon, the + and − buttons and the count stay pictures. The self-test takes 2 of 12 synthetic arrows by keypad and buttons, cancels with Escape, and drops 1 of the 2
   (`ARC-UI-029 self-test quantity`); the native smoke drops one unit of an ammunition stack of the hero's
   through its *Drop* button, keypad 1 and Enter, and takes it back (`ARC-UI-029 native-smoke quantity PASS`; the crash site holds no
@@ -3082,7 +3082,7 @@ needs its `-fullscreen` start option; the viewer toggles in every run, in both r
   health and fatigue (under a dialog too) and the world has the whole window, as it does under the bars.
 - The window modes 4, 5, 7–11, 14, 15, 19 and 20 (barter, world map, logbook, inventory, sheet, loot, steal, schematics,
   reading, identify and repair) bring a hidden bar back while they are open; the quantity picker over barter, inventory,
-  loot or steal keeps it, and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
+  loot or steal keeps it (hidden by F10 inside such a window it comes back with the question in Steamwoven and only after the answer under the Original rules, R6394-2), and a spell, skill or item target over the inventory hides it while targeting. Dialog and sleep do
   not bring it back. `InterfaceBarVisibility` (`Arcanum.World`) follows the mode stack's steps.
 - M and K work over a hidden bar (ARC-UI-3741, IB6): the key that opens a pane brings the bar back, the same key's close
   hides it again; a pane closed another way (its button, a window) leaves the bar shown. F10 over an open pane hides it with
@@ -3175,20 +3175,21 @@ The top strip's clock window, as the 1.0.7.4 executable draws and answers it (le
   period, counted from the last refresh and not on the hour; a late refresh happens once and a jump of many hours refreshes once). A
   new session (a new game, a load, a quick load) starts the chain with a refresh (for a load this follows the interface being made again, an inference, GB10). The chain runs under the session also while the bars
   are hidden. The face is not saved.
-- **The click.** The window is an invisible silent push button (no press or release sound). Its release over it writes a hover entry of
+- **The pointer over it.** The window is an invisible silent push button (no press or release sound). The pointer entering it writes, once, a hover entry of
   the [message log](#message-log-arc-ui-023) (never stored, shown only in the message mode and when no entry was stored in the last
   3 s): `<message 22>: hh:mm:ss   <message 23>: d/m/y` (the installed texts read "Current Time" and "Current Date"; the project's "Time"
   and "Date" stand in without the game's file), the date with no padding, in the order of the system's short date pattern (the
-  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does); entering it
-  writes nothing, and the clock has no name of its own. It opens no menu.
-- **Not modelled.** The original ignores every mouse event on another combatant's turn of a turn-based round, the clock's press
-  too (GB12); the viewer gates none of the bar buttons so. A window made again with the offset it last drew stays blank in the
+  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does). The line
+  keeps the second of the entering; a click writes nothing more and opens no menu (ARC-UI-6445, [R6445](../research/ledger/ARC-UI-6445.md)).
+- **Another combatant's turn.** In a turn-based round the buttons of the bars only sound then and the clock writes nothing, as in the original
+  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer. The bars' keys do nothing then either ([R6444](../research/ledger/ARC-UI-6444.md)).
+- **Not modelled.** A window made again with the offset it last drew stays blank in the
   original (GB8); the viewer redraws. The viewer's compact panel (shown while the bars are not drawn) has no clock; whether the original's compact interface keeps one was not read.
 
 Tests `AreaGameClockTests` (layout, moon phases, offsets over a day, slices, the refresh chain, the silent button, the text and date
 orders; with `DAT_ROOT` the arts' sizes in `AreaGameBarTests`). Native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints
-`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer over
-it writes no name, a press writes nothing and the release writes the line with the game's two labels and the day/month/year order,
+`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer
+entering it writes the line with the game's two labels and the day/month/year order, a click and a move on it write nothing more,
 no sound plays, leaving it clears the entry, and an hour of game time later the window refreshes once. `ARC_AREA_BAR_CAPTURE=PREFIX`
 also saves the strip with and without the window and at three later hours for a graphics report (local files, never committed).
 
@@ -3293,7 +3294,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   a map change. Owner look check: the arrows in a play session (separate, not a gate).
 - **Button names.** The pointer entering a bar button and every move while it is there write the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
-  no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
+  no entry was stored in the last 3 s (real time). Leaving the button takes the name away. The original writes it only when the pointer has rested 36 ms ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
 - **Panes.** While Spells (the spell pane, `M`) or Skills is down the window belongs to that pane and draws nothing of the log
   (since ARC-UI-053 the spell pane is drawn there as the original's bar mode 1, with its art, college buttons and spell icons:
   [spell pane](../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053), and since ARC-UI-1113 the skill pane as bar mode 2: [skill pane](../world/spell-cast-host.md#the-skill-pane-in-the-bottom-strip-arc-ui-1113)). A new stored entry puts the

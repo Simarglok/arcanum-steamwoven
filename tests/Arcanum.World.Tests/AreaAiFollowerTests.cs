@@ -280,6 +280,12 @@ public sealed class AreaAiFollowerTests
         host.Perform(companion);
         Assert.AreEqual(GoalType.Follow, host.RunOf(companion)?.Bottom.Goal, host.TraceOf(companion)?.Perform);
         Assert.IsTrue(host.Holds(companion) && host.FastWalk(companion));
+        // Ledger ES11: a landing on the same map retires the host: the walk ends, a lasting effect on the companion goes on.
+        var candy = new AreaEyeCandyHost(session, _ => new(0x1100, Arcanum.Data.Magic.SpellEyeCandyFlags.Foreground | Arcanum.Data.Magic.SpellEyeCandyFlags.Animates | Arcanum.Data.Magic.SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0),
+            (_, _) => new(4, 2, 100, 0, true, true), (low, _) => low);
+        Assert.IsTrue(candy.Play(companion, 11, 0, 7));
+        host.Retire();
+        Assert.AreEqual((GoalType.EyeCandy, 7), session.QueryGoals().RunsOf(companion).Select(r => (r.Bottom.Goal, r.Top.EyeCandy!.Tag)).Single());
     }
 
     [TestMethod]
@@ -1639,16 +1645,29 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
-    public void Next_to_the_enemy_past_a_corner_object_there_is_no_first_step_and_no_route()
+    public void Next_to_the_enemy_past_a_corner_object_it_is_in_range_and_there_is_no_route()
     {
-        // The companion stands diagonally next to the enemy, a scenery object on one corner of the diagonal: the first step is not
-        // clear and the approach gives no route for a target next to the walker (ledger AP1, AP2), as in the original.
+        // The companion stands diagonally next to the enemy, a scenery object on one corner of the diagonal: the range test counts only walls
+        // (0x425840, ledger R6276-4), and the approach gives no route for a target next to the walker (AP2), as in the original.
         var (_, host, _, enemy, companion) = Open(companionAt: new(11, 21), corner: new(11, 20));
-        Assert.IsFalse(host.FirstStepClear(companion, enemy, false), "the diagonal past the corner object is not a clear first step");
+        Assert.IsTrue(host.FirstStepClear(companion, enemy, false), "the object on the corner does not count");
         Assert.IsNull(host.PlanPath(companion, new AiPathRequest(AiPathKind.Attack, enemy, null, 1, false, false)), "no route next to the target (AP2)");
         // Without the corner object the diagonal is clear: the enemy's own T0 record on its cell does not block (AP1, the target no-block).
         var (_, open, _, _, next) = Open(companionAt: new(11, 21));
         Assert.IsTrue(open.FirstStepClear(next, enemy, false));
+    }
+
+    [TestMethod]
+    public void A_door_that_does_not_open_is_in_the_way_of_the_range_test_in_Steamwoven_only()
+    {
+        foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+        {
+            // Two tiles from the enemy on a straight line, a locked door on the first tile's edge.
+            var at = new CellCoord(EnemyCell.X, EnemyCell.Y + 2);
+            var edge = (int)Arcanum.Simulation.Navigation.RoutePlanner.Toward(at, EnemyCell);
+            var (_, host, _, enemy, companion) = Open(companionAt: at, wall: (at, edge), mode: mode);
+            foreach (var flight in new[] { false, true }) Assert.AreEqual(mode == RuleMode.Original, host.FirstStepClear(companion, enemy, flight), $"{mode}, flight {flight}");
+        }
     }
 
     [TestMethod]

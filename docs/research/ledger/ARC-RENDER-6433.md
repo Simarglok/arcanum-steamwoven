@@ -9,7 +9,7 @@ Source: [#6433](https://github.com/Simarglok/arcanum-steamwoven/issues/6433). It
 | R6433-3 | the same, inside a range | The scan of the view counts, as for the bodies: rows, tiles, the tile's list. | Original |
 | R6433-4 | under ring 0x43C5C0 (99,999,999), over ring and highlight 0x43C690 (0x7FFFFFFF) | The under ring lies over the underlays and under every body; the over ring and the highlight lie over the foreground parts. | Original |
 | R6433-5 | installed lists | Entries with an underlay, a background, a foreground: spells 21, 167, 341; scripts 29, 16, 46; traps 0, 2, 13; hits (blood) 0, 0, 11; weapons 0, 31, 34 (`SpellEyeCandyRealDataTests`). | Census |
-| R6433-6 | the same, several parts of one owner; play 0x4CCF70 | A part takes the first free slot from 0. Underlays are queued from slot 0 to 3, foreground and background parts from slot 6 down to 0, so of two foreground parts the older lies on top. | Original; ours puts the newer on top ([#6439](https://github.com/Simarglok/arcanum-steamwoven/issues/6439)) |
+| R6433-6 | the same, several parts of one owner; play 0x4CCF70 | A part takes the first free slot from 0. Underlays are queued from slot 0 to 3, foreground and background parts from slot 6 down to 0, so of two foreground parts the older lies on top. | Original (kept since [ARC-RENDER-6439](ARC-RENDER-6439.md)) |
 
 **What the game draws.** `AreaPartOrder` (World) puts the parts into the view's order for the canvas; `ViewerEyeCandy` names each part's place and owner. There is no rule mode: both draw so.
 

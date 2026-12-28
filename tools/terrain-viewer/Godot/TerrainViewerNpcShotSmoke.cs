@@ -71,7 +71,8 @@ public partial class ViewerToolsApp
             Require(host is not null && session.QueryAiTick(entity) is not null, "the AI host is built and the archer has its AI tick");
             session.Heal(session.Version, shooter.Target.Build.Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
             host!.HeroAttacked(entity);
-            _npcShotLaunchesForSelfTest.Clear();
+            // Both lists outlive the session reset between stages, and the shot numbers start again with it: an earlier stage's strike would pass for this shot's.
+            _npcShotLaunchesForSelfTest.Clear(); _npcShotStrikesForSelfTest.Clear();
             var hitSounds = _cuePlays.GetValueOrDefault("npc attack");
 
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);

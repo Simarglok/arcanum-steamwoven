@@ -42,7 +42,7 @@ public sealed class NpcFastWalkTests
 
     // The window test comes before the row: a window on its first tile is jumped as on any walk, a later one is not asked in Original.
     [TestMethod]
-    [DataRow(true, 11, "ap -2,step 11,10")]
+    [DataRow(true, 11, "step 11,10")]
     [DataRow(true, 12, "ap -2,ap -2,ap -2,jump 12>13,ap -2,ap -2")]
     [DataRow(false, 11, "ap -2,step 11,10")]
     [DataRow(false, 12, "ap -2,jump 10>11,ap -2,step 12,10")]

@@ -58,6 +58,8 @@ internal interface IEyeCandyPort
     HashSet<string> GroundReported { get; }
     /// <summary>The decoded frames of the shown map, with those added after the load.</summary>
     IReadOnlyDictionary<AreaFrameKey, DecodedAreaFrame> AreaFrames();
+    /// <summary>The bodies on the ground drawn from extra art (what lies away from its data's tile, what the session made), by the key they are drawn under.</summary>
+    Dictionary<AreaObjectKey, AreaDrawCommand> GroundBodies { get; }
     /// <summary>All moving bodies of a frame, those of the eye candy among them.</summary>
     IReadOnlyList<AreaDrawCommand>? AreaMovingCommands();
 }
@@ -76,7 +78,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
     private readonly IEyeCandyPort _client = client;
 
     /// <summary>One part set the draw places: the run it came from, its owner, entry, art, parts and frames.</summary>
-    private readonly record struct EyeCandyDraw(string Label, string Object, int Index, uint Art, EyeCandyParts Parts, int Frame, int BackgroundFrame);
+    private readonly record struct EyeCandyDraw(string Label, string Object, int Index, uint Art, EyeCandyParts Parts, int Frame, int BackgroundFrame, EyeCandyPlaces Places);
 
     internal Dictionary<AreaObjectKey, AreaDrawCommand> _eyeCandyBodies = [];
     // Smoke seam: the entries drawn.
@@ -280,7 +282,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
         if (_scene.Area is { } area && _scene.Session is { } owner && _client.ExtraArt() is { } extra)
         {
             var frames = (AreaFrameOverlay)_client.AreaFrames();
-            var draws = (ShownEyeCandyHost?.Shown() ?? []).Select(o => new EyeCandyDraw($"r{o.Handle.Slot}.{o.Handle.RunId}", o.Owner, o.Eye.Entry, o.Eye.Art, o.Parts, o.Eye.Frame, o.Eye.BackgroundFrame));
+            var draws = (ShownEyeCandyHost?.Shown() ?? []).Select(o => new EyeCandyDraw($"r{o.Handle.Slot}.{o.Handle.RunId}", o.Owner, o.Eye.Entry, o.Eye.Art, o.Parts, o.Eye.Frame, o.Eye.BackgroundFrame, o.Places));
             foreach (var shown in draws)
             {
                 if (EyeCandyCell(owner, shown.Object) is not { } cell) continue;
@@ -295,10 +297,13 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                 // The key the owner's body is drawn under: scenery and markers the session created have a row, but are drawn as placed things.
                 var drawnAs = shown.Object == SessionSpellCaster.Hero ? TerrainCanvas.ActorSentinel
                     : row is not null && SessionCreatedObject.KindOf(shown.Object) is not (SessionCreatedKind.Scenery or SessionCreatedKind.EyeCandy) ? row.Key : TerrainViewerApp.PlacedKey(area.Snapshot.RuntimeMap, shown.Object);
-                foreach (var (variant, placed, place) in new[] { (EyeCandyVariant.Underlay, shown.Parts.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Parts.Background, AreaPartPlace.BeforeOwner),
-                    (EyeCandyVariant.Foreground, shown.Parts.Foreground, AreaPartPlace.OverAll) })
+                // What only lies on a tile keeps no wading flag: its drawn body tells. The hero and the critters keep one, which the canvas draws them by.
+                if (shown.Object != SessionSpellCaster.Hero && row is not { Type: 16 } && SessionCreatedObject.KindOf(shown.Object) is not SessionCreatedKind.Critter)
+                    flags = AreaWading.OfDrawn(flags, _client.GroundBodies.GetValueOrDefault(drawnAs));
+                foreach (var (variant, slot, place) in new[] { (EyeCandyVariant.Underlay, shown.Places.Underlay, AreaPartPlace.UnderAll), (EyeCandyVariant.Background, shown.Places.Background, AreaPartPlace.BeforeOwner),
+                    (EyeCandyVariant.Foreground, shown.Places.Foreground, AreaPartPlace.OverAll) })
                 {
-                    if (!placed) continue;
+                    if (slot < 0) continue;
                     // Animated parts follow the goal; a foreground beside an underlay stays at frame 0 (only the underlay animates).
                     var frame = variant == EyeCandyVariant.Underlay || variant == EyeCandyVariant.Foreground && shown.Parts.AnimatesForeground
                         ? shown.Frame : variant == EyeCandyVariant.Background && shown.Parts.AnimatesBackground
@@ -319,7 +324,7 @@ internal sealed partial class ViewerEyeCandy(ViewerScene scene, IEyeCandyPort cl
                     var translucent = EyeCandyArt.Translucent(aid);
                     var at = command.Destination;
                     var full = command with { Destination = new(at.X + offsetX, at.Y + offsetY, at.Width, at.Height), MapX = order.MapX, MapY = order.MapY, SecondRank = order.Second,
-                        FirstRank = order.First, Place = place, PartOwner = drawnAs, Additive = translucent, Unlit = translucent };
+                        FirstRank = order.First, Place = place, PartOwner = drawnAs, PartSlot = slot, Additive = translucent, Unlit = translucent };
                     bodies[key] = AreaOverlayPartRules.PlacePart(full, scale, percent, flags, variant == EyeCandyVariant.Underlay, owner.Rules.Magic.ShrunkUnderlayIsCropped);
                     _eyeCandyDrawnForSelfTest.Add(shown.Index);
                 }

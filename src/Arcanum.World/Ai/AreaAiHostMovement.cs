@@ -111,20 +111,11 @@ public sealed partial class AreaAiHost
             ProwlingTraining: prowling ? NpcSkill(id, Skill.Prowling)?.Training ?? SkillTraining.None : SkillTraining.None);
     }
 
-    /// <summary>The terrain step from the object's tile toward the other's: walls, doors and objects other than critters decide
-    /// (inference: the step test 0x425130 measures the way, the occupants are the walk's own test). ARC-WORLD-115 (ledger AP1: the
-    /// target is made no-block for the test, other critters still block): the walker's overlay toward the target
-    /// (<see cref="Occupancy"/>: the target's T0 record and every moved record away, the live cells of the hero, the companions and the
-    /// other movers held). Before, an attacker next to an NPC standing on its own record's cell read that record as an object in its
-    /// way, so its approach found no first step and no path.</summary>
-    public bool FirstStepClear(string id, string toward, bool ignoreTarget)
-    {
-        if (Tile(id) is not { } from || Tile(toward) is not { } to) return false;
-        if (from == to) return true;
-        var chart = ToChart(from);
-        var direction = RoutePlanner.Toward(chart, ToChart(to));
-        return new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord).Assess(chart, direction) == RouteStepVerdict.Open;
-    }
+    /// <summary>The step half of the range test (0x425840, ledger R6276-4): no wall on the first step toward the target and no blocked terrain under it (<see cref="AreaRouteSource.RangeStepClear"/>). A door that is the target itself never counts, or no lock could be picked from outside. The overlay is the walker's toward the
+    /// target (ledger AP1: the target is made no-block for the test). The flight asks the same as every other goal, so <paramref name="ignoreTarget"/> changes nothing here.</summary>
+    public bool FirstStepClear(string id, string toward, bool ignoreTarget) =>
+        Tile(id) is { } from && Tile(toward) is { } to && new AreaRouteSource(Steps, _scene.Chart, OccupancyOnce(id, toward), PassagesFor(id), dead: DeadRecord)
+            .RangeStepClear(ToChart(from), ToChart(to), _session.Rules.Navigation.RangeTestPassesLockedDoors || _scene.ObjectFacts(toward)?.Type == 1);
 
     /// <summary>The path of an NPC's walk. The attack's approach never asks for the request's flag 0x10, every other walk does (<see cref="PlansPastCritters"/>).</summary>
     public AiPath? PlanPath(string id, AiPathRequest request) => PlanPath(id, request, touch: true, asksPassing: request?.Kind != AiPathKind.Attack);
@@ -166,44 +157,43 @@ public sealed partial class AreaAiHost
     // ARC-RENDER-5384 (ledger WO6): the planner of goals 3, 4 and 68 for a walker off its tile's centre (<see cref="FacingFirstRoute"/>).
     private AiPath? PlanFacingFirst(string id, AiPathRequest request, CellCoord from, CellCoord to, NeighborDirection facing, bool passes)
     {
-        // A calm walk is not forced through the window ahead of it: it is planned from the tile it is on.
-        if (KeepsFromWindows(id, request) && WindowBetween(from, RoutePlanner.Neighbor(from, facing), id)) return PlanFrom(id, request, from, to, passes, asksPassing: true);
+        // A calm walk is not forced through the window ahead of it, nor one that could take a window into the fire ahead: it is planned from the tile it is on.
+        if (KeepsFromWindows(id, request) && RoutePlanner.Neighbor(from, facing) is var first && (WindowBetween(from, first, id) || JumpsWindows(id) && Burns(id, first))) return PlanFrom(id, request, from, to, passes, asksPassing: true);
         AiPath? path = null;
         return FacingFirstRoute.Steps(from, to, facing, ahead => OnMap(ahead) && RouteSource(id, request, passes).Assess(ToChart(from), facing) == RouteStepVerdict.Open,
             ahead => (path = PlanFrom(id, request, ahead, to, passes, asksPassing: true))?.Steps) is { } steps ? path! with { Steps = steps } : null;
     }
 
-    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes, bool roundWindows = false) =>
-        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target, roundWindows), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id));
+    private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes, WindowPlan windows = default) =>
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target, windows.RoundWindows), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id), refused: windows.RoundFires ? _scene.Shared.Fires(id) : null);
 
     private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
     {
         // ARC-SCRIPT-4144 (Steamwoven): a walk with no way around the living critters is planned past them, as the original plans it.
-        AiPath? Plan(bool roundWindows, out bool metWindow)
+        AiPath? Plan(WindowPlan windows, out bool metWindow)
         {
-            var path = PlanRoute(id, request, from, to, passes, roundWindows, out metWindow);
-            if (path is null && !passes && asksPassing && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id))
+            var path = PlanRoute(id, request, from, to, passes, windows, out metWindow);
+            if (path is null && !passes && asksPassing && !windows.RoundCritters && request.Kind is AiPathKind.Near or AiPathKind.ToTile && MayPassWithoutWayAround(id))
             {
-                path = PlanRoute(id, request, from, to, passes: true, roundWindows, out var metPast);
+                path = PlanRoute(id, request, from, to, passes: true, windows, out var metPast);
                 metWindow |= metPast;
             }
             return path;
         }
-        var path = Plan(KeepsFromWindows(id, request), out var metWindow);
-        // Steamwoven: a calm NPC takes the window after all when there is no other way, not even past a critter in a doorway.
-        if (path is null && metWindow && JumpsWindows(id) && KeepsFromWindows(id, request)) path = Plan(roundWindows: false, out _);
-        return path;
+        var keeps = KeepsFromWindows(id, request);
+        var path = Plan(new(RoundWindows: keeps), out var metWindow);
+        return keeps && JumpsWindows(id) ? ThroughWindowAfterAll(id, request, to, path, metWindow, windows => Plan(windows, out _)) : path;
     }
 
-    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool roundWindows, out bool metWindow)
+    private AiPath? PlanRoute(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, WindowPlan windows, out bool metWindow)
     {
-        var source = RouteSource(id, request, passes, roundWindows);
-        var path = PlanOver(source, id, request, from, to, passes, roundWindows);
+        var source = RouteSource(id, request, passes, windows);
+        var path = PlanOver(source, id, request, from, to, passes, windows);
         metWindow = source.MetWindow;
         return path;
     }
 
-    private AiPath? PlanOver(AreaRouteSource source, string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool roundWindows)
+    private AiPath? PlanOver(AreaRouteSource source, string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, WindowPlan windows)
     {
         RoutePlan plan;
         switch (request.Kind)
@@ -214,7 +204,7 @@ public sealed partial class AreaAiHost
                 plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to));
                 break;
             case AiPathKind.Near:
-                return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
+                return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied, windows.OntoTarget), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
                     ? new([.. near.Select(ToWorld)]) : null;
             case AiPathKind.Escape when request.Straight: return Straight(from, to);
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
@@ -222,7 +212,7 @@ public sealed partial class AreaAiHost
         }
         // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
         if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
-            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, roundWindows) is { } far) plan = far;
+            && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
     }
 
@@ -233,7 +223,7 @@ public sealed partial class AreaAiHost
     public const long FarWalkRetryMs = 30_000;
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again), and whether one met a window its walk goes round (AreaRouteSource.MetWindow).
-    private readonly Dictionary<(string Id, bool Passes, bool RoundWindows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until, bool MetWindow)> _noFarWalk = [];
+    private readonly Dictionary<(string Id, bool Passes, WindowPlan Windows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until, bool MetWindow)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -242,22 +232,23 @@ public sealed partial class AreaAiHost
     private bool ToOwnStandpoint(string id, CellCoord to) =>
         RouteOf(id) is { } route && (Standpoint(id, route, day: true) == new RouteLocation((uint)to.X, (uint)to.Y) || Standpoint(id, route, day: false) == new RouteLocation((uint)to.X, (uint)to.Y));
 
-    private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes, bool roundWindows)
+    private RoutePlan? FarWalk(AreaRouteSource source, string id, CellCoord from, CellCoord to, bool passes, WindowPlan windows)
     {
-        if (Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
+        // A way round a fire is searched so from nearer too: else the walker would lose it there and turn back into the fire.
+        if (!windows.RoundFires && Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y)) < OriginalPathRequest.DirectLimit) return null;
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
         var (traps, fires) = (source.KnownTraps, source.Fires);
-        if (_noFarWalk.TryGetValue((id, passes, roundWindows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until)
+        if (_noFarWalk.TryGetValue((id, passes, windows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until)
         {
             if (failed.MetWindow) source.NoteWindow();
             return null;
         }
         FarWalkSearches++;
-        var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to));
-        if (plan is null) _noFarWalk[(id, passes, roundWindows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs, source.MetWindow);
-        else _noFarWalk.Remove((id, passes, roundWindows));
+        var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to), nearToo: windows.RoundFires);
+        if (plan is null) _noFarWalk[(id, passes, windows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs, source.MetWindow);
+        else _noFarWalk.Remove((id, passes, windows));
         return plan;
     }
 
@@ -368,7 +359,8 @@ public sealed partial class AreaAiHost
             open = Stranded();
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
-        if (open && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
+        // Ledger R6352-2: a jump looks for no trap in Original.
+        if (open && !(_session.Rules.Combat.WindowJumpPassesTraps && WindowBetween(from, next, id)) && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
         return open ? AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
     }
 

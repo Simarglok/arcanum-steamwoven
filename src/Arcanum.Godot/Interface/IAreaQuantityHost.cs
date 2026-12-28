@@ -10,6 +10,8 @@ namespace Arcanum.TerrainViewer;
 internal interface IAreaQuantityHost
 {
     bool IsOpen { get; }
+    /// <summary>The window shows the original look, not the diagnostic one.</summary>
+    bool ArtMode { get; }
     /// <summary>The question is up.</summary>
     bool Asking { get; }
     /// <summary>The count and maximum while it asks, null otherwise.</summary>

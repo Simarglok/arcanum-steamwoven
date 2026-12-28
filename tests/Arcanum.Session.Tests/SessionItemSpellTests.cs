@@ -632,6 +632,35 @@ public sealed class SessionItemSpellTests
         Assert.AreEqual(3, sold.ItemSpells.Count, "remove, pickup and wear: a pack item has no unwear");
     }
 
+    // Ledger R6414-1: a coat with a lasting wear spell, sold onto the merchant's doll and bought back.
+    [TestMethod]
+    public void A_worn_item_bought_back_leaves_no_wear_spell_on_the_npc()
+    {
+        var record = Record150();
+        var owner = CreateWith(HalfElf());
+        using var _ = owner;
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(SessionFixtures.Exterior, InventoryStateTests.Seed()).Failure);
+        var caster = new SessionSpellCaster(owner, n => n == 150 ? record : null, new Map(owner), new Events(),
+            id => id == Coat ? new SessionItemSpells(Coat, owner.QueryNpcWorn(Brute)?.Worn.Any(w => w.Item == Coat) == true ? Brute : SessionSpellCaster.Hero, 7, [150, 10000, 10000, 10000, 10000], -1, -20) : null);
+        var triggers = new SessionItemTriggers(caster, new NoCombat());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(new(77), new([new(Brute, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        var sold = owner.BarterSellWorn(owner.Version, Brute, Coat, EquipmentSlot.Armor, Offer(), 0, default, Accept, triggers: triggers);
+        Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
+        var wear = Runs(owner).Single(run => run.Source?.Id == Coat && run.Parent?.Id == Brute).Id;
+        var gold = new SessionItemKind(SessionItemType.Gold, 9056, 3200, 33200);
+
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.BarterBuy(owner.Version, Brute, Coat, 1, 0, default, gold, Accept, Accept, wornItem: true).Failure, "no host could end its run");
+        owner.StandingItemTriggers = () => triggers;
+        var back = owner.BarterBuy(owner.Version, Brute, Coat, 1, 0, default, gold, Accept, Accept, wornItem: true);
+        Assert.AreEqual(GameSessionDisposition.Changed, back.Disposition, $"{back.Failure}");
+        CollectionAssert.Contains(back.ItemSpells.SelectMany(step => step.Stopped).ToArray(), wear);
+        Assert.AreEqual(150, back.ItemSpells.SelectMany(step => step.Spells).Single().Firing.Spell, "the unwear's recast");
+        // The recast takes the freed slot, so the mask tells the two apart; its first tick ends it.
+        Assert.AreEqual((int)Unwear, Runs(owner).Single().Triggers, "the wear spell is off the npc");
+        Tick(owner, caster);
+        Assert.AreEqual(0, Runs(owner).Length);
+    }
+
     // ---- ARC-MAGIC-022: pickup and drop through the session's inventory moves (IU9, IU10) ----
 
     [TestMethod]

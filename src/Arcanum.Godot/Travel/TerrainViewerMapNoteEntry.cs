@@ -106,6 +106,7 @@ public partial class TerrainViewerApp
     {
         if (!over || !_mapNote.IsOpen || _worldMapPanel is not { EditingNote: true }) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry button");
+        if (AnotherHasTheTurn) return; // GB12
         GD.Print($"ARC-UI-2306 note entry button={action}");
         switch (action)
         {
@@ -119,6 +120,6 @@ public partial class TerrainViewerApp
     {
         if (!over || !_mapNote.IsOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "note entry marker");
-        if (_mapNote.Select(type)) GD.Print($"ARC-UI-2306 note entry marker={type}");
+        if (!AnotherHasTheTurn && _mapNote.Select(type)) GD.Print($"ARC-UI-2306 note entry marker={type}");
     }
 }

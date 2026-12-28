@@ -59,12 +59,13 @@ public partial class TerrainViewerApp
         if (AreaMaintainBarLayout.ClosingRuns(session.QueryMaintainBar(), before, open).Count == 0) _maintainBarOpen = (ObjectMark.Of(session), open);
     }
 
+    // On another participant's turn the slot only sounds (GB12): both bar handlers return before its click 0x57C370.
     private void MaintainSlotReleased(int slot, bool over)
     {
         // ARC-UI-2024 (DB2, F2: the maintain bar's own handler was not read, taken as the bar's): consumed without effect while the dialog's hook is set.
         if (!over || ConversationOpen || _areaSession is not { } session) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "maintain slot");
-        StopMaintainSlot(session, slot, "click");
+        if (!AnotherHasTheTurn) StopMaintainSlot(session, slot, "click");
         RefreshAreaStatus();
     }
 

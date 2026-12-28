@@ -45,6 +45,7 @@ World,AreaEquipBestShow.cs,Equipment
 World,AreaEvents.cs,Events
 World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
+World,AreaEyeCandyPlaces.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
@@ -203,6 +204,7 @@ World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
+World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
@@ -213,6 +215,7 @@ World,DiagnosticGridSession.cs,Movement
 World,DiagnosticScenePlan.cs,Maps
 World,DiagnosticWorldBounds.cs,Maps
 World,DiagnosticWorldPolicy.cs,Movement
+World,DialogSlotUse.cs,Dialog
 World,EntityHomes.cs,Maps
 World,FacingFirstRoute.cs,Navigation
 World,FrameStep.cs,Clock
@@ -445,6 +448,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
@@ -462,6 +466,7 @@ Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
+Session,StaleGoldHandles.cs,Items
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -511,6 +516,8 @@ Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
 Godot,AreaQuantityPaneView.cs,Interface
+Godot,AreaQuantityRowHost.cs,Interface
+Godot,AreaQuantityRowRest.cs,Interface
 Godot,AreaQuitPanel.cs,Menus
 Godot,AreaReading*.cs,Story
 Godot,AreaRelight.cs,Lighting
@@ -529,6 +536,7 @@ Godot,AreaTransitionPanel.cs,ChangeOfPlace
 Godot,AreaWeaponBarView.cs,Magic
 Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
+Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
@@ -546,6 +554,7 @@ Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
+Godot,QuantityIcons.cs,Interface
 Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher

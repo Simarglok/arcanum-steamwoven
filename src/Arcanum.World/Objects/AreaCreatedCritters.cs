@@ -122,6 +122,8 @@ public sealed class AreaCreatedCritters
                 var seed = new SessionMapInventorySeed([new SessionSeedHolder(made.Entity, SessionHolderKind.Npc, false, false, [], [])], []);
                 // ARC-DEV-386 (E1-c4, RK3): the restock facts of the holder are its prototype's inventory source (field 0xEF); a prototype that does not read as a critter's has none.
                 var source = _source(row);
+                // R6402-2: a generator's copy without a source is not restocked at its creation, so its gold handle still names the generator's stack (the session reads it in the Original setting only).
+                if (source == 0) _session.AttachGeneratorCopyGold(made.Entity);
                 var restock = source == 0 ? null : new Dictionary<string, AreaRestockSeed>(StringComparer.Ordinal) { [made.Entity] = new(source, 0) };
                 var one = new AreaInventoryMap(made.Map.RuntimeMap, seed, new Dictionary<string, Arcanum.Data.Area.AreaObjectRecord>(StringComparer.Ordinal) { [made.Entity] = row }, restock: restock);
                 built = (one, new AreaAiNpc(made.Entity, row, made.Cell));

@@ -116,6 +116,16 @@ public partial class TerrainViewerApp
     {
         view.CountFont = TextFonts()?.Title;
         view.StandInFont = TextFonts()?.Text;
+        ReadHotkeyArt();
+        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
+        if (_hotkeyBarShown == shown) return;
+        _hotkeyBarShown = shown;
+        view.Bind(HotkeyBarLook(session));
+    }
+
+    // The bar's and its panes' art and the item icons, read once a module; the opening shop's quantity pane needs them before the bars show.
+    private void ReadHotkeyArt()
+    {
         var module = _arguments?.ModulePath;
         if (_hotkeyBarContent is null || module != _hotkeyBarModule)
         {
@@ -136,10 +146,6 @@ public partial class TerrainViewerApp
             // ARC-UI-053: the spell pane draws the same art.
             _spellBarShown = null;
         }
-        var shown = (view, ObjectMark.Of(session), session.Version, _hotkeyDrag is not null, InventoryActive);
-        if (_hotkeyBarShown == shown) return;
-        _hotkeyBarShown = shown;
-        view.Bind(HotkeyBarLook(session));
     }
 
     /// <summary>The bars were hidden: a drag going on ends with no change (no release can reach them).</summary>
@@ -235,8 +241,8 @@ public partial class TerrainViewerApp
     /// (0x57E5D0); the dragged entry's icon hides in its slot and its picture (<see cref="HotkeyBarRules.DragPicture"/>) follows the pointer.</summary>
     private protected void StartHotkeyDrag(HotkeyDragSourceKind kind, int entry, HotkeyEntry? payload)
     {
-        // Only a shown bar can take the release that ends the drag.
-        if (!HotkeysActive || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
+        // Only a shown bar can take the release that ends the drag; on another participant's turn the filter takes no right press (GB12).
+        if (!HotkeysActive || AnotherHasTheTurn || _areaSession is not { } session || ActiveHotkeyView is not { } view || !view.IsVisibleInTree()) return;
         var empty = kind == HotkeyDragSourceKind.Entry && session.QueryHotkeys().Entries[entry].IsEmpty;
         if (!HotkeyBarRules.StartsDrag(_hotkeyDrag is not null, HotkeyItemHeld, kind, empty)) return;
         _hotkeyDrag = (kind, entry, payload);

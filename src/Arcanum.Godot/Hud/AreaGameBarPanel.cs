@@ -120,6 +120,22 @@ public partial class AreaGameBarPanel : CanvasLayer
     /// not over the world beside it); it starts at <see cref="FreeLeft"/>. Without the layout it is the whole window's width.</summary>
     public static (float Top, Vector2 Size) FreeArea(Vector2 size) => (TopInset, new(_freeWidth > 0 ? _freeWidth : size.X, Math.Max(1, size.Y - TopInset - BottomInset)));
 
+    /// <summary>F10 hides the bars, which play else: the item windows keep the strips' room, as the original's window never moves with the bar (ledger R6394-2).</summary>
+    internal static bool RoomKept
+    {
+        get => _roomKept;
+        set { if (_roomKept == value) return; _roomKept = value; InsetsChanged?.Invoke(); }
+    }
+    private static bool _roomKept;
+
+    /// <summary>The free part for an item window in the original look: <see cref="FreeArea"/>, or while <see cref="RoomKept"/> the part the shown strips would leave without the Steamwoven layout.</summary>
+    internal static (float Top, Vector2 Size) WindowArea(Vector2 size)
+    {
+        if (BottomInset > 0 || !RoomKept) return FreeArea(size);
+        var factor = ScreenFactor(size);
+        return (AreaGameBarLayout.TopHeight * factor, new(size.X, Math.Max(1, size.Y - (AreaGameBarLayout.TopHeight + AreaGameBarLayout.BottomHeight) * factor)));
+    }
+
     /// <summary>ARC-UI-2603: the rectangle in window pixels the strips leave free, for what must stay clear of them (a text bubble's placement). In the Steamwoven layout it is
     /// the frame's width (the whole frame, ARC-UI-2890) between the strips; without the layout (the HD option off) the strips are the original's and the whole window stands, as before.</summary>
     public static Rect2 FreeRect(Vector2 size)
@@ -397,7 +413,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             _buttons[button] = rect;
             _strips[spec.Strip].AddChild(rect);
         }
-        // ARC-UI-1111: the clock window, with the invisible button over it (GB9): it follows the same pointer rules, silently.
+        // ARC-UI-1111: the clock window, with the invisible button over it (GB11): it follows the same pointer rules, silently.
         _clock = new AreaClockView();
         _clock.MouseEntered += () => Raise(_bar.Enter(AreaBarButton.Clock));
         _clock.MouseExited += () => Raise(_bar.Exit(AreaBarButton.Clock));
@@ -570,7 +586,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void Raise(AreaBarEffect effect)
     {
         Render();
-        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged) Effect?.Invoke(effect);
+        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged || effect.WritesClock) Effect?.Invoke(effect);
     }
 
     /// <summary>Redraws the button frames from the bar state and the message window from the log.</summary>
@@ -917,6 +933,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         GetViewport().SizeChanged -= Place;
         InterfaceHd.Changed -= Place;
         SetTopScreen(null);
+        RoomKept = false;
         SetInsets(0, 0, 0, 0);
     }
 

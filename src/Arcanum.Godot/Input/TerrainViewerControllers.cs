@@ -119,7 +119,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-2615: while the bars show, the line lies inside the bottom strip's message window, along its lower edge (not across the window's frame), and is unseen while the quantity window asks
-    /// there; without the bars it stands at the screen's bottom.</summary>
+    /// there or in the opening shop; without the bars it stands at the screen's bottom.</summary>
     private void PlacePromptStrip()
     {
         if (_promptPanel is null) return;
@@ -134,7 +134,7 @@ public partial class TerrainViewerApp
         }
         _promptPanel.OffsetLeft = _promptPanel.OffsetRight = shift;
         _promptPanel.OffsetTop = _promptPanel.OffsetBottom = bottom;
-        _promptPanel.Modulate = inStrip && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0)
+        _promptPanel.Modulate = (inStrip || _barterInShop) && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0)
             : new Color(1, 1, 1, 1 - RestCover); // ARC-UI-5434: the line stands on layer 90, above the rest's cover
     }
 
