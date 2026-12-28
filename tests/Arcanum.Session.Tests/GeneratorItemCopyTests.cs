@@ -66,6 +66,19 @@ public sealed class GeneratorItemCopyTests
         Assert.AreEqual(0, plain.Capture().Inventory.NpcBodyArt.Count);
     }
 
+    // The generator's light fields go to the copy too, also when it wears nothing any more (ARC-RENDER-6242).
+    [TestMethod]
+    public void The_copy_of_a_generator_that_wore_a_light_item_is_noted()
+    {
+        using var first = Owner();
+        var noted = GameSessionSnapshotCodec.Encode(first.Capture()).Replace("\"npcWorn\":[]", "\"npcWorn\":[{\"npc\":\"" + Generator + "\",\"worn\":[]}]", StringComparison.Ordinal)
+            .Replace("\"npcWornLight\":[]", "\"npcWornLight\":[\"" + Generator + "\"]", StringComparison.Ordinal);
+        using var owner = Restore(Decode(noted));
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        Assert.IsTrue(owner.QueryNpcWoreLight(owner.RunGenerator(owner.Version, Run()).Made.Single().Entity));
+        Assert.IsFalse(first.QueryNpcWoreLight(first.RunGenerator(first.Version, Run()).Made.Single().Entity));
+    }
+
     [TestMethod]
     public void A_copy_holds_new_items_of_the_generators_kinds_in_its_order_and_the_generators_list_is_unchanged()
     {
