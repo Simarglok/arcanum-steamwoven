@@ -355,10 +355,16 @@ def make_variants(rows: list, chosen: list, pictures, masters: Path, say=print) 
 
 def make_twins(chosen: list, pictures, accepted: Path, out: Path, say=print) -> int:
     """`<set>-<number>.png` from the accepted master of the item's other view, one row after the other. Where the two originals are two drawings no picture is
-    written, and one of an earlier run is taken away: a file in `out` always passed the last run's fit."""
+    written, and one of an earlier run is taken away; a picture this command did not make is never touched."""
     from PIL import Image
     import item_core as core
     import item_twin
+    if out.resolve() == accepted.resolve():
+        raise ValueError(f"--out is the folder of the accepted masters, {accepted}: give another")
+    earlier = read_metrics(out)
+    foreign = [row.stem for row in chosen if (out / f"{row.stem}.png").exists() and not earlier.get(row.stem, {}).get("made", "").startswith("twin of ")]
+    if foreign:
+        raise ValueError(f"{out} holds {', '.join(foreign)}, not made by this command: give another --out")
     new, failed = {}, 0
     for row in chosen:
         other = "paper" if row.set == "inventory" else "inventory"

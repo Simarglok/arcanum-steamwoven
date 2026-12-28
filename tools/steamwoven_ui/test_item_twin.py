@@ -189,6 +189,16 @@ class Command(unittest.TestCase):
             self.assertEqual(self.run_command(folder, source, wanted, source[:-core.K]), 1)
             self.assertIn("not 4 times", item_batch.read_metrics(folder / "out")["inventory-1"]["failures"][0])
 
+    def test_an_accepted_or_foreign_picture_is_never_touched(self):
+        with tempfile.TemporaryDirectory() as name:
+            accepted, out = Path(name) / "in", Path(name) / "out"
+            for folder in (accepted, out):
+                folder.mkdir()
+                (folder / "inventory-1.png").write_bytes(b"kept")
+                with self.assertRaises(ValueError):
+                    item_batch.make_twins([Row("inventory", 1, "i.art", "dagger")], None, accepted, folder, str)
+                self.assertEqual((folder / "inventory-1.png").read_bytes(), b"kept")
+
     def test_a_twin_is_written_and_a_missing_one_is_named(self):
         source = dagger()
         wanted, _ = turned(source, slanting(), (60, 68))
