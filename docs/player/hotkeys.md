@@ -89,7 +89,7 @@ are this project's own.
 | Window | Keys |
 | --- | --- |
 | Inventory | I or Escape closes; 1 … 0 puts the held item on a quick slot |
-| Quantity box | keypad digits type (the main-row digits do not), Backspace or Delete erases, Enter accepts, Escape or I cancels |
+| Quantity box | keypad digits type (the main-row digits do not), Backspace or Delete erases, Enter accepts, Escape or I cancels (under the Original rules Escape in the opening shop leaves the shop for the character editor) |
 | Character sheet | C or Escape closes |
 | Logbook | L or Escape closes; Tab switches the tab |
 | Technological schematics | T or Escape closes; Tab assembles |

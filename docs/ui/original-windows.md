@@ -130,7 +130,7 @@ interface mode 1 (a `b:` reply, BT7); the frame is the inventory window's.
 Done in the viewer: the backgrounds, the image, the name and quote line in the original's fonts (ARC-UI-2795), the shown grid with its items' art and the
 wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the hero's grid, counts and boxes, the gamble box with its three arts and the bet (below),
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
-session (PROJECT: into the hero's first free cells; an ammunition stack of more than one unit asks how many, ARC-UI-3343), and a right release on an item moves it to the other side the same
+session (PROJECT: into the hero's first free cells; an ammunition stack of more than one unit asks how many, ARC-UI-3343; in a companion's window coins do too, ARC-UI-6453), and a right release on an item moves it to the other side the same
 way (IW36); the quote line shows the merchant's own line for the item under a resting
 pointer (ARC-SCRIPT-5756), which a finished trade leaves (ARC-SCRIPT-6258), and the refusals; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,

@@ -523,7 +523,7 @@ public partial class TerrainViewerApp
         if (_inventoryHost?.KnownRow(item) is { } row && Number(row, CurrentArtSlot) is { } own) return (own, true);
         // ARC-DEV-315: an item the session made has no row: its prototype's current art.
         if (_areaSession is { } session && AreaMadeItems.Art(session, item, prototype => PrototypeItems()?.Item(prototype)?.Art) is { } madeArt) return (madeArt, true);
-        return (KitArt(item), true);
+        return (_scene.Kit.ArtOf(item), true);
     }
 
     /// <summary>ARC-DEV-315: the stored fields of an item the session made (no row in any map: a copy of its prototype), or null for any other item.</summary>
