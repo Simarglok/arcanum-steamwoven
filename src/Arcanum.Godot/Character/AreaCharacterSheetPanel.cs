@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.World;
 using Godot;
 
@@ -271,6 +272,7 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
     {
         _view = null; _skillsView = null; _spellsView = null; _statsView = null; _schemesView = null; _skillMessage.Text = string.Empty; Hide();
         if (_artView is { RegionForSelfTest: not null }) HoverTextRequested?.Invoke(null);
+        _pointerRest.Reset();
         _artView?.CloseView();
         _roundView?.Update(Vector2.Zero, 0, null);
         // The sheet always opens on the skills page (CHW7).
@@ -472,6 +474,31 @@ public partial class AreaCharacterSheetPanel : CanvasLayer
         _panel.Position = new(AreaGameBarPanel.FreeLeft + (size.X - width) / 2, top + Math.Max(24, (size.Y - height) / 2));
     }
 
-    public override void _Process(double delta) { if (IsOpen) { ResizePanel(); UpdateRoundView(); } }
+    private readonly PointerRest _pointerRest = new();
+
+    /// <summary>The polled mouse goes to the sheet and its page wherever the pointer is (ledger R6473-1).</summary>
+    public override void _Input(InputEvent input)
+    {
+        if (IsOpen && input is InputEventMouseMotion motion) _pointerRest.Move((long)Time.GetTicksMsec(), Mathf.FloorToInt(motion.Position.X), Mathf.FloorToInt(motion.Position.Y));
+    }
+
+    /// <summary>Tells the sheet and its page of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="Time.GetTicksMsec"/>): they write the text under it. False when it has not.</summary>
+    internal bool TellRest(long now)
+    {
+        if (_pointerRest.Take(now) is null) return false;
+        _artView?.PointerRested();
+        _artView?.Pages.PointerRested();
+        _artView?.Spells.PointerRested();
+        return true;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!IsOpen) return;
+        ResizePanel();
+        UpdateRoundView();
+        TellRest((long)Time.GetTicksMsec());
+    }
+
     public override void _ExitTree() => GetViewport().SizeChanged -= ResizePanel;
 }

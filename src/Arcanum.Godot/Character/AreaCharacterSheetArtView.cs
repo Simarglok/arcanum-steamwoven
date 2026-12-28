@@ -84,7 +84,7 @@ public partial class AreaCharacterSheetArtView : Control
     public event Action<AreaSheetTab>? TabSelected;
     /// <summary>ARC-UI-3364: a follower arrow released over itself: the next follower (true) or the previous one (false).</summary>
     public event Action<bool>? CycleRequested;
-    /// <summary>The pointer entered a button or region (its message id), or left (null).</summary>
+    /// <summary>The pointer rested on a button or region (its message id), again at each rest, or left it (null, at once).</summary>
     public event Action<int?>? HoverChanged;
     public event Action? CloseRequested;
     /// <summary>An interface sound (3000 / 3001 an art button's press and release).</summary>
@@ -485,6 +485,13 @@ public partial class AreaCharacterSheetArtView : Control
         QueueRedraw();
     }
 
+    /// <summary>The pointer came to rest: the text of the region it entered is written, again at each rest (0x55A5C0, mouse event 7; ledger R6473-1). The message window shows a
+    /// hover entry only when nothing was stored in the last 3 s (ML2).</summary>
+    internal void PointerRested()
+    {
+        if (IsVisibleInTree() && _region is { } region) HoverChanged?.Invoke(region);
+    }
+
     /// <summary>ARC-UI-5430: the polled mouse of a held button (ledger CHW29), once a frame while it is down.</summary>
     public override void _Process(double delta)
     {
@@ -519,9 +526,10 @@ public partial class AreaCharacterSheetArtView : Control
                 _pointer = motion.Position;
                 var over = HitAt(motion.Position);
                 int? region = over is { } hit ? MessageOf(hit) : AreaCharacterSheetArtLayout.RegionAt(motion.Position.X, motion.Position.Y);
-                // The message window shows a hover entry only when nothing was stored in the last 3 s (ML2), so the text is written again on each
-                // move over a region; leaving it takes the text away.
-                if (region is not null || region != _region) HoverChanged?.Invoke(region);
+                // A held button dragged onto another region leaves nothing and enters nothing (0x538220).
+                if (_press.Held is { } kept && region is not null && over != kept) region = _region;
+                // Leaving a region takes its text away at once; the next one's comes with the pointer's rest.
+                if (_region is not null && region != _region) HoverChanged?.Invoke(null);
                 if (over == _hovered && region == _region) break;
                 (_hovered, _region) = (over, region);
                 QueueRedraw();

@@ -505,9 +505,10 @@ public partial class AreaSchematicWindowView : Control
             case InputEventMouseMotion motion:
                 _pointer = motion.Position;
                 var over = HitAt(motion.Position);
+                if (over == _hovered) break;
+                // The text is written once, with the entering (0x56D530): refused by the log's 3 s (ML2), it is lost until the next one.
                 if (over is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
                 else if (_hovered is not null) HoverEntryRequested?.Invoke(null);
-                if (over == _hovered) break;
                 _hovered = over;
                 QueueRedraw();
                 break;

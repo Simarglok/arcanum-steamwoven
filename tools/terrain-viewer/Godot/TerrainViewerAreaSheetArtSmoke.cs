@@ -34,6 +34,7 @@ public partial class ViewerToolsApp
             async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // ARC-UI-3902: a smoke window is a real window, and its engine can take a view's hover away at any frame (see BarSmokePointer): no frame runs between a motion
             // and what it lights or writes, nor between a press and its release.
+            void Move(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             async Task Click(Vector2 at)
             {
                 foreach (var pressed in new[] { true, false })
@@ -86,8 +87,33 @@ public partial class ViewerToolsApp
             Require(!art.IconForSelfTest(), "the hero's portrait slot holds no icon");
             // The pointer over the first stat's + button: its text in the message window.
             var (px, py) = AreaCharacterSheetArtLayout.Plus(2);
-            GetViewport().PushInput(new InputEventMouseMotion { Position = art.PointForSelfTest(px + 3, py + 3), GlobalPosition = art.PointForSelfTest(px + 3, py + 3) });
+            // The text comes with the pointer's rest, again at each rest, and goes at once with the leave (0x55A5C0; ledger R6473-1).
+            var written = new List<string?>();
+            void Written(string? text) => written.Add(text);
+            _sheetPanel.HoverTextRequested += Written;
+            var plus = art.PointForSelfTest(px + 3, py + 3);
+            Move(plus);
             Require(art.RegionForSelfTest == AreaCharacterSheetArtLayout.RowHint(2), "the pointer over the + button: region " + art.RegionForSelfTest);
+            Move(plus + Vector2.One); Move(plus);
+            Require(!_sheetPanel.RestForSelfTest(0) && written.Count == 0, "the entering and the moves write no text: " + written.Count);
+            var strength = art.Texts.Hint(AreaCharacterSheetArtLayout.RowHint(2));
+            Require(_sheetPanel.RestForSelfTest() && written is [{ } first] && first == strength, "the rest writes the text once: " + written.Count);
+            Require(!_sheetPanel.RestForSelfTest() && written.Count == 1, "a pointer that stays still rests once");
+            Move(plus + Vector2.One);
+            Require(_sheetPanel.RestForSelfTest() && written.Count == 2 && written[1] == strength, "the next rest writes it again: " + written.Count);
+            var (portraitX, portraitY) = (AreaCharacterSheetArtLayout.Regions[0].X, AreaCharacterSheetArtLayout.Regions[0].Y);
+            Move(art.PointForSelfTest(portraitX + 5, portraitY + 5));
+            Require(written.Count == 3 && written[2] is null, "leaving for another region takes the text away at once and writes none: " + written.Count);
+            // The production way: the frames tell the rest by the clock. The engine can take the hover away at a frame (ARC-UI-3902), so it is tried a few times.
+            written.Clear();
+            for (var attempt = 0; attempt < 5 && !written.Contains(strength); attempt++)
+            {
+                Move(plus + new Vector2(attempt % 2, 0));
+                for (var until = Time.GetTicksMsec() + 100; Time.GetTicksMsec() < until;) await Frame();
+            }
+            Require(written.Contains(strength), "the frames told the rest");
+            _sheetPanel.HoverTextRequested -= Written;
+            Move(plus);
             // The window shows a hover entry only when nothing was stored in the last 3 s (ML2), so the smoke checks that the text exists.
             Require(art.Texts.Hint(AreaCharacterSheetArtLayout.RowHint(2)) is { Length: > 20 } hint && hint.StartsWith("Strength", StringComparison.Ordinal), "the + button's text from charedit.mes");
             var revision = session.Version.Revision;
@@ -126,7 +152,9 @@ public partial class ViewerToolsApp
             Require(pages.Group == 3, "the technological group tab");
             await Frame();
             var (sx, sy) = AreaCharacterSheetPagesLayout.SkillPlus(1);
-            GetViewport().PushInput(new InputEventMouseMotion { Position = pages.PointForSelfTest(sx + 3, sy + 3), GlobalPosition = pages.PointForSelfTest(sx + 3, sy + 3) });
+            Move(pages.PointForSelfTest(sx + 3, sy + 3));
+            Require(!entries.Any(entry => entry is not null), "a skill's + writes nothing before the rest");
+            _sheetPanel.RestForSelfTest();
             Require(entries.Any(entry => entry is { Kind: AreaMessageKind.SkillHint, Title.Length: > 0 }), "the pointer over a skill's + writes its hint");
             if (unspent == 0)
             {
@@ -143,7 +171,9 @@ public partial class ViewerToolsApp
             Require(pages.Discipline == 2, "a discipline button");
             entries.Clear();
             var header = AreaCharacterSheetPagesLayout.HeaderRegion;
-            GetViewport().PushInput(new InputEventMouseMotion { Position = pages.PointForSelfTest(header.X + 5, header.Y + 5), GlobalPosition = pages.PointForSelfTest(header.X + 5, header.Y + 5) });
+            Move(pages.PointForSelfTest(header.X + 5, header.Y + 5));
+            Require(!entries.Any(entry => entry is not null), "the header writes nothing before the rest");
+            _sheetPanel.RestForSelfTest();
             Require(entries.Any(entry => entry is { Title.Length: > 0 }), "the pointer over the header writes its text");
             await Capture("-tech");
             await WindowArt("tech", AreaCharacterSheetArtLayout.TechPageArtNumbers);
@@ -173,12 +203,16 @@ public partial class ViewerToolsApp
             await Click(spells.PointForSelfTest(cx + 5, cy + 5));
             Require(spells._spells!.College == 9, "a college tab shows another college: " + spells._spells.College);
             entries.Clear();
-            GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(cx + 5, cy + 5), GlobalPosition = spells.PointForSelfTest(cx + 5, cy + 5) });
+            Move(spells.PointForSelfTest(cx + 5, cy + 5));
+            Require(!entries.Any(entry => entry is not null), "a college tab writes nothing before the rest");
+            _sheetPanel.RestForSelfTest();
             Require(entries.Any(entry => entry is { Kind: AreaMessageKind.SpellHint, Icon: not null, Title.Length: > 0 }), "the pointer over a tab writes the college's hint");
             var rank = spells._spells.Rank;
             var (ix, iy) = AreaCharacterSheetSpellsLayout.Icon(Math.Min(rank, 4));
             entries.Clear();
-            GetViewport().PushInput(new InputEventMouseMotion { Position = spells.PointForSelfTest(ix + 5, iy + 5), GlobalPosition = spells.PointForSelfTest(ix + 5, iy + 5) });
+            Move(spells.PointForSelfTest(ix + 5, iy + 5));
+            Require(!entries.Any(entry => entry is not null), "a spell writes nothing before the rest");
+            _sheetPanel.RestForSelfTest();
             // With the game bar's texts the hint is the hotkey bar's spell hint (the college's icon); without them the page writes the name.
             Require(entries.Any(entry => entry is { Title.Length: > 0 } && (_gameBarContent is null ? entry.Kind == AreaMessageKind.Hover : entry is { Kind: AreaMessageKind.SpellHint, Icon: not null })),
                 "the pointer over a spell writes its hint");

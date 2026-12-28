@@ -104,6 +104,15 @@ public partial class ViewerToolsApp
         var (ax, ay) = AreaSchematicWindowLayout.Assemble;
         Move(ax + 4, ay + 4);
         Require(_messageLog.Shown is { Kind: AreaMessageKind.Hover } && art.HoveredForSelfTest() is not null, "the pointer over assemble writes a hover text");
+        // The text is written once, with the entering (0x56D530): a further move over the button writes nothing.
+        var hints = new List<AreaMessageEntry?>();
+        void Hint(AreaMessageEntry? entry) => hints.Add(entry);
+        panel.HoverEntryRequested += Hint;
+        Move(ax + 5, ay + 5);
+        Require(hints.Count == 0, "a further move over assemble writes nothing: " + hints.Count);
+        Move(5, 395); Move(ax + 4, ay + 4);
+        Require(hints is [null, not null], "leaving clears the text and the next entering writes it: " + hints.Count);
+        panel.HoverEntryRequested -= Hint;
         Move(5, 395);
         // The shown record's components are put in the pack: both slots turn to found and the button to can-assemble; a click on the button assembles.
         var data = _schematicData!.Data!;

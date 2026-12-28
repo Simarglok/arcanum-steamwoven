@@ -34,6 +34,8 @@ public partial class AreaCharacterSheetPageView : Control
         _ => AreaPressKind.None,
     });
     private Vector2 _pointer;
+    /// <summary>The part whose text the pointer's rest writes (the original's stored button id, ledger R6473-1).</summary>
+    private Hit? _told;
 
     /// <summary>ARC-UI-5430 (ledger CHW29): whether a held degree + or − goes on with the button its step put under the pointer (the Original rules); read at each step. Null: no.</summary>
     public Func<bool>? HeldStepAlternates { get; set; }
@@ -91,7 +93,7 @@ public partial class AreaCharacterSheetPageView : Control
     public void ShowPage(bool skills)
     {
         _page = skills ? Page.Skills : Page.Tech;
-        _hovered = null;
+        (_hovered, _told) = (null, null);
         _press.Drop();
         Visible = true;
         QueueRedraw();
@@ -104,12 +106,28 @@ public partial class AreaCharacterSheetPageView : Control
         if (_hovered is null) return;
         // A press can move the + and − (the next and the last icon slot): the part under the pointer is found again.
         _hovered = HitAt(GetLocalMousePosition());
-        HoverEntryRequested?.Invoke(_hovered is { } hit ? EntryOf(hit) : null);
+        // Its text comes with the next rest.
+        if (_told is not null) Tell(_hovered);
+    }
+
+    /// <summary>The pointer came to rest: the text of the part it entered is written, again at each rest (a hover entry shows only when nothing was stored in the last 3 s, ML2).</summary>
+    internal void PointerRested()
+    {
+        if (Visible && _told is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
+    }
+
+    /// <summary>The pointer entered another part, or none: the text of the one it left goes at once (0x550720).</summary>
+    private void Tell(Hit? part)
+    {
+        if (part == _told) return;
+        var left = _told is not null;
+        _told = part;
+        if (left) HoverEntryRequested?.Invoke(null);
     }
 
     public void CloseView()
     {
-        if (_hovered is not null) HoverEntryRequested?.Invoke(null);
+        Tell(null);
         (_hovered, _skills, _tech) = (null, null, null);
         _press.Drop();
         Visible = false;
@@ -310,9 +328,9 @@ public partial class AreaCharacterSheetPageView : Control
             QueueRedraw();
             return;
         }
-        if (what != NotificationMouseExit || _hovered is null) return;
+        if (what != NotificationMouseExit || (_hovered is null && _told is null)) return;
         _hovered = null;
-        HoverEntryRequested?.Invoke(null);
+        Tell(null);
         QueueRedraw();
     }
 
@@ -348,9 +366,8 @@ public partial class AreaCharacterSheetPageView : Control
             case InputEventMouseMotion motion:
                 _pointer = motion.Position;
                 var over = HitAt(motion.Position);
-                // A hover entry is shown only when nothing was stored in the last 3 s (ML2): written again on each move over a part.
-                if (over is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
-                else if (_hovered is not null) HoverEntryRequested?.Invoke(null);
+                // A held button dragged onto another part leaves nothing and enters nothing (0x538220).
+                if (_press.Held is not { } held || over is null || over == held) Tell(over);
                 if (over == _hovered) break;
                 _hovered = over;
                 QueueRedraw();
