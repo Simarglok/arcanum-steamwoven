@@ -79,6 +79,7 @@ public partial class ViewerToolsApp
         {
             if (_mainMenu is not null) EndMainMenu("self-test new game");
             Require(StartNewGame(0, sceneFlow: false) is null && _areaSession!.QueryHero() is not null, "a new game began with a hero: " + _quickSaveStatus);
+            RequireViewRests("a new game");
             TickHeroDeath(16);
             Require(_heroDeath.Stage == AreaDeathStage.Watching, "a living hero starts nothing");
             return _areaSession!;

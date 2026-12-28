@@ -16,12 +16,15 @@ public static partial class TerrainViewerSelfTest
         const int W = 8, H = 4;
         Require(InterfaceHd.DirectScale(4.0 / 3, 4) == 1.333 && InterfaceHd.DirectScale(1.8, 4) == 1.8 && InterfaceHd.DirectScale(2.4, 4) == 2.4 && InterfaceHd.DirectScale(0.96, 4) == 0.96,
             "the fractional scales below the pack's are resampled (1280x800, 1920x1080, 2560x1440, a scale under 1)");
-        Require(InterfaceHd.DirectScale(1, 4) is null && InterfaceHd.DirectScale(2, 4) is null && InterfaceHd.DirectScale(2.004, 4) is null && InterfaceHd.DirectScale(4, 4) is null
+        Require(InterfaceHd.DirectScale(1, 4) == 1 && InterfaceHd.DirectScale(2, 4) == 2 && InterfaceHd.DirectScale(2.004, 4) == 2 && InterfaceHd.DirectScale(2, 6) is null
+            && InterfaceHd.MipLevel(1, 4) == 2 && InterfaceHd.MipLevel(2, 4) == 1 && InterfaceHd.MipLevel(3, 4) == 0 && InterfaceHd.MipLevel(4, 4) == 0 && InterfaceHd.MipLevel(1.8, 4) == 0 && InterfaceHd.MipLevel(2, 6) == 0,
+            "ARC-RENDER-5636: a whole scale that is a level of the pack's mip chain (1, 2) takes that level, one that is none (2 of a 6x pack) keeps the chain");
+        Require(InterfaceHd.DirectScale(4, 4) is null
             && InterfaceHd.DirectScale(4.8, 4) is null && InterfaceHd.DirectScale(double.NaN, 4) is null && InterfaceHd.DirectScale(0, 4) is null && InterfaceHd.DirectScale(2.5, 1) is null,
-            "a whole scale that divides the pack's (1, 2), the pack's scale and above, a bad number and a pack of scale 1 draw as before");
-        Require(InterfaceHd.DirectScale(3, 4) == 3 && InterfaceHd.DirectScale(3.004, 4) == 3 && InterfaceHd.DirectScale(2.996, 4) == 3 && InterfaceHd.DirectScale(3, 6) is null && InterfaceHd.DirectScale(4, 6) == 4 && InterfaceHd.DirectScale(5, 6) == 5,
+            "the pack's scale and above, a bad number and a pack of scale 1 draw as before");
+        Require(InterfaceHd.DirectScale(3, 4) == 3 && InterfaceHd.DirectScale(3.004, 4) == 3 && InterfaceHd.DirectScale(2.996, 4) == 3 && InterfaceHd.DirectScale(3, 6) == 3 && InterfaceHd.MipLevel(3, 6) == 1 && InterfaceHd.DirectScale(4, 6) == 4 && InterfaceHd.DirectScale(5, 6) == 5,
             "ARC-RENDER-3045: a whole scale that does not divide the pack's is resampled to exactly that scale (3 of a 4x pack, 4 and 5 of a 6x pack), 3 of a 6x pack is a mip level");
-        var root = System.IO.Directory.CreateTempSubdirectory("arc-render-3002-selftest-").FullName;
+        var root = ViewerAutomatedStorage.TempFolder("arc-render-3002-selftest-");
         try
         {
             var legacy = new byte[W * H * 4];
@@ -70,15 +73,48 @@ public static partial class TerrainViewerSelfTest
             var (frames, bytes, _) = InterfaceHd.DirectTotals;
             Require(frames == 1 && bytes == expected.Length, $"the totals count the one frame ({frames}, {bytes})");
 
-            device = 2f;
-            Require(texture.IsHd && !texture.IsAreaResampled, "a whole device scale draws the mip chain again");
+            // At 2 and 1 the texture draws the one level of the chain that scale samples, the bytes the chain has there; until it is made the earlier copy draws. (ARC-RENDER-5636)
+            byte[] Level(int level, bool greyed)
+            {
+                using var image = Image.CreateFromData(W * 4, H * 4, false, Image.Format.Rgba8, hdRgba);
+                if (greyed) InterfaceHd.GreyImage(image);
+                image.GenerateMipmaps();
+                return HdOptimizedCache.Level(image.GetData(), W * 4, H * 4, level);
+            }
+            var decodes = InterfaceHd.DirectMainDecodes;
+            foreach (var (whole, level) in new[] { (2, 1), (1, 2) })
+            {
+                var before = texture.AreaPixelSize;
+                using (InterfaceHd.HoldDirectWorkers())
+                {
+                    device = whole;
+                    Require(texture.IsHd && texture.IsAreaResampled && InterfaceHd.DirectPending == 1 && texture.AreaPixelSize == before, $"while the level for scale {whole} is made the earlier copy draws");
+                }
+                Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(W * whole, H * whole) && texture.HdScale == whole, $"scale {whole} draws one level of the chain");
+                Require(texture.AreaImageBytes() is { } bytesOf && bytesOf.AsSpan().SequenceEqual(Level(level, false)), $"scale {whole}: the bytes of level {level}");
+                var greyed = texture.Greyed();
+                Require(greyed.IsHd && await Settled(greyed) && greyed.AreaImageBytes() is { } greyBytes && greyBytes.AsSpan().SequenceEqual(Level(level, true)), $"scale {whole}: a greyed copy has the level of the greyed chain");
+            }
+            Require(InterfaceHd.DirectMainDecodes == decodes + 2, $"only the two new greyed textures, with nothing to draw meanwhile, decoded on the main thread ({InterfaceHd.DirectMainDecodes - decodes})");
+            // Drawn at half the claimed size: the level of the half, the full-size copy meanwhile, and nothing decoded on the main thread; a fractional scale keeps its copy. (ARC-RENDER-3085)
+            decodes = InterfaceHd.DirectMainDecodes;
+            var half = (HdInterfaceTexture)InterfaceHd.Texture(frame);
+            half.ScaleSource = () => device;
+            half.HalfSize = true;
+            foreach (var (whole, size) in new[] { (2, new Vector2I(W, H)), (1, new Vector2I(W / 2, H / 2)) })
+            {
+                device = whole;
+                for (long until = 0; (half.AreaPixelSize != size || InterfaceHd.DirectPending > 0) && ViewerToolsApp.SmokeWaiting(ref until);) { _ = half.IsHd; await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame); }
+                Require(half.IsHd && half.AreaPixelSize == size, $"at scale {whole} the half-size picture has a copy of its own size ({half.AreaPixelSize})");
+                Require(half.AreaImageBytes() is { } halfBytes && halfBytes.AsSpan().SequenceEqual(Level(whole == 2 ? 2 : 3, false)), $"at scale {whole} it is the level the chain showed");
+            }
+            Require(InterfaceHd.DirectMainDecodes == decodes, "the half-size picture decoded nothing on the main thread");
             device = 4f;
             Require(texture.IsHd && !texture.IsAreaResampled, "the pack's scale draws the frame as it is");
             device = 1.8f;
             Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(14, 7), "a new fractional scale is resampled once more (1.8: 14x7)");
             device = 4f / 3f;
-            var again = InterfaceHd.DirectTotals.Frames;
-            Require(await Settled(texture) && InterfaceHd.DirectTotals.Frames == again, "a scale already resampled is kept, not resampled again");
+            Require(await Settled(texture) && texture.AreaPixelSize == new Vector2I(width, height), "back at 4/3 its copy draws again");
 
             // ARC-RENDER-3045: a whole scale the pack's does not divide (3 of 4) is resampled to exactly that scale (24x12: one texel per device pixel).
             // ARC-DEV-3297: with the workers held the new scale stays pending: the earlier copy draws and does not count as the new scale's.

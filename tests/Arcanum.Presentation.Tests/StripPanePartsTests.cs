@@ -7,9 +7,9 @@ namespace Arcanum.Presentation.Tests;
 public class StripPanePartsTests
 {
     [TestMethod]
-    public void The_six_panes_of_the_message_window_have_a_panel_and_cast_no_shared_shadow()
+    public void The_seven_panes_of_the_message_window_have_a_panel_and_cast_no_shared_shadow()
     {
-        CollectionAssert.AreEquivalent(new[] { 200, 274, 291, 298, 354, 564 }, AreaKitPanels.Panes.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { 8, 200, 274, 291, 298, 354, 564 }, AreaKitPanels.Panes.Keys.ToArray());
         Assert.IsFalse(AreaKitPanels.Panes.Keys.Any(AreaKitPanels.Table.ContainsKey), "the pop-up table casts the shared shadow, so a pane has no row there");
         foreach (var (art, pane) in AreaKitPanels.Panes)
         {

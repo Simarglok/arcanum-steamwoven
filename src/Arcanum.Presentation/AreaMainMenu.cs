@@ -167,7 +167,8 @@ public sealed class AreaMainMenu
             new(4000, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Game),
             AreaOptionTable.Offered(AreaOptionsPage.Video) ? new(4001, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Video)
                 : new(4001, AreaMenuRole.Unavailable, Unavailable: AreaOptionTable.NoVideoPage),
-            new(4002, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Sound), new(4003, AreaMenuRole.OptionsDone),
+            new(4002, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Sound),
+            new(AreaMainMenuTexts.ControlsPage, AreaMenuRole.OptionsPage, Page: AreaOptionsPage.Controls), new(4003, AreaMenuRole.OptionsDone),
         ],
         _ => [],
     };
@@ -257,8 +258,9 @@ public sealed class AreaMainMenu
         }
     }
 
-    /// <summary>A typed character: the shown button whose hotkey letter it is (upper-cased first, as the original), if any.</summary>
-    public AreaMenuCommand Type(char typed)
+    /// <summary>A typed character: the shown button whose hotkey letter it is (upper-cased first, as the original), if any.
+    /// <paramref name="pressed"/> runs once before that button acts: the host's press sound (ledger GB7, MM6). A letter of no button, of the name field or of the quit box does not run it.</summary>
+    public AreaMenuCommand Type(char typed, Action? pressed = null)
     {
         // ARC-UI-033: while the new-character window's name field is being typed into it takes the character (its letters choose nothing).
         if (!QuitPending && Window == AreaMenuWindow.NewCharacter && Creation is { TypingName: true } typing)
@@ -270,7 +272,7 @@ public sealed class AreaMainMenu
         if (QuitPending) return upper == YesLetter ? Answer(true) : upper == NoLetter ? Answer(false) : AreaMenuCommand.Nothing;
         var shown = Shown;
         for (var i = 0; i < shown.Count; i++)
-            if (Texts.Hotkey(shown[i]) == upper) return Activate(i);
+            if (Texts.Hotkey(shown[i]) == upper) { pressed?.Invoke(); return Activate(i); }
         return AreaMenuCommand.Nothing;
     }
 

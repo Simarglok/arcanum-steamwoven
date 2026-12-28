@@ -215,23 +215,47 @@ public sealed class AreaScriptEyeCandyTests
         Assert.AreEqual(-1, f.Host.PlayScriptSounded(Hero, 9).Sound, "and no sound");
     }
 
+    private static SessionTrapFiring TrapFiring(int script, string? triggerer) => new("trap", triggerer, TrapRules.NativeRun(script, TrapRules.NonmagicalFlag)!.Value, 0, 0);
+
     // TT8 (0x4BCB70): the entry a fired trap plays on its triggerer; a shot's holds a sound and no art.
     [TestMethod]
     public void A_fired_traps_sound_only_entry_is_heard_once_at_the_triggerer()
     {
         using var f = new Fixture();
-        SessionTrapFiring Firing(int script, string? triggerer) => new("trap", triggerer, TrapRules.NativeRun(script, TrapRules.NonmagicalFlag)!.Value, 0, 0);
         var bow = EyeCandyEntryRef.Make(EyeCandyList.Trap, 6)!.Value;
         f.Entries[bow] = new(null, SpellEyeCandyFlags.None, 4060, null, (0, 0, 0), 0);
-        f.Entries[EyeCandyEntryRef.Make(EyeCandyList.Trap, 3)!.Value] = new(0x1000, SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Animates, 41, null, (0, 0, 0), 0);
-        f.Host.PlayTrapFired(Firing(30002, Hero));
-        f.Host.PlayTrapFired(Firing(30002, Hero));
+        f.Host.PlayTrapFired(TrapFiring(30002, Hero));
+        f.Host.PlayTrapFired(TrapFiring(30002, Hero));
         CollectionAssert.AreEqual(new[] { new EyeCandySound(Hero, bow, 4060), new EyeCandySound(Hero, bow, 4060) }, f.Host.TakeSounds().ToArray(), "once for each run");
-        f.Host.PlayTrapFired(Firing(30002, null));
-        f.Host.PlayTrapFired(Firing(30001, Hero));
-        f.Host.PlayTrapFired(Firing(30003, Hero));
-        Assert.AreEqual(0, f.Host.TakeSounds().Count, "nobody set it off, an entry with a picture, no entry");
+        f.Host.PlayTrapFired(TrapFiring(30002, null));
+        f.Host.PlayTrapFired(TrapFiring(30003, Hero));
+        f.Host.PlayTrapVictim(TrapFiring(30002, Hero), Hero);
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "nobody set it off, no entry, no victim entry");
         Assert.AreEqual(0, f.Session.QueryGoals().InUseCount);
+    }
+
+    // TT8 (0x4BCB70): entry 3n plays on the triggerer and 3n + 1 on each victim, each as a run of its own; the spotted mark (3n + 2) on the trapped object stops, also when nobody set the trap off.
+    [TestMethod]
+    public void A_fired_traps_pictures_play_on_the_triggerer_and_the_victims_and_its_spotted_mark_stops()
+    {
+        using var f = new Fixture();
+        const SpellEyeCandyFlags run = SpellEyeCandyFlags.Foreground | SpellEyeCandyFlags.Animates;
+        var entry = (int index) => EyeCandyEntryRef.Make(EyeCandyList.Trap, index)!.Value;
+        f.Entries[entry(3)] = new(0x1000, run, 41, null, (0, 0, 0), 0);
+        f.Entries[entry(4)] = new(0x2000, run, -1, null, (0, 0, 0), 0);
+        f.Entries[entry(5)] = new(0x3000, run | SpellEyeCandyFlags.Forever, -1, null, (0, 0, 0), 0);
+        int[] On(string owner) => f.Session.QueryGoals().RunsOf(owner).Where(r => !r.Done).Select(r => r.Top.EyeCandy!.Entry).Order().ToArray();
+        Assert.IsTrue(f.Host.PlayTrapSounded("trap", 5).Started);
+        f.Host.PlayTrapFired(TrapFiring(30001, null));
+        Assert.AreEqual(0, On("trap").Length, "the mark stopped");
+        Assert.AreEqual(0, f.Session.QueryGoals().Runs.Count(r => !r.Done), "no triggerer, no picture");
+        f.Host.PlayTrapFired(TrapFiring(30001, Hero));
+        CollectionAssert.AreEqual(new[] { entry(3) }, On(Hero), "the triggerer's picture, once");
+        f.Host.PlayTrapVictim(TrapFiring(30001, Hero), Hero);
+        f.Host.PlayTrapVictim(TrapFiring(30001, Hero), "guard");
+        CollectionAssert.AreEqual(new[] { entry(3), entry(4) }, On(Hero), "a triggerer in the square has both");
+        CollectionAssert.AreEqual(new[] { entry(4) }, On("guard"));
+        Assert.AreEqual(0, f.Host.TakeSounds().Count, "the sound waits for the run's begin");
     }
 
     // ARC-RENDER-4885: the spotted mark stays on its carrier once (a mark a save restored is not played again) and the removal of the trap stops exactly that entry.

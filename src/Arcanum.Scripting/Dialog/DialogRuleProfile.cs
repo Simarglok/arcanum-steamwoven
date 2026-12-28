@@ -28,11 +28,17 @@ public sealed record DialogRuleProfile
     /// </summary>
     public bool ShortPayerPaysNothing { get; init; }
 
+    /// <summary>
+    /// No function of the talk asks what kind of creature the NPC is, so the hero walks up to an animal without a dialog script and it says the generic greeting,
+    /// a sentence of a person. In Steamwoven such an animal (critter flag 0x8) is no talk target: the click walks on the ground as beside it. Doubtful behaviour (owner rule 2026-12-27): an animal does not speak.
+    /// </summary>
+    public bool AnimalsGreetInWords { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DialogRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
-    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true };
+    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, AnimalsGreetInWords = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DialogRuleProfile> All { get; } = new[] { Steamwoven, Original };

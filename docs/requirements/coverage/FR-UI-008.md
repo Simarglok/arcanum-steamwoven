@@ -12,11 +12,13 @@ Escape opens it on the key's release, as the main loop does (ARC-INPUT-1124, 0x4
 
 Options opens the settings window (ARC-UI-013, OP1).
 
-ARC-UI-1111: the top strip's clock window ([clock](../../rendering/terrain-viewer.md#clock-and-date-arc-ui-1111), GB8–GB12) shows the sky of the game time and its silent button writes the time and the date into the message log; it opens no menu (the menu is Escape's, SF1).
+ARC-UI-1111: the top strip's clock window ([clock](../../rendering/terrain-viewer.md#clock-and-date-arc-ui-1111), GB8–GB12) shows the sky of the game time and the pointer entering it writes the time and the date into the message log (ARC-UI-6445); it opens no menu (the menu is Escape's, SF1).
 
 The menu text in HD is sharper with ARC-UI-145 (the filter and the font tracing parameters, see FR-UI-001).
 
 Over a dialog, the world map or a barter Escape opens the original's short menu (window 4, ARC-DEV-111).
+
+ARC-GPAD-1375: while a pad scheme is chosen and its device is in hand, an open window, target pick or radial raises the same pause outside a turn-based round ([rules](../../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)); with the mouse and keyboard only the Esc menu pauses.
 
 Evidence: smoke stage `menu`, `AreaMainMenuTests`.
 

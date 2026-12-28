@@ -10,6 +10,10 @@ internal sealed partial class ViewerBodies
 {
     private readonly AreaWading _wading = new();
 
+    /// <summary>The body of an item that came to lie at this cell of the shown map (dropped, thrown, pushed, a junk pile), of a pool of blood or a scenery the session created there, or of a projectile over it: lowered and see-through in the water (<see cref="AreaWading.Lying"/>).</summary>
+    internal AreaDrawCommand Lying(AreaDrawCommand command, CellCoord cell, TileSoundTable? tiles, uint data = 0) =>
+        _scene.Area is { } area && tiles is not null ? AreaWading.Lying(command, data, AreaHeroGround.Sinkable(area.Snapshot, cell, tiles)) : command;
+
     /// <summary>Looks where the hero, the companions and the critters of the shown map stand and writes who wades; true when a body began or stopped (its style is then applied, the eye candy on it is the caller's).</summary>
     internal bool FollowWading(TileSoundTable? tiles)
     {

@@ -82,6 +82,20 @@ public sealed class LauncherSettingsTests
         var badSkip = LauncherSettingsCodec.Deserialize("""{"schema":1,"skipStartupMovies":"yes"}""");
         Assert.IsTrue(!badSkip.Settings.SkipStartupMovies && badSkip.Defaulted.Contains("skipStartupMovies"), "a bad value is off and named");
 
+        // The found build; nothing is written without one. (ARC-DEV-6423)
+        Assert.IsFalse(JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!.AsObject().ContainsKey("updateFound"));
+        var build = LauncherUpdateManifest.Parse(System.Text.Encoding.UTF8.GetBytes(LauncherUpdateSourceTests.Build()))!;
+        foreach (var answered in new[] { false, true })
+        {
+            var knowing = LauncherSettings.Defaults with { FoundUpdate = new(build, answered) };
+            Assert.AreEqual(knowing, Read(LauncherSettingsCodec.Serialize(knowing)), "the found build round-trips");
+        }
+        foreach (var wrong in new[] { "1", "{}", """{"answered":false}""", """{"answered":false,"build":{"schema":1}}""", $$"""{"answered":1,"build":{{LauncherUpdateSourceTests.Build()}}}""" })
+        {
+            var badFound = LauncherSettingsCodec.Deserialize($$"""{"schema":1,"updateFound":{{wrong}}}""");
+            Assert.IsTrue(badFound.Settings.FoundUpdate is null && badFound.Defaulted.Contains("updateFound"), wrong);
+        }
+
         // ARC-UI-4332: the HD text font; Alegreya SemiBold unless the file says another known one.
         Assert.AreEqual(HdTextFontChoice.Alegreya, LauncherSettings.Defaults.HdTextFont);
         Assert.AreEqual("alegreya", (string)JsonNode.Parse(LauncherSettingsCodec.Serialize(LauncherSettings.Defaults))!["hdTextFont"]!);

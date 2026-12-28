@@ -42,14 +42,14 @@ concealment. While the hero is concealed, its steps follow the stealth gait: a r
 prowling with fatigue left; the movement status names it. Since ARC-RENDER-2539 a concealed hero below prowling expert steps the stealth walk
 (`MovementGait.Sneak`, the gait function 0x42EDC0): the step is timed at the stealth rate (10 frames per second at Speed 8, research L6) and drawn with
 the stealth ART (animation 3, `ActorDiagnosticAction.Sneak`; a body without it draws the walk), a run wanted is ignored, an expert walks, a master
-runs while fatigue is left. The AI host gives a concealed follower or NPC below expert the same step (`AiExecutorRules.Sneaks`). The crouch animation is not
-drawn for the hero (the stand is).
+runs while fatigue is left. The AI host gives a concealed follower or NPC below expert the same step (`AiExecutorRules.Sneaks`), drawn with the weapon and shield it shows (#6340). While it shows the crouch it neither enters nor leaves combat mode, and a step ends the crouch (0x4B3F80, 0x42E9B0; #6435). Standing, the hero, a companion or an NPC
+that is concealed is drawn in the crouch (animation 5) with the weapon and shield it shows; a body without that ART stands ([R6478-1..R6478-4](../research/ledger/ARC-RENDER-6478.md)).
 
 ## Boundaries (NOT READY)
 
 - The observers: the AI host's sight and hearing checks ask `HeroProwlingMargin` for a concealed hero (ARC-AI-1518, so the target scan, witnesses and the unseen master prowler rule see it); a concealed follower asks `NpcProwlingMargin` (ARC-AI-1560: its own prowling level and training from the sheet the session levelled it to, its own light and worn armour's silent-move terms, its blindness and crippled limbs; not the local PC's effectiveness) and carries the concealed and master-prowler facts (the original's 0x45EDE0 takes any critter); worn armour's silent-move adjustments are saved since schema 106 (ARC-AI-1578; a save of schema 105 or older restores them as 0, because the older save held none); the examine lines (ST6)
   and script condition 51 are not wired.
-- Not modelled: the crouch art and its missing-art refusal (ST1), the hotkey's refusal of a stunned or paralysed PC (ST1, one reader only), the stealth gait of a follower the AI host does not hold, summoned NPCs created concealed (ST2), the right-click and goal
+- Not modelled: the refusal to conceal a critter without a crouch art (ST1, #6484), the hotkey's refusal of a stunned or paralysed PC (ST1, one reader only), the stealth gait of a follower the AI host does not hold, summoned NPCs created concealed (ST2), the right-click and goal
   54 ends (ST4), NPC attacks on the hero (no NPC attack path yet), the 2 action points per step in a turn-based round and the light
   avoidance of the path search (ST3), the shadow (ST6), the multiplayer records.
 

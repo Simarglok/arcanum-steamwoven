@@ -84,7 +84,7 @@ public sealed record NavigationRuleProfile
     /// ARC-COMBAT-5524 (ledger VIG1, GT230; 0x42E9B0 with 0x4B8040): a walk of the current participant under Fast Turn Based is one jump over the stored path of at most 8 tiles, and the click's walk ends there. The tiles between
     /// fire nothing (traps, tile scripts), the end tile its script and jump point but no trap; a door or window past the first tile and a living critter before the last are not asked; a refused tile is paid; a failed payment lets the
     /// next participant decide with the mover on its old tile; the view stays. Original keeps it; Steamwoven takes ordinary steps at once, each with all an ordinary step does, on to the clicked tile while action points last, and the
-    /// view goes with the hero as on any walk. The coordinator's decision under the owner's rule for original bugs of 2026-10-28. Read when the walk goes on.
+    /// view does as on any walk (it stays, unless the stick made it follow). The coordinator's decision under the owner's rule for original bugs of 2026-10-28. Read when the walk goes on.
     /// </summary>
     public bool FastWalkIsOneJump { get; init; }
 
@@ -123,6 +123,19 @@ public sealed record NavigationRuleProfile
     public bool FollowRunEndsBesideLeader { get; init; }
 
     /// <summary>
+    /// The original's range test counts only a wall on the first step toward the target, so an NPC stands content before a door it cannot open, with its leader or the thing it wants to use behind it. Original keeps it; in Steamwoven such a
+    /// door counts as a wall. The owner's rule for doubtful behaviour of 2026-12-27. Read at each range test of an NPC the AI host runs and of
+    /// the hero's uses and approaches (ledger R6276-4 and R6350, 0x425840).
+    /// </summary>
+    public bool RangeTestPassesLockedDoors { get; init; }
+
+    /// <summary>
+    /// The original's range test refuses a target whose own tile is blocked ground, so the hero can never use the few doors, windows and containers that were placed on such a tile. Original keeps it; in Steamwoven only a wall
+    /// between counts for the hero. The owner's rule for doubtful behaviour of 2026-12-27. Read at each range test of the hero's uses and approaches (ledger R6350-1, 0x425840 and 0x4D7110).
+    /// </summary>
+    public bool HeroRangeTestRefusesBlockedGround { get; init; }
+
+    /// <summary>
     /// The original's follower starts beyond 4 tiles (spread out 7) and walks only up to that distance, so it always runs, in bursts behind a leader who walks. Original keeps it; in
     /// Steamwoven it walks after a leader its walk keeps up with, and runs when it falls behind. The owner's rule for doubtful behaviour of 2026-12-27. Read at each follow decision (ledger R5879-5, 0x4346A0 and 0x425340).
     /// </summary>
@@ -130,14 +143,14 @@ public sealed record NavigationRuleProfile
 
     /// <summary>
     /// The original's planner takes a window as any other step at 50 more, for every NPC whose body jumps, so a townsman on its daily way leaves the house through the window when the door is six tiles farther. Original
-    /// keeps it; in Steamwoven a calm NPC that nobody leads goes round by the door and takes a window only when there is no other way. The owner's rule for doubtful behaviour of 2026-12-27. Read at each plan of an NPC
+    /// keeps it; in Steamwoven a calm NPC that nobody leads goes round by the door and takes a window only when there is no other way in or that way burns. The owner's rule for doubtful behaviour of 2026-12-27. Read at each plan of an NPC
     /// (ledger R5777-2, 0x425BF0 and 0x41F9F0).
     /// </summary>
     public bool CalmNpcJumpsWindows { get; init; }
 
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

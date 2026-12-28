@@ -42,7 +42,7 @@ public partial class ViewerToolsApp
                 bool Stage(string name) => only!.Stage(name); // "!": the ?. tests below make the compiler see a captured non-null `only` as maybe null
                 if (_readyMapName is not null)
                 {
-                    if (Stage("map")) { await RunAreaMapSmokeAsync(result); await RunAreaMapZoomFloorSmokeAsync(); await RunMapObjectLightSmokeAsync(); await RunLightAnimationSmokeAsync(); await RunSceneryAnimationSmokeAsync(); await RunAreaMapVaultSmokeAsync(result); await RunAreaHeroSmokeAsync(result); await RunAreaLevelMessageSmokeAsync(); await RunAreaLogbookSmokeAsync(); await RunAreaSchematicsSmokeAsync(); await RunAreaReadingSmokeAsync(); await RunAreaNpcCrafterSmokeAsync(); await RunReservedKeyHintSmokeAsync(); await RunAreaCombatModeSmokeAsync(result); await RunAreaAttackSmokeAsync(result); await RunAreaCastSmokeAsync(result); await RunAreaTurnBasedSmokeAsync(result); await RunAreaAudioSmokeAsync(); await RunAreaHeroKnockdownSmokeAsync(result); await RunAreaRoofSmokeAsync(); await RunAreaTalkSmokeAsync(); await RunAreaPortalSmokeAsync(); RunAreaDoorCloseSmoke(); await RunAreaGroundItemsSmokeAsync(); await RunAreaFreedCellSmokeAsync(); await RunAreaFarClickSmokeAsync(); RunAreaFrameClockSmoke(); await RunAreaRangedSmokeAsync(); await RunAreaContainerLootSmokeAsync(); await RunAreaJunkPileSmokeAsync(); await RunAreaHoverWindowSmokeAsync(); await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
+                    if (Stage("map")) { await RunAreaMapSmokeAsync(result); await RunAreaMapZoomFloorSmokeAsync(); await RunMapObjectLightSmokeAsync(); await RunLightAnimationSmokeAsync(); await RunSceneryAnimationSmokeAsync(); await RunAreaMapVaultSmokeAsync(result); await RunAreaHeroSmokeAsync(result); await RunAreaLevelMessageSmokeAsync(); await RunAreaLogbookSmokeAsync(); await RunAreaSchematicsSmokeAsync(); await RunAreaReadingSmokeAsync(); await RunAreaNpcCrafterSmokeAsync(); await RunReservedKeyHintSmokeAsync(); await RunAreaCombatModeSmokeAsync(result); await RunAreaAttackSmokeAsync(result); await RunAreaCastSmokeAsync(result); await RunAreaTurnBasedSmokeAsync(result); await RunAreaAudioSmokeAsync(); await RunAreaHeroKnockdownSmokeAsync(result); await RunAreaRoofSmokeAsync(); await RunAreaTalkSmokeAsync(); await RunAreaGreeterTalkSmokeAsync(); await RunAreaPortalSmokeAsync(); RunAreaDoorCloseSmoke(); await RunAreaGroundItemsSmokeAsync(); await RunAreaFreedCellSmokeAsync(); await RunAreaFarClickSmokeAsync(); RunAreaFrameClockSmoke(); await RunAreaRangedSmokeAsync(); await RunAreaContainerLootSmokeAsync(); await RunAreaJunkPileSmokeAsync(); await RunAreaHoverWindowSmokeAsync(); await RunAreaBugReportSmokeAsync(); await RunAreaOwnerQaSmokeAsync(); await RunAreaPerfOverlaySmokeAsync(); await RunAreaQuitSmokeAsync(); }
                     // ARC-MAGIC-015: the cast stage alone, for a quick first-cast observation (the map battery runs it too).
                     else
                     {
@@ -128,6 +128,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
+                        // And the parts of an effect among the bodies: under all, right before their owner, over all.
+                        if (only?.Contains("walked-offset") == true) await RunEyeCandyOrderSmokeAsync();
                         // Only when named, the hero and an NPC sink on a sinkable tile and rise on another (--hero, a map window with a shore).
                         if (only?.Contains("wading") == true) await RunWadingSmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
@@ -202,6 +204,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("npc-wander") == true) await RunAreaNpcWanderSmokeAsync();
                         // ARC-DEV-298 (B20): only when named, the cave tiles of script 2768 (the ghost of Brego) run and cast (AI on, --hero, map crash site cave) (SM16).
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
+                        // Only when named, the generated sectors around a whole map are drawn (the Crash Site cave).
+                        if (only?.Contains("surround") == true) await RunSurroundSmokeAsync(result);
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();
                         // ARC-AI-2113: only when named, a blow on an object beside a guard: the viewer's witness ask, the witness's line as a bubble (--hero, a whole map with guards).
@@ -247,6 +251,8 @@ public partial class ViewerToolsApp
                 // ARC-WORLD-031: last, because a transfer to another map publishes a new scene.
                 // ARC-DEV-116: the follower-home stage (only when named) is that same carry, with the former follower's homecoming after its jump smoke.
                 if (_readyMapName is not null && (Stage("transfer") || only?.Contains("follower-home") == true)) { await RunAreaMapCompanionSmokeAsync(); await RunAreaMapTransferSmokeAsync(); }
+                // That companion casts while the place changes (exits, a window move, the world map's landing).
+                if (_readyMapName is not null && Stage("transfer")) await RunCastingCompanionMovesSmokeAsync();
                 // ARC-RENDER-024: on a window map, into an interior and back by its exits.
                 if (_readyMapName is not null && Stage("roundtrip")) await RunAreaMapRoundTripSmokeAsync();
                 // ARC-RENDER-024: last on a window map, as the window it ends on holds no exit to use afterwards.

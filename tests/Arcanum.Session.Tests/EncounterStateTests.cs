@@ -253,6 +253,18 @@ public sealed class EncounterStateTests
         }
     }
 
+    [TestMethod]
+    public void A_creature_on_the_tile_of_a_critter_the_window_does_not_show_is_destroyed()
+    {
+        using var owner = Create();
+        var host = HostWith(Tables("10%, First: 4001, 2"));
+        // Someone stands on the second spot of either ring (west or north); the window's own map knows nobody there.
+        host.Site = host.Site! with { Place = new(new(5000, 4000), 0, 0, false, false), DropMap = new HeroMap(), Critter = cell => cell == new CellCoord(4995, 4001) || cell == new CellCoord(5001, 3995) };
+        var notice = Fire(owner, host);
+        Assert.AreEqual((1, 1), (notice.Made.Count, notice.Lost));
+        Assert.IsTrue(notice.Made.Single().Cell is { X: 4994, Y: 4001 } or { X: 5000, Y: 3995 }, $"{notice.Made.Single().Cell}");
+    }
+
     // As OpenMap, with the hero on its own tile, where the walk of the search does not stop.
     private sealed class HeroMap(CellCoord? at = null, bool noPath = false) : IDropMap
     {

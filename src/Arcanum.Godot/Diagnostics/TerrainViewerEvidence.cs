@@ -36,6 +36,8 @@ public partial class TerrainViewerApp
         if (_evidence is { Recording: true } log) log.Command(EvidenceClock, command, _evidenceScheme, _evidenceDevice, outcome, _evidenceTask);
     }
 
+    private void RecordPadPause(bool on) => _evidence?.Record(EvidenceClock, on ? EvidenceKind.PauseOn : EvidenceKind.PauseOff, EvidenceCommand.None, _evidenceScheme, _evidenceDevice, task: _evidenceTask);
+
     /// <summary>The Evidence Log line: switches the session. Null when it took effect, else why the setting stayed.</summary>
     private string? SetEvidenceLog(bool on)
     {

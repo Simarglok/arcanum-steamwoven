@@ -20,7 +20,7 @@ the object's script attachments (slots of dialog, use and heartbeat points: scri
 
 ## Left
 
-A summoned creature's step and a companion moved by a teleport on the same map do not run the tile's script (no issue).
+Nothing known: the tile script of a summoned creature (ARC-MAGIC-053) and of a companion moved by a teleport on the same map (ARC-SCRIPT-2959) runs.
 
 ## Documents
 

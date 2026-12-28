@@ -1,96 +1,117 @@
 # Arcanum Steamwoven
 
-Research-first, independent reimplementation of **Arcanum: Of Steamworks and Magick Obscura** in C# and Godot 4, using
-the player's original game data.
+A new engine for **Arcanum: Of Steamworks and Magick Obscura**, the 2001 role-playing game by Troika. It is written from
+scratch, it is open source, and it plays the game from your own copy of Arcanum.
 
-**Status.** An early alpha for testing, not a finished game: every component is deliberately bounded, its original
-behaviour is read from the retail executable component by component, and parity with the original runtime as a whole is
-not verified. The [component catalogue](docs/project/status.md) lists each component's implemented scope, evidence and
-source links; the [coverage matrix](docs/requirements/coverage.md) gives each functional requirement one status (its
-summary table has the counts; requirements differ in size, so they are not a percentage of the game).
+**It is an alpha, and it is not complete.** You can create a character, walk out of the crash site and play: talk, fight,
+cast, build, steal, trade, travel. You will also meet bugs and missing pieces, so do not make this your first playthrough.
 
-- **Packaged alpha** for macOS and Windows 11 ([how to build it](docs/workflow/packaging.md)): a launcher that
-  finds the player's GOG Arcanum and picks the *Steamwoven* or *Original* rules, then the original main menu, character
-  creation and the opening shop.
-- **Map mode** on every map of the game: the main world map streamed by window around the hero, the interiors and caves,
-  map transitions and world-map travel (W), day/night and lights, roofs, doors and windows, sounds, music and voices, and
-  an optional local [HD pack](docs/formats/hd-pack.md) for characters and objects.
-- **Play**: click-to-move, walk and run, hover names and action cursor; inventory, pickup, loot and barter; NPC
-  conversations; companions who follow and take orders; real-time and turn-based combat with the hero's and NPCs'
-  attacks; spells and schematics; the character sheet, the logbook, experience and levels; skills such as picking locks;
-  resting and waiting (S, the sleep window); quick save and the save list. Every key: [Hotkeys](docs/player/hotkeys.md).
-- **Testing aids**: the [debug mode](docs/player/alpha-build.md#7-debug-mode) (teleport to any area), the in-game bug
-  report (Ctrl+B) and the diagnostic palette.
-- **Headless rules** (Godot-free `Arcanum.Data`, `Arcanum.Simulation`, `Arcanum.Scripting`, `Arcanum.Session`, `Arcanum.World`): the
-  original data formats, the game session and its save snapshot, character rules, combat, magic, technology, skills,
-  NPC reaction and AI, and the SCR script dispatcher. `Arcanum.Executable` interprets the player's own `Arcanum.exe`
-  (an integer x86 subset), the base of building the prototypes a fresh installation lacks.
+**What you need**
 
-Not there yet, among others: much of the NPC AI and the full SCR script runtime (114 of 142 script actions are admitted),
-random encounters on the world map, the NPC day (beds, walking between day and night standpoints), the native trap script
-and the hero's step onto a placed trap marker, most movies, credits and endings (a movie plays only in the game build, through the FFmpeg program in the package),
-the fate window, the skill pane, the rest of the companions window, the remaining windows of the "generated" interface, and a run of
-the Windows build on a Windows 11 PC. The requirement rows and the
-[missing systems plan](docs/project/missing-systems-plan.md#3-map-of-the-systems) name what each part still lacks.
+- Your own copy of Arcanum, from GOG or Steam; the launcher can import both. We test with the GOG release, version 1.0.7.4.
+  The Steam copy is less tried: its import has not met a real Steam download yet.
+- A Mac with Apple Silicon (M1 or later) and macOS 13 or later, or a PC with Windows 11 (x64). So far the game has run only on
+  macOS 27; nobody has tried the Windows build on a real PC yet.
+- A build of the game from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases).
+  [How to start it](#get-it-running) is below.
 
-## Direction
+This is an unofficial fan project. It is not affiliated with the owners of the game, and none of the game's files are here:
+without your own copy there is nothing to play.
 
-- C# data/compatibility and simulation code independent of Godot.
-- Godot 4.7.2 .NET for the bounded viewer presentation boundary; `Arcanum.Data` remains Godot-independent. See [Arcanum.Godot viewer](docs/project/components/Arcanum.Godot.md) for the shared-toolchain commands and known limits.
-- Preserve original gameplay; distinguish original behavior, bug fixes and optional mod profiles.
-- Modern resolutions, scalable UI and high-DPI from the early Legacy frontend.
-- Keyboard/mouse and first-class gamepad interaction.
-- Legacy graphics first. HD is an optional local pack: existing frames of characters and objects upscaled (4× soft-edge by default, 2× supported) with the same directions, frames, anchors and timing. Each player builds the pack from their own installation or imports it from another of their devices (the build and import tooling, ARC-DEV-003, is deferred by the owner); it stays outside the repository and is never distributed ([HD pack format](docs/formats/hd-pack.md), [HD presentation contract](docs/rendering/hd-presentation-contract.md)). Additional frames/directions and 3D are future options, not commitments.
+## What you can do in it
 
-Players provide their own legally acquired copy. Original game assets, third-party binaries and extracted content are not distributed here, with one exception: the [app icon](assets/app-icon/README.md), derived from the game's emblem (owner decision 2026-11-28). MIT applies to independently authored project code and documentation, not to Arcanum or archived third-party material. This unofficial fan project is not affiliated with the game's rights holders.
+- **Make a character**, or take one of the ready-made heroes. Backgrounds, levels, skills, Fate Points and automatic
+  levelling schemes are in.
+- **Explore.** Every map of the game opens: the big world, the towns, houses, dungeons and caves. You travel by the world map,
+  with random encounters on the way. Day turns to night, and people go to bed.
+- **Talk.** Dialogues with their voices, quests, rumours, the logbook, reputations, newspapers.
+- **Fight** in real time or in turns: blades, bows, guns, grenades, called shots, critical hits.
+- **Use magick and technology**: spells, summoned creatures, schematics and the things you build from them.
+- **Travel in company.** Companions follow you, fight, take orders and have opinions about what you do.
+- **Live off it**: trade, gamble, repair, pick locks and pockets, lay and disarm traps.
+- **Watch and listen**: the original music, sounds, movies and ending slides.
+- **Save and load**, with a quick save.
 
-## The `./arcanum` launcher
+## What is missing
 
-`./arcanum` in the repository root is the project's developer launcher, a Python script over `tools/arcanum-local` and
-`tools/local_dev` ([project launcher](docs/workflow/local-development.md#project-launcher)). It starts the viewer modes
-from the exported developer builds, builds the player's alpha and puts every Godot and `dotnet` run into one queue.
-`./arcanum --help` and `./arcanum COMMAND --help` list every option.
+- **A gamepad does not play the game yet.** It is mouse and keyboard only ([plan](https://github.com/Simarglok/arcanum-steamwoven/issues/1371)).
+- **No multiplayer.** It comes [after the single-player game](https://github.com/Simarglok/arcanum-steamwoven/issues/3868).
+- **Saves of the original game do not load**, and you cannot choose another module, such as Vormantown.
+- **Small things differ from the original.** For example, a key ring cannot be picked up and objects
+  cast no shadows.
+- **It can still hang or crash on a Mac**; [we are working on it](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).
+- **Quests are checked mostly by automated tests**, not by people playing them. Expect surprises.
 
-```sh
-./arcanum setup                   # find the installed game (default /Applications/Arcanum, --game-root DIR) and configure the launcher
-./arcanum status                  # which modes have every input configured, and their builds
-./arcanum area                    # the Crash Site on the main world map (map mode), main menu first; --hero NAME, --sector X,Y, --no-main-menu
-./arcanum map "crash site cave"   # one whole map by its folder name; --main-menu, --hero NAME, --sector X,Y
-./arcanum map Arcanum1-024-fixed  # the main world map, streamed by window from the new-game start
-./arcanum world                   # the WORLD diagnostic
-./arcanum package mac|win         # the player's alpha (packaged builds, below)
-./arcanum run --kind window|headless|export|dotnet|quick|solo -- COMMAND   # any Godot run, export or dotnet build/test through the queue
-./arcanum queue                   # the launch queue: running and waiting runs (--history N: the last finished ones; --lanes: per Godot lane)
-./arcanum smoke pr --stages S,... # the per-PR smoke: only the touched stages (--crash-site when related); `--auto`: the zones the diff selects (ARC-DEV-396); also `smoke full` (the map smoke chain), `smoke complete` (every stage), `smoke map NAME`, `smoke crash-site`, `smoke self-test`
-./arcanum daily                   # the daily package build: when origin/main changed, its root checks, the full smoke chain and both packages
-./arcanum oracle                  # run original functions of the installed Arcanum.exe in the emulator oracle, then the OriginalExe tests
-./arcanum clean                   # which builds are protected and which may go (dry run; --apply removes only those)
-```
+The long and exact version is the [coverage matrix](docs/requirements/coverage.md): what works and what is left, requirement
+by requirement.
 
-`area` and `map` also take `--debug-mode`, `--dry-run` (print the command) and `--no-queue`. They run the current build
-exported by ARC-DEV-015 (the universal map-mode build), so a feature on `main` shows only
-after that build is exported again ([universal map-mode export](docs/workflow/local-development.md#universal-map-mode-candidate-arc-dev-015)).
-Runs are quiet: the whole output goes to a log file, the terminal keeps `PASS` or `FAIL` with the first error
-([launch queue](docs/workflow/toolchain.md#launch-queue-arc-dev-033)). A Godot run checks its own start: it waits up to
-60 s for the command's start line and fails a run that showed a usage error or did not start
-([checking that a run started](docs/workflow/toolchain.md#checking-that-a-run-started-arc-dev-029)).
+## Two sets of rules
 
-Never delete `artifacts/` or a build in it by hand: the launcher and the export need the current builds. See
-[which builds may be deleted](docs/workflow/build-retention.md).
+You choose the rules at the first start and can switch them later in the options.
 
-## Building and installing the alpha
+- **Steamwoven** (the default) is the original game with its known bugs fixed, a few doubtful rules made more
+  logical and a few improvements.
+- **Original** keeps the rules of version 1.0.7.4, odd ones included. Crashes and other purely technical bugs are fixed here too.
 
-`./arcanum package mac|win` builds the player's alpha from a fresh `origin/main` (or `--ref COMMIT`), and `./arcanum daily`
-does it for both platforms when `main` changed. Prerequisites, options, where the build lands and the daily chain are in
-[packaged builds](docs/workflow/packaging.md); installing and starting a build, the debug mode and the bug report
-(Ctrl+B) are in [the player instruction](docs/player/alpha-build.md), which ships beside every build as its `README.md`.
-Every key of the game is in [Hotkeys](docs/player/hotkeys.md).
+Every difference between the two is [written down](docs/world/rule-modes.md).
 
-## Building and testing from source
+## Controls
 
-The pinned toolchain is .NET SDK 10.0.405 (`global.json`, no roll-forward) and Godot 4.7.2 .NET ([toolchain](docs/workflow/toolchain.md)).
-The root solution leaves out the viewer's tool project and its tests, `hd-interface-import`, the research probes and the labs; their commands are in the
-toolchain document. The root checks:
+The mouse and the keys are those of the original: click to walk, talk, use or attack, **I** for the inventory, **C** for the
+character, **L** for the logbook, **W** for the world map, **R** for combat, **Space** for turn-based, **F7** and **F8** for quick save
+and quick load. All of them are in [Hotkeys](docs/player/hotkeys.md).
+
+If something looks wrong, press **Ctrl+B**. The game writes a report with a picture, a log and a save into a folder on your
+computer. It sends nothing anywhere, and the report holds pieces of your game, so do not publish it.
+
+## HD
+
+The game looks like the original. An optional HD pack redraws the interface and its texts and changes the light at night; the
+characters and the world keep their original pictures. The **H** key switches it on and off. The pack is made from the game's own
+art, so it stays on the player's device and is never shared here, and the tools with which you could make your own
+[are not ready](https://github.com/Simarglok/arcanum-steamwoven/issues/2362). For now, play without it.
+
+## Get it running
+
+1. Take the newest build from the [releases page](https://github.com/Simarglok/arcanum-steamwoven/releases): the `.dmg` for a Mac
+   with Apple Silicon, the `.zip` for Windows 11. These are nightly test builds, not finished versions.
+2. Install and start it. The builds are not signed by a known publisher, so macOS or Windows stops the first start;
+   the [player's instruction](docs/player/alpha-build.md) shows how to allow it.
+3. Show it the folder of your Arcanum, choose the rules and press **Play**. Your Arcanum folder is only read, never changed.
+
+No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy and the place of your saves are in the
+same instruction.
+
+### Build it yourself
+
+You can also build it from this repository. Both the macOS and the Windows build are made on a Mac.
+
+1. Install Godot **4.7.2 .NET** as `/Applications/Godot_mono.app`, with its export templates, and Xcode's command line tools.
+   The build also needs .NET SDK **10.0.405**; if it is missing, the command below stops and prints how to install it.
+2. Clone the repository and build:
+
+   ```sh
+   git clone https://github.com/Simarglok/arcanum-steamwoven.git
+   cd arcanum-steamwoven
+   ./arcanum package mac      # or: ./arcanum package win
+   ```
+
+The build is then in `artifacts/packages/macos` or `artifacts/packages/windows`. The rest is in
+[packaged builds](docs/workflow/packaging.md).
+
+## For developers
+
+C# on .NET 10 with Godot 4.7.2. Reading the game's files, the rules and the state of the game do not depend on Godot; Godot
+draws, plays sound and takes input. How the original behaves is read in its executable, and no code of the original or of its
+reconstructions is used.
+
+- [Where is what](docs/architecture/where-is-what.md): from a behaviour of the game to its code
+- [Component catalogue](docs/project/status.md) and [documentation index](docs/README.md)
+- [Vision](docs/project/vision.md), [architecture decisions](docs/architecture/decisions.md) and [research method](docs/research/method.md)
+- [Contributing](CONTRIBUTING.md), [task workflow](docs/workflow/tasks.md), [agent rules](AGENTS.md) and the
+  [issues](https://github.com/Simarglok/arcanum-steamwoven/issues), where the backlog lives
+
+The toolchain is pinned ([toolchain](docs/workflow/toolchain.md)). The root checks, which need no game files:
 
 ```sh
 dotnet restore Arcanum.Steamwoven.sln --locked-mode && dotnet build --no-restore && dotnet test --no-build --filter "TestCategory!=RealData"
@@ -101,22 +122,26 @@ python3 -B tools/local_dev/run_tests.py
 python3 -B tools/docs_check.py
 ```
 
-The `run_tests.py` line runs the `tools/local_dev` unit tests (modules in parallel, about 1.5 min) inside the batched
-`./arcanum run --kind dotnet` step; `smoke self-test --headless` queues itself (about 15 s, never inside `./arcanum run`).
+A documentation-only change runs only the last one. Tests on your own game files are
+[opt-in](docs/workflow/toolchain.md#opt-in-original-data).
 
-Tests on the player's own data are opt-in through environment variables and test categories ([opt-in original data](docs/workflow/toolchain.md#opt-in-original-data)).
-A documentation-only change runs only `python3 -B tools/docs_check.py`. Every Godot run and every `dotnet` build or test of a
-task goes through the launch queue (`./arcanum run`, above).
+`./arcanum` is the developer's launcher; `./arcanum --help` lists everything, and the
+[launcher page](docs/workflow/local-development.md#project-launcher) explains it.
 
-## Start here
+```sh
+./arcanum setup                  # find the installed game and configure the launcher
+./arcanum area                   # start the game from a developer build
+./arcanum map NAME               # open one map
+./arcanum run --kind KIND -- COMMAND   # any Godot run, export or dotnet build and test, one queue for all
+./arcanum smoke pr --auto        # the smoke checks a change needs
+./arcanum package mac|win        # the player's build
+./arcanum clean                  # which old builds may go; never delete artifacts/ by hand
+```
 
-- [Documentation index](docs/README.md), [component catalogue](docs/project/status.md) and [vision](docs/project/vision.md)
-- [Toolchain and checks](docs/workflow/toolchain.md), [task workflow](docs/workflow/tasks.md) and [task naming](docs/workflow/task-naming.md)
-- [Architecture decisions](docs/architecture/decisions.md) and [research method](docs/research/method.md)
-- [Agent rules](AGENTS.md) and [contributor guidance](CONTRIBUTING.md)
+`area` and `map` need a [developer build exported first](docs/workflow/local-development.md#universal-map-mode-candidate-arc-dev-015).
 
-Tasks and acceptance contracts come from the owner's explicit requests ([task workflow](docs/workflow/tasks.md)): a direct
-instruction, a Claude project thread or a named work item. The backlog lives in
-[GitHub Issues](https://github.com/Simarglok/arcanum-steamwoven/issues) ([backlog rule](docs/workflow/tasks.md#backlog-in-github-issues));
-a task code is `ARC-<TYPE>-<issue number>` ([task naming](docs/workflow/task-naming.md)). The local `toolkit/` archive is
-intentionally ignored. No task starts merely because a plan, a research note or an unlaunched issue exists.
+## Licence
+
+The project's own code and documentation are under the [MIT licence](LICENSE). It does not cover Arcanum or other third-party
+material ([notices](THIRD-PARTY-NOTICES.md)). The one picture here made from the game's art is the
+[app icon](assets/app-icon/README.md), drawn after its emblem.

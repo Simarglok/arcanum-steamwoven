@@ -51,6 +51,12 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     /// the original plays them). No other movie is touched.</summary>
     public bool SkipStartupMovies { get; init; }
 
+    /// <summary>Every start asks GitHub once whether a newer build is published (on by default); nothing is downloaded by it. (ARC-DEV-6399, ARC-DEV-6423)</summary>
+    public bool LookForUpdates { get; init; } = true;
+
+    /// <summary>The newer build the last look found; null without one. (ARC-DEV-6423)</summary>
+    public LauncherFoundUpdate? FoundUpdate { get; init; }
+
     /// <summary>ARC-UI-4332: the font of the HD interface's text of art 229 (Alegreya SemiBold by default, owner 2026-12-08); only read with HD on.</summary>
     public HdTextFontChoice HdTextFont { get; init; } = HdTextFontChoices.Default;
 
@@ -85,7 +91,7 @@ public sealed record LauncherSettingsRead(LauncherSettingsReadStatus Status, Lau
 /// <c>gameSource</c> (<c>gog</c>, <c>other</c>), <c>gameIdentity</c> (null or <c>version</c>, <c>exeBytes</c>, <c>exeSha256</c>,
 /// <c>gog</c>, <c>archives</c>: <c>[{"name","bytes"}]</c> in mount order), <c>showAtStart</c>, <c>rules</c>
 /// (<c>{"active":"steamwoven"|"original"}</c>, and <c>options</c> with the numbers of <see cref="RuleOptions"/> that differ from the standard ones: <c>{"kill-experience":200}</c>), <c>display</c> (<c>window</c>: <c>windowed</c>/<c>fullscreen</c>, <c>monitor</c>: -1 for the system's
-/// choice, else the number with <c>monitorName</c>, <c>monitorX</c> and <c>monitorY</c>, ARC-UI-5789; an older file's <c>uiScale</c> is ignored and not written again) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
+/// choice, else the number with <c>monitorName</c>, <c>monitorX</c> and <c>monitorY</c>, ARC-UI-5789; an older file's <c>uiScale</c> is ignored and not written again) and <c>debugMode</c> (ARC-DEV-050; absent is off, so an older build's file reads as before) <c>holdToQuit</c> (ARC-DEV-2270; absent is on), <c>separateRenderThread</c> (ARC-RENDER-3420; absent is off) <c>skipStartupMovies</c> (ARC-UI-3453; absent is off) and <c>hdTextFont</c> (ARC-UI-4332: <c>alegreya</c>, <c>cantora</c>, <c>yrsa</c>, <c>gentium</c>, <c>grenze</c>, <c>old</c>; absent or unknown is <c>alegreya</c>), <c>lookForUpdates</c> (ARC-DEV-6399; absent is on) and <c>updateFound</c> (ARC-DEV-6423: <c>answered</c> and <c>build</c>, in the form of <c>build.json</c>; only there while a newer build is known). <c>gameRoot</c> must be a full path of this system. Reading never throws: see <see cref="LauncherSettingsReadStatus"/>.</summary>
 public static class LauncherSettingsCodec
 {
     public const int Schema = 1;
@@ -95,7 +101,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "lookForUpdates", "updateFound"];
     private static readonly string[] DisplayKeys = ["window", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -152,6 +158,16 @@ public static class LauncherSettingsCodec
             {
                 if (Boolean(skip) is { } value) settings = settings with { SkipStartupMovies = value };
                 else defaulted.Add("skipStartupMovies");
+            }
+            if (root.TryGetPropertyValue("lookForUpdates", out var look))
+            {
+                if (Boolean(look) is { } value) settings = settings with { LookForUpdates = value };
+                else defaulted.Add("lookForUpdates");
+            }
+            if (root.TryGetPropertyValue("updateFound", out var found) && found is not null)
+            {
+                if (Found(found) is { } value) settings = settings with { FoundUpdate = value };
+                else defaulted.Add("updateFound");
             }
             if (root.TryGetPropertyValue("hdTextFont", out var font))
             {
@@ -237,7 +253,9 @@ public static class LauncherSettingsCodec
             ["separateRenderThread"] = settings.SeparateRenderThread,
             ["skipStartupMovies"] = settings.SkipStartupMovies,
             ["hdTextFont"] = HdTextFontChoices.Name(settings.HdTextFont),
+            ["lookForUpdates"] = settings.LookForUpdates,
         };
+        if (settings.FoundUpdate is { } found) root["updateFound"] = new JsonObject { ["answered"] = found.Answered, ["build"] = found.Build.ToJson() };
         if (settings.Display.Monitor is { IsSystem: false } monitor)
         {
             root["display"]!["monitorName"] = monitor.Name;
@@ -252,6 +270,11 @@ public static class LauncherSettingsCodec
     }
 
     private static LauncherSettingsRead Defaults(LauncherSettingsReadStatus status) => new(status, LauncherSettings.Defaults, [], []);
+
+    /// <summary>The found build, read with the same care as a published <c>build.json</c>.</summary>
+    private static LauncherFoundUpdate? Found(JsonNode node)
+        => node is JsonObject found && Boolean(found["answered"]) is { } answered && found["build"] is JsonObject build
+           && LauncherUpdateManifest.Parse(Encoding.UTF8.GetBytes(build.ToJsonString())) is { } manifest ? new(manifest, answered) : null;
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
     private static bool? Boolean(JsonNode? node) => node is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;

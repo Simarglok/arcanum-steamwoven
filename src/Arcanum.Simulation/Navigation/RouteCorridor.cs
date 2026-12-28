@@ -54,12 +54,12 @@ public sealed class RouteCorridor
     /// <summary>
     /// ARC-SCRIPT-4165: the plan of an NPC's walk to a tile that the original's request cannot reach by its own bound (an axis offset of
     /// <see cref="OriginalPathRequest.DirectLimit"/> or more, where its search refuses): the corridor's cells as a walk plan. Null when the target is within that bound (the local
-    /// planner's answer stands) or no corridor of <see cref="FarWalkExpansions"/> expansions reaches it. Project policy, parity NOT_APPLICABLE.
+    /// planner's answer stands) or no corridor of <see cref="FarWalkExpansions"/> expansions reaches it. With <paramref name="nearToo"/> the bound is not asked. Project policy, parity NOT_APPLICABLE.
     /// </summary>
-    public static RoutePlan? FarWalk(IRouteStepSource source, CellCoord from, CellCoord target)
+    public static RoutePlan? FarWalk(IRouteStepSource source, CellCoord from, CellCoord target, bool nearToo = false)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) < OriginalPathRequest.DirectLimit || !source.Contains(target)) return null;
+        if (!nearToo && Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) < OriginalPathRequest.DirectLimit || !source.Contains(target)) return null;
         return Plan(source, from, target, new RouteCorridorLimits(expansions: FarWalkExpansions)).WalkPlan();
     }
 

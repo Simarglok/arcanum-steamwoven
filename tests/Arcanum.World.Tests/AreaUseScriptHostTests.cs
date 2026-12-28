@@ -961,8 +961,8 @@ public sealed class AreaUseScriptHostTests
             using var session = ConversationSessionFixture.Create();
             var tile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 750);
             var npcRow = Row(9, 16, 0, 9000);
-            var stops = new List<SessionPeaceStep>();
-            var world = AreaScriptEmptyWorld.World with { Stopped = stops.Add };
+            var stops = new List<string>();
+            var world = AreaScriptEmptyWorld.World with { PeaceFacts = npc => { stops.Add(npc); return new(); } };
             var host = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, world);
             var npc = new ScrObjectRef(1, Entity(9));
             var targets = new AreaObjectTargets(1, [npcRow], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
@@ -972,7 +972,7 @@ public sealed class AreaUseScriptHostTests
             Assert.IsFalse(AreaUseScriptHost.Destroyed(session, 1, Entity(9)));
             var ran = host.RunPlaced(tile, session.Rules.Scripts, null, npc);
             Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-            CollectionAssert.AreEqual(new[] { Entity(9) }, stops.Select(s => s.Entity).ToArray(), "the stop's host part ran for the NPC");
+            CollectionAssert.AreEqual(new[] { Entity(9) }, stops.Distinct().ToArray(), "the stop asked the host for the NPC's facts");
             Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, Entity(9)));
             CollectionAssert.AreEqual(new[] { npcRow.Key }, targets.Gone(session).ToArray(), "the view no longer draws or reaches him");
             // TD2: an NPC already destroyed is left as it is.
@@ -1124,14 +1124,14 @@ public sealed class AreaUseScriptHostTests
         {
             var stopTile = new Arcanum.Data.Maps.MapPlacedScript(Arcanum.Data.Maps.MapTransitionTrigger.TileEntry, new(3, 4), 72, new(198, 257), 0, 0, 752);
             var npc = new ScrObjectRef(1, Entity(9));
-            var stops = new List<SessionPeaceStep>();
-            var world = AreaScriptEmptyWorld.World with { Stopped = stops.Add };
+            var stops = new List<string>();
+            var world = AreaScriptEmptyWorld.World with { PeaceFacts = npc => { stops.Add(npc); return new(); } };
             using (var session = ConversationSessionFixture.Create())
             {
                 Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, Entity(9)).Disposition);
                 var ran = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, world).RunPlaced(stopTile, session.Rules.Scripts);
                 Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
-                CollectionAssert.AreEqual(new[] { Entity(9) }, stops.Select(s => s.Entity).ToArray(), "the PC's stop is each follower's");
+                CollectionAssert.AreEqual(new[] { Entity(9) }, stops.Distinct().ToArray(), "the PC's stop is each follower's");
             }
             stops.Clear();
             using (var session = ConversationSessionFixture.Create())
@@ -1144,7 +1144,7 @@ public sealed class AreaUseScriptHostTests
                 var refused = new AreaUseScriptHost(session, 1, [Gate(0)], [Inventory()], content, world).RunPlaced(stopTile, session.Rules.Scripts, null, npc);
                 Assert.AreEqual(AreaScriptedUseOutcome.EffectsRejected, refused.Outcome, refused.Detail);
                 StringAssert.Contains(refused.Detail, "reaction facts");
-                Assert.AreEqual((held, 0), (session.Version, stops.Count));
+                Assert.AreEqual(held, session.Version);
 
                 var gone = Row(10, 16, 0, 9000);
                 gone = gone with { EffectiveFields = [.. gone.EffectiveFields, new AreaFieldValue(18, AreaPresence.Value, AreaValueOrigin.Instance, 0x1, [], null)] };

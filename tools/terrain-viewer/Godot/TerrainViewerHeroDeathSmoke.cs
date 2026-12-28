@@ -19,7 +19,7 @@ public partial class ViewerToolsApp
         static void Require(bool value, string why) { if (!value) { GD.Print("ARC-UI-026 death smoke FAIL " + why); throw new InvalidOperationException("ARC-UI-026 death smoke: " + why); } }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true; _worldFocused = true;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-ui-028-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-ui-028-");
         _saveLibraryForSelfTest = new(saves);
         var savedInterfaceHd = _gameSettings.HdInterface;
         try

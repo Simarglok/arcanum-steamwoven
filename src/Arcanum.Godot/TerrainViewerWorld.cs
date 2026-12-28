@@ -94,15 +94,6 @@ public partial class TerrainViewerApp
         }
         catch (Exception) { return "unavailable"; }
     }
-    // ARC-DEV-2005: the message of a smoke's fault when it is a plain code or sentence of letters, digits and a few marks (no path separators), and the methods it came through.
-    internal static string SmokeFaultDetail(Exception error)
-    {
-        var message = error.Message.Length <= 160
-            && (error.Message.StartsWith("AREA_", StringComparison.Ordinal) || error.Message.StartsWith("GRID_", StringComparison.Ordinal))
-            && error.Message.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or ' ' or '=' or ',' or '-')
-            ? error.Message : "(withheld)";
-        return $"message={message} {ObservationFaultTrace(error)}";
-    }
     internal static string ObservationFaultTrace(Exception error)
     {
         var type = $"type={error.GetType().FullName}";
@@ -168,6 +159,8 @@ public partial class TerrainViewerApp
     private protected bool WorldModal => PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen || HeroDeathCovering || MovieCovering || ReportModalOpen;
     // ARC-DEV-126: the one raiser of the pause is the Esc menu and a save or load list (TL23); the options screen the menu leads to is under it. `_mainMenu` covers the frames in which the menu's panel is hidden while it waits for the save list to open.
     private protected bool WorldMenuPause => QuitAsking || ((MainMenuOpen || SaveListOpen || _mainMenu is not null) && _mainMenu is not { OpenedByOptionsKey: true }); // ARC-DEV-2270: the quit box freezes the clocks as the original's modal loop does (exe 0x51EA60 runs no ping) // ARC-UI-2026: the O key's options window does not pause (0x541180 kind 4)
+    // The one pause of the frame drivers: the menu's, or a pad scheme's while the player looks at a window or picks a target.
+    private protected bool WorldPause => WorldMenuPause || PadPauseHeld;
     // ARC-DEV-126: the death cover and its slide show are frames in which the original does not ping (TL25): no stamp is observed and no clock moves.
     // ARC-RENDER-1170: a movie is such a frame too (TL25).
     private protected bool WorldFrozenFrame => HeroDeathCovering || MovieCovering;
@@ -230,12 +223,12 @@ public partial class TerrainViewerApp
         QuarantineWorld();
     }
     private protected void SelectStartupPads() => _worldReducer.SetStartupDevices(LivePads());
-    private protected InputContext WorldContext(double delta = 0, bool advance = false) => new(
+    private protected InputContext WorldContext(double delta = 0, bool advance = false) => Controllers.Tune(new(
         CameraDeadzone: _worldSettings.CameraDeadzone, ActorDeadzone: _worldSettings.ActorDeadzone,
         CameraSensitivity: _worldSettings.CameraSensitivity, ActorSensitivity: _worldSettings.ActorSensitivity,
         Delta: delta, Zoom: _camera?.State.Zoom ?? 1, InvertCameraX: _worldSettings.InvertCameraX,
         InvertCameraY: _worldSettings.InvertCameraY, Modal: WorldModal || WorldUiFocus, AdvanceTime: advance)
-    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView };
+    { WorldZoomEnabled = true, KeyboardCameraFixedSign = true, ScrollUnderModal = WorldModal && WorldScrollsGameView });
 
     private protected void QuarantineWorld() => WorldObservation(() => QuarantineWorldObserved(true));
     /// <summary>ARC-RENDER-3362: the frame of a window without complete input (no focus): quarantine, then the frame's neutral advance, with one publication of the
@@ -458,7 +451,8 @@ public partial class TerrainViewerApp
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
         if (!intent.Accepted) return;
         // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
-        if (TransitionFadePending) return;
+        // The quit question and the HD pack box answer the pad's events themselves: nothing behind them reads its polled levels.
+        if (TransitionFadePending || QuitAsking || _hdPackProblemPanel is { IsOpen: true }) return;
         if (MovieCovering) { HandleMoviePulse(intent); return; }
         if (HeroDeathCovering) { HandleHeroDeathPulse(intent); return; }
         // ARC-DEV-111: the save list and the menu are on top of a window under them.
@@ -623,6 +617,8 @@ public partial class TerrainViewerApp
             FollowAreaAmbient(); lap?.Step("walls"); FollowAreaWalls(); lap?.Step("roofs"); FollowAreaRoofs();
             // ARC-COMBAT-005: fallen bodies move like companions, from the frame repository with their poses.
             lap?.Step("combat");
+            // The monster bodies come first: the fallen poses are read from them (ARC-RENDER-6353).
+            SyncTraitBodies();
             SyncAreaCombatBodies();
             // ARC-RENDER-033: destroyed ART and items lying away from a T0 body.
             lap?.Step("ground");
@@ -631,7 +627,6 @@ public partial class TerrainViewerApp
             lap?.Step("portals");
             FollowAreaPortals();
             lap?.Step("moving");
-            SyncTraitBodies();
             SyncAreaBodyStyles();
             FollowEyeCandyBodies();
             _canvas!.SetAreaMovingBodies(AreaMovingCommands()); _canvas.SetAreaAbsent(_areaCompanions?.Absent);
@@ -749,7 +744,7 @@ public partial class TerrainViewerApp
                 _worldGridInput = new(); _worldGate.Close();
                 WriteHeroLocation(_worldActor.Session!);
                 PublishWorldSelection(); _camera?.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
-                _worldPanel?.SetActionStatus("Reset scene done: actor at spawn, Follow; preferences kept.");
+                _worldPanel?.SetActionStatus("Reset scene done: actor at spawn, view centred; preferences kept.");
                 BindWorldPaletteSummary();
                 GD.Print("ARC-WORLD-003 lifecycle=explicit-settled-reset");
             }
@@ -1152,6 +1147,12 @@ public partial class TerrainViewerApp
         {
             GetViewport().SetInputAsHandled();
             return;
+        }
+        // R6444: the bar filter's keys do nothing on another participant's turn, whatever window is open.
+        if (AnotherHasTheTurn && !ConversationOpen && !PanelOutsideStackOpen && !WorldUiFocus && input is InputEventKey turnKey && BarTurnKeys.Takes(turnKey, AskingQuantityHost is not null))
+        {
+            if (turnKey.PhysicalKeycode == Key.O) RouteOptionsKey(turnKey, BarTurnKeys.Decision(turnKey));
+            GetViewport().SetInputAsHandled(); return;
         }
         // ARC-DEV-111 (SA45, SA40, SA44): Escape, the other windows' keys and the number row are global keys of the original's main loop and
         // bar handler, which no open window handles itself.

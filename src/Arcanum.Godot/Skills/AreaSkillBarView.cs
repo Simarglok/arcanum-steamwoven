@@ -50,6 +50,7 @@ public partial class AreaSkillBarView : Control
             AddChild(rect);
             _buttons[b] = rect;
         }
+        AddChild(_kit.Faces);
         // Hidden mid-press (the bars went away): no release reaches the view, so the press and the hover are forgotten.
         VisibilityChanged += () => { if (!Visible) { _held = null; _hovered = null; Render(); } };
         Render();
@@ -105,7 +106,12 @@ public partial class AreaSkillBarView : Control
         _background.Texture = look?.Background;
         _background.Visible = look?.Background is not null;
         _kit.Show(SkillPaneRules.BackgroundArt, _background);
-        for (var b = 0; b < _buttons.Length; b++) DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
+        for (var b = 0; b < _buttons.Length; b++)
+        {
+            DrawButton(_buttons[b], look?.Buttons.ElementAtOrDefault(b), b);
+            _kit.LayIcon(_buttons[b]);
+        }
+        _kit.ShowFaces();
     }
 
     // A button's frame (GB4): down while held with the pointer over it; lit (two steps) under the pointer; else idle. A button whose art did

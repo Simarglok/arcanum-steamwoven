@@ -31,7 +31,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused;
         _worldFocusSimulationForSelfTest = true;
         // Saves go to a folder of their own, never the player's.
-        _saveLibraryForSelfTest = new(System.IO.Directory.CreateTempSubdirectory("arc-dev-111-").FullName);
+        _saveLibraryForSelfTest = new(ViewerAutomatedStorage.TempFolder("arc-dev-111-"));
         var steps = new List<string>();
         try
         {
@@ -101,6 +101,8 @@ public partial class ViewerToolsApp
             var heroDoll = session.QueryEquipment().Worn;
             GD.Print($"ARC-UI-1267 inv-ui hero doll ratings damage={heroRatings.Damage} armour={heroRatings.Armour} weaponTooHeavy={heroRatings.WeaponTooHeavy} worn={heroDoll.Count}");
             steps.Add("the hero's doll ratings are read");
+            if (_inventoryPanel is { ArtMode: true } heldPanel) await CheckHeldOverBarsAsync("inventory", heldPanel._area, heldPanel.SetArtLook, false, Require);
+            else Require(false, "the inventory shows the original look, so its held item can be checked over the bars");
             // ARC_AREA_INVENTORY_CAPTURE=<path>.png also saves the window three ways beside <path>-before, -after and -too-heavy.png (the ratings left out, as read, and the weapon forced too heavy) for the graphics report.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_INVENTORY_CAPTURE") is { Length: > 0 } capture && _inventoryPanel is { } capturePanel)
             {
@@ -114,6 +116,23 @@ public partial class ViewerToolsApp
                     if (image.SavePng(System.IO.Path.ChangeExtension(capture, null) + "-" + name + ".png") != Error.Ok) throw new InvalidOperationException("AREA_INVENTORY_CAPTURE_FAILED");
                 }
                 capturePanel._area.Render(read);
+            }
+            if (_inventoryPanel is { ArtMode: true } fillPanel && fillPanel._area is { Look: not null, _view.Grid.Count: > 0 } fillArea)
+            {
+                // With HD off too: then no kit part is on show, and the held item must still go over the fill.
+                var hd = _gameSettings.HdInterface;
+                try
+                {
+                    foreach (var on in new[] { false, true })
+                    {
+                        _gameSettings = _gameSettings with { HdInterface = on };
+                        SyncInterfaceHd();
+                        await Frames(6);
+                        GD.Print($"ARC-UI-6259 inv-ui fills hd={on} " + await CheckInventoryFillsAsync(fillArea, Frames, Require));
+                    }
+                }
+                finally { _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await Frames(4); }
+                steps.Add("the dark red fills are added to the window");
             }
             // ARC-UI-1924 (IW46): the hot spots over the damage and armour numbers show the weapon and armour stat lines in the message window.
             if (_inventoryPanel is { ArtMode: true } statPanel && statPanel._area is { Look: not null } statGrid && statPanel.ViewForSelfTest is { } statView)
@@ -343,6 +362,7 @@ public partial class ViewerToolsApp
 
             // ARC-DEV-306 (SM23 item steps, B31, B32, B41): the inventory window and the bars through real pointer events.
             await RunInventoryItemStepsAsync(steps);
+            await RunQuantityStillStepsAsync(steps);
 
             GD.Print("ARC-DEV-111 native-smoke inv-ui PASS " + System.Text.Json.JsonSerializer.Serialize(new { Steps = steps }));
         }

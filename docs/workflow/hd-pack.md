@@ -289,6 +289,7 @@ python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interfa
   `SHA256SUMS.txt` when there is one, and refuses a count other than `--expect` unless `--partial`. The default scale is 4 (render scale 1.0); a render at 0.5 is made for a 2× pack, never for the installed 4× pack. It writes only a plan file under a checkout's `local/`.
 - `stage` runs the importer: it reads each original tile from the game (the content stack's winner), refuses a tile that is not 64 × 32 and a picture that is not exactly the pack scale times that size, and writes the pictures as they are, opaque. It holds one decoded picture at a time (a town has thousands).
   Ashbury (2,991 tiles) stages in about 90 s into about 88 MB.
+- **A town rendered again** (ARC-RENDER-3179) replaces installed tiles: `apply --staged ... --base <the installed pack> --task ARC-...` without `--add-new` and `--no-base-check`; the dry run must name that town's changed tiles as replaced and nothing as new.
 - The installed 4× pack grows by about 30 KB per tile (Ashbury: 88 MB; all 125 towns: about 1.9 GB). The device cache does **not** convert these entries.
 - Without the HD setting, without an entry for a tile, or for a tile whose original changed (another game version, a mod) the window draws the original BMP, tile by tile.
 - To look before touching the installed pack: copy the pack to a folder under `local/` (never inside `hd-packs/`), `apply` into the copy with `--backup-root` under `local/`, and start a smoke with `ARC_HD_PACK=<copy>` and `ARC_AREA_WORLDMAP_HD_VERIFY=generated`
@@ -436,7 +437,7 @@ self-test) still searches no pack folder; `ARC_HD_PACK` still overrides everythi
 and the pack cannot be used, the run draws the original (Legacy) graphics: no pack found or none whole (every candidate's reason is listed), the
 pack named by `ARC_HD_PACK` did not open, or the pack is marked rejected. The settings are not changed, so a repaired pack brings HD back at the
 next start. The reason goes to the log (`ARC-DEV-350 hd pack problem: ...`, no path) and to a box over the menu with **Continue** (goes on with
-Legacy graphics; Enter and Escape do the same) and **Close game** (ends the program; the log says which was pressed, `ARC-DEV-350 hd pack
+Legacy graphics; Enter, Escape and a gamepad's A do the same) and **Close game** (ends the program, as a gamepad's B does; the log says which was pressed, `ARC-DEV-350 hd pack
 problem box: ...`). A pack that is incomplete but entirely on this device is still used and the box says that its missing frames draw Legacy. A
 skipped iCloud copy whose installed fallback is whole is not an error: it is in the log line, the HUD and the options note only. An automated
 run opens no box.

@@ -238,6 +238,7 @@ every single task still follows that rule for its own result and components.
 - **Checks.** During the work a task runs only the build, its own tests and the captures it needs. The full set
   of checks runs once, on the joined head, in one [merge turn](../workflow/tasks.md#merge-turn).
 - **PR.** It closes all issues of the group, with one `Closes #N` for each; a task left out is not named so.
+  After the merge the lead deletes the joined tasks' branches on GitHub (`git push origin --delete BRANCH`, each by its name).
 - **Looks.** The owner still accepts every look on its own. A task that is late goes with the next group.
 - **Merge line.** While another epic has priority in the merge line, at most one HD entry waits in it.
 
@@ -300,10 +301,13 @@ steps, minus the card) that runs `steamwoven-hd`
     provenance records under `provenance/<kind>/`. The run waits up to 15 minutes (`--timeout`) for the lock
     `work/kit-install.lock`, so sessions start it at once and do not wait for each other. Under the lock it stops before
     writing when a part changed since `expect.json` was taken (another task installed it: rebuild on the new master, take
-    the hashes again), copies what it replaces to `backup-pre-<TASK>/` (`-2`, `-3` for a later round), writes, bakes
+    the hashes again), copies what it replaces to `backup-pre-<TASK>/` (`-2`, `-3` for a later round; on the first write of
+    a day also the whole kit to `backup-full-<date>/`), writes, bakes
     only these parts and compares the whole kit: a changed file that is not of the list fails the run and is named.
     `--dry-run` checks and writes nothing; `--root COPY` rehearses on a copy of the kit. The command takes the
     lock itself: started inside a `lockf` on the same file it stops at once and says so.
+    `kit_install.py restore backup-pre-<TASK>` puts the kit back as it was before that run. The copies are kept 14 days, the full ones
+    until three newer are there; only `./arcanum tidy --kit-copies` removes them ([the rule](../workflow/local-data.md#copies-of-the-shared-kit-arc-dev-6405)).
   - *The whole kit after the merge* (ARC-DEV-6220): no package or daily build touches the kit, so the HD task that installed
     accepted masters (of a group, the joining worker) runs this once after its merge, from a checkout of the merged
     `origin/main`, never from its branch (an older `kit.json` names the wrong parts as missing):
@@ -334,7 +338,7 @@ steps, minus the card) that runs `steamwoven-hd`
     When only a baked picture is named, `FILE` is that master, taken from where it was made. Never mark an accepted
     picture `rejected` to pass the check. A file it calls "not recognised" is moved out of the set to
     where it belongs, or the folder stays and the report says why. A `backup*` folder or file inside `work/<TASK>` is moved to
-    `local/steamwoven-ui/backup-pre-<TASK>/`, never deleted.
+    `local/steamwoven-ui/backup-pre-<TASK>/`, never deleted by hand.
   - *Before `worker_done`*, after the end-of-task `./arcanum tidy --task <TASK> --apply --strict` when the PR
     merged, run two dry runs: `./arcanum local-sweep` and `./arcanum tidy --task <TASK>`. Report the sweep's
     last line (`LOCAL-SWEEP ...`) with every line that names the task, and the size left in `work/<TASK>` that

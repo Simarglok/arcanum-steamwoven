@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     // standing container of the shown window is clicked through the production click path, as the player does (the report: "searching the trash cans in the town gives no reaction"). For each: the
     // hero is stood beside it (a cell within reach 1), the camera is framed on it, a pixel where it is the frontmost pick is found (HoverPointAsync; none is a finding: the object picked
     // at its pixels is printed instead), the hover is read (the action and the key the cursor shows), the press is given at the frames' clock (AreaSmokeClick) and the frames run until the loot window
-    // opens or 60 of them have passed. A container the session's open attempt admits (AttemptOpen: Opens) must open its loot window when its pixel is the pick; a locked one must refuse it
+    // opens or 60 of them have passed. A container the session's open attempt admits (AttemptOpen: Opens) must open its loot window when its pixel is the pick, unless its own use script keeps it shut; a locked one must refuse it
     // (no window); a container under a drawn roof (RF10), or with no standable cell within reach, is recorded and passes; a container that cannot be picked for another reason, or whose click does something else, fails the stage with the line naming it. Every rubbish bin must be among those that open.
     // The window's rubbish bins and metal cans (prototype 3075), the "trash cans" of the report.
     private const int RubbishPrototype = 3075;
@@ -119,6 +119,9 @@ public partial class ViewerToolsApp
                     catch (InvalidOperationException) { }
                 }
                 candidates = candidates.OrderBy(c => Math.Max(Math.Abs(c.X - home.X), Math.Abs(c.Y - home.Y))).ThenBy(c => c.Y).ThenBy(c => c.X).Take(16).ToList();
+                // First the cells beside the container with no wall between, inside a locked room too: from outside its wall the hero does not open it (ledger R6350).
+                var walls = new AreaRouteSource(map.Steps, map.Chart);
+                candidates = AreaRouteApproachPlanner.Candidates(home, home, 1).Where(c => AreaMapCensus.Stands(map.Steps, map.Chart.ToWorld(c)) && walls.RangeStepClear(c, home, passesDoors: false)).Concat(candidates).Distinct().ToList();
                 if (candidates.Count == 0) { noStand++; lines.Add($"{label} {name} NO-STAND attempt={admits}"); continue; }
                 Vector2? point = null; CellCoord stand = candidates[0]; var tried = 0;
                 foreach (var candidate in candidates)
@@ -192,7 +195,8 @@ public partial class ViewerToolsApp
                 else if (_lastContainerOpen is { Outcome: AreaContainerOpenOutcome.Locked }) locked++;
                 else if (_lastContainerOpen is not null) refusedByRules++;
                 else noWindow++;
-                if (admits == nameof(OpenAttempt.Opens) && _lastContainerOpen is not { Outcome: AreaContainerOpenOutcome.Opened })
+                // The open attempt knows no use script: a click whose script ran and kept the container shut (a safe that asks for its combination) did its work.
+                if (admits == nameof(OpenAttempt.Opens) && _lastContainerOpen is not { Outcome: AreaContainerOpenOutcome.Opened or AreaContainerOpenOutcome.UseScriptStopped })
                     failures.Add($"{label} {name} (admitted, click gave {outcome}: {_inventoryStatus})");
                 if (admits == nameof(OpenAttempt.Locked) && (InventoryOpen || _lastContainerOpen is not { Outcome: AreaContainerOpenOutcome.Locked })) failures.Add($"{label} {name} (locked: the click gave {outcome}, opened={InventoryOpen})");
             }

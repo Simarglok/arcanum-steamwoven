@@ -19,7 +19,7 @@ public partial class ViewerToolsApp
         var (aiBefore, focused, hudWas, library) = (_aiForSmoke, _worldFocused, _hud?.Visible ?? false, _saveLibraryForSelfTest);
         var capture = System.Environment.GetEnvironmentVariable("ARC_VISITOR_WORN_CAPTURE");
         using var archives = new AreaArtArchives();
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-render-5716-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-render-5716-");
         // The quick save the transfer stage loads after this one stays as it is.
         _saveLibraryForSelfTest = new(saves);
         _worldFocused = false; _aiForSmoke = true;

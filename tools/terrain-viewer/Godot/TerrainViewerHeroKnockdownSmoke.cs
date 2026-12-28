@@ -54,7 +54,7 @@ public partial class ViewerToolsApp
             }
             var grid = (AreaGridSession)_worldActor.Session!;
 
-            // Ledger R5781-1: a hero killed at a middle frame of its fall is drawn on the fall's last frame at the next step. ARC_AREA_HERO_FALL_KILL_CAPTURE=PREFIX saves the view at the kill and one step after it (a windowed run).
+            // Ledger R5781-1: a hero killed at a middle frame of its fall is drawn on the fall's last frame at the next step. ARC_AREA_HERO_FALL_KILL_CAPTURE=PREFIX saves the view at the kill, one step after it and after the raise (a windowed run).
             async Task KillInTheFall()
             {
                 async Task Shot(string name)
@@ -81,8 +81,39 @@ public partial class ViewerToolsApp
                 Require(_heroKnockdown.FellDown && _readyActor is { Action: ActorDiagnosticAction.FallDown } lies && lies.Frame == last, $"the killed hero lies on the fall's last frame: {_heroKnockdown.Stage} {_readyActor?.Action} {_readyActor?.Frame} of {last}");
                 HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel, "SMOKE_DONE");
                 session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
-                for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) Frame();
-                Require(!_heroKnockdown.Lying && session.QueryHeroLife()!.Status is { IsDead: false, IsUnconscious: false }, "the raised hero stands");
+                // Ledger R6321-1: the raise shows the standing art at once; the view a few steps later is where a get-up would be under way.
+                Frame();
+                var (raisedStage, raisedAction) = (_heroKnockdown.Stage, _readyActor?.Action);
+                for (var i = 0; i < 4; i++) Frame();
+                await Shot("raised");
+                Require(raisedStage == AreaKnockdownStage.Standing && raisedAction == ActorDiagnosticAction.Idle && !_heroKnockdown.Lying
+                    && session.QueryHeroLife()!.Status is { IsDead: false, IsUnconscious: false }, $"the raised hero stands at the next step: {raisedStage} {raisedAction}");
+            }
+
+            // Ledger BP11: a hero raised in the middle of its death leaves its pool of blood, and none at a later faint.
+            void RaiseInTheFall()
+            {
+                int Pools() => session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count(p => p.Critter == SessionEventKinds.PlayerEntity);
+                void Step() { Frame(); SyncAreaInventory(); }
+                Step();
+                var pools = Pools();
+                var cries = _cuePlays.GetValueOrDefault("hero dying");
+                Require(session.Kill(session.Version, SessionLifeTarget.Hero).Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the standing hero is killed");
+                for (var i = 0; i < 100 && _heroKnockdown is not { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }; i++) Step();
+                Require(_heroKnockdown.Stage == AreaKnockdownStage.Falling && Pools() == pools, $"the dying hero falls and its pool waits: {_heroKnockdown.Stage} {Pools()} of {pools}");
+                Require(_audio is null || _cuePlays.GetValueOrDefault("hero dying") == cries + 1, $"the dying hero is heard once: {_cuePlays.GetValueOrDefault("hero dying")} after {cries}, last {_cueNotice}");
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
+                Step(); Step();
+                Require(_heroKnockdown.Stage == AreaKnockdownStage.Standing && Pools() == pools + 1, $"the hero raised in its fall stands over its pool: {_heroKnockdown.Stage} {Pools()} of {pools + 1}");
+                session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+                for (var i = 0; i < 100 && _heroKnockdown.Stage != AreaKnockdownStage.Down; i++) Step();
+                Step();
+                Require(_heroKnockdown.Stage == AreaKnockdownStage.Down && Pools() == pools + 1, $"a later faint leaves no pool: {_heroKnockdown.Stage} {Pools()} of {pools + 1}");
+                session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+                for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) Step();
+                Require(!_heroKnockdown.Lying, $"the hero got up from the faint: {_heroKnockdown.Stage}");
+                // The goal table does not step on these frames; the kit's scenario holds the end of the dying goal.
+                HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.MaxLevel, "SMOKE_DONE");
             }
 
             // The fatigue packet: current fatigue to −3, as in the owner's report.
@@ -123,6 +154,8 @@ public partial class ViewerToolsApp
             WorldRouteClick(Screen(far.Value));
             Require(HeroWalkGoal == far && _worldRouteClick != "ignored (the hero is down)", $"the standing hero takes a press again: {_worldRouteClick}");
             HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_DONE"); StopWorldRoute("SMOKE_DONE");
+            // First: the game clock stands still here, so a second death of the hero has the time of the first and counts as seen.
+            RaiseInTheFall();
             await KillInTheFall();
             GD.Print($"ARC-COMBAT-021 native-smoke knockdown PASS map={_readyMapName ?? "crash-site"} rose={rose}");
         }

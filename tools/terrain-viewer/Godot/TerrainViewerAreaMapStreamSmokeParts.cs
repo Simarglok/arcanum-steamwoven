@@ -122,6 +122,7 @@ public partial class ViewerToolsApp
         "npc-tile",
         "npc-wander",
         "tile-ghost",
+        "surround",
         "container-click",
         "fire-order",
         "indoor-fade",
@@ -415,8 +416,8 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>Stands the actor next to the first usable exit object whose site matches, clicks its sprite through the
-    /// production ground-click seam and waits for the destination to publish; null when the shown map has no such exit.</summary>
-    private async Task<RoundTripLeg?> UseMapExitAsync(Func<Arcanum.Data.Maps.MapTransitionSite, bool> wanted)
+    /// production ground-click seam and waits for the destination to publish; null when the shown map has no such exit. <paramref name="before"/> runs first and the exit is then asked for at once, as the last node of the use goal does, without the click.</summary>
+    private async Task<RoundTripLeg?> UseMapExitAsync(Func<Arcanum.Data.Maps.MapTransitionSite, bool> wanted, Func<Task>? before = null)
     {
         if (_mapTransfers is not { } transfers) return null;
         var exit = transfers.Triggers.Where(k => transfers.Site(k) is { } site && wanted(site) && transfers.Refusal(site) is null)
@@ -425,7 +426,8 @@ public partial class ViewerToolsApp
         var site = transfers.Site(exit.Key)!;
         AreaSmokePlace(transfers.Map, near);
         var command = _readyArea!.Plan.Commands.Single(c => c.Identity == exit.Key);
-        AreaSmokeClick(await AreaSmokeTriggerPointAsync(command));
+        if (before is not null) { await before(); transfers.RequestUse(exit.Key, transfers.Map.Chart.ToWorld(near)); }
+        else AreaSmokeClick(await AreaSmokeTriggerPointAsync(command));
         for (var wait = 0; wait < 40 && transfers.Pending is null; wait++) AreaSmokeFrame(); // ARC-DEV-174: the click starts the use goal; its last node asks for the use within a few table steps
         if (transfers.Pending is not { } pending) throw new InvalidOperationException("AREA_ROUND_TRIP_USE_NOT_ACCEPTED");
         AreaSmokeFrame();

@@ -343,7 +343,7 @@ later path request of the flight carries.
 2. range := 9;
 3. when the NPC is within 9 tiles of the source **and** its first step from its tile
    toward the source is clear (0x425130 with 0x425840: the source's own tile is not
-   blocking for this walker and the step is not blocked by anything but the source)
+   blocked by terrain and no wall stands on the step, [R6350-1](ledger/ARC-AI-6350.md))
    → push the move-away goal (52); when that returns, the flee goal restarts here;
 4. otherwise 2 action points are charged (0x433270, any object but the local PC)
    and the run ends.

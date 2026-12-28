@@ -175,7 +175,8 @@ public sealed class AreaFrameOverlay : IReadOnlyDictionary<AreaFrameKey, Decoded
         _added.Add(key, frame);
     }
 
-    public DecodedAreaFrame this[AreaFrameKey key] => TryGetValue(key, out var frame) ? frame : throw new KeyNotFoundException();
+    public DecodedAreaFrame this[AreaFrameKey key] => TryGetValue(key, out var frame) ? frame
+        : throw new KeyNotFoundException($"AREA_FRAME_NOT_IN_SCENE entry={key.Entry.Ordinal} palette={key.Palette} group={key.Group} frame={key.Frame}"); // A drawn body of another scene
     public IEnumerable<AreaFrameKey> Keys => Map.Keys.Concat(_added.Keys);
     public IEnumerable<DecodedAreaFrame> Values => Map.Values.Concat(_added.Values);
     public int Count => Map.Count + _added.Count;

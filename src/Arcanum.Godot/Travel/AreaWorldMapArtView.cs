@@ -279,23 +279,15 @@ public partial class AreaWorldMapArtView : Control
         for (var area = 1; area < map.Data.TravelAreas.Count; area++) if (_known(area) && !_markers.Contains(area)) _markers.Add(area);
     }
 
-    /// <summary>Redraws after a change of the map or the message; a journey keeps the party in the map view (PROJECT: the executable's view during
-    /// travel is not read, F0, and it does not scroll then, WM18).</summary>
+    /// <summary>Redraws after a change of the map or the message; a journey centres the map view on the party at every step (ledger R6388-1, WM13).
+    /// The original's right and lower limit lets the view run half a view past the picture; here the view ends at the picture's edge.</summary>
     public void Render(string? message)
     {
         if (_map is not { } map) return;
         _message = message ?? "";
         SyncMarkers();
-        if (map.Walkable && map.Travelling && _kind == AreaWorldMapKind.Map && !InView(map.Position)) Centre();
-        Redraw();
-    }
-
-    private bool InView(WorldMapPixel pixel)
-    {
-        FitPicture();
-        var (x, y) = AreaWorldMapArtLayout.ToWindow(pixel.X, pixel.Y, _offset, PixelsPerUnit);
-        var view = AreaWorldMapArtLayout.View;
-        return x >= view.X && y >= view.Y && x < view.X + view.Width && y < view.Y + view.Height;
+        if (map.Walkable && map.Travelling && _kind == AreaWorldMapKind.Map) Centre(); // it draws anew
+        else Redraw();
     }
 
     /// <summary>Centres the map view on the party marker (open, Home and a compass release without a drag, WM12, WM22, WM31).</summary>

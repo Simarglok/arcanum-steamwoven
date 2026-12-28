@@ -8,23 +8,6 @@ using Arcanum.Simulation.Randomness;
 namespace Arcanum.Session;
 
 /// <summary>
-/// ARC-COMBAT-017: the host's facts of the wielded weapon when it carries the "default throws" flag (weapon flag 0x200, ledger RH2):
-/// its effective weight (0x461370: the stored weight plus its magic adjustment), which sets the thrown range (<see cref="ThrowRules.Range"/>,
-/// RH4). The session keeps no item weights (the inventory weight is ARC-WORLD-085's), so the host reads it from the item's data.
-/// </summary>
-public sealed record SessionThrow(int Weight)
-{
-    /// <summary>ARC-COMBAT-018: the throw's target location (the throw goal's, TW1: the clicked target's tile at the shot, which a
-    /// line-of-fire redirect does not change, PF2), from which a missed throw scatters (RH2); null: the attack's
-    /// <see cref="SessionAttack.TargetCell"/>.</summary>
-    public CellCoord? Target { get; init; }
-
-    /// <summary>ARC-COMBAT-1947: the item event points (<see cref="SessionWornItem.ScriptPoints"/>) of a spare of the wielded weapon's prototype that is not a kit item, from the host (null for a spare whose facts do not read); null: the
-    /// session cannot judge such a spare and throws the wielded weapon.</summary>
-    public Func<string, IReadOnlyList<int>?>? SpareScripts { get; init; }
-}
-
-/// <summary>
 /// ARC-COMBAT-023: one throw of one of the hero's items at a location (<see cref="GameSessionOwner.ThrowHeroItem"/>), as the inventory
 /// throws it: the item held on the game cursor and a left press in the game view (ledger TT rows). <see cref="Item"/> is a held item,
 /// listed or worn; <see cref="Facts"/> its kind, no-drop flag and script points (a worn item's are the session's own worn record's);
@@ -48,6 +31,8 @@ public sealed record SessionHeroThrow(string Item, SessionGridMoveItem Facts, Ce
     public bool ObjectPress { get; init; }
     public SessionCritterCombat? Struck { get; init; }
     public CellCoord? StruckCell { get; init; }
+    /// <summary>The object that is no critter the throw is launched at (pressed, or the line of fire's blocker): it is hit without a roll. Never with <see cref="Struck"/>.</summary>
+    public SessionThrowObject? StruckObject { get; init; }
     public SessionLineOfFire? LineOfFire { get; init; }
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? HeroWorn { get; init; }
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? StruckWorn { get; init; }
@@ -183,8 +168,8 @@ public sealed partial class GameSessionOwner
     /// hero as the triggerer, no other object) run first (<see cref="RunHeroThrowScripts"/>); a throw script that answers skip default throws nothing and puts the item back in the hero's list unworn
     /// (<see cref="SessionHeroThrowResult.ScriptDeclined"/>). ARC-COMBAT-2182 (TW3, QW5): a split stack's throw script runs for the stack the split would make (no removal script: the stack path runs none), before anything is split; an answer of skip default throws
     /// nothing and the units stay in the stack, the run's flag, store and message changes kept. ARC-COMBAT-2413: for the whole ammunition stack the source is destroyed and the made stack stays in its place (the lift's new object, merged into nothing, <see cref="GameSessionOwner.RemakeWholeAmmoStack"/>), keeping the slots and calls the runs left on it. NOT READY: a split stack's throw script together with an insert-item script (refused,
-    /// <see cref="GameSessionFailure.ItemScriptUnsupported"/>; so is any of the scripts without the host), a non-critter blocker
-    /// (the host names none), the struck critter's alert and the landing's item event (PF10). Steamwoven differences: the item leaves
+    /// <see cref="GameSessionFailure.ItemScriptUnsupported"/>; so is any of the scripts without the host),
+    /// the struck critter's alert and the landing's item event (PF10). Steamwoven differences: the item leaves
     /// at the throw, not at the lift, so a worn item's own values (its armour, its effects on the hero's strength) still count for the
     /// throw's range and check; a critical miss's weapon and ammunition steps read the weapon the hero still wields (as CW3; not read for
     /// a pack throw). A struck critter that is dead is thrown at like a living one (ARC-COMBAT-2392, TW8: the roll is against the corpse, no dodge, no damage). ARC-COMBAT-2390: once item scripts ran, a struck critter whose attack is refused (a refusal the scripts' runs brought about) is thrown at as the location by the session itself, so the scripts do not run twice.
@@ -230,7 +215,7 @@ public sealed partial class GameSessionOwner
         if (!SessionValidation.Entity(request.Item) || facts.ScriptPoints is null || !Enum.IsDefined(facts.Kind.Type) ||
             facts.ScriptPoints.Any(point => point is < 0 or > SessionScriptPoint.Last)) return Refused(GameSessionFailure.InvalidItem);
         var struck = request.Struck is not null;
-        if (!DropCellFits(request.Target) || struck != request.StruckCell.HasValue || request.StruckCell is { } at && !DropCellFits(at) ||
+        if (!DropCellFits(request.Target) || struck != request.StruckCell.HasValue || struck && request.StruckObject is not null || request.StruckCell is { } at && !DropCellFits(at) ||
             request.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || request.TargetLight is < 0 or > AttackRules.MaxLightLevel) return Refused(GameSessionFailure.InvalidAttack);
         var gold = request.Item == SessionHeroGrid.GoldEntity;
         if ((gold ? _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : (SessionItemKind?)null : HeldKind(request.Item)) is not { } kind) return Refused(GameSessionFailure.ItemNotAvailable);
@@ -338,6 +323,8 @@ public sealed partial class GameSessionOwner
     /// failure and magick cancel rolls (they cannot succeed for a throw), the hit and the critical (<see cref="AttackRequest.NoDefender"/>: only the distance, the line of fire's cost, the light at the tile and the thrower's own flags count, no dodge),
     /// the critical miss's own rolls and, for any miss, the scatter direction. A hit flies to the tile and lands striking nothing; a miss flies toward its scattered tile and strikes the critters it passes (the shot's landing); a critical miss turns
     /// on the hero as for any attack (its damage step and the item steps after it).
+    /// A throw launched at an object that is no critter (<see cref="SessionHeroThrow.StruckObject"/>) is a hit without the skill roll: no light, cover, range or scatter; the shot carries the object and strikes it where it leaves its tile
+    /// (<see cref="LandShotOnObject"/>), so the result names no <see cref="SessionHeroThrowResult.Destination"/>.
     /// </summary>
     private (GameSessionFailure Failure, SessionHeroThrowResult? Result) ThrowAtLocation(SessionHeroThrow request, SessionHeroAttack hero, int range, bool split, (int Type, int Count)? ammo = null)
     {
@@ -353,12 +340,13 @@ public sealed partial class GameSessionOwner
         if (distance < 0) return (GameSessionFailure.InvalidAttack, null);
         // A throw whose struck critter's attack was refused after the scripts ran flies to the location: the line carried is the struck critter's, not the location's, so it counts for nothing.
         var line = request.Struck is null ? request.LineOfFire : null;
+        var thing = request.StruckObject?.Defender(o => StruckDefender(o.Target, o.Item, o.ItemFacts, decided: false, out _));
         var check = new AttackRequest
         {
-            Attacker = hero.Combatant, Target = hero.Combatant with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = AttackTargetKind.Critter,
+            Attacker = hero.Combatant, Target = thing?.Combatant ?? hero.Combatant with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = thing?.Kind ?? AttackTargetKind.Critter,
             Weapon = hero.Weapon, Skill = hero.Skill, SkillLevel = hero.SkillLevel, Training = hero.Training,
             Distance = distance, CoverRating = line?.Cost ?? 0, LineOfFireBlocked = line?.Blocked ?? false,
-            Difficulty = _difficulty, DeferHit = true, NoDefender = true,
+            Difficulty = _difficulty, DeferHit = true, NoDefender = thing is null,
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution? resolved = null;
@@ -405,12 +393,12 @@ public sealed partial class GameSessionOwner
                 new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, refusedSpend.Failure, Version) { Ammunition = refusedSpend }, Version) { AtLocation = true });
         var scatter = scatterRotation is { } rotation ? ScatterThrow(request.Target, hero.SkillLevel, rotation, request.DropMap) : (CellCoord?)null;
         var hit = resolution.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
-        var shots = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, hit, null, null)
+        var shots = Launch(new FlightDomain.PendingShot(FlightDomain.ShotFacts.Of(hero), resolution, hit, null, thing is null ? null : ShotObjectKey(request.StruckObject!.Attack))
             { Thrown = new SessionThrownShot(thrownItem, range), WeaponItem = thrownItem }, 1);
-        var destination = scatter ?? request.Target;
+        CellCoord? destination = thing is null ? scatter ?? request.Target : null;
         // ARC-COMBAT-2979: nothing is applied at the throw: a hit waits for the strike and a critical miss hurts nobody.
         return (GameSessionFailure.None, new(GameSessionDisposition.Changed, GameSessionFailure.None,
-            new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = shots, Scatter = scatter, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = true });
+            new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Shots = shots, Scatter = scatter, Ammunition = ammunition }, Version) { Destination = destination, AtLocation = thing is null });
     }
 
     /// <summary>

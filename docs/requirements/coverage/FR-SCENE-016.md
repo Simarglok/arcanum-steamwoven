@@ -12,8 +12,6 @@ Only a body whose art jumps takes a window: people and one monster species, no u
 
 ## Left
 
-What a jump costs in a round, its landing on a trap and the end of the walk behind the window ([#6352](https://github.com/Simarglok/arcanum-steamwoven/issues/6352)).
-
 Reservation: parity is not checked.
 
 ## Documents

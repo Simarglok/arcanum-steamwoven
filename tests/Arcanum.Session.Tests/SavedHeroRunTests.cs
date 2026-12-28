@@ -59,6 +59,29 @@ public sealed class SavedHeroRunTests
         Assert.AreEqual(1, restored.QueryEvents().Count(e => e.Kind == SessionEventKinds.GoalStep), "its step is queued");
     }
 
+    // Ledger R6352-3: goal 14 over the walk's step. Before the change of tile the walk is written with the step still to take, also while the window is being opened; behind the window nothing is left of it.
+    [TestMethod]
+    [DataRow(1, false, false, true)]
+    [DataRow(1, false, true, true)]
+    [DataRow(2, false, false, true)]
+    [DataRow(2, true, false, false)]
+    [DataRow(3, true, false, false)]
+    public void A_walk_in_the_middle_of_a_window_jump_is_saved_until_the_hero_is_behind_the_window(int node, bool behind, bool opening, bool saved)
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var here = owner.QueryActor().Cell;
+        var far = behind ? here : new CellCoord(here.X + 1, here.Y);
+        var walk = new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(far.X + 3, far.Y)) { Node = 6, Path = [far] };
+        var step = new GoalFrame(GoalType.AttemptMove, tile: walk.Tile) { Path = [far] };
+        var jump = step with { Goal = GoalType.JumpWindow, Node = node, PathIndex = node == 1 ? 0 : 1 };
+        var handle = Started(owner, walk, GoalStarters.Walk);
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(handle, opening ? [walk, step, jump, new GoalFrame(GoalType.OpenDoor, "atk:npc:a")] : [walk, step, jump]));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(saved ? "MoveToTile AttemptMove" : "", string.Join(" ", restored.QueryGoals()[handle.Slot]?.Frames.Select(f => f.Goal) ?? []));
+        if (saved) Assert.IsTrue(restored.QueryGoals()[handle.Slot]!.PathFlags.HasFlag(GoalPathFlags.Replan), "it plans again from the near tile");
+        Assert.AreEqual(GoalType.JumpWindow, owner.QueryGoals()[handle.Slot]!.Frames[2].Goal, "the live run goes on");
+    }
+
     [TestMethod]
     public void A_fidget_run_of_the_hero_or_an_npc_is_saved_and_one_naming_a_target_is_not()
     {

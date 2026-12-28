@@ -169,8 +169,10 @@ public partial class AreaSchematicWindowView : Control
         QueueRedraw();
         if (_hovered is null) return;
         // A press can hide a page button or change a slot: the part under the pointer is found again.
-        _hovered = HitAt(GetLocalMousePosition());
-        HoverEntryRequested?.Invoke(_hovered is { } hit ? EntryOf(hit) : null);
+        var before = _hovered;
+        _hovered = HitAt(_pointer);
+        // The same part writes nothing again (the refresh 0x56DDC0 posts no text).
+        if (_hovered != before) HoverEntryRequested?.Invoke(_hovered is { } hit ? EntryOf(hit) : null);
     }
 
     public void CloseView()
@@ -505,9 +507,10 @@ public partial class AreaSchematicWindowView : Control
             case InputEventMouseMotion motion:
                 _pointer = motion.Position;
                 var over = HitAt(motion.Position);
+                if (over == _hovered) break;
+                // The text is written once, with the entering (0x56D530): refused by the log's 3 s (ML2), it is lost until the next one.
                 if (over is { } hit && EntryOf(hit) is { } entry) HoverEntryRequested?.Invoke(entry);
                 else if (_hovered is not null) HoverEntryRequested?.Invoke(null);
-                if (over == _hovered) break;
                 _hovered = over;
                 QueueRedraw();
                 break;

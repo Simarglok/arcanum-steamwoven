@@ -303,6 +303,40 @@ public sealed class AreaCombatRoundTests
         Assert.IsTrue(live.Stopped, "the route stops");
     }
 
+    // Ledger R6352-1: the hero's jump through a window asks for the points of a step under Original and pays none, and a run through it does not count; Steamwoven pays it as any step.
+    [TestMethod]
+    [DataRow(RuleMode.Original, 0, 0)]
+    [DataRow(RuleMode.Steamwoven, 2, 3)]
+    public void The_heros_window_jump_is_free_under_Original(RuleMode mode, int cost, int counted)
+    {
+        using var made = Owner();
+        using var owner = Load(made, mode);
+        var world = Fight(owner);
+        var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
+        for (var x = 0; x < 32; x++) for (var y = 0; y < 32; y++)
+            terrain[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+        var steps = new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], terrain, new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(),
+            new Dictionary<AreaStepCell, AreaStepWallEdge[]> { [new(10, 10)] = [new(Key(9), new(10, 10), 5, true, AreaStepEdgeRule.WindowJump, "TEST")] });
+        var grid = new AreaGridSession(steps, SimulationTime.At(0), StepDuration.Of(1), chart: new AreaChart(0, 0, new(10, 10), "TEST"), start: new(10, 10));
+        var window = Enum.GetValues<NeighborDirection>().Select(d => (Direction: d, To: Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(new(10, 10), d))).Single(s => grid.JumpsWindow(new(10, 10), s.To, s.Direction));
+        var jump = default(AdmissionKey) with { From = new(10, 10), To = window.To, Direction = window.Direction };
+        var host = new AreaHeroCombatHost(new ReplanLive(owner, world, grid));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SetCombatMode(owner.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime).Disposition);
+        host.StartRunSegment(0);
+        host.ObserveRunSteps(new(null!, []) { AreaEvidence = [.. Enumerable.Repeat(new AreaGridStepEvidence(jump, grid.Assess(jump.From, jump.To, jump.Direction)) { Gait = MovementGait.Run }, 3)] });
+        Assert.AreEqual(counted, host.RunSteps);
+        owner.StartCombatRound(owner.Version, world);
+        AreaTurnBased.Step(owner, world, true);
+        var points = owner.QueryCombatRound()!.ActionPoints;
+        Assert.IsNull(host.StepCharge(jump, MovementGait.Walk));
+        Assert.AreEqual((points - cost, 2), (owner.QueryCombatRound()!.ActionPoints, host.PendingCost));
+        Assert.AreEqual((mode == RuleMode.Original, mode == RuleMode.Original), (AreaWindowJumpTraps.Passes(owner, grid, jump), AreaWindowJumpTraps.Passed(owner, new(jump, grid.Assess(jump.From, jump.To, jump.Direction)))));
+        var plain = jump with { From = new(20, 20), To = new(21, 20), Direction = Arcanum.Simulation.Navigation.RoutePlanner.Toward(new(20, 20), new(21, 20)) };
+        Assert.IsFalse(AreaWindowJumpTraps.Passes(owner, grid, plain), "a walked step");
+        while (owner.QueryCombatRound() is { Actor.IsHero: true, ActionPoints: > 0 }) Assert.IsNull(host.StepCharge(plain, MovementGait.Walk));
+        Assert.IsNotNull(host.StepCharge(jump, MovementGait.Walk), "with no points left neither mode jumps");
+    }
+
     // ARC-COMBAT-5524 (0x42E9B0, point 2 of the comment on #5524): the failed payment of a fast walk starts the next participant's turn once; StepNextTurn plays its hook at once, and is nothing on the hero's own turn.
     [TestMethod]
     public void The_next_turn_after_a_failed_payment_is_played_at_once_and_starts_once()

@@ -65,8 +65,8 @@ public sealed class AreaAiRouteTests
     {
         public readonly Dictionary<string, CellCoord> Cells = new() { [companion.Entity] = companion.Origin };
         public IReadOnlyList<AreaAiNpc> Npcs { get; } = [companion];
-        public bool LastPassed;
-        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { Cells[entity] = next; LastPassed = passesCritters; return true; }
+        public bool LastPassed, Refuses;
+        public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) { if (Refuses) return false; Cells[entity] = next; LastPassed = passesCritters; return true; }
         public void Face(string entity, CellCoord toward) { }
         public bool Jump(string entity, CellCoord cell) { Cells[entity] = cell; return true; }
         public ((int X, int Y) Offset, NeighborDirection Facing)? Stood;
@@ -149,6 +149,25 @@ public sealed class AreaAiRouteTests
         Assert.IsTrue(scene.Host.DrainNotices().Any(n => n.Kind == AreaAiNoticeKind.Entered && n.Npc == scene.Npc && n.Cell == HeroCell && n.Body), "the move notification tells the hero tile's script for the dead body (0x444270, type 16, ARC-INPUT-2563)");
         Assert.AreEqual(HeroCell, scene.Rebuild().Tile(scene.Npc), "a host built again restores the body on the hero's cell");
         Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(null, scene.Npc, HeroCell), "no AI host, no body");
+    }
+
+    // Ledger R5882-4: a stoned NPC's step is asked for the critter on it first in Original (which draws the wait), for the hold first in Steamwoven; an open step is refused by the hold in both.
+    [TestMethod]
+    [DataRow(RuleMode.Original, AiStepBlock.Occupied)]
+    [DataRow(RuleMode.Steamwoven, AiStepBlock.Held)]
+    public void A_held_walkers_step_meets_the_critter_before_the_hold_in_Original(RuleMode rules, AiStepBlock occupied)
+    {
+        var next = new CellCoord(NpcCell.X + 1, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => next, rules: rules);
+        using var session = scene.Session;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, scene.Npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true).Disposition);
+        Assert.AreEqual(occupied, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: true));
+        Assert.AreEqual(AiStepBlock.Held, scene.Host.StepBlocked(scene.Npc, new(NpcCell.X, NpcCell.Y + 1), false, lastOfPath: true), "an open step");
+        var walled = Open(Npc(0, [], 0, (1, 1), (1, 1)), rules: rules, wall: cell => cell == next);
+        using var other = walled.Session;
+        Assert.AreEqual(AiStepBlock.CannotStart, walled.Host.StepBlocked(walled.Npc, next, false, lastOfPath: true), "a closed step of a free walker");
+        Assert.AreEqual(GameSessionDisposition.Changed, other.WriteObjectFlag(other.Version, walled.Npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true).Disposition);
+        Assert.AreEqual(AiStepBlock.Held, walled.Host.StepBlocked(walled.Npc, next, false, lastOfPath: true), "the hold, not the terrain, refuses a held walker");
     }
 
     // ARC-AI-3908 (EX20, LR12): a living critter (the hero) on the next tile of an NPC's walk. Original refuses it only on the stored path's last step (or in a flight);

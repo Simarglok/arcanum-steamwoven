@@ -98,6 +98,63 @@ public sealed class GeneratorItemCopyTests
         CollectionAssert.AreEqual(new[] { EquipmentSlot.Weapon, EquipmentSlot.Armor }, worn.Worn.Select(item => item.Slot).ToArray());
     }
 
+    private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
+
+    private static (GameSessionOwner Owner, string Copy, string Pile) Merchant(RuleMode mode)
+    {
+        var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        owner.SelectRules(mode);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Seed()).Failure);
+        var copy = owner.RunGenerator(owner.Version, Run()).Made.Single().Entity;
+        owner.AttachGeneratorCopyGold(copy);
+        return (owner, copy, View(owner, copy).Items.Single(item => item.Facts.Kind == Gold).Entity);
+    }
+
+    // Ledger R6402-1 and R6402-3: amount, receive and spend go through the generator's stack in Original; Steamwoven uses the copy's own.
+    [TestMethod]
+    public void The_copys_gold_is_read_paid_and_received_through_the_generators_stack_in_Original_only()
+    {
+        foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            var (owner, copy, pile) = Merchant(mode);
+            using var _ = owner;
+            var shared = mode == RuleMode.Original;
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpc(owner.Version, copy, 10, Gold, Accept).Disposition);
+            Assert.AreEqual((35, shared ? 35 : 25), (owner.QueryNpcGold(copy), owner.QueryNpcGold(Generator)), mode.ToString());
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeGoldFromNpc(owner.Version, copy, 15).Disposition);
+            Assert.AreEqual((20, shared ? 20 : 25), (owner.QueryNpcGold(copy), owner.QueryNpcGold(Generator)), mode.ToString());
+            Assert.AreEqual(shared ? 25 : 20, View(owner, copy).Items.Single(item => item.Entity == pile).Facts.Quantity, $"{mode}: the copied pile");
+        }
+    }
+
+    // R6402-4: the copied pile leaving as a whole clears the handle (0x467860); the next gold is the copy's own.
+    [TestMethod]
+    public void Looting_the_whole_copied_pile_ends_the_sharing()
+    {
+        var (owner, copy, pile) = Merchant(RuleMode.Original);
+        using var _ = owner;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeGoldFromNpc(owner.Version, copy, 5, pile).Disposition);
+        Assert.AreEqual(25, owner.QueryNpcGold(copy), "a part taken leaves the handle on the generator's stack");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeGoldFromNpc(owner.Version, copy, 20, pile).Disposition);
+        Assert.AreEqual((0, 25), (owner.QueryNpcGold(copy), owner.QueryNpcGold(Generator)));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveGoldToNpc(owner.Version, copy, 7, Gold, Accept).Disposition);
+        owner.AttachGeneratorCopyGold(copy);
+        Assert.AreEqual((7, 25), (owner.QueryNpcGold(copy), owner.QueryNpcGold(Generator)));
+    }
+
+    // R6402-4: a spend of the whole stack destroys the generator's; the copy reads no gold though it still lists the copied pile.
+    [TestMethod]
+    public void A_copy_that_spends_the_generators_whole_stack_reads_no_gold_and_a_later_copy_has_none()
+    {
+        var (owner, copy, pile) = Merchant(RuleMode.Original);
+        using var _ = owner;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeGoldFromNpc(owner.Version, copy, 25).Disposition);
+        Assert.AreEqual((0, 0), (owner.QueryNpcGold(copy), owner.QueryNpcGold(Generator)));
+        Assert.AreEqual(25, View(owner, copy).Items.Single(item => item.Entity == pile).Facts.Quantity);
+        var later = owner.RunGenerator(owner.Version, Run(slot: 6)).Made.Single().Entity;
+        Assert.IsFalse(View(owner, later).Items.Any(item => item.Facts.Kind == Gold));
+    }
+
     [TestMethod]
     public void Every_copy_gets_its_own_items_and_the_ammunition_and_coins_are_not_shared()
     {

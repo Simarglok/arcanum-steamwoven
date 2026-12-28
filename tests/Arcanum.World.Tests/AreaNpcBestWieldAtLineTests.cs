@@ -43,7 +43,7 @@ public sealed partial class AreaWorldObjectScriptTests
 
     // The NPC wears blade A (weapon slot) and carries the stronger blade B and a helmet, each with the given item scripts; the host's wear facts name the same points.
     private static (AreaItemScriptHost Items, BestWorld World, SessionLifeTarget Target) NpcWithBlades(GameSessionOwner session, ScriptContent content, (int Point, int Script)[] a, (int Point, int Script)[] b, (int Point, int Script)[] helm,
-        SessionInsertCheck? insert = null, Func<int, EffectRule?>? effectRules = null, SessionWearArtCheck? art = null)
+        SessionInsertCheck? insert = null, Func<int, EffectRule?>? effectRules = null, SessionWearArtCheck? art = null, string? spelled = null)
     {
         var npcRow = ItemRow(20, NpcType);
         var rows = new Dictionary<string, AreaObjectRecord> { [BestNpc] = npcRow, [BestA] = ItemRow(21, 5, a), [BestB] = ItemRow(22, 5, b), [BestHelm] = ItemRow(23, 5, helm) };
@@ -67,7 +67,8 @@ public sealed partial class AreaWorldObjectScriptTests
         Assert.AreEqual(SessionCritterCombatFailure.None, build.Failure);
         life = build.Combat!.Target;
         var wearer = new SessionNpcWieldScripts(items, life, EightsStored());
-        SessionWearableItem? Wear(string entity) => entity == BestA ? BladeFacts(NpcBladeA, 10, a) : entity == BestB ? BladeFacts(NpcBladeB, 30, b) : entity == BestHelm ? HelmFacts(helm) : null;
+        SessionWearableItem? Plain(string entity) => entity == BestA ? BladeFacts(NpcBladeA, 10, a) : entity == BestB ? BladeFacts(NpcBladeB, 30, b) : entity == BestHelm ? HelmFacts(helm) : null;
+        SessionWearableItem? Wear(string entity) => Plain(entity) is { } facts ? facts with { HasItemSpells = entity == spelled } : null;
         return (items, new BestWorld(items, wearer, Wear, insert ?? (_ => SessionInsertVerdict.Accepted), art ?? ((_, _) => true)), life);
     }
 

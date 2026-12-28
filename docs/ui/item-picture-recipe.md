@@ -41,6 +41,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its place on the flat ground, on a canvas of a size the generator really returns. The others show only the make: the accepted new picture of the other view, the accepted HD schematic drawing (or the game's own one), the worn or inventory picture, the picture of the workshop window. Left out are:
 
 - a ground picture that serves several items (most do) or is smaller than the picture itself;
+- the picture of the workshop window where it shows another item (`workshop_pictures_of_other_items` in `words.json`; nine of the 29 swords have the picture of another sword, by the number of the table);
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
@@ -70,6 +71,7 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 
 1. **Cut**: loose parts go to the cell that holds most of them; touching items refuse the sheet. The kit's fit tool takes the ground off and leaves a soft edge ([fit tool](steamwoven-interface-trd.md#asset-kit)).
 2. **Fit**: size, place and a small stretch are found by the outline first and light and dark second; one resampling. More than 15 % of size or shift, or other proportions, fails.
+   `build --inside` (`seat`) draws an item whole that runs over the frame by the width of the original's rim, at most 5 units at one end: only the last 12 units there (at most a third of the side) are drawn together, `drawn_in` in `metrics.json` says by how much (left, right, top, bottom), the rest keeps the fit, so a point, a pommel or a knob is not cut straight. For blades and other long weapons.
 3. **Colour**: one smooth shift to the original's colour over about 1.5 units, never pixel by pixel (3 units left small items flat). The brightest places are lifted to the original's. A cast of the ground on dark steel is taken off before the cut (`cast` is the share of the item it changed; `build` prints it, and such a picture is looked at, because a patch of the ground painted into the item would turn grey and pass), and a fringe of the ground's colour after it; so is a green, cyan or violet tint that the original does not show within two units. Mail goes its own way (`match_mail`): light by a factor over about 2 units, so the holes of the rings stay black, more contrast, and no see-through specks where the original is solid; smooth plates, cloth and straps of such an item go the common way.
 4. **Outline and shadow**: the original's pictures have a dark rim one pixel wide, mixed with black, and no drop shadow. The rim belongs to the shape (the master fills the whole silhouette) but not to the look: it hardly counts in the colour, no line is drawn, and a dark line in the result fails. No shadow is added either.
 5. **Checks**, all in `metrics.json`:
@@ -126,7 +128,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC-UI-6184/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/` and `archive/ARC-UI-6189/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -136,6 +138,12 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/` and `archive/ARC
 | Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
 | Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
 | Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
+| One-handed swords, part 1 ([#6187](https://github.com/Simarglok/arcanum-steamwoven/issues/6187)) | 16 and a second colour of 4: 15 drawn, the inventory 79 from the inventory 64, the colours by rule | none |
+| One-handed swords, part 2 ([#6188](https://github.com/Simarglok/arcanum-steamwoven/issues/6188)) | 16: 74 by the pilot in three colours, 14 drawn; a second colour of the inventory 72 by rule | none |
+| Two-handed swords ([#6207](https://github.com/Simarglok/arcanum-steamwoven/issues/6207)) | 26: 24 drawn, the worn 142 and 153 refused | none |
+| Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
+| Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
+| Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 
 Common to the first three groups:
 
@@ -150,3 +158,22 @@ Daggers and thrown weapons:
 - **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
 - **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
 - **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).
+
+Swords:
+
+- **Moderation refused two of 58 pictures**, the worn Sword of Sickness 142 and the worn Mystic Great Sword 153; their inventory pictures passed. Both keep the original in the game and wait in `other-service/`.
+- **The picture of the workshop window shows another sword** for nine numbers (`workshop_pictures_of_other_items` in the words): it is no reference there.
+- **Ends at the frame**: the originals run into it. The points and pommels are complete by `build --inside`, never cut.
+- **Glow is light**: the filament sword 61 and the charged sword 62 lie on a black or olive patch in the original. There the brightness is the opacity, so both miss the outline check on purpose.
+- **One hilt in several swords**: the worn 62, 64 and 79 have the same hilt in the original, pixel for pixel. The painter gave 62 another one, so it was taken from 64 by a script of the task. Compare such twins before the sheet.
+- **Do not read more into grey steps than they show**: the plates under the guard of the magick great sword 152 were drawn as feathers because its words said so; they are smooth steel with a notched edge (owner decision 2026-12-27).
+- **Thin ochre threads** along the edge of a steel blade, seen only enlarged, took the original's hue by a script (65, 72, 152).
+
+Leather armour and chain mail:
+
+- **Order**: the large worn picture first, then the inventory picture with it as the reference `ACCEPTED`, then the smaller sizes and the other colours by rule. The inventory picture has a layout of its own (side of the buckles, band of ornament): the words describe it from the original, or the painter copies the worn one.
+- **Moderation** refused none. 29 requests for the three groups; the inventory picture of the magick leather 2054 took three.
+- **Magic mail is plain mail**: 2066 and 2067 are the renderings of 2060 and 2061 in the original with another panel, sign and stars, so they were made from the accepted plain mail by a script of the task, in all four palettes.
+- **A texture the painter does not give** was added by scripts of the task and named on the sheet: the raised grain of the dark hide 2058 (drawn as scratches at first), the scales of the dragon hide 2049, the pebble grain of the mystic leather 2055, the black net under the straps of 2052 to 2054. A mesh of the net is open only where the original is open.
+- **Second colours need two curves**: one light-to-colour curve for the whole picture left blue in the buckles and orange seams; leather and trim were told apart by their hue and each got its own.
+- **Copper and gold cords on mail** turn grey when the picture is pulled to the original's colour; their own colour was put back after it.

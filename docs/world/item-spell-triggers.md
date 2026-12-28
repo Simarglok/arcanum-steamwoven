@@ -66,7 +66,7 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **Mark.** A worn item that carries item spells and was worn through a trigger host keeps the mark `SessionWornItem.ItemSpells`;
   without a host `Equip` and `Unequip` refuse a move of a marked item or occupant (`ItemEffectUnsupported`), so a loaded game (whose
   runs are not saved, MT9b) still takes the item off through a host and runs its unwear. The other ways a worn item leaves run no
-  executor yet and refuse a marked item: giving it to an NPC and the throw (`ItemEffectUnsupported`). A first break still takes it off without its unwear (not ready).
+  executor yet and refuse a marked item: the attack with a wielded "default throws" weapon, a dialog's refused hand-over and a script's "destroy item named" (`ItemEffectUnsupported`, #6488). A first break still takes it off without its unwear (not ready).
 - **A drop the hero did not ask for (ARC-MAGIC-6327).** A critical hit, a crippled arm and a spell's Disarm drop a marked item of the hero as any
   other, through the host's standing executors (`GameSessionOwner.StandingItemTriggers`, `HeroDropRemoval`), in the original's order (0x461AB0 →
   0x466E00 → 0x467860, IU9, PI2): the runs the item is the source of end (`EndRuns`, 0x457450), the unwear fires (0x4CBFC0), the item leaves the
@@ -84,8 +84,13 @@ and saves the charges the spells spend. The other events are later slices (see [
   a monster body ends (`EquipBest`) wield an item with item spells as a wear of the player's does: `Equip` and `Unequip` with the standing executors, so the
   choice gets its mark and its wear spells and an occupant its unwear ([R6351-1](../research/ledger/ARC-MAGIC-6351.md)). Without executors, or with ones that do not know the item, the step
   names it (`ItemEffectUnsupported`) and it stays in the pack. At the end of a Disarm the wear fires inside the run rules, so it waits as the drop's
-  steps do (`SessionItemTriggers.Fire` goes through `RunOrDefer`) and comes after them, in the original's order. An NPC's choice still refuses such an item
-  ([#6362](https://github.com/Simarglok/arcanum-steamwoven/issues/6362)).
+  steps do (`SessionItemTriggers.Fire` goes through `RunOrDefer`) and comes after them, in the original's order.
+- **An NPC's best-items choice.** The AI gate's re-wield, the regeneration's wield and the one after a Trait ends (`RewieldNpc`, `WieldNpcBest`) move items with item spells too, over a host that gives
+  the NPC's script context: the standing executors run with the NPC as the holder, the unwear before the wield off 25 and the wear before the wield on 24 (`NpcWieldSpells`, [R6362-1](../research/ledger/ARC-MAGIC-6362.md)).
+  Without executors, or for a chosen item they do not know as the NPC's, the step names it (`ItemEffectUnsupported`) and it stays in the pack; a worn one then stays on.
+- **An item the hero takes from an NPC.** The purchase off a companion's doll or pack (`BarterBuy`), the theft (`PickPocket`), the loot of a body (`LootItem`), the dialog's negative `IN` (`GiveItemToPc`) and a script's transfer to the hero (`TransferNamedItem`) make the removal's steps through the
+  standing executors with the NPC as the holder (`NpcTakeSpells`, [R6414-1](../research/ledger/ARC-MAGIC-6414.md)): the item's runs end and a worn item's unwear fires before the move, the drop's withdrawal follows the wield-off script. Without executors an item that is the
+  source of a run is refused (`ItemEffectUnsupported`); an item an executor moved away is not taken (`StaleVersion`).
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks
@@ -136,13 +141,13 @@ The hero's inventory moves take an optional `ISessionItemTriggers` like `Equip` 
   an item into the hero's list, the executor fires with `ItemSpellTriggerRules.Pickup` and the hero as holder (after the move and its
   scripts; in the original after the item is listed, before its insert-item script). An ammunition item merged into a stack is
   deleted and fires nothing, as in the original.
-- **Removal** (0x467860, IU9): after `GiveItemToNpc` moved an item out, `ISessionItemTriggers.Remove` (`SessionSpellCaster.RemoveItemSpells`)
-  ends by event the runs the item is the source of, unless technological or with item triggers and no maintenance period (0x457450),
-  then runs the drop's withdrawal (0x4CC130) with the hero as holder: the item counts as the hero's while it runs, as the original
-  passes the holder and leaves the item's parent field (also while the recast's goal plays). Without a host a give of an item that is
-  the source of a run is refused (`ItemEffectUnsupported`), and so is a barter sale of one (`BarterSell` gives without a host). An
-  ammunition item merged into the NPC's stack is deleted before these steps (the original removes it first); no installed ammunition
-  carries item spells.
+- **Removal** (0x467860, IU9, [R5784-4](../research/ledger/ARC-RES-5784.md)): when the hero's item goes to an NPC or a container (`GiveItemToNpc`,
+  `GiveItemToContainer`, the sales `BarterSell` and `BarterSellWorn`), the steps run at their places through the caller's executors or the
+  standing ones (`NpcTakeSpells` with the hero as the holder): the runs the item is the source of end by event, unless technological or with item
+  triggers and no maintenance period (0x457450), and a worn item's unwear fires before the move; the drop's withdrawal (0x4CC130) follows the
+  wield-off script. A refused move runs none of them; an executor that takes the item away ends the move (`StaleVersion`, nothing paid).
+  Without executors a source of a run or a marked worn item is refused (`ItemEffectUnsupported`). An ammunition item merged into the
+  recipient's stack is deleted with the move, or after its scripts when it has any; no installed ammunition carries item spells.
 - Without a host the moves run no executor; no installed record fires on a pickup or a drop (census), so only the removal's ending
   of runs is visible in the installed game. No viewer or dialog caller passes a host yet (the viewer's pickup and loot, the dialog
   `IN` port).
@@ -291,8 +296,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
 
 ## Not ready
 
-- The other inventory moves run no pickup or removal executor yet: barter (a sale of an item that sources a run is refused), the
-  throw, a critical drop of an NPC's item, items placed or created on the ground by the session, the NPCs' own inventories and the items scripts move
+- The other inventory moves run no pickup or removal executor yet: barter (a purchase fires no pickup), a critical drop of an NPC's item, items placed or created on the ground by the session, the NPCs' own inventories and the other items scripts move
   (their pickup and drop fire nothing in the installed game; the removal's ending of runs is missing there). Picking such an item up
   again through `PickUpItem` or `LootItem` fires its pickup.
 - The item use's other branches (reading, lockpick, healing kit, food and scroll spending without magic) are the host's own calls
@@ -315,9 +319,7 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
   the shown map's NPCs hold now (their rows, with the NPC as holder, `AreaCombatHost.NpcItemSpells`); a carried row is placed at its
   holder through that lookup (`AreaSpellCastMap.Object` answers none for the inventory flag 0x1000). It is built with its
   `ItemTriggers` (one `SessionItemTriggers`, the same the window's moves and item use pass), so its own spell damage steps, payments
-  and event passes fire the worn items of the hero and the shown map's NPCs. NOT READY: made items an NPC holds (the hero's own made items read their prototype's spells, ARC-DEV-305), a
-  companion visiting from another map (its items stay on its home map's list), a kit item the hero gave or sold to an NPC (no row),
-  a container's items (no executor reaches them). A ground row the hero took and then gave to an NPC still answers as a map object at
+  and event passes fire the worn items of the hero and the shown map's NPCs. Made items an NPC holds read their prototype's spells, and the items of a companion from another map are found by identity and stand where it stands. NOT READY: a container's items (no executor reaches them). A ground row the hero took and then gave to an NPC still answers as a map object at
   its old cell (the row's cell is not moved, an older gap). A carried NPC item the session destroyed or a critical hit dropped is no
   object at all (as the hero's are), so a run aimed at it does not see it gone. The headless `QuestScenarioCastRealDataTests` (ARC-DEV-4773) checks it before its first
   cast (every item the map's NPCs hold is known as its NPC's and stands at it) and records that cast's executor calls (every NPC

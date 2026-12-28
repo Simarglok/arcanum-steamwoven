@@ -33,7 +33,7 @@ public static class AreaInventoryApproach
         // Range 0 (a pickup): the item's own tile, or the standable cell next to it when no hero can stand there (see StandTile).
         if (range <= 0 && kind == AreaInventoryTargetKind.GroundItem) return StandTile(adapter, grid, x, y);
         if (range <= 0) return Cell(x, y);
-        return grid is not null && adapter.ApproachCell(grid, x, y, range) is { } near ? HeroAdapter.WorldTile(grid, near) : null;
+        return grid is not null && adapter.ReachCell(grid, x, y, range) is { } near ? HeroAdapter.WorldTile(grid, near) : null;
     }
 
     // ARC-DEV-175 (GT133): the hero takes an item standing on its tile (goal 15 walks with range 0). An item lying on a cell no hero can stand on (a table's, a counter's) is taken from the standable cell next to it:

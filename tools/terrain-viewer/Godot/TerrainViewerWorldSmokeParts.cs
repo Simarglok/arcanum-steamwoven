@@ -83,6 +83,12 @@ public partial class ViewerToolsApp
         _camera.ResetWorld(WorldAnchor, WorldViewport, _camera.State.Zoom);
     }
 
+    internal void WorldCentreForSelfTest()
+    {
+        if (!SelfTestBootstrap && !_nativeSmoke) throw new InvalidOperationException("Explicit test launch required.");
+        _camera!.ResetWorld(WorldAnchor, WorldViewport, _camera.State.Zoom);
+    }
+
     internal CameraFollowState WorldFollowForSelfTest => _camera!.FollowState;
 
     internal void WorldFocusForSelfTest(bool focused)

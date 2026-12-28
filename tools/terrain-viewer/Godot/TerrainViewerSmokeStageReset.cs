@@ -175,7 +175,7 @@ public partial class ViewerToolsApp
 
     private bool SmokeSaveBaseline()
     {
-        var folder = System.IO.Directory.CreateTempSubdirectory("arc-dev-408-").FullName;
+        var folder = ViewerAutomatedStorage.TempFolder("arc-dev-408-");
         // Best effort: the baseline folder goes with the process (the smoke runner removes only its settings folder).
         AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { System.IO.Directory.Delete(folder, recursive: true); } catch (System.Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { } };
         _smokeBaselineLibrary = new(folder);

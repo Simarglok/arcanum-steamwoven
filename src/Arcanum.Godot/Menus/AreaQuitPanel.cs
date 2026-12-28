@@ -6,8 +6,8 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// ARC-DEV-2270: the quit question a close request asks (Cmd+Q on macOS, Alt+F4, the window's close button): the original's yes/no
 /// dialog box with message 5100 of <c>mes\MainMenu.mes</c> (ledger SF3, DB1: the original's window procedure turns WM_CLOSE into the
-/// quit question), over a dimmed window that takes every click. Y or N (either case), Return (yes) and Escape (no) answer; every other
-/// key is swallowed while it asks. Without the game's dialog art (a launcher before a game folder, the self-test) the box is the
+/// quit question), over a dimmed window that takes every click. Y or N (either case), Return (yes) and Escape (no) answer, and a
+/// gamepad's A (yes) and B (no); every other key and button is swallowed while it asks. Without the game's dialog art (a launcher before a game folder, the self-test) the box is the
 /// diagnostic parchment box with the same text and two buttons. The app owns what an answer does.
 /// </summary>
 public partial class AreaQuitPanel : CanvasLayer
@@ -102,7 +102,8 @@ public partial class AreaQuitPanel : CanvasLayer
 
     public override void _Process(double delta) { if (Visible) Place(); }
 
-    // While it asks it owns the keyboard: Y or Return answers yes, N or Escape no, every other key is swallowed so nothing behind acts.
+    // While it asks it owns the keyboard and the pads: Y, Return or a pad's A answers yes, N, Escape or B no, every other key and button is
+    // swallowed so nothing behind acts.
     public override void _Input(InputEvent input)
     {
         if (!Visible) return;
@@ -117,6 +118,7 @@ public partial class AreaQuitPanel : CanvasLayer
                 else if (Is(Key.N) || Is(Key.Escape)) AnswerRequested?.Invoke(false);
             }
         }
+        else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.A or JoyButton.B } pad) AnswerRequested?.Invoke(pad.ButtonIndex == JoyButton.A);
         if (input is InputEventKey or InputEventJoypadButton) GetViewport().SetInputAsHandled();
     }
 }

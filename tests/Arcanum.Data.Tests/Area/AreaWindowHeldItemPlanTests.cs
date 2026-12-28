@@ -100,6 +100,44 @@ public sealed class AreaWindowHeldItemPlanTests
         Assert.IsNull(snapshot.Objects.Single(o => o.Key.Kind == AreaSourceKind.Mobile && o.Scope == AreaScope.Core).MapPatch, "the holder has no line");
     }
 
+    [TestMethod]
+    public void A_whole_map_binds_the_generated_sectors_around_its_own_only_when_asked_and_keeps_them_apart_from_the_map()
+    {
+        // The map's one own sector (1, 1) has three neighbours without a file inside the 2×2 map; the five outside it stay empty.
+        Install([Critter(Holder, Standing)], template: Sector(Record(Id(0), location: 70L | (80L << 32), parent: Id(1, 7003))));
+        using var stack = Stack();
+        var catalog = WorldCatalog.Open(stack);
+        var plain = AreaMapPlans.Create(stack, catalog, "test", null).Plan!;
+        Assert.AreEqual(0, plain.Plan.Surround.Count, "a reader of the map's own data binds none");
+        var bare = Load(plain);
+        Assert.AreEqual(0, bare.SurroundTerrain.Count + bare.SurroundObjects.Count);
+
+        var around = AreaMapPlans.Create(stack, catalog, "test", null, surround: true).Plan!;
+        CollectionAssert.AreEquivalent(new[] { (0L, 0L), (1L, 0L), (0L, 1L) }, around.Plan.Surround.Select(s => (s.Coordinate.X, s.Coordinate.Y)).ToArray());
+        var snapshot = Load(around);
+        Assert.AreEqual(3 * 4096, snapshot.SurroundTerrain.Count);
+        Assert.AreEqual(4096 * 4, snapshot.DrawnTerrain.Count);
+        CollectionAssert.AreEquivalent(new[] { (6L, 16L), (70L, 16L), (6L, 80L) }, snapshot.SurroundObjects.Select(o => (o.WorldX!.Value, o.WorldY!.Value)).ToArray(),
+            "the template's object stands at its place in each generated sector");
+        Assert.IsTrue(snapshot.SurroundObjects.All(o => snapshot.Visuals.Any(v => v.Key.Object == o.Key)), "each has a body to draw");
+        // The map itself is what it was: its sectors, terrain, objects and extent.
+        Assert.AreEqual(bare.Sectors.Count, snapshot.Sectors.Count);
+        Assert.AreEqual(bare.Terrain.Count, snapshot.Terrain.Count);
+        CollectionAssert.AreEqual(bare.Objects.Select(o => o.Key).ToArray(), snapshot.Objects.Select(o => o.Key).ToArray());
+        Assert.IsNull(snapshot.Window);
+    }
+
+    [TestMethod]
+    public void A_template_that_cannot_be_read_costs_a_whole_map_its_surroundings_and_not_the_map()
+    {
+        Install([Critter(Holder, Standing)], template: [1, 2, 3]);
+        using var stack = Stack();
+        var plan = AreaMapPlans.Create(stack, WorldCatalog.Open(stack), "test", null, surround: true);
+        Assert.AreEqual(AreaMapPlanStatus.Ready, plan.Status);
+        Assert.AreEqual(0, plan.Plan!.Plan.Surround.Count);
+        Assert.AreEqual(4096, Load(plan.Plan).DrawnTerrain.Count);
+    }
+
     private AreaMapPlan Plan()
     {
         using var stack = Stack();

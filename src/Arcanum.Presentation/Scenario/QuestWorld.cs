@@ -387,7 +387,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);
@@ -446,7 +446,7 @@ public sealed partial class QuestWorld : IDisposable
     private void Observe()
     {
         foreach (var asked in Actions.TalkAsked.ToArray())
-            if (Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == asked) is { } speaker) Dialog.Request(speaker);
+            if (Talk.TalkerOf(asked, s => AreaConversationState.EntityId(s.Row), _ => true) is { } speaker) Dialog.Request(speaker);
         Actions.TalkAsked.Clear();
         OpenAskedContainers();
         OpenHeartbeatTalk();
@@ -540,7 +540,7 @@ public sealed partial class QuestWorld : IDisposable
     /// <summary>The dialog script of the NPC <paramref name="entity"/> (a speaker of the shown map or a follower added to the party), else its entity id.</summary>
     public string ScriptOf(string entity) =>
         _scriptOf.TryGetValue(entity, out var script) ? script
-        : Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == entity)?.ScriptId.ToString() ?? entity;
+        : Talk.Speakers.FirstOrDefault(s => s.ScriptId > 0 && AreaConversationState.EntityId(s.Row) == entity)?.ScriptId.ToString() ?? entity;
 
     /// <summary>Names the NPC <paramref name="entity"/> in the events by <paramref name="label"/> (a robber has no dialog script to name it by).</summary>
     public void Name(string entity, string label) => _scriptOf[entity] = label;

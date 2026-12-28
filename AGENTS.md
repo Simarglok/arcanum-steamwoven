@@ -7,8 +7,8 @@ Each rule below is stated in short; the linked section of `docs/workflow/` or
 
 Arcanum Steamwoven: independent MIT C#/Godot 4 reimplementation of *Arcanum: Of
 Steamworks and Magick Obscura* that reads the player's original data.
-Research-first, every component deliberately **bounded**; not a playable game
-yet. Current state: the component catalogue
+Research-first, every component deliberately **bounded**; a playable alpha, not
+a complete game. Current state: the component catalogue
 [`docs/project/status.md`](docs/project/status.md).
 
 - Default role: developer, who works only on the task the owner gives; in Orca the session the owner starts is the [coordinator](docs/workflow/orca.md#coordinator-and-workers) instead.
@@ -39,7 +39,7 @@ yet. Current state: the component catalogue
 - Confirm task ID, scope, assigned workspace and existing changes before editing. Preserve unrelated work, and leave `local/` (apart from the writes a workflow page prescribes) and other sessions' worktrees and processes alone.
 - Read `docs/architecture/decisions.md`, `docs/research/method.md` and the relevant task references. Do not expand a bounded task into a full engine.
 - Work that builds, tests or runs code, Godot or original data runs natively on the owner's Mac, except the checks GitHub runs for a merge: the root solution's .NET tests without original data, the viewer tests, the tooling tests and self-tests its machines can run and `tools/docs_check.py` (owner decision 2026-12-25, [tests on GitHub](docs/workflow/toolchain.md#tests-on-github-arc-dev-5855)). A docs-only task may run in a cloud checkout without .NET or Godot and runs no checks except `tools/docs_check.py` ([docs-only rule](docs/workflow/tasks.md#review-publication-and-merge)). Do not install Windows, run legacy executables (single functions in the [function emulation oracle](docs/research/original-executable-check.md#function-emulation-oracle) are allowed), patch the installed game, or change shared tool profiles/settings unless the task explicitly covers it.
-- The former Hermes task board and Codex workflow are retired: do not read or touch `~/.hermes` or run `hermes`, and do not modify or delete the board's `arcanum-steamwoven/t_*` branches, which are evidence.
+- The former Hermes task board and Codex workflow are retired: do not read or touch `~/.hermes` or run `hermes`.
 
 ## Task readiness (Definition of Ready)
 

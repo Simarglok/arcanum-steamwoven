@@ -39,14 +39,17 @@ public sealed class AreaCreatedCritters
     /// </summary>
     internal static CreatedObjectRowResult RowOf(GameSessionOwner session, Func<int, PrototypeFile> prototypes, Func<string, int, AreaObjectRecord?>? template, SessionCreatedObject made)
     {
-        if (template is not null && made.Summoner is { } source && (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0 && session.QueryGeneratorCopy(made.Entity) is not null &&
-            template(source, made.Map.RuntimeMap) is { } generator)
+        if (template is not null && GeneratorOf(session, made) is { } source && template(source, made.Map.RuntimeMap) is { } generator)
         {
             var copy = CreatedObjectRows.CritterFrom(generator, made.Entity, made.Map.RuntimeMap, made.Cell.X, made.Cell.Y);
             if (copy.Row is not null) return copy;
         }
         return CreatedObjectRows.Critter(prototypes, made.Prototype, made.Entity, made.Map.RuntimeMap, made.Cell.X, made.Cell.Y, SummonOf(session, template, made));
     }
+
+    /// <summary>The monster generator a created critter is a copy of (its template): the session holds the copy's slot mark and the generator's entity, and no Summon made it. Null for any other created critter and for a copy of an older save that names no generator.</summary>
+    internal static string? GeneratorOf(GameSessionOwner session, SessionCreatedObject made) =>
+        made.Summoner is { } source && (made.SpellFlags & SessionCreatedObject.SummonedFlag) == 0 && session.QueryGeneratorCopy(made.Entity) is not null ? source : null;
 
     // ARC-MAGIC-053 (SUM5): a critter a Summon made (spell flag 0x4000) has its experience cleared and takes the alignment of its summoner (0x4B0490 / 0x4B0980, stat 19); ARC-MAGIC-1169 (E1-f): an NPC summoner's alignment is its
     // row's base stat 19 (the session keeps no NPC alignment and no stat effects are read here) and its faction (field 292: a script's set faction, else its row's) is copied too; a PC summoner leaves the prototype's faction.
@@ -119,6 +122,8 @@ public sealed class AreaCreatedCritters
                 var seed = new SessionMapInventorySeed([new SessionSeedHolder(made.Entity, SessionHolderKind.Npc, false, false, [], [])], []);
                 // ARC-DEV-386 (E1-c4, RK3): the restock facts of the holder are its prototype's inventory source (field 0xEF); a prototype that does not read as a critter's has none.
                 var source = _source(row);
+                // R6402-2: a generator's copy without a source is not restocked at its creation, so its gold handle still names the generator's stack (the session reads it in the Original setting only).
+                if (source == 0) _session.AttachGeneratorCopyGold(made.Entity);
                 var restock = source == 0 ? null : new Dictionary<string, AreaRestockSeed>(StringComparer.Ordinal) { [made.Entity] = new(source, 0) };
                 var one = new AreaInventoryMap(made.Map.RuntimeMap, seed, new Dictionary<string, Arcanum.Data.Area.AreaObjectRecord>(StringComparer.Ordinal) { [made.Entity] = row }, restock: restock);
                 built = (one, new AreaAiNpc(made.Entity, row, made.Cell));

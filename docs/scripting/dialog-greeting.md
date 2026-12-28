@@ -101,7 +101,8 @@ Since ARC-SCRIPT-043 the same port also gives the phrases of generated Player op
 | PC gender and race | the conversation's PC (the session hero, else the diagnostic profile) |
 | category, met before | the speaker's effective reaction (`ReactionRules.Category`) and the session's met before |
 | `NpcDown` | the session holds a death time for the NPC |
-| other states | not modelled: they read as "not that state" (surrender, summons, the PC's spell flags and art code have no owner yet) |
+| `NpcSurrendered` | the NPC's danger state is surrender (0x4AF210; ARC-SCRIPT-6390) |
+| other states | not modelled: they read as "not that state" (summons, the PC's spell flags and art code have no owner yet) |
 | origin, faction | the NPC's fields 0x123 and 0x124 (`AreaConversationHost.Scope`) |
 | override dialog | the DLG of the script at the NPC's point 31 (`ScriptContent.Dialog`, with the session's data-fix rules) |
 
@@ -118,6 +119,15 @@ surrendered NPC 3000..3099, any other NPC the reputation greeting or its reactio
 `NoLine`, `FactsUnknown`, `Failed`); `AreaConversationHost` queues it on `AreaScriptHost.TakeFloats` and the viewer floats it. Not modelled: the log
 record, the speech sound and the duration of the original's display 0x568540 (GT223); the surrendered flight of 0x57CC70. The can-speak refusal of 0x4132A0
 is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle NPC.
+
+**An NPC without a dialog script** (ARC-SCRIPT-6390). The original's click builds the talk goal for every living NPC, whatever scripts it has (0x54ED30, GT115), so the hero
+walks up and the NPC says this greeting. `AreaGreeters` (`AreaConversationHost.Greeters`) holds these NPCs, listed when the pointer or a click first asks for one, each with a
+dialog state of its own. They are not in `AreaConversationHost.Speakers`: what a script or a scripted dialog start answers about an NPC does not depend on whom the player has pointed at. A script's own talk
+with such an NPC (ARC-SCRIPT-6421) lists it as a speaker until the host is replaced (`AreaConversationHost.ScriptedTalker`); a click on it still finds the greeter. When a change script gave the NPC a dialog script since it was loaded, the click runs it as that listed speaker (ARC-SCRIPT-6449, [R6449](../research/ledger/ARC-SCRIPT-6449.md)). The start is refused when it can come to an `lf` or `lc` (`DialogSlotUse`). The
+refusals are the can-speak test's (asleep, mute, stunned, unconscious: the empty line; combat focus or flight too); a body is looted as before. The original has no test for an animal or a
+monster. A monster speaks in both modes; an animal without a dialog script speaks under Original only (`DialogRuleProfile.AnimalsGreetInWords`).
+Census of the placed NPCs of the installed maps (`GreeterCensusRealDataTests`, opt-in): 3792 NPCs, 27 of them monster generators, 808 with a dialog script; the other 2957 become talk targets
+(449 people, 1510 monsters, 940 animals, 36 undead, 22 machines), under Steamwoven 2017.
 
 ## Census
 
@@ -150,7 +160,7 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 - The NPC markers `i:` (the hostile refusal line), `m:` (money request) and `r:` (rumor) stay `UnsupportedGeneratedText` frontiers.
 - The dialog start's hostile refusal (G_rce 1000 and end, 0x412FD0) and the floating greeting outside a conversation
   (0x4132A0, the viewer's `GenericGreeting`) are not built.
-- The states without an owner (surrender, summoned associates, the PC's spell flags, the art code) read as not that state.
+- The states without an owner (summoned associates, the PC's spell flags, the art code) read as not that state.
 - Floating lines are shown in the conversation panel with the conversation's end, not as speech over the NPC.
 - The PC option files (`gd_pc*`, `gd_cls_pc*`), the story files (`gd_sto_*`) and the broadcast lines (0x4133B0) have no consumer.
 - The logbook's reputation tab (FR-SOCIAL-008) is a later logbook task (owner decision 2026-10-21: greetings first).

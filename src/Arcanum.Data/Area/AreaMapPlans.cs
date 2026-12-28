@@ -73,6 +73,8 @@ public static class AreaMapPlans
     /// <summary>Largest map a whole-map plan loads at once (the largest interior has 79 sector
     /// files). The main map is generated and streamed, not loaded whole.</summary>
     public const int MaxSectorFiles = 256;
+    /// <summary>The most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
+    public const int MaxDrawnSectors = 2 * MaxSectorFiles;
     /// <summary>Most loose files under <c>art/</c> a plan reads as resources (each is one input).</summary>
     public const int MaxLooseResources = 1024;
     /// <summary>The scale factor of the limits never exceeds this, so a big or malformed map
@@ -103,16 +105,39 @@ public static class AreaMapPlans
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
     /// retail data (<see cref="Fixes.DataFixProfile.Original"/>).</param>
-    public static AreaMapPlanResult Create(ContentStack stack, WorldCatalog catalog, string mapName, Fixes.DataFixProfile? data)
+    /// <param name="surround">Also bind the generated sectors next to the map's own files (<see cref="Surround"/>), for a view that draws them.</param>
+    public static AreaMapPlanResult Create(ContentStack stack, WorldCatalog catalog, string mapName, Fixes.DataFixProfile? data, bool surround = false)
     {
         ArgumentNullException.ThrowIfNull(stack); ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(mapName);
         var map = catalog.Find(mapName);
         if (map is null) return new(AreaMapPlanStatus.UnknownMap, null);
         if (map.SectorFiles.Count == 0) return new(AreaMapPlanStatus.NoSectors, null);
         if (map.SectorFiles.Count > MaxSectorFiles) return new(AreaMapPlanStatus.TooLarge, null, $"{map.SectorFiles.Count} sector files");
+        try
+        {
+            // A template that cannot be read costs the view around the map, not the map.
+            if (surround && CreateChecked(stack, catalog, map, data, around: Surround(catalog, map)) is { Status: AreaMapPlanStatus.Ready } drawn) return drawn;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException) { }
         try { return CreateChecked(stack, catalog, map, data); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException)
         { return new(AreaMapPlanStatus.Unreadable, null, error.GetType().Name); }
+    }
+
+    /// <summary>
+    /// The sectors next to a sector file of <paramref name="map"/> (its eight neighbours) that have no file themselves and that the original makes
+    /// from a terrain template (ledger R3179-1: the map's own file, else the template its terrain grid names, on every map alike). A view of W x H pixels at scale 1 centred
+    /// on a tile of an own sector reaches W/160 + H/80 tiles along an axis, so one ring of 64 holds up to 3840 x 2160 (51). A neighbour outside the map stays empty, as the
+    /// original draws nothing there; so does one the original would fill (no installed map has one). A map whose files and neighbours together pass
+    /// <see cref="MaxDrawnSectors"/> gets none.
+    /// </summary>
+    internal static IReadOnlyList<WorldSectorSource> Surround(WorldCatalog catalog, WorldMap map)
+    {
+        if (catalog.TerrainTypes.Table is null || catalog.ReadTerrain(map).Grid is not { } grid) return [];
+        var around = map.SectorFiles.SelectMany(own => Enumerable.Range(0, 9).Select(i => new WorldSectorCoordinate(own.X + i % 3 - 1, own.Y + i / 3 - 1)))
+            .Distinct().Select(next => catalog.ResolveSector(map, next, grid)).Where(source => source.Kind == WorldSectorSourceKind.Template)
+            .OrderBy(source => source.Coordinate.Id).ToArray();
+        return map.SectorFiles.Count + around.Length <= MaxDrawnSectors ? around : [];
     }
 
     /// <summary>Most rings of core sectors around a window's centre (a radius of 2 loads 5×5 core sectors and a 7×7 window).</summary>
@@ -155,7 +180,7 @@ public static class AreaMapPlans
     }
 
     private static AreaMapPlanResult CreateChecked(ContentStack stack, WorldCatalog catalog, WorldMap map, Fixes.DataFixProfile? data,
-        IReadOnlyList<(WorldSectorSource Source, AreaScope Scope)>? window = null, WorldSectorCoordinate? centre = null)
+        IReadOnlyList<(WorldSectorSource Source, AreaScope Scope)>? window = null, WorldSectorCoordinate? centre = null, IReadOnlyList<WorldSectorSource>? around = null)
     {
         var module = stack.Plan.SearchOrder.SingleOrDefault(s => s.Role == ContentSourceRole.ModuleArchive);
         if (module is null) return new(AreaMapPlanStatus.MissingSource, null, "module archive");
@@ -182,6 +207,12 @@ public static class AreaMapPlans
                 objects += sector.Objects;
                 foreach (var number in sector.Prototypes) prototypes.Add(number);
             }
+        foreach (var source in around ?? [])
+        {
+            if (catalog.ReadSectorFacts(map, source) is not { } sector) return new(AreaMapPlanStatus.Unreadable, null, source.Path);
+            objects += sector.Objects;
+            foreach (var number in sector.Prototypes) prototypes.Add(number);
+        }
         // ARC-WORLD-4984: the mobile file's digest (its objects' locations, types, prototypes and parent links), from the process's memo when the file is unchanged.
         var mobiles = AreaMapMobileMemo.Read(catalog, map);
         // A window keeps the mobile objects standing in its sectors; the owner still reads the whole file (ledger SS7).
@@ -303,7 +334,7 @@ public static class AreaMapPlans
         // original reads templates while the game runs, ledger SS5).
         var templates = new Dictionary<string, AreaInputKey>(StringComparer.Ordinal);
         var windowPlan = new List<AreaWindowSector>();
-        foreach (var (source, scope) in window ?? [])
+        foreach (var (source, scope) in window ?? (around ?? []).Select(s => (Source: s, Scope: AreaScope.Core)).ToArray())
         {
             AreaInputKey? template = null;
             if (source.Kind == WorldSectorSourceKind.Template)
@@ -327,11 +358,11 @@ public static class AreaMapPlans
         var plan = new AreaSourcePlan(catalogueMap, runtimeMap, new(start.X, start.Y), 0, map.Folder, identities, mappings)
         {
             Selection = window is null ? AreaSectorSelection.AllSectors : AreaSectorSelection.Window, ResourceOrder = order,
-            MapPatch = patchBinding, Window = window is null ? null : new(windowPlan.AsReadOnly()),
+            MapPatch = patchBinding, Window = window is null ? null : new(windowPlan.AsReadOnly()), Surround = window is null ? windowPlan.AsReadOnly() : [],
         };
         var resources = identities.Count(i => i.Key.Role is AreaSourceRole.Archive or AreaSourceRole.Loose);
         return new(AreaMapPlanStatus.Ready, new(map, plan, files.AsReadOnly(),
-            Limits(window?.Count ?? map.SectorFiles.Count, objects, mobiles.Count, aggregateBytes, prototypes.Count, resources, templates.Count), startTile));
+            Limits(window?.Count ?? map.SectorFiles.Count + windowPlan.Count, objects, mobiles.Count, aggregateBytes, prototypes.Count, resources, templates.Count), startTile));
     }
 
     /// <summary>ARC-WORLD-4984: forgets the process's mobile file digests (<see cref="AreaMapMobileMemo"/>), so the next plan reads the file again.</summary>

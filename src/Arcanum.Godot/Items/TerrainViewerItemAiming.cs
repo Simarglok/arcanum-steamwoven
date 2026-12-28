@@ -81,7 +81,7 @@ public partial class TerrainViewerApp
 
     // ---- the item use goals 39 and 41 (the hero's table ports) ----
 
-    private CellCoord? ItemAimObjectCell(string target) => ItemAimHost.ObjectCell(target);
+    private AiHeroTarget? ItemAimObjectTarget(string target) => ItemAimHost.ObjectTarget(target);
     private CellCoord? ItemAimApproach(string target, int range) => ItemAimHost.Approach(target, range);
     internal CellCoord? ItemTileApproach(CellCoord tile, int range) => ItemAimHost.TileApproach(tile, range);
 
@@ -162,6 +162,7 @@ public partial class TerrainViewerApp
 
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
         public CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range) => app.ApproachCell(grid, x, y, range);
+        public CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal) => app.HeroAdapter.ReachCell(grid, x, y, range, portal);
 
         public void Log(string line) => GD.Print(line);
     }

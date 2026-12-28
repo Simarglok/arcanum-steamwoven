@@ -264,6 +264,14 @@ public partial class TerrainViewerApp
         return templates;
     }
 
+    /// <summary>The NPCs of the shown map and the critters the session created on it, as the AI host will run them once it is built (<see cref="BuildAiScene"/>).</summary>
+    private IReadOnlyList<AreaAiNpc> MapNpcs()
+    {
+        if (_areaSession is not { } session || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return [];
+        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        return [.. WorldAssembly.AiRoster(session, map, companions), .. _createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Npcs(new SessionMapId(CurrentAreaMap)) : []];
+    }
+
     /// <summary>The one-row maps of the critters the session created on the shown map (the holders and rows the combat host and the fallen poses read); none without a session or the module's prototypes.</summary>
     private IReadOnlyList<AreaInventoryMap> CreatedCritterMaps() =>
         _areaSession is { } session && _createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Maps(new SessionMapId(CurrentAreaMap)) : [];

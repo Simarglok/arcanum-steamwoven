@@ -27,6 +27,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE / "prompts"
+
+try:
+    from . import kit_guard
+except ImportError:  # run as a script
+    import kit_guard  # type: ignore
+
+kit_guard.install()
+
 ROOT = HERE.parents[1]
 TRD = ROOT / "docs" / "ui" / "steamwoven-interface-trd.md"
 

@@ -28,7 +28,7 @@ public partial class AreaInventoryGridArea : Control
     internal AreaInventoryView? _view;
     internal float _scale = 1;
     private Func<float>? _deviceScale;
-    private Vector2 _pointer;
+    internal Vector2 _pointer;
     // ARC-UI-1740: an item is held over the bet box now, and what the gate said as it entered (art 344 passes, 346 refuses).
     private bool _overGamble, _gambleGate;
     public event Action<AreaInventoryDrop>? DropRequested;
@@ -133,8 +133,9 @@ public partial class AreaInventoryGridArea : Control
     internal AreaServiceFrame? ServiceFrame => _service;
     private AreaServiceFrame? _service;
 
-    /// <summary>ARC-UI-1765: an item of the hero was pressed in the service window's frame (its entity): the app quotes it, and pays on the next press of the same item (IS3).</summary>
-    public event Action<string>? ServiceItemPressed;
+    /// <summary>ARC-UI-1765: the left button was released on an item of the hero in the service window's frame (its entity), which quotes and pays for it (IS3); true for the release of the reply
+    /// click that opened the window (R6387-4).</summary>
+    public event Action<string, bool>? ServiceItemReleased;
 
     /// <summary>ARC-UI-1908: the stored portrait's small image by portrait number (the viewer reads and decodes it on first use; null: it did not read). The windows draw it where
     /// the original's image function 0x553D10 answers a portrait (<see cref="AreaInventoryView.HolderPortrait"/>).</summary>
@@ -233,12 +234,16 @@ public partial class AreaInventoryGridArea : Control
     {
         MouseFilter = MouseFilterEnum.Stop;
         FocusMode = FocusModeEnum.None;
+        AddChild(_fillLayer);
+        AddChild(_onFillLayer);
         AddChild(_flatFaces);
         AddChild(_rings);
         AddChild(_lensRing);
-        AddChild(_heldLayer);
         _textLayer = new TextLayer { Name = "Texts" };
         AddChild(_textLayer);
+        AddChild(_heldCanvas);
+        _heldCanvas.AddChild(_heldLayer);
+        _heldCanvas.AddChild(_heldTexts);
         Fit(AreaInventoryDrag.FrameWidth);
     }
 
@@ -302,7 +307,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var texture in look.Textures)
         {
             if (texture is not HdInterfaceTexture hd) continue;
-            hd.ScaleSource = _deviceScale;
+            (hd.ScaleSource, hd.HalfSize) = (_deviceScale, false);
             if (_watched.Add(hd)) hd.Changed += _onTextureChanged;
         }
     }
@@ -397,6 +402,7 @@ public partial class AreaInventoryGridArea : Control
 
     public override void _Process(double delta)
     {
+        if (_heldPaints.Count > 0) _heldCanvas.Follow(this);
         if (_polled)
         {
             // A release that never reached the window must not leave a button pressed.
@@ -415,7 +421,8 @@ public partial class AreaInventoryGridArea : Control
         if (Held is not null || Blocked || _view is null) return;
         var item = (BarterLook ? AreaBarterArtLayout.Press(_view, BarterHit(frame)) : LootLook ? AreaLootArtLayout.Press(_view, LootHit(frame))
             : AreaInventoryDrag.Press(_view, AreaInventoryDrag.HitTest(frame.X, frame.Y)))?.Entity;
-        if (item == _stillItem) return;
+        // The service window remembers an item a pad step, a click or the reply's release left there too (0x681458): a rest elsewhere is then new, also on the item, or the empty place, rested on last.
+        if (item == _stillItem && (!ServiceLook || item == _service!.Selected)) return;
         _stillItem = item;
         PointerStill?.Invoke(item);
     }
@@ -436,6 +443,7 @@ public partial class AreaInventoryGridArea : Control
             QueueRedraw();
             return;
         }
+        if (what == NotificationVisibilityChanged && _heldCanvas.IsInsideTree()) _heldCanvas.Follow(this);
         // ARC-UI-3370: the pointer left the frame (for another control or off the window), or the window was hidden: no button is under it.
         if (what != NotificationMouseExit && (what != NotificationVisibilityChanged || IsVisibleInTree())) return;
         if (!_pointerOver) return;
@@ -700,13 +708,9 @@ public partial class AreaInventoryGridArea : Control
                 Callable.From(() => ItemPicked?.Invoke(picked)).CallDeferred();
             return;
         }
-        // ARC-UI-1765: in the item identify and repair windows nothing is picked up (the left press of 0x573850 serves the inventory modes 8, 10, 11 and 4, IW2): a press on an item is its quote and
-        // payment event, which the app runs through the model (IS3: the original's event is the still pointer or the click, ledger IS3 says which was not settled).
-        if (ServiceLook)
-        {
-            if (AreaServiceArtLayout.ItemAt(_view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemPressed?.Invoke(entity)).CallDeferred();
-            return;
-        }
+        // ARC-UI-1765: in the item identify and repair windows nothing is picked up (the left press of 0x573850 serves the inventory modes 8, 10, 11 and 4, IW2): the release on an item
+        // is the click (IS3).
+        if (ServiceLook) return;
         if (BarterLook)
         {
             Held = AreaBarterArtLayout.Press(_view, BarterHit(frame));
@@ -789,7 +793,7 @@ public partial class AreaInventoryGridArea : Control
     {
         var frame = GetGlobalTransformWithCanvas().AffineInverse() * screen / _scale;
         if (Look is not null && !_menuUp && AreaInventoryHole.Contains(LookMode, frame.X, frame.Y)) { ReleaseAt(frame); return; }
-        if (ServiceLook && _view is { } view && AreaServiceArtLayout.ItemAt(view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemPressed?.Invoke(entity)).CallDeferred();
+        if (ServiceLook && _view is { } view && AreaServiceArtLayout.ItemAt(view, frame.X, frame.Y) is { } entity) Callable.From(() => ServiceItemReleased?.Invoke(entity, true)).CallDeferred();
     }
 
     /// <summary>A left release at a point of the frame: the held item's drop, then the cursor is empty.</summary>
@@ -812,6 +816,9 @@ public partial class AreaInventoryGridArea : Control
             else Callable.From(() => HoleReleased?.Invoke()).CallDeferred();
             return;
         }
+        // The left release of modes 5 and 6 (0x574605): with nothing held, the item under it is quoted and paid for, wherever the press began.
+        if (Held is null && ServiceLook && _view is { } service && AreaServiceArtLayout.ItemAt(service, frame.X, frame.Y) is { } entity)
+            Callable.From(() => ServiceItemReleased?.Invoke(entity, false)).CallDeferred();
         if (Held is not { } held) return;
         Held = null;
         _overGamble = false;
@@ -864,8 +871,8 @@ public partial class AreaInventoryGridArea : Control
 
     private sealed partial class TextLayer : Control
     {
-        internal IReadOnlyList<TextRun> Runs { get; set; } = [];
-        internal float TextScale { get; set; } = 1;
+        private TextRun[] _shown = [];
+        private float _textScale = 1;
 
         public TextLayer()
         {
@@ -876,7 +883,14 @@ public partial class AreaInventoryGridArea : Control
 
         public override void _Draw()
         {
-            foreach (var run in Runs) AreaArtTextDraw.Glyphs(this, run.Face, run.Glyphs, run.X, run.Y, (255, 255, 255), run.Blend, scale: TextScale);
+            foreach (var run in _shown) AreaArtTextDraw.Glyphs(this, run.Face, run.Glyphs, run.X, run.Y, (255, 255, 255), run.Blend, scale: _textScale);
+        }
+
+        internal void Set(IReadOnlyList<TextRun> runs, float scale)
+        {
+            if (runs.Count == 0 && _shown.Length == 0) return;
+            (_shown, _textScale) = ([.. runs], scale);
+            QueueRedraw();
         }
     }
 
@@ -897,34 +911,46 @@ public partial class AreaInventoryGridArea : Control
     {
         if (face is null || text.Length == 0) return;
         foreach (var line in AreaTextFontLayout.Place(face.Font, AreaTextFontLayout.LineHeight(face.Frames), rect, text).Lines)
-            _runs.Add(new(face, line.Glyphs, (int)MathF.Round((rect.X + line.X) * _scale), (int)MathF.Round((rect.Y + line.Y) * _scale), AreaArtTextBlend.Coverage));
+            (_holding ? _heldRuns : _runs).Add(new(face, line.Glyphs, (int)MathF.Round((rect.X + line.X) * _scale), (int)MathF.Round((rect.Y + line.Y) * _scale), AreaArtTextBlend.Coverage));
     }
 
     public override void _Draw()
     {
-        _runs.Clear();
-        _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false;
-        _lensRing.Clear();
+        _runs.Clear(); _heldRuns.Clear();
+        _ringItems.Clear(); _flatItems.Clear(); _heldPaints.Clear(); _holding = false; _fills.Clear(); _onFillPaints.Clear(); _onFill = false;
+        _lensRing.Clear(); MinimumStrengthForSelfTest = null;
         DrawFrame();
         _flatFaces.Show(_flatItems);
         _rings.Show(_ringItems);
+        _heldCanvas.Follow(this);
+        _heldLayer.TextureFilter = AreaPointerLayer.FilterOf(this);
         _heldLayer.Set(_heldPaints);
-        if (_textLayer is null) return;
-        _textLayer.Runs = [.. _runs];
-        _textLayer.TextScale = _scale;
-        _textLayer.QueueRedraw();
+        _fillLayer.Set(_fills);
+        _onFillLayer.Set(_onFillPaints);
+        _heldTexts.Set(_heldRuns, _scale);
+        _textLayer?.Set(_runs, _scale);
     }
 
-    // ARC-UI-3347: the small ringed buttons draw from the kit through the round-part layer (their cut and shadow); the item on the cursor then goes to a layer over it, so a button never covers it.
+    // ARC-UI-3347: the small ringed buttons draw from the kit through the round-part layer (their cut and shadow); the item on the cursor is drawn over them.
     internal readonly AreaKitRoundPartsLayer _rings = new();
     private readonly AreaKitLensRingView _lensRing = new();
+    // The item in the hand, with the name of one without a picture, is over the bars too, which lie over the windows. (ARC-UI-6382)
+    internal readonly AreaPointerLayer _heldCanvas = new() { Name = "HeldLayer" };
     private readonly PaintLayer _heldLayer = new() { Name = "Held" };
+    private readonly TextLayer _heldTexts = new() { Name = "HeldTexts" };
+    private readonly List<TextRun> _heldRuns = [];
     private readonly List<AreaKitRoundPartsLayer.Item> _ringItems = [];
     // ARC-UI-5253: the stat buttons 676 and 677 (ARC-UI-5368: and the parchment boxes) draw from the kit in a layer of their own, under the texts (the two ratings overlap them) and the held item.
     internal readonly AreaKitFaceLayer _flatFaces = new();
     private readonly List<AreaKitFaceLayer.Item> _flatItems = [];
     private readonly List<Action<CanvasItem>> _heldPaints = [];
     private bool _holding;
+    // The dark red fills and the items that lie on them, which are drawn over the fills. (ARC-UI-6259)
+    internal readonly AreaFillLayer _fillLayer = new();
+    private readonly PaintLayer _onFillLayer = new() { Name = "OnFill" };
+    private readonly List<AreaFillLayer.Fill> _fills = [];
+    private readonly List<Action<CanvasItem>> _onFillPaints = [];
+    private bool _onFill;
 
     /// <summary>ARC-UI-3347: true when the button <paramref name="art"/> at (<paramref name="x"/>, <paramref name="y"/>) of the frame takes its kit face of the original frame <paramref name="frame"/> (ARC-UI-3370).</summary>
     private bool Ring(int art, float x, float y, int frame = 0)
@@ -960,14 +986,31 @@ public partial class AreaInventoryGridArea : Control
     private static Color ItemTint(bool broken) => broken
         ? new(AreaInventoryArtLayout.BrokenTint.Red / 255f, AreaInventoryArtLayout.BrokenTint.Green / 255f, AreaInventoryArtLayout.BrokenTint.Blue / 255f) : Colors.White;
 
-    // A draw of the frame, or of the held item over the ringed buttons while any of them is the kit's.
+    // Whether a slot of a doll shows an item: a held one leaves its slot to the cover.
+    private bool Wears(IEnumerable<AreaDollSlot> doll, Arcanum.Simulation.Equipment.EquipmentSlot slot) => doll.FirstOrDefault(entry => entry.Slot == slot)?.Entity is { } worn && worn != Held?.Entity;
+
+    // The line with the minimum strength on a too heavy weapon's picture, in the font of the window's weight lines; none on a weapon without a picture. (ledger R6331-1)
+    private void MinimumStrengthLine(AreaInventoryArtLook look, string weapon, Arcanum.Session.SessionDollRatings ratings, Func<int, int, int, (int X, int Y, int Width, int Height)> place)
+    {
+        if (look.Fonts?.Text is not { } face || look.Worn(weapon) is not { } picture) return;
+        MinimumStrengthForSelfTest = (look.Texts.MinimumStrength(ratings.WeaponMinimumStrength), place(picture.GetWidth(), picture.GetHeight(), AreaTextFontLayout.LineHeight(face.Frames)));
+        Block(face, MinimumStrengthForSelfTest.Value.Text, MinimumStrengthForSelfTest.Value.Place);
+    }
+
+    /// <summary>The line of the last draw with its place in units, null when no weapon was too heavy.</summary>
+    internal (string Text, (int X, int Y, int Width, int Height) Place)? MinimumStrengthForSelfTest { get; private set; }
+
+    private void AddFill(Rect2 rect, (int Red, int Green, int Blue) colour) => _fills.Add(new(rect, colour));
+
+    // A draw of the frame, or of an item on its fill, or of the held item on the pointer's layer.
     private void Paint(Action<CanvasItem> paint)
     {
-        if (_holding && (_ringItems.Count > 0 || _flatItems.Count > 0 || _lensRing.Part is not null)) _heldPaints.Add(paint);
+        if (_onFill) _onFillPaints.Add(paint);
+        else if (_holding) _heldPaints.Add(paint);
         else paint(this);
     }
 
-    /// <summary>ARC-UI-3347: the draws recorded by the frame, made in this node's own draw (a child over the round-part layer, with the frame's material and filter).</summary>
+    /// <summary>ARC-UI-3347: the draws recorded by the frame, made in this node's own draw (on the pointer's layer, with the frame's filter).</summary>
     private sealed partial class PaintLayer : Control
     {
         private Action<CanvasItem>[] _paints = [];
@@ -975,7 +1018,6 @@ public partial class AreaInventoryGridArea : Control
         public PaintLayer()
         {
             MouseFilter = MouseFilterEnum.Ignore;
-            UseParentMaterial = true;
         }
 
         internal void Set(IReadOnlyList<Action<CanvasItem>> paints)
@@ -1110,6 +1152,7 @@ public partial class AreaInventoryGridArea : Control
             else if (service.Image is { } image && look.Art.GetValueOrDefault(image) is { } picture)
             {
                 var (ix, iy, iw, ih) = AreaServiceArtLayout.ImageRect(picture.GetWidth(), picture.GetHeight());
+                if (picture is HdInterfaceTexture halved) halved.HalfSize = true;
                 DrawTextureRect(picture, Scaled(ix, iy, iw, ih), false);
             }
             // ARC-UI-2795 (exe 0x576520): the quote line is font 0x682C74 (art 229, white).
@@ -1147,17 +1190,16 @@ public partial class AreaInventoryGridArea : Control
         }
         // ARC-UI-1765: the remembered item's cells are filled before its art is drawn (the redraw 0x576520 tests the remembered object 0x681458 in its grid pass).
         if (service is not null && AreaServiceArtLayout.SelectedRect(_view, service.Selected) is { } selected)
-        {
-            var (red, green, blue) = AreaServiceArtLayout.SelectedFill;
-            DrawRect(Scaled(selected.X, selected.Y, selected.Width, selected.Height), new Color(red / 255f, green / 255f, blue / 255f));
-        }
+            AddFill(Scaled(selected.X, selected.Y, selected.Width, selected.Height), AreaServiceArtLayout.SelectedFill);
         foreach (var item in _view.Grid)
         {
             // The held item stays in its place but is not drawn there (the original's item flag 0x10, IW2).
             if (item.Entity == Held?.Entity || item.Entity == HiddenEntity) continue;
+            _onFill = _fills.Count > 0 && item.Entity == service?.Selected;
             Item(look.ItemArt(item.Entity), (AreaInventoryDrag.GridX + item.Slot % 10 * AreaInventoryDrag.CellPixels,
                 AreaInventoryDrag.GridY + item.Slot / 10 * AreaInventoryDrag.CellPixels, item.Width * AreaInventoryDrag.CellPixels, item.Height * AreaInventoryDrag.CellPixels),
                 name: item.Name, broken: item.Broken);
+            _onFill = false;
         }
         foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
         {
@@ -1166,12 +1208,16 @@ public partial class AreaInventoryGridArea : Control
             // ARC-UI-1267 (IW43): the weapon's slot is filled dark red first when the weapon needs more strength than the hero has (0x465E90); the item is drawn on the fill.
             if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && _view.HeroRatings is { WeaponTooHeavy: true })
             {
-                var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                _onFill = true;
             }
             if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, name: entry.Name ?? "?");
-            else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            if (_onFill) MinimumStrengthLine(look, entry!.Entity!, _view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
+            _onFill = false;
         }
+        // The covers of the empty slots come after all worn pictures. (0x5778BE)
+        foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
+            if (!Wears(_view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         if (Held is { } held)
         {
             var placed = _view.Grid.FirstOrDefault(item => item.Entity == held.Entity);
@@ -1334,12 +1380,15 @@ public partial class AreaInventoryGridArea : Control
                 var entry = view.Doll.FirstOrDefault(entry => entry.Slot == slot);
                 if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && view.HeroRatings is { WeaponTooHeavy: true })
                 {
-                    var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                    DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                    AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                    _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity) Item(look.Worn(worn), rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
+                _onFill = false;
             }
+            foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
+                if (!Wears(view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
@@ -1363,13 +1412,17 @@ public partial class AreaInventoryGridArea : Control
                 var entry = view.BodyDoll.FirstOrDefault(entry => entry.Slot == slot);
                 if (slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon && entry?.Entity is { } wielded && wielded != Held?.Entity && view.BodyRatings is { WeaponTooHeavy: true })
                 {
-                    var (red, green, blue) = AreaLootArtLayout.TooHeavyFill;
-                    DrawRect(Scaled(rect.X, rect.Y, rect.Width, rect.Height), new Color(red / 255f, green / 255f, blue / 255f));
+                    AddFill(Scaled(rect.X, rect.Y, rect.Width, rect.Height), AreaLootArtLayout.TooHeavyFill);
+                    _onFill = true;
                 }
                 if (entry?.Entity is { } worn && worn != Held?.Entity)
                     Item(look.Worn(worn), look.Worn(worn) is { } picture ? AreaLootArtLayout.WornPlace(rect, picture.GetWidth(), picture.GetHeight()) : rect, entry.Name ?? "?");
-                else if (!SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover) DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                if (_onFill) MinimumStrengthLine(look, entry!.Entity!, view.BodyRatings!, (width, height, line) => AreaTooHeavyLine.TwoThirds(rect, width, height, line));
+                _onFill = false;
             }
+            foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
+                if (!Wears(view.BodyDoll, slot) && !SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover)
+                    DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
             if (view.BodyRatings is { } ratings)
             {
                 // The damage rating ends at the right edge of its box, the armour rating starts at the left edge of its box (0x576AF7..0x576C38); ARC-UI-2795: the other party's rating is font 0x682C74 (art 229, white).

@@ -64,6 +64,8 @@ public sealed class RuleModeTests
             Assert.AreSame(rules.Lifecycle, LifecycleRuleProfile.FromName(rules.Name));
             Assert.AreEqual(rules.Name, rules.Interface.Name);
             Assert.AreSame(rules.Interface, InterfaceRuleProfile.FromName(rules.Name));
+            Assert.AreEqual(rules.Name, rules.Scene.Name);
+            Assert.AreSame(rules.Scene, Arcanum.Simulation.Animation.SceneRuleProfile.FromName(rules.Name));
         }
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Steamwoven, GameRules.Steamwoven.Items);
         Assert.AreSame(Arcanum.Simulation.Items.ItemRuleProfile.Original, GameRules.Original.Items);
@@ -79,6 +81,9 @@ public sealed class RuleModeTests
         Assert.AreSame(Arcanum.Scripting.Dialog.DialogRuleProfile.Original, GameRules.Original.Dialog);
         Assert.IsTrue(GameRules.Original.Dialog.GeneratedLinePickSpansGaps);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.GeneratedLinePickSpansGaps);
+        // An animal without a dialog script says a greeting under Original only.
+        Assert.IsTrue(GameRules.Original.Dialog.AnimalsGreetInWords);
+        Assert.IsFalse(GameRules.Steamwoven.Dialog.AnimalsGreetInWords);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Original, GameRules.Original.Written);
         // ARC-WORLD-072: LR4/LR7, a far click does not move under Original.
@@ -111,9 +116,17 @@ public sealed class RuleModeTests
         // A window at the end of a Shift order's way ends the order under Original only (R6303-4).
         Assert.IsTrue(GameRules.Original.Combat.WindowJumpEndsOrder);
         Assert.IsFalse(GameRules.Steamwoven.Combat.WindowJumpEndsOrder);
+        // What the jump through a window costs and meets (R6352-1, R6352-2).
+        Assert.IsTrue(GameRules.Original.Combat is { WindowJumpIsFree: true, WindowJumpPassesTraps: true });
+        Assert.IsTrue(GameRules.Steamwoven.Combat is { WindowJumpIsFree: false, WindowJumpPassesTraps: false });
+        // A held NPC opens the door on its next step under Original only (R5882-4).
+        Assert.IsTrue(GameRules.Original.Combat.HeldWalkerOpensDoor);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.HeldWalkerOpensDoor);
+        Assert.IsTrue(GameRules.Original.Combat.ProjectileWades);
+        Assert.IsFalse(GameRules.Steamwoven.Combat.ProjectileWades);
         // A follower's run: its start, its end and its gait (R5879).
-        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, FollowerAlwaysRuns: true });
-        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, FollowerAlwaysRuns: false });
+        Assert.IsTrue(GameRules.Original.Navigation is { FollowWaitsForAiPass: true, FollowRunEndsBesideLeader: true, RangeTestPassesLockedDoors: true, HeroRangeTestRefusesBlockedGround: true, FollowerAlwaysRuns: true });
+        Assert.IsTrue(GameRules.Steamwoven.Navigation is { FollowWaitsForAiPass: false, FollowRunEndsBesideLeader: false, RangeTestPassesLockedDoors: false, HeroRangeTestRefusesBlockedGround: false, FollowerAlwaysRuns: false });
         // A calm NPC's way through a window (R5777-2).
         Assert.IsTrue(GameRules.Original.Navigation.CalmNpcJumpsWindows);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.CalmNpcJumpsWindows);
@@ -151,6 +164,8 @@ public sealed class RuleModeTests
         Assert.IsTrue(GameRules.Original.Lifecycle.LoadKeepsRunningRandom);
         Assert.IsFalse(GameRules.Steamwoven.Lifecycle.LoadKeepsRunningRandom);
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
+        Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
+        Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsTrue(GameRules.Original.Interface.CalledShotCursorsSwapped);
         Assert.IsFalse(GameRules.Steamwoven.Interface.CalledShotCursorsSwapped);
         Assert.IsTrue(GameRules.Original.Interface.TurnOrderListHidden, "CH6: the original shows no turn order");
@@ -177,6 +192,10 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Interface.FollowerCycleButtonsSilent);
         Assert.IsTrue(GameRules.Original.Interface.HeldListPressRepeats);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
+        Assert.IsTrue(GameRules.Original.Interface.QuantityAskedInHiddenBar);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.QuantityAskedInHiddenBar);
+        Assert.IsTrue(GameRules.Original.Interface.EscapeLeavesAskingShop);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.EscapeLeavesAskingShop);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }

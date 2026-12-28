@@ -22,13 +22,13 @@ in a turn-based round an NPC's rise out of its turn is refused, as in the origin
 
 The blood of a hit (ARC-RENDER-1794), the decay of a body after a game day (ARC-WORLD-1158) and the hero's bloody dying animations (ARC-COMBAT-1793) are built.
 
-An NPC raised from the dead stands at once, whatever animation it died in (ARC-COMBAT-6321; checked against the exe, R6321-1).
+An NPC or the hero raised from the dead stands at once, whatever animation it died in (ARC-COMBAT-6321, the hero ARC-COMBAT-6345; checked against the exe, R6321-1).
 
 A companion that dies on a map it was carried to and a created critter leave their pool of blood too (ARC-RENDER-5824, ARC-WORLD-5877).
 
 ## Left
 
-The death sounds beside the dying line do not play (no issue); a hero raised from the dead gets up instead of standing at once (#6345).
+Nothing known.
 
 ## Documents
 

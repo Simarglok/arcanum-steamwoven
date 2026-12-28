@@ -428,17 +428,15 @@ public sealed partial class AreaUseScriptHost
         return _session.SetOpenableFrame(_session.Version, openable.Openable, openable.Baseline, 0).Disposition != GameSessionDisposition.Rejected;
     }
 
-    // ARC-SCRIPT-052 (TD3): the session's stop attacking for the PC (each follower) or an NPC, with the world's facts for each NPC it reaches,
-    // then the host's part of each step.
+    // ARC-SCRIPT-052 (TD3): the session's stop attacking for the PC (each follower) or an NPC, with the world's facts for each NPC it reaches
+    // (the interrupt of its runs is one of them).
     private bool StopAttacking(ScrObjectRef obj)
     {
         var hero = IsPc(obj);
         var facts = StopFacts(obj);
         var stop = _session.StopAttacking(_session.Version, new SessionStopAttackingRequest
             { Combatant = hero ? SessionCombatant.Hero : SessionCombatant.Critter(obj.Code), Facts = facts });
-        if (stop.Disposition == GameSessionDisposition.Rejected) return false;
-        foreach (var step in stop.Steps) _world?.Stopped(step);
-        return true;
+        return stop.Disposition != GameSessionDisposition.Rejected;
     }
 
     /// <summary>The answer of the last use item with skill (79) a run applied (<see cref="AreaScriptWorld.ScriptUseItemWithSkill"/>), for the tests and the log.</summary>

@@ -62,7 +62,14 @@ The direction codes are 0 (−1,−1), 1 (−1,0), 2 (−1,+1), 3 (0,+1), 4 (+1,
      unless the host's `continueJourney` refuses (0x565140), which drops every waypoint and lands.
   4. The step adds ⌊distance / 64⌋ game hours (`GameMs`), 1 ms for a step inside one sector.
 - **`Landing`** (0x5649F0) snaps the location to an area whose arrival radius covers it, else keeps it.
-- **`Cancel`** drops every waypoint and lands where the map position stands; the map position takes the landing.
+- **`Cancel`** lands where the map position stands; the map position takes the landing. The waypoints and the step index stay.
+- **`TakenUpAt`** is the route left by an earlier open, at the hero's place now: with its old steps, or planned anew. A step past the map's edge stays in
+  its sector (0x4CFFA0), which only old steps from another place can meet.
+
+**The route between two opens** (`KeptWorldRoute`, ARC-WORLD-6388, [ledger R6388-1..5](../research/ledger/ARC-WORLD-6388.md)). An encounter, `W` or any other close leaves the
+waypoints ahead; the next open shows them from the hero's place, and Travel goes on when the player asks for it. A map that starts no journey (another map, a town's sector) shows
+them too and leaves them alone. The arrival, a refused segment, the removal of the last waypoint and the teleport spell's open clear them. The route belongs to the session
+object: a loaded game, a new game and the main menu start without one. Steamwoven drops a route that has no way from the hero's place and says so with message 601.
 
 The host applies a step: it advances the session clock by `GameMs`, calls `DiscoverArea` and then
 `ClearLastDiscoveredArea`, and on a landing teleports the party with flag 0x20 to runtime map 1.
@@ -70,7 +77,7 @@ The host applies a step: it advances the session clock by `GameMs`, calls `Disco
 ## Rule settings (`TravelRuleProfile`, `GameRules.Travel`)
 
 The anomalies of the research are switches; Steamwoven has them off and Original on (registry rows in
-[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the sixth is doubtful behaviour (ARC-UI-6348).
+[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the last two are doubtful behaviour (ARC-UI-6348, ARC-WORLD-6388).
 
 | Switch | Ledger | Original | Steamwoven |
 | --- | --- | --- | --- |
@@ -80,6 +87,7 @@ The anomalies of the research are switches; Steamwoven has them off and Original
 | `CancelSkipsAreaSnap` | WT12 (A4) | A cancel lands on the sector centre. | A cancel snaps as an arrival does. |
 | `DeletedWaypointKeepsSteps` | WM97 (A5) | Deleting a waypoint that is not the last leaves its steps in the route: the journey still walks them. | The later segments are planned again from the waypoint before; a deletion whose later segment has no route is refused. |
 | `MapWithoutAreaOpensWorldMap` | WM7 | On a map of area 0 (the Void) the world map opens with the party on the picture's east edge. | The world map is refused with message 605. |
+| `ReopenedRouteKeepsSteps` | R6388-3 | A route taken up at a later open goes on with its old steps from the new place and jumps onto the waypoint at the segment's end. | The segments are planned anew from the hero's place. |
 
 ## Session (`GameSessionOwner`, GameSessionAreas.cs)
 
@@ -89,7 +97,7 @@ The anomalies of the research are switches; Steamwoven has them off and Original
   - `ClearLastDiscoveredArea` (0x4CB160) clears the record, as each travel step does after its discovery.
   - A restore refuses a last area the PC does not know.
 - **Not in the session.** The journey itself (waypoints, map position, route buffer) is not saved. The original keeps
-  it in the interface while the world map is open; whether a save during travel keeps it is not read (F0).
+  it in the interface, also while the world map is closed, and a load clears it (0x5432B0 → 0x541710 → 0x53E6E0 → 0x560200).
 
 ## Real data
 

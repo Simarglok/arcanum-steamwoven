@@ -45,6 +45,7 @@ every line, stdout keeps PASS or FAIL). The builder is `tools/local_dev/package.
    (`--export-release "macOS package"` or `"Windows package"`), with the canonical toolchain of [toolchain.md](toolchain.md) (the pinned SDK first
    on `PATH`, the Godot shell sentinel). The export log must show the pinned SDK, as for the export endpoints.
    A macOS export takes the arm64 half of Godot's template ([below](#the-macos-disk-image-arc-dev-5808)).
+   Then the [licence texts](#licence-texts-arc-dev-6398) are written into the product.
    Then [FFmpeg](#ffmpeg-in-the-packages-arc-dev-5788) is copied into the product and, on macOS, the bundle signed again.
 4. macOS: the bundle has its executable, `codesign --verify --deep --strict` passes, the signature is ad-hoc, `lipo -archs`
    says `arm64` and no file in it holds code of another processor (ARC-DEV-5808).
@@ -180,8 +181,87 @@ In the **main checkout** (also when the command runs from a worktree):
 The next successful package replaces the current build and moves it to `previous/` (the older `previous/` goes).
 `./arcanum clean` lists each platform's current package as KEEP (never removed) and `previous/`, with an interrupted
 install's `.incoming-*`, as DISPOSABLE with its size; `./arcanum clean --apply` removes those, keeping no previous build,
-and refuses while a package run is going (ARC-DEV-055, [build retention](build-retention.md)). Packages
-are local: the tool never commits, uploads or publishes them; giving a copy to a tester is the owner's own private act.
+and refuses while a package run is going (ARC-DEV-055, [build retention](build-retention.md)). A package
+run itself uploads nothing; what is published, and when, is [below](#publishing-on-github-arc-dev-6398).
+
+## Publishing on GitHub (ARC-DEV-6398)
+
+The two installed player packages are published as one GitHub **prerelease** (owner decision 2026-12-27, [decisions](../architecture/decisions.md)):
+`./arcanum daily` does it by itself after a green night, and a build made by hand is published with
+
+    ./arcanum release --dry-run   # check both packages and print the tag, the files, build.json and the text; sends nothing
+    ./arcanum release             # the same, then publish
+
+The code is [`release.py`](../../tools/local_dev/release.py) and [`release_check.py`](../../tools/local_dev/release_check.py) (tests `test_release.py`, with a fake `gh`).
+The profiling package and a candidate build are never published.
+
+1. **Which packages.** `artifacts/packages/macos` and `windows` of the main checkout. Refused: packages of two commits, a commit that is not on `origin/main`, one that
+   is already published, a candidate build.
+2. **The tag** is `nightly-YYYY-MM-DD`, the day of the publication on this Mac, on the packages' commit; a second one of a day is `nightly-YYYY-MM-DD-2`. A tag that
+   exists, also one without a release, is never taken again.
+3. **The check of the contents** runs on copies of the very files that are uploaded: the image is mounted, the zip unpacked. Any finding stops the publication:
+   - a file that is not on the list of known files, in the package or in the Godot pack inside it: so no file of the original game, HD pack, save or report;
+   - in any file: the home folder, the full name or the `git` address of this Mac's user, or a home path other than that of GitHub's own build machine (`/Users/runner`, in
+     Godot's and .NET's files); in the project's own files also any home path or e-mail address. The log names the file and the kind, never the text. The path of the temporary build folder
+     (`/var/folders/...`) is in the assemblies and is no finding;
+   - a missing [licence text](#licence-texts-arc-dev-6398), another FFmpeg than the pinned one, a game that was not built from the commit of `BUILD.txt`.
+
+   A new kind of file in a package needs its line in `release_check.py`; until then the night ends with that finding.
+4. **The upload** goes into a draft, which only the project sees: both packages, then `build.json`. GitHub's list of the files is read back (size and SHA-256), and only then the
+   draft is made visible, which also makes the tag. A run that fails before that leaves at most the draft; the next run removes it (only a draft with this tool's
+   mark, read again right before) and starts again. **Nothing published is deleted or replaced**, neither a release nor a tag.
+5. **The release text** names the commit, the checks that ran (a build by hand: that the full map chain did not run on it), the merged pull requests since the nearest published
+   build (a title with a path or an address is left out), how to install on each system and that the player needs their own copy of the game. It is public and goes through the same check for personal text.
+6. **The account.** The `gh` login of this Mac for `Simarglok`; another active account is switched with `gh auth switch`, and an account that stays another one is refused.
+   The tool reads, prints and stores no token. The launchd agent of the [daily](#daily-package-build-arc-dev-062) needs no change: its `PATH` has `gh`, and the daily already
+   asks GitHub with the same login from there (the `windows-tests` lines of its log). The first upload from the agent is still to be seen.
+
+Exit codes: 0 published (`RELEASE PASS`), 1 refused or failed (`RELEASE FAIL` with the reason). With `--daily` a commit that is already published is `RELEASE NOTHING`, exit 0.
+
+### build.json, the file the launcher reads
+
+Every release has the asset `build.json`: UTF-8, at most 64 KB. The launcher's update ([#6399](https://github.com/Simarglok/arcanum-steamwoven/issues/6399)) reads it, so a change
+of its form is a change of both.
+
+```json
+{
+  "schema": 1,
+  "tag": "nightly-2026-12-28",
+  "commit": "<40 hex digits>",
+  "date": "2026-12-28",
+  "time": "2026-12-28T01:02:03Z",
+  "packages": [
+    {"system": "macos-arm64", "file": "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg", "bytes": 80000000, "sha256": "<64 lower-case hex digits>"},
+    {"system": "windows-x64", "file": "Arcanum.Steamwoven.Windows.x64.zip", "bytes": 120000000, "sha256": "<64 lower-case hex digits>"}
+  ]
+}
+```
+
+- `date` and `time` are those of the packaged commit (the committer's time, in UTC). `time` decides which build is newer; the day in the tag is the day of the publication and
+  may differ from `date`, so the tag is never compared.
+- `file` is the asset's name on GitHub: the package's name with dots for spaces. Its address is
+  `https://github.com/Simarglok/arcanum-steamwoven/releases/download/<tag>/<file>`.
+- Tags match `^nightly-YYYY-MM-DD(-N)?$`. A reader ignores a release without `build.json` and unknown keys, and takes an unknown `schema` as "no update".
+- The image holds `Arcanum Steamwoven.app` at its top, the zip the one folder `Arcanum Steamwoven`.
+
+### Licence texts (ARC-DEV-6398)
+
+Every package holds the folder `licences` (`Contents/Resources/licences` in the `.app`, beside the `.exe` on Windows), written by
+[`licences.py`](../../tools/local_dev/licences.py) before the signature: the project's `LICENSE` and `THIRD-PARTY-NOTICES.md` of the packaged commit; Godot's licence and the notices of
+everything compiled into it, as the engine that exports holds them; the licence and notices of the .NET runtime pack that the export's `deps.json` names; the texts of the NuGet
+libraries (`assets/licences/`); the OFL texts of the HD text fonts. FFmpeg's texts and its source archive lie in [its own folder](#ffmpeg-in-the-packages-arc-dev-5788).
+A NuGet library without a text in `licences.LIBRARIES`, or a missing text, fails the package.
+
+## What the launcher reads (ARC-DEV-6399)
+
+The launcher of a player's package looks for a newer build in the repository's GitHub releases ([launcher](../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)): the latest published
+one with a [`build.json`](#buildjson-the-file-the-launcher-reads). Of the packages it needs:
+
+- the disk image with `Arcanum Steamwoven.app` (identifier `org.arcanumsteamwoven.game`, a whole signature) at its top;
+- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder. A top entry named `reports`, `saves` or `hd-pack`
+  is refused.
+
+The builds are not signed: the SHA-256 finds a broken download, not a taken GitHub account.
 
 ## Profiling package (ARC-DEV-3379)
 
@@ -213,7 +293,7 @@ it like the player package ([details](mac-performance-monitoring.md#profiling-pa
 The complete smoke run (the Crash Site smoke, the map batteries and every stage) runs only here, and only when `main` changed since the last package
 ([smoke scope](tasks.md#smoke-scope)). One command does the whole day:
 
-    ./arcanum daily               # fetch origin main; skip if both packages hold it; else checks, smoke, export gates, packages
+    ./arcanum daily               # fetch origin main; skip if both packages hold it; else checks, smoke, export gates, packages, release
     ./arcanum daily --dry-run     # fetch, say whether it would build and print the steps; run nothing else
     ./arcanum daily --force       # build although the packages hold origin/main or the last day failed on it
     ./arcanum daily --print-launchd   # the launchd agent (03:00), for the owner to load
@@ -230,7 +310,7 @@ dotnet timeout of 2700 s, which hid a day of smoke regressions): the checks and 
 shows both results, and a red check or a red smoke alone blocks the package (no green checks, no package). Only a
 check that was *stopped* (a signal, exit 128 and above) ends the day without a smoke.
 
-1. `git fetch origin main` in the main checkout (`--no-fetch` skips it). `SKIP` (exit 0, nothing written) when the
+1. `git fetch origin main` in the main checkout (`--no-fetch` skips it). `SKIP` (exit 0, nothing built; step 7 still looks for an open publication) when the
    `BUILD.txt` of both `artifacts/packages/macos` and `artifacts/packages/windows` holds that commit with a
    `map-smoke PASS` line, the mark of a package `daily` made: a package made by hand (`map-smoke NOT RUN`) does not
    count, so the chain still runs for it. `SKIP` with exit 1 when the last `daily` run found that same commit failing
@@ -303,6 +383,13 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    is not covered. A plain `./arcanum package`, the owner's own run, starts the smoke's app and replaces the build
    whether or not the mode is on, unless it is given `--hold-while-playing`.
 
+7. `./arcanum release --daily` ([publishing](#publishing-on-github-arc-dev-6398), ARC-DEV-6398), only when both packages of this day were made and installed. When it fails, the
+   packages stay installed, the report names the failure and ends `RESULT FAIL release failed`, and nothing is recorded against the commit. **The next daily repeats it**, also
+   one that builds nothing (a packaged or known red commit; its lines go under the last report) or that ends red: then it publishes the installed packages of the last green
+   day, if both are the daily's own, of one commit and not published yet. A day that ends in another way (a failed or held package, export gates that did not count
+   because the owner played, a stop) leaves it to the day after. It uploads nothing while the owner plays. A package held because the owner played is
+   published by the run that installs it.
+
 **Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
 own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
 up-to-date checkout in a plain terminal (the agent keeps that shell's `PATH`) into a temporary file, so that a failed print
@@ -339,7 +426,7 @@ Nothing else under `artifacts/packages` is written by `daily` itself, so the bug
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
 playing owner (at the start, before the export gates, an export that failed while the owner played, or a package not
 replaced while they played: `RESULT SKIP`);
-1 `RESULT FAIL` (a check, the smoke chain, the export gates or a package failed; the line names the failed checks, the smoke and the export result together; a package that passed is still installed and named),
+1 `RESULT FAIL` (a check, the smoke chain, the export gates, a package or the publication failed; the line names the failed checks, the smoke and the export result together; a package that passed is still installed and named),
 `RESULT STOPPED` (a stop signal; the worktree is still removed) or `SKIP` of a commit that already failed.
 
 ## What makes the package different from a developer build
@@ -381,8 +468,8 @@ replaced while they played: `RESULT SKIP`);
   it packages a newer commit (`./arcanum daily` runs the packaged commit's own builder).
   Source runs, the endpoint exports and the start-up splash keep Godot's logo
   ([#3467](https://github.com/Simarglok/arcanum-steamwoven/issues/3467)).
-- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit` and `ArcanumPackageDate` (as
-  environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
+- **Build line**: the package step sets the MSBuild properties `ArcanumPackageCommit`, `ArcanumPackageDate` and `ArcanumPackageTime` (the commit time in UTC, by which
+  the launcher tells the newer build; as environment variables); the viewer project turns them into assembly metadata, and `ViewerBuildInfo` shows
   `Arcanum Steamwoven alpha · main <first 10 digits> · <date>` in the bottom right corner of the launcher and the main
   menu (a source run or an endpoint export shows `not a packaged build`). Every run prints
   `ARC-DEV-047 build <that line> user=<user folder>` at start.

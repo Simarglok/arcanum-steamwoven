@@ -31,6 +31,8 @@ broke a rule on 2026-12-26 is listed in [`code-structure.tsv`](../../tests/Arcan
 
 The comment rule needs the diff, so `./arcanum smoke verify-pr` checks it
 ([`structure_check.py`](../../tools/local_dev/structure_check.py)), and there a raised number fails too.
+It also counts `lines`, `files` and `long-file` as the tests do, without a build: `python3 -B -m tools.local_dev.structure_check`
+names what is over its limit, else says how many lines the two large classes have left.
 
 A part that a state class holds (`HeroLists`, `ObjectRecords` ...) counts as the class itself: the names of its changing methods stand in `PartChanges` of `Measures.cs`, and a new one is added there.
 

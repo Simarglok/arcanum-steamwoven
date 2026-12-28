@@ -47,7 +47,7 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
         _worldFocusSimulationForSelfTest = true;
         var scaled = false;
-        var saves = System.IO.Directory.CreateTempSubdirectory("arc-magic-051-").FullName;
+        var saves = ViewerAutomatedStorage.TempFolder("arc-magic-051-");
         var libraryBefore = _saveLibraryForSelfTest;
         var heroBefore = session.QueryHeroLife()!.Record.State;
         SessionLifeTarget? npcLife = null;

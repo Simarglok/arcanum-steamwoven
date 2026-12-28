@@ -188,7 +188,8 @@ public partial class TerrainViewerApp
         // ARC-RENDER-041: a death seen since the last sync leaves its pool of blood first.
         LeaveBloodPoolsForNewDeaths();
         // ARC-RENDER-033: an item picked up or dropped leaves or joins the drawn ground at once.
-        if (SyncAreaGroundBodies()) _canvas.SetAreaMovingBodies(AreaMovingCommands());
+        // The effects on what lies there were placed earlier in the frame, by the bodies before this.
+        if (SyncAreaGroundBodies()) { FollowEyeCandyBodies(); _canvas.SetAreaMovingBodies(AreaMovingCommands()); }
     }
 
     private (ObjectMark Session, long Revision, object Area, SessionObjectStandingStamp Standing)? _goneOnlyStamp;
@@ -553,12 +554,12 @@ public partial class TerrainViewerApp
         string message;
         EquipmentMutationResult? result = null;
         // ARC-UI-090: the hero's gold pile moves in the grid like an item (ledger HG1). ARC-UI-091: the drop icon drops coins (the quantity window
-        // first), the steal window plants them without asking (PP10, R5776-1); a release anywhere else puts it back (a throw and a sale of coins are NOT READY).
+        // first), the steal window plants them without asking (PP10, R5776-1), the loot window gives them to the holder (R5773-1, R5773-4); a release anywhere else puts it back.
         if (item == SessionHeroGrid.GoldEntity && drop.Kind == AreaInventoryDropKind.DropToGround) { DropToGround(item); return; }
-        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant))
+        if (item == SessionHeroGrid.GoldEntity && drop.Kind is not (AreaInventoryDropKind.GridMove or AreaInventoryDropKind.Plant or AreaInventoryDropKind.Give))
         {
             _sound.PlayReleasedItemSounds(item);
-            _inventoryStatus = $"{name} went back to its place (a sale of coins is NOT READY)";
+            _inventoryStatus = $"{name} went back to its place";
             _inventoryPanel.Render(InventoryView(holder), _inventoryStatus);
             return;
         }

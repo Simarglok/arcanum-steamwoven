@@ -10,7 +10,7 @@ a stack weighs `weight × count / 4`, gold 0 (ARC-WORLD-085).
 
 The windows show the unit count; the quantity window (as in the original, checked against the exe QW1–QW6) asks how many units of an ammunition stack to drop and how much gold or ammunition to take from a dead NPC, a container or a junk pile (the rest stays in the pile, ARC-UI-1328); "take all" takes stacks whole (ARC-UI-029);
 
-the barter asks it for an ammunition stack in both directions (ARC-UI-3343).
+the barter asks it for an ammunition stack in both directions (ARC-UI-3343), and a companion's window for coins, its own and the hero's (ARC-UI-6453, R6453-1).
 
 Gold and ammunition are taken, dropped, thrown, and traded in parts through the quantity window (ARC-UI-094, -1328, -1414, -3343).
 

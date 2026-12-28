@@ -1,12 +1,13 @@
 using Arcanum.Input;
 using Arcanum.Presentation;
+using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 // ARC-GPAD-1374 (epic #1371, concept docs/input/controller-schemes.md §0.1-§0.4): the controller foundation in the viewer. The scheme choice
-// (pad scheme, touch scheme, prompt style) is the Controls line and the Prompt style line (both the Video page's since ARC-UI-1737) of the game's Options window, saved with the game settings (AreaGameSettings, the
+// (pad scheme, touch scheme, prompt style) is the Controls line and the Prompt style line (both on the page Controls) of the game's Options window, saved with the game settings (AreaGameSettings, the
 // lines "pad scheme", "touch scheme", "prompt style"); a change applies at once. Every input event, from any pad (never assumed to be device 0),
 // the mouse, the keyboard and the touch screen, goes to the foundation's active-device tracker ("last meaningful input wins", 250 ms hysteresis);
 // the prompt line at the bottom of the screen names the device in hand and, once a scheme has prompts, its buttons with the glyphs of the
@@ -46,6 +47,9 @@ public partial class TerrainViewerApp
     /// <summary>Applies the settings the host holds (a start, a read of the settings file, a run-time switch).</summary>
     private void ConfigureControllers() => Controllers.Apply(_gameSettings.Controls);
 
+    private protected bool PadPauseHeld => Controllers.HoldsPause(AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering), InTurnBasedRound);
+
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     private protected int[]? _hostPadsForSelfTest;
 
@@ -78,6 +82,7 @@ public partial class TerrainViewerApp
     {
         var controllers = Controllers;
         var now = ControllerNow;
+        if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _camera?.EndStickFollow(); // the walk it orders is not followed
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;
@@ -95,6 +100,7 @@ public partial class TerrainViewerApp
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        if (controllers.PauseChanged(PadPauseHeld && !WorldMenuPause) is { } paused) RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = !IsWorld || WorldModal ? PromptContext.Modal : PromptContext.Play;
         var text = controllers.Strip(context);
@@ -113,7 +119,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-2615: while the bars show, the line lies inside the bottom strip's message window, along its lower edge (not across the window's frame), and is unseen while the quantity window asks
-    /// there; without the bars it stands at the screen's bottom.</summary>
+    /// there or in the opening shop; without the bars it stands at the screen's bottom.</summary>
     private void PlacePromptStrip()
     {
         if (_promptPanel is null) return;
@@ -128,7 +134,7 @@ public partial class TerrainViewerApp
         }
         _promptPanel.OffsetLeft = _promptPanel.OffsetRight = shift;
         _promptPanel.OffsetTop = _promptPanel.OffsetBottom = bottom;
-        _promptPanel.Modulate = inStrip && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0)
+        _promptPanel.Modulate = (inStrip || _barterInShop) && AskingQuantityHost is { Quantity: not null } ? new Color(1, 1, 1, 0)
             : new Color(1, 1, 1, 1 - RestCover); // ARC-UI-5434: the line stands on layer 90, above the rest's cover
     }
 
