@@ -792,7 +792,7 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _Draw(Rid toCanvasItem, Vector2 pos, Color modulate, bool transpose)
     {
-        if (!transpose && Placed(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), new Rect2(0, 0, _frame.Width, _frame.Height)) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
+        if (Placed(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), new Rect2(0, 0, _frame.Width, _frame.Height), transpose) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
         else if (!transpose && Active() is { } other && StandInPart(other, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } pixels)
             RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Shown(toCanvasItem, other).GetRid(), pixels, modulate);
         else RenderingServer.CanvasItemAddTextureRect(toCanvasItem, new Rect2(pos, new Vector2(_frame.Width, _frame.Height)), Shown(toCanvasItem, Source()).GetRid(), false, modulate, transpose);
@@ -802,7 +802,7 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _DrawRect(Rid toCanvasItem, Rect2 rect, bool tile, Color modulate, bool transpose)
     {
-        if (!tile && !transpose && Placed(toCanvasItem, rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
+        if (Placed(toCanvasItem, rect, new Rect2(0, 0, _frame.Width, _frame.Height), tile || transpose) is { } placed) AddPlaced(toCanvasItem, placed, modulate);
         else if (!tile && !transpose && Active() is { } hd && OnWholePixels(rect, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } whole)
             RenderingServer.CanvasItemAddTextureRectRegion(toCanvasItem, whole.Rect, hd.GetRid(), whole.Source, modulate);
         else if (!tile && !transpose && Active() is { } other && StandInPart(other, new Rect2(0, 0, _frame.Width, _frame.Height)) is { } pixels)
@@ -825,7 +825,7 @@ public partial class HdInterfaceTexture : Texture2D
 
     public override void _DrawRectRegion(Rid toCanvasItem, Rect2 rect, Rect2 srcRect, Color modulate, bool transpose, bool clipUv)
     {
-        if (!transpose && Placed(toCanvasItem, rect, srcRect) is { } placed)
+        if (Placed(toCanvasItem, rect, srcRect, transpose) is { } placed)
         {
             AddPlaced(toCanvasItem, placed, modulate);
             if (AreaSourceProbe.On) AreaSourceProbe.Art(toCanvasItem, rect, _frame, true, modulate);

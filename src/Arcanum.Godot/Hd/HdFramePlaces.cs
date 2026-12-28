@@ -58,6 +58,16 @@ internal static class HdFramePlaces
         return known.Stood >= RestFrames && GodotObject.IsInstanceValid(known.Canvas) && known.Canvas.IsInsideTree() && Device(known.Canvas) == known.Device ? known.Device : null;
     }
 
+    /// <summary>Is the control under a watched root, so that what it draws is kept (<see cref="Show"/>)? One not looked up yet is looked up now.</summary>
+    internal static bool Watches(Rid item)
+    {
+        if (Unknown.Contains(item)) FindUnknown();
+        return Items.ContainsKey(item);
+    }
+
+    /// <summary>What the control's last draw shows. A self-test reads it.</summary>
+    internal static IReadOnlyList<Texture2D> ShownBy(Rid item) => Items.TryGetValue(item, out var known) ? known.Shown : [];
+
     /// <summary>Keeps what the control draws now until its next draw.</summary>
     internal static void Show(Rid item, Texture2D drawn)
     {
@@ -74,7 +84,9 @@ internal static class HdFramePlaces
     /// <summary>Has the control draw again.</summary>
     internal static void Redraw(Rid item)
     {
-        if (Items.TryGetValue(item, out var known) && GodotObject.IsInstanceValid(known.Canvas)) known.Canvas.QueueRedraw();
+        if (!Items.TryGetValue(item, out var known) || !GodotObject.IsInstanceValid(known.Canvas)) return;
+        known.ShownIn = 0; // also a second draw in one frame starts anew
+        known.Canvas.QueueRedraw();
     }
 
     private static Transform2D Device(CanvasItem canvas) => canvas.GetViewport().GetStretchTransform() * canvas.GetGlobalTransformWithCanvas();

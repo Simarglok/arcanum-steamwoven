@@ -18,6 +18,8 @@ public partial class HdInterfaceTexture
         public long Used;
         public int WindowSize;
         public volatile bool Failed;
+        // The controls at rest that want it: slots of a bar share one texture and often a place inside the pixel.
+        public readonly List<Rid> Waiting = [];
         public (byte[] Rgba, int Width, int Height)? Made;
         public CanvasTexture? Canvas;
         public int Width, Height;
@@ -28,6 +30,8 @@ public partial class HdInterfaceTexture
     private PlacedCopy? _standsFor;
     // The last draw has such a copy, waits for one or moves; else the ordinary picture draws.
     private bool _atPlace;
+    // The last draw was for a control that keeps what it shows; another one would lose a stand-in and turn white.
+    private bool _mayStandIn;
     private readonly HashSet<Rid> _drawnBy = [];
 
     /// <summary>The bytes of the copies made for a place.</summary>
@@ -47,12 +51,15 @@ public partial class HdInterfaceTexture
     }
 
     // The device rectangle in the control's units, the copy's pixels for it and the copy, when the part of the frame drawn to the rectangle lies at rest at a fractional scale and its copy is made; asks for the copy else.
-    private (Rect2 Rect, Rect2 Source, CanvasTexture Copy)? Placed(Rid item, Rect2 rect, Rect2 part)
+    private (Rect2 Rect, Rect2 Source, CanvasTexture Copy)? Placed(Rid item, Rect2 rect, Rect2 part, bool transposed)
     {
-        if (_premultipliedAlpha || ItemPicture || AreaFirst || _greyscale || _released || !InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || _frame?.Hd is not { } query
+        _mayStandIn = false;
+        if (transposed || _premultipliedAlpha || ItemPicture || AreaFirst || _greyscale || _released || !InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || _frame?.Hd is not { } query
             || part.Size.X <= 0 || part.Size.Y <= 0) return null;
         ForPack(pack);
-        if (HdFramePlaces.Resting(item) is not { } device) return null; // moving: whatever draws now stays
+        var resting = HdFramePlaces.Resting(item);
+        _mayStandIn = resting is not null || _standIn is not null && HdFramePlaces.Watches(item);
+        if (resting is not { } device) return null; // moving: whatever draws now stays
         if (device.X.Y != 0 || device.Y.X != 0) { _atPlace = false; return null; }
         // The half-size picture has its exact level where its window's scale has one.
         if (HalfSize && ScaleSource is { } window && InterfaceHd.DirectScale(window(), pack.Scale) is { } claim && InterfaceHd.MipLevel(claim, pack.Scale) > 0) { _atPlace = false; return null; }
@@ -76,7 +83,12 @@ public partial class HdInterfaceTexture
         }
         (copy.Used, copy.WindowSize) = (now, HdFramePlaces.WindowSizes);
         if (copy.Failed) _atPlace = false;
-        if (copy.Failed || copy.Canvas is not { } canvas) return null;
+        if (copy.Failed) return null;
+        if (copy.Canvas is not { } canvas)
+        {
+            if (!copy.Waiting.Contains(item)) copy.Waiting.Add(item);
+            return null;
+        }
         // The pixels are those of the exact place; only what they show is rounded to a step.
         var (fromX, toX) = InterfaceResample.PlacedPixels(left - x, part.Position.X, part.End.X, scale);
         var (fromY, toY) = InterfaceResample.PlacedPixels(top - y, part.Position.Y, part.End.Y, scale);
@@ -121,6 +133,7 @@ public partial class HdInterfaceTexture
             _placed.Remove(oldest);
         }
         var copy = new PlacedCopy(pack, scale, stepX, stepY) { Used = now, WindowSize = HdFramePlaces.WindowSizes, Width = width, Height = height };
+        copy.Waiting.Add(item);
         _placed.Add(copy);
         var frame = _frame;
         InterfaceHd.OnDirectWorker(() =>
@@ -140,17 +153,17 @@ public partial class HdInterfaceTexture
                 copy.Failed = true;
                 GD.PrintErr($"ARC-RENDER-3085 copy of {UiSourceArtNames.Of(frame)} for its place failed: {error.GetType().Name}");
             }
-        }, () => Take(copy, item));
+        }, () => Take(copy));
         return true;
     }
 
-    private void Take(PlacedCopy copy, Rid item)
+    private void Take(PlacedCopy copy)
     {
         if (_placed?.Contains(copy) != true || !ReferenceEquals(copy.Pack, InterfaceHd.Pack)) return;
         if (copy.Made is not { } made)
         {
             (copy.Failed, copy.Width, copy.Height) = (true, 0, 0);
-            HdFramePlaces.Redraw(item);
+            RedrawWaiting(copy);
             return;
         }
         copy.Made = null;
@@ -164,13 +177,19 @@ public partial class HdInterfaceTexture
         _placed.RemoveAll(old => old.Scale != copy.Scale && copy.Used - old.Used > 60);
         // The ordinary picture is needed only while the frame moves: the mip chain goes (not under a control that would lose it).
         if (_drawnBy.All(HdFramePlaces.Keeps)) { _hd = null; _hdCanvas = null; }
-        HdFramePlaces.Redraw(item);
+        RedrawWaiting(copy);
+    }
+
+    private static void RedrawWaiting(PlacedCopy copy)
+    {
+        foreach (var item in copy.Waiting) HdFramePlaces.Redraw(item);
+        copy.Waiting.Clear();
     }
 
     // What draws when the chain is gone and the copy for the place is not there.
     private CanvasTexture? StandIn(HdPack pack)
     {
-        if (!_atPlace || _standIn is not { } copy || !ReferenceEquals(_hdFor, pack)) return null;
+        if (!_atPlace || !_mayStandIn || _standIn is not { } copy || !ReferenceEquals(_hdFor, pack)) return null;
         _activeRatio = (float)_standsFor!.Scale;
         _activeScale = Math.Max(1, (int)MathF.Round(_activeRatio));
         return copy;

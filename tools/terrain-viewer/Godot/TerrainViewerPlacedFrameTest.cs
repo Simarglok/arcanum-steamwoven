@@ -65,6 +65,24 @@ public static partial class TerrainViewerSelfTest
             rects[1].Texture = next;
             await Settled();
             Require(next.PlacedCount == (1, 0), $"a new texture of a control at rest gets its copy: {next.PlacedCount}");
+            // Two controls of one texture at the same place inside a pixel share its copy, and both draw it. (ARC-RENDER-3085)
+            var shared = (HdInterfaceTexture)InterfaceHd.Texture(frame);
+            root.Scale = new Vector2(1.8f, 1.8f) * unit;
+            (rects[0].Texture, rects[1].Texture) = (shared, shared);
+            (rects[0].Position, rects[1].Position) = (new Vector2(1, 2), new Vector2(6, 2));
+            await Settled();
+            var (one, two) = (HdFramePlaces.ShownBy(rects[0].GetCanvasItem()), HdFramePlaces.ShownBy(rects[1].GetCanvasItem()));
+            Require(shared.PlacedCount == (1, 0) && one.Count == 1 && two.Count == 1 && ReferenceEquals(one[0], two[0]) && one[0] is CanvasTexture { TextureFilter: CanvasItem.TextureFilterEnum.Nearest },
+                $"both controls draw the shared copy: {shared.PlacedCount}, {one.Count}, {two.Count}");
+            // The same texture in a control outside the watched windows, whose picture nobody keeps: the mip chain draws, not a copy that may go.
+            Require(shared.IsHd && shared.HdScale != 4, "the mip chain went when the copy came");
+            stray.Texture = shared;
+            await Frames(2);
+            Require(shared.IsHd && shared.HdScale == 4, $"the control outside draws the mip chain ({shared.HdScale})");
+            stray.Texture = outside;
+            (rects[0].Texture, rects[1].Texture) = (texture, next);
+            (rects[0].Position, rects[1].Position) = (new Vector2(1, 2), new Vector2(12, 2));
+            await Settled();
             // No room for copies: the ordinary picture draws, not the copy of another size.
             DirectFrameWarm.BudgetForSelfTest(0);
             root.Scale = new Vector2(2.6f, 2.6f) * unit;
