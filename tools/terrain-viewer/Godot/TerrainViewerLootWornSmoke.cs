@@ -104,6 +104,7 @@ public partial class ViewerToolsApp
             GD.Print($"ARC-UI-6489 loot-worn {(dragged is null ? "release not driven" : await LootReleaseStepAsync(grid, panel, session, body.Entity, mapId, dragged, wornSlot.Slot))}");
             GD.Print($"ARC-UI-6260 loot-worn {(dragged is null ? "loot swap not driven" : await LootSwapSoundsAsync(grid, panel, session, body.Entity, dragged))}");
             GD.Print($"ARC-UI-6393 loot-worn give coins={await GiveCoinsThroughWindowAsync(Require)}");
+            GD.Print($"ARC-UI-6514 loot-worn coins on the hero's doll {await CoinsOnHeroDollStepAsync(grid, panel, session, body.Entity)}");
             // ARC-UI-1924 (IW46): the hero's hot spots of the same window (hidden until its doll toggle is set).
             GD.Print($"ARC-UI-1924 loot-worn {await StatHotSpotsStepAsync(grid, panel.ViewForSelfTest!, "loot")}");
         }

@@ -109,6 +109,16 @@ public static class AreaLootMoves
     }
 
     /// <summary>
+    /// The holder's item is released on a slot of the hero's doll (0x574BF7, ledger R6490-3): the wear test comes before anything moves, and its refusal, which the player reads, leaves the item with the
+    /// holder. Coins, ammunition and whatever else has no slot are refused here too, with line 103. Null: the item's facts do not read, and nothing is told.
+    /// </summary>
+    public static EquipmentRefusal? RefusedOnHeroSlot(GameSessionOwner session, AreaInventoryHost host, string item, SessionItemKind kind, EquipmentSlot slot, SessionWearArtCheck art)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        return host.HolderItemWearTested(session, item, kind) is { } tested ? AreaHeroWear.Refusal(session, tested, slot, art) : null;
+    }
+
+    /// <summary>
     /// The question of a right release on the holder's item before anything is lifted (0x57431D, R6490-2): the hero's insert check with the whole stack. The refusal, or null when the move may go on.
     /// The original tells it to the item's owner, so the player reads nothing (<see cref="Arcanum.Simulation.Items.ItemRuleProfile.RefusedRightReleaseTakeIsSilent"/>).
     /// </summary>
