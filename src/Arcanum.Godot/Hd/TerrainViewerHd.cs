@@ -268,7 +268,7 @@ public partial class TerrainViewerApp
         var window = GetWindow();
         var ownWindow = GetViewport() == window;
         _composition.Sync(new(window, _launcher is not null || _nativeSmoke || SelfTestBootstrap || !ownWindow, InterfaceHd.Enabled, _gameSettings.HdScreen, _gameSettings.WorldZoomStep, _camera,
-            IsWorld && _readyActorPlan is not null ? WorldAnchor : null, ownWindow ? window.Size : WorldViewport, () => _gameBarPanel?.Relayout()));
+            IsWorld && _readyActorPlan is not null ? WorldAnchor : null, ownWindow ? window.Size : WorldViewport, () => { NoteWorldPointer(null); _gameBarPanel?.Relayout(); })); // the noted pointer is in the old composition's pixels
     }
 
     /// <summary>ARC-RENDER-2060, ARC-RENDER-2076, ARC-UI-2174: the relit look is a component of HD, not a setting of its own: it is on exactly while the active

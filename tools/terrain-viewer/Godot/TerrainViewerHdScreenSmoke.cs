@@ -6,6 +6,7 @@ using Arcanum.Session.Settings;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
+using GamepadLab.Core;
 
 namespace Arcanum.TerrainViewer;
 
@@ -110,9 +111,10 @@ public partial class ViewerToolsApp
             await HdScreenAsync(panel, frames, require, new Vector2I(1024, 768), HdScreen.Original);
             require(_composition is { Hd: null, Factor: 0 }, "in a 4:3 window both choices are the same");
             await CheckOverFullWidthAsync("[hd 1024x768]");
+            foreach (var size in new[] { new Vector2I(2560, 1440), new Vector2I(1024, 1000) }) await CheckOriginalEdgeAsync(panel, frames, require, size);
         }
         finally { await RestoreHdScreenAsync(panel, frames, settings, suspended, mode, aspect, content, factor); _worldFocused = focused; WorldPointerForSelfTest(null); HoverReleaseForSelfTest(); }
-        GD.Print("ARC-UI-6535 native-smoke hd screen PASS sizes=2");
+        GD.Print("ARC-UI-6535 native-smoke hd screen PASS sizes=2 original=2");
 
         // At full width too what stands over the world keeps the strips' place and scale when F10 hides them. (ARC-UI-6558)
         async Task CheckOverFullWidthAsync(string tag)
@@ -136,6 +138,43 @@ public partial class ViewerToolsApp
         }
 
         bool AreaFollowerPortraitsOutside() => _followerPortraits is { Visible: true } group && group.GetChildren().OfType<Control>().Any(part => part.Visible && !GetViewport().GetVisibleRect().Grow(1).Encloses(part.GetGlobalRect()));
+    }
+
+    /// <summary>The Original look in a window that is not 4:3: a pointer on the black, at a side or a corner, scrolls as one on the nearest border pixel does; one inside, one that left the window and one of a window without
+    /// focus do not, and a change of the look forgets the place noted in the old picture's pixels. (ARC-UI-6557)</summary>
+    private async Task CheckOriginalEdgeAsync(AreaGameBarPanel panel, Func<int, Task> frames, Action<bool, string> require, Vector2I size)
+    {
+        var tag = $"[original {size.X}x{size.Y}]";
+        await HdScreenAsync(panel, frames, (ok, why) => require(ok, tag + " " + why), size, HdScreen.Full, hd: false);
+        var (width, height) = OriginalComposition.VirtualSize(size.X, size.Y);
+        require(_composition is { Hd: null, Factor: > 0 }, $"{tag} the Original look's composition stands");
+        foreach (var x in new[] { -1, 0, 1 })
+            foreach (var y in new[] { -1, 0, 1 })
+            {
+                var border = Direction(new(x < 0 ? 0 : x > 0 ? width - 1 : width / 2, y < 0 ? 0 : y > 0 ? height - 1 : height / 2));
+                var beside = Direction(new(x < 0 ? -40 : x > 0 ? width + 40 : width / 2, y < 0 ? -40 : y > 0 ? height + 40 : height / 2));
+                require(border.X == x && border.Y == y && beside == border, $"{tag} the pointer on the black scrolls as on the nearest border pixel ({x}, {y}): {beside}, {border}");
+            }
+        foreach (var near in new[] { new Vector2(1, height / 2), new Vector2(width - 2, height / 2), new Vector2(width / 2, 1), new Vector2(width / 2, height - 2) })
+            require(Direction(near) is { X: 0, Y: 0 }, $"{tag} one pixel inside the border does not scroll: {near}");
+
+        WorldPointerForSelfTest(new Vector2(-40, height / 2));
+        _pointerInWindow = false;
+        var gone = WorldEdgeScrollDirection();
+        (_pointerInWindow, _worldFocused) = (true, false);
+        var unfocused = WorldEdgeScrollDirection();
+        _worldFocused = true;
+        require(gone is { X: 0, Y: 0 } && unfocused is { X: 0, Y: 0 }, $"{tag} a pointer outside the window or a window without focus does not scroll: {gone}, {unfocused}");
+        await HdScreenAsync(panel, frames, (ok, why) => require(ok, tag + " HD again: " + why), size, HdScreen.Full);
+        require(_worldPointer is null, $"{tag} a change of the look forgets the pointer's old place: {_worldPointer}");
+
+        Vec2 Direction(Vector2 at)
+        {
+            WorldPointerForSelfTest(at);
+            var direction = WorldEdgeScrollDirection();
+            WorldPointerForSelfTest(null);
+            return direction;
+        }
     }
 
     private async Task HdScreenBarsAsync(Func<int, Task> frames)

@@ -57,10 +57,10 @@ internal sealed class ViewerComposition
     /// <summary>Whether a point is on the black beside HD's composition.</summary>
     internal bool BesideHd(Vector2 at, Viewport viewport) => Hd is not null && !viewport.GetVisibleRect().HasPoint(at);
 
-    /// <summary>The pointer for the scroll at the screen's edge.</summary>
+    /// <summary>The pointer for the scroll at the screen's edge: beside either composition it rests on the nearest border pixel of the picture. (ARC-UI-6535, ARC-UI-6557)</summary>
     internal Vector2 AtEdge(Vector2 at, Vector2 size)
     {
-        if (Hd is null) return at;
+        if (!PlayViewCentred) return at;
         var (x, y) = HdScreenComposition.Held(at.X, at.Y, size.X, size.Y);
         return new((float)x, (float)y);
     }

@@ -16,12 +16,12 @@ public partial class TerrainViewerApp
     /// window. The viewer gets the position from events only: a window that never saw the pointer has no border pixel.</summary>
     private protected Vector2? _worldPointer;
 
-    private void NoteWorldPointer(InputEvent input)
+    private void NoteWorldPointer(InputEvent? input) // null: the place is forgotten
     {
         // An automated run (the self-test, a native smoke) sends mouse events at arbitrary points (a default (0, 0) is a corner) or has a
         // stray real pointer; where such a run tests the edge it sets the pointer itself (`WorldPointerForSelfTest`).
-        if (AutomatedVisualRun) return;
-        if (input is InputEventMouse mouse) _worldPointer = mouse.Position;
+        if (AutomatedVisualRun && input is not null) return;
+        if (input is null or InputEventMouse) _worldPointer = (input as InputEventMouse)?.Position;
     }
 
     /// <summary>The scroll direction (x to the right, y downwards) of the pointer on a border pixel of the window, else (0, 0).</summary>
