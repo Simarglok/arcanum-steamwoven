@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
             var stood = AreaWispGlows.Place(row, glow, poses.ContainsKey(row.Key) ? pose : null);
             var tile = TerrainGeometry.Project(checked((int)(stood.CellX - local.Chart.OriginX)), checked((int)(stood.CellY - local.Chart.OriginY)));
             var light = new AreaRelight.Light(tile.X + stood.OffsetX + 40f, tile.Y + stood.OffsetY + 20f - glow.Lift, glow.Radius,
-                new Color(glow.Red / 255f * glow.Strength * WispStrengthFactor, glow.Green / 255f * glow.Strength * WispStrengthFactor, glow.Blue / 255f * glow.Strength * WispStrengthFactor));
+                new Color(glow.Red / 255f * glow.Strength * WispStrengthFactor, glow.Green / 255f * glow.Strength * WispStrengthFactor, glow.Blue / 255f * glow.Strength * WispStrengthFactor), Arcanum.Data.Lighting.LightSourceKind.Magic, Glow: true);
             // The cheap test first: a wisp whose glow cannot reach the view costs no life query.
             if (!AreaRelight.ReachesView(light)) continue;
             if (entities is not null && entities.TryGetValue(row.Key, out var entity) && (host!.Gone(entity) || host.DeadCritter(entity))) continue;

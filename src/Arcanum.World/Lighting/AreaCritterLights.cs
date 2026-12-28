@@ -31,7 +31,7 @@ public static class AreaCritterLights
         var (cellX, cellY, offsetX, offsetY) = Stand(light.X, light.Y, light.OffsetX, light.OffsetY, pose);
         var sector = new Arcanum.Data.Area.AreaSectorCoordinate(cellX >> 6, cellY >> 6).Packed;
         return new StationaryLight(sector, -1, cellX, cellY, offsetX, offsetY, flags, light.ArtId, light.Color, light.Object.ObjectIdSha256)
-        { Owner = light.Object, Slot = light.Slot };
+        { Owner = light.Object, Slot = light.Slot, SourceKind = light.SourceKind };
     }
 
     /// <summary>

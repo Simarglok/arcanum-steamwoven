@@ -75,6 +75,25 @@ public static class AreaPickPocket
     }
 
     /// <summary>
+    /// The question of a right release in the steal window before anything is lifted (0x57431D, ledger R6503-1): the insert check of the receiver, the victim for a plant and the hero for a steal, with the whole
+    /// stack. The refusal, after which no attempt starts, or null when the attempt may go on. A drag (<paramref name="rightRelease"/> false) is not asked: its attempt comes first and the move finds the room.
+    /// The hero reads why its own item cannot be planted; the original tells the refusal of the victim's item to the victim, so nobody reads it (<see cref="Arcanum.Simulation.Items.ItemRuleProfile.RefusedRightReleaseStealIsSilent"/>).
+    /// </summary>
+    /// <param name="kind">The planted item's kind; null when its facts do not read, which the attempt answers.</param>
+    public static InventoryMutationResult? RefusedBeforeLift(GameSessionOwner session, AreaInventoryHost host, string victim, PickPocketDirection direction, string item, SessionItemKind? kind, bool rightRelease)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!rightRelease) return null;
+        if (direction == PickPocketDirection.Plant) return kind is { } planted ? AreaLootMoves.RefusedBeforeLift(session, host, victim, item, planted) : null;
+        return AreaLootMoves.TakeRefused(session, host, victim, item) is not { } refused ? null
+            : session.Rules.Items.RefusedRightReleaseStealIsSilent ? refused : session.NoteHeroTransferRefusal(refused);
+    }
+
+    /// <summary>What the steal window says after <see cref="RefusedBeforeLift"/>.</summary>
+    public static string RefusedText(InventoryMutationResult refused, PickPocketDirection direction, string name) =>
+        "pick pocket: " + (direction == PickPocketDirection.Plant ? AreaLootMoves.GivenText(refused, name) : AreaLootMoves.TakenText(refused, name));
+
+    /// <summary>
     /// A noticed failure's consequences (PP7) after the session's attempt: the PC thief has no script of its own here (point 33 is not
     /// run); the victim's script at point 11 runs through <paramref name="catchingThief"/> when its row has one (any answer but run
     /// default stops; a run the host cannot finish stops too, as Not ready, and applies nothing); then a victim the hero leads stops; else

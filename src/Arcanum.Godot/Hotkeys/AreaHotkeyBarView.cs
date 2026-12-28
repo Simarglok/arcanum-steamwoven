@@ -73,6 +73,9 @@ public partial class AreaHotkeyBarView : Control
     /// drag that picked the item up in the inventory window ends over the bar (the window's own area keeps the mouse, so the slot never sees it).</summary>
     public event Action<Vector2I>? ItemReleased;
 
+    /// <summary>A left (true) or right release at a viewport point while nothing is dragged, and whether it is over a slot (ledger ARC-UI-6502): true when it put the game cursor's item back, and then it is no slot's click.</summary>
+    public Func<bool, Vector2, bool, bool>? CursorReleased { get; set; }
+
     private AreaArtFontFace? _countFont;
 
     /// <summary>ARC-UI-2795: the font of the item entries' counts (art 27, <c>morph15font</c>, white: the font 0x739F88 of HK12); null draws no count.</summary>
@@ -330,6 +333,7 @@ public partial class AreaHotkeyBarView : Control
             // ARC-DEV-306 (B31): this runs before the window's own area takes the release (input callbacks come before the GUI's), which then
             // finds the cursor empty. A press that began on a slot is the slot's click (a held occupant dropped there), not this.
             if (release.ButtonIndex == MouseButton.Left && _leftOnSlot is null && ItemHeld?.Invoke() == true) ItemReleased?.Invoke(screen);
+            if (!covered && CursorReleased?.Invoke(release.ButtonIndex == MouseButton.Left, release.Position, HotkeyBarRules.EntryAt(screen.X, screen.Y, Compact) is not null) == true) _leftOnSlot = null;
             return;
         }
         if (release.ButtonIndex == MouseButton.Right) GetViewport().SetInputAsHandled();

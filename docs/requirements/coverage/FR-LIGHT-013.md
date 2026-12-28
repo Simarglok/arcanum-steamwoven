@@ -20,11 +20,13 @@ a wisp's glow is a presentation difference of our own, the original lights nothi
 
 **ARC-RENDER-2175:** a gate keeps it so even when a pack holds `sprite` or terrain-chunk entries: under HD every world frame draws Legacy (`WorldDormant`) while interface frames, fonts and the relit look still run; the old path returns only with the developer variable `ARC_HD_WORLD_SPRITES=1`.
 
+**ARC-RENDER-2208:** the look has its own numbers for each surface kind and each kind of light source (`RelitTuning`): the original light keeps its brightness, the look adds relief ([area lighting](../../rendering/area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208)).
+
 Status raised by ARC-RES-5366: the relit look ships in the game under the HD option (smoke stage `relight`), so the profile is no longer research only.
 
 ## Left
 
-Per-category tuning ([#2208](https://github.com/Simarglok/arcanum-steamwoven/issues/2208)), HD ground matched to per-tile lighting ([#3454](https://github.com/Simarglok/arcanum-steamwoven/issues/3454)) and the Steam Deck run ([#2297](https://github.com/Simarglok/arcanum-steamwoven/issues/2297)).
+HD ground matched to per-tile lighting ([#3454](https://github.com/Simarglok/arcanum-steamwoven/issues/3454)) and the Steam Deck run ([#2297](https://github.com/Simarglok/arcanum-steamwoven/issues/2297)).
 
 A wisp made at run time does not glow (no issue).
 

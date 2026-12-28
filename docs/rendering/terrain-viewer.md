@@ -1490,7 +1490,8 @@ throw is ARC-COMBAT-023's `ThrowHeroItem` ([hero attack runtime](../world/hero-a
   anything else goes on the game cursor and the window closes (ARC-COMBAT-1955: the item's removal and throw scripts run at the throw through the shown map's script host, their lines go to the message window and their eye candy plays; a throw script that
   keeps the item posts "its throw script kept it" and the item stays in the pack). Steamwoven keeps
   the item in the hero's pack or slot until the throw (the original removes it at the lift), so a put back only empties the cursor
-  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)).
+  and plays the item's drop sound (ledger [R6493-1 to R6493-4](../research/ledger/ARC-UI-6493.md)). It also goes back at the hero's fall, at F7, at a click on the message
+  window's scroll areas and, for coins and ammunition, at a release over the bars (ledger [R6502-1 to R6502-4](../research/ledger/ARC-UI-6502.md)).
 - **Cursor.** While an item is on the game cursor, the cursor's image is the item's inventory art with its top-left corner 2 pixels
   up and left of the pointer and the cursor art over it with its top-left on the pointer (`AreaHeldCursor.Compose`, CU7; the original sets the
   hot point at (2, 2) of the item art and lays the cursor art there, ARC-UI-5392). Without the item's art the cursor stays the
@@ -3252,7 +3253,8 @@ the closing, the session calls and the key; a window in the [common shape](../ar
 - **Closing (ARC-UI-5101, FW5).** It closes on the button, `F` and Space (Space goes no further), when the Options window, a Load or Save screen or the
   quit question comes up (0x541D40, 0x542200, 0x541710), five seconds after the hero died (the death screen, which is the original's UI event 10 reset
   0x57D410; a dead hero keeps it until then) and when the session is replaced (load, new game). It stays open when any other interface window, the
-  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up, but a map that has to be loaded still closes it ([#6121](https://github.com/Simarglok/arcanum-steamwoven/issues/6121)) (the original's hooks never reach 0x56FC40).
+  dialog, barter, loot, reading, the world map, the rest window, the Esc menu, a map change or a teleport comes up (the original's hooks never reach 0x56FC40). While another map loads there is no game on the scene for a while:
+  the window waits, and takes no key, as long as the load carries the same game; a load that carries another game or none closes it.
   PROJECT, stacking: the original's windows stack in creation order, so the window opened last is on top; the Fate window opened over another window is above
   it and goes under a window opened after it (its layer 3 under the windows' layer 4), where Space is that window's; it is on top again when nothing is open over it. Every load closes it first, a failed one too (0x542200); the quit question closes it when it comes up (the original's quit event closes it at once, 0x401F3A; the viewer's question can be cancelled, which does not bring it back). Owner choice of this look: pending
   (composite in the PR). Not read in the original: whether the key `F` acts while another window is open (the viewer ignores it then; the button works).
@@ -3270,7 +3272,7 @@ Tests `AreaFateWindowTests` (layout, hit areas, the lines, the toggle sounds and
 the open decision). Native smoke, a step of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints `ARC-UI-1112 native-smoke fate PASS`): after a new game the button
 opens the window at (0, 41), every button starts idle, the pointer lights a button, a press arms critical hit and gambling (points spent, 3000), the full
 heal is used at once and pops up, a press with no point left is refused and pops back, a second press undoes (the point back, 3001), an event's use of
-an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens.
+an armed kind pops its button, Space closes the window and `F` opens and closes it. ARC-UI-5101: it then stays open across the inventory, the sheet and the Esc menu (stacking checked) and closes on the Options window and the Load and Save screens. The stage `talk-teleport` holds it open with an armed kind over a script's teleport to another map; the stage `scene` closes it by the quit to the main menu.
 
 ### Message log (ARC-UI-023)
 

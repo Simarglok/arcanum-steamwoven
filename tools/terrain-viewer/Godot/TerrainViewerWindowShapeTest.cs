@@ -1,5 +1,6 @@
 using System.Reflection;
 using Arcanum.Data.Area;
+using Arcanum.Session;
 using Arcanum.World;
 using Arcanum.World.Tests;
 using Godot;
@@ -79,6 +80,7 @@ public partial class ViewerToolsApp
             view.Visible = true; _fate.OnTop = true;
             typeof(FateWindow).GetField("_session", Hidden)!.SetValue(_fate, ObjectMark.Of(_areaSession));
         }
+        GameSessionOwner? carried = null, other = null;
         try
         {
             written.SetValue(list, (IViewerWindow[])[.. real, new ToldWindow("first", told, open: true), new ToldWindow("shut", told, open: false), new ToldWindow("last", told, open: true)]);
@@ -112,16 +114,42 @@ public partial class ViewerToolsApp
             _fate.Sync();
             Require(!FateOpen, "the next frame closes the Fate window over another game");
 
+            // As every move and change of map does, a handoff carries the running game over the clear.
+            var origin = _arguments ?? _launchArguments!;
+            MapTransferHandoff Carrying(GameSessionOwner? game) => new(game, actor.Map.RuntimeMap, "self-test", default, origin, default, "self-test");
             Open();
+            _mapHandoff = Carrying(carried = owner);
             ClearPublishedScene(windowMove: true);
             Told("a move of the map window", "first map window", "shut map window", "last map window");
             Require(FateOpen, "a move of the map window leaves the Fate window open");
+            // A change of map: the load clears the scene and carries the game, so the window waits for the new map.
             ClearPublishedScene();
             Told("the end of the scene", "first scene", "shut scene", "last scene");
-            Require(FateOpen, "the end of the scene leaves the Fate window open");
+            Require(_areaSession is null && FateOpen, "the end of the scene leaves the Fate window open");
+            _fate.Sync();
+            Require(FateOpen, "a load that carries the game to another map leaves the Fate window open");
+            Require(!_fate.HandleKey(new InputEventKey { Keycode = Key.Space, Pressed = true }) && FateOpen, "Space does nothing between two maps");
+            _mapHandoff = _mapHandoff with { Failure = "self-test" };
+            _fate.Sync();
+            Require(FateOpen, "the way back to the old map after a failed load leaves the Fate window open");
+            // A load that carries another game, and one that carries none.
+            other = AreaTransitionCoordinator.CreateSession(owner.QueryClockSnapshot().ProfileBinding, Guid.NewGuid(), Guid.NewGuid(), new(actor.Cell.X, actor.Cell.Y), actor.Map.RuntimeMap, null).Owner
+                ?? throw new InvalidOperationException("window shape: no other session");
+            _mapHandoff = Carrying(other);
+            _fate.Sync();
+            Require(!FateOpen, "a load that carries another game closes the Fate window");
+            view.Visible = true; typeof(FateWindow).GetField("_session", Hidden)!.SetValue(_fate, ObjectMark.Of(owner));
+            _mapHandoff = null;
             _fate.Sync();
             Require(!FateOpen, "without a game the next frame closes it");
         }
-        finally { written.SetValue(list, real); _saveLibraryForSelfTest = null; }
+        finally
+        {
+            written.SetValue(list, real); _saveLibraryForSelfTest = null;
+            _mapHandoff = null;
+            if (_areaSession is null) HeroRunsHost(); // lets go of the carried game's hero before that game ends
+            if (!ReferenceEquals(_areaSession, carried)) carried?.Dispose();
+            other?.Dispose();
+        }
     }
 }

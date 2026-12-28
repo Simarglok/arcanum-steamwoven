@@ -1,0 +1,14 @@
+# A refused take in the loot window (ARC-UI-6490)
+
+2026-12-28, F1: the decompiled C and, at the branches, the disassembly read by one reader, nothing run. Source: [#6490](https://github.com/Simarglok/arcanum-steamwoven/issues/6490). It continues
+[R6252-1 to R6252-5](ARC-UI-6252.md), which hold for the give: in the take the hero is the receiver, so who is told a refusal turns round. Prose and addresses only.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6490-1 | drag onto the hero's grid 0x574EEC → 0x575200 → 0x5788C0 → 0x578EA0 → 0x461CA0 | No check before the move. The transfer script (32), silent when it refuses; the no-drop flag (code 11); the insert check: weight 1, Technophobia 15, room 2. A refusal is told to each end that is a PC (0x4673F0, test 0x40D9F0), here the hero alone: line 111, 101, 115 or 102 of `mes\item.mes` once, with sound 3004. The item stays with the holder. | Original, built (`AreaLootMoves.Take`); PROJECT: the Take button of the list does the same |
+| R6490-2 | right release on the holder's item 0x573850, check 0x57431D, message 0x574334 | The hero's insert check first, with the whole stack; its refusal is told to the item's owner, the holder, so the player reads nothing and nothing is lifted. An item that passes takes the path of the drag: a no-drop item is then refused with 111. One that is too heavy as well is silent here and reads 111 on a drag. | In the original; doubtful behaviour: Steamwoven gives the line (`ItemRuleProfile.RefusedRightReleaseTakeIsSilent`), as the barter window does ([R6261-4](ARC-SCRIPT-6261.md)) |
+| R6490-3 | release on a slot of the hero's doll 0x574EA6, 0x574E29, 0x574DD9 | The wear test (0x464D20) comes first and its refusal has its line (103 on). An empty slot then takes the path of the drag, the room waived. A taken slot swaps in the loot window; the occupant's own refusal has its line. | Original; built through the pack, so a full pack refuses an empty slot too (PROJECT) and now says so |
+| R6490-4 | gold and ammunition 0x464830, 0x4658E0, 0x461810 | A drag moves the whole stack without a question. A stack the hero holds grows without a test. A new one the hero has no weight or room for lies on the hero's tile, the line is shown once and the move counts as made. Gold weighs nothing, so 101 comes only to a hero who is overloaded already. | Original; the stacks were built, line 102 of a first gold pile taken from a holder is new (a full pack was silent) |
+| R6490-5 | Take all 0x579770 | Each thing, coins and ammunition too, is asked for weight and room first; a refusal is silent and it stays with the holder. An item that passes and has the no-drop flag is refused by the move with 111, one line for each. It never stops at a refusal. | Original, built (`AreaLootMoves.TakeOfAll`), the same in both modes: before, coins without room were laid on the tile |
+
+Not read: what scripts 32 and 4 print themselves.

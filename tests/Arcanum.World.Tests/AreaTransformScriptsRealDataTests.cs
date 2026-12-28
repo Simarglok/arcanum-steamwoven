@@ -111,6 +111,43 @@ public sealed class AreaTransformScriptsRealDataTests
         CollectionAssert.AreEqual(new[] { entity }, gone, "the hosts are told once (spell runs, overlays)");
     }
 
+    // The hit script 1175 of an installed weapon damages the throw's target without a condition, so a thrown one raises the target's taking-damage and dying scripts inside its own run: Kerghan's 3087 and the dying scripts 1528 and 2339.
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(3087, ScrPoint.TakingDamage, 27389)]
+    [DataRow(1528, ScrPoint.Dying, 28358)]
+    [DataRow(2339, ScrPoint.Dying, 17101)]
+    public void An_installed_script_raised_by_a_thrown_weapon_s_damage_transforms_its_npc(int script, int point, int becomes)
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) { Assert.Inconclusive("DAT_ROOT is required for the opt-in check; this is not a synthetic pass."); return; }
+        const int WeaponScript = 1175;
+        using var content = ConversationSessionFixture.Scripts(root);
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var kind = new SessionItemKind(SessionItemType.Generic, 15086, 7001, 15086);
+        session.AttachItemScripts(prototype => prototype == kind.Prototype ? [new(ScrPoint.Hit, WeaponScript, 0, 0)] : null);
+        var item = session.CreateGroundItem(session.Version, kind, new(1), new(14, 20), new AreaThrownItemScriptsTests.OpenMap()).Item!;
+        var npc = Npc(1, point, script);
+        var entity = AreaUseScriptHost.EntityId(npc);
+        AreaUseScriptHost? host = null;
+        var raised = new List<AreaScriptedUse>();
+        var world = AreaScriptEmptyWorld.World with { PcCell = () => new(12, 20), Critter = _ => true, CreatedRow = _ => Npc(2, point, 0),
+            Vitals = _ => new AreaScriptVitals(40, 800, 20, 20, 0), CarryVitals = (_, _, _) => true, CanKill = _ => true, Kill = _ => true, HealFatigue = (_, _) => true, ScriptHeal = (_, _) => "healed",
+            ScriptProne = _ => "lying", ScriptAttack = (_, _) => "attacked", ScriptCast = (_, _, _, _, _) => "cast",
+            ScriptDamage = (victim, _, _, _) =>
+            {
+                if (victim == entity && raised.Count == 0) raised.Add(point == ScrPoint.Dying ? host!.RunDying(entity, null, session.Rules.Scripts) : host!.RunTakingDamage(entity, null, session.Rules.Scripts));
+                return "damaged";
+            } };
+        host = new AreaUseScriptHost(session, 1, [npc], [], content, world);
+        var thrown = new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), new(_ => true, (_, _) => [], () => new(12, 20)), host)
+            .Run(ScrPoint.Hit, item, session.QueryPlacedItems().Single().Cell, entity);
+        Console.WriteLine($"thrown {thrown.Outcome} {thrown.Detail}; raised {raised.Count}, {raised.FirstOrDefault()?.Detail}, made {host.LastTransformed?.Prototype}");
+        Assert.AreEqual(AreaThrownItemOutcome.Applied, thrown.Outcome, thrown.Detail);
+        Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, raised.Single().Outcome, raised[0].Detail);
+        Assert.AreEqual(becomes, host.LastTransformed?.Prototype);
+        Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, entity));
+    }
+
     private sealed class AnyStart : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => true;

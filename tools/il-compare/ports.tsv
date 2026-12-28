@@ -18,6 +18,8 @@ class	Arcanum.TerrainViewer.ViewerSound	40
 class	Arcanum.TerrainViewer.ViewerEyeCandy	40
 class	Arcanum.TerrainViewer.ViewerBodies	40
 class	Arcanum.TerrainViewer.ViewerFallenBodies	40
+class	Arcanum.TerrainViewer.ViewerCursorItem	40
+class	Arcanum.TerrainViewer.ViewerHeroThrow	40
 class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

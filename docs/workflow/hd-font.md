@@ -92,7 +92,7 @@ at cap 0.5) and a larger round-trip error (0.079 against 0.059 mean), a local ob
   installed in ARC-UI-2329 as generated frames. The pack side: [hd-pack.md](hd-pack.md#traced-fonts-in-the-pack-arc-dev-361).
 - **Cut frames (ARC-UI-6527).** `python3 -B tools/hd_font/frame_edges.py` compares every font frame of the installed pack with the original's: `cut` is HD ink on a side of
   the frame the original leaves empty (exit code 1), `lost` a stroke the original carries to the side at full strength and the HD frame does not have there. It
-  sees the sides only: a letter wrongly cut inside its frame needs the eye. Run it after every new font delivery, before and after the install.
+  sees the sides only: a letter wrongly cut inside its frame needs the eye. Run it after every new font delivery, before and after the install. On 2026-12-28 the whole pack had no finding after the repairs of ARC-UI-6527.
 - **Owner check (slice 3):** compare the traced text with the 1x text at UI scales 1, 1.5, 2, 3 and 4 on the main menu (327), options (27, 229), the
   character sheet (27, 229, 171), the dialog box and floaters (229), the world map (840), save/load (27) and the pre-made browser (27, 171). The 6 to
   9 px fonts (Garamond 6/8/9, Courier 10, Pork 12) stay bitmap or get the stroke-aware step first; the reading windows use some of them (ledger WR6-WR8:
