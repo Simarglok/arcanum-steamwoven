@@ -9,9 +9,9 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-COMBAT-2167 (stage "bed-blow", only when named, with --hero, on the Crash Site cave): the viewer glue of the hero's blow on an occupied bed (ARC-COMBAT-1942, 0x4B3170 SC16). A living cave NPC is seated in one of the cave's
-    // beds with the occupancy's seat and the sleeping flags 0x1000 and 0x100 (what the host's standpoint seat writes; its bed record and latch are not), the hero stands next to the bed in combat mode and Alt-clicks it. The first blow takes the sleeper out of the bed
-    // (the bed's occupied frame goes) and strikes the sleeper through the combat path with the check's invocation modifier -30 (no backstab); the next blows strike the empty bed as a scenery, whose damage changes. NONE
+    // Stage "bed-blow" (only when named, with --hero, on the Crash Site cave): the viewer glue of the hero's press on an occupied bed (ledger R6465-8, R6487-1). A living cave NPC is put on the tile of one of the cave's beds and seated in it
+    // with the sleeping flags 0x1000 and 0x100 (what the host's standpoint seat writes; its bed record and latch are not), the hero stands next to the bed in combat mode and Alt-clicks it. The goal holds the sleeper, not the bed: the blow's
+    // check carries the sleeper's -50 and no -30, and, the bed standing at none of the NPC's standpoints, the sleeper stays in it and takes the next blow too. The bed takes nothing. Emptied, the same press attacks the bed as a scenery. NONE
     // without a bed the hero can reach and see under the pointer, or without a living NPC with combat values. Numbers only; no original content in the output.
     private async Task RunAreaBedBlowSmokeAsync()
     {
@@ -47,7 +47,16 @@ public partial class ViewerToolsApp
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime; var aiBefore = _aiForSmoke;
         var combatModeBefore = HeroInCombatMode;
         var seatedBed = default(AreaObjectKey?);
+        var sleeperHome = default(CellCoord?);
         var scaled = false;
+        bool PlacedAt(AreaAiHost at, CellCoord cell) { at.PlaceTeleported(npc, cell); return at.Tile(npc) == cell; }
+        void WakeSleeper()
+        {
+            if (seatedBed is not { } bed || occupancy.Occupant(bed) != npc) return;
+            occupancy.Unseat(bed, npc);
+            session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x1000, false, false);
+            session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, 0x100, false, false);
+        }
         _worldFocusSimulationForSelfTest = true;
         _aiForSmoke = true;
         try
@@ -90,6 +99,9 @@ public partial class ViewerToolsApp
             Require(HeldThrowPressAt(point, grid) is { Pressed: { } emptyPress } && emptyPress == bedKey, "a held item pressed on the empty bed names the bed");
             Require(occupancy.Seat(bedKey, npc), "the sleeper takes the bed");
             seatedBed = bedKey;
+            sleeperHome = host.Tile(npc);
+            CellCoord bedCell = new(checked((int)chosen.WorldX!.Value), checked((int)chosen.WorldY!.Value));
+            Require(PlacedAt(host, bedCell), "the sleeper lies on the bed's tile");
             Require(session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x1000, true, false).Failure == GameSessionFailure.None
                 && session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, 0x100, true, false).Failure == GameSessionFailure.None, "the sleeper's flags are written");
             ProcessAreaSceneryAnimation();
@@ -97,6 +109,7 @@ public partial class ViewerToolsApp
             if (await HoverPointAsync(this, commands[bedKey]) is not { } occupiedPoint) { Require(false, "the occupied bed is under the pointer"); return; }
             point = occupiedPoint;
             HoverAtForSelfTest(point);
+            Require(HoverActionForSelfTest == AreaHoverAction.Attack, $"the hover over the occupied bed shows the attack: {HoverActionForSelfTest}");
             // The same press on the occupied bed names the sleeper and its tile, and takes nobody out (ARC-COMBAT-6470).
             var press = HeldThrowPressAt(point, grid);
             Require(press?.Pressed == sleeper.Row.Key && press?.Tile == host.Tile(npc) && occupancy.Occupant(bedKey) == npc, $"a held item pressed on the occupied bed names the sleeper: {press}");
@@ -106,7 +119,7 @@ public partial class ViewerToolsApp
             _lastCritterAttackForSelfTest = null;
             CancelAreaAttack(null);
             _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point, GlobalPosition = point, AltPressed = true });
-            Require(_attack is { Object: not null }, "the Alt-click on the occupied bed started an object attack: " + _attackNotice);
+            Require(_attack is { Object: null, Target: not null } && _attack.Entity == npc, "the Alt-click on the occupied bed attacks the sleeper: " + _attackNotice);
             AttackSettleForSelfTest();
             var goal = _attack!;
             var frames = 0;
@@ -115,16 +128,13 @@ public partial class ViewerToolsApp
                 _areaSmokeTime++; SmokeTickHeroRuns();
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
             }
-            // The first blow: the occupant is taken out and struck through the combat path.
             for (; frames < 4000 && _attack is not null && goal.Attacks == 0; frames++) Frame();
-            Require(goal.Attacks > 0, "the hero's first blow landed on the bed's target: " + _attackNotice);
+            Require(goal.Attacks > 0, "the hero's first blow landed on the sleeper: " + _attackNotice);
             var firstBlow = _lastCritterAttackForSelfTest;
             Require(firstBlow is not null, "the first blow struck a critter, not the bed: " + _attackNotice);
-            Require(occupancy.Occupant(bedKey) is null, "the sleeper is out of the bed: " + occupancy.Occupant(bedKey));
-            ProcessAreaSceneryAnimation();
-            Require(!_sceneryBodies.ContainsKey(bedKey), "the emptied bed is drawn at its own frame again");
-            var invocation = firstBlow!.Resolution?.Difficulty?.Invocation;
-            Require(invocation == -30, $"the check carries the bed modifier -30 (SC16): {invocation} {firstBlow.Resolution?.Outcome}");
+            Require(occupancy.Occupant(bedKey) == npc, "a bed at none of the sleeper's standpoints keeps it: " + occupancy.Occupant(bedKey));
+            var (invocation, awareness) = (firstBlow!.Resolution?.Difficulty?.Invocation, firstBlow.Resolution?.Difficulty?.Awareness);
+            Require((invocation, awareness) == (0, -50), $"the check is one at a sleeper, without the bed's modifier: {invocation} {awareness} {firstBlow.Resolution?.Outcome}");
             var hit = firstBlow.Resolution?.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
             // The struck sleeper fights back from here on (the host is on): calm again, and the hero healed, so the second blow is not cut short by the fight.
             CalmNpcsForSmoke(session, [npc]);
@@ -133,32 +143,45 @@ public partial class ViewerToolsApp
             Require(!hit || hpAfter > hpBefore || firstBlow.Resolution?.Damage?.Prevented > 0, $"a hit hurt the sleeper: {hpBefore} -> {hpAfter}");
             Require(session.QueryObject(target.Object!).Damage == bedBefore.Damage, "the bed itself took nothing from the first blow");
 
-            // The next blow: the goal keeps the bed, which is empty now, so the bed takes it as a scenery and no critter is struck again. A bed the data makes invulnerable (the cave's) takes no damage:
-            // the blow still goes the object path, and the notice says so.
+            // The next blow strikes the sleeper again: the goal holds it.
             for (; frames < 4000 && _attack is not null && goal.Attacks < 2; frames++) Frame();
+            Require(goal.Attacks >= 2 && !ReferenceEquals(_lastCritterAttackForSelfTest, firstBlow), $"a second blow struck the sleeper (attacks {goal.Attacks}, notice {_attackNotice})");
+            Require(session.QueryObject(target.Object!).Damage == bedBefore.Damage, "the bed took nothing from the second blow");
+            CancelAreaAttack(null);
+
+            // The sleeper gone, the same press attacks the bed as a scenery. A bed the data makes invulnerable (the cave's) takes no damage: the blow still goes the object path, and the notice says so.
+            WakeSleeper();
+            Require(PlacedAt(host, sleeperHome!.Value), "the sleeper is back where it stood");
+            ProcessAreaSceneryAnimation();
+            Require(!_sceneryBodies.ContainsKey(bedKey), "the emptied bed is drawn at its own frame again");
+            CalmNpcsForSmoke(session, [npc]);
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            if (!HeroInCombatMode) ToggleCombatMode();
+            if (await HoverPointAsync(this, commands[bedKey]) is not { } emptyPoint) { Require(false, "the emptied bed is under the pointer"); return; }
+            var lastCritterBlow = _lastCritterAttackForSelfTest;
+            _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = emptyPoint, GlobalPosition = emptyPoint, AltPressed = true });
+            Require(_attack is { Object: not null }, "the Alt-click on the empty bed started an object attack: " + _attackNotice);
+            AttackSettleForSelfTest();
+            var bedGoal = _attack!;
+            for (; frames < 8000 && _attack is not null && bedGoal.Attacks == 0; frames++) Frame();
             var bedAfter = session.QueryObject(target.Object!);
-            Require(goal.Attacks >= 2, $"a second blow landed (attacks {goal.Attacks}, notice {_attackNotice})");
-            Require(ReferenceEquals(_lastCritterAttackForSelfTest, firstBlow), "the second blow struck no critter: the bed was empty");
-            Require(!goal.Stop && !string.IsNullOrEmpty(_attackNotice), $"the second blow went through the object path (notice '{_attackNotice}')");
+            Require(bedGoal.Attacks > 0 && !bedGoal.Stop && !string.IsNullOrEmpty(_attackNotice), $"a blow landed on the empty bed (attacks {bedGoal.Attacks}, notice '{_attackNotice}')");
+            Require(ReferenceEquals(_lastCritterAttackForSelfTest, lastCritterBlow), "the blow on the empty bed struck no critter");
             var invulnerable = target.Object!.Baseline.Invulnerable;
-            Require(invulnerable || bedAfter.Damage > bedBefore.Damage || bedAfter.Condition != bedBefore.Condition, $"the next blow struck the empty bed (attacks {goal.Attacks}, notice {_attackNotice})");
+            Require(invulnerable || bedAfter.Damage > bedBefore.Damage || bedAfter.Condition != bedBefore.Condition, $"the blow struck the empty bed (notice {_attackNotice})");
             CancelAreaAttack(null);
             GD.Print("ARC-COMBAT-2167 native-smoke bed-blow PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
-                Map = _readyMapName, Bed = target.Entity, Invocation = invocation, Outcome = firstBlow.Resolution?.Outcome.ToString(), Hit = hit, SleeperHp = new[] { hpBefore, hpAfter },
+                Map = _readyMapName, Bed = target.Entity, Invocation = invocation, Awareness = awareness, Outcome = firstBlow.Resolution?.Outcome.ToString(), Hit = hit, SleeperHp = new[] { hpBefore, hpAfter },
                 BedDamage = new[] { bedBefore.Damage, bedAfter.Damage }, BedInvulnerable = invulnerable, Attacks = goal.Attacks, Frames = frames, Skipped = skipped.Count,
             }));
         }
         finally
         {
             CancelAreaAttack(null); _attackAimForSelfTest = null;
-            // A failed run leaves the sleeper in the bed: the seat and the flags go out so the next stage finds the map as it was.
-            if (seatedBed is { } leftover && occupancy.Occupant(leftover) == npc)
-            {
-                occupancy.Unseat(leftover, npc);
-                session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x1000, false, false);
-                session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, 0x100, false, false);
-            }
+            // A failed run leaves the sleeper in the bed: the seat, the flags and the place go back so the next stage finds the map as it was.
+            WakeSleeper();
+            if (sleeperHome is { } home && AreaAiHostNow() is { } last && last.Tile(npc) != home) PlacedAt(last, home);
             if (!combatModeBefore && HeroInCombatMode) ToggleCombatMode();
             HoverReleaseForSelfTest();
             if (scaled) _areaSmokeTime = (_areaSmokeTime + 19) / 20;

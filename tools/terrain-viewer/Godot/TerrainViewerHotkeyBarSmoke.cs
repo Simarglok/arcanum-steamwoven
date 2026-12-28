@@ -316,12 +316,33 @@ public partial class ViewerToolsApp
                 var heldOff = GameCursorItemForSelfTest == item;
                 Require(session.QueryHotkeys().Entries[3].IsEmpty && !view.GhostShownForSelfTest() && (heldOff || (_hotkeyNotice ?? "").Contains("not thrown", StringComparison.Ordinal)),
                     $"the item entry dragged off the bar emptied it and put {item} on the cursor: {_hotkeyNotice}");
+                Require(!heldOff || _gameCursorItem is { Dragged: true }, "it is held as a dragged item");
                 if (heldOff) PutBackGameCursorItem("smoke");
                 GD.Print($"ARC-UI-087 native-smoke hotkey-lift PASS item={item} held={heldOff} notice={_hotkeyNotice}");
                 session.ClearHotkey(session.Version, 3);
                 if (lent is { } slot) Require(WearFromHotkey(session, item, slot) is null, $"{item} worn again");
             }
             else GD.Print("ARC-UI-027 hotkey-bar smoke: the hero holds no item for an item entry");
+
+            // Releases over the bar with something on the game cursor (ledger ARC-UI-6502): coins go back on a slot and beside it, another item only with the right button.
+            if (session.QueryGold() < 1) session.GiveGoldToHero(session.Version, 5);
+            var beside = view.SlotCentreForSelfTest(4) + new Vector2(0, 40) * _gameBarPanel!.Factor;
+            foreach (var (name, at) in new[] { ("an empty slot", view.SlotCentreForSelfTest(3)), ("the bar beside the slots", beside) })
+            {
+                Require(HoldItemOnGameCursor(SessionHeroGrid.GoldEntity, "smoke") is null, $"the coins are on the cursor: {_heldThrowNotice}");
+                _itemSounds.Clear();
+                await Click(at);
+                Require(_gameCursorItem is null, $"coins released over {name} go back");
+                RequireHeardItemSounds($"coins released over {name}", $"drop {SessionHeroGrid.GoldEntity}");
+            }
+            var plain = HoldForPutBackSounds(session) ?? throw new InvalidOperationException("ARC-UI-6502: the hero holds nothing that can be lifted");
+            await Click(beside);
+            Require(_gameCursorItem is { Dragged: true } && _gameCursorItem.Item == plain, "another item stays on the cursor after a left click beside the slots, as a dragged one");
+            RequireHeardItemSounds("another item released beside the slots");
+            await Drag(beside, beside);
+            Require(_gameCursorItem is null, "a right release over the bar puts it back");
+            RequireHeardItemSounds("a right release over the bar", $"drop {plain}");
+            GD.Print("ARC-UI-6502 releases over the bar PASS");
 
             // The latest recent action's button: its icon, and a click activates it with the button sounds.
             var latest = session.QueryHotkeys().Recent[0];

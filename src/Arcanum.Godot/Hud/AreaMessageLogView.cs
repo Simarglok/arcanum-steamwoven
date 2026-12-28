@@ -152,6 +152,14 @@ public partial class AreaMessageLogView : Control
         return _newer.GetGlobalRect().HasPoint(pointer) ? AreaMessageScroll.Newer : AreaMessageScroll.None;
     }
 
+    /// <summary>Puts the game cursor's item back at a click on a scroll area; true when one was held, and the text then stays (0x54CDEC; ledger ARC-UI-6502).</summary>
+    internal Func<bool>? PutsHeldBack { get; set; }
+
+    /// <summary>Whether the viewport point is on one of the two scroll areas while they are there.</summary>
+    internal bool ScrollAreaAt(Vector2 point) => IsInsideTree() && _older.IsVisibleInTree() && (On(_older, point) || On(_newer, point));
+
+    private static bool On(Control area, Vector2 point) => new Rect2(Vector2.Zero, area.Size).HasPoint(area.GetGlobalTransformWithCanvas().AffineInverse() * point);
+
     /// <summary>The log the window draws and the interface art by number (each art's frames).</summary>
     public void Bind(AreaMessageLog log, IReadOnlyDictionary<int, Texture2D[]> art)
     {
@@ -182,7 +190,7 @@ public partial class AreaMessageLogView : Control
         // A push button without art or sound: it acts on the release over the area that took the press.
         var over = ReferenceEquals(_pressed, area) && new Rect2(Vector2.Zero, area.Size).HasPoint(click.Position);
         _pressed = null;
-        if (!over) return;
+        if (!over || PutsHeldBack?.Invoke() == true) return;
         if (ReferenceEquals(area, _older)) _log.Older(); else _log.Newer();
         Render();
     }

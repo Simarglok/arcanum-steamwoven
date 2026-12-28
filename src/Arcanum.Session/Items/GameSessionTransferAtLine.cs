@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
     /// (only a worn item) and remove item 28 with the hero as the triggerer, then insert item 21 with the recipient as the triggerer, each at its line. A script that destroys the item in the recipient's list does so at its line
     /// (the nested destroy runs its own scripts); a script's refusal after lines applied keeps them and the move.</summary>
     private InventoryMutationResult GiveAtLine(string npc, SessionHolderKind kind, string item, (SessionItemKind Kind, SessionPlacedSource Source, SessionMapId? Origin, int Complexity) held, int complexity,
-        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool WieldOn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts, NpcWearer? slotWearer, NpcTakeSpells? spells)
+        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool WieldOn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts, NpcWearer? slotWearer, NpcTakeSpells? spells, int? cell)
     {
         // The move (0x467860 out of the hero, 0x466640 into the recipient).
         if (into is { } target)
@@ -57,12 +57,12 @@ public sealed partial class GameSessionOwner
             if (kind == SessionHolderKind.Container)
             {
                 _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: true);
-                StoreInsertPlace(npc, item, container: true);
+                StoreInsertPlace(npc, item, container: true, cell);
             }
             else
             {
                 _inventory.GiveFromHero(npc, new SessionMadeItem(item, held.Kind, held.Complexity), container: false);
-                StoreInsertPlace(npc, item);
+                StoreInsertPlace(npc, item, wanted: cell);
                 // ARC-WORLD-1284 (VPG1): the insert sets NPC flag 0x40 on the receiver.
                 MarkCheckWield(npc);
             }

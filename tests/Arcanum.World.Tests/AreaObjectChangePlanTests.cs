@@ -145,4 +145,36 @@ public sealed class AreaObjectChangePlanTests
             Assert.IsTrue(session.IsItemDestroyed(Ref(Lying).Code));
             Assert.AreEqual(1L, session.QueryMapChange(new(1), MapChangeKey.ForEntity(Ref(Lying).Code, AreaUseScriptHost.DestroyedProperty)), "the stray record of today; none when #6115 is repaired");
         }, script: TransformThenItem);
+
+    // The step of a transform is the run's own transform or the thrown item host's; one that reaches the plain plan is refused by name.
+    [TestMethod]
+    [DataRow(Other)]
+    [DataRow(Bush)]
+    public void A_transform_no_host_planned_is_refused_by_name_and_switches_nothing_off(int index) => WithHost((session, host) =>
+    {
+        var request = new ScrObjectStateRequest(ScrObjectStateChange.Transform, Ref(index), Value: 27368);
+        var before = session.Version;
+        var text = $"transform of {Ref(index).Code} into prototype 27368 was planned by no host";
+        Assert.AreEqual(text, host.ItemObjectStateRefusal([request]));
+        Assert.AreEqual((true, text), host.ApplyMadeRequest(request));
+        Assert.IsFalse(host.ApplyObjectState(request, null));
+        Assert.AreEqual(before, session.Version, "neither switched off nor changed");
+    });
+
+    // A run of another object inside a thrown item's run (its dying script) makes its own transform, and the requests behind it, as outside of one.
+    [TestMethod]
+    public void A_run_nested_in_a_thrown_item_s_run_makes_its_own_transform()
+    {
+        var killed = new List<string>();
+        WithHost((session, host) =>
+        {
+            using var thrown = host.BeginThrownRun(Ref(Lying), new CellCoord(16, 20), _ => null, () => false, session.Rules.Scripts, AreaThrownItemScripts.Admission);
+            var ran = host.RunDying(Ref(Shaper).Code, Ref(Other), session.Rules.Scripts);
+            Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, ran.Outcome, ran.Detail);
+            Assert.AreEqual(27368 + AreaPrototypeItems.PrototypeOffset, host.LastTransformed?.Prototype);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, Ref(Shaper).Code), "the old NPC is gone, not switched off");
+            Assert.IsNull(session.QueryMapChange(new(1), MapChangeKey.ForEntity(Ref(Shaper).Code, AreaUseScriptHost.OffProperty)));
+            CollectionAssert.AreEqual(new[] { Ref(Other).Code, Ref(Other).Code }, killed);
+        }, world => world with { CanKill = _ => true, Kill = obj => { killed.Add(obj.Code); return true; } });
+    }
 }

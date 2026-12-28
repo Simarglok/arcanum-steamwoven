@@ -104,12 +104,7 @@ public partial class TerrainViewerApp
 
         public bool IdleRestart() => app._aiHost?.RestartHeroIdle() ?? false;
 
-        // ARC-DEV-317: the press is the session's first throw the viewer has seen (a cursor emptied before the first node is not a restored throw), and the lifted count rides in the frame.
-        public int? ThrowStarts(string item)
-        {
-            app._throwOwner = ObjectMark.Of(app._areaSession);
-            return app._gameCursorItem is { } held && held.Item == item ? held.Count : null;
-        }
+        public int? ThrowStarts(string item) => app._heroThrow.ThrowStarts(item);
 
         public string PickPocketTarget(string victim) => app.PickPocketTargetOf(victim);
 
