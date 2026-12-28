@@ -12,14 +12,14 @@ namespace Arcanum.World.Tests;
 public sealed class AreaRangeStepTests
 {
     // The walker at (10,10), the target two tiles along +Y or diagonally away.
-    private static readonly CellCoord Walker = new(10, 10);
-    private static readonly NeighborDirection Straight = NeighborDirection.YPlus;
-    private static CellCoord Ahead(int steps) { var at = Walker; for (var i = 0; i < steps; i++) at = RoutePlanner.Neighbor(at, Straight); return at; }
+    internal static readonly CellCoord Walker = new(10, 10);
+    internal static readonly NeighborDirection Straight = NeighborDirection.YPlus;
+    internal static CellCoord Ahead(int steps) { var at = Walker; for (var i = 0; i < steps; i++) at = RoutePlanner.Neighbor(at, Straight); return at; }
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string('b', 64), 100);
     private static AreaStepCell At(CellCoord cell) => new(cell.X, cell.Y);
 
-    private static AreaRouteSource Source(IEnumerable<(CellCoord Cell, int Edge, AreaStepEdgeRule Rule, bool Portal)>? edges = null, IEnumerable<(CellCoord Cell, int Type)>? objects = null,
+    internal static AreaRouteSource Source(IEnumerable<(CellCoord Cell, int Edge, AreaStepEdgeRule Rule, bool Portal)>? edges = null, IEnumerable<(CellCoord Cell, int Type)>? objects = null,
         CellCoord? blockedTile = null, AreaOccupancy? live = null, bool dead = false, AreaPortalPassage? passage = null, bool unread = false)
     {
         var terrain = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();

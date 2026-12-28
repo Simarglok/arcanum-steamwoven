@@ -24,3 +24,12 @@ A door the walker opens itself never stood in the way here. One it cannot open (
 door counts as a wall (`RangeTestPassesLockedDoors`, [rule modes](../../world/rule-modes.md)), unless it is the target itself, whose lock an NPC or companion picks from outside. A wall or a door whose record cannot be read
 counts as standing in the way (a rule of the project). The attack in Steamwoven asks whether the blow reaches instead (`BlockedAttackerStandsStill`), and a companion's own run there asks the
 distance only; neither changes.
+
+## The hero
+
+At a refused step of a Shift approach the hero asks the same function (`HeroAdapter.StepTowardClear`, ARC-AI-6448, R6303-2 in [ARC-COMBAT-6303](ARC-COMBAT-6303.md)): a thing or a critter between does not
+count, a wall does, beside the target too, and so does blocked terrain under the target. The switch and its exception for a door that is the target are the same. A plain object's use still asks its own rule first. When the hero
+arrives by its own walk, goal 8 asks the distance alone, since its approach cell was chosen for the use.
+
+Installed data, played in the kit with a Shift click on a door behind a window that then stands two tiles away: in the underground of Vendigroth the tile between is blocked terrain, which the original does not ask, and the door is
+worked now; on the main map (sector 1236, 1650) the door's own tile is blocked terrain, and the order is refused now. No way of a hero that ends with a thing or a critter between was met; that half is covered by `HeroRangeStepTests`.
