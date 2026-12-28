@@ -441,7 +441,7 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-064: an item released in the original look: the merchant's on the hero's grid is bought, the hero's on the merchant's grid
     /// sold (BT5; PROJECT: a bought item goes to the hero's first free cells; a stack asks the quantity); anything else goes back.</summary>
-    private void BarterDrop(AreaInventoryDrop drop)
+    private protected void BarterDrop(AreaInventoryDrop drop)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-064 barter drag kind={drop.Kind} item={drop.Held.Entity} cell={drop.GridSlot?.ToString() ?? "-"}");
