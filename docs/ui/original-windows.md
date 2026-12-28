@@ -42,16 +42,16 @@ Read in the redraw 0x576520 and the open 0x572340; rows [IW20–IW25](../researc
 
 Done in the viewer: backgrounds, covers, item arts (a worn weapon's or armour's paper-doll art since ARC-UI-6179, else the inventory art; an inventory art larger than its
 place is scaled down), boxes with their hover art, lines, counts, names, quotes and ratings in the original's art fonts (ARC-UI-2795), the window at its place
-between the bars, the debug mode's Ctrl+Shift+J switch to the diagnostic view (ARC-UI-2764: none in play; ARC-UI-2615: nothing of it in or around the window). Barter and the other modes keep the diagnostic window;
-the loot window is done by ARC-UI-052 and the steal window by ARC-UI-065 (below).
+between the bars, the debug mode's Ctrl+Shift+J switch to the diagnostic view (ARC-UI-2764: none in play; ARC-UI-2615: nothing of it in or around the window). The other modes have their original look too:
+loot (ARC-UI-052), barter (ARC-UI-064) and steal (ARC-UI-065), all below.
 
 Left for the next inventory slices (each its own task):
 
 - ~~**Item sizes**~~: done by ARC-UI-055 (an item's grid size is its inventory art's frame in cells, 0x461780, ledger JP3;
   [hero grid](../world/inventory-runtime.md#hero-inventory-grid-arc-ui-019)).
-- **Paper-doll art** of worn weapons and armour (fields 0x71, 0x97, art place 2 of 0x4EC290, F0).
+- ~~**Paper-doll art**~~ of worn weapons and armour: done by ARC-UI-6179 (above).
 - **Fonts** (exe 0x572060, draws in 0x576520; ARC-UI-2795): the merchant's or other party's name 0x682418 = art 27 `morph15font`; the weight, encumbrance and speed lines, the quote line, the item lines and the other party's rating 0x682C74 = art 229 `Flare12Font`; the gold and ammunition counts 0x68345C = **art 171** `Cloister18Font` with flag 0x10 (additive; the earlier reading "arts 226–230" was wrong); the PC's damage and armour ratings 0x681390 = art 486 `LatinXCN30Font`. All white. The viewer draws them through `AreaInventoryGridArea` (HD redraw with the HD interface on).
-- **Other modes**: loot (done by ARC-UI-052 without the doll views, below), barter (done by ARC-UI-064, its merchant's doll view added by ARC-UI-1917; without the gamble, below), steal (done by ARC-UI-065, below); the hero's own doll toggle of modes 1 to 4 is done by ARC-UI-1918 (below, [IW45](../research/ledger/ui-audio.md#heros-own-doll-toggle-arc-ui-1918)).
+- **Other modes**: loot (done by ARC-UI-052, its doll views added by ARC-UI-072 and ARC-UI-1918, below), barter (done by ARC-UI-064, its merchant's doll view added by ARC-UI-1917, its gamble by ARC-UI-1740, below), steal (done by ARC-UI-065, below); the hero's own doll toggle of modes 1 to 4 is done by ARC-UI-1918 (below, [IW45](../research/ledger/ui-audio.md#heros-own-doll-toggle-arc-ui-1918)).
 - The doll art's empty box at its top-left (about 18, 14 to 160, 157): the mode-0 redraw draws nothing there (only
   modes 1–6 draw a critter image, 0x553D10, at their own places); whether another path fills it is not read (F0).
 - The two numbers at (80, 358) and (261, 358) of the hero's own window (0x464630, 0x464700; read by ARC-UI-1121 for the body's doll and by ARC-UI-1267 for the hero's own window, [IW41](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)) and the selected-item fill
@@ -68,7 +68,7 @@ container); the frame is the inventory window's.
 | --- | --- | --- | --- |
 | Loot background | 234 `Loot` 358 × 400 | (0, 0) | the hero's doll and weight lines are drawn only with the hero's doll toggle set (clear at every open, below) |
 | Pack background, hero's grid, counts, boxes | as in the inventory window | as there | the boxes show 348 / 347 (refused) under the body's own item |
-| Body's image | race icons 375–382, 634; 383–385, 434 by critter flags; containers 832–839, 435 | (183, 33) | 0x553D10; a follower's portrait is not built |
+| Body's image | race icons 375–382, 634; 383–385, 434 by critter flags; containers 832–839, 435 | (183, 33) | 0x553D10; a follower's portrait in its place (ARC-UI-1908, IW27) |
 | Body's grid | item inventory art | 10 × 8 cells of 32 from (8, 136), scrolled by rows | worn items (1000..1008) only in the doll view; scroll maximum 4 (critter) or 88 (container) |
 | Take all | 808 `TakeAllButt` | (301, 47) | mode 2 only |
 
@@ -80,17 +80,16 @@ body's grid (PROJECT: the original's scroll bar at (330, 136) is not drawn); the
 window with its Take buttons. PROJECT: a taken item goes to the hero's first free cells, not the cell it was released on.
 
 ARC-UI-072 built the body's doll view and its toggles (the loot and steal windows of a critter: the worn items on 349 `Loot_PD` at (0, 134), toggles 338 / 339 at
-(23, 108), (74, 108); IW29, IW30). ARC-UI-1121 added the doll's two values and the weapon slot's fill ([IW41–IW43](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)). ARC-UI-1267 added the same two values and the weapon fill to the hero's own window. ARC-UI-1918 built the hero's own doll toggle (see below). Left for the next loot slices (each its own task): the scroll bar's art, the move of a hero's
-item into the body, a follower's portrait as the image, the right release's
-move of a hero's item into the body (IW36), a move within the body's grid.
+(23, 108), (74, 108); IW29, IW30). ARC-UI-1121 added the doll's two values and the weapon slot's fill ([IW41–IW43](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)). ARC-UI-1267 added the same two values and the weapon fill to the hero's own window. ARC-UI-1918 built the hero's own doll toggle (see below). Left for the next loot slices (each its own task): the scroll bar's art, a move within
+the body's grid. The move of a hero's item into the body, by a drag or a right release (IW35, IW36), is built by ARC-UI-1925.
 
 **The stat hot spots (done: ARC-UI-1924, [IW46](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)).** The damage and armour numbers of every window that prints them are hot spots: the own window and the identify and repair windows (modes 0, 5 and 6) draw the art buttons 676 and 677 at (29, 318) and (254, 319) beside the numbers and test the rectangles over the numbers too; the windows of modes 1 to 4 make the same at (374, 318) and (599, 319), hidden until the hero's doll toggle is set; the other party's doll view has its own two 55 × 40 spots at (75, 329) and (225, 329). A press on a spot brings the bottom strip to the message mode (the Spells, Skills and weapon panes go) and writes the weapon stat lines (art 675, the damage rating as the title, the weapon skill's effectiveness and the five damage ranges) or the armour stat lines (art 674, the armour rating, the armour class and the five resistances) into the message window, never stored; the pointer entering a spot shows the same lines without the mode change, and in a pane mode writes only the title. The release does nothing (ARC-UI-4289). An art button (hit on its drawn pixels) and the rectangle over its number are two buttons: while one is held the other is neither entered nor pressed. The buttons play no sound. The texts are the game's `intgame.mes` entries 57 to 70 (the project's words stand in until it reads). The vertical anchor of the art buttons' art and the unread hook 0x64C6D4 are F0.
 
 **The hero's own doll toggle (done: ARC-UI-1918, [IW45](../research/ledger/ui-audio.md#heros-own-doll-toggle-arc-ui-1918)).** The windows of modes 1 to 4 (barter, loot, steal and See Contents) make two buttons on the pack's
 side, 338 `PD_lil_butt` at (713, 37) and 339 `Inven_lil_butt` at (751, 37), and clear the toggle at every open. The doll button sets it, the bag button clears it. Set, the pack shows 341 `PD_Cover4Inven` at (361, 0) in place of
 its grid, the hero's worn items and the covers of its empty slots in the nine rectangles of the own window's doll moved 348 pixels right (499, 107 for the helmet), the weight, encumbrance and speed lines at (431, 32), (431, 47), (431, 62)
-and the damage and armour numbers at (425, 358) and (609, 358); the weapon's slot is filled dark red when the weapon is too heavy (IW43). A press on a worn item lifts it (not in the See Contents window), released on another hero slot in the loot and steal windows it is
-worn there, released on its own slot (or anywhere in the barter window's doll) it goes back. The buttons switch on the press, show their second frame on the chosen one (IW48, ARC-UI-3370) and play the press sound when the choice changes; the release is silent (ARC-UI-4289). The cross-holder moves of the slots are built (ARC-UI-1925, IW35, IW36, IW45): in the loot window the holder's item released on a hero slot is taken and worn (the occupant goes on the cursor), the hero's item, worn or not, released on the holder's grid or right-released goes into the holder (the executor unwears it); in the steal window the holder's item released on a hero slot is one steal attempt after the wear rules (an occupied slot refuses), the hero's worn item is planted like a grid item; in the barter window the merchant's item released on a hero slot is bought and worn at once, a hero's item released on another slot of its doll is worn there, a right release on a worn item sells it; the See Contents window lifts nothing.
+and the damage and armour numbers at (425, 358) and (609, 358); the weapon's slot is filled dark red when the weapon is too heavy (IW43). A press on a worn item lifts it (not in the See Contents window), released on another hero slot in the loot, steal and barter windows it is
+worn there, released on its own slot (or, in the opening shop's barter window, on any slot of the doll) it goes back. The buttons switch on the press, show their second frame on the chosen one (IW48, ARC-UI-3370) and play the press sound when the choice changes; the release is silent (ARC-UI-4289). The cross-holder moves of the slots are built (ARC-UI-1925, IW35, IW36, IW45): in the loot window the holder's item released on a hero slot is taken and worn (the occupant goes on the cursor), the hero's item, worn or not, released on the holder's grid or right-released goes into the holder (the executor unwears it); in the steal window the holder's item released on a hero slot is one steal attempt after the wear rules (an occupied slot refuses), the hero's worn item is planted like a grid item; in the barter window the merchant's item released on a hero slot is bought and worn at once, a hero's item released on another slot of its doll is worn there, a right release on a worn item sells it; the See Contents window lifts nothing.
 The cover 341 is drawn from the game's art, and in the Generated interface as `pd_cover4inven.art` (ARC-UI-1750, [S4](../rendering/hd-interface-density.md#viewer-slice-s4-arc-ui-1194)).
 
 The steal window (done: ARC-UI-065, rows [IW35–IW36](../research/ledger/ui-audio.md#steal-window-arc-ui-065)): mode 3 draws the loot
@@ -121,7 +120,7 @@ interface mode 1 (a `b:` reply, BT7); the frame is the inventory window's.
 | --- | --- | --- | --- |
 | Barter background | 235 `Barter` 358 × 400; 825 `Barter_Follower` | (0, 0) | 825 while the follower's cycle buttons exist: a follower's window when the PC leads another follower (BW1) |
 | Pack background, hero's grid, counts, drop and use boxes | as in the inventory window | as there | the hero's doll and weight lines are drawn only with the hero's doll toggle set (ARC-UI-1918, above) |
-| Merchant's image | as the loot window's (0x553D10) | (183, 33) | the merchant's, not its substitute container's; a follower's portrait is not built |
+| Merchant's image | as the loot window's (0x553D10) | (183, 33) | the merchant's, not its substitute container's; a follower's portrait in its place (ARC-UI-1908, IW27) |
 | Merchant's name | font 0x682418 | centred on x 215, line (y 102, 200 × 20) | 0x441B60 at the open (BW2) |
 | Quote line | font 0x682C74 | (89, 128), 253 × 30 | the hover quote 0x578330 and the trade messages; a follower's window prints the follower's weight lines there (BW2, BW5) |
 | Shown grid | item inventory art | 10 × 7 cells of 32 from (8, 168), scrolled by rows | the substitute container's items when there is one, else the merchant's; scroll maximum 5 or 89 (BW4) |
@@ -129,20 +128,24 @@ interface mode 1 (a `b:` reply, BT7); the frame is the inventory window's.
 | Round view | 231 | (16, 17) | IW33–IW34 |
 
 Done in the viewer: the backgrounds, the image, the name and quote line in the original's fonts (ARC-UI-2795), the shown grid with its items' art and the
-wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the hero's grid, counts and boxes, the gamble box in its off art,
+wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the hero's grid, counts and boxes, the gamble box with its three arts and the bet (below),
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
-session (PROJECT: into the hero's first free cells, a stack whole), and a right release on an item moves it to the other side the same
+session (PROJECT: into the hero's first free cells; an ammunition stack of more than one unit asks how many, ARC-UI-3343), and a right release on an item moves it to the other side the same
 way (IW36); the quote line shows the merchant's own line for the item under a resting
 pointer (ARC-SCRIPT-5756), which a finished trade leaves (ARC-SCRIPT-6258), and the refusals; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,
 IW34; [menu windows plan](#menu-windows-plan-arc-ui-058) item 5).
 
-The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the gamble (check 0x579840, gamble 0x579B60, the box's on and refused arts), the count dialog for stacks, the hero's grid moves and drop and use
+The follower's cycle buttons 757 / 758 at (155, 55), (253, 55) are built (ARC-UI-1120, BW6). Left for the next barter slices (each its own task): the hero's grid moves and drop and use
 boxes inside the barter window, the follower's weight lines, the scroll bar's art.
+
+ARC-UI-1740 built the gamble (FR-ITEM-019, BW3, [barter](../world/barter-runtime.md#gambling-arc-ui-1740)): a merchant's item held over the box runs the check 0x579840 once as it enters, the box shows 344 when it passes and 346 when
+it is refused, and the quote line shows the merchant's line; the release on the box bets (0x579B60). A won item comes for nothing, a lost bet costs its price and the item stays with the merchant. The hero's own item shows 346 and goes back.
+The opening shop's window has the box too (ARC-UI-1806), and a worn item of the merchant can be staked from its doll (ARC-UI-2139).
 
 ARC-UI-1917 built the merchant's doll view and its two toggles in the barter window (IW29, IW30): the buttons 338 and 339 at (8, 123) and (46, 123), the toggle clear at every open;
 with it set the window draws 337 `Barter_PD` at (0, 157) with the merchant's worn items in the nine rectangles of table 0x5CAD78 (the same rectangles as the loot windows' doll),
-a cover on each empty slot, the doll's two values and the weapon slot's fill (where the combat host covers the map; a body the session's lists do not show shows covers only), and hides the shown grid. ARC-UI-1926 built the buy of a worn item from the doll: a slot's rectangle is the location 1000 + slot of the merchant, a press lifts the worn item as a grid item is lifted, the hover quotes it, and a release on the hero's grid or a right release buys it through the buy rules (price 0, so refused, below Master haggle, or in a follower's window free; IW29, IW36). ARC-UI-2138 built the hero's item released on a slot of the merchant's doll: the wear test 0x464D20 for the merchant, then the sale onto the slot, which the merchant wears (a refusal, an occupied slot, the merchant's weight test, or an item with item spells goes back; an item with move scripts is worn with the merchant as the scripts' wearer, ARC-UI-2159; IW35, BW5). Left for the next barter slices (each its own task): staking a worn item (issue #2139), the two hot spots of IW30. The generated look of 337 and of the doll cover 341 is ARC-UI-1750 ([S4](../rendering/hd-interface-density.md#viewer-slice-s4-arc-ui-1194)).
+a cover on each empty slot, the doll's two values and the weapon slot's fill (where the combat host covers the map; a body the session's lists do not show shows covers only), and hides the shown grid. ARC-UI-1926 built the buy of a worn item from the doll: a slot's rectangle is the location 1000 + slot of the merchant, a press lifts the worn item as a grid item is lifted, the hover quotes it, and a release on the hero's grid or a right release buys it through the buy rules (price 0, so refused, below Master haggle, or in a follower's window free; IW29, IW36). ARC-UI-2138 built the hero's item released on a slot of the merchant's doll: the wear test 0x464D20 for the merchant, then the sale onto the slot, which the merchant wears (a refusal, an occupied slot, the merchant's weight test, or an item with item spells goes back; an item with move scripts is worn with the merchant as the scripts' wearer, ARC-UI-2159; IW35, BW5). The two hot spots of IW30 are built by ARC-UI-1924 (the stat hot spots, above). The generated look of 337 and of the doll cover 341 is ARC-UI-1750 ([S4](../rendering/hd-interface-density.md#viewer-slice-s4-arc-ui-1194)).
 
 ## Character sheet
 
