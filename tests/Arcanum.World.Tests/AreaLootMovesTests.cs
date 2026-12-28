@@ -2,6 +2,7 @@ using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -46,17 +47,19 @@ public sealed class AreaLootMovesTests
     }
 
     private static SessionGridMoveItem Move(SessionItemKind kind) => new(kind, false, []);
-    private static SessionItemKind Thing(int prototype) => new(SessionItemType.Generic, prototype, 5600, 100);
+    private static SessionItemKind Thing(int prototype) => new(SessionItemType.Weapon, prototype, 5600, 100);
 
-    // The named items are as wide as a grid and as high as asked; every other item takes one cell.
-    private static Loot Open(params (string Item, int Rows)[] slabs)
+    // The named items are as wide as a grid and as high as asked; a gold pile takes a row, every other item one cell.
+    private static Loot Open(params (string Item, int Rows)[] slabs) => OpenWith(Thing(Plain), slabs);
+
+    private static Loot OpenWith(SessionItemKind ring, params (string Item, int Rows)[] slabs)
     {
         AreaObjectKey Key(int index, char id) => new(new string('a', 64), 1, AreaSourceKind.Static, 1, index, index * 100L, new string(id, 64), 100);
         AreaObjectRecord Row(int index, char id) => new(Key(index, id), 0, 2, 9999, "p", "p", "r", "s", AreaScope.Core, null, 61, 14, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
         SessionHeroKitItem Item(int prototype, int weight) => new(Thing(prototype)) { Weight = new() { Weight = weight } };
         var world = AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Gold = 50, Kit = [Item(Plain, 1), Item(Plain, 1), Item(Plain, 1), Item(Heavy, 1_000_000)] },
-            extra: (new(Chest, SessionHolderKind.Container, false, false, [], ["ring"]), new("ring", new(Thing(Plain), 1, 0, 0, null, []), null), Row(6, 'e'), Row(7, 'd')));
-        world.Session.AttachItemArtSizes((entity, _) => slabs.FirstOrDefault(slab => slab.Item == entity) is { Item: not null } slab ? (320u, (uint)slab.Rows * 32) : (32u, 32u));
+            extra: (new(Chest, SessionHolderKind.Container, false, false, [], ["ring"]), new("ring", new(ring, 1, 0, 0, null, []), null), Row(6, 'e'), Row(7, 'd')));
+        world.Session.AttachItemArtSizes((entity, kind) => kind.Type == SessionItemType.Gold ? (320u, 32u) : slabs.FirstOrDefault(slab => slab.Item == entity) is { Item: not null } slab ? (320u, (uint)slab.Rows * 32) : (32u, 32u));
         var ai = world.Build(world.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(world)]));
         var target = world.Combat.Build(world.Session, world.B).Combat!.Target;
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.ApplyDamage(world.Session.Version, target, new LifeDamage { HitPoints = 10_000, PlainDeath = true }).Disposition);
@@ -137,6 +140,49 @@ public sealed class AreaLootMovesTests
         roomy.Session.AttachItemArtSizes((entity, _) => entity == "ring" ? (320u, 32u) : entity == "kit:1" ? (320u, 3040u) : (32u, 32u));
         Assert.IsNotNull(roomy.Ask(Chest, "kit:3"), "the grid is full now");
         Assert.IsNull(roomy.Ask(Chest, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind), "coins join the pile that is there");
+    }
+
+    [TestMethod]
+    public void Coins_join_the_pile_of_a_full_body_and_of_a_full_junk_pile()
+    {
+        using var loot = Open(("kit:1", 11), ("kit:2", 48), ("kit:3", 47));
+        Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.GiveStack(loot.Session, loot.Host, loot.Body, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind, 10).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(loot.Body, "kit:1").Disposition);
+        foreach (var item in Kit[1..3]) Assert.AreEqual(GameSessionDisposition.Changed, loot.Session.DropHeroItem(loot.Session.Version, item, Move(Thing(Plain))).Disposition);
+        var pile = loot.Session.QueryJunkPiles().Single().Entity;
+        var asked = loot.Ask(pile, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind);
+        Assert.IsNull(asked, "one row is free");
+        Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.GiveStack(loot.Session, loot.Host, pile, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind, 10).Disposition);
+        foreach (var holder in new[] { loot.Body, pile })
+        {
+            Assert.AreEqual(SessionInsertVerdict.NoRoom, loot.Ask(holder, "made:9", Thing(Plain))?.Verdict, "the grid is full");
+            Assert.IsNull(loot.Ask(holder, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind), "the coins need no place");
+        }
+    }
+
+    [TestMethod]
+    public void A_key_for_a_body_with_a_key_ring_needs_neither_weight_nor_room()
+    {
+        // The holder is asked as a critter whatever it is, so the chest with a key ring of the map's data stands for a body with one.
+        using var loot = OpenWith(new(SessionItemType.KeyRing, 7004, 5600, 100));
+        var key = new SessionItemKind(SessionItemType.Key, 7003, 5600, 100);
+        var refusing = new AreaInventoryHost([]) { NpcGridInsertCheck = _ => _ => SessionInsertVerdict.TooHeavy };
+        Assert.IsNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, Chest, "made:9", key));
+        Assert.IsNotNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, Chest, "made:9", Thing(Plain)));
+        Assert.IsNotNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, loot.Body, "made:9", key), "no key ring there");
+    }
+
+    [TestMethod]
+    public void A_worn_item_the_body_cannot_carry_stays_worn()
+    {
+        using var loot = Open();
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(Chest, "kit:4").Disposition, "the hero can move again");
+        var refusing = new AreaInventoryHost([]) { NpcGridInsertCheck = _ => _ => SessionInsertVerdict.TooHeavy };
+        var sword = new EquipmentItem { Kind = EquipmentItemKind.Weapon, Weapon = new EquipmentWeapon() };
+        Assert.AreEqual(GameSessionFailure.None, loot.Session.Equip(loot.Session.Version, "kit:3", EquipmentSlot.Weapon, new(Thing(Plain), [], false, sword), (_, _) => true, _ => SessionInsertVerdict.Accepted).Failure);
+        loot.Read();
+        Refused(loot, AreaLootMoves.Give(loot.Session, refusing, loot.Body, "kit:3", null, null), SessionInsertVerdict.TooHeavy, GameSessionOwner.TooHeavyMessage, loot.Body, 0);
+        Assert.AreEqual((EquipmentSlot.Weapon, "kit:3"), loot.Session.QueryEquipment().Worn.Select(worn => (worn.Slot, worn.Entity)).Single());
     }
 
     [TestMethod]
