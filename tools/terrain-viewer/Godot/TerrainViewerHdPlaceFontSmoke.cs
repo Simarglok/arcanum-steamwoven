@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
         {
             AreaHdFontSource.PackFile => files?.Read(place.Art).Status == HdPackFontStatus.Found, AreaHdFontSource.PackFrames => pack is not null, _ => true,
         };
-        var expected = new[] { place.Variant(place.Default)!, place.Variant(place.Fallback)! }.First(Has);
+        var expected = new[] { place.Variant(place.Default)!, place.Variant(place.Fallback)!, place.Variant(AreaHdFontPlaces.OriginalId)! }.First(Has);
         var drawn = font.Drawn();
         require((drawn?.Id ?? AreaHdFontPlaces.OriginalId) == expected.Id, $"{place.Art} {place.ArtName} is drawn by {expected.Id}, not by {drawn?.Id ?? "the original"}");
         var original = new AreaArtFont(frames, allowHd: false);
