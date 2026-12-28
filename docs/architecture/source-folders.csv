@@ -458,6 +458,7 @@ Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
 Session,SessionObject*.cs,Objects
+Session,SessionPeaceFacts.cs,Ai
 Session,SessionRestore*.cs,Saves
 Session,SessionSoundCues.cs,Sound
 Session,SessionSpell*.cs,Magic
