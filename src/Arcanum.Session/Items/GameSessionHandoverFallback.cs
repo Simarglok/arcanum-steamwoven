@@ -57,7 +57,7 @@ public sealed partial class GameSessionOwner
             runs ??= new(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = removal.Complexity }, wearer) { NpcTriggerer = removal.Npc is not null, ItemInNpcList = removal.Npc };
             if (runs.Failure == GameSessionFailure.None) runs.Run(point, item, removal.Triggerer, null);
         }, (_removingAtLine, _destroyAskedAtLine), out var asked);
-        if (left && asked) { DestroyObject(item); Revise(); }
+        if (asked && !IsItemDestroyed(item)) { DestroyObject(item); Revise(); }
         else if (left) settle();
         var ended = runs is null ? new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version) : AtLineEnded(runs, item, null, null, left ? _revision : started);
         return ended with { ItemSpells = spells.Steps };
