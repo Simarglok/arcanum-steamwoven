@@ -49,7 +49,7 @@ another method under a new name, or a list walked by hand, is not found.
 | `AreaInventoryHost.Weight` | an item taken from a companion had no weight in the list |
 | a refused hand-over in a dialog | the item of a companion had no cell to lie on; at home it lay on the cell of the map's data, not where the companion stood (ARC-WORLD-5887) |
 | `AreaRestockHost.Wielder` | an item the companion picked up on another map was judged by its type, not by its own state |
-| `AreaRestockHost.Schedule`, `Persistent`, `GameSessionOwner.FireRestock`, `RegenerateInventory` (ARC-WORLD-5892) | the goods of a companion dismissed on another map were never restocked there |
+| `AreaRestockHost.Schedule`, `Persistent`, `RestockDomain.Fire`, `GameSessionOwner.RegenerateInventory` (ARC-WORLD-5892) | the goods of a companion dismissed on another map were never restocked there |
 | `GameSessionOwner.PlacedDestroyed` | the goals of a destroyed companion ran on |
 | `AreaUseScriptHost.Companion`, `WorldAssembly.ScriptNpcBuild`, `ScriptNpcWorn` | a script that named the body of a dead companion found no record, no list and no combat values |
 | `AreaCombatHost.Build(runtimeMap, entity)` (ARC-SCRIPT-6309) | right for companions, but a critter the session created on the map had no combat values: no script could read, hurt, heal or transform it, and its dead or knocked-out body was drawn standing |
