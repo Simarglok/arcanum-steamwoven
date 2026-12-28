@@ -65,7 +65,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The Item Decay event (kind 25; 0x467FC0): while the host's loot window shows a container it waits a minute; otherwise an item
-    // still lying loose is deleted (0x43CCA0), in a revision of its own. Two session limits postpone it instead (a minute, reported as
+    // still lying loose or in a junk pile is deleted (0x43CCA0), in a revision of its own. Two session limits postpone it instead (a minute, reported as
     // Postponed): a seed item whose map's seed is not attached yet (its place is unknown), and a deletion the saved deleted-item budget
     // (MaxDurabilityRecords) cannot hold.
     internal GameEventHandlerOutcome FireItemDecay(GameEventFiring firing)
@@ -73,7 +73,7 @@ public sealed partial class GameSessionOwner
         var entity = firing.Event.Payload.Entities[0];
         var map = new SessionMapId(entity.Map);
         var shows = PassWorldAs<ISessionLootWindowWorld>() is { LootWindowShowsContainer: true };
-        var loose = LiesLoose(map, entity.Code);
+        var loose = _mapPiles.Holds(entity.Code) ? _mapPiles.Lies(map, entity.Code) : LiesLoose(map, entity.Code);
         var decays = loose != false && ItemDecayRules.Decays(false, NoDecay(entity.Code) ? ItemDecayRules.NoDecayFlag : 0, ItemDecayPlace.Loose);
         var step = ItemDecayRules.Fire(shows, decays);
         var postponed = step == ItemDecayStep.Destroy && (loose is null ||

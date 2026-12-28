@@ -189,6 +189,7 @@ public sealed partial class GameSessionOwner
         if (kind == SessionHolderKind.Container) _inventory.AddToContainer(to, added);
         else _inventory.AddToNpc(to, added);
         StoreInsertPlace(to, item, container: kind == SessionHolderKind.Container);
+        _mapPiles.Entered(to, item);
         MarkCheckWield(from);
         if (kind == SessionHolderKind.Npc) MarkCheckWield(to);
     }

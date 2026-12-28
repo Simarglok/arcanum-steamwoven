@@ -133,6 +133,18 @@ public partial class ViewerToolsApp
         OpenContainer(target!);
         Require(InventoryOpen && ContainerLootOpen && _inventoryPanel!.Holder == candidate.Entity, "the loot window opens on the pile");
         TakeAllFromBody();
+        // An item given back to the pile gets its decay event, and loses it when it is taken again (0x461CA0, ledger ID4).
+        bool? decays = null;
+        if (before.FirstOrDefault(item => session.QueryPcInventory().Any(held => held.Entity == item)) is { } returned)
+        {
+            var given = AreaLootMoves.Give(session, _inventoryHost, candidate.Entity, returned, null, null);
+            Require(AreaInventoryHost.Moved(given), $"an item goes back into the pile ({given.Failure})");
+            decays = session.QueryItemDecays().Any(decay => decay.Entity == returned);
+            Require(decays == !map.Seed.Items.First(item => item.Entity == returned).Facts.NoDecay, "an item given to the pile decays unless it carries the flag");
+            var again = _inventoryHost.Loot(session, candidate.Entity, returned);
+            Require(AreaInventoryHost.Moved(again), $"and is taken again ({again.Failure})");
+            Require(!session.QueryItemDecays().Any(decay => decay.Entity == returned), "a taken item has no decay event");
+        }
         var left = session.QueryMapInventory(mapId)!.Holders.First(h => h.Entity == candidate.Entity).Items.Count;
         Require(AreaContainerLoot.Lootable(session, map, candidate.Entity), "the pile stays while the window shows it");
         var keyGone = targets.Gone(session).Contains(candidate.Row.Key);
@@ -145,7 +157,7 @@ public partial class ViewerToolsApp
         Require(left != 1 || lying + session.QueryJunkPiles().Count(p => p.Items.Any(i => before.Contains(i.Entity))) >= 1, "the last item lies on the pile's cell");
         GD.Print("ARC-DEV-310 native-smoke map-pile PASS " + System.Text.Json.JsonSerializer.Serialize(new
         {
-            Map = _readyMapName, Pile = candidate.Entity, Items = before.Length, Left = left, Dissolved = dissolved, Lying = lying,
+            Map = _readyMapName, Pile = candidate.Entity, Items = before.Length, GivenDecays = decays, Left = left, Dissolved = dissolved, Lying = lying,
             Parity = "NOT_VERIFIED (rules read in the original executable; no original-runtime run)",
         }));
     }
