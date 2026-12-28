@@ -234,8 +234,8 @@ public sealed class AreaRestockHost
     /// ARC-MAGIC-1561 (ledger RM3c, IE5, EQ12): the carried light of an NPC whose worn items the session recalculated, as the light recalculation 0x467E80 leaves it: the largest size of its worn items' light flags, each shrunk by its power ratio against the
     /// NPC's aptitude (<see cref="Arcanum.Simulation.Equipment.EquipmentRules.Light"/>); <see cref="Arcanum.Data.Lighting.CarriedLightSize.None"/> when no worn item gives any. The original recalculates when an item with light flags is wielded or unwielded
     /// and in the rewield a magick or tech point write runs (0x465530), and leaves the light as saved for any other item. Steamwoven reads the NPC as recalculated when the session dressed it (its worn record: the regeneration's and the AI gate's wields)
-    /// or wrote its magick or tech points (TraitIdx stat 22 or 23), and then only when a worn item has light flags now, or one worn at load had (a light that comes from no worn item stays as saved). The light is derived once for each such change (ARC-RENDER-5731:
-    /// <see cref="GameSessionOwner.QueryNpcWearStamp"/>), with the NPC's aptitude then, as the original stores the size it computed at the event; a host made anew (a map change, a load) derives it again. Null: the saved light stands (the NPC was not recalculated, or has no light item now or at load), and for an NPC the
+    /// or wrote its magick or tech points (TraitIdx stat 22 or 23), and then only when a worn item has light flags now, or one worn at load had, or one the session dressed it in since had (<see cref="GameSessionOwner.QueryNpcWoreLight"/>, ARC-RENDER-6242; else a light that comes from no worn item stays as saved). The light is derived once for each such change (ARC-RENDER-5731:
+    /// <see cref="GameSessionOwner.QueryNpcWearStamp"/>), with the NPC's aptitude then, as the original stores the size it computed at the event; a host made anew (a map change, a load) derives it again. Null: the saved light stands (the NPC was not recalculated, or had no light item at load or since), and for an NPC the
     /// restock does not know (no wielder). ARC-RENDER-5731: the light belongs to the object, so its list is the one of the attached map that lists it (<see cref="GameSessionOwner.QueryNpcHolder"/>: the shown map's first, else the home map's of a companion
     /// carried here).
     /// </summary>
@@ -279,10 +279,10 @@ public sealed class AreaRestockHost
         var carries = worn.Any(item => item.Light != 0);
         if (!carries)
         {
-            // The light the load gave from a worn item (the seed's worn rows) is cleared when that item left; a light of no worn item stays.
+            // The light the load gave from a worn item (the seed's worn rows) is cleared when that item left. ARC-RENDER-6242: so is a light of no worn item once the session dressed the NPC in a light item (0x467CB0, 0x467E80); else that one stays.
             var atLoad = found.Holder.Items.Any(entity => found.Map.Seed.Items.FirstOrDefault(row => row.Entity == entity) is { Facts.Worn: true } row &&
                 wielder.Items(new(row.Entity, row.Facts)) is { } facts && facts.Item.Light != 0);
-            if (!atLoad) return (known, null);
+            if (!atLoad && !_session.QueryNpcWoreLight(npc)) return (known, null);
         }
         return (known, Size(Arcanum.Simulation.Equipment.EquipmentRules.Light(worn, wielder.Chooser.MagickTechAptitude)));
     }

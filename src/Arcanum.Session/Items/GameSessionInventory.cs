@@ -310,6 +310,10 @@ public sealed class SessionInventoryState
     /// order: the wield hooks wrote their body art then, so it stays what the worn item (or none) gives even once the slot holds again what the map data lists. An older save holds none.</summary>
     public IReadOnlyList<string> NpcBodyArt { get; init; } = [];
 
+    /// <summary>The NPCs the session dressed in an item with light flags, by entity in ordinal order: the light recalculation 0x467E80 wrote their light fields
+    /// then, so an NPC that wears no light item any more is dark and does not get the light of its map data back (ARC-RENDER-6242, schema 116, ledger RM3d). An older save holds none.</summary>
+    public IReadOnlyList<string> NpcWornLight { get; init; } = [];
+
     /// <summary>ARC-RES-1441 (schema 95): the slots the arrangement at the open of a loot, steal or See Contents window gave the items of seed holders, by holder entity in ordinal order
     /// (<c>InventoryDomain.SlotsOf</c>); no row is empty.</summary>
     public IReadOnlyList<SessionHolderSlots> HolderSlots { get; init; } = [];
