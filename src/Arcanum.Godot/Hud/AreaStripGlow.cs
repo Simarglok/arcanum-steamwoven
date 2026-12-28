@@ -33,7 +33,7 @@ public static class StripGlow
 }
 
 /// <summary>
-/// The light of the columns and the burning tubes on the kit's strip (<see cref="StripGlowRules"/>): a shader on the view that draws the strip raises each pixel by the light that falls on it times the pixel's own colour, so
+/// The light of the columns and the burning tubes on the kit's strip (<see cref="StripGlowRules"/>): a shader on the view that draws the strip raises each pixel by the light that falls on it times the pixel's own colour (the blue of the fatigue column raises blue alone, up to a limit), so
 /// brass, glass and grain show in the light and black stays black. Nothing lies over the strip: what stands on it (numbers, icons, buttons, rings, the message window's text) is drawn by other views and is not lit.
 /// The vials' own views have it too, for the empty glass over the liquid; the liquid itself keeps its pixels. The shader's numbers are written only when one of them changed; without light the view has no shader. (ARC-UI-5807)
 /// </summary>
