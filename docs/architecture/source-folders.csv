@@ -464,6 +464,7 @@ Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionTraitArt.cs,Magic
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
+Session,StaleGoldHandles.cs,Items
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -550,6 +551,7 @@ Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
+Godot,QuantityIcons.cs,Interface
 Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher

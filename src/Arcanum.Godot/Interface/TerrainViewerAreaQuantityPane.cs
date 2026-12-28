@@ -18,8 +18,7 @@ public partial class TerrainViewerApp
 
     private protected AreaQuantityPaneView? _quantityPaneView;
     private (object? Art, object? Font)? _quantityPaneShown;
-    private (object? Move, object? Icons)? _quantityIconKey;
-    private Texture2D? _quantityIcon;
+    private readonly QuantityIcons _quantityIcons = new();
     private protected bool _quantityPaneHiddenForCapture;
     private protected PanelContainer? _quantityRowHost;
     private protected int _quantityPanePressesForSelfTest;
@@ -54,7 +53,7 @@ public partial class TerrainViewerApp
             _quantityPaneShown = stamp;
             _quantityPaneView.Bind(new(First(Art(QuantityPaneRules.BackgroundArt)), [.. QuantityPaneRules.Buttons.Select(button => Art(button.Art))], font));
         }
-        _quantityPaneView.SetState(bar.Count, QuantityIcon());
+        _quantityPaneView.SetState(bar.Count, _quantityMove is { } move && _hotkeyItemIcons is { } icons ? _quantityIcons.Of(move, move.Kind.Type, icons, () => QuantityAmmoType(move)) : null);
     }
 
     /// <summary>ARC-UI-2615: while the quantity window asks, the diagnostic row stands on the bottom strip's message window (made with the pane, so over it), on a black ground; under the original's pane it is
@@ -94,36 +93,12 @@ public partial class TerrainViewerApp
         }
     }
 
-    // The kind's icon (0x551210): gold, or an ammunition type 0..3 (the type of the stack's line); an item art of place 2 read through the content stack.
-    private Texture2D? QuantityIcon()
+    // The type of the stack asked about: a line of the inventory that does not read yet is looked for again next frame.
+    private (bool Read, int? Type) QuantityAmmoType(AreaQuantityMove move)
     {
-        if (_quantityMove is not { } move || _hotkeyItemIcons is not { } icons) return null;
-        var key = ((object?)move, (object?)icons);
-        if (_quantityIconKey == key) return _quantityIcon;
-        _quantityIcon = null;
-        uint? aid = null;
-        if (move.Kind.Type == SessionItemType.Gold) aid = QuantityPaneRules.IconArtId(true, 0);
-        else if (move.Kind.Type == SessionItemType.Ammo)
-        {
-            int? ammoType = move.AmmoType;
-            if (move.BarterSell is null)
-            {
-                var view = InventoryView(move.Holder);
-                var line = view.Loot.Concat(view.Pc).FirstOrDefault(l => l.Entity == move.Item);
-                // A line that does not read yet is looked for again next frame; a type the pane leaves unset (4, 5) stays unset.
-                if (line is null) return null;
-                ammoType = line.StackAmmoType;
-            }
-            if (ammoType is { } type) aid = QuantityPaneRules.IconArtId(false, type);
-        }
-        _quantityIconKey = key;
-        if (aid is { } id)
-        {
-            var (frame, detail) = icons.PaperFrame(id);
-            GD.Print($"ARC-UI-1884 quantity icon aid=0x{id:X8} {(frame is null ? "not read" : $"{frame.Width}x{frame.Height}")} {detail}");
-            if (frame is not null) _quantityIcon = ItemPictures.Texture(frame);
-        }
-        return _quantityIcon;
+        if (move.BarterSell is not null) return (true, move.AmmoType);
+        var view = InventoryView(move.Holder);
+        return view.Loot.Concat(view.Pc).FirstOrDefault(l => l.Entity == move.Item) is { } line ? (true, line.StackAmmoType) : (false, null);
     }
 
     /// <summary>ARC-UI-5598 (ledger CHW29): a press on a button, and each repeat while it is held: the press sound, and up and down count by one (at 0 and at the largest count nothing changes).</summary>
