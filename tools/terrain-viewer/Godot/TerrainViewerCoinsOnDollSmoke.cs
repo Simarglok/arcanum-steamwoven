@@ -39,9 +39,14 @@ public partial class ViewerToolsApp
         await Frames(8);
         if (System.Environment.GetEnvironmentVariable("ARC_COINS_ON_DOLL_CAPTURE") is { Length: > 0 } capture)
         {
+            // The stage hides the interface bars; the message window is in them.
+            var bars = _gameBarForSelfTest;
+            _gameBarForSelfTest = true;
+            await Frames(4);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             using var shot = GetViewport().GetTexture().GetImage();
             Require(shot.SavePng(capture) == Error.Ok, "the capture is saved");
+            _gameBarForSelfTest = bars;
         }
         Require((session.QueryGold(), Lying()) == (gold, units) && grid.Held is null, "the coins stay with the body");
         Require(_itemRefusalMessagesPosted == posted + 1, $"the line is posted once, not {_itemRefusalMessagesPosted - posted} times: {_inventoryStatus}");
