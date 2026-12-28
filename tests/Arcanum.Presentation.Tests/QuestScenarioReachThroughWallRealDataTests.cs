@@ -31,17 +31,19 @@ public sealed class QuestScenarioReachThroughWallRealDataTests
         Assert.IsTrue(world.Actions.Adapter.StepTowardClear(opened.Container.Entity));
     }
 
-    // The container stands in a locked house and the hero outside its wall.
+    // The container stands in a locked house and the hero outside, beside its wall or some tiles off: he walks up to the wall and the order ends (ledger R6276-2).
     [TestMethod, TestCategory("RealData")]
-    [DataRow(RuleMode.Original)]
-    [DataRow(RuleMode.Steamwoven)]
-    public void A_click_from_outside_a_locked_house_does_not_open_a_container_in_it(RuleMode rules)
+    [DataRow(RuleMode.Original, 102701, 116853)]
+    [DataRow(RuleMode.Steamwoven, 102701, 116853)]
+    [DataRow(RuleMode.Original, 102701, 116847)]
+    [DataRow(RuleMode.Steamwoven, 102701, 116847)]
+    public void A_click_from_outside_a_locked_house_does_not_open_a_container_in_it(RuleMode rules, int x, int y)
     {
-        if (Open(rules, new(1604, 1824), new(102700, 116854), new(102701, 116853)) is not { } opened) return;
+        if (Open(rules, new(1604, 1824), new(102700, 116854), new(x, y)) is not { } opened) return;
         using var world = opened.World;
         world.ClickContainer(opened.Container);
         world.Frames(300);
-        Assert.AreEqual((0, new CellCoord(102701, 116853)), (Opened(opened), world.HeroCell));
+        Assert.AreEqual((0, 1), (Opened(opened), AiExecutorRules.Distance(world.HeroCell, new(102700, 116854))), $"{world.HeroCell}");
         Assert.IsNull(world.Actions.Runs.UseRun, "the order ended");
     }
 
@@ -57,7 +59,6 @@ public sealed class QuestScenarioReachThroughWallRealDataTests
         var container = world.Containers().Single(c => c.Row.WorldX == at.X && c.Row.WorldY == at.Y);
         Assert.IsTrue(world.Actions.Place(stand), "the hero's cell");
         world.Frames(2);
-        Assert.AreEqual(1, AiExecutorRules.Distance(stand, at), "beside the container");
         return (world, container);
     }
 }

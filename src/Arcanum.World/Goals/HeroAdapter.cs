@@ -226,7 +226,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
-    // ARC-WORLD-4588: goal 38 takes its range once, then it and MoveNear test distance alone.
+    // ARC-WORLD-4588: goal 38 takes its range once, then it and MoveNear test the distance and the use rule from the hero's cell.
     // A nearby exit behind a blocked step needs the exact stand tile. Once usable, the current
     // tile satisfies even that zero range. The goal keeps the clicked key and RequestUse checks
     // the real step again. With no safe route leave the ordinary refusal in place.
@@ -260,20 +260,19 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range, Func<CellCoord, bool>? accept = null) =>
         ApproachCell(grid, _live.RouteSource(grid), _live.Session?.Rules.Navigation.FarClickDoesNotMove != true, x, y, range, accept);
 
-    /// <summary>The cell the hero walks to for a use or an approach of the target at the world cell (x, y): the approach cell from which the range test's step passes (0x425840, ledger R6350), so that no walk ends with a wall between.
-    /// Null when no such cell is reached: a target inside a closed room is not taken from outside. To a door on blocked ground the hero walks in Original too, though it is not worked there: the original's path to a target of range 2 leaves the
-    /// step onto the target's tile untested, the one to a container or a creature does not (0x427990).</summary>
+    /// <summary>The cell the hero walks to for a use or an approach of the target at the world cell (x, y): the approach cell from which the range test's step passes (0x425840, ledger R6350), so that the hero goes round to a target behind
+    /// a wall. When no such cell is reached, any approach cell: the hero walks up to the target as in the original (the second plan of 0x427990, ledger R6276-2) and its order ends there, or a talk begins on the next click.</summary>
     public CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal = false)
     {
         var source = _live.RouteSource(grid); var target = grid.Chart.ToChart(new(x, y));
-        return ApproachCell(grid, x, y, range, cell => ReachStepClear(source, cell, target, portal, onGround: !portal));
+        return ApproachCell(grid, x, y, range, cell => ReachStepClear(source, cell, target, portal)) ?? ApproachCell(grid, x, y, range);
     }
 
     // The step half of the range test, as AreaAiHost.FirstStepClear asks it for an NPC (ledger R6350): a wall, beside the target too, and in Original blocked terrain under the target. A door that is the target itself never counts; the first step meets it only from the neighbouring tile.
-    private bool ReachStepClear(AreaRouteSource source, CellCoord from, CellCoord target, bool portal, bool onGround = true)
+    private bool ReachStepClear(AreaRouteSource source, CellCoord from, CellCoord target, bool portal)
     {
         var rules = _live.Session?.Rules.Navigation;
-        return source.RangeStepClear(from, target, rules?.RangeTestPassesLockedDoors == true || portal && AiExecutorRules.Distance(from, target) <= 1, onGround && rules?.HeroRangeTestRefusesBlockedGround == true);
+        return source.RangeStepClear(from, target, rules?.RangeTestPassesLockedDoors == true || portal && AiExecutorRules.Distance(from, target) <= 1, rules?.HeroRangeTestRefusesBlockedGround == true);
     }
 
     // ---- the turn (goal 53) ----

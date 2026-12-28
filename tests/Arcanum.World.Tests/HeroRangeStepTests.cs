@@ -85,8 +85,6 @@ public sealed class HeroRangeStepTests
         Assert.AreEqual((false, true), Both(Source(blockedTile: Ahead(2))));
         Assert.AreEqual((false, true), Both(Source(blockedTile: Ahead(1)), Ahead(1)));
         Assert.AreEqual((false, false), Both(Source(Edge(portal: false), blockedTile: Ahead(1)), Ahead(1)), "a wall counts all the same");
-        Assert.IsNull(Reach(RuleMode.Original, Source(blockedTile: Ahead(3)), Ahead(3), 1));
-        Assert.IsNotNull(Reach(RuleMode.Steamwoven, Source(blockedTile: Ahead(3)), Ahead(3), 1));
     }
 
     [TestMethod]
@@ -98,9 +96,11 @@ public sealed class HeroRangeStepTests
         var walled = Source(Edge(portal: false));
         var cell = Reach(rules, walled, Ahead(1), 1);
         Assert.IsTrue(cell is { } round && round != Walker && walled.RangeStepClear(round, Ahead(1), passesDoors: true), $"{cell}");
-        // Walls on every side of the target's tile: no cell reaches it.
+        // Walls on every side of the target's tile: no cell reaches it, and the hero walks up to it all the same.
         var closed = Source(Enumerable.Range(0, 4).Select(side => (Ahead(1), side * 2 + 1, AreaStepEdgeRule.Block, false)));
-        Assert.IsNull(Reach(rules, closed, Ahead(1), 1));
+        Assert.AreEqual(Walker, Reach(rules, closed, Ahead(1), 1));
+        closed = Source(Enumerable.Range(0, 4).Select(side => (Ahead(4), side * 2 + 1, AreaStepEdgeRule.Block, false)));
+        Assert.IsTrue(Reach(rules, closed, Ahead(4), 1) is { } near && near != Walker && AiExecutorRules.Distance(near, Ahead(4)) == 1);
     }
 
     [TestMethod]

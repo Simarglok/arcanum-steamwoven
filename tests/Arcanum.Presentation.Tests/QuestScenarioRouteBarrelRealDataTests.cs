@@ -75,9 +75,9 @@ public sealed class QuestScenarioRouteBarrelRealDataTests
                 var startWorld = chart.ToWorld(start);
                 Assert.IsTrue(world.Actions.Place(new(checked((int)startWorld.X), checked((int)startWorld.Y))), $"the hero is placed on {start}");
                 var fromStart = Reach(start);
-                // A cell a living critter stands on is no goal of the walk (ledger DC2), so it is no part of the shortest route.
+                // A cell a living critter stands on is no goal of the walk (ledger DC2), so it is no part of the shortest route, nor is a cell with a wall between it and the barrel (ledger R6350).
                 var goals = world.Actions.RouteSource(Grid());
-                var best = nearBarrel.Where(c => fromStart.ContainsKey(c) && !goals.GoalHoldsCritter(c)).Select(c => fromStart[c]).DefaultIfEmpty(-1).Min();
+                var best = nearBarrel.Where(c => fromStart.ContainsKey(c) && !goals.GoalHoldsCritter(c) && goals.RangeStepClear(c, center, passesDoors: false)).Select(c => fromStart[c]).DefaultIfEmpty(-1).Min();
                 Assert.IsTrue(best >= 0, $"a cell next to the barrel at {center} is reachable from {start}");
                 var seen = world.Log.Events.Count;
                 bool Opened() => world.Log.Events.Skip(seen).Any(e => e.Event.Kind == "container-open" && e.Event.Subject == target.Entity);

@@ -846,6 +846,19 @@ public sealed class HeroTalkGoalsTests
     }
 
     [TestMethod]
+    public void AnOrderWithAWallAllRoundTheTargetEndsBesideItAndATalkBeginsOnTheNextClick()
+    {
+        var w = new World { Npc = new(15, 10), Range = 1, Walled = true };
+        Drive(UseRun(GoalType.UseContainer), w);
+        CollectionAssert.AreEqual(new[] { "step 11,10", "step 12,10", "step 13,10", "step 14,10" }, w.Log);
+        w = new World { Npc = new(15, 10), Walled = true };
+        Drive(Run(), w);
+        Assert.AreEqual((new CellCoord(14, 10), false), (w.At, w.Log.Contains("dialog " + Npc)));
+        Drive(Run(), w);
+        Assert.AreEqual("dialog " + Npc, w.Log[^1]);
+    }
+
+    [TestMethod]
     public void AnApproachThatArrivesBehindAWallGoesOnToAClearCell()
     {
         var w = new World { Npc = new(13, 10), Range = 1, WalledFrom = { new(12, 10) } };
