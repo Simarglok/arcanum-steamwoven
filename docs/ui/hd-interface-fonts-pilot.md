@@ -39,9 +39,6 @@ diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and 
 whose ink is 69 to 86 % of the original's, and a higher factor for 327 (82 % today). S first drops the haze: cover up to 16 of 255 goes, from 48 on it is unchanged. More than two
 of its pixels away from a letter the haze is nearly all below 16; without the cut the gain showed it as a pale rim.
 
-The repair of S for 327 belongs to the wiring task: the double bar of `A a H h`, the shape of `@` and the diamond dots of ``i j ! ? . , : ; ' "`` come back, drawn after the original's frames as a local
-correction of the Codex drawing, never by copying outlines from the Morpheus file.
-
 ## The typefaces behind the original's bitmaps
 
 Judgements from the shapes; the file name is only a lead. For 27, 327 and 171 the font itself was compared afterwards and [confirmed](#each-character-against-the-original). Compared by eye with the original's alphabet at 3 to 5 times its size.
