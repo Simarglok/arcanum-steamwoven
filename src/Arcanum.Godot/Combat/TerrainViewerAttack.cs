@@ -618,13 +618,13 @@ public partial class TerrainViewerApp
     /// ARC-COMBAT-2736: a Shift use, loot or pickup out of reach ended at its first step (no-walk flag 0x100, GT148/GT213; the original says nothing). The status line that said the goal started says the hero stays where it is
     /// (the portal notice for a door or window, the inventory line for a loot or pickup, the use line for any other trigger object).
     /// </summary>
-    internal void HeroClickNoWalkEnds(Arcanum.Simulation.Goals.GoalType goal, string target)
+    internal void HeroClickNoWalkEnds(Arcanum.Simulation.Goals.GoalType goal, string target, string why = "Shift: no walk")
     {
         var line = goal switch
         {
-            Arcanum.Simulation.Goals.GoalType.PickupItem => "Shift: no walk, the pickup ended before the item was reached",
-            Arcanum.Simulation.Goals.GoalType.UseContainer => "Shift: no walk, the looting ended before the target was reached",
-            _ => "Shift: no walk, the use ended before the target was reached",
+            Arcanum.Simulation.Goals.GoalType.PickupItem => $"{why}, the pickup ended before the item was reached",
+            Arcanum.Simulation.Goals.GoalType.UseContainer => $"{why}, the looting ended before the target was reached",
+            _ => $"{why}, the use ended before the target was reached",
         };
         if (goal is Arcanum.Simulation.Goals.GoalType.PickupItem or Arcanum.Simulation.Goals.GoalType.UseContainer) _inventoryStatus = line;
         else if (_areaDoors?.PortalOf(target) is not null) _portalNotice = line;
@@ -642,6 +642,7 @@ public partial class TerrainViewerApp
             Arcanum.Simulation.Ai.AiExecutorReason.AttackBlocked => _attackBlockedNotice ?? (goal.NoWalk ? $"Shift: the target is not in reach from here ({distance} cells)" : distance <= HeroReach(hero) ? "no clear shot at the target" : $"the target stays {distance} cells away"),
             // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at the next step (NoWalkStep): the Shift notice is the same as the attack goal's own refusal.
             Arcanum.Simulation.Ai.AiExecutorReason.NoWalkStep => $"Shift: the target is not in reach from here ({distance} cells)",
+            Arcanum.Simulation.Ai.AiExecutorReason.WindowEndsRun => "the walk ended behind the window",
             Arcanum.Simulation.Ai.AiExecutorReason.Unpaid => _attackBeginNotice ?? _turnBasedNotice,
             _ => null,
         };

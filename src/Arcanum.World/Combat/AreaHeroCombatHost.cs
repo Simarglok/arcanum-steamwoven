@@ -367,7 +367,21 @@ public sealed class AreaHeroCombatHost
     /// The PC's step charge (<see cref="AreaGridSession.StepCharge"/>): free outside a round; in one, the step's action points (walk 2,
     /// run 1) through the session; a refused charge, another participant's subturn or an inactive hero refuses the step.
     /// </summary>
-    public string? StepCharge(AdmissionKey key, MovementGait gait) => StepChargeAt(key.From, key.To, gait);
+    public string? StepCharge(AdmissionKey key, MovementGait gait) =>
+        FreeJump(key) && CanPayStep(gait) ? null : StepChargeAt(key.From, key.To, gait);
+
+    // Ledger R6352-1: a window jump is not paid in Original; the points of a step are asked for before it.
+    private bool FreeJump(AdmissionKey key) => _live.Session?.Rules.Combat.WindowJumpIsFree == true && _live.Grid?.JumpsWindow(key.From, key.To, key.Direction) == true;
+
+    private bool CanPayStep(MovementGait gait)
+    {
+        if (!InRound) return true;
+        if (_live.Session?.QueryCombatRound() is not { Actor.IsHero: true } round) return false;
+        var fatigue = _live.Session.QueryHeroLife()?.Status.Fatigue ?? 0;
+        var cost = AreaTurnBased.StepCost(gait, fatigue);
+        StorePendingCost(round, cost);
+        return TurnBasedRules.CanAfford(round.ActionPoints, cost, true, fatigue);
+    }
 
     /// <summary>
     /// ARC-WORLD-4965 (goal 5 node 5, ledger RW1): a retargeted walk's replan charge, the cost of one step at the cell the hero stands on, paid the way a step's own charge is
@@ -572,7 +586,7 @@ public sealed class AreaHeroCombatHost
             if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) != Arcanum.Data.Traversal.CardinalTraversalDisposition.Open) continue;
             if (_segmentTiles >= RealTimeCombatRules.RunSegmentTiles) StartRunSegment(_segmentStart);
             _segmentTiles++;
-            if (evidence.Gait == MovementGait.Run) CountRunStep();
+            if (evidence.Gait == MovementGait.Run && !(evidence.Assessment.WindowJump is not null && _live.Session?.Rules.Combat.WindowJumpIsFree == true)) CountRunStep();
         }
     }
 
