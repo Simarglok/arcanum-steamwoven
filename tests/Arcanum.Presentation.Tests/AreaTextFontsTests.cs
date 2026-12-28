@@ -32,6 +32,21 @@ public sealed class AreaTextFontsTests
     }
 
     [TestMethod]
+    public void The_minimum_strength_on_a_narrow_picture_keeps_its_word_and_loses_its_number()
+    {
+        var (font, _) = Font();
+        var text = AreaInventoryTexts.MinimumStrength("word", 12);
+        Assert.AreEqual("word: 12", text);
+        // The picture's width on the other party's doll, two thirds of the art's: the whole text is 33 wide, the word with its colon 21.
+        AreaArtTextPlacement On(int artWidth) => AreaTextFontLayout.Place(font, 12, AreaTooHeavyLine.TwoThirds((73, 223, 63, 85), artWidth, 99, 12), text);
+        Assert.IsTrue(On(61).Fits);
+        Assert.AreEqual(8, On(61).Lines.Single().Glyphs.Count);
+        Assert.IsFalse(On(40).Fits);
+        Assert.IsTrue(On(40).Lines.Single().Glyphs.Count is 5 or 6, "the word, its colon and the space it breaks at");
+        Assert.AreEqual(0, On(20).Lines.Count, "a picture narrower than the word has no line");
+    }
+
+    [TestMethod]
     public void A_text_is_broken_at_the_rectangles_width_and_drawn_while_the_height_takes_a_line()
     {
         var (font, _) = Font();

@@ -18,7 +18,7 @@ public partial class ViewerToolsApp
         void DropPanel() { _launcherPanel?.QueueFree(); (_launcherPanel, _launcher) = (null, null); } // the next screen gets an updater of its own
         var place = new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.WindowsX64, System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "package")).FullName,
             LauncherUpdateExchange.Product + ".exe");
-        var asked = 0;
+        var (asked, answered) = (0, 0); // the first is counted by the look's own thread
         var answer = new TaskCompletionSource<LauncherUpdateLook>();
         LauncherUpdateHost Host(int day) => new(new ViewerBuildInfo(Build(day).Commit, Build(day).Date) { Time = Build(day).Time }, place, directory, _ =>
         {
@@ -30,11 +30,25 @@ public partial class ViewerToolsApp
             await start(false);
             require(started() && _launcher is null, "the start goes straight to the game: " + why);
         }
-        async Task Answer(LauncherUpdateLook look)
+        // The look asks on a thread of its own, which a loaded machine may start late: the call is awaited before it is counted. (ARC-DEV-6462)
+        async Task Asked(string why)
         {
+            await LauncherWaitForSelfTest(() => Volatile.Read(ref asked) > answered, "the look never asked: " + why, require);
+            AskedOnce(answered + 1, why);
+        }
+        void AskedOnce(int looks, string why) => require(Volatile.Read(ref asked) == looks, $"one look at each start, {why}: asked {Volatile.Read(ref asked)} times, not {looks}");
+        // Ends once the answer was used: behind the game that is the end of its task, on the launcher the update line, which the look's end always draws again.
+        async Task Answer(LauncherUpdateLook look, string why)
+        {
+            await Asked(why);
+            const string waiting = "the look is under way";
+            var behind = _startUpdate!.Behind;
+            require(behind is null == _launcher is not null, "the look belongs to the launcher or to the game: " + why);
+            if (behind is null) _launcherPanel!._updateLine.Text = waiting;
             answer.SetResult(look);
-            if (_startUpdate?.Behind is { } behind) await behind;
-            await Frames();
+            await LauncherWaitForSelfTest(() => behind?.IsCompleted ?? _launcherPanel!._updateLine.Text != waiting, "the look did not end after its answer: " + why, require);
+            if (behind is not null) await behind;
+            AskedOnce(++answered, why);
             answer = new();
         }
 
@@ -47,19 +61,19 @@ public partial class ViewerToolsApp
         _launcherUpdatesForSelfTest = Host(27);
 
         await Straight("before the answer came");
-        await Frames();
-        require(asked == 1 && _startUpdate!.Behind is { IsCompleted: false } && Stored().FoundUpdate is null, $"the look runs behind the game, once: {asked}");
-        await Answer(new(LauncherUpdateStatus.NoAnswer));
-        require(asked == 1 && Stored().FoundUpdate is null, "no answer changes nothing");
+        await Asked("behind the game");
+        require(_startUpdate!.Behind is { IsCompleted: false } && Stored().FoundUpdate is null, "the look runs behind the game and remembers nothing before its answer");
+        await Answer(new(LauncherUpdateStatus.NoAnswer), "no answer");
+        require(Stored().FoundUpdate is null, "no answer changes nothing");
         await Straight("still nothing found");
-        await Answer(new(LauncherUpdateStatus.Done, Build(28)));
-        require(asked == 2 && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), false) && _launcher is null, "a newer build is remembered and the game goes on");
+        await Answer(new(LauncherUpdateStatus.Done, Build(28)), "a newer build");
+        require(Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), false) && _launcher is null, "a newer build is remembered and the game goes on");
 
         await start(false);
-        await Frames();
+        await Asked("on the launcher");
         require(!started() && _launcher is { Reason: LauncherShowReason.NewBuild, CanPlay: true } && _launcherPanel is { IsOpen: true, Update.State: LauncherUpdateState.Offered }
-                && _launcherPanel._updateAction is { Visible: true, Text: "Download and install" } && asked == 3, "the next start opens the launcher with the offer before any answer");
-        await Answer(new(LauncherUpdateStatus.NoAnswer));
+                && _launcherPanel._updateAction is { Visible: true, Text: "Download and install" }, "the next start opens the launcher with the offer before any answer");
+        await Answer(new(LauncherUpdateStatus.NoAnswer), "no answer on the launcher");
         require(_launcherPanel!._updateAction.Visible && !Stored().FoundUpdate!.Answered, "without a network the offer stays; closing the window is no answer");
         await play();
         require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play goes on to the game and answers the offer");
@@ -69,10 +83,10 @@ public partial class ViewerToolsApp
         await play();
         require(started() && Stored().FoundUpdate == new LauncherFoundUpdate(Build(28), true), "Play after it answers the offer again");
         await Straight("the build was answered");
-        await Answer(new(LauncherUpdateStatus.Done, Build(28)));
+        await Answer(new(LauncherUpdateStatus.Done, Build(28)), "the same build");
         require(Stored().FoundUpdate!.Answered, "the same build found again stays answered");
         await Straight("still the same build");
-        await Answer(new(LauncherUpdateStatus.Done, Build(29)));
+        await Answer(new(LauncherUpdateStatus.Done, Build(29)), "a newer build than the answered one");
         require(Stored().FoundUpdate == new LauncherFoundUpdate(Build(29), false), "a newer one is not answered");
 
         DropPanel();
@@ -83,20 +97,22 @@ public partial class ViewerToolsApp
         ((Button)_launcherPanel!._contents.FindChild("Quit", owned: false)).EmitSignal(BaseButton.SignalName.Pressed);
         _quitForSelfTest = null;
         require(quits == 1 && Stored().FoundUpdate!.Answered, "Quit answers the offer too");
-        await Answer(new(LauncherUpdateStatus.Done));
+        await Answer(new(LauncherUpdateStatus.Done), "a withdrawn build");
         require(Stored().FoundUpdate is null && _launcher!.Settings.FoundUpdate is null && !_launcherPanel._updateAction.Visible, "a withdrawn build is forgotten");
 
         DropPanel(); // the stand-in for Quit left the screen open
         Store(settings => settings with { FoundUpdate = new(Build(29), false), LookForUpdates = false });
-        asked = 0;
         await Straight("the option is off");
-        require(asked == 0 && _startUpdate!.Behind is null, "with the option off nothing is asked");
+        require(_startUpdate!.Behind is null, "with the option off nothing is asked");
+        AskedOnce(answered, "with the option off");
         Store(settings => settings with { LookForUpdates = true });
         _launcherUpdatesForSelfTest = Host(29);
         await Straight("the build is installed");
         require(Stored().FoundUpdate is null, "an installed build is forgotten");
-        await Answer(new(LauncherUpdateStatus.Done, Build(29)));
+        await Answer(new(LauncherUpdateStatus.Done, Build(29)), "the installed build");
         require(Stored().FoundUpdate is null, "and not found again");
+        await Frames();
+        AskedOnce(answered, "in the whole step");
 
         DropPanel();
         _launcherUpdatesForSelfTest = null;

@@ -63,6 +63,16 @@ public sealed class HdOptimizedCache
         }
     }
 
+    /// <summary>The bytes of one level of a whole chain of a <paramref name="width"/> × <paramref name="height"/> image (level 0 is the full size).</summary>
+    public static byte[] Level(ReadOnlySpan<byte> chain, int width, int height, int level)
+    {
+        if (chain.Length != MipBytes(width, height)) throw new ArgumentException("not a whole mip chain of this size", nameof(chain));
+        if (level < 0 || level >= MipLevels(width, height)) throw new ArgumentOutOfRangeException(nameof(level));
+        var at = 0;
+        for (; level > 0; level--) { at += width * height * 4; width = Math.Max(1, width >> 1); height = Math.Max(1, height >> 1); }
+        return chain.Slice(at, width * height * 4).ToArray();
+    }
+
     private static bool IsSha(string sha) => sha.Length == 64 && sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     public string PathFor(string pngSha256)

@@ -633,7 +633,7 @@ public sealed class SessionCritterCombat
         var armour = DollRatings.Armour(armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic);
         return new(damage, armour, worn.ContainsKey(EquipmentSlot.Weapon) && DollRatings.TooHeavy(values.Weapon.MinimumStrength, values.Combatant.Strength))
         {
-            Detail = new(effectiveness, DollRatings.Ranges(values.Weapon, values.Combatant.DamageBonus, values.Skill), armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic),
+            WeaponMinimumStrength = values.Weapon.MinimumStrength, Detail = new(effectiveness, DollRatings.Ranges(values.Weapon, values.Combatant.DamageBonus, values.Skill), armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic),
         };
     }
 
@@ -722,6 +722,9 @@ public sealed record SessionNpcAttackValues(Combatant Combatant, CombatWeapon We
 /// </summary>
 public sealed record SessionDollRatings(int Damage, int Armour, bool WeaponTooHeavy)
 {
+    /// <summary>The minimum strength the weapon asks of its wearer, which <see cref="WeaponTooHeavy"/> compares and the line on a too heavy weapon prints. (0x465E90, ledger R6331-1)</summary>
+    public int WeaponMinimumStrength { get; init; }
+
     /// <summary>ARC-UI-1924 (ledger IW46): the values behind the two ratings that the weapon and armour stat lines print (0x556220, 0x5566B0); null when the reader gave none.</summary>
     public SessionDollDetail? Detail { get; init; }
 }

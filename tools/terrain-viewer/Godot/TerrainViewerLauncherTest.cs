@@ -42,13 +42,13 @@ public partial class ViewerToolsApp
     private static readonly TimeSpan LauncherWaitLimit = TimeSpan.FromSeconds(30);
 
     /// <summary>Lets frames pass until <paramref name="done"/>; after <see cref="LauncherWaitLimit"/> it fails and names <paramref name="what"/>
-    /// and the screen's lines.</summary>
+    /// and the screen's lines, if the screen was ever shown.</summary>
     private async Task LauncherWaitForSelfTest(Func<bool> done, string what, Action<bool, string> require)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (!done())
         {
-            require(clock.Elapsed < LauncherWaitLimit, $"{what} (waited {LauncherWaitLimit.TotalSeconds:0} s): {string.Join(" | ", _launcherPanel!.LinesForSelfTest())}");
+            require(clock.Elapsed < LauncherWaitLimit, $"{what} (waited {LauncherWaitLimit.TotalSeconds:0} s): {string.Join(" | ", _launcherPanel?.LinesForSelfTest() ?? [])}");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
     }

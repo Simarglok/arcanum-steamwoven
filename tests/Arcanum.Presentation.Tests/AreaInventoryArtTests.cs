@@ -56,6 +56,18 @@ public sealed class AreaInventoryArtTests
     }
 
     [TestMethod]
+    public void TheMinimumStrengthLineLiesOnTheBottomEdgeOfThePictureAsDrawn()
+    {
+        // The hero's weapon slot, a picture of 61 x 99: centred at (40, 184), its last 15 rows.
+        var slot = AreaInventoryDrag.SlotRects[Arcanum.Simulation.Equipment.EquipmentSlot.Weapon];
+        Assert.AreEqual((23, 170, 96, 128), (slot.X, slot.Y, slot.Width, slot.Height));
+        Assert.AreEqual((40, 184 + 99 - 15, 61, 15), AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(slot, 61, 99), 15));
+        // The other party's slot (73, 223, 63, 85): the picture is 40 x 66 there, the line keeps its height.
+        Assert.AreEqual((84, 232 + 66 - 15, 40, 15), AreaTooHeavyLine.TwoThirds(AreaLootArtLayout.BodySlotRects[Arcanum.Simulation.Equipment.EquipmentSlot.Weapon], 61, 99, 15));
+        Assert.AreEqual("", AreaInventoryTexts.Project("test").MinimumStrength(12), "without the game's file the project invents no word");
+    }
+
+    [TestMethod]
     public void TheRoundViewIsAnHalfScaleSquareOfTheGameViewAroundTheHolder()
     {
         // ARC-UI-054 (IW33, IW34): (11, 9) with art 233 in the player's own window, (16, 17) with art 232 in a loot window, 89 × 89;
