@@ -74,7 +74,7 @@ public static class WorldAssembly
         grid.Portals = () => portals.Passages(session);
     }
 
-    /// <summary>The NPCs of the shown map the AI host runs: the NPC holders of the map's seed with a row and a world cell that no companion of the group is and the party does not lead.</summary>
+    /// <summary>The NPCs of the shown map the AI host runs: the NPC holders of the map's seed with a row and a world cell that no companion of the group is and the hero does not lead (<see cref="Leads"/>).</summary>
     /// <param name="companions">The group's companions (their rows are the group's, not the map's).</param>
     public static List<AreaAiNpc> AiRoster(GameSessionOwner session, AreaInventoryMap map, IReadOnlySet<AreaObjectKey> companions)
     {
@@ -82,11 +82,14 @@ public static class WorldAssembly
         foreach (var holder in map.Seed.Holders)
         {
             if (holder.Kind != SessionHolderKind.Npc || !map.TryGetRow(holder.Entity, out var row) || companions.Contains(row.Key)
-                || session.QueryCompanion(holder.Entity).LedByPc || row.WorldX is not { } x || row.WorldY is not { } y) continue;
+                || Leads(session, holder.Entity) || row.WorldX is not { } x || row.WorldY is not { } y) continue;
             npcs.Add(new(holder.Entity, row, new(checked((int)x), checked((int)y))));
         }
         return npcs;
     }
+
+    /// <summary>Whether the hero leads the NPC now, following or waiting. A dead one is led no more: the kill takes it off the leader's followers (ledger CW12), while the session's party order keeps it.</summary>
+    public static bool Leads(GameSessionOwner session, string npc) => session.QueryCompanion(npc).LedByPc && !session.QueryNpcDeadByLife(npc);
 
     /// <summary>The AI host's death notice: the session tells the host of an NPC's death on <paramref name="map"/> (the focus the host writes, ARC-AI-1134).</summary>
     public static void BindKillNotice(GameSessionOwner session, AreaAiHost host, int map)

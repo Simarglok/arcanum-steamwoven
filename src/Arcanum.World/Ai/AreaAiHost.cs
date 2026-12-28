@@ -189,7 +189,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-DEV-119: only = the NPCs a window move added to a standing host (their places are restored as a built host would); null: every NPC.
     private void RestorePlaces(ISet<string>? only)
     {
-        foreach (var place in _session.QueryNpcPlaces(new SessionMapId(_scene.RuntimeMap)))
+        foreach (var place in AreaCompanionPlacement.StandingPlaces(_session, new SessionMapId(_scene.RuntimeMap)))
         {
             // ARC-WORLD-1474: a switched-off NPC keeps its place too (the object keeps its location), so switched on again it stands there; while it is off
             // the overlays hold no cell for its mover.
@@ -312,7 +312,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         // host keeps the NPCs that act, so the set stays that of the windows near the hero and the ones walking.
         foreach (var entity in _npcs.Keys.ToArray())
         {
-            if (_created.Contains(entity) || RunsBeyondFidget(entity) || Movers.Of(entity) is not null || scene.Npcs.Any(n => n.Entity == entity)) continue;
+            if (_created.Contains(entity) || scene.Npcs.Any(n => n.Entity == entity)) continue;
+            if (CompanionBody(entity)) { DropRun(entity); Movers.Remove(entity); }
+            else if (RunsBeyondFidget(entity) || Movers.Of(entity) is not null) continue;
             // A held fidget keeps no NPC: it goes with the NPC (its overlay runs stay), and a window that holds it again inserts it anew.
             EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); _npcs.Remove(entity);
         }

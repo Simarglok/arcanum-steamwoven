@@ -82,14 +82,24 @@ public sealed partial class GameSessionOwner
     /// lists it. A value already recorded is no change. The place is saved with the session, so a load, a map change or a window move stands the NPC
     /// where it was left; an entity that is not a mobile object (`oid:`) or a cell or facing outside the packing is refused (<see cref="GameSessionFailure.InvalidChangeKey"/>).
     /// ARC-RENDER-5384: <paramref name="offset"/> is the pixel offset kept with the place in the same change; null leaves the field as it is.
+    /// The body of a companion the host has again (it died in the group) is recorded on its companion cell.
     /// </summary>
     public GameSessionMutationResult RecordNpcPlace(GameSessionVersion expected, SessionMapId map, string entity, CellCoord world, NeighborDirection facing, (int X, int Y)? offset = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
         if (!SessionValidation.Entity(entity) || !entity.StartsWith(ObjectStateVocabulary.EntityPrefix, StringComparison.Ordinal) || !SessionNpcPlacement.Fits(world, facing) || offset is { } far && !SessionNpcOffset.Fits(far)) return Reject(GameSessionFailure.InvalidChangeKey);
-        if (offset is { } kept)
-            return ApplyChanges(expected, null, [new(map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing)), new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept))]);
+        // One record: a companion's own (npc.cell, on the map it stands on) is the one kept up to date, as every record of its group clears npc.pos (a created critter keeps both).
+        var own = MapChangeKey.ForEntity(entity, CompanionCellProperty);
+        var companion = QueryMapChange(map, own) is not null;
+        if (companion || offset is not null)
+        {
+            var place = SessionNpcPlacement.Encode(world, facing);
+            List<MapChangeEdit> edits = [new(map, SessionNpcPlacement.Key(entity), companion && QueryCreatedObject(entity) is null ? null : place)];
+            if (companion) edits.Add(new(map, own, place));
+            if (offset is { } kept) edits.Add(new(map, SessionNpcOffset.Key(entity), SessionNpcOffset.Encode(kept)));
+            return ApplyChanges(expected, null, edits);
+        }
         return SetMapChange(expected, map, SessionNpcPlacement.Key(entity), SessionNpcPlacement.Encode(world, facing));
     }
 
