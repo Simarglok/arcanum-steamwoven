@@ -82,6 +82,9 @@ internal static class ItemPictures
     /// <summary>How often an original picture was on screen until its HD one came, and the longest time, since the start (a smoke reads and resets them).</summary>
     internal static (int Count, double LongestMilliseconds) Swaps { get; set; }
 
+    /// <summary>How many draws showed the original while the HD picture was being made, since the start (a smoke compares two readings).</summary>
+    internal static long OriginalDraws { get; private set; }
+
     /// <summary>Bytes of the copies kept now, in memory and as textures.</summary>
     internal static long Bytes => Known.Values.Sum(BytesOf);
 
@@ -119,6 +122,7 @@ internal static class ItemPictures
         use.Drawn.By(canvas, ratio);
         use.Of.Wanted = ++_clock;
         var shown = hd.IsHd;
+        if (!shown && hd.CopyPending) OriginalDraws++;
         if (!shown) use.WaitingSince = !hd.CopyPending ? 0 : use.WaitingSince == 0 ? Stopwatch.GetTimestamp() : use.WaitingSince;
         else if (use.WaitingSince != 0)
         {
@@ -171,6 +175,26 @@ internal static class ItemPictures
             var (width, height) = InterfaceResample.PixelSize(frame.Width, frame.Height, scale);
             if ((bytes += 8L * width * height) > _budget) break;
             InterfaceHd.DirectFor(frame, frame.Hd!, pack, scale, itemPicture: true);
+        }
+    }
+
+    /// <summary>Once a new size of the window is at rest: lets go the copies made for the sizes before it, those of hidden controls too; one that nothing at the new size replaces stays. A self-test names the window's scale. (ARC-UI-6513)</summary>
+    internal static void DropEarlierSizes(double? windowScale = null)
+    {
+        if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack || (windowScale ?? WindowScale(pack)) is not { } window) return;
+        foreach (var held in Known.Values)
+        {
+            if (!held.Frame.TryGetTarget(out var frame)) continue;
+            var scales = new HashSet<double> { window };
+            var hidden = new List<HdInterfaceTexture>();
+            foreach (var reference in held.Uses)
+            {
+                if (!reference.TryGetTarget(out var use)) continue;
+                if (!use.Drawn.Visible) hidden.Add(use.Texture);
+                else if (InterfaceHd.DirectScaleFirst(use.Drawn.Scale(), pack.Scale) is { } scale) scales.Add(scale);
+            }
+            if (!InterfaceHd.KeepCopies(frame, scales)) continue;
+            foreach (var texture in hidden) if (texture.AreaScale is { } made && !scales.Contains(made)) texture.DropCopy();
         }
     }
 

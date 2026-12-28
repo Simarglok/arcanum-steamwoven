@@ -379,7 +379,7 @@ The first copy (2026-11-10) was made from the installed pack, not from the Googl
 1145 files, `verify --deep` on the copy PASS, manifest 478fbb920b80. Anything else the Drive folder holds was not moved; the owner
 copies it by hand if wanted.
 
-`mirror` refuses a damaged source, a destination inside the game's folder or holding symbolic links, copies missing or differing files (a listed file is compared by the manifests' hash and size, so cloud files
+`mirror` prints the name of every file it copies, with `--dry-run` of every file it would copy. It refuses a damaged source, a destination inside the game's folder or holding symbolic links, copies missing or differing files (a listed file is compared by the manifests' hash and size, so cloud files
 are not re-read; `--deep` hashes every file in both folders), writes `manifest.json` last, and **never deletes**: files only in the destination are
 listed and kept. After it, `status --installed <the iCloud copy> --allow-symlink`
 shows the same manifest sha as the installed pack. Whether a second device has synced is a separate check on that

@@ -119,17 +119,23 @@ public static class InterfaceHd
 
     /// <summary>ARC-DEV-3297: takes every free place of the direct workers' gate, so a resample queued now stays pending until the result is disposed (a self-test; main
     /// thread, with nothing pending).</summary>
-    internal static IDisposable HoldDirectWorkers()
-    {
-        var taken = 0;
-        while (DirectGate.Wait(0)) taken++;
-        return new DirectWorkerHold(taken);
-    }
+    internal static IDisposable HoldDirectWorkers() => new DirectWorkerHold(DirectGate);
 
-    private sealed class DirectWorkerHold(int taken) : IDisposable
+    /// <summary>The same for the workers of the item pictures. (ARC-UI-6513)</summary>
+    internal static IDisposable HoldItemWorkers() => new DirectWorkerHold(ItemGate);
+
+    private sealed class DirectWorkerHold(SemaphoreSlim gate) : IDisposable
     {
-        private int _taken = taken;
-        public void Dispose() { if (Interlocked.Exchange(ref _taken, 0) is var held and > 0) DirectGate.Release(held); }
+        private int _taken = TakeAll(gate);
+
+        public void Dispose() { if (Interlocked.Exchange(ref _taken, 0) is var held and > 0) gate.Release(held); }
+
+        private static int TakeAll(SemaphoreSlim gate)
+        {
+            var taken = 0;
+            while (gate.Wait(0)) taken++;
+            return taken;
+        }
     }
 
     // Up to DirectKeep scales per frame, least recently asked for first out (a frame shared by views at up to four different scales does not resample again on every draw).
@@ -220,7 +226,8 @@ public static class InterfaceHd
                 if (entries[^1] != known) { entries.Remove(known); entries.Add(known); }
                 return known;
             }
-            if (entries.Count >= DirectKeep) entries.RemoveAt(0);
+            // An item's picture keeps its one finished copy past the bound: it stands in while the window goes through many sizes. (ARC-UI-6513)
+            if (entries.Count >= DirectKeep) entries.RemoveAt(itemPicture && entries[0].Pixels is not null && entries.Count(e => e.Pixels is not null) == 1 ? 1 : 0);
             var entry = new DirectFrameEntry(pack, scale) { ItemPicture = itemPicture, Level = level, Grey = grey };
             entries.Add(entry);
             Interlocked.Increment(ref _directPending);
@@ -332,6 +339,17 @@ public static class InterfaceHd
     {
         lock (DirectFrames)
             return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && !e.Grey && e.Pixels is not null).MaxBy(e => e.Scale) : null;
+    }
+
+    /// <summary>Lets go a frame's finished copies of other scales than <paramref name="scales"/>; false, and nothing goes, while there is none of these. (ARC-UI-6513)</summary>
+    internal static bool KeepCopies(AreaInterfaceFrame frame, IReadOnlySet<double> scales)
+    {
+        lock (DirectFrames)
+        {
+            if (!DirectFrames.TryGetValue(frame, out var entries) || !entries.Exists(e => e.Pixels is not null && scales.Contains(e.Scale))) return false;
+            entries.RemoveAll(e => e.Pixels is not null && !scales.Contains(e.Scale));
+            return true;
+        }
     }
 
     /// <summary>The bytes of a frame's finished copies.</summary>

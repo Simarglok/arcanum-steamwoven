@@ -77,6 +77,23 @@ public static partial class TerrainViewerSelfTest
             using (var cursor = ItemPictures.CursorImage(one)!) Require(cursor.GetWidth() == W && cursor.GetHeight() == H && cursor.GetPixel(W - 1, H - 1).G8 == 111, "the cursor takes the HD picture at the original's size");
             using (var cursor = ItemPictures.CursorImage(none)!) Require(cursor.GetPixel(W - 1, H - 1).R8 == 30, "and the original's where the pack has none");
 
+            // A dragged edge of the window: more sizes than copies are kept, none finished. The copy there was stays, so a picture made anew meanwhile never shows the original; at rest only the new size's copy is kept. (ARC-UI-6513)
+            var originals = ItemPictures.OriginalDraws;
+            using (InterfaceHd.HoldItemWorkers())
+            {
+                foreach (var ratio in new[] { 0.55f, 0.6f, 0.65f, 0.7f, 0.8f, 0.85f, 0.9f, 0.95f }) DrawAll(ratio);
+                var anew = Of(first);
+                ItemPictures.DrawnBy(control, anew, 0.95f);
+                Require(anew.IsHd && one.IsHd && two.IsHd && !anew.CopyPending && ItemPictures.OriginalDraws == originals, $"while many sizes wait for their copy the one at hand draws ({ItemPictures.OriginalDraws - originals} draws of the original)");
+            }
+            await Settle();
+            var settled = InterfaceHd.DirectScaleFirst(one.ScaleSource!(), pack.Scale);
+            Require(settled is not null && one.AreaScale == settled && ItemPictures.OriginalDraws == originals, "the copy for the size at rest replaces it");
+            var before = InterfaceHd.CopyBytes(one.FrameForBoard!);
+            ItemPictures.DropEarlierSizes(settled);
+            var after = InterfaceHd.CopyBytes(one.FrameForBoard!);
+            Require(after < before && after == 4L * one.AreaPixelSize.X * one.AreaPixelSize.Y && one.IsHd, $"the copies of the sizes gone through are let go ({before} bytes, then {after})");
+
             // The bound: a picture on screen stays, one nobody shows goes and comes back when it is drawn.
             ItemPictures.BudgetForSelfTest(1);
             ItemPictures.DrawnBy(control, one, 0.75f);
