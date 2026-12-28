@@ -527,7 +527,6 @@ Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
-Godot,AreaQuantityMove.cs,Interface
 Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuantityRowHost.cs,Interface
 Godot,AreaQuantityRowRest.cs,Interface
