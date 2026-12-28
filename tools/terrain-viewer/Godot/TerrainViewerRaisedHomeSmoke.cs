@@ -54,8 +54,13 @@ public partial class ViewerToolsApp
         {
             Require(session.QueryNpcKilled(entity) && !Held(), by + ": it lies dead outside the group");
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
-            var answer = cast();
-            for (var i = 0; i < 400 && session.QueryNpcKilled(entity); i++) TickAreaClock(_talkSmokeHostMs += 50);
+            // The follow and click checks leave runs of the hero behind; a cast is refused over them.
+            HeroRunsHost()?.LoseAll("SMOKE_RAISED_HOME");
+            // The first tick of the cast smoke's clock jumps ahead; it is taken before the cast.
+            for (var i = 0; i < 4; i++) SpellSmokeTick();
+            var answer = cast() + ", " + _spellNotice;
+            // Only the clock and the callbacks of the eye candy step (one of them heals): no world frame passes before the raise is looked at.
+            for (var i = 0; i < 400 && session.QueryNpcKilled(entity); i++) { SpellSmokeTick(); SmokeTickHeroRuns(); ProcessEyeCandyCallbacks(); }
             Require(!session.QueryNpcKilled(entity), $"{by}: the cast raised it: {answer}");
             // What the next drawn frame does.
             SyncAreaCombatBodies();
