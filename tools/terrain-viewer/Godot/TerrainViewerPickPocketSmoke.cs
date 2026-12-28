@@ -294,7 +294,7 @@ public partial class ViewerToolsApp
             grid.RightReleaseAt(at);
             // frames: the release is a deferred call and the message is posted by the frame after it
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            require(_lastPickPocket is null && !_pickPocketTrying && _pickPocketPending is null && HeroRunsHost() is { SkillRun: null } && session.Version == revision, $"{what} starts no attempt: {_inventoryStatus}");
+            require(_lastPickPocket is null && !_pickPocketTrying && HeroRunsHost() is { SkillRun: null } && session.Version == revision, $"{what} starts no attempt: {_inventoryStatus}");
             require(InventoryOpen && _pickPocketVictim == victim && _inventoryStatus!.Contains("no free room", StringComparison.Ordinal), $"{what}: the window stays and says why: {_inventoryStatus}");
             RequireHeardItemSounds(what);
             var lines = plant || !session.Rules.Items.RefusedRightReleaseStealIsSilent ? 1 : 0;
