@@ -275,7 +275,7 @@ The twin of the game-state half of `npc-shot`, over the same `AreaProjectileFlig
 | `A_missed_arrow_strikes_the_object_that_stops_its_way` | `npc-shot` object leg (ARC-COMBAT-1140) | a session-decided miss flies past its destination and damages the door, container or scenery that stops its line of fire |
 | `An_NPCs_boomerang_turns_once_and_comes_back_to_the_thrower` | `npc-shot` boomerang leg (ARC-COMBAT-3848) | the archer's weapon takes an installed boomerang's fields: it stays in the hand, turns once toward the thrower's tile, no other throw while it is away, the thrower answers the return |
 
-The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow and the arrow drawn in flight.
+The windowed stage `npc-shot` stays as a stub of one shot: the viewer's own wiring of an NPC's arrow, the arrow drawn in flight, and its strike on the hero with its sound (the roll is pinned to a hit; ARC-DEV-6450).
 
 ## Companion carry (`QuestScenarioCompanionCarryRealDataTests`, ARC-DEV-4527, viewer rules slice S2f)
 
