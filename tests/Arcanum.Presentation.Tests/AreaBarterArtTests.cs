@@ -96,6 +96,9 @@ public sealed class AreaBarterArtTests
         var own = AreaBarterArtLayout.Press(view, new AreaBarterHit(0, null, null, false));
         Assert.AreEqual(new AreaInventoryHeld("own:1", null, 0), own);
         Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.Sell, own!, GridSlot: 3), AreaBarterArtLayout.Release(own!, new AreaBarterHit(null, null, 3, false)));
+        var lower = new AreaInventoryHeld("own:1", null, 10);
+        Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.Sell, lower, GridSlot: 13), AreaBarterArtLayout.Release(lower, new AreaBarterHit(null, null, 23, false)), "the place is the cell minus the grab's offset");
+        Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaBarterArtLayout.Release(lower, new AreaBarterHit(null, null, 9, false)).Kind, "a place before the grid");
         Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaBarterArtLayout.Release(own!, new AreaBarterHit(7, null, null, false)).Kind, "NOT READY: grid moves");
         Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaBarterArtLayout.Release(own!, new AreaBarterHit(null, null, null, true)).Kind, "the hero's own item on the bet box only goes back: the gate refuses it silently");
         // ARC-UI-1740: the merchant's item released on the bet box is a bet (0x579B60).

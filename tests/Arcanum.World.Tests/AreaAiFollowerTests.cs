@@ -2739,6 +2739,27 @@ public sealed class AreaAiFollowerTests
         CollectionAssert.AreEqual(new[] { (before, new LoyaltyLines(1800, 1899), before + 1) }, calls, "no roll: the pick is the first draw");
     }
 
+    // The raise's follow check over the host's own fields (ledger R6500-1, R6500-2): the row allows 100 of alignment and dislikes at 60, which the reaction of 50 passes once the hero's healing lifted it to 70.
+    [TestMethod]
+    [DataRow(100, RuleMode.Steamwoven, true)]
+    [DataRow(101, RuleMode.Steamwoven, false)]
+    [DataRow(101, RuleMode.Original, false)]
+    public void A_raised_companion_stays_or_says_why_it_leaves(int alignment, RuleMode mode, bool stays)
+    {
+        var scene = Open(table: Follow(60, 100, 100, 30), companionAlignment: alignment, mode: mode);
+        WorldAssembly.BindKillNotice(scene.Session, scene.Host, 1);
+        var said = new List<(string, LoyaltyLines)>();
+        scene.Host.FollowerSpeaks = (npc, lines) => said.Add((npc, lines));
+        var npc = AreaReactionFacts.Npc(scene.Session, scene.Companion, scene.Combat.Fields(scene.Companion)!)!;
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.SetReaction(scene.Session.Version, scene.Companion, npc, scene.Session.QueryHeroReactionFacts(0, 0)!, 50).Disposition);
+        var target = scene.Combat.Build(scene.Session, scene.Companion).Combat!.Target;
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.Kill(scene.Session.Version, target).Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, scene.Session.Heal(scene.Session.Version, target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }, healer: SessionSpellCaster.Hero).Disposition);
+        Assert.AreEqual(stays, scene.Session.QueryCompanion(scene.Companion).LedByPc);
+        Assert.AreEqual(70, scene.Host.StandardReaction(scene.Companion));
+        CollectionAssert.AreEqual(stays || mode == RuleMode.Original ? [] : new[] { (scene.Companion, new LoyaltyLines(1700, 1799)) }, said);
+    }
+
     // The reasons of the AI host for which a follower's pass does not come to the loyalty step (0x4AC380 after the gate 0x4A8570 and the goal test 0x423300, ledger OL18, OL19).
     [TestMethod]
     public void A_followers_pass_misses_the_loyalty_step_while_it_fights_runs_a_goal_talks_or_cannot_act_but_not_while_it_is_paralysed()

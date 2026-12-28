@@ -339,6 +339,28 @@ public sealed class AreaCreatedCrittersTests
         Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(critter).Count(), "a destroyed follower leaves none");
     }
 
+    [TestMethod]
+    public void A_destroyed_created_follower_does_not_come_back_as_an_npc_of_a_kept_host()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var alone = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]);
+        var host = f.Build(alone);
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
+        var critter = Make(f, Spot).Entity;
+        Sync();
+        var npc = host.Scene.Npcs.Single(n => n.Entity == critter);
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, critter).Disposition);
+        host.Regroup(alone with { Shared = alone.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } });
+        Sync();
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter).Disposition);
+        host.Regroup(alone);
+        Sync();
+        CollectionAssert.DoesNotContain(host.RunCompanions.ToArray(), critter);
+        Assert.IsNull(host.NpcCell(critter), "the session holds it no more, so it is no NPC of the host");
+    }
+
     // 0x43CCA0 calls 0x423FF0: the destroy itself ends the runs, with no AI host to do it (AI off).
     [TestMethod]
     [DataRow(false), DataRow(true)]

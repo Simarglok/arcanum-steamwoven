@@ -223,10 +223,8 @@ public partial class TerrainViewerApp
     private (ObjectMark Session, int Map, string Entities)? _createdCompanionLooked;
 
     /// <summary>The created critters of the shown map that are in the party: their entities in creation order.</summary>
-    // A dead one is no body of the group (the fallen pose draws it, as for a map companion); its death changes the set, so the group is rebuilt without it.
-    private string CreatedPartyEntities(GameSessionOwner session) => string.Join(",", session.QueryCreatedObjects(new SessionMapId(CurrentAreaMap))
-        .Where(made => made.Kind == SessionCreatedKind.Critter && session.QueryCompanion(made.Entity).Standing != Arcanum.Session.CompanionStanding.Free
-            && !CreatedHidden(session, made.Entity) && _combatHost?.Target(session, made.Entity) is not { Dead: true }).Select(made => made.Entity));
+    private string CreatedPartyEntities(GameSessionOwner session) =>
+        AreaCompanionTemplate.CreatedPartyEntities(session, new(CurrentAreaMap), entity => _combatHost?.Target(session, entity) is { Dead: true });
 
     private static bool CreatedHidden(GameSessionOwner session, string entity) => AreaCompanionTemplate.CreatedHidden(session, entity);
 

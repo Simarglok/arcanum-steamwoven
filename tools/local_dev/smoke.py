@@ -171,6 +171,7 @@ STAGE_PASS = {
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
     "fire-order": "ARC-DEV-203 native-smoke fire-order PASS",
     "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
+    "roof-walls": "ARC-RENDER-6486 native-smoke roof-walls PASS",
     "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS",
     "disintegrate": "ARC-MAGIC-5821 native-smoke disintegrate PASS",
     "fidget": "ARC-COMBAT-3979 native-smoke fidget PASS",
@@ -231,7 +232,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
-    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS"),
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
@@ -344,6 +345,7 @@ HERO_STAGES = frozenset({
     "premade",
     "ranged",
     "relight",
+    "roof-walls",
     "roundtrip",
     "scenery-use",
     "script-critters",
@@ -438,6 +440,7 @@ ALONE_STAGES = frozenset({
     "please-move",
     "premade",
     "relight",
+    "roof-walls",
     "scene",
     "scenery-use",
     "script-critters",
@@ -634,6 +637,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
     "indoor-fade": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
+    "roof-walls": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "critter-fall": _needs(),
     "disintegrate": _needs(),  # ARC-MAGIC-5821: destroys an NPC of the map with its things
     "fidget": _needs(**_MAIN_ONLY),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs

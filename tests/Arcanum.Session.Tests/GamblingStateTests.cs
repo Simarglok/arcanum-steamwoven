@@ -300,6 +300,23 @@ public sealed class GamblingStateTests
     }
 
     [TestMethod]
+    public void A_throw_ahead_of_the_bet_is_one_revision_and_decides_the_bet_that_follows()
+    {
+        using var owner = Winner();
+        var (roll, revision, draws) = (owner.QueryGamblingRoll(), owner.Version.Revision, owner.QueryRandom().Draws);
+        var stale = owner.ThrowGamblingBet(new(owner.Identity, 99), 0);
+        Assert.AreEqual((GameSessionFailure.StaleVersion, GameSessionFailure.InvalidItem), (stale.Failure, owner.ThrowGamblingBet(owner.Version, 21).Failure));
+        var thrown = owner.ThrowGamblingBet(owner.Version, 0);
+        Assert.AreEqual((GameSessionFailure.None, roll, true, false), (thrown.Failure, thrown.Check!.Check.Roll, thrown.Check.Success, thrown.FateUsed));
+        Assert.AreEqual((revision + 1, draws + 2, thrown.Check.NextGamblingRoll), (owner.Version.Revision, owner.QueryRandom().Draws, owner.QueryGamblingRoll()));
+        // A refusal gives nothing back, and the same throw settles what comes after it.
+        var refused = owner.Gamble(owner.Version, Bet(), NoRoom, Accept, thrown: thrown);
+        Assert.AreEqual((GameSessionFailure.InsertRefused, revision + 1, thrown.Check.NextGamblingRoll), (refused.Failure, owner.Version.Revision, owner.QueryGamblingRoll()));
+        var settled = owner.Gamble(owner.Version, Bet(), Accept, Accept, thrown: thrown);
+        Assert.AreEqual((true, true, revision + 2, draws + 2), (settled.Settled, settled.Won, owner.Version.Revision, owner.QueryRandom().Draws));
+    }
+
+    [TestMethod]
     public void The_roll_is_saved_and_a_load_restores_it_so_that_reloading_does_not_change_the_next_bet()
     {
         using var owner = Winner();

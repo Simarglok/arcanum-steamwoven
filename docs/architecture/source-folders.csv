@@ -458,6 +458,7 @@ Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RaisedFollowers.cs,Party
 Session,RefusedRemoval.cs,Items
 Session,RestockDomain*.cs,Items
 Session,RestockPlans.cs,Items
@@ -465,6 +466,7 @@ Session,RestockWaits.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
+Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items

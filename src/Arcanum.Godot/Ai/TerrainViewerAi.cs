@@ -184,9 +184,7 @@ public partial class TerrainViewerApp
     {
         // A visitor from another home map has no row here: the group's entities count too.
         var group = (_areaCompanions?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal);
-        var party = session.QueryParty();
-        return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
-            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
+        return AreaAiAssembly.LedOut(session, map, group, companions);
     }
 
     /// <summary>The scene the shown window gives the AI host: its chart and evidence, the rows its map data holds (the companions and the NPCs the party leads
@@ -486,7 +484,7 @@ public partial class TerrainViewerApp
     /// casting goal's magic run does not outlive it.</summary>
     private protected void RetireAiHost()
     {
-        if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; }
+        if (_aiHost is { } host && ReferenceEquals(host.Session, _areaSession)) { host.Retire(); _areaSession!.KillNotice = null; _areaSession.RaisedFollowers.Bind(null, null); }
         _aiSlot.Drop();
         // ARC-DEV-1426: the caches built over the retired map (its line of fire holds the map's rows and steps) go with the host.
         _aiLineOfFire.Clear(); _pcOverlay = null;
