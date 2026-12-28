@@ -453,7 +453,7 @@ test `Posed_placements_follow_the_animation_pose_for_the_relit_light_list`.
 
 The rule of the look: **the original light says where it is bright, where it is dark and of what colour; the relit look adds the shape of the surface**, not a second brightness. All numbers are in one immutable record,
 `RelitTuning` (`Arcanum.World`, `Lighting/RelitTuning.cs`), and `RelitTuning.Shipped` is the look of the game. The variants of the comparison sheets are named values (`RelitLook`: `OriginalLike` = A, the shipped one, `Softer` = B, `Brighter` = C)
-for each of three groups: the ground; walls, scenery, lying items and roofs; critters with the light sources (`RelitTuning.For`). There is no player setting; a choice in the launcher is [#6538](https://github.com/Simarglok/arcanum-steamwoven/issues/6538).
+for each of three groups: the ground; walls, scenery, lying items and roofs; critters with the light sources (`RelitTuning.For`). The answers to the sheets are in [#2208](https://github.com/Simarglok/arcanum-steamwoven/issues/2208#issuecomment-8144656592). There is no player setting; a choice in the launcher is [#6538](https://github.com/Simarglok/arcanum-steamwoven/issues/6538).
 
 **Surfaces** (`RelitSurfaceKind`, from the drawn command: ground is what belongs to no object; else the art class: walls, doors and windows 1 and 3, lying items 6, critters 2, 12 and 13, everything else scenery; roofs by their place in the draw list).
 A light gives a surface `falloff² x (Light x flat + Relief x (lit - flat))`: `flat` is what a flat surface would get, `lit` what the pixel gets with its normal.
