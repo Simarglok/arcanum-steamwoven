@@ -105,10 +105,13 @@ public sealed partial class QuestWorld
     /// <summary>The companion templates of the critters the session created that are in the party (the viewer's <c>CreatedCompanionTemplates</c>), with the body their art gives.</summary>
     private IReadOnlyList<AreaCompanionTemplate> CreatedPartyTemplates(AreaGridSession grid)
     {
-        if (_companions is null || _created is null || !ReferenceEquals(_createdSession, Session)) return [];
         const int CurrentArtSlot = 0;
         var map = new SessionMapId(MapNumber);
-        return AreaCompanionTemplate.ForCreatedParty(Session, _created.Npcs(map), npc =>
+        if (_companions is null || Session.QueryCreatedObjects(map).All(made => made.Kind != SessionCreatedKind.Critter)) return [];
+        // As the viewer's, the rows need no AI host: the group is bound before the host is built (a load, a new window).
+        var created = CreatedReader();
+        Inventory.Resolver.SetCreated(created.Maps(map));
+        return AreaCompanionTemplate.ForCreatedParty(Session, created.Npcs(map), npc =>
             {
                 if (npc.Row.EffectiveFields.FirstOrDefault(f => f.Slot == CurrentArtSlot && f.Presence == AreaPresence.Value)?.Number is not { } aid) return null;
                 _extraArt ??= new(_stack);

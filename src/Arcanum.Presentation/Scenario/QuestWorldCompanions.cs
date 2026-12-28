@@ -9,10 +9,20 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Scenario;
 
 // ARC-SCRIPT-4328: the hero's followers' bodies of a headless scenario are the shared AreaCompanionBodies (the viewer binds and drives the same class): this file is the kit's side of it, which templates are in
-// the group (the shown map's own speakers, the visitors from their home maps and the led map NPCs; the kit has no created critters' bodies) and the live reads. Nothing here decides a rule.
+// the group (the shown map's own speakers, the visitors from their home maps, the critters the session created and the led map NPCs) and the live reads. Nothing here decides a rule.
 public sealed partial class QuestWorld
 {
     private string _bodiesStamp = "";
+    private string _createdPartyLooked = "";
+
+    private string CreatedPartyNow() => AreaCompanionTemplate.CreatedPartyEntities(Session, new(MapNumber), entity => Combat.Target(Session, entity) is { Dead: true });
+
+    // The viewer's SyncCreatedCompanions: a created critter that joined, left, died or showed itself outside a dialog changes the group in that frame, and the AI host follows with the next one.
+    private void SyncCreatedCompanions()
+    {
+        if (_companions is null || _bodies.Group is null || CreatedPartyNow() == _createdPartyLooked) return;
+        CompanionsChanged();
+    }
 
     /// <summary>Builds the group over the session as it is now (the viewer's <c>BindAreaCompanions</c>); true when the set of companions changed since the last bind.</summary>
     private bool BindCompanions()
@@ -22,6 +32,7 @@ public sealed partial class QuestWorld
         var visitors = AreaCompanionBodies.VisitorsHere(Session, new(map), _ownTemplates, led, cell => grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), _homes);
         // ARC-WORLD-5729: as the viewer's bind, before the templates are asked who is dead.
         Inventory.AttachFallenHolders(Session, map);
+        _createdPartyLooked = CreatedPartyNow();
         var templates = AreaCompanionBodies.Included(Session, [.. _ownTemplates, .. visitors.Bodies, .. CreatedPartyTemplates(grid), .. led], speaker => Inventory.IsDeadNpc(Session, map, speaker.Row.Key));
         var stamp = string.Join(",", templates.Select(t => t.Entity));
         if (_bodies.Group is not null && stamp == _bodiesStamp) return false;
@@ -38,6 +49,7 @@ public sealed partial class QuestWorld
     private void DriveCompanions()
     {
         if (Hero.Session is not AreaGridSession pc) return;
+        SyncCreatedCompanions();
         if (_bodies.Drive(Session, pc.State, pc.State.Time, Area.Plan.Chart, Talk.State, _ai) is not { } frame) return;
         foreach (var (companion, result) in frame.Loyalty) Note(new("loyalty", ScriptOf(companion.Entity), $"{result.Disposition} {result.Step?.Kind}"));
         foreach (var (companion, cell) in frame.Driven.Entered)
