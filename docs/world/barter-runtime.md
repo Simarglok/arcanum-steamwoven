@@ -167,11 +167,16 @@ a pending one travels with the followers ([TL33](../architecture/original-time-l
 `AreaInventoryHost.HolderOn`); the scripts of the goods run on the shown map. While that list is not read (it stands in another window of the main map than the shown one) its event waits a minute at a time. An item given to it on another map keeps its own persistent flag. One the hero leads is left alone at the firing (RK3). An event in an older save already names the map its NPC stands on, so it needs no
 conversion; one that had fired away from home before this change did nothing and is gone, and the next window open sets a new one.
 
+ARC-WORLD-6231: the main map is shown as a window of 3 × 3 sectors, and the original restocks a holder anywhere on the open map at the event's own time ([R6231-1](../research/ledger/ARC-WORLD-6231.md)). An event of a holder the shown window does not list
+waits 61 seconds of game time at a time (`RestockWindowDelayMs`; the length marks the event, also in a save) until a window lists it, then it runs; the goods are the same to a player, who cannot see them before that. A follower of the hero and a dead NPC get nothing at once. Such an event runs as off screen, because it came due while the
+holder was not shown, so a chest that is on screen when the hero arrives is restocked and not put off again. A chest whose merchant is not found waits too while the search area reaches into sectors the window does not hold (`RestockAreaListed`). A save keeps a waiting event; no field and no schema number changes.
+Limits: a trade window opened on the holder before the waiting event ran (up to a game minute after the arrival) shows the old goods and sets a new event.
+
 The session postpones a firing a minute (`SessionRestockFiring.Postponed`) when the pass has no restock host, the holder's map seed
 is not attached, the deleted-item budget cannot hold the clear's records, or the session-wide added-item, pile or stack budgets could
 not hold every line and a pile after the clear, or (ARC-WORLD-100) the generated-container budget (4096) is full; nothing is cleared then. A postponement or a reschedule whose new event is refused
-(a full event budget) reports it in `SessionRestockFiring.ScheduleFailure`. With a host that checks objects (`ISessionScriptWorld`)
-a restock event of a missing holder is dropped by the queue, which is the same "nothing" as RK3.
+(a full event budget) reports it in `SessionRestockFiring.ScheduleFailure`. The queue asks no host whether the
+holder exists (`ChecksOwnEntities`): the handler ends the event of a destroyed holder, and of one a whole map does not list, with the "nothing" of RK3.
 
 ## Restock in the viewer (ARC-WORLD-096)
 

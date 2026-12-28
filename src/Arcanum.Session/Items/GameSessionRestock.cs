@@ -43,6 +43,9 @@ public interface ISessionRestockWorld : ISessionEventWorld
     /// <summary>The first NPC of the game-window-sized area around the container (0x440FC0, NPCs only, in the host's list order) whose
     /// substitute container (0x45F650: no leader, within 20 tiles) the container is; null when none is.</summary>
     string? RestockMerchant(SessionMapId map, string container);
+    /// <summary>Whether the host lists every NPC of the area <see cref="RestockMerchant"/> searches around the container. False at the edge of a window of the main map, whose neighbour is not read: a merchant that is not found there may still
+    /// stand there, and the event waits.</summary>
+    bool RestockAreaListed(SessionMapId map, string container) => true;
     /// <summary>Whether the item carries the persistent item flag 0x2000 (field 0x57), which keeps it through a regeneration.</summary>
     bool Persistent(SessionMapId map, string item);
     /// <summary>The inventory source set of a source number.</summary>
@@ -269,14 +272,27 @@ public sealed partial class GameSessionOwner
             _passRestocks?.Add(new(firing.Event, map, entity.Code, decision, regenerations) { Postponed = postponed, ScheduleFailure = scheduled });
             return GameEventHandlerOutcome.Completed;
         }
-        GameEventHandlerOutcome Postpone(RestockDecision decision) =>
-            Report(decision, [], postponed: true, ScheduleRestockEvent(map, entity.Code, SessionEventKinds.RestockRetryDelayMs));
+        // An event that waited for its holder's window keeps that mark through any further wait.
+        var unseen = firing.Event.Payload.Values[1] == SessionEventKinds.RestockWindowDelayMs;
+        GameEventHandlerOutcome Postpone(RestockDecision decision, bool window = false) =>
+            Report(decision, [], postponed: true, ScheduleRestockEvent(map, entity.Code, window || unseen ? SessionEventKinds.RestockWindowDelayMs : SessionEventKinds.RestockRetryDelayMs));
         var none = new RestockDecision(RestockStep.None, false);
+        // The queue leaves the object check to this handler (it cannot tell a missing object from one in another window). A destroyed object's event ends (0x45B620).
+        if (ObjectDestroyed(map, entity.Code))
+        {
+            if (_revision < long.MaxValue) Revise();
+            return Report(none, []);
+        }
         if (PassWorldAs<ISessionRestockWorld>() is not { RestockReady: true } world || RestockListing(entity.Code) is not var (stock, seed)) return Postpone(none);
-        // An NPC recorded as standing here whose home list or record nobody read yet (it stands in another window of the map than the shown one) waits for it; any other object the host does not know is missing, and nothing happens.
-        if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind))
-            return QueryEntityChanges(entity.Code, EntityAwayProperty).Any(away => away.Value == map.RuntimeMap) ? Postpone(none) : Report(none, []);
+        // The attached list is a window of the main map without this holder, or the holder is a companion dismissed here whose home list nobody read: the original restocks it where it stands, this event waits until its list is shown. One the
+        // hero leads or a dead one gets nothing wherever it is (RK3).
+        if (!seed.Holders.ContainsKey(entity.Code) && (seed.Source.Window || QueryEntityChanges(entity.Code, EntityAwayProperty).Any(away => away.Value == map.RuntimeMap)))
+            return QueryPcLeader(entity.Code) is null && !QueryNpcDeadByLife(entity.Code) ? Postpone(none, window: true) : Report(none, []);
+        // Any other object the host does not know is missing, and nothing happens.
+        if (world.RestockFacts(stock, entity.Code) is not { } facts || !Enum.IsDefined(facts.Kind)) return Report(none, []);
         var holder = GeneratedFacts(stock, entity.Code, facts);
+        // Such an event came due while the holder was not shown, so it was off screen then: the screen test is not asked again when its window opens on it.
+        if (unseen) holder = holder with { OnScreen = false };
         string? merchant = null;
         RestockHolder? merchantFacts = null;
         // Only an off-screen container that does not regenerate alone looks for its merchant (RK3).
@@ -286,6 +302,8 @@ public sealed partial class GameSessionOwner
             world.RestockFacts(map, found) is { Kind: RestockHolderKind.Npc } user)
             (merchant, merchantFacts) = (found, user);
         var decision = RestockRules.Fire(holder, merchantFacts);
+        // No merchant found for a chest at the edge of the shown window: it may stand in the part that is not read.
+        if (decision.Step == RestockStep.None && merchant is null && holder.Kind == RestockHolderKind.Container && RestockRules.InventorySource(holder) != 0 && !world.RestockAreaListed(map, entity.Code)) return Postpone(decision, window: true);
         if (decision.Step == RestockStep.None) return Report(decision, []);
         if (decision.Step == RestockStep.Reschedule) return Report(decision, [], scheduled: ScheduleRestockEvent(map, entity.Code));
         var plans = new List<RestockPlan>();

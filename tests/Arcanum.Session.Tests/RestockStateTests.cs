@@ -385,11 +385,74 @@ public sealed class RestockStateTests
     {
         using var owner = Owner();
         Schedule(owner, "chest");
-        var pass = Fire(owner, new ScriptWorld());
-        Assert.AreEqual(0, pass.Restocks.Count, "a missing holder's event is dropped by the queue (RK3: nothing)");
+        var strange = new ScriptWorld();
+        strange.Facts.Remove("chest");
+        var pass = Fire(owner, strange);
+        Assert.IsTrue(pass.Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None, Regenerations.Count: 0 }, "a missing holder's event does nothing (RK3)");
         Assert.AreEqual(0, owner.QueryRestocks().Count);
         Schedule(owner, "box");
         Assert.AreEqual(RestockStep.Regenerate, Fire(owner, new ScriptWorld("box")).Restocks.Single().Decision.Step);
+    }
+
+    // One window of the main map lists some holders of its map number; the others stand in the windows that are not shown.
+    private static SessionMapInventorySeed Window(params string[] holders)
+    {
+        var all = Seed();
+        var listed = all.Holders.Where(holder => holders.Contains(holder.Entity)).ToArray();
+        return new(listed, all.Items.Where(item => listed.Any(holder => holder.Items.Contains(item.Entity))).ToArray()) { Window = true };
+    }
+
+    private static void Show(GameSessionOwner owner, params string[] holders) =>
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, Window(holders)).Failure);
+
+    [TestMethod]
+    [DataRow("smith", RestockStep.Regenerate)]
+    [DataRow("chest", RestockStep.RegenerateMerchantAndContainer)]
+    public void An_event_of_a_holder_in_another_window_waits_until_its_window_is_shown(string holder, RestockStep step)
+    {
+        using var owner = Owner(seed: Window("smith", "chest"));
+        Schedule(owner, holder);
+        Show(owner, "box");
+        // The host of the shown window knows neither holder, with and without an object check of its own.
+        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single() is { Postponed: true, ScheduleFailure: GameSessionFailure.None, Regenerations.Count: 0 });
+        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single().Postponed, "it goes on waiting");
+        using var loaded = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(holder, loaded.QueryRestocks().Single().Holder, "a save keeps the waiting event");
+        Show(loaded, "smith", "chest");
+        // The chest is on screen when its window opens on it: the event came due while it was not.
+        var world = new World();
+        world.Facts["chest"] = world.Facts["chest"] with { OnScreen = true };
+        var fired = Fire(loaded, world, SessionEventKinds.RestockWindowDelayMs).Restocks.Single();
+        Assert.AreEqual((false, step), (fired.Postponed, fired.Decision.Step));
+        Assert.IsTrue(fired.Regenerations.All(done => done.Outcome == SessionRestockOutcome.Regenerated));
+        Assert.AreEqual(0, loaded.QueryRestocks().Count);
+    }
+
+    [TestMethod]
+    public void An_event_of_a_destroyed_object_or_of_one_a_whole_map_does_not_list_does_nothing()
+    {
+        using var destroyed = Owner(seed: Window("chest"));
+        Schedule(destroyed, "chest");
+        Assert.AreEqual(GameSessionDisposition.Changed, destroyed.ApplyChanges(destroyed.Version, null,
+            [new(Exterior, MapChangeKey.ForEntity("chest", GameSessionOwner.ObjectDestroyedProperty), 1)]).Disposition);
+        Show(destroyed, "box");
+        Assert.IsTrue(Fire(destroyed, new World()).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });
+        Assert.AreEqual(0, destroyed.QueryRestocks().Count);
+        using var whole = Owner();
+        Schedule(whole, "stranger");
+        Assert.IsTrue(Fire(whole, new World()).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });
+        Assert.AreEqual(0, whole.QueryRestocks().Count);
+    }
+
+    [TestMethod]
+    public void An_event_of_an_npc_the_hero_leads_does_not_wait_for_another_window()
+    {
+        using var owner = Owner(seed: Window("smith"));
+        Schedule(owner, "smith");
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "smith").Disposition);
+        Show(owner, "box");
+        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None }, "a follower gets nothing wherever it is (RK3)");
+        Assert.AreEqual(0, owner.QueryRestocks().Count);
     }
 
     private sealed class NoHost : ISessionEventWorld
