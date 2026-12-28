@@ -458,6 +458,7 @@ Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RaisedFollowers.cs,Party
 Session,RefusedRemoval.cs,Items
 Session,RestockDomain*.cs,Items
 Session,RestockPlans.cs,Items
@@ -465,6 +466,7 @@ Session,RestockWaits.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
+Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
@@ -486,6 +488,7 @@ Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud
 Godot,AreaBarterPanel.cs,Items
 Godot,AreaBrightnessLayer.cs,Lighting
+Godot,AreaBubbleSpace.cs,Hud
 Godot,AreaBugReportPanel.cs,Diagnostics
 Godot,AreaCharacter*.cs,Character
 Godot,AreaChunkTextureCache.cs,Rendering
@@ -505,6 +508,9 @@ Godot,AreaFillLayer.cs,Items
 Godot,AreaFloaterLayer.cs,Hud
 Godot,AreaFollowerPortraits.cs,Party
 Godot,AreaGameBarPanel.cs,Hud
+Godot,AreaHdFontRaster.cs,Hd
+Godot,AreaHdFontsInForce.cs,Hd
+Godot,AreaHdPlaceFont.cs,Hd
 Godot,AreaHdTextFont.cs,Hd
 Godot,AreaHeldButton.cs,Input
 Godot,AreaHiddenHotkeyWindow.cs,Hotkeys
@@ -523,6 +529,7 @@ Godot,AreaMessage*.cs,Hud
 Godot,AreaMoviePanel.cs,Movies
 Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
+Godot,AreaOverWorldScreen.cs,Hud
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
@@ -674,7 +681,6 @@ Godot,TerrainViewerHumanValidation.cs,Diagnostics
 Godot,TerrainViewerInterfaceModes.cs,Interface
 Godot,TerrainViewerItemAiming.cs,Items
 Godot,TerrainViewerKnockback.cs,Combat
-Godot,TerrainViewerLauncherHd.cs,Launcher
 Godot,TerrainViewerLedMapNpcs.cs,Party
 Godot,TerrainViewerLevelMessages.cs,Character
 Godot,TerrainViewerMaintainBar.cs,Magic
@@ -736,6 +742,7 @@ Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
+Godot,ViewerComposition.cs,Hd
 Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation

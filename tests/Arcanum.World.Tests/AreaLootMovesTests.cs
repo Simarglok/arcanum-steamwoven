@@ -60,7 +60,7 @@ public sealed partial class AreaLootMovesTests
         AreaObjectRecord Row(int index, char id) => new(Key(index, id), 0, 2, 9999, "p", "p", "r", "s", AreaScope.Core, null, 61, 14, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
         SessionHeroKitItem Item(int prototype, int weight) => new(Thing(prototype)) { Weight = new() { Weight = weight } };
         var world = AreaAiHostRebindTests.Open(heroEdit: hero => hero with { Gold = 50, Kit = [Item(Plain, 1), Item(Plain, 1), Item(Plain, 1), Item(Heavy, 1_000_000)] },
-            extra: (new(Chest, SessionHolderKind.Container, false, false, [], ["ring"]), new("ring", new(ring, 1, 0, 0, null, []), null), Row(6, 'e'), Row(7, 'd')));
+            extra: (new(Chest, SessionHolderKind.Container, false, false, [], ["ring"]), new("ring", new(ring, 1, 0, 0, ring.Type == SessionItemType.Ammo ? 20 : null, []) { AmmoType = ring.Type == SessionItemType.Ammo ? 0 : null }, null), Row(6, 'e'), Row(7, 'd')));
         world.Session.AttachItemArtSizes((entity, kind) => kind.Type == SessionItemType.Gold ? (320u, 32u) : slabs.FirstOrDefault(slab => slab.Item == entity) is { Item: not null } slab ? (320u, (uint)slab.Rows * 32) : (32u, 32u));
         var ai = world.Build(world.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(world)]));
         var target = world.Combat.Build(world.Session, world.B).Combat!.Target;

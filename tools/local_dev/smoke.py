@@ -51,7 +51,7 @@ FULL_CHAIN: tuple[tuple[str, str, str, str | None], ...] = (
     ("ruins", "elven ruins", "elf-female", None),
 )
 # The viewer's settings files an automated run may be pointed at (ViewerStoragePaths and the stores that read them).
-SETTINGS = ("ALWAYS_RUN", "AUDIO_VOLUMES", "GAME_SETTINGS", "LAUNCHER_SETTINGS", "VISUAL_PROFILE",
+SETTINGS = ("ALWAYS_RUN", "AUDIO_VOLUMES", "GAME_SETTINGS", "LAUNCHER_SETTINGS",
             "WORLD_DIAGNOSTIC_SETTINGS", "WORLD_DIAGNOSTIC_ZOOM")
 STAGES_ENV = "ARC_AREA_MAP_SMOKE_ONLY"
 
@@ -71,7 +71,7 @@ ALL_ENV = "ARC_SMOKE_ALL"
 MODULE_ENV = "ARC_SMOKE_MODULE"
 # The owner's opt-in data, smoke and settings variables never reach a smoke (as in the player package); the queue's stay.
 DROPPED_PREFIXES = ("ARC_", "ARCANUM_", "DAT_ROOT", "LAUNCHER_SETTINGS_", "WORLD_DIAGNOSTIC_", "ALWAYS_RUN_",
-                    "AUDIO_VOLUMES_", "GAME_SETTINGS_", "VISUAL_PROFILE_")
+                    "AUDIO_VOLUMES_", "GAME_SETTINGS_")
 KEPT_VARIABLES = frozenset({run_queue.TICKET_ENV, run_queue.KIND_ENV})
 STOPPED = 128  # an exit at or above it is a stopped run (128+N), which ends the chain
 NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -171,6 +171,7 @@ STAGE_PASS = {
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
     "fire-order": "ARC-DEV-203 native-smoke fire-order PASS",
     "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
+    "roof-walls": "ARC-RENDER-6486 native-smoke roof-walls PASS",
     "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS",
     "disintegrate": "ARC-MAGIC-5821 native-smoke disintegrate PASS",
     "fidget": "ARC-COMBAT-3979 native-smoke fidget PASS",
@@ -190,6 +191,7 @@ STAGE_PASS = {
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
+    "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -230,7 +232,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
-    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS"),
+    "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
@@ -275,6 +277,8 @@ STAGE_ALSO_PASS = {
         "ARC-RENDER-5680 native-smoke walked-light PASS",
     ),
     "launcher": (
+        "ARC-UI-6538 native-smoke launcher effects PASS",
+        "ARC-UI-6532 native-smoke launcher fonts PASS",
         "ARC-UI-011 native-smoke main menu PASS",
     ),
 }
@@ -343,6 +347,7 @@ HERO_STAGES = frozenset({
     "premade",
     "ranged",
     "relight",
+    "roof-walls",
     "roundtrip",
     "scenery-use",
     "script-critters",
@@ -414,6 +419,7 @@ ALONE_STAGES = frozenset({
     "hd-text",
     "hold-hero",
     "indoor-fade",
+    "interface-fonts",
     "inv-arrange",
     "inv-ui",
     "item-aim",
@@ -436,6 +442,7 @@ ALONE_STAGES = frozenset({
     "please-move",
     "premade",
     "relight",
+    "roof-walls",
     "scene",
     "scenery-use",
     "script-critters",
@@ -632,6 +639,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
     "indoor-fade": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
+    "roof-walls": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),
     "critter-fall": _needs(),
     "disintegrate": _needs(),  # ARC-MAGIC-5821: destroys an NPC of the map with its things
     "fidget": _needs(**_MAIN_ONLY),  # ARC-COMBAT-3979: gives the hero a Wine run and ends other critters' runs
@@ -648,6 +656,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "hold-hero": _needs(),
     "movement": _needs(),
     "sleep": _needs(sector=WILD),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
+    "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock

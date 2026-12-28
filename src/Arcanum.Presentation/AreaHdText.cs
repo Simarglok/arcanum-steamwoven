@@ -32,6 +32,9 @@ public static class AreaHdText
     /// <summary>The viewer's TrueType reading; null until it is made (a self-test, or no font file).</summary>
     public static IAreaHdTextSource? Source { get; set; }
 
+    /// <summary>The player chose the original's own font for the HD interface too: the pack's redrawn frames of it are not drawn. (ARC-UI-6532)</summary>
+    public static bool Original { get; set; }
+
     /// <summary>Records <paramref name="frames"/> as the frames of the replaced font.</summary>
     public static void Mark(IReadOnlyList<AreaInterfaceFrame> frames)
     {

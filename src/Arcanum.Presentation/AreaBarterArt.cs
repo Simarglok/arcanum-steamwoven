@@ -181,7 +181,8 @@ public static class AreaBarterArtLayout
         // ARC-UI-2138 (0x574BC1..0x574BF7, IW35): a slot of the merchant's doll (1000 and up) is not a place of its grid: the hero's item there is sold onto the slot, where the merchant wears it
         // (the wear test 0x464D20 and the empty slot are asked by the window; either refusal puts it back).
         if (hit.Location is >= 1000 and <= 1008 and var merchantSlot) return new(AreaInventoryDropKind.SellWear, held, Slot: (EquipmentSlot)merchantSlot);
-        return hit.Location is { } location and < 1000 ? new(AreaInventoryDropKind.Sell, held, GridSlot: location) : new(AreaInventoryDropKind.PutBack, held);
+        // The place is the cell minus the grab's offset, as in the hero's own grid; one before the grid puts the item back (0x574EB8, ledger R6522-1).
+        return hit.Location is { } location and < 1000 && location - held.Offset is >= 0 and var cell ? new(AreaInventoryDropKind.Sell, held, GridSlot: cell) : new(AreaInventoryDropKind.PutBack, held);
     }
 
     /// <summary>A right release with nothing held (0x574262..0x574430, IW36, read by ARC-UI-065): in mode 1 the item under the point moves to

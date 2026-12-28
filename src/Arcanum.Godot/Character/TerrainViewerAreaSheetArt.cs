@@ -44,7 +44,7 @@ public partial class TerrainViewerApp
         var spells = _sheetArtContent.SpellsReady;
         var schemes = _sheetArtContent.SchemesReady;
         AreaArtFontFace? PageFont(int number) => pages ? new(art[number].Frames) : null;
-        var fonts = new AreaCharacterSheetFonts(new(art[AreaCharacterSheetArtLayout.LabelFontArt].Frames) { Strength = AreaTextFontLayout.TitleStrength }, new(art[AreaCharacterSheetArtLayout.FlareFontArt].Frames),
+        var fonts = new AreaCharacterSheetFonts(new(art[AreaCharacterSheetArtLayout.LabelFontArt].Frames), new(art[AreaCharacterSheetArtLayout.FlareFontArt].Frames),
             new(art[AreaCharacterSheetArtLayout.CloisterFontArt].Frames), PageFont(AreaCharacterSheetPagesLayout.IconsFontArt),
             PageFont(AreaCharacterSheetPagesLayout.NickFontArt), PageFont(AreaCharacterSheetPagesLayout.GarmondFontArt),
             spells ? new(art[AreaCharacterSheetSpellsLayout.LevelFontArt].Frames) : null);

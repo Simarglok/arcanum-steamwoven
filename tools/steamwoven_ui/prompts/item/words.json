@@ -30,18 +30,24 @@
   "clay": "fired clay is matt and rough, with throwing rings, small pits, chips and dark stains; paper, stone and leaves keep their own surface.",
   "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
   "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood.",
+  "part": "each metal looks its own: copper and brass warm and mottled with brown and orange tarnish, steel cold grey with crisp small lights, cast iron rough and dark; small dents, specks and worn bright edges in short broken marks; no long hair-like polishing strokes, no added rivets, seams or gold lines.",
+  "facets": "a real mineral: flat facets that meet in sharp straight edges, every facet with its own tone, light and colour from deep inside, a few faint inclusions and rubbed facet edges; never a smooth sweet, never a plain glass bead.",
+  "rough-gem": "a real uncut gem crystal as in a mineral collection: natural flat crystal faces and fresh break faces that meet in hard sharp edges, every face with its own clear tone and a hard step to the next; on a few faces and corners a matt, frosted, water-worn skin with tiny pits and fine growth lines, right beside it clear glassy break faces through which one looks deep into the coloured stone; inside thin veils, short cracks and small lights; never a soft blurred blob, never a rounded sweet, no cloud, no haze. Paint it as clear as a close view of a real specimen: no brush strokes, no hatching, no parallel scratches or fibres anywhere, not brushed metal, not dyed rock, not folds.",
+  "cut-gem": "a real transparent cut gem as in a close-up of a gem collection: not a painted surface but a clear body one looks into. Through the front facets the facets of the far side are seen, bent and broken into many narrow sharp splinters of light, nearly black ones beside nearly white ones, all with straight edges that run together towards the bottom point; the colour is deepest in the depth and thinner and lighter along the rim; some front facets carry a pale clear reflection through which the inside still shows; hard full contrast from facet to facet, tiny brilliant sparkles at corners. For this stone no brush strokes, no paint texture, no grain and no scratches are visible; no blur, no cloud, no milky haze, no evenly filled flat plane.",
+  "rough-stone": "a real raw stone: broken natural faces, pits, grains and fine cracks, matt where the ORIGINAL is matt, with clear depth where light goes in; never smooth candy, never glass.",
+  "cabochon": "a real polished stone with a smooth dome: colour and silky light deep inside it, a few faint fine needles and clouds, uneven depth of colour; the star is light inside the stone, not paint.",
   "pharmacy": "real hand-blown pharmacy and laboratory glass of about 1890: thick and a little uneven, thicker and darker at the foot and the edges, a few small bubbles, narrow broken reflections; the contents have one definite level; never a glowing magic potion, never a plastic bottle.",
   "tin": "old tinplate and sheet iron: seams, soldered edges, small dents, grey tarnish, a little brown rust and dull broken lights; fine mottling in short marks; no long hair-like scratches, no added rivets, no chrome.",
   "board": "plain brown pasteboard and printed paper: matt, with tiny short fibres and flecks lying in all directions, rubbed fold edges, no shine at all, no bright line along an edge, not metal, not leather.",
   "sacking": "coarse woven sackcloth: the threads cross each other and can be seen, soft uneven outline, folds, loose threads, worn printing ink that lets the weave through; matt, no shine.",
   "mineral": "a real broken lump: flat fracture faces that meet in sharp irregular edges, pits, grains, cracks and thin veins, matt where the ORIGINAL is matt and glittering only where the ORIGINAL has its light spots; never a smooth pebble, never melted metal, never glass or candy.",
   "rolled": "thick sheet metal from the rolling mill: a visible cut edge with its own thickness, one lit and one dark side of it, uneven mill scale, cloudy grey patches, small pits and dents in short broken marks; no long hair-like scratches, no mirror, no chrome, not paper, not cloth.",
+  "coal": "hard black coal: sharp flat breaks, thin parallel layers, glossy facets beside matt sooty faces, crisp edges; never soft, never blurred, never a pebble, never lichen or crumpled cloth.",
   "fur": "a real old animal hide: dense shaggy hair in many short tufts that lie along the body and the limbs and overlap like thatch, each with a lighter tip and a dark root; claws, teeth and antlers are dull bone with fine lengthwise cracks; never wet, never smooth like clay, never plush.",
   "ironwork": "old iron parts: small dents, brown rust in the corners, dull worn edges with short broken lights, dark grime where parts meet; no long hair-like scratches, no added rivets.",
-  "horn-surface": "natural polished cow horn: fine lengthwise fibres, a faint cloudy mottling, small nicks and darker stains; the cord is plain twisted leather.",
-  "coal": "hard black coal: sharp flat breaks, thin parallel layers, glossy facets beside matt sooty faces, crisp edges; never soft, never blurred, never a pebble, never lichen or crumpled cloth.",
   "strapping": "thick tanned leather straps: cut edges with their own thickness, a little darker and burnished; fine pores and a few short irregular creases across the bends; plain edges without any stitches, seams, dots or ticks; no long parallel strokes, no fur, not silk, not metal.",
-  "copper-plate": "real sheared copper plate: straight hard cut edges, crisp metallic lights, brown oxide with small cloudy pink and tan patches, a few short scratches and tiny pits; every plate of the stack has its own sharp bright edge and a dark gap below it; never wood, never stone, never soft or blurred."
+  "copper-plate": "real sheared copper plate: straight hard cut edges, crisp metallic lights, brown oxide with small cloudy pink and tan patches, a few short scratches and tiny pits; every plate of the stack has its own sharp bright edge and a dark gap below it; never wood, never stone, never soft or blurred.",
+  "horn-surface": "natural polished cow horn: fine lengthwise fibres, a faint cloudy mottling, small nicks and darker stains; the cord is plain twisted leather."
  },
  "kinds": {
   "sword": {
@@ -1747,6 +1753,241 @@
    "subject": "a pair of long plain gauntlet gloves of grey leather, crossed, the hands pointing down, with a yellow-green light on them",
    "details": "the upper glove from the upper left to the lower right: a wide pointed flared cuff with one thin seam line near its edge, a long smooth wrist, a thumb and four slim fingers at the lower right; the lower glove behind it from the top to the lower left: a bit of its cuff at the top, its thumb and four fingers that point down; plain neutral grey leather; one long soft light along the wrist and the back of the upper hand, bright yellow-green in its middle and pale green-white round it, thin pale lights along the fingers; a very thin dull green piping along the edges of the cuff. No ornament and no signs on it. Two empty gloves, a left one and a right one, one over the other; both are painted in full. Matt old leather: fine grain and pores, soft creases where it bends, scuffed edges; the light on it is dull and broken by the grain, never a shine like plastic or metal. No light stitching, no gold dots and no rivets except those named here. Count the parts in SOFT: every small part, stud and glint of it is painted, at its place, and none is added.",
    "alone": true
+  },
+  "inventory:i_clamp01.art": {
+   "subject": "a curved toothed clamp jaw of copper-brown metal, shaped like a wide C that opens to the right",
+   "details": "the plain inner edge is one even curve; along the outer left edge stand thirteen short pointed teeth from the upper left to the lower left, each separate, lit on its upper side; the three topmost teeth flash pale cream and white; below them the metal goes from salmon copper through brown to nearly black in the lower third; the upper arm tapers to a small dull brass knob that points right, the lower arm ends in a dark round knob.",
+   "surface": "part"
+  },
+  "inventory:i_engine.art": {
+   "subject": "a small steam engine of dark cast iron lying on its side, seen from above at an angle",
+   "details": "at the upper left a rack of six thin parallel steel pipes between two rusty brown cross pipes with round flanges, and a bent pipe behind it; the long riveted barrel of the boiler with two broad bands, each with a row of small pale rivets; a bent iron pipe that comes from the rack over the barrel and turns down at its middle; in the middle an upright steel funnel with a wide open trumpet mouth, a bright collar and a rusty ring under it; behind at the right a short capped pipe, rough and dark; in front a short thick upright cylinder with a round lid and a ring of small bolts at its foot; the big conical housing at the right with a pale bright flange line that runs down its edge and small copper-coloured rivets on the round end; four short feet that stick out below, each a grooved steel bar with a small flat lug; everywhere dark iron with thin brown rust; the black shaded places stay black.",
+   "surface": "part"
+  },
+  "inventory:i_large_gears.art": {
+   "subject": "three toothed wheels of different make that mesh together: a big one in front at the left, a small one at the right, a thin ring wheel behind",
+   "details": "FRONT wheel: a domed copper disc in three stepped rings round a small dark axle hole, cream white light at the upper left, salmon in the middle, dark brown at the lower right; round it a separate thin steel rim with eighteen short pointed teeth, white at the upper left, nearly black at the right and below with two or three blue-white glints at the lower right. SMALL wheel: a thick copper collar round a black round hole, set in a dark iron rim with about sixteen small teeth, pale grey at its top. RING wheel behind: a thin copper-brown ring with about twenty-two narrow straight teeth, open inside; one thin copper spoke goes from its top down to a small thick copper ring with a dark hole in the middle; the ground shows through on both sides of the spoke and in the small gaps between the wheels.",
+   "surface": "part"
+  },
+  "inventory:i_large_spring.art": {
+   "subject": "an upright coil spring of thin dark steel wire",
+   "details": "twelve separate turns of THIN round wire one above the other, all of the same width; the wire is only about as thick as the black gap below it, never thicker; each turn is a slightly slanting loop with one short thin grey-white light on its right half; its left half and its whole lower side are nearly black; the gaps between the turns are open or black over the whole height; the upper turns stand a little wider apart; the wire of the top turn ends open; the lowest turns lie close and show a little of the ring from above; cold dark grey steel, mostly in shade, no brass.",
+   "surface": "part"
+  },
+  "inventory:i_small_spring.art": {
+   "subject": "a short coil spring of thin dark steel wire lying at a slant from the lower left to the upper right",
+   "details": "eleven separate turns of THIN round wire, evenly spaced and all alike, no wedge between two of them; the black gaps between them are as wide as the wire and go through from the upper edge to the lower edge of the spring; every turn has one short thin grey light in its middle and is dark at both ends; at the lower left the last turn is a thin open ring with bluish grey light that curves round whole and is not cut off, black inside; at the upper right the last thin turn stands a little apart; cold dark grey steel, mostly in shade.",
+   "surface": "part"
+  },
+  "inventory:i_watch_part01.art": {
+   "subject": "an opened old pocket watch without its dial, the lid at the left, the case with the works at the right",
+   "details": "LID: a round shallow lid, its inside matt charcoal black with faint mottling, a thin worn rim of dark brass, greyer at the upper left. CASE: a broad smooth ring of pale gold brass, cream white at the top, darker yellow at the lower right. WORKS inside the ring on black: a domed silver steel wheel at the left with fine teeth along its upper left edge, one strong white light and a small dark pivot ring at its lower right; a thin curved steel arm that rises from it to the upper right with two bright spots; at the right two small brown brass toothed wheels one above the other, the upper one with a grey glint, the lower one with a clear round hole; a few tiny brass bits below. At the far right a small brass knob and an open oval brass bow, the ground seen through it. No dial, no hands, no numbers.",
+   "surface": "part"
+  },
+  "inventory:i_capacitor.art": {
+   "subject": "an old electrical capacitor: a bundle of three upright copper plates with two dark terminals on top and a coiled wire tail below",
+   "details": "three upright copper blocks side by side with deep black gaps between them, the left one narrow, the middle one wider, the right one the widest and turned to the light; each has a darker red-brown band across at half height, above it mottled brown copper, below it pale cream copper; the right block blazes white along its right half, salmon at its left; a thin copper rail joins the blocks at the bottom; on top two blunt dark brown terminals like short rounded cones, wrapped in rough cord; at the bottom a tapering dark brown coil of about eight turns of rusty wire; at the far left a black narrow side plate.",
+   "surface": "part"
+  },
+  "inventory:i_electric_harness.art": {
+   "subject": "an electrical harness: a frame of salmon red leather straps with steel buckles round a small brass electrical apparatus, on a black backing",
+   "details": "straps of matt salmon red leather, not metal: one upright at each side, two that run down from the upper corners to the middle like a V, three level ones across the left half, two short slanting ones below the middle, the right one of them with a white-yellow light down its left edge; steel fittings, silver white with grey shade: three oval loops one above the other at the left edge, the upper two joined by a short bar; two oval buckles at the right, each with a dark strap end that sticks out to the right; a big square buckle with rounded corners at the bottom middle; right of it a grey clamp, a short piece of copper-brown strap and a dark grey buckle. CLASP in the middle above: a dense, nearly white steel plate buckle made of four small thick square loops joined like a cross, one above, one below, one at each side, only small dark windows in them, the right and the lower loop brassy; no knot, no twisted wire. Apparatus of dull yellow-green brass, mostly in shade: at the top, dim in the black, the upper half of a flat toothed ring with nine short plain single points, olive and dark, no thorns, no crossed wires; inside it low at the right a small open hook of brass wire that ends in a tiny ring, no spiral; in the middle a round brass ball with one cream light at its upper left; a thick ribbed brass rod below it; at the lower left a broad pale yellow wedge of brass, brightest at its wide left end beside the strap, that narrows to the upper right into the dark, no ball and no rods there; at the lower right between the slanting strap and the side strap a rounded mottled tan-olive brass body; two thin pale wires at the left. Clear black between the parts, no haze and no glow.",
+   "surface": "part"
+  },
+  "inventory:i_electric_light.art": {
+   "subject": "an early electric light: a glowing glass bulb with a long neck on a turned copper base, with two loose black wires",
+   "details": "the round bulb of smoky amber glass, dark brown at its edge and glowing olive gold round the filament, a tiny tip on top; inside it one thick glowing loop, white in its core and yellow at its edge, with a small dark amber hole; the loop runs down into a bright yellow stem inside the narrow straight neck; a short black socket with one grey light; a turned base of red-brown copper: a small ring, a dark groove, a flared cone, a dark iron ring with a small terminal screw at each side, and a broad round foot with a soft pinkish light; from the terminals two thin black cloth-covered wires, the left one curling down and then up to the left edge, the right one rising to the right edge.",
+   "surface": "part"
+  },
+  "inventory:i_filament.art": {
+   "subject": "a lamp filament: an open teardrop loop of very thin dark twisted wire on a slim stem with a small flattened steel ball",
+   "details": "the loop is one very thin wire twisted of two strands, nearly black with a few faint grey glints, one white glint at its top; it is open inside; its two ends come together into two tiny dark sleeves above the stem; the stem is slim, one thin grey lit line at its left, its right half black; at its lower end a squat steel ball, wider than high, calm dark grey with one small clear white glint at the upper middle and one soft light band below, no pits and no scratches; under the ball one tiny thin dark closed eyelet, a flat little ring; no prongs, no plug.",
+   "surface": "part"
+  },
+  "inventory:i_large_capacitor.art": {
+   "subject": "an old large capacitor: three wound drums one above the other, held between two bent copper strips",
+   "details": "three short drums that lie on their side, wound with coarse dark brown fibre, rough and matt with speckles of rust, grey and black; the middle drum is the largest; the left end of every drum carries a domed steel cap, pale grey with a white light at its upper right part and dark at its rim; two thin copper strips run from top to bottom, one along the left ends and one along the right ends of the drums, bent outward round the middle drum, their edges shine salmon and cream white; dark iron links behind them; between the drums two openings through which the ground is seen.",
+   "surface": "part"
+  },
+  "inventory:i_tesla_coil.art": {
+   "subject": "a small electrical coil device: a round ball of smoked glass on a brass rod with a brass wire wound round it in wide turns",
+   "details": "the ball of grey smoked glass, half clear, darker below, one large soft white light at the upper left and one faint rosy light at the right; low inside it pale yellow electrodes: two upright posts joined at the top by a short zigzag, a fainter one at the left behind; under the ball a crown of brass with small pale beads along it and an upturned end at each side; below it an upright dark brass rod; round the rod one thick brass wire in four wide slanting turns that stand clear of it, each turn cream bright at the left and orange brown at the right, with the ground seen in the small gaps; the wire ends open at the lower right.",
+   "surface": "part"
+  },
+  "inventory:i_gun_chassis.art": {
+   "subject": "the bare chassis of an old double-hammer pistol without its grip: barrel, fore-end and lock",
+   "details": "the thick grey iron barrel that points to the lower right, mottled and pitted with cloudy pale patches, its round muzzle with a pale lip and a dark bore; along its lower left side a fore-end of matt orange-brown wood with grain lines along its length, its upper end cut open and showing the wood; two narrow brass bands across the wood near the middle, cream pink at their lower ends; at the upper left the rough grey iron lock with one tall upright hammer spur and one shorter hammer beside it with a white glint; a small dark iron ring as the trigger guard; under the muzzle a small iron ball and a small worn brass knob.",
+   "surface": "part",
+   "alone": true
+  },
+  "inventory:i_revolver_chamber.art": {
+   "subject": "a loose revolver cylinder of dark steel, seen from its front at an angle",
+   "details": "a thick drum that lies to the left with a rounded back; its front face at the right shows six round dark bores in a ring round the middle, two above, one at the left, one half hidden at the right, two below; every bore has its own rounded lobe of steel round it; in the middle a white polished light on the axle boss; a long black groove along the drum between two lobes; brownish grey steel with cloudy light on the drum, bluish white glints at the lower right edge.",
+   "surface": "part",
+   "alone": true
+  },
+  "inventory:i_self_loading_chamber.art": {
+   "subject": "an auto loading chamber: a black iron box with a strip of five cartridges at the left and a conical coil spring at the right",
+   "details": "the oblong box of rough black iron plates with thin brown worn edges, seen from its corner; on its long side three round domed bolts with white and copper lights, on its short side one at the bottom, on its top four that shine white; a small framed window with rounded corners at the upper left with a white glint in its lower left corner, a second dark window at the top of the short side; two long thin pale seams along the long side; five cartridges side by side in a slanting row, dull brown brass with pointed steel tips that point to the lower right, held together by one bright steel clip; from the short side a cone of about ten separate bright steel wire rings that grows narrow towards a big polished steel knob at the far right, black gaps between the rings; under the cone a curved dark iron bracket and a short bright steel rod.",
+   "surface": "part",
+   "alone": true
+  },
+  "inventory:i_clock_parts.art": {
+   "subject": "clock parts: a big round embossed copper disc, and a small three-spoked toothed wheel at its lower right",
+   "details": "DISC: matt mottled copper, salmon, orange, tan and grey-brown; twelve round studs in a ring near its edge like the hours of a dial, each a small dome with a tiny ring; inside them two raised rings with dark grooves; then a deep black ring with a circle of sixteen tiny evenly spaced holes; in it a thin separate copper ring; then a narrow open gap; in the very middle a small round pale copper boss with a ring and a dot. No numbers and no hands. SMALL wheel: a thin copper-brown ring with about thirty-six fine short teeth, three thin pale spokes, one straight up and two down to the sides, and a small orange-brown hub; the ground shows between the spokes.",
+   "surface": "part"
+  },
+  "inventory:i_small_electrical_part.art": {
+   "subject": "a small old electrical component: a glowing glass pane in a steel frame that stands on two wrapped posts, with two cloth-covered cables",
+   "details": "the frame of dark grey steel, slightly tilted, its left edge a thin blue-white line, its right side a thicker rounded tube with white glints and one brown spot; the pane: its upper left part bright cream yellow with fine speckles, its lower right part copper brown that glows orange in the lowest corner, the border between them one curved slanting line from the upper right to the lower left; below the frame a small shining white steel ball terminal in the middle on a short steel pin, a brown cord-wrapped post at each side of it, a thin copper wire across, a second small dark round terminal with a white glint below; two brown braided cables that spread to the lower left and to the lower right edge.",
+   "surface": "part"
+  },
+  "inventory:i_heavy_wire.art": {
+   "subject": "a spool of heavy steel wire",
+   "details": "two round flanges of rusty brown iron seen nearly from the side, with bluish grey worn places; the narrow edge of each flange is lit pinkish white in its upper part and slate blue in its lower part; between them the drum wound with thick wire: about eleven close slanting turns side by side, dazzling white at the top, two turns in the middle orange gold, deep black along the middle of the drum, and white and pale blue slanting glints again along the bottom.",
+   "surface": "part"
+  },
+  "inventory:i_grothiangunchassis.art": {
+   "subject": "the bare chassis of an ancient strange pistol without its grip: a black steel ball in the middle, a short flared muzzle at the right, a corroded lock at the left",
+   "details": "the big round ball of black polished steel with one large white light right of its middle and one small bright green light at its left edge; the short round muzzle tube at the right, waisted, with bright white light along it and a raised rim at its mouth; the narrower dark iron body at the left with a few small brown rust spots; the lock at the far left of green-grey corroded bronze with a round amber brown stud and one tiny white glint; a thin curved green bronze trigger that hangs down at the lower left and ends in a small grey steel tip.",
+   "surface": "part",
+   "alone": true
+  },
+  "inventory:i_electricalcoil.art": {
+   "subject": "an electrical coil: a small upright bobbin with red flanges wound with wire",
+   "details": "a round flange of dull red lacquer at the top and at the bottom, pink light in the middle and dark red at the sides, each with a smaller red hub above and below; between them ten level turns of thick olive-beige wire, one above the other, with black gaps between, pale cream light in the middle left of every turn; at the right the turns run into a flat olive upright strip; a tiny blue-white glint on the top turn.",
+   "surface": "part"
+  },
+  "inventory:i_metalcan.art": {
+   "subject": "a small round can of dark sheet steel with two raised ribs",
+   "details": "three belts divided by two dark ribs that stand out a little at both sides; on every belt a mirror-like light left of the middle: white and grey with a copper-orange reflection beside it, the strongest white on the middle belt; the sides fall to black; a plain flat top edge and bottom edge; thin metal, a few small dents, no label.",
+   "surface": "part"
+  },
+  "inventory:i_enginemuffler.art": {
+   "subject": "an engine muffler: a short thick round canister of rough dark iron, lying at a slant from the upper left to the lower right",
+   "details": "the body pitted and matt with sooty grey, brown and olive speckles; near the upper left end a narrow raised flange across it and beyond it a rounded end cap with one grey-white glint; the lower right end closed by a raised steel rim with a row of broken pale glints, one of them white.",
+   "surface": "part"
+  },
+  "inventory:i_metalcasing.art": {
+   "subject": "a metal casing: a flat oblong box plate of mottled grey-mauve sheet metal between two upright brass rails",
+   "details": "the sheet with cloudy patches of mauve, grey-green, tan and cream, like old zinc with corrosion bloom, matt; one bright cream streak at the upper right and one cream spot at the lower left; a narrow upright rail of olive green-gold brass at the left edge and at the right edge; small olive rivets: eleven along the top edge, eleven along the bottom edge, five down the right edge, and six larger dark green bolts in a column near the left rail.",
+   "surface": "part"
+  },
+  "inventory:i_small_pipe.art": {
+   "subject": "a short plain metal tube lying level",
+   "details": "grey steel at the left with a broken pale light along its upper middle, brown and orange rust that grows towards the right end; at the left end a narrow lip of copper red; the right end rounded off into black shade; the underside nearly black; small specks of rust, matt between the lights.",
+   "surface": "part"
+  },
+  "inventory:i_brokenflintlock.art": {
+   "subject": "the loose parts of a broken old flintlock pistol, laid out apart from each other",
+   "details": "eight separate pieces with ground between them: at the upper left the curved butt of dark metal with a gold engraved collar at its upper end, a bright steel light along its bend and a gold cap at its foot; at the upper right a short tapering tube of matt black iron with small grey glints; across the lower right a long slanting barrel of dark iron covered with worn gold ornament, thicker in its lower half; in the middle a small black iron lock plate with a hole, a hammer and the open ring of the trigger guard; right of it a small black hammer with a curved foot and a thin upright pin; two tiny black pins; at the lower left a small black iron piece with two white glints. The gold is broken into small irregular glints, it forms no letters.",
+   "surface": "part",
+   "alone": true
+  },
+  "inventory:i_pullies.art": {
+   "subject": "two pulley wheels of brown brass from a boat, one behind the other, seen at an angle",
+   "details": "both have a grooved rim: a dark brown groove, an inner edge with cream orange light at the top, and a gold yellow shining outer edge at the bottom; the front wheel at the right overlaps the rear one; each has five flat tapering spokes and a black iron hub plate with a round copper axle end in the middle; a small green verdigris patch and one white glint beside the front hub; matt mottled brass on the spokes and rim with fine pits; the ground shows between the spokes.",
+   "surface": "part"
+  },
+  "inventory:i_minute_steam_works.art": {
+   "subject": "a tiny steam plant on a dark base: a spoked wheel on a rusty engine block at the left, two upright black steel cylinders at the right, joined by thin pipes",
+   "details": "the wheel of thin dark brown iron with eight spokes, open between them; the block of rusty copper-brown sheet, a darker upright seam in it and a paler curved side plate at its right; the lower cylinder with a domed lid that overhangs, on it a stem with small screws and a grey flat valve handle that points left; the taller cylinder with a rounded top and a strong white light at its shoulder; an arched black pipe from the first cylinder to the second; from the top of the second a thin pipe that bends over to the right and runs down behind it; both cylinders black polished steel with one soft upright grey light; the low base with slanting ends, of dark brown speckled iron, cut off level at the bottom.",
+   "surface": "part"
+  },
+  "inventory:i_chunk_of_stone02.art": {
+   "subject": "a big heavy block of natural stone with rounded corners, seen from one corner above",
+   "details": "three faces that run softly into each other: the top, lit, brown, umber and grey with fine wavy grain; the left face grey-brown with a dense coarse pitted relief; the right face darkest, with deep slanting furrows that fade into black at the lower right; a few pale scratched ridges where the top meets the front; hard matt rock like weathered basalt, not hide, not bark and not cloth: sharp little chips, pits and ridges with light on their upper left and shade at their lower right.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_chrystal_ball.art": {
+   "subject": "a crystal ball of dark smoked crystal with a violet and blue glow and small sparks inside",
+   "details": "the whole ball dark grey at its edge, clear and deep; in its upper middle a cloud of violet that is sky blue at its left; two round white sparks side by side above the blue patch; one large white spark in the middle and a softer grey-white one at the left of it; a group of five or six small white and pale blue sparks just below the middle; two soft grey lights at the upper right; a loose row of tiny pale dots below; one soft teal reflection near the lower right edge; the sparks are lights in the depth, not holes and not stars with rays.",
+   "surface": "glass"
+  },
+  "inventory:gem_rough_saphire.art": {
+   "subject": "a raw uncut sapphire crystal, a broken water-worn piece of deep blue transparent corundum",
+   "details": "six to nine big uneven crystal faces with hard edges: royal blue ones at the top, blue-green dark ones at the left and at the lower right, violet blue at the lower left with a paler frosted lilac face, a thin pale worn edge at the lower left corner; real sapphire blue. In the right half three or four clear glassy break faces with razor-sharp edges, through which one sees deep blue inner reflections and a few short cracks; matt crust only on the lilac face at the lower left. The light mark of the ORIGINAL at the upper left is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale lilac, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
+  },
+  "inventory:gem_rough_emerald.art": {
+   "subject": "a raw uncut emerald crystal, a broken piece of green beryl",
+   "details": "six to nine big uneven crystal faces with hard edges: a broad pale sea-green frosted face at the upper left, a teal prism face along the left edge, clear bright green break faces at the right and at the lower left, very dark green faces at the top, left of the middle and at the bottom; fine cracks and mossy veils inside as real emerald has; real emerald green. The light mark of the ORIGINAL at the upper right is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale mint, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
+  },
+  "inventory:gem_rough_diamond.art": {
+   "subject": "a raw uncut diamond crystal, colourless, with worn octahedral faces",
+   "details": "six to nine big uneven crystal faces with hard edges and small stepped growth triangles on one or two of them: cold grey and pale ice blue; a brilliant white face above the middle, a pale lilac broad face at the lower right with a white corner at the right edge, white-blue faces at the upper right and at the left; dark slate faces at the top, right of the middle and at the bottom; strong hard contrast of white, ice blue and slate, bright small sparkles on edges. The dark face right of the middle is clear like dark water, with sharp inner reflections of white and slate; the stone is water-clear, not metal. The light mark of the ORIGINAL at the lower left is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pure white, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
+  },
+  "inventory:gem_rough_ruby.art": {
+   "subject": "a raw uncut ruby crystal, a broken piece of red corundum",
+   "details": "six to nine big uneven crystal faces with hard edges: brick orange-red ones along the top and upper left, a paler salmon frosted face at the right, dark wine and violet faces in the upper middle and at the right edge, clear glowing red break faces in the lower half; real ruby red. The light mark of the ORIGINAL at the lower right is no drawing on the stone: paint it as a real narrow crystal face seen almost edge-on that catches the light, a small bright flash of a corner where three faces meet, pale beige, and the sharp straight ridge between two big faces that leads from it to the middle of the stone, lit and fading out along its way; the tones of the faces on both sides of the ridge differ. Never an arrow, never a triangle on a stick.",
+   "surface": "rough-gem"
+  },
+  "inventory:i_eye_of_krakatur.art": {
+   "subject": "the Eye of Kraka-tur, an oval polished black stone with cloudy light inside",
+   "details": "nearly black with a very dark violet and olive tone; dense tiny grey specks all through it like fine mineral grains; a short slanting pale green streak in the middle with a smaller one to its left; a cloudy lilac-white light low at the right with two or three sharp white glints; black at the edge; an opaque stone with a polish, not an eyeball and not glass.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_kathorn_crystal.art": {
+   "subject": "a Kathorn crystal, an angular green crystal",
+   "details": "one big many-sided front face of pale mint green with fine lighter and darker streaks and one small dark green flaw; along its left edge a long bright yellow slanting facet; round the front a rim of narrow facets in two or three steps: mid green, dark green and yellow-green at the left and below, a small black-green facet at the bottom; straight sharp edges; the crystal comes to a blunt corner on top.",
+   "surface": "facets"
+  },
+  "inventory:i_ruby.art": {
+   "subject": "a great round cut ruby of dark blood red, seen from above",
+   "details": "twelve flat facets like slices that meet round a small flat many-sided table in the middle; the table and slices differ only a little in depth of red, darkest at the right and lower right; two neighbouring slices at the upper left are lit pink, and beside the table a small part of them is white; crisp straight borders between the slices, the outer edge a regular polygon.",
+   "surface": "facets"
+  },
+  "inventory:i_blackdiamond.art": {
+   "subject": "a transparent black diamond, smoky and deep steel blue, in side view, cut with a flat top and a pointed foot",
+   "details": "the flat dark grey top band, pale at the left; below it a big grey front facet that is white at the left and slate blue at the right, a very dark blue facet right of it; below the girdle steel blue facets that run down to the point, one pale thin edge between them. The stone is dark smoked crystal one looks into: inside the big facets the far facets show as sharp splinters of slate, steel blue, blue-black and a few nearly white ones, all with straight edges, darkest in the depth, lighter along the rim. At the upper left corner a strong white flash with four short thin rays, one up, one down, one to each side. Knife-sharp straight edges.",
+   "surface": "cut-gem"
+  },
+  "inventory:i_geode.art": {
+   "subject": "a real amethyst geode broken open, as in a mineral museum",
+   "details": "four clearly different layers from outside to inside. ONE: rough knobbly olive-brown and grey rock with pores, pits and grains, two pale slanting stripes of agate at the upper right and a pale one at the lower right edge. TWO: a thin border of agate in fine clear parallel layers, blue-grey, white and dark, that follows the hollow. THREE: a brush of white and pale lilac quartz: many separate small pointed crystals with sharp tips, each with a lit and a shaded side, that stand inwards all round the hollow, broadest at the left and with a tongue that goes down below the middle; never a soft white border, never beads or foam. FOUR: the hollow, wide, that goes deep into the stone: its walls are covered with cut-like six-sided amethyst points, about ten to fourteen big ones that lean into the hollow, large in front and small in the depth; their flat faces and sharp tips are clearly seen, dark violet depth at the top and right, paler dusty violet crystals below, one bright white glint right of the middle and a few small ones on faces; the violet muted and greyish as in the ORIGINAL. Hard clear edges everywhere.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_heartstone.art": {
+   "subject": "a Heartstone: a cluster of clear pointed crystals that grow from one root",
+   "details": "seven or eight long six-sided crystals spread like a fan: the longest one at the upper left with a bright white face; a shorter pale aqua one in the middle; a thin one right of it; a broad short one at the right with a blazing white face and pink edges; a flat blue-grey one that points to the left edge; small ones at the root in ice blue, white and dusky rose; the right root dark mauve; dark slate between the crystals; clear cold quartz with sharp edges and flat faces.",
+   "surface": "rough-stone"
+  },
+  "inventory:i_lavarock.art": {
+   "subject": "a jagged piece of lava rock with two small chips lying below it",
+   "details": "rough porous charcoal grey rock full of tiny bubble holes and grey specks, matt; an uneven torn outline, a tongue of rock at the upper left; thin dull red edges with a little pink-grey light along the upper edge, along the right shoulder and in one short crack at the lower right; two small separate chips below, each with a dull red edge; no glow, no flames, no orange lava.",
+   "surface": "rough-stone"
+  },
+  "inventory:gem_diamond.art": {
+   "subject": "a transparent brilliant cut diamond in side view, wide at the top and pointed at the bottom",
+   "details": "the low crown: a deep navy facet at the left, a broad pale lilac clear one right of the middle, small navy triangles at both corners; a thin straight girdle; below it, from left to right, a long blazing white facet, a narrow navy one, a narrow white one, a dark navy one and a small slanting white one at the right edge; from the narrow white one a bright nearly white rib runs straight down a third of the way to the point; then long pale lilac and violet-grey triangles that run down to the point, a small white one among them left of the middle, one navy triangle left of the point, a narrow dark navy one just left of the centre line and right of the point a brilliant white glint. Inside each of these facets smaller sharp splinters, lighter and darker; a few tiny weak sparks of rainbow colour. Colours: white, pale lilac, violet-blue, deep navy.",
+   "surface": "cut-gem"
+  },
+  "inventory:gem_emereld.art": {
+   "subject": "a transparent oval cut emerald seen from above",
+   "details": "in the middle a many-sided table with straight edges, bright pure green in its upper two thirds, a wide shape whose two lower corners reach down like an arch; through the table the narrow facets of the bottom are seen as a star of lighter and darker green splinters that run together, with a few fine natural veils and tiny inclusions; under the arch a fan of narrow black-green triangles that spread downwards. Round the table a full belt of kite and triangle facets with knife-sharp edges: a paler green four-sided facet at the upper left, a weaker one at the upper right, dull olive green ones at the right side, dark green ones at the left and along the top, one bright green angular facet at the lower left and one at the lower right. The outer edge an even oval of many short straight sides.",
+   "surface": "cut-gem"
+  },
+  "inventory:gem_ruby.art": {
+   "subject": "a transparent trillion cut ruby of bright red, a rounded three-cornered shape, the point down",
+   "details": "a flat dusky rose band of clear facets along the top with a pale pink reflecting one at the right corner; crimson violet facets along the left side; in the middle a bright scarlet inverted triangle, the table, through which the facets of the bottom are seen as glowing scarlet and nearly black red splinters that run together, brightest in its middle; dark blood red facets round it and at the lower right; knife-sharp straight edges that run to the point.",
+   "surface": "cut-gem"
+  },
+  "inventory:gem_saphire.art": {
+   "subject": "a transparent drop-shaped cut sapphire, the point up",
+   "details": "a border of clear facets, light cornflower blue at both sides, brightest at the right; inside it a dark navy triangle, the table, through which the facets of the bottom are seen as sharp blue and nearly black splinters, and in this a small bright blue pointed triangle with a pale blue foot; bright ultramarine facets at the lower left and lower right, dark navy at the bottom between them; knife-sharp straight edges.",
+   "surface": "cut-gem"
+  },
+  "inventory:gem_starruby.art": {
+   "subject": "a star ruby: a smooth oval domed stone of red corundum, uncut, with a white star of light in it",
+   "details": "the dome is polished without any facets; deep red along the left and top edge, raspberry pink in the lower and right half; the star of six soft tapering rays lies a little left of and above the middle, white in its heart, cream and salmon in its rays: one ray to the right edge, one to the upper right, one to the upper left, one to the left, one to the lower left, one to the lower right; silky milky depth, not glass.",
+   "surface": "cabochon"
+  },
+  "inventory:gem_starsaphire.art": {
+   "subject": "a star sapphire: a smooth oval domed stone of grey-blue corundum, uncut, with a white star of light in it",
+   "details": "the dome is polished without any facets; deeper blue at the top and left, grey-blue and milky at the lower right, a thin pale rim of light along the upper left edge; the star of six soft tapering rays in the middle, white in its heart: a strong ray to the upper right and one to the lower left, a shorter one to the right, faint ones to the left, to the upper left and to the lower right; silky milky depth, not glass.",
+   "surface": "cabochon"
   },
   "inventory:i_acid.art": {
    "subject": "a round glass bowl with a flat black rim and a wound handle below it, an old laboratory vessel half full of a dull olive-green liquid",

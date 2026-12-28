@@ -58,6 +58,8 @@ public partial class AreaConversationPanel : CanvasLayer
     /// <summary>ARC-UI-2027 (0x567E30): the PC picked a reply that the dialog will process: the owner removes the NPC's bubble first.</summary>
     public event Action? ReplyPicking;
     public bool IsOpen => Visible;
+    /// <summary>The shown reply band in window pixels, null while no reply shows in it. (ARC-UI-6562)</summary>
+    internal Rect2? RepliesRect => IsOpen && _band.Visible ? new(_band.Position, _band.Size * _band.Scale) : null;
     /// <summary>ARC-UI-2019: whether each reply shows its number and a digit key chooses it (Steamwoven); Original draws and reads neither. Set before <see cref="Open"/>.</summary>
     public bool NumberedReplies
     {
@@ -525,10 +527,10 @@ public partial class AreaConversationPanel : CanvasLayer
     /// </summary>
     private void PlaceBand(Vector2 window, float panelHeight)
     {
-        var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
-        // ARC-UI-2268: the band is drawn at the screen's whole factor, as the bars are; its geometry (and the view it sits in) is counted in the original's pixels.
-        var factor = AreaGameBarPanel.ScreenFactor(window);
-        var left = AreaGameBarPanel.FreeLeft + DialogReplyBand.BoxLeft((int)(free.X / factor), _bandWidth) * factor;
+        var freeTop = AreaGameBarPanel.TopInset;
+        // Its geometry is counted in the original's pixels, from the left edge of the original's screen. (ARC-UI-2268, ARC-UI-6558)
+        var (origin, factor) = AreaOverWorldScreen.Frame(window);
+        var left = origin.X + DialogReplyBand.BoxLeft(AreaGameBarLayout.ScreenWidth, _bandWidth) * factor;
         var top = BandTop(window);
         _band.Scale = new(factor, factor);
         _band.Position = new(left, top);
@@ -547,10 +549,11 @@ public partial class AreaConversationPanel : CanvasLayer
     internal static float BandTop(Vector2 window)
     {
         var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
-        var factor = AreaGameBarPanel.ScreenFactor(window);
+        var factor = AreaOverWorldScreen.Scale(window);
+        var (top, bottom) = AreaOverWorldScreen.Edges(window);
         return AreaGameBarPanel.BottomInset > 0
             ? freeTop + free.Y - (DialogReplyBand.Height + DialogReplyBand.BarGap) * factor
-            : freeTop + DialogReplyBand.BoxTop((int)(free.Y / factor)) * factor;
+            : top + DialogReplyBand.BoxTop(AreaOverWorldScreen.Units(bottom - top, factor)) * factor;
     }
 
     /// <summary>ARC-UI-2024: the panel's top left corner: centred, its bottom 24 px above the bottom bar (the view's bottom without the bars), and not above

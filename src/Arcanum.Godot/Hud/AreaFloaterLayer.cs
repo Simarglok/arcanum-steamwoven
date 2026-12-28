@@ -38,8 +38,8 @@ public partial class AreaFloaterLayer : CanvasLayer
     public int BubbleLineHeight { get; }
     /// <summary>The screen point an owner's bubble anchors on (its drawn body's: the tile, its pixel offsets and the original's (40, 20)), or null when it is not on the shown map.</summary>
     public Func<string, Vector2?> BubbleAnchor { get; set; } = _ => null;
-    /// <summary>The view's rectangle the bubbles are placed in; the whole layer when null.</summary>
-    public Func<Rect2>? BubbleView { get; set; }
+    /// <summary>What a bubble's place is chosen against; the whole layer when null.</summary>
+    internal Func<AreaBubbleSpace>? BubbleSpace { get; set; }
     /// <summary>ARC-UI-2278, ARC-UI-2289: the whole factor the screen's pixels are drawn at, as the bars and the dialog band (<see cref="AreaGameBarPanel.ScreenFactor"/>);
     /// a test may fix it. A bubble (its 200 px box, the 8 slots, the (1, 1) shadow) and a floating line (the 200 px box, the 90 px rise, the font) are laid out in the
     /// original's pixels and drawn at this factor.</summary>
@@ -111,14 +111,17 @@ public partial class AreaFloaterLayer : CanvasLayer
     internal IReadOnlyList<(string Owner, BubbleColor Color, int Slot, Rect2 Rect, IReadOnlyList<(string Text, Vector2 Position)> Lines)> LayOutBubbles()
     {
         var drawn = new List<(string, BubbleColor, int, Rect2, IReadOnlyList<(string, Vector2)>)>();
-        var view = BubbleView?.Invoke() ?? _bubbleSurface.GetRect();
+        var (view, middle, replies, rounded) = BubbleSpace?.Invoke() ?? new(_bubbleSurface.GetRect(), null);
         var factor = DrawScale;
+        int Units(float pixels) => rounded ? AreaOverWorldScreen.Units(pixels, factor) : (int)(pixels / factor);
+        var (left0, top0, width0, height0) = (Units(view.Position.X), Units(view.Position.Y), Units(view.Size.X), Units(view.Size.Y));
+        var (cx, cy) = middle is { } m ? ((int)MathF.Round(m.X / factor), (int)MathF.Round(m.Y / factor)) : (left0 + width0 / 2, top0 + height0 / 2);
+        (int, int, int, int)? taken = replies is { } r ? ((int)MathF.Floor(r.Position.X / factor), (int)MathF.Floor(r.Position.Y / factor), (int)MathF.Ceiling(r.End.X / factor), (int)MathF.Ceiling(r.End.Y / factor)) : null;
         foreach (var bubble in Bubbles.Bubbles.ToArray())
         {
             if (BubbleAnchor(bubble.Owner) is not { } anchor) continue;
             var ax = (int)Math.Round(anchor.X / factor); var ay = (int)Math.Round(anchor.Y / factor);
-            var slot = bubble.Slot ?? TextBubbleRules.ChooseSlot(ax, ay, bubble.Layout.Width, bubble.Layout.Height,
-                (int)(view.Position.X / factor), (int)(view.Position.Y / factor), (int)(view.Size.X / factor), (int)(view.Size.Y / factor));
+            var slot = bubble.Slot ?? TextBubbleRules.ChooseSlot(ax, ay, bubble.Layout.Width, bubble.Layout.Height, left0, top0, width0, height0, cx, cy, taken);
             if (bubble.Slot is null) Bubbles.SetSlot(bubble.Owner, slot);
             var (left, top) = TextBubbleRules.SlotPosition(slot, ax, ay, bubble.Layout.Width, bubble.Layout.Height);
             var lines = bubble.Layout.Lines.Select((l, i) => (l.Text, new Vector2(left + l.Left, top + i * BubbleLineHeight) * factor)).ToArray();

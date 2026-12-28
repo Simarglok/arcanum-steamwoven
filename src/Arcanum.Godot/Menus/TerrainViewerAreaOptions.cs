@@ -1,3 +1,4 @@
+using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
 using Arcanum.Presentation.Display;
@@ -135,6 +136,23 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-014 rules {session.Rules.Name} options=[{session.Rules.Options}]");
     }
 
+    /// <summary>What the launcher's HD lines ask of the client. (ARC-UI-6534)</summary>
+    private LauncherHdPort LauncherHdPort() => new(() => _gameSettings, SaveGameSettings, on =>
+        {
+            if (_gameSettingsStore is { } store) store.ChosenHd = on;
+            SaveGameSettings(_gameSettings with { HdInterface = on });
+        }, () => _gameSettingsStore is { Persistent: true } && _gameSettingsOrigin == "not saved", HdPackSourceText, LauncherHdPack, LauncherSettingsPath, () => _launcher?.Folder?.Inputs?.ModuleArchive, SteamwovenWorldScale, () => _launcher is not { Busy: false }, AutomatedVisualRun);
+
+    private HdPack? LauncherHdPack() => System.Environment.GetEnvironmentVariable("ARC_HD_PACK") is { Length: > 0 } named ? HdPack.Open(named).Pack
+        : AutomatedVisualRun ? null : ResolveHdPack(_gameSettings.HdPackSource, _gameSettings.HdPackPath).Chosen?.Result.Pack;
+
+    /// <summary>The saved settings again, for the launcher screen; a run with no file keeps what it has.</summary>
+    private void ReloadGameSettings()
+    {
+        _gameSettingsStore ??= new GameSettingsStore(AutomatedVisualRun);
+        if (_gameSettingsStore.Persistent) _gameSettings = _gameSettingsStore.Load();
+    }
+
     private protected void SaveGameSettings(AreaGameSettings settings)
     {
         if (settings == _gameSettings) return;
@@ -160,7 +178,15 @@ public sealed class GameSettingsStore
     public bool Persistent => _path is not null;
     public bool HasSaved => _path is not null && ViewerSettingsConfig.HasGame(ArcanumConfig.Read(_path));
 
-    public AreaGameSettings Load() => _path is null ? AreaGameSettings.Defaults : ViewerSettingsConfig.ReadGame(ArcanumConfig.Read(_path));
+    /// <summary>The HD value of the launcher, the only one the file gets: the switch in the game is for its run alone. (ARC-UI-6534)</summary>
+    public bool ChosenHd { get; set; }
 
-    public bool Save(AreaGameSettings settings) => _path is not null && ArcanumConfig.Save(_path, ViewerSettingsConfig.GameChanges(settings)) == ArcanumConfigSaveStatus.Saved;
+    public AreaGameSettings Load()
+    {
+        var settings = _path is null ? AreaGameSettings.Defaults : ViewerSettingsConfig.ReadGame(ArcanumConfig.Read(_path));
+        ChosenHd = settings.HdInterface;
+        return settings;
+    }
+
+    public bool Save(AreaGameSettings settings) => _path is not null && ArcanumConfig.Save(_path, ViewerSettingsConfig.GameChanges(settings with { HdInterface = ChosenHd })) == ArcanumConfigSaveStatus.Saved;
 }

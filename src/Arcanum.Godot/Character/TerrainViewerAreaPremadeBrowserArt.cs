@@ -34,7 +34,7 @@ public partial class TerrainViewerApp
             .ToDictionary(number => number, number => art[number].Frames.Select(frame => (Texture2D)PremultipliedTexture(frame)).ToArray());
         // ARC-UI-070: the fonts drawn by the shared art-text draw (MW31).
         panel.SetPremadeArt(frames, new(new AreaArtFontFace(art[AreaPremadeBrowserArtLayout.TextFontArt].Frames),
-                new AreaArtFontFace(art[AreaPremadeBrowserArtLayout.NameFontArt].Frames) { Strength = AreaTextFontLayout.TitleStrength }),
+                new AreaArtFontFace(art[AreaPremadeBrowserArtLayout.NameFontArt].Frames)),
             _premadeArtContent.ArtReady, _premadeArtContent.NewCharacterArtReady, _premadeArtContent.ShopArtReady);
         // ARC-UI-3120: the message window's arts (its background and the entries' icons) as the game bar's window draws them (not premultiplied: the view blends plainly).
         panel.SetMessageArt(AreaMessageLayout.MenuArtNumbers.Where(number => art.TryGetValue(number, out var load) && load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0)

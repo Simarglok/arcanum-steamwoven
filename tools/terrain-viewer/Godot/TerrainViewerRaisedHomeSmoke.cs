@@ -27,6 +27,9 @@ public partial class ViewerToolsApp
         try
         {
             var other = JoinOther();
+            // The raise asks the companion's follow check, which refuses a hero far below its level.
+            for (var i = 0; i < 40 && session.QueryHeroExperience() is { Level: < 12 } now; i++) session.AwardHeroExperience(session.Version, Math.Max(2000, (now.ToNextLevel ?? 0) * 4 / 3 + 1));
+            Require(session.QueryHeroExperience() is { Level: >= 12 }, $"the hero is of level 12: {session.QueryHeroExperience()?.Level}");
             Raise("spell", () => CastByScriptAsHero(entity, ResurrectSpell, free: true, unresistable: true));
             var lay = Follows("spell", other);
             // The other companion walked since its cell was last recorded: the group built again at the death leaves it where it stands.
@@ -99,6 +102,7 @@ public partial class ViewerToolsApp
             Require(!session.QueryNpcKilled(entity), $"{by}: the cast raised it: {answer}");
             // What the next drawn frame does.
             SyncAreaCombatBodies();
+            Require(session.QueryParty().Followers.LastOrDefault().Entity == entity, $"{by}: it follows the hero again as the last of the party: {string.Join(",", session.QueryParty().Followers.Select(f => f.Entity))}");
             Require(Held(), by + ": it is a companion of the group in the next frame");
             var companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
             var (x, y) = _areaCompanions.WorldCell(companion.Speaker);

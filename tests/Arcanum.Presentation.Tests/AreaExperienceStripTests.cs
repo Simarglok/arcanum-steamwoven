@@ -147,6 +147,15 @@ public sealed class AreaExperienceStripTests
             Assert.IsTrue(x >= AreaExperienceStripLayout.PackEdge - 1e-3 && x < AreaExperienceStripLayout.PackEdge + 1 / scale, $"scale {scale}: {x}");
             Assert.AreEqual((x, 38 - 2 * x, 10 - x), (y, width, height));
         }
+        // Art 779 loses 1.5 units at the right alone. (ARC-UI-6541)
+        Assert.AreEqual(1.5f, AreaExperienceStripLayout.PackRightEdge(779));
+        Assert.IsTrue(AreaExperienceStripLayout.ArtNumbers.Where(art => art != 779).All(art => AreaExperienceStripLayout.PackRightEdge(art) == AreaExperienceStripLayout.PackEdge));
+        foreach (var (scale, right) in new[] { (4f / 3, 2f), (1.8f, 3f), (2.4f, 4f) })
+        {
+            var (x, _, width, _) = AreaExperienceStripLayout.PackRegion(39, 10, scale, 1.5f);
+            Assert.AreEqual(AreaExperienceStripLayout.PackRegion(39, 10, scale).X, x);
+            Assert.AreEqual(right, (39 - x - width) * scale, 1e-3, $"scale {scale}");
+        }
         // The light over the edges left out is strongest beside the tube and weak at the piece's top.
         Assert.AreEqual(0.22f, AreaExperienceStripLayout.EdgeLight(6), 1e-4);
         Assert.IsTrue(AreaExperienceStripLayout.EdgeLight(0) < 0.02f && AreaExperienceStripLayout.EdgeLight(10) < 0.1f);

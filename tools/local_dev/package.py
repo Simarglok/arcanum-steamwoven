@@ -88,6 +88,26 @@ TEXT_FONTS = (
     ("yrsa", "Yrsa[wght].ttf", "yrsa-wght.bin"),
     ("gentium", "GentiumBookPlus-Bold.ttf", "gentium-bold.bin"),
     ("grenze", "Grenze[wght].ttf", "grenze-wght.bin"),
+    ("ebgaramond", "EBGaramond[wght].ttf", "ebgaramond-wght.bin"),  # ARC-UI-6533: two places of the interface (AreaHdFontPlaces.ProjectFiles)
+    # ARC-UI-6554: the other variants of the places; Halant has two files under one licence.
+    ("almendrasc", "AlmendraSC-Regular.ttf", "almendrasc-regular.bin"),
+    ("bellefair", "Bellefair-Regular.ttf", "bellefair-regular.bin"),
+    ("librecasloncondensed", "LibreCaslonCondensed[wght].ttf", "librecasloncondensed-wght.bin"),
+    ("crimsontext", "CrimsonText-SemiBold.ttf", "crimsontext-semibold.bin"),
+    ("fanwoodtext", "FanwoodText-Regular.ttf", "fanwoodtext-regular.bin"),
+    ("farro", "Farro-Bold.ttf", "farro-bold.bin"),
+    ("imfelldoublepica", "IMFELLDoublePica-Regular.ttf", "imfelldoublepica-regular.bin"),
+    ("goudybookletter1911", "GoudyBookletter1911.ttf", "goudybookletter1911-regular.bin"),
+    ("halant", "Halant-Bold.ttf", "halant-bold.bin"),
+    ("halant", "Halant-SemiBold.ttf", "halant-semibold.bin"),
+    ("libertinusserif", "LibertinusSerif-SemiBold.ttf", "libertinusserif-semibold.bin"),
+    ("lindenhill", "LindenHill-Regular.ttf", "lindenhill-regular.bin"),
+    ("macondoswashcaps", "MacondoSwashCaps-Regular.ttf", "macondoswashcaps-regular.bin"),
+    ("medievalsharp", "MedievalSharp.ttf", "medievalsharp-regular.bin"),
+    ("metamorphous", "Metamorphous-Regular.ttf", "metamorphous-regular.bin"),
+    ("milonga", "Milonga-Regular.ttf", "milonga-regular.bin"),
+    ("modernantiqua", "ModernAntiqua-Regular.ttf", "modernantiqua-regular.bin"),
+    ("unifrakturcook", "UnifrakturCook-Bold.ttf", "unifrakturcook-bold.bin"),
 )
 TEXT_FONT_ROOT = Path("assets/fonts")
 TEXT_FONT_TARGET = "hd-text"
@@ -310,8 +330,8 @@ def place_app_icon(source: Path) -> None:
 
 def text_font_files() -> tuple[tuple[Path, str], ...]:
     """Every file the HD text fonts ship as: (path under the commit, name in the project), the licence of each beside it."""
-    return tuple(item for font, name, packaged in TEXT_FONTS
-                 for item in ((TEXT_FONT_ROOT / font / name, packaged), (TEXT_FONT_ROOT / font / "OFL.txt", f"{font}-OFL.txt")))
+    return tuple(dict.fromkeys(item for font, name, packaged in TEXT_FONTS
+                               for item in ((TEXT_FONT_ROOT / font / name, packaged), (TEXT_FONT_ROOT / font / "OFL.txt", f"{font}-OFL.txt"))))
 
 
 def place_text_font(source: Path) -> None:

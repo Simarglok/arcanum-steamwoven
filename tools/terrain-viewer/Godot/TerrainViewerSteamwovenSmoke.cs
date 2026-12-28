@@ -37,8 +37,8 @@ public partial class ViewerToolsApp
         foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             // ARC-UI-2890: "column" is the fitted column mode; "legacy" is the Original look (its pass takes no layout checks). ARC-UI-3143: the unfitted variant "column-wood" went with the generated wood.
-            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
-            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow or stones");
+            var options = name switch { "column" or "kit" or "legacy" or "hotkeydrag" or "panels" or "sheetcycle" or "roundshadow" or "hexed" or "skillsigns" or "logbook" or "reading" or "schematic" or "roundcentres" or "toprounds" or "experience" or "glow" or "worldmap" or "inventorykit" or "strips" or "stones" or "screen" => SteamwovenLayoutOptions.ColumnFitted, _ => null };
+            if (options is null) throw new InvalidOperationException($"ARC-UI-2452 steamwoven smoke: ARC_STEAMWOVEN_VARIANTS entry '{name}' is not column, kit, legacy, hotkeydrag, panels, sheetcycle, roundshadow, hexed, skillsigns, logbook, reading, schematic, roundcentres, toprounds, experience, worldmap, inventorykit, strips, glow, screen or stones");
             list.Add((name, options));
         }
         return list;
@@ -188,6 +188,12 @@ public partial class ViewerToolsApp
                     SteamwovenHud.Options = options;
                     continue;
                 }
+                if (variant == "screen")
+                {
+                    await CaptureHdScreensAsync(panel, frames, Require);
+                    SteamwovenHud.Options = options;
+                    continue;
+                }
                 if (variant == "glow")
                 {
                     await CheckStripGlowAsync(panel, window, frames, Require);
@@ -305,11 +311,11 @@ public partial class ViewerToolsApp
             async Task WaitSettledAsync() => await WaitFramesResampledAsync(frames);
             async Task EnterCompositionAsync(Vector2I size, bool composition)
             {
-                _originalCompositionForced = composition; _originalCompositionTarget = composition ? size : null;
+                _composition._forced = composition; _composition._target = composition ? size : null;
                 var (width, height) = composition ? OriginalComposition.VirtualSize(size.X, size.Y) : (size.X, size.Y);
                 if (!composition) { window.ContentScaleMode = Window.ContentScaleModeEnum.Viewport; window.ContentScaleAspect = Window.ContentScaleAspectEnum.Ignore; window.ContentScaleFactor = 1; window.ContentScaleSize = size; }
-                else SyncOriginalComposition();
-                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncOriginalComposition(); await frames(1); }
+                else SyncComposition();
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncComposition(); await frames(1); }
                 require((Vector2I)window.GetVisibleRect().Size == new Vector2I(width, height), $"[legacy {size.X}x{size.Y}] the viewport is {width}x{height}, got {window.GetVisibleRect().Size}");
                 panel.Relayout();
                 await WaitSettledAsync();
@@ -354,6 +360,13 @@ public partial class ViewerToolsApp
                     require(Math.Abs(_camera.PlayHeight - OriginalComposition.ViewHeight * whole) < 1e-6, $"[{tag}] the camera's map-edge clamp uses the play view's height {OriginalComposition.ViewHeight * whole}, got {_camera.PlayHeight}");
                     if (_camera.State.Zoom == 2) require(Math.Abs(virtualWidth / _camera.Camera.Zoom.X - OriginalComposition.ViewWidth) < 1e-3, $"[{tag}] the view is {OriginalComposition.ViewWidth} world pixels wide at the default zoom");
                 }
+                // A text bubble's place lies between the strips, on the whole screen while they are hidden; the regions are counted from the screen's middle in both. (ARC-UI-6572)
+                void BubbleSpaceIs(string when, float top, float height) => require(FloaterLayer().BubbleSpace!() == new AreaBubbleSpace(new(0, top, virtualWidth, height), new(virtualWidth / 2f, virtualHeight / 2f), Rounded: true),
+                    $"[{tag}] a bubble's place {when}: {FloaterLayer().BubbleSpace!()}");
+                BubbleSpaceIs("with the bars", AreaGameBarLayout.TopHeight * whole, 400 * whole);
+                await HdScreenBarsAsync(frames);
+                BubbleSpaceIs("without the bars", 0, virtualHeight);
+                await HdScreenBarsAsync(frames);
                 if (AreaGameWindow() is { } outOfSight)
                     require(outOfSight.Width == OriginalComposition.ViewWidth && outOfSight.Height == OriginalComposition.ViewHeight, $"[{tag}] the out-of-sight window is the fixed 800 x 400, got {outOfSight.Width}x{outOfSight.Height}");
                 // AC2: the strips are sampled with nearest pixels (the virtual screen is reduced to s by the window afterwards); their art nodes inherit it.
@@ -375,8 +388,8 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            _originalCompositionForced = null; _originalCompositionTarget = null;
-            SyncOriginalComposition();
+            _composition._forced = null; _composition._target = null;
+            SyncComposition();
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleFactor = savedContentFactor; window.ContentScaleSize = savedContentSize;
             _gameSettings = _gameSettings with { HdInterface = savedHd };
             SyncInterfaceHd();
@@ -540,7 +553,7 @@ public partial class ViewerToolsApp
         var winSize = new Vector2(size.X, size.Y);
         var scale = (float)plan.StripScale;
         var (_, free) = AreaGameBarPanel.FreeArea(winSize);
-        require(AreaGameBarPanel.FreeRect(winSize) == new Rect2(frame.X, plan.TopInset, frame.Width, free.Y) && FloaterLayer().BubbleView?.Invoke() == AreaGameBarPanel.FreeRect(GetViewport().GetVisibleRect().Size),
+        require(AreaGameBarPanel.FreeRect(winSize) == new Rect2(frame.X, plan.TopInset, frame.Width, free.Y) && FloaterLayer().BubbleSpace?.Invoke().View == AreaGameBarPanel.FreeRect(GetViewport().GetVisibleRect().Size),
             $"[{tag}] the bubbles' view is the frame's width between the strips {AreaGameBarPanel.FreeRect(winSize)}, not the column's");
         require(AreaGameBarPanel.EdgeRect(winSize) == new Rect2(frame.X, frame.Y, frame.Width, frame.Height) && AreaGameBarPanel.EdgeTop == frame.Y && AreaGameBarPanel.EdgeBottom(winSize) == frame.Bottom,
             $"[{tag}] the edge elements' rectangle is the whole frame {frame} (got {AreaGameBarPanel.EdgeRect(winSize)})");

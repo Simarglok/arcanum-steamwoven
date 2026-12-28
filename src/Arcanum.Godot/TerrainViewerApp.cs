@@ -110,7 +110,6 @@ public partial class TerrainViewerApp : Node
             (_nativeSmoke, _nativeSmokeScreenshot) = TakeNativeSmokeArguments(args);
             // ARC-UI-2461: an automated run reads the Steamwoven kit only where it is told to (ARC_STEAMWOVEN_KIT or a smoke's own folder), never from the checkout's baked sets.
             SteamwovenKitStore.AutomatedRun = AutomatedVisualRun;
-            SteamwovenKitStore.LogStartup(); // ARC-DEV-3475
             // ARC-UI-014: --launcher opens the launcher screen of a start without inputs.
             var launcher = args.Remove("--launcher");
             // ARC-DEV-050: --debug-mode turns the debug mode on for either kind of start.
@@ -460,9 +459,8 @@ public partial class TerrainViewerApp : Node
         if (RouteGlobalVisualKey(@event)) return;
         // ARC-DEV-2270: while the quit question asks, the game behind it takes no event (its panel answers keys and clicks).
         if (QuitAsking) return;
-        // ARC-UI-2936 (SWI-ORG-5): in the Original look the black sides are not part of the picture; a press there (the window delivers it with a position outside the virtual screen) is dropped, so it never
-        // reaches the world as a click on an unseen cell.
-        if (OriginalCompositionFactor > 0 && @event is InputEventMouseButton { Pressed: true } sidePress && !GetViewport().GetVisibleRect().HasPoint(sidePress.Position)) { GetViewport().SetInputAsHandled(); return; }
+        // The black around the 4:3 composition is not part of the picture: a click there never reaches the world as a click on an unseen cell. (ARC-UI-2936, ARC-UI-6535)
+        if (_composition.OnBlack(@event, GetViewport())) { GetViewport().SetInputAsHandled(); return; }
         if (IsWorld) { InputWorld(@event); return; }
         // Before a start has its arguments there is no scene: only the window keys answer.
         if (@event is InputEventKey { Pressed: true, Echo: false } key)

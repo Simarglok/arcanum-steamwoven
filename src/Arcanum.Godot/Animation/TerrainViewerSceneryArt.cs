@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 // the original's loop step reads the object's current art every time (frame count from its header, next frame, frame delta), so a new art of several frames animates and one of a single frame is still.
 // The viewer loads every frame of the new art (AreaExtraArt, one art id per frame), hands them to the scenery host (AreaSceneryHost.Reframe: the restart rule of the art writer), and draws the host's frame in SyncSceneryBodies.
 // ARC-SCRIPT-2670: a busted scenery's destroyed art goes through the same path (the break's art write, ledger BS3c); the restart is decided at the next art scan, after the BUST script (the original writes the art before it: a run the BUST script starts on the scenery is killed by a one-frame busted art here, a kept difference).
-// Not ready: the hover and pick shape of the changed object stay the T0 body's (the hover ring and index read the map data's art), and the loop sound of a changed art is the begin node's (the sound follows the object, not the art).
+// The hover and the pick read the shown art too (AreaMovingCommands hands the drawn command to AreaHoverIndex.Pick). Not ready: the loop sound of a changed art is the begin node's (the sound follows the object, not the art).
 public partial class TerrainViewerApp
 {
     /// <summary>A scenery that has another art than its map data gives: the art id (frame 0) and the new art's frames in frame order (their pixels are in the map's frame overlay).</summary>

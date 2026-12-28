@@ -39,7 +39,6 @@ internal static class AreaRelight
 
     private static bool _registered;
     private static ImageTexture? _lightTexture;
-    private static Image? _lightImage;
     private static readonly List<Light> MapLights = [];
     private static readonly List<Light> CarriedLights = [];
     private static Rect2? _view;
@@ -67,6 +66,18 @@ internal static class AreaRelight
     internal static bool Look => _look;
     /// <summary>The numbers by surface and by light source that every mode uses; set only by a smoke or a self-test, which puts them back.</summary>
     internal static RelitTuning Tuning { get; set; } = RelitTuning.FromEnvironment(RelitTuning.Shipped, OS.GetEnvironment);
+    private static (RelitLook Ground, RelitLook Objects, RelitLook People) _chosen;
+
+    /// <summary>Takes the player's looks of the three groups into <see cref="Tuning"/> when they are others than before, and says whether they were. (ARC-UI-6538)</summary>
+    internal static bool Choose(Arcanum.Presentation.Hud.HdEffects effects)
+    {
+        var looks = (effects.GroundLight, effects.ObjectLight, effects.PeopleLight);
+        if (looks == _chosen) return false;
+        _chosen = looks;
+        Tuning = RelitTuning.FromEnvironment(RelitTuning.For(looks.GroundLight, looks.ObjectLight, looks.PeopleLight), OS.GetEnvironment);
+        return true;
+    }
+
     /// <summary>The factor of the player's look on <see cref="Tuning"/> (<c>ARC_RELIGHT_LOOK_STRENGTH</c> changes it for tuning by eye).</summary>
     internal static float LookStrength { get; } = FloatFromEnvironment("ARC_RELIGHT_LOOK_STRENGTH", 1f);
     /// <summary>The factor of a developer mode on <see cref="Tuning"/>; the player's look uses <see cref="LookStrength"/>.</summary>
@@ -151,8 +162,8 @@ internal static class AreaRelight
     internal static void EnsureRegistered()
     {
         if (_registered) return;
-        _lightImage = Image.CreateEmpty(MaxLights, LightRows, false, Image.Format.Rgbaf);
-        _lightTexture = ImageTexture.CreateFromImage(_lightImage);
+        using HeldImage image = NewLightImage();
+        _lightTexture = ImageTexture.CreateFromImage(image);
         RenderingServer.GlobalShaderParameterAdd("relight_lights", RenderingServer.GlobalShaderParameterType.Sampler2D, _lightTexture);
         RenderingServer.GlobalShaderParameterAdd("relight_params", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, 0, 0, 0));
         _registered = true;
@@ -184,25 +195,29 @@ internal static class AreaRelight
         if (changed)
         {
             _lastCount = chosen.Length; _lastHeight = Height; _lastTuning = Tuning;
-            _lightImage!.Fill(new Color(0, 0, 0, 0));
+            // A new image each time, because the rendering thread may still read the one of the last update (ARC-DEV-5745).
+            using HeldImage held = NewLightImage();
+            var image = held.Value;
             for (var i = 0; i < chosen.Length; i++)
             {
                 var l = LastUploaded[i];
-                _lightImage.SetPixel(i, 0, new Color(l.X, l.Y, Height, l.Radius));
-                _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? 1f + Tuning.Glow : 0f));
+                image.SetPixel(i, 0, new Color(l.X, l.Y, Height, l.Radius));
+                image.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? 1f + Tuning.Glow : 0f));
             }
             // The third row holds the numbers of the surface kinds, two texels a kind.
             for (var kind = RelitSurfaceKind.None; kind <= RelitSurfaceKind.Roof; kind++)
             {
                 var surface = Tuning.Of(kind);
-                _lightImage.SetPixel((int)kind * 2, 2, new Color(surface.Light, surface.Relief, surface.Bend, surface.Bevel));
-                _lightImage.SetPixel((int)kind * 2 + 1, 2, new Color(surface.Reach, Tuning.Cap, Tuning.Floor, 0f));
+                image.SetPixel((int)kind * 2, 2, new Color(surface.Light, surface.Relief, surface.Bend, surface.Bevel));
+                image.SetPixel((int)kind * 2 + 1, 2, new Color(surface.Reach, Tuning.Cap, Tuning.Floor, 0f));
             }
-            _lightTexture!.Update(_lightImage);
+            _lightTexture!.Update(image);
         }
         UploadedCount = chosen.Length;
         RenderingServer.GlobalShaderParameterSet(ParamsName, new Vector4((float)Current, EffectiveStrength, Delight, chosen.Length));
     }
+
+    private static Image NewLightImage() => Image.CreateEmpty(MaxLights, LightRows, false, Image.Format.Rgbaf);
 
     private static bool Same(Light a, Light b) =>
         a.X == b.X && a.Y == b.Y && a.Radius == b.Radius && a.Glow == b.Glow && a.Colour.R == b.Colour.R && a.Colour.G == b.Colour.G && a.Colour.B == b.Colour.B;

@@ -188,6 +188,20 @@ public sealed class TextBubblesTests
         Assert.AreEqual(4, TextBubbleRules.ChooseSlot(150, 100, 100, 40, 100, 0, 800, 600), "top left of that view: below the anchor");
     }
 
+    // The strips leave (0, 41) to (800, 441) free and the camera looks at (400, 300): the original's (400, 300) lies 59 lower, at (400, 359). (ARC-UI-6562)
+    [TestMethod]
+    public void The_regions_are_counted_from_the_given_middle_and_the_fit_from_the_view()
+    {
+        // The speaker in the camera's middle has the original's middle region (4, which tries 0 first), not the lower one its place in the view alone gives.
+        Assert.AreEqual(4, TextBubbleRules.ChooseSlot(400, 300, 197, 76, 0, 41, 800, 400));
+        Assert.AreEqual(0, TextBubbleRules.ChooseSlot(400, 300, 197, 76, 0, 41, 800, 400, 400, 359));
+        // Region 7 tries 4 first; with the replies' band (200, 340) to (600, 440) taken it does not fit, nor 3 and 5, and 2 beside the anchor does (its bottom edge at 339).
+        Assert.AreEqual(4, TextBubbleRules.ChooseSlot(400, 301, 100, 76, 0, 41, 800, 400, 400, 300));
+        Assert.AreEqual(2, TextBubbleRules.ChooseSlot(400, 301, 100, 76, 0, 41, 800, 400, 400, 300, (200, 340, 600, 440)));
+        // Beside the band the view is free down to its bottom edge: 5 of region 6 fits left of it, where 7 and 6 leave the view.
+        Assert.AreEqual(5, TextBubbleRules.ChooseSlot(100, 380, 60, 16, 0, 340, 800, 101, 400, 300, (200, 340, 600, 440)), "beside the band");
+    }
+
     // ARC-UI-2034 (ledger TB16): only the change to destroyed or off removes a bubble; a bubble made over an object already gone stays.
     [TestMethod]
     public void The_gone_watch_hands_back_the_owners_whose_object_went_from_standing_to_gone()

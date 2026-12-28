@@ -173,7 +173,6 @@ public static partial class TerrainViewerSelfTest
             await AssertHdPresentationAsync(host);
             Stage("WorldHdPresentation");
             await AssertWorldHdPresentationAsync(host);
-            AssertVisualProfileStore();
             Stage("HdToggle");
             await AssertHdToggleAsync(host);
             Stage("WorldHdToggle");
@@ -205,6 +204,8 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaLogbookAsync(host);
             Stage("KeptTexts");
             await AssertKeptTextsFollowTheHdSwitchAsync(host);
+            Stage("DialogBoxButtons");
+            await AssertDialogBoxWithoutButtonArtAsync(host);
             Stage("AreaSaveList");
             await AssertAreaSaveListAsync(host);
             Stage("AreaMainMenu");
@@ -237,6 +238,8 @@ public static partial class TerrainViewerSelfTest
             await AssertWindowShapeAsync(host);
             Stage("PopupScale");
             await AssertPopupScaleAsync(host);
+            Stage("OverWorldScale");
+            await AssertOverWorldScaleAsync(host);
             Stage("ViewerAudio");
             await AssertViewerAudioAsync(host);
             Stage("VisualToggleApp");

@@ -101,14 +101,59 @@ placeholders, vanished traces and the coloured frame 0 draw their original frame
    bake the glyph frames per step with the kit bake ([#2460](https://github.com/Simarglok/arcanum-steamwoven/issues/2460)) or give the font textures mipmaps at the steps below 0.6.
    This is for the runtime composition slice ([#2461](https://github.com/Simarglok/arcanum-steamwoven/issues/2461)) and is its own issue, [#2939](https://github.com/Simarglok/arcanum-steamwoven/issues/2939).
    **Done in ARC-RENDER-2939 (owner decision 2026-11-21):** with the Steamwoven layout on, an HD glyph frame drawn below 0.4 of its own pixels (x1/3 = 0.3; `AreaArtTextRules.NeedsAreaCopy`) is drawn from an area-averaged copy of the pack frame at the exact device size (`AreaArtTextRules.AreaAverage`, the same box filter as the direct frames' copies of ARC-RENDER-3002, made on first use per glyph and scale and kept for three scales), 1:1 at a whole device pixel; x1/2 (0.45), x2/3 (0.6) and x1 (0.9) keep the plain bilinear glyph without mipmaps, and so does every draw with the Steamwoven layout off (the whole-number layout: [#3099](https://github.com/Simarglok/arcanum-steamwoven/issues/3099)). A real-draw before/trilinear/area composite was posted to the owner.
-   **The menu's letters (ARC-UI-5970):** the pack's strokes of the option names (ART 27) are thinner than the original's (1.12 to 1.15 against 1.30 original pixels), so an exact average alone leaves them pale. The two menu
-   fonts (27 on the options screen, 327 for the menu's lines) therefore take the area copy at every Steamwoven scale, with its cover multiplied by 1.5 and capped (`AreaArtFontFace.Strength`, `AreaMenuArtLayout.LetterStrength`).
-   Shapes, advances and places stay. Since ARC-UI-6141 ART 27 has the same strength in every other window (`AreaTextFontLayout.TitleStrength`): on the character sheet and the logbook its mean stem was 1.22 to 1.26
-   original pixels against 1.41 to 1.49 with HD off, and is 1.41 to 1.51 with it. The other redrawn fonts keep the plain glyph.
+   **Stronger letters (ARC-UI-5970, ARC-UI-6141):** the pack's strokes of the redrawn fonts are thinner than the original's, so an exact average alone leaves them pale. A font whose variant has a gain is drawn from
+   the area copy at every Steamwoven scale, with its cover multiplied and capped; which fonts and how much is in the [table of the places](#the-fonts-of-the-places-arc-ui-6533). Shapes, advances and places stay.
 4. **Floor.** The handheld rule of the old UI (`AreaUiScale.MinimumTextPx` = 9 px, ARC-GPAD-1377; [handheld scale](../input/handheld-ui-scale.md)) is a rule about that layout, not about
    these steps. For Steamwoven a line under about 10 device px has strokes of one pixel or less. At x1/3 that is only font 481 `Garmond6` (8.4 px, the telegram's form lines). Everything
    else is 12 px or more at x1/3. Garmond6 is kept (it is the original's font and the line is a printed form; at 8.4 px it is below that 9 px handheld minimum); the owner judges it in the composite.
 5. **No text is baked into a kit part** (SWI-LAY-15): labels, numbers and names come from the `.mes` files and the game state and are drawn with the fonts above.
+
+## The fonts of the places (ARC-UI-6533)
+
+Owner's choice of 2026-12-28 ([comparison](hd-interface-fonts-pilot.md)). `AreaHdFontPlaces.Standard` is the one table: a place (the original's font by its ART), its variants, its default and its fallback. The drawing
+(`AreaHdPlaceFont`, used by every `AreaArtFontFace`) takes the first of *chosen, default, fallback* that can be drawn; when none can, the original's font. With HD off none of it is read.
+
+| ART | Default | Fallback |
+| ---: | --- | --- |
+| 27 | Morpheus, em 15, gain 1.5 | redrawn frames, gain 1.5 |
+| 327 | Morpheus, em 30 | redrawn frames without haze, gain 2.2 |
+| 171 | Cloister Black, em 17; `+` `/` `<` `>` `\` µ and the soft hyphen from the fallback | redrawn frames without haze, gain 1.5 |
+| 371 | Caslon Antique, em 32.5; `'` `-` € µ from the fallback (Caslon Antique's dash sits lower than the original's) | redrawn frames without haze, gain 2.0 |
+| 28 | EB Garamond, weight 440, em 12.7 | redrawn frames |
+| 483 | EB Garamond, weight 500, em 9.86, 0.4 lower | redrawn frames |
+| 230, 301 | redrawn frames without haze, gain 1.5 | the original's font |
+
+- **Files.** Morpheus, Cloister Black and Caslon Antique are the player's own files in the [HD pack](../formats/hd-pack.md#font-files-arc-ui-6531), read and checked by `HdPackFonts`; a missing or damaged file gives the fallback, and the log
+  says why (`ARC-UI-6533 HD font 327: codex (morpheus: HashMismatch)`). EB Garamond is in the repository and the packages.
+- **Place of the letters.** A variant of `OwnSteps = false` keeps the original's advances, and each character stands where the original's ink is (`AreaHdFontPictures.InkShift`). EB Garamond stands on its own steps; the lines break where
+  the original's do.
+- **A character the file lacks**, or that the variant names in `FromFallback`, comes from the fallback, on the same base line.
+- **Another variant** is one more entry of the place. A choice is `AreaHdFontPlaces.Chosen` (ART to the variant's id); an unknown id leaves the default. It is set while no game window is open: an open one is drawn and laid out again only when HD is switched.
+- **Checks.** The smoke stage `interface-fonts` tests the table over the installed game and the pack in use, lays out the installed texts of the eight places and compares HD off with the original's frames. With `--hero` and
+  `ARC_AREA_HD_TEXT_CAPTURE=PREFIX` it saves the windows (`ARC_PLACE_FONTS_WINDOWS`, `ARC_PLACE_FONTS_LOOKS` narrow it).
+
+### The other variants (ARC-UI-6554)
+
+The free fonts of the [comparison](hd-interface-fonts-pilot.md#candidates) are variants of their places, and every place also offers the redrawn frames and the original's font. A free font stands on its own steps, at the em that sets the
+place's texts as wide as the original does (483: 92 % of it); the lines still break where the original's do. What its file lacks comes from the redrawn frames.
+Its word space is never narrower than the original's (ARC-UI-6532), as in the general text; EB Garamond, the default of 28 and 483, keeps its own (`OwnSpace`), so the owner's choice looks as it did.
+
+| ART | Variants after the default, em in original pixels |
+| ---: | --- |
+| 27 | redrawn, Almendra SC 16.39, Metamorphous 13.11, Modern Antiqua 14.31, Macondo Swash Caps 17.12 |
+| 327 | redrawn, Almendra SC 31.11, Metamorphous 23.74, Modern Antiqua 26.72 |
+| 171 | redrawn, Halant SemiBold 14.92, UnifrakturCook 15.1, MedievalSharp 12.56 |
+| 230 | Cantora One 14.93, Farro Bold 14.22, Halant Bold 14.9 |
+| 301 | Fanwood Text 15.08, IM Fell Double Pica 14.52, Bellefair 15.52 |
+| 371 | redrawn, IM Fell Double Pica 25.73, Goudy Bookletter 1911 26.35, Libre Caslon Condensed 26.25 at weight 500 |
+| 28 | redrawn, Linden Hill 13.21, Milonga 11.28 |
+| 483 | redrawn, Crimson Text 9.51, Libertinus Serif 9.19, both 0.4 lower |
+
+The choice is stored as `hdPlaceFonts` of the launcher's settings, an object of ART and variant (`{"171":"halant-semibold"}`), written only when a place differs from its default (`LauncherPlaceFonts`). An entry that cannot be read is left
+out; a name this build does not know is kept and draws the default. `AreaHdFontsInForce` puts the choice into force after Play. The stage `interface-fonts` lays out the installed texts of every place in every variant, and
+`ARC_PLACE_FONTS_LOOKS=<variant ids>` captures the windows in them (`variants`: each window in every variant of its own places).
+
+The player chooses on the launcher's tab "HD fonts" ([ARC-UI-6532](../rendering/terrain-viewer.md)), which offers only fonts whose file is here.
 
 ## Readability sample at x1/3
 

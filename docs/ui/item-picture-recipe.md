@@ -172,7 +172,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/` and `archive/ARC-UI-6196/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/` and `archive/ARC-UI-6209/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -195,6 +195,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
+| Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 
 Common to the first three groups:
 
@@ -255,3 +257,15 @@ Helmets, hats, glasses, boots, shields and gloves:
 - **Round shields** follow the steps of the original's pixels: the radius of the outline was smoothed over the angle by a script (2300, 2302).
 - **The recolour rule leaves rainbow patches on polished metal** (2506 from 2505). There the light and shade came from the new picture and the colours, smoothed over about one unit, from the game's own picture.
 - **Matt leather**: hairs, pale seams and stitches off, the shine pulled to the original, then fine pores of about half a master pixel. Coarser grain passes the check too, but looks like wool.
+
+Machine and gun parts, gems and ores:
+
+- **Requests**: 45, one of them cut off by the limit; four parts and ten stones were asked for more than once.
+- **Moderation** refused two gun parts, 9045 and 9117, though nothing in them can be fired; the magazine, barrels and springs passed. They wait for another service in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367).
+- **Count the parts in the words**: teeth, pipes, turns, studs and spokes with their number. The words of the engine 9007 said eight pipes where the original has six, and the painter followed the words.
+- **A cut gem is a body, not a painted surface.** Flat facets, each with an even tone, came out as cloudy glass, then as coloured planes, and the owner refused both. The words that passed (surface `cut-gem`): one looks into the stone, the facets of the far side show through the front ones as sharp splinters, nearly black beside nearly white, deepest in the depth, and no brush stroke is visible.
+- **Raw gems** (surface `rough-gem`) have big break faces with hard edges, a matt crust beside clear glass and cracks inside. The arrow of light on the originals is named as a lit facet and the ridge that leaves it; "a gleam" gave a drawn arrow. Without "no hatching, not brushed metal" the diamond came as brushed steel.
+- **The geode** is named layer by layer from outside to inside: rock, bands of agate, pointed quartz, a deep hollow with big crystals. "A ring of milky quartz" gave a soft white border.
+- **Do not smooth facets by script**: medians and tone pulls made for hair strokes also blurred the edges. A script of the task reduces the painter's result once (Lanczos, a light sharpening) and moves the tone only in fields of more than a unit; an edge is then one or two master pixels wide.
+- **Show a small picture as it is**: a master stretched four or five times on the sheet looks soft though it is not. The sheet shows the original, the master at a whole 3x without smoothing and the painter's result at full size.
+- **Steps of the original on top of a stone** (9149, 9178, 9180) are pixels: the painter makes a small slab of them; cut it to an even curve.

@@ -53,9 +53,10 @@ C# lets only the declaring class raise its event, so the press a test needs stay
 | `AreaMainMenuPanel` | `AcceptForSelfTest`, `ChangeForSelfTest`, `CreationPressForSelfTest`, `NameClickForSelfTest`, `ShopPressForSelfTest` |
 | `AreaQuitPanel` | `PressForSelfTest` |
 | `AreaSaveListPanel` | `EmitCloseRequestedForSelfTest`, `EmitRowActivatedForSelfTest` |
+| `LauncherHdFontsPage` | `AskForSelfTest` |
 | `AreaSpellPane` | `PressForSelfTest`, `PressItemForSelfTest`, `PressWeaponForSelfTest` |
 | `AreaWorldMapArtView` | `DescribeForSelfTest` |
-| `LauncherPanel` | `CancelInstallForSelfTest`, `ChooseForSelfTest`, `DebugModeForSelfTest`, `HdForSelfTest`, `HdPackForSelfTest`, `HdTextFontForSelfTest`, `HdWorldZoomForSelfTest`, `InstallForSelfTest`, `InstallRequestForSelfTest`, `RenderThreadForSelfTest`, `ResetForSelfTest`, `RulesForSelfTest`, `ShowAtStartForSelfTest`, `SkipStartupMoviesForSelfTest`, `SteamConsoleForSelfTest`, `SteamCopyForSelfTest`, `SteamGuideForSelfTest`, `SteamImportRequestForSelfTest`, `SteamSourceForSelfTest`, `SteamTargetForSelfTest` |
+| `LauncherPanel` | `CancelInstallForSelfTest`, `ChooseForSelfTest`, `DebugModeForSelfTest`, `HdForSelfTest`, `HdPackForSelfTest`, `HdWorldZoomForSelfTest`, `InstallForSelfTest`, `InstallRequestForSelfTest`, `RenderThreadForSelfTest`, `ResetForSelfTest`, `RulesForSelfTest`, `ShowAtStartForSelfTest`, `SkipStartupMoviesForSelfTest`, `SteamConsoleForSelfTest`, `SteamCopyForSelfTest`, `SteamGuideForSelfTest`, `SteamImportRequestForSelfTest`, `SteamSourceForSelfTest`, `SteamTargetForSelfTest` |
 
 ## Other seams without the suffix
 

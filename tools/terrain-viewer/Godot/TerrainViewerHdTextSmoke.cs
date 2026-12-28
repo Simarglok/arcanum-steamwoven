@@ -55,7 +55,11 @@ public partial class ViewerToolsApp
             GD.Print($"{HdTextCode} hd-text smoke FAIL: " + why);
             throw new InvalidOperationException("AREA_HD_TEXT_SMOKE_FAILED");
         }
+        // The font is read with the HD interface on only (ARC-UI-6534); a fresh settings file has it off.
+        var savedSetting = _gameSettings.HdInterface;
+        _gameSettings = _gameSettings with { HdInterface = true };
         EnsureHdTextFont();
+        _gameSettings = _gameSettings with { HdInterface = savedSetting };
         var fonts = TextFonts();
         var module = _arguments?.ModulePath;
         if (fonts is null || module is null) { GD.Print($"{HdTextCode} native-smoke hd-text SKIP (needs the installed game's text font)"); return; }
@@ -72,7 +76,6 @@ public partial class ViewerToolsApp
         }
         Require(AreaHdText.Source is AreaHdTextFont, "the HD text font file was not read");
         var font = (AreaHdTextFont)AreaHdText.Source!;
-        var savedSetting = _gameSettings.HdInterface;
         string? skillPick = null, spellPick = null, bubblePick = null;
         _gameSettings = _gameSettings with { HdInterface = true };
         SyncInterfaceHd();
@@ -171,6 +174,8 @@ public partial class ViewerToolsApp
                         Require(made is not null, $"{HdTextFontChoices.Label(choice)}: the font did not read");
                     }
                     AreaHdText.Source = made;
+                    AreaHdText.Original = choice == HdTextFontChoice.OriginalFont;
+                    Require(!AreaHdText.Original || !face.IsHd('A' - AreaArtFont.FirstFrameCharacter), "the original's font draws no HD letter");
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     var perFont = Roles(new AreaArtFont(face.Frames));
                     foreach (var report in perFont)
@@ -187,7 +192,7 @@ public partial class ViewerToolsApp
                     string readback;
                     if (made is null)
                     {
-                        Require(width == originalWidth, $"the old HD font lays the known line out with the original's metrics: {width} against {originalWidth}");
+                        Require(width == originalWidth, $"a font without a file lays the known line out with the original's metrics: {width} against {originalWidth}");
                         readback = "bitmap";
                     }
                     else
@@ -222,7 +227,7 @@ public partial class ViewerToolsApp
                     }
                 }
             }
-            finally { AreaHdText.Source = chosenSource; }
+            finally { (AreaHdText.Source, AreaHdText.Original) = (chosenSource, _launcherSettings.HdTextFont == HdTextFontChoice.OriginalFont); }
             var spells = reports.Single(report => report.Role.Contains("spell"));
             // The message window's two capture texts are chosen here, with the HD text font on, so every look of a capture run shows the same two: a skill description (the longest that fits its three rows in the original) and the first spell description that needs a third line.
             skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 54)) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();

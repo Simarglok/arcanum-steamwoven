@@ -4,30 +4,26 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>The player's switch of the bottom strip's glow and smooth levels: they run only while it is on and the HD option is too. (ARC-UI-5807)</summary>
+/// <summary>The player's settings of the bottom strip's glow and smooth levels (<see cref="HdEffects"/>): they count only while the glow is on and the HD option is too. (ARC-UI-5807, ARC-UI-6538)</summary>
 public static class StripGlow
 {
-    /// <summary>The switch and the HD option are both on.</summary>
+    /// <summary>The glow and the HD option are both on.</summary>
     public static bool On { get; private set; }
 
-    public static StripGlowStrength Strength { get; private set; } = StripGlowStrength.Medium;
+    /// <summary>A new level is reached on a way, not at once.</summary>
+    public static bool Smooth => On && Effects.SmoothLevels;
 
-    /// <summary>Raised on the main thread after <see cref="On"/> or <see cref="Strength"/> changed.</summary>
+    public static HdEffects Effects { get; private set; } = HdEffects.Defaults;
+
+    /// <summary>Raised on the main thread after a setting changed.</summary>
     public static event Action? Changed;
 
-    /// <summary>Follows the setting; called once a frame, so it does nothing while nothing changed.</summary>
-    public static void Configure(bool on)
+    /// <summary>Follows the settings; called once a frame, so it does nothing while nothing changed.</summary>
+    public static void Configure(HdEffects effects, bool hd)
     {
-        if (On == on) return;
-        On = on;
-        Changed?.Invoke();
-    }
-
-    /// <summary>Another strength, for the pictures that compare them.</summary>
-    internal static void SetStrength(StripGlowStrength strength)
-    {
-        if (Strength == strength) return;
-        Strength = strength;
+        var on = hd && effects.Glow;
+        if (On == on && (ReferenceEquals(Effects, effects) || Effects == effects)) return;
+        (On, Effects) = (on, effects);
         Changed?.Invoke();
     }
 }
@@ -170,18 +166,21 @@ internal sealed class AreaStripGlow(CanvasItem strip)
     internal void Write()
     {
         Writes++;
-        if (!StripGlow.On || _place is not { Unit: > 0 } place || _levels.All(level => level <= 0) && _tubes.All(burns => burns <= 0))
+        var parts = StripGlow.Effects;
+        double[] levels = [parts.HealthColumn ? _levels[0] : 0, parts.FatigueColumn ? _levels[1] : 0];
+        var burning = parts.Lamps && _tubes.Any(burns => burns > 0);
+        if (!StripGlow.On || _place is not { Unit: > 0 } place || levels.All(level => level <= 0) && !burning)
         {
             _strip.Material = null;
             foreach (var (view, _) in _vials) if (GodotObject.IsInstanceValid(view)) view.Material = null;
             return;
         }
         _material ??= new ShaderMaterial { Shader = _shader ??= new Shader { Code = Code } };
-        var gain = StripGlowRules.Gain(StripGlow.Strength);
+        var gain = StripGlowRules.Gain(parts.Strength);
         Vector4 Device((float Left, float Top, float Right, float Bottom) units) =>
             new(place.Origin.X + units.Left * place.Unit, place.Origin.Y + units.Top * place.Unit, place.Origin.X + units.Right * place.Unit, place.Origin.Y + units.Bottom * place.Unit);
         // The poison's art has a pale surface over its fill line, which belongs to the liquid; the others show the glass there.
-        var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, _levels[0] > 0 && _health == StripGlowRules.Poisoned ? _levels[0] + LifeBarRules.GaugeLip : _levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, _levels[1]) };
+        var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, levels[0] > 0 && _health == StripGlowRules.Poisoned ? levels[0] + LifeBarRules.GaugeLip : levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, levels[1]) };
         var health = liquids[0] is null ? Vector3.Zero : new Vector3(_health.R, _health.G, _health.B) * gain;
         var fatigue = liquids[1] is null ? 0 : gain * StripGlowRules.FatigueGain;
         var columns = Vectors(liquids.Select(liquid => liquid is { } lit ? Device(lit) : Vector4.Zero));
@@ -196,7 +195,7 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         }
         _material.SetShaderParameter("tube", Vectors(StripGlowRules.Tubes.Select(tube => Device((tube.Left, StripGlowRules.TubeTop, tube.Right, StripGlowRules.TubeBottom)))));
         _material.SetShaderParameter("tube_light", _tubes);
-        _material.SetShaderParameter("tube_colour", new Vector3(StripGlowRules.Tube.R, StripGlowRules.Tube.G, StripGlowRules.Tube.B) * gain * StripGlowRules.TubeGain);
+        _material.SetShaderParameter("tube_colour", new Vector3(StripGlowRules.Tube.R, StripGlowRules.Tube.G, StripGlowRules.Tube.B) * gain * (burning ? StripGlowRules.TubeGain : 0));
         _strip.Material = _material;
         foreach (var (view, material) in _vials)
         {

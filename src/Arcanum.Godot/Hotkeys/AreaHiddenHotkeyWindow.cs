@@ -6,8 +6,8 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-3928 (ledger IB19): the hidden bar's hotkey window on its own layer, placed like the other compact windows
-/// (<see cref="AreaCompactPanel"/>, <see cref="AreaMessagePopupView"/>): the original's 800 × 600 screen at the whole factor, centred,
-/// at the window's bottom, in both layouts; under the hover tooltip and the windows, as they are.
+/// (<see cref="AreaCompactPanel"/>, <see cref="AreaMessagePopupView"/>): on the original's 800 × 600 screen
+/// (<see cref="AreaOverWorldScreen"/>); under the hover tooltip and the windows, as they are.
 /// </summary>
 public partial class AreaHiddenHotkeyWindow : CanvasLayer
 {
@@ -25,16 +25,19 @@ public partial class AreaHiddenHotkeyWindow : CanvasLayer
         View.Position = new(0, HotkeyBarRules.HiddenY);
         _root.AddChild(View);
         GetViewport().SizeChanged += Place;
+        InterfaceHd.Changed += Place;
+        AreaGameBarPanel.InsetsChanged += Place;
         Place();
     }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Place;
+    public override void _ExitTree() { GetViewport().SizeChanged -= Place; InterfaceHd.Changed -= Place; AreaGameBarPanel.InsetsChanged -= Place; }
 
     private void Place()
     {
         var size = GetViewport().GetVisibleRect().Size;
-        var factor = AreaGameBarPanel.ScreenFactor(size);
-        _root.Position = new Vector2(AreaGameBarPanel.ScreenLeft(size, factor), size.Y - AreaGameBarLayout.ScreenHeight * factor);
-        _root.Scale = new(factor, factor);
+        var (origin, scale) = AreaOverWorldScreen.Frame(size);
+        _root.Position = origin;
+        _root.Scale = new(scale, scale);
+        _root.TextureFilter = AreaOverWorldScreen.Filter(scale);
     }
 }

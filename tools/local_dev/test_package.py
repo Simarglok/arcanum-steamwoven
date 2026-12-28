@@ -691,7 +691,7 @@ class PackageTests(unittest.TestCase):
             package.place_text_font(source)
             target = source / package.PROJECT / package.TEXT_FONT_TARGET
             self.assertEqual({file.name for file in target.iterdir()}, {shipped for _, shipped in package.text_font_files()})
-            self.assertEqual(len(list(target.iterdir())), 2 * len(package.TEXT_FONTS))
+            self.assertEqual(len(list(target.iterdir())), len(package.TEXT_FONTS) + len({font for font, _, _ in package.TEXT_FONTS}))
             (source / package.TEXT_FONT_ROOT / "yrsa" / "OFL.txt").unlink()  # a font must not ship without its licence
             with self.assertRaisesRegex(package.PackageError, "licence and the font ship together"):
                 package.place_text_font(source)
@@ -713,6 +713,15 @@ class PackageTests(unittest.TestCase):
             folder = package.ROOT / package.TEXT_FONT_ROOT / candidate["id"]
             self.assertEqual(hashlib.sha256((folder / Path(candidate["path"]).name).read_bytes()).hexdigest(), candidate["sha256"], candidate["id"])
             self.assertEqual(hashlib.sha256((folder / "OFL.txt").read_bytes()).hexdigest(), candidate["license_sha256"], candidate["id"])
+        folders = {name: font for font, name, _ in package.TEXT_FONTS}
+        for candidate in data["interface_candidates"]:  # ARC-UI-6554: every one is a variant of a place
+            name = Path(candidate["path"]).name
+            folder = package.ROOT / package.TEXT_FONT_ROOT / folders.pop(name)
+            readme = (folder / "README.md").read_text()
+            for file, digest in ((name, candidate["sha256"]), ("OFL.txt", candidate["license_sha256"])):
+                self.assertEqual(hashlib.sha256((folder / file).read_bytes()).hexdigest(), digest, candidate["id"])
+                self.assertIn(f"| `{file}` | `{digest}` |", readme, candidate["id"])
+        self.assertEqual(sorted(folders.values()), ["alegreya", "gentium", "grenze", "yrsa"])  # the general text's own
 
     def test_a_commit_without_the_font_folder_places_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -731,7 +740,9 @@ class PackageTests(unittest.TestCase):
         spec = (package.ROOT / "src/Arcanum.Presentation/AreaHdTextFontSpec.cs").read_text()
         import re
         rows = re.findall(r'new\(HdTextFontChoice\.\w+, "(\w+)", "([^"]+)", "([^"]+)"', spec)
-        self.assertEqual(sorted(rows), sorted(package.TEXT_FONTS))
+        places = (package.ROOT / "src/Arcanum.Presentation/AreaHdFontPlaces.cs").read_text()
+        rows += re.findall(r'AreaHdFontFile \w+ \{ get; \} = new\("(\w+)", "([^"]+)", "([^"]+)"', places)  # ARC-UI-6533: the fonts of the interface's places
+        self.assertEqual(sorted(set(rows)), sorted(package.TEXT_FONTS))  # Cantora One is in both lists
 
     def test_the_callers_shell_cannot_turn_a_player_build_into_a_profiling_one(self) -> None:
         self.base["ArcanumProfiling"] = "true"

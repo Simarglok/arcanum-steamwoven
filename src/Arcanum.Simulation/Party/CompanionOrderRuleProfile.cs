@@ -38,6 +38,12 @@ public sealed record CompanionOrderRuleProfile
     /// </summary>
     public bool PortraitAddressesByNamePrefix { get; init; }
 
+    /// <summary>
+    /// Ledger R6500-2 (doubtful behaviour, owner rule 2026-12-27): a raised companion the follow check refuses loses its leader without a word (0x4B58C0), so the player does not learn why it stays behind. In Steamwoven it is
+    /// refused the same way and says the refusal line of the reason, as one that leaves for the same reason does.
+    /// </summary>
+    public bool RaisedRefusalIsSilent { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly CompanionOrderRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -45,7 +51,7 @@ public sealed record CompanionOrderRuleProfile
     public static readonly CompanionOrderRuleProfile Original = new()
     {
         Name = "original", FollowOrderNeverUnwaits = true, PresetSixAddressesNobody = true, FarewellRangesSwapped = true,
-        PortraitAddressesByNamePrefix = true,
+        PortraitAddressesByNamePrefix = true, RaisedRefusalIsSilent = true,
     };
 
     /// <summary>Both settings, default first.</summary>
