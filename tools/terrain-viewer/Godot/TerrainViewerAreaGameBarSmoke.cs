@@ -286,6 +286,7 @@ public partial class ViewerToolsApp
                 SyncInterfaceHd();
                 if (verifySteamwoven) await VerifySteamwovenLayoutAsync(panel, Frames);
                 if (windowsOnly) { GD.Print($"ARC-DEV-5929 bar windows captured: {string.Join(",", ChosenBarWindows()!)} (not the bar stage)"); return; }
+                if (System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_VARIANTS") == "screen") { GD.Print("ARC-UI-6535 screens captured (not the bar stage)"); return; } // the talks moved the hero
                 await VerifyTopBarHdAsync(panel, Frames);
             }
             await CaptureHudAsync(verifySteamwoven ? "steamwoven" : verifyHd ? "hd" : "legacy", Frames);
@@ -439,6 +440,7 @@ public partial class ViewerToolsApp
                 GD.Print($"ARC-UI-1365 experience strip PASS step={xpStep} half={xpHalf.Progress} pieces={string.Join(",", panel.ExperienceForSelfTest().Select(d => $"{d.Piece.Art}x{d.Width}"))}");
                 panel.SetExperienceShownForSelfTest(true);
                 await CheckStripLevelsAsync(panel, Frames, Require);
+                await CheckHdScreenAsync(panel, Frames, Require);
                 await Frames(2);
             }
 

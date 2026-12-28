@@ -221,6 +221,9 @@ public sealed record AreaGameSettings
     /// Read only while the Steamwoven look is on; the settings line is <c>world zoom</c>.</summary>
     public int WorldZoomStep { get; init; }
 
+    /// <summary>The part of the window the game takes with HD On: the whole window, or the original's 4:3 with black around it. (ARC-UI-6535)</summary>
+    public HdScreen HdScreen { get; init; }
+
     /// <summary>ARC-DEV-350: where the active HD pack is read from (default Auto); it takes effect at the next start.</summary>
     public HdPackSourceMode HdPackSource { get; init; }
 

@@ -604,10 +604,10 @@ public partial class AreaFollowerPortraits : CanvasLayer
         }
         else
         {
-            var factor = AreaGameBarPanel.ScreenFactor(size);
-            _root.Position = new(AreaGameBarPanel.ScreenLeft(size, factor), 0);
-            _root.Scale = new(factor, factor);
-            _root.TextureFilter = CanvasItem.TextureFilterEnum.Nearest;
+            var (origin, scale) = AreaOverWorldScreen.Frame(size);
+            _root.Position = new(origin.X, 0);
+            _root.Scale = new(scale, scale);
+            _root.TextureFilter = AreaOverWorldScreen.Filter(scale);
         }
         PlaceChrome();
         PlaceMenu();

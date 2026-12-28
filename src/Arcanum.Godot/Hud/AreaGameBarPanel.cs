@@ -200,7 +200,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     }
 
     /// <summary>ARC-UI-2510: the scale the original's screen pixels (floating lines, text bubbles, the follower portraits) are drawn at: the strips' scale in the Steamwoven layout, else the whole factor.</summary>
-    public static float ScreenScale(Vector2 size) => TopScreen?.Scale ?? ScreenFactor(size);
+    public static float ScreenScale(Vector2 size) => TopScreen?.Scale ?? AreaOverWorldScreen.Scale(size);
 
     /// <summary>The whole factor at which the original's 800 × 600 screen fits a window of <paramref name="size"/> (at least 1).</summary>
     public static int ScreenFactor(Vector2 size) => AreaUiScale.ScreenFactor(size.X, size.Y);

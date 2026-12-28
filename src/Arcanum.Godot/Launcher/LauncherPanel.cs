@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>ARC-UI-143, ARC-UI-2174: the HD lines of the launcher screen: HD (Off or On: the HD interface art and fonts and the relit lighting together),
 /// the HD pack source (where the interface pack is read from) and the world zoom of the Steamwoven interface (shown only with HD On), with the note
 /// saying what the next start reads. ARC-UI-3142: HD On is the Steamwoven interface and HD Off the Original look; the generated-interface row is retired. The host keeps the settings, the screen only shows and asks.</summary>
-public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null);
+public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full);
 
 /// <summary>
 /// ARC-UI-014: the launcher screen before the original main menu (research ARC-RES-074 task 2): why it shows, the settings file's
@@ -46,8 +46,11 @@ public partial class LauncherPanel : CanvasLayer
     internal readonly LauncherHdFontsPage _fonts = new();
     internal LauncherSettings _shown = LauncherSettings.Defaults;
     internal HBoxContainer _hdPack = null!;
+    internal OptionButton _screen = null!;
+    private HBoxContainer _screenPart = null!;
     internal OptionButton _monitor = null!;
     private Label _monitorLabel = null!;
+    private Control _monitorGap = null!;
     private LauncherMonitorList _monitors = LauncherMonitorList.Empty;
     internal Label _hdNote = null!;
     private LauncherHdLines _hd = new(false, HdPackSourceMode.Auto, "");
@@ -78,6 +81,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<HdPackSourceMode>? HdPackRequested;
     /// <summary>The world zoom row asked for 0 (auto) or a whole step. (ARC-UI-3059)</summary>
     public event Action<int>? HdWorldZoomRequested;
+    /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
+    public event Action<HdScreen>? HdScreenRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
@@ -102,6 +107,7 @@ public partial class LauncherPanel : CanvasLayer
     internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
     internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button is not CheckBox && button.ButtonPressed)?.Text ?? "none";
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
+    internal void HdScreenForSelfTest(HdScreen screen) => HdScreenRequested?.Invoke(screen);
     internal void HdForSelfTest(bool on) => HdRequested?.Invoke(on);
     internal void HdPackForSelfTest(HdPackSourceMode mode) => HdPackRequested?.Invoke(mode);
     internal bool PlayEnabledForSelfTest => !_play.Disabled;
@@ -195,7 +201,15 @@ public partial class LauncherPanel : CanvasLayer
         };
         _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
         _hd1.AddThemeConstantOverride("separation", 4);
-        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(32, 0) });
+        _screenPart = new HBoxContainer { Name = "ScreenPart" };
+        _screenPart.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
+        _screenPart.AddChild(new Label { Text = "Screen:", Modulate = dark, CustomMinimumSize = new Vector2(56, 30), VerticalAlignment = VerticalAlignment.Center });
+        _screen = new OptionButton { Name = "HdScreen", CustomMinimumSize = new Vector2(136, 30), TooltipText = "Full width: the world fills the window. Original 4:3: the original's screen with black bars." };
+        foreach (var text in new[] { "Full width", "Original 4:3" }) _screen.AddItem(text);
+        _screen.ItemSelected += index => { if (!_rendering) HdScreenRequested?.Invoke((HdScreen)index); };
+        _screenPart.AddChild(_screen);
+        _hd1.AddChild(_screenPart);
+        _hd1.AddChild(_monitorGap = new Control { Name = "MonitorGap" });
         _hd1.AddChild(_monitorLabel); _hd1.AddChild(_monitor);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).
@@ -339,6 +353,13 @@ public partial class LauncherPanel : CanvasLayer
             foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
             _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
             _pages.OfferHd(_hd.Hd);
+            _screenPart.Visible = _hd.Hd;
+            _screen.Select((int)_hd.Screen);
+            _screen.Disabled = _busy;
+            // The list of the screen takes its room from the monitor's, so the row keeps the panel's width.
+            _monitorGap.CustomMinimumSize = new Vector2(_hd.Hd ? 8 : 32, 0);
+            _monitorLabel.CustomMinimumSize = new Vector2(_hd.Hd ? 64 : 80, 30);
+            _monitor.CustomMinimumSize = new Vector2(_hd.Hd ? 204 : 300, 30);
             _hdNote.Text = _hd.Note;
             _hdNote.Visible = _hd.Note.Length > 0;
         }

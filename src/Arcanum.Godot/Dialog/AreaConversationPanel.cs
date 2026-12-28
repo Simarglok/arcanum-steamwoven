@@ -526,9 +526,9 @@ public partial class AreaConversationPanel : CanvasLayer
     private void PlaceBand(Vector2 window, float panelHeight)
     {
         var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
-        // ARC-UI-2268: the band is drawn at the screen's whole factor, as the bars are; its geometry (and the view it sits in) is counted in the original's pixels.
-        var factor = AreaGameBarPanel.ScreenFactor(window);
-        var left = AreaGameBarPanel.FreeLeft + DialogReplyBand.BoxLeft((int)(free.X / factor), _bandWidth) * factor;
+        // Its geometry, and the view it sits in, is counted in the original's pixels. (ARC-UI-2268)
+        var factor = AreaOverWorldScreen.Scale(window);
+        var left = AreaGameBarPanel.FreeLeft + DialogReplyBand.BoxLeft(AreaOverWorldScreen.Units(free.X, factor), _bandWidth) * factor;
         var top = BandTop(window);
         _band.Scale = new(factor, factor);
         _band.Position = new(left, top);
@@ -547,10 +547,10 @@ public partial class AreaConversationPanel : CanvasLayer
     internal static float BandTop(Vector2 window)
     {
         var (freeTop, free) = AreaGameBarPanel.FreeArea(window);
-        var factor = AreaGameBarPanel.ScreenFactor(window);
+        var factor = AreaOverWorldScreen.Scale(window);
         return AreaGameBarPanel.BottomInset > 0
             ? freeTop + free.Y - (DialogReplyBand.Height + DialogReplyBand.BarGap) * factor
-            : freeTop + DialogReplyBand.BoxTop((int)(free.Y / factor)) * factor;
+            : freeTop + DialogReplyBand.BoxTop(AreaOverWorldScreen.Units(free.Y, factor)) * factor;
     }
 
     /// <summary>ARC-UI-2024: the panel's top left corner: centred, its bottom 24 px above the bottom bar (the view's bottom without the bars), and not above

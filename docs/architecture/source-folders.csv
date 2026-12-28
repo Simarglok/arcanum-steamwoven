@@ -528,6 +528,7 @@ Godot,AreaMessage*.cs,Hud
 Godot,AreaMoviePanel.cs,Movies
 Godot,AreaNewCharacterArtView.cs,Character
 Godot,AreaOrderLineView.cs,Party
+Godot,AreaOverWorldScreen.cs,Hud
 Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
@@ -740,6 +741,7 @@ Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
+Godot,ViewerComposition.cs,Hd
 Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation

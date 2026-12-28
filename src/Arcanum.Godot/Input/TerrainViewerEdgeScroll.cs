@@ -29,6 +29,7 @@ public partial class TerrainViewerApp
     {
         if (_worldPointer is not { } at || !_worldFocused || !_pointerInWindow) return default;
         var size = WorldViewport;
+        at = _composition.AtEdge(at, size);
         var (x, y) = OriginalScroll.EdgeDirection((int)Math.Floor(at.X), (int)Math.Floor(at.Y), (int)Math.Round(size.X), (int)Math.Round(size.Y));
         return new Vec2(x, y);
     }

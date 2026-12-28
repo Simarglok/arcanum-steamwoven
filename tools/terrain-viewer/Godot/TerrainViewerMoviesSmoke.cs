@@ -253,7 +253,7 @@ public partial class ViewerToolsApp
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_STARTUP_PICTURE_CAPTURE") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
         var window = GetWindow();
-        var (sizeBefore, settingsBefore, nextBefore, composedBefore) = (window.Size, _gameSettings, _startupPictureNext, _originalCompositionForced);
+        var (sizeBefore, settingsBefore, nextBefore, composedBefore) = (window.Size, _gameSettings, _startupPictureNext, _composition._forced);
         try
         {
             var stack = _soundContent!.Value.Stack!;
@@ -265,7 +265,7 @@ public partial class ViewerToolsApp
                 {
                     _gameSettings = _gameSettings with { HdInterface = hd };
                     // The original look's whole-factor composition, which a smoke run otherwise leaves off.
-                    _originalCompositionForced = !hd;
+                    _composition._forced = !hd;
                     for (var index = 0; index < paths.Count; index++)
                     {
                         _startupPictureForSelfTest = new StartupPictureCheck(paths, path => AreaStartupPicture.Read(stack, path), (uint)index);
@@ -286,7 +286,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            (window.Size, _gameSettings, _startupPictureForSelfTest, _startupPictureNext, _originalCompositionForced) = (sizeBefore, settingsBefore, null, nextBefore, composedBefore);
+            (window.Size, _gameSettings, _startupPictureForSelfTest, _startupPictureNext, _composition._forced) = (sizeBefore, settingsBefore, null, nextBefore, composedBefore);
             SyncInterfaceHd();
         }
     }
