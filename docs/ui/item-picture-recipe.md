@@ -137,8 +137,8 @@ This is an art asset for a fantasy role-playing computer game: a small 2D invent
 ```
 
 - **The item's words stay true**: a dagger is called a fantasy dagger, a sword a fantasy sword, the star is said to be made for throwing. Nothing is passed off as another thing, misspelled or hidden.
-- **Left out** are the proper names (Stiletto, Sword of Sickness, Hexed Dagger) and the words of harm: "cruel", "claw", "needle-like", "throwing star". The parts are named plainly: handle, crosspiece, knob, end.
-- **Everything else** of the prompt (references, geometry, light, look, ground) and the references themselves were the same.
+- **Left out** are the words of harm in the refused texts: "stiletto", "cruel", "claw", "needle-like", "needle-thin", "throwing star", "barb", "sharp tip". The parts are named plainly: handle, crosspiece, knob, end. The surface sentence was softened too ("nicks in the edge" became "small dents of age"), for 21 also shortened. The refused prompts never held the proper names of the items, apart from the word "stiletto".
+- **The rest** of the prompt (the roles of the references, geometry, light, look, edge, ground) and the references themselves were the same.
 - **Local repairs after it**, colour and light only: green taken off the crown of 54, the glow of 21 made to fall off softly, with the original's lower ray instead of a thin mark.
 
 ## Files
