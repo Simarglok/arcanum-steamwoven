@@ -87,7 +87,7 @@ public static class AreaHdFontPlaces
         new(230, "flare14font", "Hit chance", RedrawnId, OriginalId, [Redrawn(1.5f, Haze), Original]),
         new(301, "nick16font", "Technology page", RedrawnId, OriginalId, [Redrawn(1.5f, Haze), Original]),
         new(371, "casablancaantique30font", "Schematic name", "caslon-antique", RedrawnId,
-            [new("caslon-antique", "Caslon Antique", AreaHdFontSource.PackFile) { Em = 32.5, FromFallback = "'\u20AC\u00B5" }, Redrawn(2f, Haze), Original]),
+            [new("caslon-antique", "Caslon Antique", AreaHdFontSource.PackFile) { Em = 32.5, FromFallback = "'-\u20AC\u00B5" }, Redrawn(2f, Haze), Original]),
         new(28, "pork12font", "Spell level line", "eb-garamond", RedrawnId,
             [new("eb-garamond", "EB Garamond", AreaHdFontSource.ProjectFile) { File = EbGaramond, Em = 12.7, Weight = 440, OwnSteps = true }, Redrawn(1f, 0), Original]),
         new(483, "garmond9font", "Newspaper articles", "eb-garamond", RedrawnId,

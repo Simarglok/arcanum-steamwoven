@@ -273,7 +273,7 @@ public partial class ViewerToolsApp
         }
     }
 
-    /// <summary>The two signs in the names of the schematics, <c>'</c> and <c>-</c>, on a sheet of its own: the original, today's drawing, the font file with the fallback's <c>'</c>, with both of its own, and with both of the fallback's. (AC5)</summary>
+    /// <summary>The two signs in the names of the schematics, <c>'</c> and <c>-</c>, on a sheet of its own: the original, today's drawing, the table's font (both signs the fallback's), with the file's own <c>-</c>, and with both of its own. (AC5)</summary>
     private async Task SchematicSignsAsync(string path, Func<int, Task> frames, Action<bool, string> require)
     {
         using var stack = OpenHdTextStack(_arguments!.ModulePath!, require);
@@ -284,7 +284,7 @@ public partial class ViewerToolsApp
         require(shown.Length > 0, "a schematic has a sign in its name");
         AreaHdFontPlace Signs(string fallback) { var place = AreaHdFontPlaces.For(371)!; return place with { Variants = [place.Variants[0] with { FromFallback = fallback }, .. place.Variants.Skip(1)] }; }
         (string Look, IReadOnlyList<AreaHdFontPlace> Table)[] looks = [("original", AreaHdFontPlaces.Standard), ("now", PlaceFontsBefore), ("new", AreaHdFontPlaces.Standard),
-            ("own", [Signs("\u20AC\u00B5")]), ("fallback", [Signs("'-\u20AC\u00B5")])];
+            ("own-dash", [Signs("'\u20AC\u00B5")]), ("own", [Signs("\u20AC\u00B5")])];
         foreach (var (look, table) in looks)
         {
             AreaHdFontPlaces.Table = table;
