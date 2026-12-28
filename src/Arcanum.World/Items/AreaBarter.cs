@@ -430,12 +430,30 @@ public sealed class AreaBarter
     private SessionMapId HolderMap() => _session.QueryNpcHolder(Merchant.Entity)?.Map ?? _session.QueryActor().Map;
 
     /// <summary>
+    /// The question of a right release before anything is lifted, quoted, priced or counted (0x57431D, ledger R6261-4): the receiver's insert check with the whole stack. The receiver of a sale is the shown
+    /// object, the merchant or its substitute container. The refusal, which moves nothing and leaves the quote line, or null when the trade may go on. The hero reads why the receiver cannot take its item;
+    /// the original tells a refused ware to its owner, so nobody reads it (<see cref="ItemRuleProfile.RefusedRightReleaseBuyIsSilent"/>).
+    /// </summary>
+    public AreaBarterTrade? RefusedBeforeLift(string entity, bool sell)
+    {
+        var view = View();
+        var worn = sell ? null : view.WornWares.FirstOrDefault(item => item.Entity == entity);
+        if ((worn ?? Offered(view, entity, sell)) is not { } line) return null;
+        var shown = Merchant.Container ?? Merchant.Entity;
+        // A worn ware and the coins are the merchant's own, whatever container is shown.
+        var answer = sell ? AreaLootMoves.RefusedBeforeLift(_session, _inventory, shown, entity, line.Kind)
+            : AreaLootMoves.TakeRefused(_session, _inventory, worn is not null || line.Kind.Type == SessionItemType.Gold ? Merchant.Entity : shown, entity);
+        if (answer is not { } refused) return null;
+        if (!sell && !_session.Rules.Items.RefusedRightReleaseBuyIsSilent) NoteRefused(refused);
+        return new(refused, line.Count, 0, 0, $"refused: {AreaInventoryHost.Refusal(refused.Failure, refused.Verdict)}");
+    }
+
+    /// <summary>
     /// The hero buys a merchant's item at its quote: all units of a stack, or <paramref name="units"/> of it (ARC-UI-3343, ledger QW1, QW5: the barter asks the quantity of
     /// an ammunition stack, or of the coins of a companion's window, of more than one unit in both directions; 0 moves nothing and says so, a count above the stack is refused). A single item takes no count.
-    /// <paramref name="rightRelease"/>: the ware was right-released, whose refusal the original never shows (<see cref="ItemRuleProfile.RefusedRightReleaseBuyIsSilent"/>).
     /// </summary>
     [OriginalFunction(0x575200, OriginalFunctionScope.Partial)]
-    public AreaBarterTrade Buy(string entity, int? units = null, bool rightRelease = false)
+    public AreaBarterTrade Buy(string entity, int? units = null)
     {
         var view = View();
         var quote = DropQuote(view, entity);
@@ -452,7 +470,7 @@ public sealed class AreaBarter
         var result = _session.BarterBuy(_session.Version, Merchant.Entity, entity, line.Count, Merchant.Follower ? 0 : line.Quote.Price, line.Kind,
             GoldKind(), _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), worn is null ? Merchant.Container : null,
             wornItem: worn is not null, npcWearer: worn is null ? null : _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity));
-        return Settle(TradeDirection.PcBuys, line, result, quote, silent: rightRelease && result.Verdict is not null && _session.Rules.Items.RefusedRightReleaseBuyIsSilent);
+        return Settle(TradeDirection.PcBuys, line, result, quote);
     }
 
     /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
@@ -607,8 +625,8 @@ public sealed class AreaBarter
         var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
         if (!result.Settled)
         {
-            // The gate read the price of one unit; the coins for the whole stack are asked here, and the merchant says so (category 4, 0x57973E).
-            if (result.Move?.Failure == GameSessionFailure.GoldShort)
+            // The gate read the price of one unit; the session asks the coins for the whole stack, and the merchant says so (category 4, 0x57973E).
+            if (result.Failure == GameSessionFailure.GoldShort)
                 return new(gate, result, result.Won, 0, 0, BetLine(GamblingRules.LineCategory(GambleRefusal.TooPoor), price * line.Count));
             if (result.Move is { } stake) NoteRefused(stake);
             return new(gate, result, result.Won, 0, 0, (result.Move is { } move ? $"refused: {AreaInventoryHost.Refusal(move.Failure, move.Verdict)}" : $"refused: {result.Failure}") + PrintedOf(result)) { Line = null };
@@ -637,11 +655,11 @@ public sealed class AreaBarter
     /// ARC-UI-1824: the trade's report. The lines the trade's item scripts printed (insert item, remove item, wield off) follow the text as the loot window's do
     /// (<see cref="AreaInventoryHost.Printed"/>), for a refused trade too (a script that ran before the refusal may have printed). A finished trade says nothing on the
     /// quote line (0x578EA0, ledger R5756-7): <paramref name="quote"/>, the item's own from the drop, stands there. So does a refused one, whose reason the hero reads in the message window
-    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2) unless <paramref name="silent"/>; only the no-money line is the merchant's.
+    /// (0x461CA0 → 0x4673F0, ledger R6261-1, R6261-2) (a right release asks before the move: <see cref="RefusedBeforeLift"/>); only the no-money line is the merchant's.
     /// </summary>
-    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null, bool silent = false)
+    internal AreaBarterTrade Settle(TradeDirection direction, AreaBarterLine line, InventoryMutationResult result, string? quote = null)
     {
-        if (!silent) NoteRefused(result);
+        NoteRefused(result);
         var trade = SettleWithoutPrinted(direction, line, result);
         return trade with { Text = trade.Text + AreaInventoryHost.Printed(result), Line = !trade.Moved && direction == TradeDirection.PcBuys && result.Failure == GameSessionFailure.GoldShort ? trade.Text : quote };
     }

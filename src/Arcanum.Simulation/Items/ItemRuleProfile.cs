@@ -104,7 +104,7 @@ public sealed record ItemRuleProfile
     public bool QuotePartsRunTogether { get; init; }
 
     /// <summary>
-    /// Ledger R6261-4 (0x574262 to 0x574430): a merchant's ordinary item (no stack) right-released in the barter window that the hero has no strength or room for stays where it is without a word, because the refusal's message is
+    /// Ledger R6261-4 (0x574262 to 0x574430): a merchant's item or stack right-released in the barter window that the hero has no strength or room for stays where it is without a word, because the refusal's message is
     /// given the item's present owner (0x574334), and only the hero's is shown, as the retail executable does; the same item dragged over gives the reason. Steamwoven gives it for both
     /// (doubtful behaviour, owner rule 2026-12-27: the player should read why nothing moved).
     /// </summary>

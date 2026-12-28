@@ -105,7 +105,8 @@ public static class AreaLootMoves
         return TakeRefused(session, host, holder, line.Entity) ?? (line.StackKind is { Type: SessionItemType.Gold } gold ? TakeStack(session, host, holder, line.Entity, gold, line.Units) : Take(session, host, holder, line.Entity));
     }
 
-    private static InventoryMutationResult? TakeRefused(GameSessionOwner session, AreaInventoryHost host, string holder, string item)
+    /// <summary>The hero's insert check on the holder's item with the whole stack (0x466510): the refusal, untold, or null.</summary>
+    internal static InventoryMutationResult? TakeRefused(GameSessionOwner session, AreaInventoryHost host, string holder, string item)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
