@@ -1158,6 +1158,7 @@ Arcanum.World,Play,,pending,
 Arcanum.World,PlayTrapFired,,exempt,host
 Arcanum.World,Portal,,pending,
 Arcanum.World,Press,,pending,
+Arcanum.World,PressedSleeper,,exempt,host
 Arcanum.World,PreviewHover,,exempt,host
 Arcanum.World,ProcessTurn,,pending,
 Arcanum.World,Push,,exempt,host

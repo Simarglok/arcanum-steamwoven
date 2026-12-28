@@ -108,9 +108,9 @@ public partial class TerrainViewerApp
         return null;
     }
 
-    /// <summary>The NPC under the screen point while the hero is in combat mode (ARC-UI-005 pick), or null.</summary>
+    /// <summary>The NPC under the screen point while the hero is in combat mode (ARC-UI-005 pick; an occupied bed gives its sleeper), or null.</summary>
     private AreaCombatTarget? CombatTargetAt(Vector2 screen) =>
-        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key ? AreaTargetOf(key) : null;
+        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key ? Flights.PressedSleeper(key) ?? AreaTargetOf(key) : null;
 
     /// <summary>ARC-DEV-076 (MIG3): the NPC drawn as <paramref name="key"/> by identity: a row of a held map, else a companion carried
     /// here whose home map is not held (asked by its entity, which reads that map once).</summary>

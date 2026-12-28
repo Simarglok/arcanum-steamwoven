@@ -151,7 +151,7 @@ public static class AreaHeroBlows
 
     /// <summary>
     /// ARC-COMBAT-1942 (0x4B3170, SC16): the hero's blow on the scenery <paramref name="goal"/> targets, when it is a bed with an occupant: the occupant leaves the bed through the unseat 0x45F3A0 and is returned as the target of the
-    /// blow, whose check carries -30 (TargetWasInBed). The goal keeps the bed, so the next blow strikes the empty bed. ARC-COMBAT-2171: PulledOut says an occupant left the bed, whether or not the combat host has values for it
+    /// blow, whose check carries -30 (TargetWasInBed). The goal keeps the bed, so the next blow strikes the empty bed. A press on an occupied bed never holds the bed (<see cref="AreaProjectileFlights.PressedSleeper"/>): only one that was empty at the press and taken before the blow comes here. ARC-COMBAT-2171: PulledOut says an occupant left the bed, whether or not the combat host has values for it
     /// (0x4B3170 keeps the -30 of a blow that struck something else on the line whenever the occupant was pulled out); Goal is the occupant's goal, null for any other target, and for an occupant the combat host has no values for, who stays pulled out
     /// while the bed takes the blow.
     /// </summary>
@@ -281,7 +281,10 @@ public static class AreaHeroBlows
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
         live.BeforeCritterStrike(owner);
-        var result = owner.AttackCritter(owner.Version, AreaHeroAttackRequests.Critter(live, owner, struck.Target!, struck.Aim, distance, line, inBed) with
+        var request = AreaHeroAttackRequests.Critter(live, owner, struck.Target!, struck.Aim, distance, line, inBed);
+        // The attack event of a blow that does not fly comes after the ammunition test and before the check (0x4B3170), and takes a sleeper out of its bed.
+        if (flight is null && !owner.HeroLacksAmmunition && struck.Entity == (aimed ?? goal).Entity && live.AiBuilt is { } ai) request = request with { Backstab = ai.WokenBeforeHeroCheck(struck.Entity, request.Backstab) };
+        var result = owner.AttackCritter(owner.Version, request with
         {
             Flight = flight is not null, Throw = flight is null ? null : live.HeroThrow(goal), TargetWasInBed = inBed,
         });
@@ -449,6 +452,8 @@ public enum AreaHeroObjectClickKind
     /// <summary>The object refuses the attack (the refusal in <see cref="AreaHeroObjectClick.Target"/>).</summary>
     Refused,
     Attack,
+    /// <summary>The object is a bed somebody sleeps in: the click attacks the sleeper as a pressed critter (0x4F2C60).</summary>
+    Sleeper,
 }
 
 public sealed record AreaHeroObjectClick(AreaHeroObjectClickKind Kind, AreaObjectAttackTarget? Target = null, AreaObjectRecord? Wall = null)

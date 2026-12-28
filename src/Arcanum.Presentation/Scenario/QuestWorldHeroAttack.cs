@@ -26,6 +26,12 @@ public sealed partial class QuestWorld
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
     {
         PrepareAttack();
+        // The viewer's CombatTargetAt: a press on an occupied bed is one on the sleeper.
+        if (Flights.PressedSleeper(key) is { Dead: false, Build.Combat: not null } sleeper)
+        {
+            AttackCritter(sleeper, shift);
+            return new(AreaHeroObjectClickKind.Sleeper);
+        }
         var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, TakesDefaultThrow);
         if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target?.Row ?? click.Wall!, critter: false, starter: false);
         if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
