@@ -71,6 +71,9 @@ public sealed partial class SessionSpellCaster
     /// <summary>A native trap run begins, before its victims are handled and whether or not a shot finds its shooter (0x4BCB70): the host plays the run's eye candy on the triggerer.</summary>
     public Action<SessionTrapFiring>? TrapFires { get; set; }
 
+    /// <summary>One victim of a native trap run was handled (0x4BCB70, after 0x4BCDC0 and before the next victim), whatever came of it: the host plays the run's victim eye candy on it.</summary>
+    public Action<SessionTrapFiring, string>? TrapVictimHandled { get; set; }
+
     /// <summary>
     /// ARC-WORLD-107: the effect of a native trap script the session fired (0x4BCDC0 for each victim of 0x4BCB70, ledger TT8,
     /// TT11–TT14). The victims are every PC and NPC of the map in the run's square around the trapped object (the map's square
@@ -94,8 +97,15 @@ public sealed partial class SessionSpellCaster
         TrapFires?.Invoke(firing);
         // TT15: the shot's context is rebuilt where its missile strikes (the shooter is the damage source), so a PC-placed trap's player credit is lost in a shot.
         var killer = effect.Kind != TrapEffectKind.Shot && TrapEffectRules.CreditsPlayer(firing.ObjectFlags) ? Hero : null;
-        var victims = TrapVictims(firing).Select(victim => TrapHit(effect, firing, victim, killer)).ToArray();
+        var victims = TrapVictims(firing).Select(Handled).ToArray();
         return new(effect, killer, victims);
+
+        SessionTrapVictim Handled(string victim)
+        {
+            var hit = TrapHit(effect, firing, victim, killer);
+            TrapVictimHandled?.Invoke(firing, victim);
+            return hit;
+        }
     }
 
     // The victims of 0x4BCB70: the PCs and NPCs in the square (0x4AE4E0 → 0x440B40), or the triggerer alone.
