@@ -64,7 +64,7 @@ public partial class AreaDialogBoxView : Control
         Release();
         if (!ReferenceEquals(_art, art)) _missingSaid.Clear();
         _art = art;
-        if (Visible) LayButtons();
+        if (Visible) { LayButtons(); QueueRedraw(); }
     }
 
     // The button arts the present art set lacks, each said once.

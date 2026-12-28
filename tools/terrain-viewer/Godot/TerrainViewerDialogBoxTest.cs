@@ -19,9 +19,7 @@ public static partial class TerrainViewerSelfTest
         var (yesPoint, noPoint) = (new Vector2(80, 110), new Vector2(232, 110));
         var box = new AreaDialogBoxView();
         var answers = new List<bool>();
-        var draws = 0;
         box.AnswerRequested += answers.Add;
-        box.Draw += () => draws++;
         host.AddChild(box);
         try
         {
@@ -31,13 +29,13 @@ public static partial class TerrainViewerSelfTest
                 ("no cancel art", Art((accept, frames)), true, false), ("no button art", Art(), false, false), ("the whole set", Art((accept, frames), (cancel, frames)), true, true),
             })
             {
+                // The draw's last step sets the shown round parts: the mark stays when the draw does not come or throws (an exception of a draw only reaches the log).
+                box._rings._shown = [-1];
                 box.SetArt(art);
                 // The first set comes before the box opens, each later one while it is open.
                 if (!box.Visible) box.Show("Quit the game?", AreaDialogBoxKind.YesNo, (100, 100));
-                box.QueueRedraw();
-                var before = draws;
                 for (var i = 0; i < 2; i++) await host.ToSignal(host.GetTree(), SceneTree.SignalName.ProcessFrame);
-                Require(draws > before, name + ": the box was drawn");
+                Require(!box._rings._shown.Contains(-1), name + ": the box was drawn to its end");
                 Require(box.ButtonCentreForSelfTest(true) is not null == yes && box.ButtonCentreForSelfTest(false) is not null == no, name + ": the box shows the buttons it has art for");
                 answers.Clear();
                 Click(yesPoint); Click(noPoint);
