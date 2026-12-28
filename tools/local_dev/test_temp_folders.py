@@ -50,7 +50,7 @@ class SweepTests(TempCase):
     def test_it_takes_our_stale_folders_by_exact_names_and_nothing_else(self) -> None:
         dead = self.dead_pid()
         ours = ["arcanum_nofocus-0a1b2c", "arc-steamwoven-kit-WQ9qzA", "arc-steamwoven-kit-centring-gTFllM", "arc-steamwoven-kit-Inv.Slot_2-broken-aB3dE6",
-                "arc-dev-408-KJSnUa", "arcanum-smoke-i8kk90o_", "arcanum-test-home-eqnmu41e", f"arcanum-smoke-{dead}-i8kk90o_",
+                "arc-dev-408-KJSnUa", "arcanum-smoke-i8kk90o_", "arcanum-test-home-eqnmu41e", f"arcanum-smoke-{dead}-i8kk90o_", f"arcanum-run-{dead}-i8kk90o_",
                 f"arcanum-viewer-automated-{dead}-{'0a' * 16}"]
         others = ["arcanum_nofocus-0a1b2c3", "arcanum_nofocus-XYZ123", "arc-dev-4080-KJSnUa", "arc-ui-6371-notes", "arcanum-smoke-kept-i8kk90o_", "arcanum-smoke-mine", "arc-steamwoven-kit-backup", "arcanum-smoke-captures",
                   "arcanum-steamwoven-movies-me", "tmp.pHoonqojzv", "TRSqau", "com.openai.codex.Dt7a6d", "claude-501"]

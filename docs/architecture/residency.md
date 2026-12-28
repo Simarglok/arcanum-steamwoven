@@ -63,7 +63,7 @@ The residents of the open map are always there, loaded sector or not (RL1, RL4: 
 original's type, a cell or a holder, the data's OF_DYNAMIC, OF_OFF and OF_DESTROYED) of the hero's map only and refuses, keeping the previous
 residency, a map that is not the hero's, more rows than `ResidencyLimits` (default 16,384; the main map's census is 7,399) and a row it cannot
 hold (a static, a PC row, a counter's or a `sector:` entity, a duplicate, a held object that is no item, a holder that is no container or NPC
-row). `QueryResidents`, `QueryResidentsIn(map, ResidentSector)` (test seam) and `QueryResidentsInCells(map, min, max)` (test seam) apply the session's changes at query
+row). `QueryResidents`, `QueryResidentsIn(map, ResidentSector)` (test seam) and `QueryResidentsInCells(map, min, max)` apply the session's changes at query
 time, in the object directory's order of stores: a deleted item is gone; the hero's pack is held by the hero (`pc`, itself a resident); a placed
 item lies on its cell (or in its junk pile) on its own map only; an item in a holder's list is held by it; then the base row, with an NPC on its
 companion cell (`npc.cell`) or else its walked place (`npc.pos`; a party member's walked place is ignored, its place is its companion cell or its

@@ -131,10 +131,20 @@ public partial class ViewerToolsApp
             WalksOnWater(SessionSpellCaster.Hero, false); SyncAreaBodyStyles();
             await Anchored(true, "in-water-again");
 
+            var items = await WithAreaSmokeCameraHeld(() => ItemWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, Require, Picture));
+            GD.Print("ARC-WORLD-6356 native-smoke wading items " + items);
+            var created = await WithAreaSmokeCameraHeld(() => CreatedWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, Require, Picture));
+            GD.Print("ARC-WORLD-6434 native-smoke wading created " + created);
+            var effects = await WithAreaSmokeCameraHeld(() => EffectWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, entry, () => Frame(default), Require, Picture));
+            GD.Print("ARC-RENDER-6441 native-smoke wading effects " + effects);
+
             // An NPC the AI host holds, stood on the shore and in the water by its mover. The host runs only from here: the creatures of the sewers kill a hero who walks.
             _aiForSmoke = true;
             for (long until = 0; (host = AreaAiHostNow()) is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            npc = host?.Scene.Npcs.FirstOrDefault(n => NpcT0Body(n.Row.Key) is { ArtClass: 2 or 12 or 13, Additive: false, Multiply: false } && !session.QueryNpcDead(n.Entity) && !IsAreaCompanion(n.Row.Key));
+            // The tallest of them, so that it and the hero's body cover each other.
+            npc = host?.Scene.Npcs.Where(n => NpcT0Body(n.Row.Key) is { ArtClass: 2 or 12 or 13, Additive: false, Multiply: false } && !session.QueryNpcDead(n.Entity) && !IsAreaCompanion(n.Row.Key)
+                && !_canvas.AreaHiddenOf(NpcT0Body(n.Row.Key)!))
+                .MaxBy(n => NpcT0Body(n.Row.Key)!.Destination.Height);
             if (npc is not null)
             {
                 before = host!.Movers.Of(npc.Entity); placeWas = session.QueryNpcPlace(npc.Entity);
@@ -152,7 +162,11 @@ public partial class ViewerToolsApp
                     Require(body!.Destination.Y + body.Hot!.Value.Y == tile.Y + 20 + (wet ? AreaOverlayPartRules.WadingShift : 0), $"the NPC's anchor is at {body.Destination.Y + body.Hot.Value.Y}, its tile's at {tile.Y + 20}");
                     await Picture(wet ? "npc-water" : "npc-shore");
                 }
+                Require(session.QueryNpcPlace(npc.Entity) == placeWas, "the stage recorded no place of the NPC");
             }
+            // From here the NPC dies and is brought back, and a hostile one turns on the hero by itself: the AI host may then record its place.
+            var flat = await RequireFlatWadingAsync(session, area, npc is null || host is null ? null : (host, npc, AreaHeroGround.WorldCell(map.Chart, water)!.Value, water), Require, Picture);
+            var dead = npc is null || host is null ? "none" : await RequireDeadHeroFlatAsync(session, map, host, npc, [(shore, false), (water, true)], () => Frame(default), Require, Picture);
             // A creature the map data put into the water stands as low, though nothing asked its tile (the sewers have such, the town has none).
             var stored = host?.Scene.Npcs.Where(n => host.Movers.Of(n.Entity) is null && !session.QueryNpcDead(n.Entity) && NpcT0Body(n.Row.Key) is { ArtClass: 2 or 4 or 12 or 13 }
                 && AreaOverlayPartRules.Wades(AreaObjectFlags.Of(session, n.Entity, n.Row))).ToArray() ?? [];
@@ -166,14 +180,13 @@ public partial class ViewerToolsApp
                 await Picture("stored");
                 return true;
             });
-            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length}");
+            GD.Print("ARC-WORLD-6282 native-smoke wading PASS " + $"{_readyMapName} hero={shore.X},{shore.Y}->{water.X},{water.Y} frames={walks} npc={(npc is null ? "none" : npc.Row.PrototypeNumber.ToString())} stored={stored.Length} flat={flat} dead-hero={dead} npc-place={(npc is null ? "none" : session.QueryNpcPlace(npc.Entity) == placeWas ? "kept" : "by the AI")}");
         }
         finally
         {
             if (npc is not null && host is not null)
             {
                 if (before is { } was) host.Movers.Restore(npc.Entity, npc.Row.Key, was.Origin, was.Cell, was.Facing, was.MapOffset, was.Rest == was.MapOffset); else host.Movers.Remove(npc.Entity);
-                Require(session.QueryNpcPlace(npc.Entity) == placeWas, "the stage recorded no place of the NPC");
             }
             if (_hud is not null) _hud.Visible = hudWas;
             _eyeCandyHost?.LoseAll(); ClearEyeCandy("the smoke stage ended");

@@ -178,8 +178,8 @@ public sealed class AreaItemIcons : IDisposable
         ItemCondition? condition = null;
         try
         {
-            foreach (var stack in session.QueryHeroAmmo())
-                if (stack.Entity == entity) { units = stack.Units; break; }
+            // The original reads the stack's own quantity field whoever holds it (OH15), so the units are looked up by the stack, not by a holder.
+            units = session.QueryAmmo(entity)?.Units;
             charges = session.QueryItemCharges(entity);
             if (SessionItemConditions.FromCombatFields(fields) is { } baseline) condition = session.QueryItemCondition(entity, baseline);
         }

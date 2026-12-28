@@ -570,7 +570,7 @@ deleted item, an item the hero holds or an NPC's added item (`InvalidSnapshot`).
 map that is no placed item (a window seed only when its window holds it), and no seed of another map may (`InventoryMismatch`). Schemas 1..45 are refused, not migrated.
 
 **Viewer.** The AREA viewer draws each pile at its cell from the pile prototype's current art (prototype 3043, read through the
-object field reader; flat, as every placed pile of the interiors carries `OF_FLAT`) instead of its items, picks it as a junk pile
+object field reader; upright, as that prototype is: only the piles the interiors' data place carry `OF_FLAT`; ledger R6356-3) instead of its items, picks it as a junk pile
 (`AreaInventoryTargetKind.JunkPile`; a turn-based round charges the use of an object), opens it in the loot window titled
 `[junk pile]` (a project label: the pile has no map row to name it), takes items from it there and runs `CloseJunkPile` when the window
 closes. While the window shows a pile, the event pump's world reports a container shown (`ISessionLootWindowWorld`), so the items'
@@ -619,7 +619,12 @@ lands on its holder's cell and nothing is drawn (a host without one).
 step tests of the shown map's T0 step evidence (built on the same tile and traversal functions) and the doors' runtime passage;
 critters never block a step (mode 4), and an object with flag 0x400 does not close the target's tile; containers and scenery the session destroyed or switched off no longer block; a trap's
 flags come from its map data (slot 36). PCs and NPCs on a tile are the map's critter records that have not moved, dead or alive,
-plus the hero's and the companions' live cells.
+plus the hero's and the companions' live cells, and the critters the session created on the tile they stand on now
+(`AreaPcOverlay.CreatedTiles`, ARC-WORLD-6443): a dead one is on its tile's list, but does not close the target's tile.
+A created critter's walked place (`npc.pos`) is written with its companion cell, so it stays where it left the party or fell.
+A dead critter of the map data that lies off its row (`AreaPcOverlay.MovedBodies`, ARC-WORLD-6461) is on the tile its body lies on, in the
+same way, and not on its row's: where the AI host has it, else its recorded place, else the cell it was recorded on when it died as a companion,
+one of another map too. The AI host itself still has a companion that died on its home map on its row's cell (#6228).
 
 **Not ready.**
 

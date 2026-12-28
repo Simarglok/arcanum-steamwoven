@@ -33,7 +33,7 @@ public partial class ViewerToolsApp
         var tsv = new System.Text.StringBuilder("number\tname\twidth\theight\tcolumns\trows\toriginX\toriginY\tscale\n");
         for (var number = 0; number < 400; number++)
             if (source.Table.Find(number) is { } entry && source.Prepare(number) is { } plan)
-                tsv.Append($"{number}\t{entry.Name}\t{plan.Info.Width}\t{plan.Info.Height}\t{plan.Info.Columns}\t{plan.Info.Rows}\t{plan.Info.OriginX}\t{plan.Info.OriginY}\t{plan.Info.Scale}\n");
+                tsv.Append(System.Globalization.CultureInfo.InvariantCulture, $"{number}\t{entry.Name}\t{plan.Info.Width}\t{plan.Info.Height}\t{plan.Info.Columns}\t{plan.Info.Rows}\t{plan.Info.OriginX}\t{plan.Info.OriginY}\t{plan.Info.Scale}\n");
         System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "tmi-all.tsv"), tsv.ToString());
         if (root.TryGetProperty("scan", out var scanProperty) && scanProperty.ValueKind == System.Text.Json.JsonValueKind.True)
         {
@@ -105,11 +105,11 @@ public partial class ViewerToolsApp
                 var path = System.IO.Path.Combine(outDir, name + ".png");
                 if (image.SavePng(path) != Error.Ok) throw new InvalidOperationException("TOWNCAP save failed " + path);
                 var c = _camera.Camera.Position; var z = _camera.Camera.Zoom;
-                lines.Append($"{name}\t{wx:F3}\t{wy:F3}\t{c.X:F3}\t{c.Y:F3}\t{z.X:F4}\t{image.GetWidth()}\t{image.GetHeight()}\n");
+                lines.Append(System.Globalization.CultureInfo.InvariantCulture, $"{name}\t{wx:F3}\t{wy:F3}\t{c.X:F3}\t{c.Y:F3}\t{z.X:F4}\t{image.GetWidth()}\t{image.GetHeight()}\n");
                 GD.Print($"TOWNCAP shot {name} want=({wx:F1},{wy:F1}) camera=({c.X:F1},{c.Y:F1}) zoom={z.X:F3} size={image.GetWidth()}x{image.GetHeight()}");
             }
             System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "shots.tsv"), "name\twantX\twantY\tcamX\tcamY\tzoom\tw\th\n" + lines);
-            System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "origin.txt"), $"{ox:F4}\t{oy:F4}\t{info.Width}\t{info.Height}\t{info.OriginX}\t{info.OriginY}\n");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "origin.txt"), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ox:F4}\t{oy:F4}\t{info.Width}\t{info.Height}\t{info.OriginX}\t{info.OriginY}\n"));
             GD.Print("ARC-RENDER-3063 town-capture done " + townName);
             GD.Print("ARC-DEV-138 native-smoke door-close PASS town-capture " + townName);
         }

@@ -24,6 +24,8 @@ public sealed class CritterStateGoalsTests
         return world;
     }
 
+    private sealed class NoRolls : IAiRollSource { public int Roll(AiRollPurpose purpose, int min, int max) => min; }
+
     private static GoalRun Run(GoalFrame frame) => new(Npc, default, frame);
 
     private static int Time(IEnumerable<AiGoalStepResult> steps) => steps.Where(s => !s.Ended).Sum(s => s.DelayMs);
@@ -293,9 +295,9 @@ public sealed class CritterStateGoalsTests
     [TestMethod]
     public void TheStandArtEndNodesOfTheWalkAndActionGoalsCrouchAFlaggedNpcAgain()
     {
-        // ARC-AI-1711 (0x42B090 of goals 2, 4, 5, 6, 9, 10, 19, 20, 21, 26, 33, 34, 52, 55, 56, 67, 68, 79, 82, 86; 0x42B440 of goal 37): the flag, not the pose, decides.
-        foreach (var goal in new[] { GoalType.RunToTile, GoalType.AttemptMove, GoalType.MoveToPause, GoalType.RunNearTile, GoalType.RunNear, GoalType.MoveStraight, GoalType.AttemptMoveStraight,
-            GoalType.Talk, GoalType.UseSkill, GoalType.ThrowItem, GoalType.CastSpell, GoalType.MoveAway })
+        // The goal table 0x5B03D0, end node at +0x1E0: 0x42B090 (ledger WO7, R6479-1; goals 0, 51 and 63 of it are in the next test) and 0x42B440 of goal 37. The flag, not the pose, decides.
+        foreach (var goal in new[] { GoalType.MoveToTile, GoalType.RunToTile, GoalType.MoveNearTile, GoalType.MoveNear, GoalType.RunNearTile, GoalType.RunNear, GoalType.PleaseMove,
+            GoalType.Attack, GoalType.AttemptAttack, GoalType.UseSkill, GoalType.ThrowItem, GoalType.CastSpell, GoalType.MoveAway })
         {
             var world = Arena();
             world.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);
@@ -318,11 +320,44 @@ public sealed class CritterStateGoalsTests
             AiExecutorRules.EndRun(Run(new GoalFrame(goal)), world);
             Assert.AreEqual((DyingAnimationRules.Decapitation, 2), world.Arts[Npc], $"{goal}: a dying animation is kept");
         }
-        // The goals the original's walks of a path do not end with 0x42B090 (3, 7, 61, 80) leave the art alone.
-        var plain = Arena();
-        plain.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);
-        AiExecutorRules.EndRun(Run(new GoalFrame(GoalType.MoveNearTile)), plain);
-        Assert.IsFalse(plain.Arts.ContainsKey(Npc));
+    }
+
+    [TestMethod]
+    public void EveryGoalOfTheStandArtEndNodeCrouchesAFlaggedNpcAndNoOtherGoalDoes()
+    {
+        // 0x42B090's 22 goals by their numbers in the original's table, then the end nodes of their own that show the crouch: the throw 37 (0x42B440) and the stun 57 (0x42B250, only over its own art, tested above).
+        int[] table = [0, 2, 3, 4, 7, 8, 18, 19, 20, 26, 33, 34, 51, 52, 55, 56, 63, 67, 68, 79, 82, 86];
+        CollectionAssert.AreEqual(table, Enum.GetValues<GoalType>().Where(AiExecutorRules.StandsArtAtEnd).Select(g => (int)g).Order().ToArray());
+
+        int[] crouch = [.. table.Append((int)GoalType.ThrowItem).Order()];
+        var shown = GoalDescriptors.All.Select(d => d.Type).Where(goal =>
+        {
+            var world = Arena();
+            world.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);
+            AiExecutorRules.EndRun(Run(new GoalFrame(goal)), world);
+            return world.Arts.TryGetValue(Npc, out var art) && art == (AiExecutorRules.ConcealedAnimation, 0);
+        }).Select(g => (int)g).Order().ToArray();
+        CollectionAssert.AreEqual(crouch, shown);
+
+        // Left out by name: the attempt walks (0x430F20 writes no art), and the pause, the straight moves and the talk, which have no end node.
+        foreach (var goal in new[] { GoalType.AttemptMove, GoalType.MeleeApproach, GoalType.RangedApproach, GoalType.MoveToPause, GoalType.MoveStraight, GoalType.AttemptMoveStraight, GoalType.Talk })
+            CollectionAssert.DoesNotContain(shown, (int)goal, goal.ToString());
+    }
+
+    [TestMethod]
+    public void AFlaggedFollowerCrouchesWhenItsWalkNearArrivesAndNotWhenOnlyASegmentEnds()
+    {
+        // Goal 8 pops within its range and its end node crouches; goal 5, whose end closes each planned segment, leaves the pose.
+        var world = Arena();
+        world.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);
+        var arrived = AiExecutorRules.Step(Run(new GoalFrame(GoalType.MoveNear, Other, range: 2)), world, new NoRolls(), Steamwoven);
+        Assert.IsTrue(arrived.Ended);
+        Assert.AreEqual((AiExecutorRules.ConcealedAnimation, 0), world.Arts[Npc]);
+
+        world = Arena();
+        world.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);
+        AiExecutorRules.EndRun(Run(new GoalFrame(GoalType.AttemptMove)), world);
+        Assert.IsFalse(world.Arts.ContainsKey(Npc));
     }
 
     [TestMethod]

@@ -188,6 +188,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(self.source_files, ["LICENSE", "THIRD-PARTY-NOTICES.md", "alpha-build.md", "export_presets.cfg", "global.json"])  # the commit's tracked files only
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
+        self.assertRegex(environment["TMPDIR"], r"/arcanum-package-[^/]+/tmp$", "ARC-DEV-6415: what the SDK leaves goes with the work folder")
+        self.assertEqual(Path(environment["NUGET_SCRATCH"]).name, "NuGetScratch")
         self.assertEqual(environment["ArcanumPackageDate"], "2026-10-28")
         self.assertEqual(environment["ArcanumPackageTime"], "2026-10-28T12:00:00Z")
         self.assertEqual(environment["PATH"].split(os.pathsep)[0], "/sdk")

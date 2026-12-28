@@ -29,9 +29,9 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticResource? attack, int coverage, long? rgbaBytes, ActorDiagnosticResource? fallDown = null, ActorDiagnosticResource? getUp = null,
         ActorDiagnosticResource? lowAttack = null, ActorDiagnosticResource? @throw = null, ActorDiagnosticResource? stunned = null,
         ActorDiagnosticResource? decapitation = null, ActorDiagnosticResource? blownOutChunk = null, ActorDiagnosticResource? severedLeg = null,
-        ActorDiagnosticResource? sneak = null, ActorDiagnosticResource? skill = null)
+        ActorDiagnosticResource? sneak = null, ActorDiagnosticResource? skill = null, ActorDiagnosticResource? crouch = null)
     {
-        Sneak = sneak; Skill = skill;
+        Sneak = sneak; Skill = skill; Crouch = crouch;
         Id = id; Idle = idle; Walk = walk; Run = run; Vault = vault; Attack = attack; FallDown = fallDown; GetUp = getUp;
         LowAttack = lowAttack; Throw = @throw; Stunned = stunned;
         Decapitation = decapitation; BlownOutChunk = blownOutChunk; SeveredLeg = severedLeg;
@@ -51,6 +51,7 @@ public sealed class ActorDiagnosticProfile
             if (severedLeg is not null) actions.Add(ActorDiagnosticAction.SeveredLeg);
             if (sneak is not null) actions.Add(ActorDiagnosticAction.Sneak);
             if (skill is not null) actions.Add(ActorDiagnosticAction.Skill);
+            if (crouch is not null) actions.Add(ActorDiagnosticAction.Crouch);
         }
         Actions = actions.AsReadOnly();
     }
@@ -76,6 +77,8 @@ public sealed class ActorDiagnosticProfile
     public const uint HumanSneakSelector = 0x200000C0;
     /// <summary>The fixed human's selector of the skill ART (animation 12, no weapon); only a hero body reads it.</summary>
     public const uint HumanSkillSelector = 0x20000300;
+    /// <summary>The fixed human's selector of the crouch ART (animation 5, which keeps the weapon and shield like the stand); only a hero body reads it.</summary>
+    public const uint HumanCrouchSelector = 0x20000140;
     /// <summary>ARC-COMBAT-1793: the fixed human's selectors of the bloody dying ARTs (animations 17 decapitation, 18 blown-out chunk, 19 severed leg, weapon part 0 like the fall); only a hero body reads them.</summary>
     public const uint HumanDecapitationSelector = 0x20000440, HumanBlownOutChunkSelector = 0x20000480, HumanSeveredLegSelector = 0x200004C0;
     /// <summary>The fixed human's selector of an action (a hero body's selectors are its body bits over these).</summary>
@@ -91,6 +94,7 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticAction.SeveredLeg => HumanSeveredLegSelector,
         ActorDiagnosticAction.Sneak => HumanSneakSelector,
         ActorDiagnosticAction.Skill => HumanSkillSelector,
+        ActorDiagnosticAction.Crouch => HumanCrouchSelector,
         _ => HumanFixedArea.Resource(action).Selector,
     };
     public static ActorDiagnosticProfile HumanFixed { get; } = new(ActorDiagnosticProfileId.HumanFixed,
@@ -109,10 +113,10 @@ public sealed class ActorDiagnosticProfile
         ActorDiagnosticResource vault, ActorDiagnosticResource attack, int keys, ActorDiagnosticResource? fallDown = null, ActorDiagnosticResource? getUp = null,
         ActorDiagnosticResource? lowAttack = null, ActorDiagnosticResource? @throw = null, ActorDiagnosticResource? stunned = null,
         ActorDiagnosticResource? decapitation = null, ActorDiagnosticResource? blownOutChunk = null, ActorDiagnosticResource? severedLeg = null,
-        ActorDiagnosticResource? sneak = null, ActorDiagnosticResource? skill = null) =>
+        ActorDiagnosticResource? sneak = null, ActorDiagnosticResource? skill = null, ActorDiagnosticResource? crouch = null) =>
         new(ActorDiagnosticProfileId.HeroBody, idle, walk, run, vault, attack, keys, null,
             fallDown is not null && getUp is not null ? fallDown : null, fallDown is not null && getUp is not null ? getUp : null, lowAttack, @throw, stunned,
-            decapitation, blownOutChunk, severedLeg, sneak, skill);
+            decapitation, blownOutChunk, severedLeg, sneak, skill, crouch);
     public ActorDiagnosticProfileId Id { get; }
     public ActorDiagnosticResource Idle { get; }
     public ActorDiagnosticResource Walk { get; }
@@ -142,6 +146,8 @@ public sealed class ActorDiagnosticProfile
     public ActorDiagnosticResource? Sneak { get; }
     /// <summary>The skill ART (animation 12) of a hero body, or null (missing, or left out over the key cap: the action then shows no clip; the original has no other ART for it).</summary>
     public ActorDiagnosticResource? Skill { get; }
+    /// <summary>The crouch ART (animation 5) a concealed hero stands in, or null (missing, or left out over the key cap: the stand is drawn; the original has no other ART for it, ledger R6478-3).</summary>
+    public ActorDiagnosticResource? Crouch { get; }
 
     /// <summary>ARC-COMBAT-5605: the action and ART a stun of this body plays: its stunned ART, else its stand (the missing-art repair of ledger MA1, pair 23 to 0).</summary>
     public (ActorDiagnosticAction Action, ActorDiagnosticResource Resource) StunArt => Stunned is { } art ? (ActorDiagnosticAction.Stunned, art) : (ActorDiagnosticAction.Idle, Idle);
@@ -182,6 +188,7 @@ public sealed class ActorDiagnosticProfile
         // ARC-RENDER-2539: a body without the stealth ART draws the walk ART (the repair of ledger MA1, pair 3 to 1).
         ActorDiagnosticAction.Sneak => Sneak ?? Walk,
         ActorDiagnosticAction.Skill => Skill ?? throw MetadataFailure(),
+        ActorDiagnosticAction.Crouch => Crouch ?? throw MetadataFailure(),
         _ => throw MetadataFailure()
     };
     public ActorDiagnosticAction ActionFor(uint selector) => selector == Idle.Selector ? ActorDiagnosticAction.Idle
@@ -197,7 +204,8 @@ public sealed class ActorDiagnosticProfile
         : BlownOutChunk is not null && selector == BlownOutChunk.Selector ? ActorDiagnosticAction.BlownOutChunk
         : SeveredLeg is not null && selector == SeveredLeg.Selector ? ActorDiagnosticAction.SeveredLeg
         : Sneak is not null && selector == Sneak.Selector ? ActorDiagnosticAction.Sneak
-        : Skill is not null && selector == Skill.Selector ? ActorDiagnosticAction.Skill : throw MetadataFailure();
+        : Skill is not null && selector == Skill.Selector ? ActorDiagnosticAction.Skill
+        : Crouch is not null && selector == Crouch.Selector ? ActorDiagnosticAction.Crouch : throw MetadataFailure();
 
     public ActorDiagnosticFacing Facing(ActorDiagnosticAction action, int projectOctant)
     {

@@ -9,7 +9,7 @@ using Arcanum.Simulation.Magic;
 namespace Arcanum.World;
 
 /// <summary>One eye candy a run shows now: its owner, the run's handle, the goal's entry and frames, and the parts the entry places.</summary>
-public sealed record ShownOverlay(string Owner, GoalHandle Handle, GoalEyeCandy Eye, EyeCandyParts Parts, GoalType Goal);
+public sealed record ShownOverlay(string Owner, GoalHandle Handle, GoalEyeCandy Eye, EyeCandyParts Parts, GoalType Goal, EyeCandyPlaces Places);
 
 /// <summary>ARC-SCRIPT-1829: what <see cref="AreaEyeCandyHost.PlayScriptSounded"/> or <see cref="AreaEyeCandyHost.PlaySpellSounded"/> did: whether a run started (and its handle), the entry's sound (−1 none) and whether that sound loops until the run ends.</summary>
 public readonly record struct ScriptEyeCandyPlay(bool Started, GoalHandle? Run, int Sound, bool Loops);
@@ -41,6 +41,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     private readonly Func<string, int> _savedLightSlots;
     private readonly Dictionary<GoalHandle, (string Owner, int Slot)> _lightSlots = [];
     private readonly Dictionary<string, int> _hover = new(StringComparer.Ordinal);
+    private readonly AreaEyeCandyPlaces _places;
     private readonly StartPorts _startPorts = new();
     // The handle of the last eye-candy run started, host-wide like the original's global 0x601700 (GT70): a stack flag queues under it whatever its owner.
     private GoalHandle? _last;
@@ -59,6 +60,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
         _fire = fire;
         _savedLightSlots = savedLightSlots ?? (_ => 0);
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _places = new(HoldsPlaces, handle => _session.QueryGoals().TryGet(handle, out var run) && !run.Done);
         _entry = entry ?? throw new ArgumentNullException(nameof(entry));
         _facts = facts ?? throw new ArgumentNullException(nameof(facts));
         _random = random ?? ((low, high) => Random.Shared.Next(low, high + 1));
@@ -92,7 +94,7 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             var top = run.Top;
             if (run.Done || !AiExecutorRules.IsEyeCandyGoal(top.Goal) || top.EyeCandy is not { } eye || (top.Flags & GoalFrameFlags.Begun) == 0) continue;
             if (PartsOf(eye.Entry) is not { } parts) continue;
-            yield return new(run.Owner, run.Handle, eye, parts, top.Goal);
+            yield return new(run.Owner, run.Handle, eye, parts, top.Goal, PlacesOf(run, eye.Entry));
         }
         foreach (var cast in Casts()) yield return cast;
     }
@@ -110,9 +112,29 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             var missile = _entry(eye.Entry - SpellEyeCandyRules.Cast + SpellEyeCandyRules.Projectile) is { Art: not null };
             var left = (run.DueMs - _session.QueryFrameClocks().AnimationMs) / GameSessionOwner.GoalStepClockRate;
             var (frame, background) = _facts(eye.Art, parts) is { } facts ? CastEyeCandyAnimation.FramesAt(facts, missile, released: top.Node > 2, left) : default;
-            yield return new(run.Owner, run.Handle, eye with { Frame = frame, BackgroundFrame = background }, parts, top.Goal);
+            yield return new(run.Owner, run.Handle, eye with { Frame = frame, BackgroundFrame = background }, parts, top.Goal, PlacesOf(run, eye.Entry));
         }
     }
+
+    private EyeCandyPlaces PlacesOf(GoalRun run, int entry)
+    {
+        if (_places.Of(run.Handle, entry) is { } held) return held;
+        PlaceShown();
+        return _places.Of(run.Handle, entry)!.Value;
+    }
+
+    // Every shown eye candy without places takes them now, in the order of the goal table: a cast one that started since the last look, and all of them after a load.
+    private void PlaceShown()
+    {
+        foreach (var run in _session.QueryGoals().Runs)
+            if (HeldEntry(run) is { } entry && PartsOf(entry) is { } parts && _places.Of(run.Handle, entry) is null) _places.Take(run.Handle, run.Owner, entry, parts);
+    }
+
+    // The entry whose places a run holds: an eye candy goal's from its first begin on (between two rounds of a loop too), a casting goal's while it is shown.
+    private static int? HeldEntry(GoalRun run) =>
+        !run.Done && run.Top is { EyeCandy: { } eye } top && (HoldsCast(top) || AiExecutorRules.IsEyeCandyGoal(top.Goal) && (top.Flags & (GoalFrameFlags.Begun | GoalFrameFlags.OverlaysFound)) != 0) ? eye.Entry : null;
+
+    private bool HoldsPlaces(GoalHandle handle, int entry) => _session.QueryGoals().TryGet(handle, out var run) && HeldEntry(run) == entry;
 
     private static bool HoldsCast(GoalFrame frame) => frame is { Goal: GoalType.AttemptSpell, EyeCandy: not null, Node: > 1 };
 
@@ -221,6 +243,8 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
             && held.Frames.Length < GoalRun.MaxFrames && _session.ReplaceGoalFrames(previous, held.Frames.Insert(0, frame)) == SessionGoalFailure.None)
         {
             if (entry.Light is not null) ReserveLight(previous, owner);
+            PlaceShown();
+            _places.Queue(previous, owner, entryIndex, parts);
             return true;
         }
         var result = _session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt, frame), _startPorts);
@@ -270,11 +294,28 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     }
 
     /// <summary>
-    /// A native trap run fires (ledger TT8, 0x4BCB70): its entry of the trap list that only sounds is heard once at the triggerer; a shot's (30002) is the bow. Nothing without a triggerer. An entry with a picture is not played yet (#6243).
+    /// A native trap run fires (ledger TT8, 0x4BCB70): its entry of the trap list plays once on the triggerer, before the victims are handled: the picture with its sound, or the sound alone (a shot's, 30002, is the bow).
+    /// Nothing without a triggerer. The spotted mark on the trapped object then stops, whether or not the trap is spent.
     /// </summary>
     public void PlayTrapFired(SessionTrapFiring firing)
     {
-        if (firing.Triggerer is { } triggerer && EyeCandyEntryRef.Make(EyeCandyList.Trap, firing.Run.TriggererEyeCandy) is { } index && _entry(index) is { Art: null }) Play(triggerer, index, 0, -1);
+        ArgumentNullException.ThrowIfNull(firing);
+        if (firing.Triggerer is { } triggerer) PlayTrapEntry(triggerer, firing.Run.TriggererEyeCandy);
+        StopTrap(firing.Trap, firing.Run.SpottedEyeCandy);
+    }
+
+    /// <summary>A victim of a native trap run was handled (ledger TT8): the run's victim entry of the trap list plays on it, the triggerer's own beside the entry it plays already.</summary>
+    public void PlayTrapVictim(SessionTrapFiring firing, string victim)
+    {
+        ArgumentNullException.ThrowIfNull(firing);
+        ArgumentNullException.ThrowIfNull(victim);
+        PlayTrapEntry(victim, firing.Run.VictimEyeCandy);
+    }
+
+    // The add 0x4CCF70 as the trap code calls it: play flags 0, no run id, no art modifier.
+    private void PlayTrapEntry(string owner, int entry)
+    {
+        if (EyeCandyEntryRef.Make(EyeCandyList.Trap, entry) is { } index) Play(owner, index, 0, -1);
     }
 
     /// <summary>ARC-RENDER-4885 (the trap removal stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>
@@ -499,8 +540,16 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     public EyeCandyFacts? EyeCandyFactsOf(string owner, GoalFrame goal) =>
         goal.EyeCandy is { } eye && PartsOf(eye.Entry) is { } parts ? _facts(eye.Art, parts) : null;
 
-    // The first begin (0x4CDC50 → 0x4CD7A0): a free place in each list; the run itself is not shown yet, so it does not count.
-    public bool EyeCandyPlace(string owner, GoalFrame goal) => goal.EyeCandy is { } eye && PartsOf(eye.Entry) is { } parts && PlacesFree(owner, parts, _session.QueryGoals().SteppingSlot);
+    // The first begin (0x4CDC50 → 0x4CD7A0): the first free place in each list, or what a queued eye candy got at its add; the run itself is not shown yet, so it does not count.
+    public bool EyeCandyPlace(string owner, GoalFrame goal)
+    {
+        if (goal.EyeCandy is not { } eye || PartsOf(eye.Entry) is not { } parts || !PlacesFree(owner, parts, _session.QueryGoals().SteppingSlot)) return false;
+        if (_stepping is not { } run) return true;
+        // A cast that started before this begin has its places already in the original.
+        PlaceShown();
+        _places.Take(run, owner, eye.Entry, parts);
+        return true;
+    }
 
     public int EyeCandyRandom(int low, int high) => _random(low, high);
 

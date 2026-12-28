@@ -54,7 +54,7 @@ public partial class TerrainViewerApp
         if (parts[0] == "inv")
         {
             // A loaded session's ground items are keyed once the bodies are recomputed for it; as the inventory's own sync does, a recompute is drawn at once.
-            if (SyncAreaGroundBodies() && _canvas is not null) _canvas.SetAreaMovingBodies(AreaMovingCommands());
+            if (SyncAreaGroundBodies() && _canvas is not null) { FollowEyeCandyBodies(); _canvas.SetAreaMovingBodies(AreaMovingCommands()); }
             keys = _groundOnly.Keys;
         }
         if (_readyArea is { } area) keys = keys.Concat(area.Snapshot.Objects.Select(o => o.Key));

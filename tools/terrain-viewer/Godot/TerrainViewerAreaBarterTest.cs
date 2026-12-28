@@ -629,11 +629,13 @@ public partial class ViewerToolsApp
 
             var (gold, merchantGold, sounds) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, _barterSounds.Count);
             var sale = panel.View!.Hero.Single(line => line.Entity == "axe").Quote.Price;
+            await RequireRestedFillAsync("barter", area, Require);
             area.StillAt(AreaInventoryGridArea.CellCentre(axe.Slot));
             var quoted = area.BarterFrame!.Quote;
             Require(quoted.Contains("axe", StringComparison.Ordinal), "the resting pointer quotes the axe: " + quoted);
             area.PressAt(AreaInventoryGridArea.CellCentre(axe.Slot)); area.ReleaseAt(Ware(69));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.Remembered is null, "a placed item is remembered no more, so nothing is filled");
             var paid = Math.Min(sale, merchantGold);
             Require(owner.QueryGold() == gold + paid && panel.ArtView!.LootGrid.Any(item => item.Entity == "axe") && _barterSounds.Count == sounds + 1,
                 $"the axe dragged onto the merchant's grid sold for {paid}: {area.BarterFrame!.Quote}");
@@ -1049,6 +1051,7 @@ public partial class ViewerToolsApp
             using var shot = GetViewport().GetTexture().GetImage();
             if (shot.SavePng(capture) != Error.Ok) throw new InvalidOperationException("AREA_BARTER_CAPTURE_FAILED");
         }
+        await RequireRestedFillAsync("barter", area, Require);
         var line = $"background {background}, image {view.HolderImage?.ToString() ?? "none"}, shown {view.LootGrid.Count} (drawn {drawn}, container {view.HolderContainer}), "
             + $"hero grid {view.Grid.Count}, quote '{quote}', {doll}";
         GD.Print("ARC-UI-064 native-smoke barter-art PASS " + line);
@@ -1289,8 +1292,10 @@ public partial class ViewerToolsApp
             TakeDialogBarter();
             GD.Print($"ARC-UI-1925 barter {(BarterOpen ? await BarterHeroDollMovesStepAsync(session) : "not driven (the window did not reopen)")}");
             if (BarterOpen) CloseBarterByPlayer();
+            GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: false)}");
             // ARC-UI-3198 (IW38): last, because it joins the speaker to the party: the arrange button in the window of a shop's NPC and of the hero's follower.
             GD.Print($"ARC-UI-3198 barter {await BarterArrangeFollowerStepAsync(session, talk, chosen.Entity, chosen.Index)}");
+            GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: true)}");
         }
         finally
         {

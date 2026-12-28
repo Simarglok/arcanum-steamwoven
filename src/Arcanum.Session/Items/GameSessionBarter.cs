@@ -291,7 +291,7 @@ public sealed partial class GameSessionOwner
         if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null && !moved.OnTile || total == 0) return moved;
         var paid = GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert, scripts);
         return paid.Disposition == GameSessionDisposition.Changed ? moved with { Version = Version, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
-            : paid with { Item = moved.Item, Version = Version };
+            : paid with { Item = moved.Item, ItemSpells = moved.ItemSpells, Version = Version };
     }
 
     /// <summary>
@@ -373,7 +373,7 @@ public sealed partial class GameSessionOwner
         var paid = TakeGoldFrom(Version, npc, (int)total, null, scripts, salePayment: true);
         return paid.Disposition == GameSessionDisposition.Changed
             ? moved with { Failure = moved.Failure != GameSessionFailure.None ? moved.Failure : paid.Failure, Version = Version, InsertScript = paid.InsertScript ?? moved.InsertScript, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
-            : paid with { Item = moved.Item, Version = Version, Scripts = moved.Scripts, InsertScript = moved.InsertScript, Messages = moved.Messages };
+            : paid with { Item = moved.Item, ItemSpells = moved.ItemSpells, Version = Version, Scripts = moved.Scripts, InsertScript = moved.InsertScript, Messages = moved.Messages };
     }
 
     /// <summary>
@@ -382,7 +382,7 @@ public sealed partial class GameSessionOwner
     /// (the record a dressed NPC keeps, ARC-WORLD-103; for an NPC the session never dressed it starts from what its map data has worn), in the sale's one revision. The wear test (0x464D20) is the caller's, as <see cref="QueryWearRefusal"/>'s is for the hero. Refused
     /// before any effect: a slot that is not a wear slot or that the NPC's list shows filled (the original puts the item back, no swap for an NPC), a first worn record past the saved budget, and an item the session cannot wear for the NPC: one with item spells (<see cref="GameSessionFailure.ItemEffectUnsupported"/>; NOT READY: the NPC's item spells are not modelled, as in its best-items wield) or one with item event
     /// scripts on the move when the host gives no script host or no wield context of the merchant (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). ARC-UI-2159: with them the hero's removal runs (wield off, remove item; the hero the wearer) and the merchant's wield on (24)
-    /// and insert item (21) run (<paramref name="npcWearer"/>: the merchant is their wearer and triggerer, its effect list the runs change), (ARC-SCRIPT-4094, ledger IAT50: after the move, each at its lines, the hero's runs first). ARC-UI-2570: with <paramref name="triggers"/> an item with item spells is worn too (IT8): after the move and the scripts the hero's unwear (a worn item) and remove steps, then the merchant's pickup and wear (<see cref="InventoryMutationResult.ItemSpells"/>); without a host that knows the item it is refused (<see cref="GameSessionFailure.ItemEffectUnsupported"/>). The art and light of the wear come from the worn record (ARC-RENDER-4176, ARC-MAGIC-1561) and the re-wield flag from the insert (ARC-WORLD-1284).
+    /// and insert item (21) run (<paramref name="npcWearer"/>: the merchant is their wearer and triggerer, its effect list the runs change), (ARC-SCRIPT-4094, ledger IAT50: after the move, each at its lines, the hero's runs first). ARC-UI-2570: with <paramref name="triggers"/> an item with item spells is worn too (IT8): the hero's removal steps in the move (<see cref="NpcTakeSpells"/>), then the merchant's pickup and wear (<see cref="InventoryMutationResult.ItemSpells"/>); without a host that knows the item it is refused (<see cref="GameSessionFailure.ItemEffectUnsupported"/>). The art and light of the wear come from the worn record (ARC-RENDER-4176, ARC-MAGIC-1561) and the re-wield flag from the insert (ARC-WORLD-1284).
     /// The room test the executor runs for the NPC (0x466510, its carry weight: code 1, no grid room for a slot) is <paramref name="npcInsert"/>. A sale refused in the sale rules leaves the NPC's record as it was; a payment refused after the move leaves the item on the NPC's slot, as the original leaves a moved item.
     /// </summary>
     public InventoryMutationResult BarterSellWorn(GameSessionVersion expected, string npc, string item, EquipmentSlot slot, SessionWearableItem wearable, int unitPrice,
@@ -401,7 +401,6 @@ public sealed partial class GameSessionOwner
         var points = EquipmentDomain.MovePoints(wearable.ScriptPoints);
         if (points.Count > 0 && (scripts is null || npcWearer is null)) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
         // ARC-UI-2570 (IW35, IT8): an item with item spells is worn by the merchant through the item trigger host (the hero's unwear and remove steps, the merchant's pickup and wear); without a host that knows it the sale is refused.
-        var heroWorn = _equipment.SlotOf(item) is not null;
         var heroMarked = _equipment.SlotOf(item) is { } markedSlot && _equipment.Worn[markedSlot].ItemSpells;
         if ((wearable.HasItemSpells || heroMarked) && triggers?.Supports(item) != true) return RejectItem(GameSessionFailure.ItemEffectUnsupported);
         var spelled = triggers is not null && (wearable.HasItemSpells || HasItemRuns(item));
@@ -414,7 +413,8 @@ public sealed partial class GameSessionOwner
         if (!_inventory.CanDress(npc)) return RejectItem(GameSessionFailure.BudgetExceeded);
         record[slot] = item;
         var hadBodyArt = _inventory.NpcBodyArt.Contains(npc);
-        SetNpcWorn(npc, record);
+        var hadWornLight = _inventory.NpcWornLight.Contains(npc);
+        SetNpcWorn(npc, record, wearable.Item.Light != 0);
         var written = new SortedDictionary<EquipmentSlot, string>(record);
         InventoryMutationResult result;
         try
@@ -425,29 +425,20 @@ public sealed partial class GameSessionOwner
         catch
         {
             // A host callback that throws leaves the item with the hero: the record is as it was.
-            _inventory.UndoDress(npc, before, hadBodyArt);
+            _inventory.UndoDress(npc, before, hadBodyArt, hadWornLight);
             throw;
         }
         // A payment that failed after the move leaves the item on the slot and its spell steps still run (the move happened).
-        var onMerchant = _inventory.NpcOf(item) == npc;
-        if (spelled && (onMerchant || result.Disposition == GameSessionDisposition.Changed && result.DeclinedBy is null))
+        if (spelled && _inventory.NpcOf(item) == npc)
         {
-            // ARC-UI-2570 (0x467CB0, 0x4CC130 on the hero's side; 0x4CBAA0 and the wield hook's 0x4CB7D0 on the merchant's, IT8): the spell steps follow the move and the scripts, the hero's first. The merchant's steps run only while it still holds the item.
-            var steps = new List<SessionItemTriggerResult>();
-            if (heroWorn) steps.Add(triggers!.Unwear(item, SessionEventKinds.PlayerEntity));
-            steps.Add(triggers!.Remove(item, SessionSpellCaster.Hero));
-            if (onMerchant)
-            {
-                steps.Add(triggers.Fire(ItemSpellTriggerRules.Pickup, item, npc));
-                steps.Add(triggers.Fire(ItemSpellTriggerRules.Wear, item, npc));
-            }
-            result = result with { ItemSpells = steps.AsReadOnly(), Version = Version };
+            // ARC-UI-2570 (0x4CBAA0 and the wield hook's 0x4CB7D0, IT8): the merchant's steps follow the move, which made the hero's, and the scripts; they run only while it still holds the item.
+            result = result with { ItemSpells = [.. result.ItemSpells, triggers!.Fire(ItemSpellTriggerRules.Pickup, item, npc), triggers.Fire(ItemSpellTriggerRules.Wear, item, npc)], Version = Version };
         }
         // The item reached the NPC's list (a sale, or a payment that failed after the move): it stays on the slot; else the record is as it was. A record the merchant's runs changed at their lines (ARC-SCRIPT-4094: one that destroyed the sold item) keeps
         // their changes and only loses the sold item.
         if (_inventory.NpcOf(item) != npc && _inventory.WornBy(npc) is { } now)
         {
-            if (now.SequenceEqual(written)) _inventory.UndoDress(npc, before, hadBodyArt);
+            if (now.SequenceEqual(written)) _inventory.UndoDress(npc, before, hadBodyArt, hadWornLight);
             else if (now.TryGetValue(slot, out var worn) && worn == item) _inventory.TakeOff(npc, slot);
         }
         return result;

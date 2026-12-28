@@ -69,6 +69,28 @@ public sealed class AreaWading
     public static bool? Next(uint flags, bool sinkable) =>
         (flags & KeepsWading) != 0 || (flags & AreaOverlayPartRules.Wading) != 0 == sinkable ? null : sinkable;
 
+    /// <summary>
+    /// The body of an object without a kept flag of its own (an item that came to lie on this tile, a junk pile, a pool of blood or a scenery made here, a projectile over it) as the location notification leaves it: in the water or not by the tile alone.
+    /// Nothing but the drawing reads an item's flag (ledger R6282-6), so the session keeps none for it: the place answers it anew.
+    /// </summary>
+    /// <param name="data">The object flags the object's data stores.</param>
+    /// <param name="sinkable">Whether the tile it came to is sinkable; null while that is unknown: the flag of the data holds.</param>
+    public static AreaDrawCommand Lying(AreaDrawCommand command, uint data, bool? sinkable)
+    {
+        var flags = sinkable is not { } wet || Next(data, wet) is not { } wades ? data
+            : wades ? data | AreaOverlayPartRules.Wading : data & ~AreaOverlayPartRules.Wading;
+        return AreaBodyStyleRules.Sink(command, AreaOverlayPartRules.Wades(flags));
+    }
+
+    /// <summary>
+    /// The object flags the effects on an object without a kept wading flag are placed by (<see cref="AreaOverlayPartRules.PlacePart"/>): the object draw (0x43B390) reads the flags once for the body and all its parts, so an effect is in the water
+    /// exactly when the drawn body is.
+    /// </summary>
+    /// <param name="flags">The object flags the data and the session hold.</param>
+    /// <param name="drawn">The body as it is drawn now (<see cref="Lying"/>); null when nothing of it is drawn: the flags hold.</param>
+    public static uint OfDrawn(uint flags, AreaDrawCommand? drawn) => drawn is null ? flags
+        : (flags & ~(AreaOverlayPartRules.Wading | AreaOverlayPartRules.WalksOnWater)) | (drawn.Sunk ? AreaOverlayPartRules.Wading : 0);
+
     /// <summary>The objects of the shown map whose place the hosts hold: the hero, the companions, the NPCs the AI moved and the created critters. An NPC no mover holds is not among them: it stands where its data put it.</summary>
     public static IEnumerable<WadingObject> Of(GameSessionOwner session, int map, CellCoord? hero, AreaCompanionGroup? companions, AreaAiMovers? movers, long nowMs)
     {

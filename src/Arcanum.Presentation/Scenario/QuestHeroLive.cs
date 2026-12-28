@@ -209,6 +209,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private HeroClickFacts SpellFreeClickFacts(string target, bool alt, bool shift) =>
         // ARC-DEV-4761: the hero's attack goal names its target "atk:".
         target.StartsWith("atk:", StringComparison.Ordinal) && AttackGoal?.Invoke() is { } attack ? AreaHeroClickFacts.Attack(true, attack, alt, shift) :
+        DoorOf(target) is not null ? new(true, false, false, false, false, HeroClickTarget.Portal, Alt: alt, Shift: shift) :
         _inventoryTarget?.Invoke(target) is { } found ? AreaHeroClickFacts.Inventory(true, false, found, SpokenWithDead, alt, shift)
         : _cellOf(target) is null ? new(true, false, false, false, false, HeroClickTarget.Other, Alt: alt, Shift: shift)
         : AreaHeroClickFacts.Speaker(true, false, !SilentDead(target), _session.QueryNpcDead(target), alt, shift);
@@ -240,6 +241,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     // ---- IHeroPorts: the doors and windows on a no-walk run's step, as the viewer's ports; null until the world's AI host stands ----
     internal Func<(AreaDoorHost Doors, AreaAiHost Ai)?>? Openings { get; set; }
     IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
+    // A door or window of the shown map, named by its session entity, as the viewer's ports and click facts know it.
+    private AreaPortal? DoorOf(string target) => Openings?.Invoke()?.Doors.PortalOf(target);
     string? IHeroPorts.ClosedDoorOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.ClosedDoorBetween(AiSchedulerRules.Pc, from, next);
     bool IHeroPorts.WindowOn(CellCoord from, CellCoord next) => Openings?.Invoke()?.Ai.WindowBetween(from, next) == true;
 
@@ -268,18 +271,20 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
 
     // ARC-DEV-4455: a container the lock pick goal names (its "inv:" string, registered by the scenario) is a target with the container's use range; an object the item cursor picked is the item host's.
     public AiHeroTarget? ObjectTarget(string target) =>
-        _inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found ? AreaInventoryApproach.Target(Adapter, Grid, found.Kind, x, y)
+        DoorOf(target) is { } door ? Openings?.Invoke()?.Doors.DoorValid(target) == true ? new(new(checked((int)door.Cell.X), checked((int)door.Cell.Y)), Portal: true) : null
+        : _inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found ? AreaInventoryApproach.Target(Adapter, Grid, found.Kind, x, y)
         : _cellOf(target) is { } cell ? new(cell)
         : _targetCells is { } cells && cells.TryGetValue(target, out var container) ? new(container, UseRange: AiExecutorRules.HeroContainerUseRange)
-        : _itemAim?.Invoke()?.ObjectCell(target) is { } aimed ? new(aimed) : null;
+        : _itemAim?.Invoke()?.ObjectTarget(target);
 
     public CellCoord? ApproachTile(string target, int range)
     {
+        if (DoorOf(target) is { } door) return Adapter.ReachCell(Grid, door.Cell.X, door.Cell.Y, range, portal: true) is { } beside ? HeroAdapter.WorldTile(Grid, beside) : null;
         if (_inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found) return AreaInventoryApproach.ApproachTile(Adapter, Grid, found.Kind, x, y, range);
         if (_targetCells is { } cells && cells.TryGetValue(target, out var container))
-            return Adapter.ApproachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
+            return Adapter.ReachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
         if (_cellOf(target) is { } at)
-            return Adapter.ApproachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
+            return Adapter.ReachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
         return _itemAim?.Invoke()?.Approach(target, range);
     }
 

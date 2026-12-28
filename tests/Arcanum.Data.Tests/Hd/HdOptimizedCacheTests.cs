@@ -35,6 +35,17 @@ public sealed class HdOptimizedCacheTests
     }
 
     [TestMethod]
+    public void One_level_is_cut_out_of_the_chain()
+    {
+        byte[] chain = [.. Enumerable.Repeat((byte)1, 5 * 3 * 4), .. Enumerable.Repeat((byte)2, 2 * 1 * 4), .. Enumerable.Repeat((byte)3, 4)];
+        CollectionAssert.AreEqual(Enumerable.Repeat((byte)1, 60).ToArray(), HdOptimizedCache.Level(chain, 5, 3, 0));
+        CollectionAssert.AreEqual(Enumerable.Repeat((byte)2, 8).ToArray(), HdOptimizedCache.Level(chain, 5, 3, 1));
+        CollectionAssert.AreEqual(Enumerable.Repeat((byte)3, 4).ToArray(), HdOptimizedCache.Level(chain, 5, 3, 2));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => HdOptimizedCache.Level(chain, 5, 3, 3));
+        Assert.ThrowsExactly<ArgumentException>(() => HdOptimizedCache.Level(chain, 4, 3, 0));
+    }
+
+    [TestMethod]
     public void A_written_chain_reads_back_and_a_wrong_size_or_name_is_not_an_entry()
     {
         var cache = new HdOptimizedCache(_root);

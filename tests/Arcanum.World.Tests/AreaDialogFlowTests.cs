@@ -55,13 +55,15 @@ public sealed class AreaDialogFlowTests
 
     private static AreaDialogFlow Flow(Live live, out Live same) { same = live; return new AreaDialogFlow(live); }
 
-    private sealed class Live : IDialogFlowLive
+    internal sealed class Live : IDialogFlowLive
     {
         public bool HeroDown, Open, StaysInCombat, LeaveAsked;
         public int Map = 1;
         public string? LastNotice;
-        public AreaConversationHost? Host => null;
-        public AreaConversationHost? HostOf(AreaSpeaker speaker) => null;
+        public AreaConversationHost? Host { get; init; }
+        public AreaConversationStart? Opened;
+        public AreaSpeaker? OpenedFor;
+        public AreaConversationHost? HostOf(AreaSpeaker speaker) => Host;
         public AreaCanSpeak CanSpeak { get; } = new(() => null, () => null, () => null, _ => false);
         public int ShownMap => Map;
         public bool ConversationOpen => Open;
@@ -75,7 +77,7 @@ public sealed class AreaDialogFlowTests
         public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
         public void StartRan() { }
         public void ScriptedStarting() { }
-        public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) { }
+        public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => (OpenedFor, Opened) = (speaker, start);
         public void CloseWindow(AreaSpeaker? speaker) { }
         public bool ClearWindowsForOpen(string who) => true;
         public void AdmitCompanionSpeakers() { }

@@ -26,7 +26,7 @@ public partial class TerrainViewerApp
     private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterStrike);
     private protected bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
     private bool AiLaunchShotAtObject(string shooter, AreaObjectRecord blocker, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShotAtObject(shooter, blocker, shot, from, destination);
-    private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchThrown(thrower, shot, from, destination);
+    private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination, AreaObjectRecord? thing) => Flights.AiLaunchThrown(thrower, shot, from, destination, thing);
     private bool RunWeaponPoints(IReadOnlyList<int> points, Arcanum.Scripting.Scr.ScrObjectRef weapon, Arcanum.Scripting.Scr.ScrObjectRef attacker, Arcanum.Scripting.Scr.ScrObjectRef? target, string label) => Flights.RunWeaponPoints(points, weapon, attacker, target, label);
 
     // The smoke's lent projectile art (with its lent bow, ARC-COMBAT-016); null in play.
@@ -39,7 +39,7 @@ public partial class TerrainViewerApp
     private AreaProjectileHost? ShownProjectileHost => _projectileHost.Of(_areaSession);
 
     /// <summary>The projectile host of the shown session: a new session (a reload, a carried session) gives up the old host's projectiles first.</summary>
-    private AreaProjectileHost ProjectileHost()
+    private protected AreaProjectileHost ProjectileHost()
     {
         // ARC-MAGIC-5631: a new host adopts the flights a load restored: the rows of the critters the session created are read first, or a flight of or at one would be given up.
         if (ShownProjectileHost is null && AreaProjectileFlights.HoldsRestoredFlights(_areaSession!, CurrentAreaMap) && ExtraArt() is not null && _createdPrototypeRead is { } read && _inventoryHost is { } inventory)
@@ -129,7 +129,7 @@ public partial class TerrainViewerApp
     /// offset from the tile's centre along the line (no height: the original draws it on the line between the tiles' centres); an art
     /// that does not read is not drawn (said once by the extra art).
     /// </summary>
-    private void SyncAreaProjectileBodies()
+    private protected void SyncAreaProjectileBodies()
     {
         var bodies = new Dictionary<AreaObjectKey, AreaDrawCommand>();
         if (_readyArea is { } area && _projectiles.Count > 0)
@@ -159,12 +159,15 @@ public partial class TerrainViewerApp
                 var at = command.Destination;
                 var moved = command with { Destination = new Arcanum.Data.Terrain.TerrainRect(checked(at.X + dx), checked(at.Y + dy), at.Width, at.Height) };
                 // ARC-UI-063 (PF11): a thrown non-weapon is drawn on its size arc, around its hotspot.
-                bodies[key] = projectile.SizeArc ? AreaScenePlan.ScaledAboutHotspot(moved, frame.Visual, projectile.Scale) : moved;
+                bodies[key] = InFlight(projectile.SizeArc ? AreaScenePlan.ScaledAboutHotspot(moved, frame.Visual, projectile.Scale) : moved, tile);
             }
         }
         _projectileBodies = bodies;
         _canvas?.SetAreaMovingBodies(AreaMovingCommands());
     }
+
+    /// <summary>What flies over <paramref name="tile"/>, an arrow, a thrown item or a spell missile: in the Original setting it wades over water as anything on that tile (<c>ProjectileWades</c>).</summary>
+    private AreaDrawCommand InFlight(AreaDrawCommand command, CellCoord tile) => _scene.ActiveRules.Combat.ProjectileWades ? _bodies.Lying(command, tile, CueContent().Tiles) : command;
 
     private protected CellCoord HeroCellNow(AreaGridSession session)
     {

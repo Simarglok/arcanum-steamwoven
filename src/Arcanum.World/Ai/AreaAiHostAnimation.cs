@@ -52,12 +52,15 @@ public sealed partial class AreaAiHost
         {
             _crouchFlag.Add(id);
             if (Status(id) is { IsDead: false, IsUnconscious: false } && !_arts.ContainsKey(id))
+            {
                 _arts[id] = (AiExecutorRules.ConcealedAnimation, Math.Max((Clip(id, AiExecutorRules.ConcealedAnimation)?.Frames ?? 1) - 1, 0));
+                ArtRevision++;
+            }
         }
         else
         {
             _crouchFlag.Remove(id);
-            if (_arts.TryGetValue(id, out var art) && art.Animation == AiExecutorRules.ConcealedAnimation) _arts.Remove(id);
+            if (_arts.TryGetValue(id, out var art) && art.Animation == AiExecutorRules.ConcealedAnimation) { _arts.Remove(id); ArtRevision++; }
         }
     }
 

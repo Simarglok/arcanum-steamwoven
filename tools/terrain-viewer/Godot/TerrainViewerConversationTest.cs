@@ -538,7 +538,7 @@ public partial class ViewerToolsApp
                             $"{rules}: the reply band's bottom edge rests on the bottom bar (band bottom {bandBottom}, bar top {barTop}, factor {bandFactor})");
                         // DB2: the clock and the pane buttons are consumed without effect while the dialog is open.
                         var presses = _skillBarPressesForSelfTest + _spellBarPressesForSelfTest;
-                        ClockButton(); SkillBarReleased(0, true); SpellBarSpellReleased(0, true);
+                        WriteClockLine(); SkillBarReleased(0, true); SpellBarSpellReleased(0, true);
                         TerrainViewerSelfTest.Require(ClockLineForSelfTest is null && _skillBarPressesForSelfTest + _spellBarPressesForSelfTest == presses, $"{rules}: the clock and the pane buttons do nothing under the dialog");
                         CloseWindowMode(InterfaceMode.Dialog);
                         TerrainViewerSelfTest.Require(!ConversationOpen, $"{rules}: the dialog closed");

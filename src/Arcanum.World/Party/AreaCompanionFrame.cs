@@ -34,7 +34,7 @@ public static class AreaCompanionFrame
                     if ((evidence.Live?.Disposition ?? evidence.Assessment.Disposition) == CardinalTraversalDisposition.Open)
                     {
                         entered.Add((companion, tiles.ToWorld(evidence.Key.To)));
-                        if (group.HeldByAi?.Invoke(companion.Entity) != true) stepped.Add((companion, tiles.ToWorld(evidence.Key.To)));
+                        if (group.HeldByAi?.Invoke(companion.Entity) != true && !AreaWindowJumpTraps.Passed(owner, evidence)) stepped.Add((companion, tiles.ToWorld(evidence.Key.To)));
                     }
         var jumped = group.Companions.Where(c => c.LastUpdate.Action == FollowAction.Jump && c.Grid.State.Time == frontier).ToArray();
         // ARC-DEV-328 (B25): the follow jump ends in the relocation 0x43E770, whose notification runs the landing tile's script for the NPC (ledger TG2, TG9).
@@ -83,6 +83,8 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
     public bool Jump(string entity, CellCoord cell, NeighborDirection facing) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y)), facing: facing) == true;
 
     public bool Push(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y)), keepOffset: true) == true;
+
+    public bool BreakJump(string entity) => now() is { } group && group.Companions.FirstOrDefault(c => c.Entity == entity)?.Grid is { Jumping: true } grid && group.JumpTo(entity, grid.State.CommittedCell);
 
     public void Centre(string entity)
     {

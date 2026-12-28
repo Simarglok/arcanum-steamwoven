@@ -16,6 +16,8 @@ public sealed partial class GameSessionOwner
     /// miss turns on the thrower: its damage step, then the wear and critical steps. The item leaves the NPC's hand first (a revision of its own, no decay) and lies on the thrower's cell while it flies; a host that cannot fly a thrown weapon
     /// lands it at once on the hit location or the scatter tile. A random stream that cannot give the rolls (the bounded project stream) throws the item unrolled instead of refusing it after its scripts ran.
     /// ARC-COMBAT-2693: a generic item's flight carries its check too (<see cref="SessionNpcShotFacts.Generic"/>), so a critter a missed grenade passes takes a forced hit with the damage of the item's weight (the stray strike of 0x4B2870).
+    /// The object that is no critter the line of fire stops at (<see cref="SessionNpcThrow.StruckObject"/>) is hit without the skill roll, no scatter: the shot carries it and strikes it on its tile (<see cref="LandNpcShotOnObject"/>);
+    /// an item that cannot fly lands on the location without the strike.
     /// The self-hit's sounds, floaters and the thrower's death reaction are the host's.
     /// </summary>
     private SessionNpcThrowResult ThrowNpcAtLocation(GameSessionVersion expected, SessionNpcThrow request, bool generic, bool struck)
@@ -81,12 +83,13 @@ public sealed partial class GameSessionOwner
         }
         // A throw whose struck critter was named but not rolled for (a grenade flies to the location whatever the line names) carries the line of the critter, not of the location: it counts for nothing.
         var line = struck ? null : request.LineOfFire;
+        var thing = request.StruckObject?.Defender(o => StruckDefender(o.Target, o.Item, o.ItemFacts, decided: false, out _));
         var check = new AttackRequest
         {
-            Attacker = thrower, Target = thrower with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = AttackTargetKind.Critter,
+            Attacker = thrower, Target = thing?.Combatant ?? thrower with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = thing?.Kind ?? AttackTargetKind.Critter,
             Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training,
             Distance = distance, CoverRating = line?.Cost ?? 0, LineOfFireBlocked = line?.Blocked ?? false,
-            Difficulty = _difficulty, DeferHit = true, NoDefender = true,
+            Difficulty = _difficulty, DeferHit = true, NoDefender = thing is null,
         };
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution resolution;
@@ -129,11 +132,12 @@ public sealed partial class GameSessionOwner
         {
             // A thrown weapon carries its check: a hit strikes nothing, a miss strikes the critters it passes with a forced hit (the strike is the weapon's as thrown).
             // ARC-COMBAT-2693 (0x4B2870): a generic item (a grenade) carries its check too, with the damage of its weight (WeaponKind.ThrownItem), so a critter a missed grenade passes takes a forced hit as a weapon's stray does.
+            var struckKey = thing is null ? SessionNpcShotFacts.LocationTarget : request.StruckObject!.NpcKey;
             var carried = values is not null
                 ? new FlightDomain.NpcArrow(request.Thrower.Entity!, values with { Weapon = weapon, Skill = CombatSkill.Throwing, SkillLevel = level, Training = training }, resolution, hit,
-                    SessionNpcShotFacts.LocationTarget, request.Item) { ThrownArt = request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt }
+                    struckKey, request.Item) { ThrownArt = request.ThrowerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.MissileArt }
                 : new FlightDomain.NpcArrow(request.Thrower.Entity!, new SessionNpcAttackValues(thrower, weapon, CombatSkill.Throwing, level, training, 0, 0, 0, range, true), resolution, hit,
-                    SessionNpcShotFacts.LocationTarget, request.Item);
+                    struckKey, request.Item);
             shots = LaunchNpcArrows(carried, 1, new SessionThrownShot(request.Item, range));
         }
 

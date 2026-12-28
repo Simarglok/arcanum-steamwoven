@@ -53,6 +53,15 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// <see cref="WadeRows"/>.</summary>
     public bool Sunk { get; init; }
 
+    /// <summary>The command's place in the view's order when it is an eye candy part (<see cref="AreaPartOrder"/>); its cell and ranks are its owner's then.</summary>
+    public AreaPartPlace Place { get; init; }
+
+    /// <summary>The object an eye candy part belongs to; null for every other command.</summary>
+    public AreaObjectKey? PartOwner { get; init; }
+
+    /// <summary>The place an eye candy part holds in its owner's list of that kind (<see cref="EyeCandyPlaces"/>); 0 for every other command.</summary>
+    public int PartSlot { get; init; }
+
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
     public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
@@ -101,12 +110,13 @@ public sealed class AreaScenePlan
     public const int CameraOriginY = 82560;
 
     public static AreaScenePlan Create(AreaSnapshot snapshot, AreaChart? chart = null)
-        => Create(snapshot.Terrain, snapshot.Objects, snapshot.Visuals, chart, snapshot.Roofs);
+        => Create(snapshot.Terrain, snapshot.Objects, snapshot.Visuals, chart, snapshot.Roofs, snapshot.SurroundTerrain, snapshot.SurroundObjects);
 
     // A value-input seam, also used by synthetic tests. It runs the complete
     // production disposition, placement and ordering rules, not pre-made draws.
     public static AreaScenePlan Create(IEnumerable<AreaTerrainRecord> terrain, IEnumerable<AreaObjectRecord> objects,
-        IEnumerable<AreaVisualRecord> visuals, AreaChart? chart = null, IEnumerable<AreaRoofRecord>? roofs = null)
+        IEnumerable<AreaVisualRecord> visuals, AreaChart? chart = null, IEnumerable<AreaRoofRecord>? roofs = null,
+        IReadOnlyList<AreaTerrainRecord>? surroundTerrain = null, IReadOnlyList<AreaObjectRecord>? surroundObjects = null)
     {
         chart ??= AreaChart.Exterior;
         var catalog = visuals.ToDictionary(visual => visual.Key);
@@ -117,10 +127,22 @@ public sealed class AreaScenePlan
             if (candidate.Key.Object is { } owner && candidate.Key.Layer == AreaLayerKind.Body)
                 bodyVisuals[owner] = bodyVisuals.ContainsKey(owner) ? null : candidate;
         var commands = new List<AreaDrawCommand>(); var coverage = new List<AreaCoverage>();
-        foreach (var tile in terrain)
+        foreach (var tile in terrain) Tile(tile);
+        foreach (var body in objects) Body(body);
+        if (commands.Count == 0) throw new InvalidOperationException("AREA_EMPTY_PLAN");
+        // The map's own extent: the camera's edge does not move with what is drawn around it.
+        var left = commands.Min(command => command.Destination.X); var top = commands.Min(command => command.Destination.Y);
+        var right = commands.Max(command => checked(command.Destination.X + command.Destination.Width));
+        var bottom = commands.Max(command => checked(command.Destination.Y + command.Destination.Height));
+        // The generated sectors around a whole map are drawn by the same rules; the coverage counts the map's own records.
+        var counted = coverage.Count;
+        foreach (var tile in surroundTerrain ?? []) Tile(tile);
+        foreach (var body in surroundObjects ?? []) Body(body);
+        coverage.RemoveRange(counted, coverage.Count - counted);
+        void Tile(AreaTerrainRecord tile)
         {
             if (tile.Scope != AreaScope.Core)
-            { coverage.Add(new(null, tile.Key, AreaDisposition.OutsideScope, "DATA009TerrainScope")); continue; }
+            { coverage.Add(new(null, tile.Key, AreaDisposition.OutsideScope, "DATA009TerrainScope")); return; }
             var visual = catalog[tile.SelectedVisual];
             var facade = tile.RawArt >> 28 != 0;
             var kind = facade ? TerrainKind.Facade : TerrainKind.Tile;
@@ -134,19 +156,19 @@ public sealed class AreaScenePlan
                 checked((int)tile.WorldX), checked((int)tile.WorldY), 0, 0, 255, false));
             coverage.Add(new(null, tile.Key, facade ? AreaDisposition.TerrainFacade : AreaDisposition.TerrainTile, "CoreTerrain"));
         }
-        foreach (var body in objects)
+        void Body(AreaObjectRecord body)
         {
             var visual = bodyVisuals.TryGetValue(body.Key, out var found)
                 ? found ?? throw new InvalidOperationException("AREA_VISUAL_AMBIGUOUS") : null;
             if (body.Scope != AreaScope.Core)
-            { coverage.Add(new(body.Key, visual?.Key, AreaDisposition.OutsideScope, "DATA009Scope")); continue; }
+            { coverage.Add(new(body.Key, visual?.Key, AreaDisposition.OutsideScope, "DATA009Scope")); return; }
             var state = State(body);
             if (state.Suppressed)
-            { coverage.Add(new(body.Key, visual?.Key, AreaDisposition.Suppressed, state.Reason)); continue; }
+            { coverage.Add(new(body.Key, visual?.Key, AreaDisposition.Suppressed, state.Reason)); return; }
             // ARC-DATA-038: an object whose ART id names no ART (ledger NA1) has no body to draw.
             if (visual is null && body.EffectiveFields.SingleOrDefault(f => f.Slot == 0 && f.Presence == AreaPresence.Value)?.Number is { } art
                 && Arcanum.Data.Area.AreaDataOwner.HasNoBody(body.Type, unchecked((uint)art)))
-            { coverage.Add(new(body.Key, null, AreaDisposition.Suppressed, "NoArt")); continue; }
+            { coverage.Add(new(body.Key, null, AreaDisposition.Suppressed, "NoArt")); return; }
             if (visual is null || body.WorldX is null || body.WorldY is null)
                 throw new InvalidOperationException("AREA_VISUAL_REQUIRED");
             var phase = state.Flat ? state.UnderAll ? 2 : 3 : 4;
@@ -168,14 +190,10 @@ public sealed class AreaScenePlan
             coverage.Add(new(body.Key, visual.Key, state.Flat ? state.UnderAll ? AreaDisposition.FlatUnderAll : AreaDisposition.FlatBody
                 : AreaDisposition.UprightBody, "DATA009ResolvedBody"));
         }
-        if (commands.Count == 0) throw new InvalidOperationException("AREA_EMPTY_PLAN");
         var ordered = commands.OrderBy(command => command.Phase).ThenBy(command => command.MapY).ThenBy(command => command.MapX)
             .ThenBy(command => command.SecondRank).ThenBy(command => command.FirstRank)
             .ThenBy(command => command.Identity?.Kind).ThenBy(command => command.Identity?.SourceIndex)
             .ThenBy(command => command.Identity?.Offset).ThenBy(command => command.Visual.SourceIndex).ToArray();
-        var left = commands.Min(command => command.Destination.X); var top = commands.Min(command => command.Destination.Y);
-        var right = commands.Max(command => checked(command.Destination.X + command.Destination.Width));
-        var bottom = commands.Max(command => checked(command.Destination.Y + command.Destination.Height));
         // A roof block is drawn from its normalized tile's screen origin moved 120 left and 200 up, less the frame's hot spot
         // (a mirrored roof frame takes hot spot x 0); the original passes no object offset (ledger RF1, RF7).
         var roofDraws = new List<AreaRoofDraw>();
@@ -448,7 +466,8 @@ public sealed class AreaScenePlan
     {
         var ranks = SameCellRanks(placement.InstanceOffsetX!.Value, placement.InstanceOffsetY!.Value);
         // ActorIdentity is a reserved session sentinel, never a DATA009 identity.
-        return new AreaDrawCommand(default, default!, actorIdentity, default, actor.Destination, actor.FlipX, false, 4,
+        // The hero is drawn at 100 %, so its rectangle has the size of its picture.
+        return new AreaDrawCommand(default, default!, actorIdentity, new(0, 0, actor.Destination.Width, actor.Destination.Height), actor.Destination, actor.FlipX, false, 4,
             checked((int)(chart.OriginX + placement.MapX!.Value)), checked((int)(chart.OriginY + placement.MapY!.Value)), ranks.First, ranks.Second, 255, false)
         {
             // The anchor inside the rectangle, so a spell's shrink halves the hero's body about it as any other's (ARC-RENDER-5832).

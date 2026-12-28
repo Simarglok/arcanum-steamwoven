@@ -38,6 +38,7 @@ public partial class TerrainViewerApp
         Func<uint, string, AreaExtraFrame?> frameOf)
     {
         if (_areaSession is not { } session) return;
+        var tiles = CueContent().Tiles;
         foreach (var made in session.QueryCreatedObjects(new SessionMapId(CurrentAreaMap)))
         {
             // ARC-DEV-359: a created critter is no static art (it is hosted by the AI host; its drawing is E1-c2's).
@@ -56,7 +57,8 @@ public partial class TerrainViewerApp
             // ARC-MAGIC-054: the prototype's blit flags are the created body's blend (a wall of fire's piece is additive).
             var command = AreaScenePlan.WithBlend(AreaScenePlan.Place(area.Plan.Chart, key, frame.Visual, made.Cell.X, made.Cell.Y, facts.Flat), facts.Blit, facts.BlitAlpha);
             var at = command.Destination;
-            bodies[key] = command with { Destination = new(checked(at.X + made.OffsetX), checked(at.Y + made.OffsetY), at.Width, at.Height) };
+            // Its creation asked its tile (0x442260, ledger R6434-2): in the water it lies lower, an additive one without see-through rows.
+            bodies[key] = _bodies.Lying(command with { Destination = new(checked(at.X + made.OffsetX), checked(at.Y + made.OffsetY), at.Width, at.Height) }, made.Cell, tiles, facts.Flags);
             // ARC-TECHNOLOGY-5471 (0x4F2CB0, 0x57CCF0, 0x43C270, ledger LT7): a laid trap marker is hovered as the trap object it is: its prototype's name and the trap's rings.
             if (made.Kind == SessionCreatedKind.Scenery && session.QueryScriptTrapMarker(made.Map, made.Entity) is not null)
                 only[key] = (made.Entity, made.Cell, CreatedObjectRows.TrapMarker(_createdPrototypeRead, made.Prototype, made.Entity, made.Map.RuntimeMap, made.Cell.X, made.Cell.Y) with { Key = key });

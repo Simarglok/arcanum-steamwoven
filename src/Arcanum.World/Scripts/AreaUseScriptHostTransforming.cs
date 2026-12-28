@@ -169,7 +169,7 @@ public sealed partial class AreaUseScriptHost
     // ARC-SCRIPT-3941: whether the object is a critter the session created and still holds.
     private bool CreatedCritter(ScrObjectRef obj) => _session.QueryCreatedObject(obj.Code) is { Kind: SessionCreatedKind.Critter };
 
-    // ARC-SCRIPT-3941: the destroy of a created critter (0x43CCA0): the session removes it, dropping its invulnerable items on its cell and unlinking it; the hosts then end its goal and spell runs (0x423FF0, 0x459740). False: refused, nothing done.
+    // ARC-SCRIPT-3941: the destroy of a created critter (0x43CCA0): the session removes it, dropping its invulnerable items on its cell and unlinking it, and ends its goal runs (0x423FF0); the hosts then end its spell runs (0x459740). False: refused, nothing done.
     private bool RemoveCreatedCritter(ScrObjectRef critter, CellCoord? cell)
     {
         var removed = _session.DestroyCreatedObject(_session.Version, critter.Code, cell, ItemScripts);

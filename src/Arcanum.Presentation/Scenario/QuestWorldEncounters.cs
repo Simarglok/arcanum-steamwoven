@@ -30,6 +30,8 @@ public sealed partial class QuestWorld
     public AreaWorldMapData WorldData => _worldMap.Data ?? throw new InvalidOperationException("QUEST_NO_WORLD_MAP " + _worldMap.Detail);
     /// <summary>The open world map (W), or null.</summary>
     public AreaWorldMap? WorldMap => _openMap;
+    // The viewer's WorldMapTravelling: the hero is switched off while the journey runs, so the AI gate lets no NPC pass (R5757-6).
+    private bool Travelling => _openMap is { Travelling: true };
     /// <summary>Where a journey ended because a roll fell (the marker), or null.</summary>
     public TravelLocation? Landing { get; private set; }
     /// <summary>The host time (real milliseconds) the kit's frames are at.</summary>
@@ -116,11 +118,12 @@ public sealed partial class QuestWorld
         public (long X, long Y) HeroTile => (world.HeroCell.X, world.HeroCell.Y);
         public TravelLocation? Marker => world._openMap is { Travelling: true } map && world._worldMap.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
         public bool RestWindowOpen => world.RestWindowOpen;
+        public IReadOnlyList<SessionResident>? ResidentsAt(CellCoord cell) => world.Session.QueryResidentsInCells(Map, cell, cell) is { Status: ResidencyStatus.Open } open ? open.Residents : null;
         public SessionMapId Map => new(world.MapNumber);
         public Arcanum.Simulation.Items.IDropMap? DropMap => world.DropMap();
         public bool? Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => world._openMap is not null;
-        public bool Travelling => world._openMap is { Travelling: true };
+        public bool Travelling => world.Travelling;
         public void QueueCreatedInventory(string entity) => world.QueuedInventories.Add(entity);
         public void LandJourneyAtMarker() { world.Landing = world._openMap!.Cancel(); world.CloseWorldMap(); }
         public void CloseWorldMap() => world.CloseWorldMap();
