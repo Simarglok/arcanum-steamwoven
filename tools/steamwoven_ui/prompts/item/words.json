@@ -39,7 +39,9 @@
   "fur": "a real old animal hide: dense shaggy hair in many short tufts that lie along the body and the limbs and overlap like thatch, each with a lighter tip and a dark root; claws, teeth and antlers are dull bone with fine lengthwise cracks; never wet, never smooth like clay, never plush.",
   "ironwork": "old iron parts: small dents, brown rust in the corners, dull worn edges with short broken lights, dark grime where parts meet; no long hair-like scratches, no added rivets.",
   "horn-surface": "natural polished cow horn: fine lengthwise fibres, a faint cloudy mottling, small nicks and darker stains; the cord is plain twisted leather.",
-  "coal": "hard black coal: sharp flat breaks, thin parallel layers, glossy facets beside matt sooty faces, crisp edges; never soft, never blurred, never a pebble, never lichen or crumpled cloth."
+  "coal": "hard black coal: sharp flat breaks, thin parallel layers, glossy facets beside matt sooty faces, crisp edges; never soft, never blurred, never a pebble, never lichen or crumpled cloth.",
+  "strapping": "thick tanned leather straps: cut edges with their own thickness, a little darker and burnished; fine pores and a few short irregular creases across the bends; plain edges without any stitches, seams, dots or ticks; no long parallel strokes, no fur, not silk, not metal.",
+  "copper-plate": "real sheared copper plate: straight hard cut edges, crisp metallic lights, brown oxide with small cloudy pink and tan patches, a few short scratches and tiny pits; every plate of the stack has its own sharp bright edge and a dark gap below it; never wood, never stone, never soft or blurred."
  },
  "kinds": {
   "sword": {
@@ -1828,7 +1830,7 @@
   },
   "inventory:i_saltpeter.art": {
    "subject": "a small round pharmacy jar of dark blue glazed porcelain with gold ornament",
-   "details": "the wide flat lid rim and the short neck in dark blue with a thin gold line; the round body in deep ultramarine blue with one soft upright pale blue light a little right of the middle; one thick bright gold line round the whole middle, a thin broken one under the neck; small worn gold leaf ornaments: short gold dashes and curls above the middle line, at the left edge two square gold scrolls one above the other, below the line one small gold bird-like leaf left of the middle, one small gold four-pointed flower at the right and a small gold scroll at the bottom right; glazed porcelain with fine cracks in the glaze, the gold rubbed off in places; the ornaments are plain leaves and lines and no letters. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "details": "the wide flat lid rim and the short neck in dark blue with a thin gold line; the round body in deep ultramarine blue with one soft upright pale blue light a little right of the middle; one thick bright gold line round the whole middle, a thin broken one under the neck; a hand-painted gilt ornament of thin leafy vines, badly worn, so that only pieces of it still shine and the rest is a faint dull-gold trace on the blue: above the middle line a horizontal vine whose brightest leaves are at the places of the gold dashes of the ORIGINAL; at the left edge two square gold scrolls one above the other, seen from the side and therefore narrow, close to the outline; below the line a second vine with one large bright pointed leaf with a middle vein left of the middle, a small four-petalled flower at the right on its stem and a scroll at the bottom right; every gold mark is clearly a part of a vine, none is a loose dash, a fish or a plus sign; glazed porcelain with fine cracks in the glaze, the gold rubbed off in places; the ornaments are plain leaves and lines and no letters. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
    "surface": "clay"
   },
   "inventory:i_nitroglycerin.art": {
@@ -1849,7 +1851,7 @@
   },
   "inventory:i_stearicacid.art": {
    "subject": "a small round keg of dull brown stained wood with ribs round it",
-   "details": "straight walls, no visible lid; from the top: a dark band with grey-green worn paint in its middle, a narrow rounded rib, a wide brown band with a soft tan light in its middle and faint dark mottling, a thick double rib with a thin tan light, a lower band with grey-green worn paint; everything dark brown at both sides; old turned wood, matt and rubbed. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "details": "straight walls, no visible lid; from the top: a dark band with grey-green worn paint in its middle, a narrow rounded rib, a wide brown band with a soft tan light in its middle and faint dark mottling, a thick double rib with a thin tan light, a lower band with grey-green worn paint; everything dark brown at both sides; it is built like a barrel from about nine upright oak staves: thin dark joints between the staves run straight down through every band, wide apart in the middle and close together towards both sides; the ribs are split wooden hoops; the grey-green is old flat paint, chipped along the grain so that brown wood shows; matt and rubbed, not metal, no rust. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
    "surface": "wood"
   },
   "inventory:i_liquidsoap.art": {
@@ -1885,13 +1887,13 @@
   },
   "inventory:i_metal_plates.art": {
    "subject": "a small stack of narrow copper-coloured metal plates, lying at a slant",
-   "details": "one narrow straight bar shape from the lower left to the upper right with square ends; pinkish copper-bronze, grainy, with tiny cream and gold flecks; brown and darker at the lower left, one white light on the lower edge near the upper right end; two or three thin plates lie exactly on each other, seen as fine dark lines along the lower long edge. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
-   "surface": "rolled"
+   "details": "one narrow straight bar shape from the lower left to the upper right with square ends; pinkish copper-bronze, grainy, with tiny cream and gold flecks; brown and darker at the lower left, one white light on the lower edge near the upper right end; five thin plates lie exactly on each other: along the whole lower long side their five straight parallel edges are seen, bright copper lines with dark gaps between them, and the same five edges at the lower left end; the long sides are dead straight as cut by shears, the corners sharp. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "copper-plate"
   },
   "inventory:i_leather_strap.art": {
    "subject": "a bundle of red-brown leather straps with two small steel buckles",
-   "details": "an upper bundle: one wide strap that comes from the left, cream-orange in the light, bends over and goes dark red-brown at its right end, with a second and a third narrower strap under it; a lower bundle of three narrow straps that starts at the left, runs down to the right and ends in small dark loops; a small steel buckle with two white lights where the upper straps end their bright part, and one straight steel buckle pin, white, set at a slant between the bundles; straight cut strap ends at the left; thick tanned leather with a seen cut edge, matt, with fine pores and creases; not silk, not metal. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
-   "surface": "leather"
+   "details": "an upper bundle: one wide strap that comes from the left, cream-orange in the light, bends over and goes dark red-brown at its right end, with a second and a third narrower strap under it; a lower bundle of three narrow straps that starts at the left, runs down to the right and ends in small dark loops; a small steel buckle with two white lights where the upper straps end their bright part, and one straight steel buckle pin, white, set at a slant between the bundles; straight cut strap ends at the left; thick tanned leather with a seen cut edge, matt, with fine pores and creases; the line between two straps is a plain soft shadow; no stitches anywhere; not silk, not metal. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "strapping"
   },
   "inventory:i_metal_shavings.art": {
    "subject": "a handful of curled steel shavings from a lathe, hanging in one tangled chain",
@@ -1922,7 +1924,7 @@
   },
   "inventory:i_pure_ore.art": {
    "subject": "a lump of pure grey ore with jagged points on its top",
-   "details": "a wide lump with four jagged pointed splinters that stand up along its top, the last one at the right the sharpest; dark olive-grey and black metal rock in curved layers; one tan-pink long splinter in the middle with pale grey faces at its foot; a round white glint at the left, two white glints at the upper right; two pale curved ledges across the lower half; one slate-blue face at the bottom left of the middle and a tan one at the bottom right; black hollows. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "details": "a wide lump with four jagged pointed splinters that stand up along its top, the last one at the right the sharpest; dark olive-grey and black native metal, folded and torn while hot, in thin curved layers with crisp hard ridges: each ridge has a narrow sharp light and a black hollow behind it; one tan-pink long splinter in the middle with pale grey faces at its foot; a white shining bare metal face at the left, two more at the upper right, each a polished facet of a fold, with sharp irregular borders and grey half-tones round it; two pale curved ledges across the lower half; one slate-blue face at the bottom left of the middle and a tan one at the bottom right; black hollows. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
    "surface": "mineral"
   },
   "inventory:i_sheet_metal.art": {
