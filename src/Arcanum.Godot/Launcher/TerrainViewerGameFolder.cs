@@ -201,7 +201,7 @@ public partial class TerrainViewerApp
         if (launcher.Busy) return;
         var defaults = launcher.Reset();
         var path = LauncherSettingsPath();
-        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults.Display.Monitor);
+        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults);
         launcher.ResetDone(status == LauncherSettingsSaveStatus.Saved);
         if (status == LauncherSettingsSaveStatus.Saved || path is null) _launcherSettings = defaults;
         GD.Print($"ARC-UI-014 launcher reset save={status?.ToString() ?? "skipped (automated run)"}");

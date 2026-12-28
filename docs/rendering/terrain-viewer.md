@@ -156,9 +156,9 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **Keys and gamepad (ARC-DEV-6399).** Every button, box and list of the screen takes the focus: Tab, the arrows and a gamepad's cross move it, Enter, Space and the pad's lower button press.
 - **HD fonts (ARC-UI-6532).** A tab beside HD effects, shown with HD On: the general text (next entry) and the eight [places of the interface](../ui/steamwoven-interface-fonts.md#the-other-variants-arc-ui-6554), each with a list of its fonts
   and a sample drawn by the game's own code with the letters of the chosen game folder. A list holds only fonts whose file is here: those of the HD pack only while the pack in use has them. A chosen font that is missing stays stored, and the row
-  shows the one that stands in for it. Play stores the choices (`hdTextFont`, `hdPlaceFonts`) and the game draws them; **Back to defaults** resets this tab alone, Reset settings resets it too. Without a ready game folder there are no samples.
-- **HD text font (ARC-UI-4332, owner 2026-12-09).** The first row of the tab **HD fonts** (since ARC-UI-6532, before at the end of the HD pack line), stored by Play as `hdTextFont` of the `launcher` line
-  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`, `original`; a missing or unknown value is `alegreya`, Reset settings returns to it). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
+  shows the one that stands in for it. A choice is saved at once (`hdTextFont`, `hdPlaceFonts` of the `launcher` line) and the game that Play starts draws it; **Back to defaults** resets this tab alone, and Reset settings leaves it alone. Without a ready game folder there are no samples.
+- **HD text font (ARC-UI-4332, owner 2026-12-09).** The first row of the tab **HD fonts** (since ARC-UI-6532, before at the end of the HD pack line), saved at once as `hdTextFont` of the `launcher` line
+  (`alegreya`, `cantora`, `yrsa`, `gentium`, `grenze`, `old`, `original`; a missing or unknown value is `alegreya`). It picks the face that draws every text of the original's Flare12 (art 229) with HD on
   ([fonts](../ui/hd-text-fonts-pilot.md#owners-choice)): Alegreya SemiBold (default), Cantora One, Yrsa SemiBold, Gentium Book Plus Bold, Grenze SemiBold, each at its own pilot size, or "Old HD font" (the pack's redrawn bitmap font, as before #4283, offered with a pack in use), or "Original font" (the original's frames, ARC-UI-6532). The
   viewer reads the line itself (no launcher argument), makes the font again when the choice changes (Play) and logs `ARC-UI-4283 HD text font: NAME ...`; with HD off nothing changes. A smoke run may name a face with `ARC_HD_TEXT_FONT=ID` (`off` is the old font).
   The smoke stage `hd-text` runs the layout check of every choice at its size and reads one known line back per face. Files and licences: `assets/fonts/<id>/`, [packaging](../workflow/packaging.md).
@@ -274,7 +274,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   build that reads a file without it takes its default for the whole `display` object (fullscreen, the system's monitor)
   and keeps every other setting.
 - **Reset settings** writes the defaults over the file (`LauncherSettingsFile.Reset`, the one write that replaces a
-  newer build's or an unreadable file), except the chosen monitor, which stays; the shown folder stays, for Play to store again.
+  newer build's or an unreadable file), except the chosen monitor and the HD fonts, which stay; the shown folder stays, for Play to store again.
 - **Rule mode.** Every ordinary run, with inputs or without, starts in `rules.active` of the `launcher` line of `arcanum.cfg`
   (`LauncherSettings.Rules`); the options window's Rules line writes it there through the same store (one owner per
   file), reading the file again and changing only `rules.active`, so a folder another run stored meanwhile is kept. The player's

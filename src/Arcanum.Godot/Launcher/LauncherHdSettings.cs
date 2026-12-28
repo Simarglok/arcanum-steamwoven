@@ -2,6 +2,7 @@ using Arcanum.Data.Hd;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
+using Arcanum.Session.Launcher;
 using Arcanum.Session.Settings;
 using Arcanum.World;
 using Godot;
@@ -14,13 +15,14 @@ namespace Arcanum.TerrainViewer;
 /// <param name="NotSaved">The last save did not reach the file.</param>
 /// <param name="PackText">What the next start reads for the pack.</param>
 /// <param name="Pack">The pack the next start would draw from.</param>
+/// <param name="LauncherFile">The file that holds the launcher's own settings, the HD fonts among them; null when this run keeps none.</param>
 /// <param name="Module">The module archive of the chosen game folder, null without a ready one.</param>
 /// <param name="WorldScale">The scale that caps the world zoom.</param>
 /// <param name="Closed">The screen is gone or busy with a start.</param>
-public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, bool Automated);
+public sealed record LauncherHdPort(Func<AreaGameSettings> Settings, Action<AreaGameSettings> Save, Action<bool> ChooseHd, Func<bool> NotSaved, Func<string> PackText, Func<HdPack?> Pack, Func<string?> LauncherFile, Func<string?> Module, Func<double> WorldScale, Func<bool> Closed, bool Automated);
 
 /// <summary>
-/// The HD lines of the launcher screen (HD, HD pack, world zoom): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
+/// The HD lines and tabs of the launcher screen (HD, HD pack, world zoom, effects, fonts): a change is saved at once in the settings file, and the game that Play starts reads it like any start (the pack source from the next
 /// one). HD is one value: On is the Steamwoven interface with the HD art and fonts and the relit lighting, Off the Original look; this screen is the only place that saves it.
 /// (ARC-UI-143, ARC-UI-2174, ARC-UI-3142, ARC-UI-6534)
 /// </summary>
@@ -42,6 +44,7 @@ public sealed class LauncherHdSettings
         panel.HdRequested += ChooseHd;
         panel.HdWorldZoomRequested += ChooseWorldZoom;
         panel._effects.Chosen += ChooseEffects;
+        panel._fonts.Asked += _ => SaveFonts(); // the screen has taken the choice: it listens first
         panel._pages.Turned += Apply;
         panel.HdPackRequested += ChoosePack;
         panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
@@ -95,6 +98,18 @@ public sealed class LauncherHdSettings
         _port.Save(_port.Settings() with { HdEffects = effects });
         GD.Print($"ARC-UI-6538 launcher {effects}");
         Saved();
+    }
+
+    /// <summary>The fonts the screen shows now go to the launcher's settings; the file is read again, so nothing else in it changes. (ARC-UI-6532)</summary>
+    private void SaveFonts()
+    {
+        if (_port.LauncherFile() is not { } path) return;
+        var stored = LauncherSettingsFile.Load(path).Settings;
+        var wanted = stored with { HdTextFont = _panel._shown.HdTextFont, HdPlaceFonts = _panel._shown.HdPlaceFonts };
+        if (wanted == stored) return;
+        var saved = LauncherSettingsFile.Save(path, wanted);
+        GD.Print($"ARC-UI-6532 launcher HD fonts text={HdTextFontChoices.Name(wanted.HdTextFont)} places={wanted.HdPlaceFonts} save={saved}");
+        Problem(saved == LauncherSettingsSaveStatus.Saved ? "" : "the HD fonts could not be saved");
     }
 
     /// <summary>A tab of HD is on the screen: its samples follow the settings, with the same art, fonts and pack as the game. Nothing of HD is read before.</summary>

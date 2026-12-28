@@ -136,6 +136,7 @@ Owner's choice of 2026-12-28 ([comparison](hd-interface-fonts-pilot.md)). `AreaH
 
 The free fonts of the [comparison](hd-interface-fonts-pilot.md#candidates) are variants of their places, and every place also offers the redrawn frames and the original's font. A free font stands on its own steps, at the em that sets the
 place's texts as wide as the original does (483: 92 % of it); the lines still break where the original's do. What its file lacks comes from the redrawn frames.
+Its word space is never narrower than the original's (ARC-UI-6532), as in the general text; EB Garamond, the default of 28 and 483, keeps its own (`OwnSpace`), so the owner's choice looks as it did.
 
 | ART | Variants after the default, em in original pixels |
 | ---: | --- |

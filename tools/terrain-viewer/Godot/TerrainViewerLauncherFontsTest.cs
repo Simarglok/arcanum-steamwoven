@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// The launcher's tab "HD fonts", with HD On and no pack: nine rows, each with the fonts whose files are here and nothing of a pack; a choice goes to the settings Play stores, a stored font that is missing
+    /// The launcher's tab "HD fonts", with HD On and no pack: nine rows, each with the fonts whose files are here and nothing of a pack; a choice is stored at once and outlives Reset settings, a stored font that is missing
     /// shows what stands in for it, the defaults button resets this tab alone, nothing is cut at 1280x800 and every control is reached. (ARC-UI-6532)
     /// </summary>
     private async Task LauncherFontsForSelfTest(Action<bool, string> require)
@@ -39,6 +39,9 @@ public partial class ViewerToolsApp
         List(327).GrabFocus();
         Choose(List(327), "Metamorphous"); Choose(List(483), "Libertinus Serif"); Choose(page._text, "Original font");
         require(_launcher!.Settings.HdPlaceFonts.ToString() == "327 metamorphous, 483 libertinus" && _launcher.Settings.HdTextFont == HdTextFontChoice.OriginalFont && List(327).Text == "Metamorphous", "the choices are the screen's settings");
+        LauncherSettings File() => LauncherSettingsFile.Load(LauncherSettingsPath()!).Settings;
+        require(File() is var file && file.HdPlaceFonts.Equals(_launcher.Settings.HdPlaceFonts) && file.HdTextFont == HdTextFontChoice.OriginalFont, $"the choices are in the file at once: {file.HdTextFont} {file.HdPlaceFonts}");
+        require(LauncherSettings.DefaultsKeeping(_launcher.Settings) is { HdTextFont: HdTextFontChoice.OriginalFont } kept && kept.HdPlaceFonts.Equals(_launcher.Settings.HdPlaceFonts), "Reset settings leaves them alone");
         require(GetViewport().GuiGetFocusOwner() == List(327), "the keys stay on the list they changed");
         require(AreaHdFontPlaces.Order(327).First().Id == "metamorphous" && AreaHdText.Source is null && AreaHdText.Original, "the samples are drawn with them");
         _launcher.SetHdPlaceFont(327, AreaHdFontPlaces.RedrawnId);
@@ -50,6 +53,7 @@ public partial class ViewerToolsApp
         await Press("FontsDefaults");
         require(_launcher.Settings == before with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard } && List(483).Text == "EB Garamond (default)" && !AreaHdText.Original,
             "Back to defaults resets this tab alone");
+        require(File() is { HdTextFont: HdTextFontChoices.Default, HdPlaceFonts.IsStandard: true }, "and the file with it");
         panel.HdForSelfTest(false);
         require(pages.Shown == 0 && !Named("TabHdFonts").IsVisibleInTree(), "HD Off takes the tab away");
         panel.HdForSelfTest(true);

@@ -56,7 +56,7 @@ public partial class LauncherHdFontsPage : VBoxContainer
         _defaults = LauncherPanel.MakeButton("FontsDefaults", "Back to defaults", () => Asked?.Invoke(screen => screen.ResetHdFonts()));
         _defaults.CustomMinimumSize = new Vector2(150, 30);
         last.AddChild(_defaults);
-        last.AddChild(new Label { Text = "Resets this tab only. Play stores the choices and starts the game with them.", Modulate = Grey });
+        last.AddChild(new Label { Text = "Resets this tab only.", Modulate = Grey });
         AddChild(last);
     }
 

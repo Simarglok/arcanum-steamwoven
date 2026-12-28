@@ -135,8 +135,9 @@ public partial class ViewerToolsApp
         Require(Lines()[13] == "Skip start-up movies: off", "the start-up movies play by default: " + Lines()[13]);
         _launcherPanel.SkipStartupMoviesForSelfTest(true);
         Require(Lines()[13] == "Skip start-up movies: on", "the start-up movies option is ticked: " + Lines()[13]);
-        // ARC-UI-4332: the HD text font is Alegreya SemiBold until chosen; Play stores the choice.
+        // ARC-UI-4332: the HD text font is Alegreya SemiBold until chosen; the choice is stored at once and Play keeps it.
         _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.YrsaSemiBold);
+        Require(Stored().HdTextFont == HdTextFontChoice.YrsaSemiBold && Stored().GameRoot is null, "the HD text font is stored at once, and nothing else is: " + Stored());
         var skipBefore = _startupMoviesSkip;
         var debugBefore = DebugMode;
         Require(_launcherPanel.PlayEnabledForSelfTest && Lines()[3] == "Rules: Steamwoven [Original]" && Lines()[4] == "Show at every start: on"
@@ -144,7 +145,7 @@ public partial class ViewerToolsApp
         await Play();
         Require(DebugMode && Stored().DebugMode, "Play stored the debug mode and turned it on");
         Require(Stored().SeparateRenderThread, "Play stored the separate rendering thread");
-        Require(Stored().HdTextFont == HdTextFontChoice.YrsaSemiBold, "Play stored the HD text font: " + Stored().HdTextFont);
+        Require(Stored().HdTextFont == HdTextFontChoice.YrsaSemiBold, "Play kept the HD text font: " + Stored().HdTextFont);
         DebugMode = debugBefore;
         Require(Stored().SkipStartupMovies && _startupMoviesSkip == "launcher settings", "Play stored the skip of the start-up movies and applied it");
         _startupMoviesSkip = skipBefore;
@@ -321,8 +322,9 @@ public partial class ViewerToolsApp
         Require(Stored().Display.Monitor == two[1].Choice, "and stays stored");
         screens = two;
         await Start(true);
+        var monitorAndFonts = LauncherSettings.DefaultsKeeping(Stored());
         _launcherPanel.ResetForSelfTest();
-        Require(Stored() == LauncherSettings.DefaultsKeeping(two[1].Choice) && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
+        Require(monitorAndFonts.Display.Monitor == two[1].Choice && Stored() == monitorAndFonts && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
         GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
 
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the

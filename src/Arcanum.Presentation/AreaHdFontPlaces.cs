@@ -34,6 +34,8 @@ public sealed record AreaHdFontVariant(string Id, string Name, AreaHdFontSource 
     public double Lower { get; init; }
     /// <summary>False: every character keeps the original's step and stands where the original's ink is. True: the letters stand on the font's own steps (the line breaks stay the original's).</summary>
     public bool OwnSteps { get; init; }
+    /// <summary>The word space of a font on its own steps stays as the file has it. Else it is never narrower than the original's, as in the general text.</summary>
+    public bool OwnSpace { get; init; }
     /// <summary>The cover is multiplied by this, at most to full.</summary>
     public float Gain { get; init; } = 1f;
     /// <summary>Cover up to this level (of 255) is dropped, from three times it on it stays, between them it is eased: the faint haze around the redrawn letters goes.</summary>
@@ -104,7 +106,7 @@ public static class AreaHdFontPlaces
     private static AreaHdFontVariant Free(string id, string name, AreaHdFontFile file, double em, int? weight = null, double lower = 0) =>
         new(id, name, AreaHdFontSource.ProjectFile) { File = file, Em = em, Weight = weight, Lower = lower, OwnSteps = true };
 
-    /// <summary>The project's table.</summary>
+    /// <summary>The project's table. The defaults keep the look the owner chose, their word space included.</summary>
     public static IReadOnlyList<AreaHdFontPlace> Standard { get; } =
     [
         new(27, "morph15font", "Titles and names", "morpheus", RedrawnId,
@@ -126,9 +128,9 @@ public static class AreaHdFontPlaces
                 Free("fell-double-pica", "IM Fell Double Pica", FellDoublePica, 25.73), Free("goudy-bookletter", "Goudy Bookletter 1911", GoudyBookletter, 26.35),
                 Free("caslon-condensed", "Libre Caslon Condensed", CaslonCondensed, 26.25, weight: 500), Original]),
         new(28, "pork12font", "Spell level line", "eb-garamond", RedrawnId,
-            [Free("eb-garamond", "EB Garamond", EbGaramond, 12.7, weight: 440), Redrawn(1f, 0), Free("linden-hill", "Linden Hill", LindenHill, 13.21), Free("milonga", "Milonga", Milonga, 11.28), Original]),
+            [Free("eb-garamond", "EB Garamond", EbGaramond, 12.7, weight: 440) with { OwnSpace = true }, Redrawn(1f, 0), Free("linden-hill", "Linden Hill", LindenHill, 13.21), Free("milonga", "Milonga", Milonga, 11.28), Original]),
         new(483, "garmond9font", "Newspaper articles", "eb-garamond", RedrawnId,
-            [Free("eb-garamond", "EB Garamond", EbGaramond, 9.86, weight: 500, lower: 0.4), Redrawn(1f, 0),
+            [Free("eb-garamond", "EB Garamond", EbGaramond, 9.86, weight: 500, lower: 0.4) with { OwnSpace = true }, Redrawn(1f, 0),
                 Free("crimson-text", "Crimson Text", CrimsonText, 9.51, lower: 0.4), Free("libertinus", "Libertinus Serif", LibertinusSerif, 9.19, lower: 0.4), Original]),
     ];
 

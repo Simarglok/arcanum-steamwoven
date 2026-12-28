@@ -215,7 +215,7 @@ public partial class LauncherPanel : CanvasLayer
         hint.AddThemeFontSizeOverride("font_size", HintFontSize);
         hint.Text = "Steamwoven is the original game with the recorded fixes; Original keeps the retail 1.0.7.4 rules, bugs included. The rules can also be switched in play in Options. "
                     + "HD On is the Steamwoven interface with HD art, fonts and light; H in the game then shows the Original look for comparison, for that run only. HD Off is the pure Original look, and the game cannot switch HD on. "
-                    + "The HD choices are saved at once and apply from this start on (the HD pack from the next one); Reset settings leaves them alone, but not the HD fonts, which Play stores. Hold Shift while the game starts to open this screen again. "
+                    + "The HD choices are saved at once and apply from this start on (the HD pack from the next one); Reset settings leaves them alone. Hold Shift while the game starts to open this screen again. "
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };

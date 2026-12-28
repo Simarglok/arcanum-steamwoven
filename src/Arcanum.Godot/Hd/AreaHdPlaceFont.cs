@@ -93,6 +93,7 @@ internal sealed class AreaHdPlaceFont : IAreaHdTextSource
         if (Character(frame, variant) is { } character && _file.Shape(character, (int)Math.Round(variant.Em * MetricPerPixel)) is { } shaped)
         {
             var step = (int)Math.Round(shaped.Advance / MetricPerPixel * AreaArtGlyph.Fine);
+            if (character == " " && !variant.OwnSpace) step = Math.Max(step, _frames[frame].HotX * AreaArtGlyph.Fine);
             made = new(step, step, 0, Math.Max(1, (step + AreaArtGlyph.Fine - 1) / AreaArtGlyph.Fine), _frames[frame].Height);
         }
         return _metrics[frame] = made;
