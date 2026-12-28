@@ -199,7 +199,7 @@ public partial class LauncherPanel : CanvasLayer
         foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
         _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
         _hdPack.AddThemeConstantOverride("separation", 4);
-        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(24, 0) });
+        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
         _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
@@ -210,7 +210,7 @@ public partial class LauncherPanel : CanvasLayer
         };
         _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
         _hd1.AddThemeConstantOverride("separation", 4);
-        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(24, 0) });
+        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(32, 0) });
         _hd1.AddChild(_monitorLabel); _hd1.AddChild(_monitor);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).
