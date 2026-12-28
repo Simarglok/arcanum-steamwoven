@@ -20,7 +20,7 @@ internal sealed partial class ViewerSound
     // The gait frame each moving body drew last (action and frame), so a footstep sounds once per frame change.
     internal readonly Dictionary<AreaObjectKey, (ActorDiagnosticAction Action, int Frame)> _gaitFrames = [];
     // ARC-RENDER-1126 smoke observations: the begin nodes decided and the footsteps and barks of NPCs played.
-    internal int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds, _dropSounds;
+    internal int _sceneryLoopStarts, _sceneryLoopStops, _npcFootsteps, _npcBarks, _breakSounds;
 
     // ---- scenery loops (0x42DA50) ----
 
@@ -201,30 +201,5 @@ internal sealed partial class ViewerSound
         if (_audio is null || id is not { } sound || _client.CritterRow(entity) is not { WorldX: not null } row) return;
         var (x, y) = _client.LiveWorldCell(row);
         if (PlayCueAt(new SoundCue(sound), x, y, PositionalSize.Large, kind).Result?.Started == true) _npcBarks++;
-    }
-
-    // ---- item drop (the release 0x575930) ----
-
-    /// <summary>The sound facts of an item the hero is about to drop (read before the drop moves it): null for the coins, which sound as gold, and for an item whose
-    /// facts do not read.</summary>
-    internal SoundItem? DropSoundFacts(string item) =>
-        item == SessionHeroGrid.GoldEntity ? new SoundItem(0, 0, 0, SoundCueRules.GoldDescription) : EntitySounds(item) is { } fields ? SessionSoundCues.Item(fields) : null;
-
-    /// <summary>An item the hero dropped to the ground from the inventory window: its drop sound (5960 + material class, gold 5968), not positional, as the original's
-    /// release of a held item plays it (0x41B780).</summary>
-    internal void PlayDroppedItemSound(SoundItem? sounding)
-    {
-        if (_audio is null || sounding is null || SoundCueRules.Item(ItemSoundAction.Drop, sounding) is not { } cue) return;
-        if (PlayInterfaceSound(cue.Id, "item dropped")) _dropSounds++;
-    }
-
-    /// <summary>An item released in its window or on the hotkey bar plays its drop sound once, and the occupant a wear move put on the cursor its pickup sound after it
-    /// (<see cref="AreaInventoryDrag.ReleaseSounds"/>). Null plays nothing (a skill or a spell of the bar).</summary>
-    internal void PlayReleasedItemSounds(string? item, AreaInventoryDropKind kind = AreaInventoryDropKind.PutBack, EquipmentMutationResult? result = null)
-    {
-        if (item is null) return;
-        var (dropped, pickedUp) = AreaInventoryDrag.ReleaseSounds(kind, result);
-        if (dropped) PlayDroppedItemSound(DropSoundFacts(item));
-        if (pickedUp is not null) PlayTakenItemSound(pickedUp);
     }
 }

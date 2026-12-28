@@ -6,13 +6,13 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-UI-029: the quantity window (the original's interface mode 13, ledger QW1–QW6) in the inventory window. A gold pile or an
-// ammunition stack of more than one unit taken from a dead NPC (ARC-WORLD-101: or a container; ARC-UI-1328: or a junk pile), and an ammunition stack the hero drops on its tile, first ask how
-// many units move (QuantityBar.Ask; one unit moves at once by the same stack path); the window starts at 0, Accept moves the count shown (0 moves nothing), Cancel nothing. Take all
-// moves whole stacks without asking (the original's flag 0x20). The moves are the session's: TakeGoldFromNpc, TakeAmmoFromNpc, (a junk pile's) TakeGoldFromJunkPile,
+// ammunition stack of more than one unit that the hero drops on its tile or gives to a looted holder first asks how
+// many units move (QuantityBar.Ask; one unit moves at once by the same stack path); the window starts at 0, Accept moves the count shown (0 moves nothing), Cancel nothing. What the hero
+// takes from a dead NPC, a container or a junk pile, one stack or Take all, moves whole without asking (ledger R5773-1). The moves are the session's: TakeGoldFromNpc, TakeAmmoFromNpc, (a junk pile's) TakeGoldFromJunkPile,
 // TakeAmmoFromJunkPile and DropHeroAmmo. No action points (IW8).
 public partial class TerrainViewerApp
 {
-    /// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
+    /// <summary>The move the quantity window asks about, or a stack's move that needs no question: a take from a looted holder (<see cref="Holder"/>, never asked), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
     private protected sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
     {
         /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>
@@ -35,14 +35,12 @@ public partial class TerrainViewerApp
     private protected AreaQuantityMove? _quantityMove;
     private protected InventoryMutationResult? _lastQuantityMove;
 
-    /// <summary>A take button on a gold or ammunition line of a dead NPC: asks, or moves at once (QW1). False for any other line.</summary>
+    /// <summary>The hero takes a gold or ammunition line of a dead NPC, a container or a junk pile: the whole stack at once (ledger R5773-1). False for any other line.</summary>
     private bool TakeStackFromBody(string holder, string item)
     {
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
         var move = new AreaQuantityMove(item, _inventoryHost!.Name(item, _hoverNames?.Catalog), holder, kind, line.Units);
-        // One unit moves at once by the same stack path (0x4658E0 or 0x464830 with count 1, QW1, QW5).
-        if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count);
-        else AskQuantity(move);
+        MoveQuantity(move, QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: true, takeAll: false)!.Value);
         return true;
     }
 
@@ -151,13 +149,12 @@ public partial class TerrainViewerApp
             // ARC-UI-1328: a junk pile is the same move out of its own list (the pile stays while the window shows it, the rest stays in it).
             result = AreaLootMoves.TakeStack(session, _inventoryHost!, npc, move.Item, move.Kind, count);
             message = AreaLootMoves.TakenText(result.Value, move.Name, count);
-            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayTakenItemSound(move.Item);
         }
         else if (move.GiveTo is { } receiver)
         {
             result = AreaLootMoves.GiveStack(session, _inventoryHost!, receiver, move.Item, move.Kind, count);
             message = AreaLootMoves.GivenText(result.Value, move.Name, count);
-            if (result.Value.Disposition == GameSessionDisposition.Changed) PlayBarterTradeSound(); // the transfer sound 8158 (0x57950E)
+            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayTradeSound(); // the transfer sound 8158 (0x57950E)
         }
         else if (!HeroLocationKnown()) message = "not dropped: the hero's tile is not known here";
         else
@@ -165,8 +162,7 @@ public partial class TerrainViewerApp
             var dropSound = _sound.DropSoundFacts(move.Item);
             result = move.Item == SessionHeroGrid.GoldEntity ? session.DropHeroGold(session.Version, count, move.Kind) : session.DropHeroAmmo(session.Version, move.Item, count, move.Kind);
             _lastGroundDrop = result;
-            // ARC-RENDER-1126: the coins or the ammunition that left the hero play their drop sound.
-            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayDroppedItemSound(dropSound);
+            if (result.Value.Disposition == GameSessionDisposition.Changed) _sound.PlayItemSound(move.Item, dropSound, AreaItemMoveSounds.Counted(move.Kind.Type));
             message = result.Value.Disposition switch
             {
                 GameSessionDisposition.Changed => $"dropped {count} of {move.Name} on the ground",
@@ -174,6 +170,7 @@ public partial class TerrainViewerApp
                 _ => $"not dropped: {DropRefusal(result.Value.Failure)}",
             };
         }
+        if (result is { } answered) _sound.MoveAnswered(move.Item, answered);
         _lastQuantityMove = result;
         GD.Print($"ARC-UI-029 quantity-move item={move.Item} kind={move.Kind.Type} count={count} of={move.Units} from={QuantitySource(move)} " +
             $"disposition={result?.Disposition.ToString() ?? "-"} failure={result?.Failure.ToString() ?? "-"} new={result?.Item ?? "-"} gold={session.QueryGold()}");
