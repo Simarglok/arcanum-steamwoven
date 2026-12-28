@@ -437,7 +437,7 @@ self-test) still searches no pack folder; `ARC_HD_PACK` still overrides everythi
 and the pack cannot be used, the run draws the original (Legacy) graphics: no pack found or none whole (every candidate's reason is listed), the
 pack named by `ARC_HD_PACK` did not open, or the pack is marked rejected. The settings are not changed, so a repaired pack brings HD back at the
 next start. The reason goes to the log (`ARC-DEV-350 hd pack problem: ...`, no path) and to a box over the menu with **Continue** (goes on with
-Legacy graphics; Enter and Escape do the same) and **Close game** (ends the program; the log says which was pressed, `ARC-DEV-350 hd pack
+Legacy graphics; Enter, Escape and a gamepad's A do the same) and **Close game** (ends the program, as a gamepad's B does; the log says which was pressed, `ARC-DEV-350 hd pack
 problem box: ...`). A pack that is incomplete but entirely on this device is still used and the box says that its missing frames draw Legacy. A
 skipped iCloud copy whose installed fallback is whole is not an error: it is in the log line, the HUD and the options note only. An automated
 run opens no box.

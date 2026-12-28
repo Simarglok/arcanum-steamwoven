@@ -3952,7 +3952,8 @@ historical NOT READY conclusion for original-runtime parity.
 A close request of the window (Cmd+Q on macOS, Alt+F4, the close button) asks the original's quit question before the game ends: the yes/no
 dialog box with message 5100 of `mes\MainMenu.mes` (`AreaQuitPanel`, ledger DB5: the original's window procedure turns WM_CLOSE into this
 question, and yes ends the whole program, unlike the in-play menu's Quit, whose yes goes back to the main menu). It is asked over the launcher,
-the main menu, the game and every window; Y or Return quits, N or Escape goes on, other keys are swallowed. While it is up the game is modal
+the main menu, the game and every window; Y, Return or a gamepad's A quits, N, Escape or its B goes on, other keys
+and buttons are swallowed, and the pad levels polled each frame reach nothing behind it (ARC-GPAD-6428). While it is up the game is modal
 and the clocks stand still (`WorldMenuPause`, as the original's box loop runs no ping). Without the game's dialog art (the launcher before a game
 folder) the box is the diagnostic parchment box with the same text. Only an interactive window takes the close requests over (Godot's
 `AutoAcceptQuit` is off then): a headless run, the self-test and the native smokes keep Godot's default and the quit smoke drives
@@ -3964,7 +3965,7 @@ The launcher's "Hold Cmd+Q (Alt+F4) to quit without the question" box (`holdToQu
 on) turns it off, and a held key then only asks. A short press, the close button and slow presses one after the other never add up to a hold.
 Not done: the original drops a close request during a movie or a slide show unasked and loses a second request while the box is up; the viewer asks
 over a movie or a death show too (PROJECT). The owner's QA overlay key is Ctrl+Q ([issue #2270](https://github.com/Simarglok/arcanum-steamwoven/issues/2270):
-the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, held key, setting off).
+the first play-test "crash" was a Cmd+Q closing the game). The `report` smoke stage drives the question (ask, no, yes, a pad's no and yes, held key, setting off).
 
 **SIGTERM** (ARC-DEV-3429, not on Windows): `TerminationSignal` takes the signal from the .NET runtime, whose default calls `exit()` on its own
 thread while the engine runs and hung the macOS package, and quits from the main loop with exit code 143, cancelling a pending restart. No close request is sent, so no
