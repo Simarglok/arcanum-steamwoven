@@ -34,15 +34,15 @@ public partial class TerrainViewerApp
         if (_launcherPanel is null) return;
         _launcherPanel.Hd = new LauncherHdLines(_gameSettings.HdInterface, _gameSettings.HdPackSource,
             _launcherHdProblem.Length == 0 ? _launcherHdPackNote : _launcherHdPackNote + " | " + _launcherHdProblem,
-            _gameSettings.WorldZoomStep, SteamwovenWorldZoom.Cap(SteamwovenWorldScale()));
+            _gameSettings.WorldZoomStep, SteamwovenWorldZoom.Cap(SteamwovenWorldScale()), _gameSettings.StripGlow);
     }
 
-    /// <summary>ARC-UI-3059: the world zoom of the Steamwoven look (0 = automatic, else a step the window offers), saved at once.</summary>
-    private void LauncherHdWorldZoom(int step)
+    /// <summary>The world zoom of the Steamwoven look (0 = automatic, else a step the window offers) and the glow of the bottom strip, saved at once. (ARC-UI-3059, ARC-UI-5807)</summary>
+    private void LauncherHdLook(int step, bool stripGlow)
     {
-        if (step is < 0 or > SteamwovenWorldZoom.MaxStep || !SteamwovenWorldZoom.Offered(step, SteamwovenWorldScale())) return;
-        SaveGameSettings(_gameSettings with { WorldZoomStep = step });
-        GD.Print($"ARC-UI-3059 launcher world zoom={(step == 0 ? "auto" : step + "x")}");
+        if (step is < 0 or > SteamwovenWorldZoom.MaxStep || step != _gameSettings.WorldZoomStep && !SteamwovenWorldZoom.Offered(step, SteamwovenWorldScale())) return;
+        SaveGameSettings(_gameSettings with { WorldZoomStep = step, StripGlow = stripGlow });
+        GD.Print($"ARC-UI-3059 launcher world zoom={(step == 0 ? "auto" : step + "x")} strip glow={stripGlow}");
         LauncherHdProblem(GameSettingsProblem());
     }
 

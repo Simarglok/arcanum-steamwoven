@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
         if (_heroGauges is null) { _heroGauges = new AreaHeroGauges(); AddChild(_heroGauges); }
         _heroGauges.SetFont(barFont);
         _heroGauges.SetCompactFont(TextFonts()?.Text);
-        _heroGauges.Show(_areaSession!.QueryHeroLife() is { } life ? AreaLife.From(life) : null, inBars ? _gameBarPanel : null, _interfaceWindows.Bar.Hidden);
+        _heroGauges.Show(_areaSession!.QueryHeroLife() is { } life ? AreaLife.From(life) : null, inBars ? _gameBarPanel : null, _interfaceWindows.Bar.Hidden, (ObjectMark.Of(_areaSession), CurrentAreaMap));
     }
 
     /// <summary>A companion's life by identity (ARC-DEV-076, MIG3): its combat values wherever it stands, or null when the host has none.</summary>

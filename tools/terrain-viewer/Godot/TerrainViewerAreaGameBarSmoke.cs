@@ -438,6 +438,7 @@ public partial class ViewerToolsApp
                 }
                 GD.Print($"ARC-UI-1365 experience strip PASS step={xpStep} half={xpHalf.Progress} pieces={string.Join(",", panel.ExperienceForSelfTest().Select(d => $"{d.Piece.Art}x{d.Width}"))}");
                 panel.SetExperienceShownForSelfTest(true);
+                await CheckStripLevelsAsync(panel, Frames, Require);
                 await Frames(2);
             }
 
