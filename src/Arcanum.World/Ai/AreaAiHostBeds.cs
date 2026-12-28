@@ -189,8 +189,15 @@ public sealed partial class AreaAiHost
         return beds.Occupancy.Occupant(bed) is { } occupant && occupant != Pc ? occupant : null;
     }
 
-    /// <summary>Whether the NPC lies in a bed now.</summary>
-    public bool LiesInBed(string npc) => _scene.Beds?.Occupancy.BedOf(npc) is not null;
+    // An attack that does not fly sends its event before the check (0x4B3170), so a sleeper it takes out of the bed is awake to the check (ARC-COMBAT-6470). Whether it is a backstab was settled while it slept (the context builder 0x4B2210).
+    private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
+    {
+        if (target == Pc || !Sleeping(target) || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null) return attack;
+        var asleep = attack.Backstab is { } facts ? facts with { TargetPerceivesAttacker = Settled(facts.TargetPerceivesAttacker()) } : null;
+        if (!HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).WakesVictim || !WakeFromBed(target)) return attack;
+        return NpcAttackOf(attacker, target, attack.Flight) is { } awake ? awake with { Backstab = asleep } : attack;
+        static Func<bool> Settled(bool answer) => () => answer;
+    }
 
     // SWB17 (0x4AD0B0, 0x4AD140): looks for a bed at the night standpoint and, when there is none or its occupant is not the NPC, at the day standpoint; when neither holds the NPC it does nothing, else the unseat.
     [OriginalFunction(0x4AD0B0, OriginalFunctionScope.Partial)]

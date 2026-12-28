@@ -123,7 +123,24 @@ public sealed class AreaThrowAtBedTests
     {
         var (night, _) = Until(hit: false);
         using var __ = night;
-        Assert.AreEqual((night.Npc, true), (night.Beds.Occupant(Bed.Key), night.Asleep));
+        night.World.Fly();
+        Assert.IsFalse(night.World.Flights.Ends.Any(e => e.Struck is not null), "nobody was struck on the way");
+        Assert.AreEqual((night.Npc, true, (string?)null), (night.Beds.Occupant(Bed.Key), night.Asleep, night.World.Live.Ai!.TraceOf(night.Npc)?.Event));
+    }
+
+    [TestMethod]
+    public void A_sleeper_that_got_up_during_the_flight_is_told_of_the_attack_all_the_same()
+    {
+        var (night, _) = Until(hit: true);
+        using var __ = night;
+        Assert.IsTrue(night.Beds.Unseat(Bed.Key, night.Npc));
+        foreach (var (field, bit) in new[] { (SessionObjectFlagField.Critter, 0x1000), (SessionObjectFlagField.Object, 0x100) })
+            Assert.AreEqual(GameSessionFailure.None, night.World.Session.WriteObjectFlag(night.World.Session.Version, night.Npc, field, bit, false, false).Failure);
+        Assert.IsNull(night.World.Live.Ai!.TraceOf(night.Npc)?.Event, "not at the throw");
+
+        night.World.Fly();
+
+        Assert.IsNotNull(night.World.Live.Ai.TraceOf(night.Npc)?.Event);
     }
 
     [TestMethod]
@@ -134,10 +151,11 @@ public sealed class AreaThrowAtBedTests
     }
 
     [TestMethod]
-    public void A_companion_asleep_in_the_bed_is_not_named()
+    public void A_companion_asleep_in_the_bed_is_refused_as_any_companion()
     {
         using var night = new Night(occupied: true);
         night.World.Party.Add(night.Npc);
-        Assert.AreEqual((BedCell, (AreaObjectKey?)null), night.World.Flights.ThrowPress(BedCell, Bed.Key));
+        var (tile, pressed) = night.World.Flights.ThrowPress(BedCell, Bed.Key);
+        Assert.AreEqual(AreaHeroThrowRefusal.Companion, night.World.Flights.ThrowStartRefusal("kit:1", tile, pressed));
     }
 }
