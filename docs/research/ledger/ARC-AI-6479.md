@@ -15,6 +15,6 @@ What changes for a concealed NPC, goal by goal:
 | --- | --- | --- |
 | 8, walk near | a sneaking follower that walked up to the hero stayed upright | it crouches on arrival, and when the walk is cut short |
 | 7, walk to a tile | crouched only through the step goal 5 on top of it | crouches also when it ends or is cut short with no step goal on it |
-| 5, the step goal | crouched at the end of every planned segment | leaves the pose; the goal under it (4, 7, 52, 55, 56, 68, 33) crouches at its own end |
+| 5, the step goal | crouched at the end of every planned segment | leaves the pose; the goal under it (4, 7, 52, 55, 56, 68) crouches at its own end. Goal 33 is replaced on arrival by 34, 67 or 86, which crouch at theirs; the end node the original runs for the replaced 33 is modelled for the pixel offset only, and the attempt starts in the same step |
 | 6, the pause without a path | crouched | leaves the pose; the goals it is pushed on crouch, so nothing is seen |
 | 3, 9, 10, 21 | | no NPC runs them here: 3 and 21 are the hero's, whose pose the viewer owns, and nothing starts 9 and 10. In the list, or out of it, for the table's sake only |

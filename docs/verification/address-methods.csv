@@ -602,6 +602,7 @@ Arcanum.Simulation,SpellMinimumLevel,,pending,
 Arcanum.Simulation,SpotCase,,pending,
 Arcanum.Simulation,SpotItemModifier,,exempt,reference
 Arcanum.Simulation,SpotsTrap,,exempt,host
+Arcanum.Simulation,StandsArtAtEnd,,exempt,reference
 Arcanum.Simulation,Start,,exempt,host
 Arcanum.Simulation,StartPleaseMove,,exempt,host
 Arcanum.Simulation,StartRunSegment,,exempt,host
