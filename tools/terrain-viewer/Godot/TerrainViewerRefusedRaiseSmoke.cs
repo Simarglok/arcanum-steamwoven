@@ -32,6 +32,7 @@ public partial class ViewerToolsApp
                 var said = new List<LoyaltyLines>();
                 var host = AreaAiHostNow()!;
                 host.FollowerSpeaks = (npc, lines) => { if (npc == entity) said.Add(lines); speaks?.Invoke(npc, lines); };
+                FloaterLayer().Bubbles.Clear(); // What it said before it died is not its answer to the raise.
                 var raised = session.Heal(session.Version, _combatHost!.Build(session, entity).Combat!.Target, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }, healer: SessionSpellCaster.Hero);
                 Require(raised.Disposition == GameSessionDisposition.Changed && !session.QueryNpcKilled(entity), $"{mode}: it was raised: {raised.Failure}");
                 Require(session.QueryCompanion(entity).Standing == CompanionStanding.Free, $"{mode}: the full party refuses it");
@@ -43,9 +44,13 @@ public partial class ViewerToolsApp
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 var hudWas = _hud?.Visible ?? false;
                 if (_hud is not null) _hud.Visible = false;
-                foreach (var owner in FloaterLayer().Bubbles.Bubbles.Select(b => b.Owner).Where(o => o != entity).ToArray()) FloaterLayer().Bubbles.Remove(owner);
-                FloaterLayer().Redraw();
-                for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+                for (var i = 0; i < 6; i++)
+                {
+                    foreach (var owner in FloaterLayer().Bubbles.Bubbles.Select(b => b.Owner).Where(o => o != entity).ToArray()) FloaterLayer().Bubbles.Remove(owner);
+                    FloaterLayer().Redraw();
+                    _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                }
                 using var image = GetViewport().GetTexture().GetImage();
                 if (_hud is not null) _hud.Visible = hudWas;
                 Require(image is not null && image.SavePng($"{capture}-{mode}.png") == Error.Ok, "the view was not saved");
