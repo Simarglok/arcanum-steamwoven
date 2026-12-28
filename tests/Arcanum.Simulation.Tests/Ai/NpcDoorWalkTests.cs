@@ -94,6 +94,37 @@ public sealed class NpcDoorWalkTests
         CollectionAssert.DoesNotContain(world.Calls, "use " + Npc);
     }
 
+    // Ledger R5882-4: a walker held at the closed door, under each walk goal. The door's open is told by its use and its own run; the refused step comes after it.
+    [TestMethod]
+    [DataRow(GoalType.AttemptMove)]
+    [DataRow(GoalType.RangedApproach)]
+    [DataRow(GoalType.MeleeApproach)]
+    public void A_held_walker_opens_the_door_before_its_run_ends_in_Original_only(GoalType walk)
+    {
+        foreach (var profile in CombatAnomalyProfile.All)
+        {
+            var (world, ports) = Scene();
+            world.At[Npc] = new(11, 10);
+            world.Held = true;
+            var steps = Drive(new GoalRun(Npc, default, new GoalFrame(walk) { Path = [DoorCell, new(13, 10)] }), world, profile);
+            Assert.AreEqual(walk == GoalType.MeleeApproach ? AiRunEnd.Killed : AiRunEnd.EndStep, steps[^1].End, profile.Name);
+            Assert.AreEqual(new CellCoord(11, 10), world.At[Npc], "no step was taken");
+            CollectionAssert.AreEqual(profile.HeldWalkerOpensDoor ? new[] { GoalType.AnimateDoorOpen } : [], ports.Started, profile.Name);
+        }
+    }
+
+    // The window node (0x427640) comes before the door's and pushes no opener.
+    [TestMethod]
+    public void A_held_walker_opens_no_window()
+    {
+        var (world, ports) = Scene();
+        world.At[Npc] = new(11, 10);
+        world.Held = true;
+        world.Window = DoorCell;
+        var steps = Drive(new GoalRun(Npc, default, new GoalFrame(GoalType.AttemptMove) { Path = [DoorCell, new(13, 10)] }), world, CombatAnomalyProfile.Original);
+        Assert.AreEqual((AiRunEnd.EndStep, 0), (steps[^1].End, ports.Started.Count));
+    }
+
     [TestMethod]
     public void A_door_with_a_run_of_its_own_or_already_open_is_walked_through_without_a_push()
     {

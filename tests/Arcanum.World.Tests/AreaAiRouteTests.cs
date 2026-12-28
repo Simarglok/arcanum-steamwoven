@@ -151,6 +151,20 @@ public sealed class AreaAiRouteTests
         Assert.AreEqual(HeroImmediateResult.None, AreaHeroPull.PullBody(null, scene.Npc, HeroCell), "no AI host, no body");
     }
 
+    // Ledger R5882-4: a stoned NPC's step is asked for the critter on it first in Original (which draws the wait), for the hold first in Steamwoven; an open step is refused by the hold in both.
+    [TestMethod]
+    [DataRow(RuleMode.Original, AiStepBlock.Occupied)]
+    [DataRow(RuleMode.Steamwoven, AiStepBlock.Held)]
+    public void A_held_walkers_step_meets_the_critter_before_the_hold_in_Original(RuleMode rules, AiStepBlock occupied)
+    {
+        var next = new CellCoord(NpcCell.X + 1, NpcCell.Y);
+        var scene = Open(Npc(0, [], 0, (1, 1), (1, 1)), hero: () => next, rules: rules);
+        using var session = scene.Session;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, scene.Npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, true).Disposition);
+        Assert.AreEqual(occupied, scene.Host.StepBlocked(scene.Npc, next, false, lastOfPath: true));
+        Assert.AreEqual(AiStepBlock.Held, scene.Host.StepBlocked(scene.Npc, new(NpcCell.X, NpcCell.Y + 1), false, lastOfPath: true), "an open step");
+    }
+
     // ARC-AI-3908 (EX20, LR12): a living critter (the hero) on the next tile of an NPC's walk. Original refuses it only on the stored path's last step (or in a flight);
     // Steamwoven refuses it on any step.
     [TestMethod]

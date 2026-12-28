@@ -337,8 +337,9 @@ public sealed partial class AreaAiHost
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted)
     {
         if (Tile(id) is not { } from) return AiStepBlock.CannotStart;
-        // ARC-DEV-302, ARC-AI-5882 (GT148): the step start refuses a paralysed or stoned mover, which ends its run.
-        if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
+        // ARC-DEV-302, ARC-AI-5882 (GT148): the step start refuses a paralysed or stoned mover, which ends its run. In Original it is the last thing asked (ledger R5882-4), so whatever else stops the step answers first.
+        var held = Paralysed(id) || Stoned(id);
+        if (held && !_session.Rules.Combat.HeldWalkerOpensDoor) return AiStepBlock.Held;
         var untested = !flight && !lastOfPath && PassesMiddleCritters(scripted);
         bool? stranded = null;
         bool Stranded() => stranded ??= !flight && NoWayAround(id, next);
@@ -361,7 +362,7 @@ public sealed partial class AreaAiHost
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         // Ledger R6352-2: a jump looks for no trap in Original.
         if (open && !(_session.Rules.Combat.WindowJumpPassesTraps && WindowBetween(from, next, id)) && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
-        return open ? AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
+        return open ? held ? AiStepBlock.Held : AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
     }
 
     /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's
