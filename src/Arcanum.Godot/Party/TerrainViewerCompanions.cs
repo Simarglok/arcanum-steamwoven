@@ -250,12 +250,10 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-073 (FM6, another map only): the followers that travel with the PC leave combat mode, as the source's move does
-    /// (0x4B3F20); the one rule of the toggle applies (a stunned, stoned, paralysed or crouching follower stays in it). Run on the map being left.</summary>
+    /// (<see cref="AreaAiHost.LeaveCombatModeForAnotherMap"/>). Run on the map being left.</summary>
     private void LeaveFollowersCombatMode(SessionMoveList? moveList)
     {
-        if (moveList is null || _aiHost is not { } host || _areaSession is not { } session) return;
-        foreach (var entity in moveList.Travelling)
-            if (session.QueryCombatMode(SessionCombatant.Critter(entity))) host.LeaveCombatMode(entity);
+        if (moveList is not null) _aiHost?.LeaveCombatModeForAnotherMap(moveList.Travelling);
     }
 
     /// <summary>Writes the companions' cells to the session (quick save, leaving the map). False when the session refused.</summary>

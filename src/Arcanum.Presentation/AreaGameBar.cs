@@ -101,14 +101,13 @@ public static class AreaGameBarLayout
 }
 
 /// <summary>What one pointer event on the bars did: the sounds to play in order, the button whose function runs (a push button's
-/// release over it, either change of a toggle), and the hover name to show (null clears it; unchanged when <see cref="HoverChanged"/>
-/// is false). <see cref="LetGo"/> is the other toggle of the Spells/Skills pair that a toggle turning on let go silently (the host
+/// release over it, either change of a toggle), and whether the pointer's leave clears the hover text (<see cref="HoverCleared"/>). <see cref="LetGo"/> is the other toggle of the Spells/Skills pair that a toggle turning on let go silently (the host
 /// sets it on again when it refuses the press). <see cref="WritesClock"/>: the pointer entered the clock, which writes its time and date once
 /// (GB11).</summary>
-public sealed record AreaBarEffect(IReadOnlyList<int> Sounds, AreaBarButton? Act, bool HoverChanged, int? HoverMessage, AreaBarButton? LetGo = null,
+public sealed record AreaBarEffect(IReadOnlyList<int> Sounds, AreaBarButton? Act, bool HoverCleared, AreaBarButton? LetGo = null,
     bool WritesClock = false)
 {
-    public static AreaBarEffect None { get; } = new([], null, false, null);
+    public static AreaBarEffect None { get; } = new([], null, false);
 }
 
 /// <summary>
@@ -116,7 +115,7 @@ public sealed record AreaBarEffect(IReadOnlyList<int> Sounds, AreaBarButton? Act
 /// at 0x537B50–0x5385C0 and the in-game filter 0x54B5D0/0x54DC80). A push button goes down on a press (sound 3000) and acts on the
 /// release over it (sound 3001); a release elsewhere only lets it go. A toggle flips on each press: on plays 3000, off 3001, and the
 /// host acts on both. Spells and Skills are one choice: turning one on lets the other go silently. The pointer entering a button shows
-/// its hover message and its hover frame (not while it is down); leaving clears the message. A held push button shows down while the
+/// its hover frame (not while it is down) and keeps its hover message, which the host writes when the pointer rests (R6445-5); leaving clears both. A held push button shows down while the
 /// pointer is over it and idle away from it, and no other button takes the pointer until the release. Caller-serialized.
 /// </summary>
 public sealed class AreaGameBar
@@ -135,8 +134,11 @@ public sealed class AreaGameBar
     public AreaBarButton? Hovered { get; private set; }
     /// <summary>The push button held down by the pointer; null none.</summary>
     public AreaBarButton? Held { get; private set; }
-    /// <summary>The hover message shown (GB5); null none.</summary>
+    /// <summary>The message of the button under the pointer, which each rest of the pointer writes (GB5, 0x64C674); null none.</summary>
     public int? HoverMessage { get; private set; }
+
+    // The button the pointer came onto while another was held: it takes the pointer with the first move after the release.
+    private AreaBarButton? _passed;
 
     public bool IsOn(AreaBarButton button) => _on.Contains(button);
 
@@ -148,7 +150,8 @@ public sealed class AreaGameBar
     /// shows down again over it, idle away from it).</summary>
     public AreaBarEffect Enter(AreaBarButton button)
     {
-        if (Held is { } held && held != button) return AreaBarEffect.None;
+        if (Held is { } held && held != button) { _passed = button; return AreaBarEffect.None; }
+        _passed = null;
         Hovered = button;
         HoverMessage = null;
         // An entry refused is not made up for when the turn comes back: the pointer has to enter again.
@@ -156,15 +159,20 @@ public sealed class AreaGameBar
         if (button == AreaBarButton.Clock) return AreaBarEffect.None with { WritesClock = true };
         var message = AreaGameBarLayout.Spec(button).HoverMessage;
         HoverMessage = message >= 0 ? message : null;
-        return HoverMessage is null ? AreaBarEffect.None : new([], null, true, HoverMessage);
+        return AreaBarEffect.None;
     }
+
+    /// <summary>The pointer moved: a button it came onto while another was held takes it now, when that one was let go (the original posts
+    /// the enter with the first move after the release, 0x538220).</summary>
+    public AreaBarEffect Moved() => Held is null && _passed is { } passed ? Enter(passed) : AreaBarEffect.None;
 
     /// <summary>The pointer left <paramref name="button"/>: its hover message is cleared (0x54DC80).</summary>
     public AreaBarEffect Exit(AreaBarButton button)
     {
+        if (_passed == button) _passed = null;
         if (Hovered != button) return AreaBarEffect.None;
         Hovered = null; HoverMessage = null;
-        return new([], null, true, null);
+        return new([], null, true);
     }
 
     /// <summary>A left press on <paramref name="button"/>.</summary>
@@ -174,16 +182,16 @@ public sealed class AreaGameBar
         if (spec.Kind == AreaBarButtonKind.Push)
         {
             Held = button;
-            return spec.Silent ? AreaBarEffect.None : new([AreaGameBarLayout.PressSound], null, false, null);
+            return spec.Silent ? AreaBarEffect.None : new([AreaGameBarLayout.PressSound], null, false);
         }
         // Refused, the pair stays as it is: the original's toggle flips its drawing without its pane (GB12, a display slip fixed in both rule modes).
-        if (Refuses?.Invoke() == true) return new([IsOn(button) ? AreaGameBarLayout.ReleaseSound : AreaGameBarLayout.PressSound], null, false, null);
-        if (_on.Remove(button)) return new([AreaGameBarLayout.ReleaseSound], button, false, null);
+        if (Refuses?.Invoke() == true) return new([IsOn(button) ? AreaGameBarLayout.ReleaseSound : AreaGameBarLayout.PressSound], null, false);
+        if (_on.Remove(button)) return new([AreaGameBarLayout.ReleaseSound], button, false);
         _on.Add(button);
         // The other of the Spells/Skills pair goes up without a sound (the filter sets its state, GB3).
         var other = button == AreaBarButton.Spells ? AreaBarButton.Skills : AreaBarButton.Spells;
         var letGo = _on.Remove(other) ? other : (AreaBarButton?)null;
-        return new([AreaGameBarLayout.PressSound], button, false, null, letGo);
+        return new([AreaGameBarLayout.PressSound], button, false, letGo);
     }
 
     /// <summary>The left button was released; <paramref name="over"/> is the button under the pointer then (null none).</summary>
@@ -193,14 +201,14 @@ public sealed class AreaGameBar
         Held = null;
         // The filter tests the clock only when the pointer enters it: a click on it does nothing (GB11).
         if (over != held || held == AreaBarButton.Clock) return AreaBarEffect.None;
-        return new(AreaGameBarLayout.Spec(held).Silent ? [] : [AreaGameBarLayout.ReleaseSound], Refuses?.Invoke() == true ? null : held, false, null);
+        return new(AreaGameBarLayout.Spec(held).Silent ? [] : [AreaGameBarLayout.ReleaseSound], Refuses?.Invoke() == true ? null : held, false);
     }
 
     /// <summary>Forgets the pointer (hover, held button and hover message) and keeps the toggles: the bars were hidden, so no
     /// leave or release reaches them.</summary>
     public void Reset()
     {
-        Hovered = null; Held = null; HoverMessage = null;
+        Hovered = null; Held = null; HoverMessage = null; _passed = null;
     }
 
     /// <summary>Sets a toggle without a sound or an action, for the host to follow its own state (a pane closed by its key).</summary>

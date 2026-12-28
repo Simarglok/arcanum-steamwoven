@@ -185,7 +185,7 @@ public partial class TerrainViewerApp
         if (AreaObjectAtScreen(screen) is { } key && Flights.PressedRow(_areaSession!, key) is { } row
             && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession!, row)) is { } at)
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
-            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; only a critter is struck (AreaProjectileFlights.HeroThrowStruck reads its type).
+            // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
             return (at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
@@ -454,7 +454,7 @@ public partial class TerrainViewerApp
         if (thrown.Refusal == AreaHeroThrowRefusal.NoFacts) { SetHeldThrowNotice("not thrown: its facts do not read here"); return null; }
         var (result, aimed, wearable) = (thrown.Result!, thrown.Aimed, thrown.Wearable);
         _lastHeldThrowForSelfTest = result;
-        GD.Print($"ARC-UI-063 throw item={held.Item} tile={tile.X},{tile.Y} struck={aimed?.Entity ?? "none"} disposition={result.Disposition}"
+        GD.Print($"ARC-UI-063 throw item={held.Item} tile={tile.X},{tile.Y} struck={thrown.AimedEntity ?? "none"} disposition={result.Disposition}"
             + $" failure={result.Failure} outcome={result.Attack?.Resolution?.Outcome.ToString() ?? "-"} shots={result.Shots.Count}"
             + $" destination={(result.Destination is { } d ? $"{d.X},{d.Y}" : "-")} cost={owner.QueryHeroThrowCost()}"
             + (result.ScriptDeclined ? " script-declined" : "") + (result.AmmunitionShort ? " out-of-ammunition" : "") + (result.Scripts.Count > 0 ? $" scripts={result.Scripts.Count}" : "") + (result.Messages.Count > 0 ? $" lines={result.Messages.Count}" : ""));

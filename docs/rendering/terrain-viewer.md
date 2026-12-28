@@ -1390,7 +1390,7 @@ inventory and loot lines show a stack's units (`×N`; [ammunition](../world/inve
   instead of the diagnostic row ([QW3a](../research/ledger/ui-audio.md#quantity-window-arc-ui-029); `QuantityPaneRules`, `AreaQuantityPaneView`): the background art 298 over the message
   window's place, the five buttons (All 299, up 805, down 804, Accept 33, Cancel 32; the bar's push buttons, which sound on the press; up and down count on the press and at each repeat while held, ARC-UI-5598, the rest act on the release over them), the kind's icon at (269, 534) (an item art of
   place 2, `item_paper.mes`: gold, or the stack's ammunition type; none for a type the pane leaves unset) and the count in the roller font (art 25, black) at (404, 545), six
-  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; when the background, any of the five buttons or the count's font did not read, it is the question as before. The opening shop has no bars, so the same pane stands in the menu's bottom strip, cut to the hole between the menu's strips (R6394-1, ARC-UI-6394). Over a bar F10 hid the row waits unseen outside the window, which stands still.
+  cells without leading zeros. The diagnostic row stays focusable (keyboard and pad) but is neither drawn nor clicked while the pane shows; when the background, any of the five buttons or the count's font did not read, it is the question as before. The opening shop has no bars, so the same pane stands in the menu's bottom strip, cut to the hole between the menu's strips (R6394-1, ARC-UI-6394); Escape or the pad's cancel there ends the question in Steamwoven and leaves the shop for the character editor under the Original rules (ARC-UI-6457). Over a bar F10 hid the row waits unseen outside the window, which stands still.
   The pane draws the Legacy art and, with the HD profile, the HD frames of the arts that have them; with the Generated profile the background and the three buttons 299, 33 and 32 are generated chrome ([S15](hd-interface-density.md#viewer-slice-s15-arc-ui-1818), ARC-UI-1818); the icon, the + and − buttons and the count stay pictures. The self-test takes 2 of 12 synthetic arrows by keypad and buttons, cancels with Escape, and drops 1 of the 2
   (`ARC-UI-029 self-test quantity`); the native smoke drops one unit of an ammunition stack of the hero's
   through its *Drop* button, keypad 1 and Enter, and takes it back (`ARC-UI-029 native-smoke quantity PASS`; the crash site holds no
@@ -2046,7 +2046,8 @@ the hero's portrait in its slot (141, 21), every number in the original's fonts 
 `AreaCharacterSheetArtLayout.Texts`), the alignment gauge (art 254, frame by hot point) and the aptitude marker (art 255), the ten + / − art
 buttons (art 24 / 23: the knobs at either end of each number's oval, which is part of art 22) and the four tabs (arts 34, 35, 36, 568). Texts come
 from the player's `charedit.mes`, `stat.mes` and `MainMenu.mes`; a missing number falls back to a project label. The pointer over a button
-or one of the 32 regions writes that part's `charedit.mes` text to the message window (a stat's with the cost of its next point, PROJECT);
+or one of the 32 regions writes that part's `charedit.mes` text to the message window (a stat's with the cost of its next point, PROJECT) when the pointer comes to rest, again at each rest; leaving the part or a step of a + or −
+takes it away at once, the pages' texts too ([R6473](../research/ledger/ARC-UI-6473.md));
 a refusal of a + or − press goes there too; a mouse-up inside the window's close rectangle (12, 10, 89, 89) closes the sheet, as does `C`,
 Escape or a controller cancel (PROJECT). The first region of the table that contains the pointer answers, so 104 "Level" never does:
 the original's flaw, kept in Original mode.
@@ -3292,14 +3293,14 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   pointer shows art 498 (`Cursor_UP`), over the lower art 499 (`Cursor_DWN`), at every history position, in place of the gauntlet or
   battle cursor and not while an item is held. No wheel or key scrolls it. The history is emptied by a load (open: #4870) and survives
   a map change. Owner look check: the arrows in a play session (separate, not a gate).
-- **Button names.** The pointer entering a bar button and every move while it is there write the button's name
+- **Button names.** Each rest of the pointer over a bar button (36 ms without a move, [R6452](../research/ledger/ARC-UI-6452.md)) writes the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
-  no entry was stored in the last 3 s (real time). Leaving the button takes the name away. The original writes it only when the pointer has rested 36 ms ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
+  no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
 - **Panes.** While Spells (the spell pane, `M`) or Skills is down the window belongs to that pane and draws nothing of the log
   (since ARC-UI-053 the spell pane is drawn there as the original's bar mode 1, with its art, college buttons and spell icons:
   [spell pane](../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053), and since ARC-UI-1113 the skill pane as bar mode 2: [skill pane](../world/spell-cast-host.md#the-skill-pane-in-the-bottom-strip-arc-ui-1113)). A new stored entry puts the
-  window back in the message mode, and the next pointer move over the bottom strip (x 10–790, y 441–590) gives it back to the
-  pane whose button is still down; a pointer move above the strip gives the spells or skills pane's window to the log (not the
+  window back in the message mode, and the pointer's next rest over the bottom strip (x 10–790, y 441–590) gives it back to the
+  pane whose button is still down; a rest above the strip gives the spells or skills pane's window to the log (not the
   weapon's spells), as the original's panes own the window only while the pointer is over the strip; the button going up
   returns the window to the log. The viewer shows the weapon button and the weapon's spells in the diagnostic pane above the strip
   with Spells down, and treats them as the original's separate weapon mode while they are open (no return above the strip).

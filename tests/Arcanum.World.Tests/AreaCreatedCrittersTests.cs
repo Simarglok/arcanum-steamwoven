@@ -3,8 +3,10 @@ using Arcanum.Data.Characters;
 using Arcanum.Data.Objects;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -308,6 +310,66 @@ public sealed class AreaCreatedCrittersTests
         CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter);
         CollectionAssert.DoesNotContain(host.RunCompanions.ToArray(), critter);
         Assert.IsFalse(host.Knows(critter));
+    }
+
+    // Ledger ATB37, ES11: the original ends no run at a join but by its concealment call (level 5), which a no-interrupt goal outlives. The host stays over the join (a list change, or a moved window).
+    [TestMethod]
+    [DataRow(false), DataRow(true)]
+    public void A_created_critter_that_joins_under_a_kept_host_keeps_its_effects_until_it_is_destroyed(bool rebound)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var created = new AreaCreatedCritters(f.Session, Row);
+        var alone = f.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [AreaAiHostRebindTests.NpcA(f)]);
+        var host = f.Build(alone);
+        void Sync() { f.Inventory.Resolver.SetCreated(created.Maps(new(Map))); host.SyncCreated(created.Npcs(new(Map))); }
+        var critter = Make(f, Spot).Entity;
+        Sync();
+        var npc = host.Scene.Npcs.Single(n => n.Entity == critter);
+        var effects = Effects(f.Session, critter);
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.ForceJoinParty(f.Session.Version, critter).Disposition);
+        var joined = alone with { Shared = alone.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } };
+        if (rebound) host.Rebind(joined); else host.Regroup(joined);
+        Sync();
+        CollectionAssert.DoesNotContain(host.Scene.Npcs.Select(n => n.Entity).ToArray(), critter, "it is the party's");
+        CollectionAssert.AreEqual(effects, f.Session.QueryGoals().RunsOf(critter).Select(r => r.Handle).ToArray(), "its effects go on");
+        Assert.AreEqual(effects.Length, StepsOf(f.Session, effects), "each still has its next step");
+
+        Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter).Disposition);
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(critter).Count(), "a destroyed follower leaves none");
+    }
+
+    // 0x43CCA0 calls 0x423FF0: the destroy itself ends the runs, with no AI host to do it (AI off).
+    [TestMethod]
+    [DataRow(false), DataRow(true)]
+    public void A_destroyed_created_critter_no_host_lists_leaves_no_run(bool several)
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var (critter, other) = (Make(f, Spot).Entity, Make(f, new(10, 12)).Entity);
+        var effects = Effects(f.Session, critter);
+        var kept = Effects(f.Session, other);
+        if (several) Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObjects(f.Session.Version, [critter]).Disposition);
+        else Assert.AreEqual(GameSessionDisposition.Changed, f.Session.DestroyCreatedObject(f.Session.Version, critter).Disposition);
+        Assert.AreEqual(0, f.Session.QueryGoals().RunsOf(critter).Count());
+        Assert.AreEqual(0, StepsOf(f.Session, effects), "nor a step of one");
+        CollectionAssert.AreEqual(effects, f.Session.DrainGoalEnds().Select(e => e.Run.Handle).ToArray(), "their end nodes are left to a host");
+        CollectionAssert.AreEqual(kept, f.Session.QueryGoals().RunsOf(other).Select(r => r.Handle).ToArray(), "another critter's runs go on");
+    }
+
+    // A lasting eye candy, as a maintained spell's, and the hover, both begun.
+    private static GoalHandle[] Effects(GameSessionOwner session, string owner)
+    {
+        GoalHandle Start(GoalFrame frame) => session.StartGoal(new GoalStartRequest(owner, GoalStarters.NoInterrupt, frame), new NoGate()).Handle ?? throw new AssertFailedException("setup: the overlay runs");
+        return [Start(new(GoalType.EyeCandy) { Flags = GoalFrameFlags.Begun | GoalFrameFlags.NotCounted, EyeCandy = new(1u, 11, 7, null, 3, 0) }), Start(AiExecutorRules.HoverFrame() with { Flags = GoalFrameFlags.Raised, Count = 3 })];
+    }
+
+    private static int StepsOf(GameSessionOwner session, GoalHandle[] runs) => session.QueryEvents().Count(e => e.Kind == SessionEventKinds.GoalStep && runs.Any(h => SessionEventKinds.NamesRun(e, h)));
+
+    private sealed class NoGate : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
     }
 
     [TestMethod]

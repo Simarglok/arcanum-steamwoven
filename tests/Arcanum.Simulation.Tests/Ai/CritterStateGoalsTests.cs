@@ -293,9 +293,9 @@ public sealed class CritterStateGoalsTests
     [TestMethod]
     public void TheStandArtEndNodesOfTheWalkAndActionGoalsCrouchAFlaggedNpcAgain()
     {
-        // ARC-AI-1711 (0x42B090 of goals 2, 4, 5, 6, 9, 10, 19, 20, 21, 26, 33, 34, 52, 55, 56, 67, 68, 79, 82, 86; 0x42B440 of goal 37): the flag, not the pose, decides.
+        // ARC-AI-1711 (0x42B090 of goals 2, 4, 5, 6, 9, 10, 18, 19, 20, 21, 26, 33, 34, 52, 55, 56, 67, 68, 79, 82, 86; 0x42B440 of goal 37): the flag, not the pose, decides.
         foreach (var goal in new[] { GoalType.RunToTile, GoalType.AttemptMove, GoalType.MoveToPause, GoalType.RunNearTile, GoalType.RunNear, GoalType.MoveStraight, GoalType.AttemptMoveStraight,
-            GoalType.Talk, GoalType.UseSkill, GoalType.ThrowItem, GoalType.CastSpell, GoalType.MoveAway })
+            GoalType.Talk, GoalType.Attack, GoalType.UseSkill, GoalType.ThrowItem, GoalType.CastSpell, GoalType.MoveAway })
         {
             var world = Arena();
             world.Movers[Npc] = new(Prowling: true, Fatigue: 20, MaxFatigue: 20);

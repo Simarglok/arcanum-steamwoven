@@ -11,7 +11,4 @@ Source: [#6445](https://github.com/Simarglok/arcanum-steamwoven/issues/6445). It
 | R6445-5 | the ten named buttons, mouse event 7 (0x54B6C3, 0x54B6CC, sent by 0x4FF5A0) | Event 2 only keeps the message number (0x64C674). The name is written when the pointer has rested for 36 ms, and at each new rest. The pane's changes by the pointer's place ([ML8](ui-audio.md#interface-bars-arc-ui-018)) come with the same event. | F0 |
 | R6445-6 | leave, 0x54DC80 (before the dialog's hook and the turn test) | The named buttons forget their message and clear the window in mode 0; the clock clears it in modes 0, 1, 2 and 8; the maintain slots in every mode; the scroll areas give back the cursor only. The clear (0x550930) blackens whatever stands in the area. | F0; the blank window is the display slip of ML7 |
 
-Differences left:
-
-- **The rest of 36 ms.** Here a named button writes its name, and the pane changes, with the move itself, so a pointer that crosses the bar quickly shows names the original would skip: [#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452).
-- **A quick move from an open spells or skills pane straight to the clock** shows the line here: the move above the strip gives the window back to the log first. The original drops the line, for its pane changes only at the rest ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
+The two differences this task left, the rest of 36 ms and a quick move from an open pane to the clock, are closed by [R6452](ARC-UI-6452.md).

@@ -160,11 +160,11 @@ public sealed class AreaMessageLogTests
         Assert.IsFalse(log.Older()); Assert.AreEqual("Level 3", log.Viewed?.Line);
         refused = false; log.Older(); refused = true;
         Assert.IsFalse(log.Newer()); Assert.AreEqual("Level 2", log.Viewed?.Line);
-        Assert.IsFalse(log.PointerMoved(400, 500, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
+        Assert.IsFalse(log.PointerRested(400, 500, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
         log.EnterPane();
-        Assert.IsFalse(log.PointerMoved(400, 440, paneButtonDown: true)); Assert.IsTrue(log.PaneMode);
+        Assert.IsFalse(log.PointerRested(400, 440, paneButtonDown: true)); Assert.IsTrue(log.PaneMode);
         refused = false;
-        Assert.IsTrue(log.PointerMoved(400, 440, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
+        Assert.IsTrue(log.PointerRested(400, 440, paneButtonDown: true)); Assert.IsFalse(log.PaneMode);
     }
 
     [TestMethod]
@@ -180,20 +180,20 @@ public sealed class AreaMessageLogTests
         log.Post(Message("Light"), 1);
         Assert.IsFalse(log.PaneMode);
         Assert.AreEqual("Light", log.Shown?.Title);
-        Assert.IsFalse(log.PointerMoved(400, 500, paneButtonDown: false), "no button down: the window stays");
-        Assert.IsFalse(log.PointerMoved(400, 440, paneButtonDown: true), "above the strip (the log already)");
-        Assert.IsFalse(log.PointerMoved(5, 500, paneButtonDown: true), "left of x 10");
-        Assert.IsFalse(log.PointerMoved(400, 591, paneButtonDown: true), "below y 590");
-        Assert.IsTrue(log.PointerMoved(790, 590, paneButtonDown: true));
+        Assert.IsFalse(log.PointerRested(400, 500, paneButtonDown: false), "no button down: the window stays");
+        Assert.IsFalse(log.PointerRested(400, 440, paneButtonDown: true), "above the strip (the log already)");
+        Assert.IsFalse(log.PointerRested(5, 500, paneButtonDown: true), "left of x 10");
+        Assert.IsFalse(log.PointerRested(400, 591, paneButtonDown: true), "below y 590");
+        Assert.IsTrue(log.PointerRested(790, 590, paneButtonDown: true));
         Assert.IsTrue(log.PaneMode);
         // Above the strip the spells or skills pane gives the window back to the log (0x54B7C0), the weapon's spells do not.
-        Assert.IsFalse(log.PointerMoved(400, 300, paneButtonDown: true, weaponPane: true));
+        Assert.IsFalse(log.PointerRested(400, 300, paneButtonDown: true, weaponPane: true));
         Assert.IsTrue(log.PaneMode);
-        Assert.IsTrue(log.PointerMoved(400, 440, paneButtonDown: true));
+        Assert.IsTrue(log.PointerRested(400, 440, paneButtonDown: true));
         Assert.IsFalse(log.PaneMode);
         Assert.AreEqual("Light", log.Shown?.Title);
-        Assert.IsFalse(log.PointerMoved(400, 300, paneButtonDown: true), "already the log");
-        log.PointerMoved(400, 500, paneButtonDown: true);
+        Assert.IsFalse(log.PointerRested(400, 300, paneButtonDown: true), "already the log");
+        log.PointerRested(400, 500, paneButtonDown: true);
         // The button going up: Steamwoven shows the entry again (the original draws only the background, ML7).
         log.EnterMessages();
         Assert.AreEqual("Light", log.Shown?.Title);

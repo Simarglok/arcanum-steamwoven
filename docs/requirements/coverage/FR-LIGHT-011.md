@@ -24,8 +24,6 @@ An NPC's attacks on the hero and on others read the light of the target's cell (
 
 ## Left
 
-A throw at a door or another object rolls with the light of its tile, where the original hits without a roll: [#6465](https://github.com/Simarglok/arcanum-steamwoven/issues/6465).
-
 The colour rules of 0x442520 and the display depth are not modelled (no issue).
 
 ## Documents

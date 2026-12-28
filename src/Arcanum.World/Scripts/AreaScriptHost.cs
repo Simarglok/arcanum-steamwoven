@@ -499,7 +499,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
             if (Queries is { } use && use.CanWriteUseSlot(writeback)) use.WriteUseSlot(writeback);
             return;
         }
-        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || Speaker(attachee) is not { } speaker || LoadedSlot(speaker) is not { } loaded) return;
+        if (writeback.Source != ScrSource.Object || writeback.Point != ScrPoint.Dialog || writeback.Attachee is not { } attachee || SlotBaseline(attachee) is not { } loaded) return;
         // the refusal already told is the run's; a refused slot write here does not replace it
         var (rejection, refusal) = (LastRejection, LastRefusal);
         WriteDialogSlot(writeback, loaded, attachee);
@@ -552,7 +552,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         if (effects.Writeback is { } slotRequest && useWrite is null)
         {
             if (slotRequest.Source != ScrSource.Object || slotRequest.Point != ScrPoint.Dialog || slotRequest.Attachee is not { } slotAttachee
-                || Speaker(slotAttachee) is not { } slotSpeaker || LoadedSlot(slotSpeaker) is not { } slotLoaded) return Reject("the dialog slot write has no speaker with a loaded slot");
+                || SlotBaseline(slotAttachee) is not { } slotLoaded) return Reject("the dialog slot write has no speaker with a loaded slot");
             slotWrite = (slotLoaded, slotAttachee);
         }
         // ARC-SCRIPT-1563: a script's damage and heal go through the shown map's use host (the talk set holds them only while it answers); one it cannot apply refuses the run whole, before anything applies.
@@ -674,6 +674,10 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         var (loaded, attachee) = placed;
         return WriteDialogSlot(writeback, loaded, attachee);
     }
+
+    // What a speaker's dialog slot write is stored against: the loaded element, or zeros for one a change script made (TZ97); null without either.
+    private ScrSlot? SlotBaseline(ScrObjectRef attachee) => Speaker(attachee) is not { } speaker ? null
+        : LoadedSlot(speaker) ?? (Slot(attachee, ScrPoint.Dialog) is null ? null : new ScrSlot(0, 0, 0));
 
     private bool WriteDialogSlot(ScrWriteback writeback, ScrSlot loaded, ScrObjectRef attachee)
     {
