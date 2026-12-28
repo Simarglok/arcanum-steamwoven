@@ -108,7 +108,7 @@ internal sealed class HeroLists
     /// <summary>Puts an item on the ground at the end of the placed items.</summary>
     internal void AddPlaced(SessionPlacedItem item) { Enter(item.Entity, HeroPlace.Placed); _placed.Add(item); _lastDrops.Remove(item.Entity); }
 
-    /// <summary>Puts a placed item, with its new cell, at the end of the placed items: the original takes a moved object out of its tile's list and puts it into the new tile's after the items there (0x43E770, 0x4F20A0). False when it is not placed.</summary>
+    /// <summary>Puts a placed item, with its new cell, at the end of the placed items: the original takes a moved object out of its tile's list and puts it into the new tile's after the items there (ledger R6244-1). False when it is not placed.</summary>
     internal bool MovePlaced(SessionPlacedItem item)
     {
         if (PlaceOf(item.Entity) != HeroPlace.Placed) return false;
