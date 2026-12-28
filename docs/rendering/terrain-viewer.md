@@ -3636,7 +3636,7 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
   request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before; when the hero comes to a part of the world whose tiles were left out, the tiles are named again from there. Another scale or pack drops them.
 - **Whole scales 1 and 2 of a 4× pack (ARC-RENDER-5636).** The settled look there is the mip chain, of which such a scale samples one level (level 2 at 1, level 1 at 2). The worker builds the chain as a draw would,
   or reads it from the [device cache](../workflow/hd-pack.md), and keeps only that level (`InterfaceHd.MipLevel`), so the pixels are the same and all 163 frames fit the 160 MiB, where their whole chains would take about 470 MiB.
-  `HdInterfaceTexture.KeepsChain` marks a texture that needs the whole chain, which the main thread decodes at the draw: the flag-and-race picture of the identify and repair windows, drawn at half its size.
+  The flag-and-race picture of the identify and repair windows is drawn at half its size: at these scales its copy is made for the half (`HdInterfaceTexture.HalfSize`), and until it is there a ready full-size copy draws (ARC-RENDER-3085).
 - **Not covered.** A scale from the pack's up (4), which draws the whole chain; a window opened before its copies are ready
   draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
 
