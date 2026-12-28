@@ -34,7 +34,7 @@ public static class AreaItemMoveSounds
     public static bool WonBet(bool won, SessionItemType? type) => won && type is not (null or SessionItemType.Ammo or SessionItemType.Gold);
 
     /// <summary>
-    /// Whether an item that leaves the game cursor unthrown plays its drop sound, once: every way back of the original ends in the put back (0x575770) or, for a teleport, its reinsert (0x575930), which play it. Silent are the ways that are none: another
+    /// Whether an item that leaves the game cursor unthrown plays its drop sound, once: every way back of the original ends in the put back (0x575770), which plays it. Silent are the ways that are none: another
     /// game took this one's place (the reset 0x5721D0 only empties the cursor; <paramref name="sameGame"/> false), the hero lost the item meanwhile (<paramref name="heroHolds"/> false), and the default throw's weapon, which was never lifted
     /// from the hand (<paramref name="defaultThrow"/>).
     /// </summary>
