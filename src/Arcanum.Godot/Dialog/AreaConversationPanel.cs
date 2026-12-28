@@ -58,6 +58,8 @@ public partial class AreaConversationPanel : CanvasLayer
     /// <summary>ARC-UI-2027 (0x567E30): the PC picked a reply that the dialog will process: the owner removes the NPC's bubble first.</summary>
     public event Action? ReplyPicking;
     public bool IsOpen => Visible;
+    /// <summary>The window y of the shown reply band's top edge, null while no reply shows in it. (ARC-UI-6562)</summary>
+    internal float? RepliesTop => IsOpen && _band.Visible ? _band.Position.Y : null;
     /// <summary>ARC-UI-2019: whether each reply shows its number and a digit key chooses it (Steamwoven); Original draws and reads neither. Set before <see cref="Open"/>.</summary>
     public bool NumberedReplies
     {

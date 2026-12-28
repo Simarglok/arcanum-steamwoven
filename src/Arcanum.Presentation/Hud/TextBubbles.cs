@@ -103,11 +103,13 @@ public static class TextBubbleRules
     /// lies wholly in the view wins; none fits: slot 0. The constants stand for the view's centre (400, 300) here: they are taken from the centre of
     /// a view of any size (a project adaptation; at 800 × 600 they are the original's). The slot is kept, so a bubble follows its object without moving.
     /// </summary>
+    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight) =>
+        ChooseSlot(anchorX, anchorY, width, height, viewLeft, viewTop, viewWidth, viewHeight, viewLeft + viewWidth / 2, viewTop + viewHeight / 2);
+
+    /// <summary>The same choice where the view's own middle is not the point that stands for the original screen's (400, 300): that point is (<paramref name="cx"/>, <paramref name="cy"/>). (ARC-UI-6562)</summary>
     [OriginalFunction(0x4D63B0, OriginalFunctionScope.Partial)]
-    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight)
+    public static int ChooseSlot(int anchorX, int anchorY, int width, int height, int viewLeft, int viewTop, int viewWidth, int viewHeight, int cx, int cy)
     {
-        var cx = viewLeft + viewWidth / 2;
-        var cy = viewTop + viewHeight / 2;
         var h = anchorX < cx - 20 ? 0 : anchorX < cx + 20 ? 1 : 2;
         var v = anchorY < cy - 110 ? 0 : anchorY < cy - 10 ? 1 : 2;
         foreach (var slot in Orders[h + 3 * v])
