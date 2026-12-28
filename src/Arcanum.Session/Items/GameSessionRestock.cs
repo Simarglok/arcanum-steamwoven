@@ -255,6 +255,28 @@ public sealed partial class GameSessionOwner
 
     internal const string RestockDelayLabel = "restock.delay";
 
+    // The waiting restock events (by sequence) already asked against the attached lists of this generation. Derived: a load asks each once more. A pass reads it for every held event, so it is keyed by the number.
+    private readonly HashSet<long> _restockHeld = [];
+    private long _restockHeldAt = -1;
+
+    // A due restock event that waits for its holder's window stays in the queue, unasked and unlogged, until the attached lists change and one lists the holder. A destroyed holder's event is let go, to end.
+    private bool RestockHeld(GameEvent due)
+    {
+        if (due.Kind != SessionEventKinds.Restock || due.Payload.Values[1] != SessionEventKinds.RestockWindowDelayMs) return false;
+        ForgetHeldRestocks();
+        if (_restockHeld.Contains(due.Sequence)) return true;
+        var holder = due.Payload.Entities[0];
+        if (ObjectDestroyed(new(holder.Map), holder.Code) || RestockListing(holder.Code) is var (_, seed) && seed.Holders.ContainsKey(holder.Code)) return false;
+        return _restockHeld.Add(due.Sequence);
+    }
+
+    private void ForgetHeldRestocks()
+    {
+        if (_restockHeldAt == _inventory.SeedGeneration) return;
+        _restockHeld.Clear();
+        _restockHeldAt = _inventory.SeedGeneration;
+    }
+
     // The restock event (type 0x16; 0x464180 → 0x463C60, RK3): the host's facts decide through RestockRules.Fire; a container on screen is
     // scheduled again; a regeneration (the merchant's first, when it has a source of its own, then the container's) is one revision. The
     // event is never repeated otherwise: a holder that does nothing gets no new event.
@@ -274,8 +296,16 @@ public sealed partial class GameSessionOwner
         }
         // An event that waited for its holder's window keeps that mark through any further wait.
         var unseen = firing.Event.Payload.Values[1] == SessionEventKinds.RestockWindowDelayMs;
-        GameEventHandlerOutcome Postpone(RestockDecision decision, bool window = false) =>
-            Report(decision, [], postponed: true, ScheduleRestockEvent(map, entity.Code, window || unseen ? SessionEventKinds.RestockWindowDelayMs : SessionEventKinds.RestockRetryDelayMs));
+        GameEventHandlerOutcome Postpone(RestockDecision decision, bool window = false)
+        {
+            var scheduled = ScheduleRestockEvent(map, entity.Code, window || unseen ? SessionEventKinds.RestockWindowDelayMs : SessionEventKinds.RestockRetryDelayMs);
+            if (window && scheduled == GameSessionFailure.None)
+            {
+                ForgetHeldRestocks();
+                _restockHeld.Add(_events.NextSequence - 1);
+            }
+            return Report(decision, [], postponed: true, scheduled);
+        }
         var none = new RestockDecision(RestockStep.None, false);
         // The queue leaves the object check to this handler (it cannot tell a missing object from one in another window). A destroyed object's event ends (0x45B620).
         if (ObjectDestroyed(map, entity.Code))

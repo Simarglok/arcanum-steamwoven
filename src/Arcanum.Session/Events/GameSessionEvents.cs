@@ -344,7 +344,7 @@ public static class SessionEventKinds
     /// <summary>The delay of a restock event the session could not run yet (no restock host, the map's seed not attached, a full
     /// deleted-item budget): one game minute.</summary>
     public const long RestockRetryDelayMs = 60_000;
-    /// <summary>The wait of a restock event whose holder the shown window of the main map does not list. Its own length tells it from <see cref="RestockRetryDelayMs"/>, also after a load: the event came due while the holder was off screen.</summary>
+    /// <summary>The wait of a restock event whose holder the shown window of the main map does not list, after which the queue holds it until a window does. Its own length tells it from <see cref="RestockRetryDelayMs"/>, also after a load: the event came due while the holder was off screen.</summary>
     public const long RestockWindowDelayMs = 61_000;
     /// <summary>
     /// The original's magic-tech event (kind 5; ARC-MAGIC-010, ledger RP): a run's tick, interrupt or process

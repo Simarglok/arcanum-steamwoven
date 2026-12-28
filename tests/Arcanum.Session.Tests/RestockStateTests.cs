@@ -415,7 +415,11 @@ public sealed class RestockStateTests
         Show(owner, "box");
         // The host of the shown window knows neither holder, with and without an object check of its own.
         Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single() is { Postponed: true, ScheduleFailure: GameSessionFailure.None, Regenerations.Count: 0 });
-        Assert.IsTrue(Fire(owner, new ScriptWorld("box")).Restocks.Single().Postponed, "it goes on waiting");
+        var waiting = owner.QueryRestocks().Single();
+        Assert.AreEqual(0, Fire(owner, new ScriptWorld("box")).Restocks.Count, "it is held, not asked again");
+        Show(owner, "box");
+        Assert.AreEqual(0, Fire(owner, new ScriptWorld("box")).Restocks.Count, "another window without it");
+        Assert.AreEqual(waiting, owner.QueryRestocks().Single(), "and stays as it was");
         using var loaded = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(holder, loaded.QueryRestocks().Single().Holder, "a save keeps the waiting event");
         Show(loaded, "smith", "chest");
@@ -438,6 +442,16 @@ public sealed class RestockStateTests
         Show(destroyed, "box");
         Assert.IsTrue(Fire(destroyed, new World()).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });
         Assert.AreEqual(0, destroyed.QueryRestocks().Count);
+        // One destroyed while its event waits ends at the next window, whether it lists the object or not.
+        using var later = Owner(seed: Window("chest"));
+        Schedule(later, "chest");
+        Show(later, "box");
+        Assert.IsTrue(Fire(later, new World()).Restocks.Single().Postponed);
+        Assert.AreEqual(GameSessionDisposition.Changed, later.ApplyChanges(later.Version, null,
+            [new(Exterior, MapChangeKey.ForEntity("chest", GameSessionOwner.ObjectDestroyedProperty), 1)]).Disposition);
+        Show(later, "smith");
+        Assert.IsTrue(Fire(later, new World()).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });
+        Assert.AreEqual(0, later.QueryRestocks().Count);
         using var whole = Owner();
         Schedule(whole, "stranger");
         Assert.IsTrue(Fire(whole, new World()).Restocks.Single() is { Postponed: false, Decision.Step: RestockStep.None });

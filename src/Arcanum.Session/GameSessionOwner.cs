@@ -1597,7 +1597,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                     // ARC-MAGIC-041: an item the hero holds is an object a deferred call may name (the powered shield's attachee): the host's map
                     // rows do not list the hero's kit and made items.
                     : world is ISessionScriptWorld scripts ? scripts.ObjectExists(new(entity.Map), entity.Code) || HeroHeld().Any(item => item.Entity == entity.Code)
-                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer))));
+                    : LockObjectExists(entity) || RespawnObjectExists(entity) || _party.Get(entity.Code).HoldsWaitTimer)), RestockHeld));
         }
         finally
         {
