@@ -57,6 +57,9 @@ public static class ViewerSettingsConfig
     public const string WorldZoom = "world zoom";
     /// <summary>The glow of the bottom strip, 0 or 1. (ARC-UI-5807)</summary>
     public const string StripGlow = "strip glow";
+    /// <summary>The other settings of the glow: <c>weak</c>, <c>medium</c> or <c>strong</c>, the parts that give light and the smooth change of the levels 0 or 1; and the light of the world in its three groups, <c>a</c>, <c>b</c> or <c>c</c>. (ARC-UI-6538)</summary>
+    public const string GlowStrength = "strip glow strength", GlowLamps = "strip glow lamps", GlowHealth = "strip glow health", GlowFatigue = "strip glow fatigue", GlowSmooth = "strip glow smooth",
+        GroundLight = "hd light ground", ObjectLight = "hd light objects", PeopleLight = "hd light people";
     public const string HdPack = "hd pack";
     public const string HdPackPath = "hd pack path";
     /// <summary>The line of the old HD graphics setting (ARC-UI-2174: no longer read or written; an old file keeps it).</summary>
@@ -68,7 +71,7 @@ public static class ViewerSettingsConfig
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
-    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, StripGlow, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
+    private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, PadSchemeLine, TouchSchemeLine, PromptStyleLine,
         PadPauseLine, PadHoldsLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
@@ -97,9 +100,6 @@ public static class ViewerSettingsConfig
 
     public static bool HasAudio(ArcanumConfigRead read) => AudioLines.Any(read.Has);
 
-    /// <summary>A saved HD value exists: the <c>hd</c> line, or the earlier <c>hd interface</c> line it is migrated from.</summary>
-    public static bool HasHd(ArcanumConfigRead read) => read.Has(Hd) || read.Has(HdInterface);
-
     /// <summary>ARC-UI-2174: the one HD value. The <c>hd</c> line when it holds 0 or 1; else the earlier <c>hd interface</c> line (On only if it was 1); else Off.
     /// The earlier <c>visual profile</c> line is ignored.</summary>
     public static bool ReadHd(ArcanumConfigRead read)
@@ -107,8 +107,6 @@ public static class ViewerSettingsConfig
         ArgumentNullException.ThrowIfNull(read);
         return Flag(read, Hd) ?? Flag(read, HdInterface) ?? false;
     }
-
-    public static IReadOnlyList<ArcanumConfigChange> HdChanges(bool on) => [new(Hd, Flag(on))];
 
     public static AreaGameSettings ReadGame(ArcanumConfigRead read)
     {
@@ -129,7 +127,7 @@ public static class ViewerSettingsConfig
             AutoSwitchWeapons = Flag(read, AutoSwitch) ?? defaults.AutoSwitchWeapons,
             FollowerSkills = Flag(read, FollowerSkills) ?? defaults.FollowerSkills,
             HdInterface = hdInterface,
-            StripGlow = Flag(read, StripGlow) ?? defaults.StripGlow,
+            HdEffects = Effects(read),
             WorldZoomStep = read.Get(WorldZoom) is { } zoomText && int.TryParse(zoomText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var zoomStep) && zoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? zoomStep : SteamwovenWorldZoom.Automatic,
             HdPackSource = HdPackSourceResolver.TryParseMode(read.Get(HdPack)?.ToLowerInvariant(), out var mode) ? mode : defaults.HdPackSource,
             HdPackPath = folder,
@@ -143,6 +141,28 @@ public static class ViewerSettingsConfig
             },
         };
     }
+
+    private static readonly string[] LightNames = ["a", "b", "c"];
+
+    private static HdEffects Effects(ArcanumConfigRead read)
+    {
+        var defaults = HdEffects.Defaults;
+        RelitLook Light(string line, RelitLook fallback) => Array.IndexOf(LightNames, read.Get(line)?.ToLowerInvariant()) is var at and >= 0 ? (RelitLook)at : fallback;
+        return new()
+        {
+            Glow = Flag(read, StripGlow) ?? defaults.Glow, Strength = Choice(read, GlowStrength, defaults.Strength),
+            Lamps = Flag(read, GlowLamps) ?? defaults.Lamps, HealthColumn = Flag(read, GlowHealth) ?? defaults.HealthColumn, FatigueColumn = Flag(read, GlowFatigue) ?? defaults.FatigueColumn,
+            SmoothLevels = Flag(read, GlowSmooth) ?? defaults.SmoothLevels,
+            GroundLight = Light(GroundLight, defaults.GroundLight), ObjectLight = Light(ObjectLight, defaults.ObjectLight), PeopleLight = Light(PeopleLight, defaults.PeopleLight),
+        };
+    }
+
+    private static IEnumerable<ArcanumConfigChange> EffectChanges(HdEffects effects) =>
+    [
+        new(StripGlow, Flag(effects.Glow)), new(GlowStrength, Choice(effects.Strength)), new(GlowLamps, Flag(effects.Lamps)), new(GlowHealth, Flag(effects.HealthColumn)), new(GlowFatigue, Flag(effects.FatigueColumn)),
+        new(GlowSmooth, Flag(effects.SmoothLevels)),
+        new(GroundLight, LightNames[(int)effects.GroundLight]), new(ObjectLight, LightNames[(int)effects.ObjectLight]), new(PeopleLight, LightNames[(int)effects.PeopleLight]),
+    ];
 
     private static StickTuning Stick(ArcanumConfigRead read, string deadzone, string sensitivity)
         => new(Int(read, deadzone, 0, StickTuning.Max) ?? StickTuning.Middle, Int(read, sensitivity, 0, StickTuning.Max) ?? StickTuning.Middle);
@@ -161,7 +181,7 @@ public static class ViewerSettingsConfig
             new(ViolenceFilter, Flag(settings.ViolenceFilter)), new(Brightness, Number(settings.Brightness)), new(TextDuration, Number(settings.TextDuration)),
             new(Hd, Flag(settings.HdInterface)),
             new(WorldZoom, settings.WorldZoomStep is >= 1 and <= SteamwovenWorldZoom.MaxStep ? Number(settings.WorldZoomStep) : "auto"),
-            new(StripGlow, Flag(settings.StripGlow)),
+            .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(PadSchemeLine, Choice(settings.Controls.Pad)), new(TouchSchemeLine, Choice(settings.Controls.Touch)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
             new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)),

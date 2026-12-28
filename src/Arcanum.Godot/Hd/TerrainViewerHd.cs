@@ -1,6 +1,7 @@
 using Arcanum.Data.Hd;
 using Arcanum.Input;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Display;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session.Settings;
 using Arcanum.World;
@@ -20,18 +21,18 @@ namespace Arcanum.TerrainViewer;
 /// copy in <c>user://hd-packs/</c>, then in a source run the checkout's ignored <c>local/hd-packs/</c>; Game is the installed copy alone;
 /// Custom is the folder the player chose). Without one, profile Hd draws every frame
 /// Legacy as <c>NoPack</c> and says so in the HUD.</item>
-/// <item>H (no modifiers, WORLD and crash-site-area, outside palette, dialog and UI focus) and the
-/// palette action request the other profile; the request is saved at once and committed by the
-/// canvas (<see cref="TerrainCanvas.RequestVisualProfile"/>).</item>
+/// <item>A start with HD Off is final: no pack is opened and nothing in the game switches HD on (<see cref="HdStart"/>). Started with HD On, H (no modifiers, outside a text field)
+/// and the palette action request the other profile for this run; the canvas commits it (<see cref="TerrainCanvas.RequestVisualProfile"/>) and the saved value stays the launcher's.</item>
 /// <item>Automated runs (self-test, native smoke) neither read nor write the owner's file or packs:
-/// they start Legacy unless an override or <c>VISUAL_PROFILE_TEST_PATH</c> says otherwise.</item>
+/// they start Legacy unless an override says otherwise.</item>
 /// </list>
 /// <c>ARC_HD_BUDGET_PATH=FILE</c> selects the device budget file (default <c>user://hd_budget_v1.json</c>, which an automated
 /// run does not read, ARC-DEV-032; missing or invalid means the contract ceilings).</summary>
 public partial class TerrainViewerApp
 {
     private HdFrameSource? _hdSource;
-    private protected VisualProfileSettingsStore? _visualStore;
+    // Whether H and the palette action switch the look in this run; false until the start has chosen it, and with HD Off in the launcher for good. (ARC-UI-6534)
+    private protected bool _hdSwitchOffered;
     // What decided the startup profile, the active pack line and the last request's save outcome.
     private string _visualOrigin = "default";
     private string _visualPack = "not chosen at startup";
@@ -41,38 +42,21 @@ public partial class TerrainViewerApp
     private string? _hdPackProblem;
     private protected HdPackProblemPanel? _hdPackProblemPanel;
     private protected Action? _hdPackProblemQuitForSelfTest;
-    // The last request's save outcome, and an ignored H (cleared by the next request or palette close).
-    private string? _visualNotice;
-    private protected string? _visualKeyNotice;
 
     private bool AutomatedVisualRun => _automatedHost || _nativeSmoke || SelfTestBootstrap || ViewerAutomatedStorage.Automated;
 
     private void ConfigureVisualProfile()
     {
-        _visualStore = new VisualProfileSettingsStore(AutomatedVisualRun);
         var packPath = System.Environment.GetEnvironmentVariable("ARC_HD_PACK");
         var requested = System.Environment.GetEnvironmentVariable("ARC_VISUAL_PROFILE")?.Trim().ToLowerInvariant();
         // ARC-DEV-2923: the sheet HD check (ARC_AREA_SHEET_HD_VERIFY=1 with ARC_HD_PACK) turns the interface HD for itself and the Crash Site smoke's
         // later pixel observers compare Legacy source pixels, so a smoke run with that check takes the Legacy world profile unless the run names one.
         if (string.IsNullOrEmpty(requested) && _nativeSmoke && System.Environment.GetEnvironmentVariable("ARC_AREA_SHEET_HD_VERIFY") == "1") requested = "legacy";
-        VisualProfile profile;
-        if (!string.IsNullOrEmpty(requested) || !string.IsNullOrWhiteSpace(packPath))
-        {
-            profile = requested switch
-            {
-                "legacy" => VisualProfile.Legacy,
-                "hd" or null or "" => VisualProfile.Hd,
-                _ => throw new ArgumentException("Usage"),
-            };
-            _visualOrigin = "environment";
-        }
-        else
-        {
-            // ARC-UI-2174: the one HD setting is the profile (the interface and the relit look follow it); the game settings hold it, like any start.
-            profile = _gameSettings.HdInterface ? VisualProfile.Hd : VisualProfile.Legacy;
-            // ARC-UI-2221: the profile comes from the game settings, so the origin is theirs too (their file, not the visual store's).
-            _visualOrigin = _gameSettingsOrigin;
-        }
+        var start = HdStart.Choose(_gameSettings.HdInterface, requested, packPath) ?? throw new ArgumentException("Usage");
+        var profile = start.Profile;
+        _hdSwitchOffered = start.SwitchOffered;
+        if (_hdSwitchOffered) SteamwovenKitStore.LogStartup(); // a start with HD Off reads nothing of the kit
+        _visualOrigin = start.FromEnvironment ? "environment" : _gameSettingsOrigin;
         HdPack? pack = null; var open = "none"; var found = 0;
         var fromEnvironment = !string.IsNullOrWhiteSpace(packPath);
         if (fromEnvironment)
@@ -81,6 +65,7 @@ public partial class TerrainViewerApp
             open = result.Status.ToString(); pack = result.Pack; found = 1;
             _visualPack = "ARC_HD_PACK";
         }
+        else if (!_hdSwitchOffered) _visualPack = "not read, HD is off in the launcher";
         else if (!AutomatedVisualRun)
         {
             // ARC-UI-3507: the stat of every pack file can run while the logos play (BeginHdPackResolve); a start that began none resolves it here.
@@ -166,7 +151,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-3507: starts the pack source's choice on a worker so it overlaps the logos; <see cref="ConfigureVisualProfile"/> takes the result.</summary>
     private void BeginHdPackResolve()
     {
-        if (AutomatedVisualRun || !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ARC_HD_PACK"))) return;
+        if (AutomatedVisualRun || !string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ARC_HD_PACK"))
+            || HdStart.Choose(_gameSettings.HdInterface, System.Environment.GetEnvironmentVariable("ARC_VISUAL_PROFILE"), null) is not { SwitchOffered: true }) return;
         var (mode, path) = (_gameSettings.HdPackSource, _gameSettings.HdPackPath);
         var folders = PackFolders(); // the engine's project settings are read here, on the main thread
         _hdPackChoiceTask = Task.Run(() => HdPackSourceResolver.Resolve(mode, path, folders, new HdFileProbe()));
@@ -175,34 +161,24 @@ public partial class TerrainViewerApp
     private static HdPackSourceChoice ResolveHdPack(HdPackSourceMode mode, string? customPath) =>
         HdPackSourceResolver.Resolve(mode, customPath, PackFolders(), new HdFileProbe());
 
-    /// <summary>Requests the other visual profile (H or the palette action), saves the request and
-    /// reports it. The canvas commits it once the visible frames are ready, or after the bounded wait.
-    /// ARC-UI-2221: the other value than the saved HD value (the one setting, written at every request, so a pending switch is covered); the
-    /// canvas profile can differ from it (a pack-problem fallback, an ARC_VISUAL_PROFILE override), and toggling from that would write the saved value again.</summary>
-    private protected VisualRequestOutcome RequestVisualToggle(string via) => _canvas is null ? VisualRequestOutcome.NoOp : RequestVisualProfile(VisualToggleTarget(_gameSettings.HdInterface), via);
+    /// <summary>Requests the other visual profile (H or the palette action) for this run and reports it; does nothing in a run started with HD Off. The canvas commits it once the visible frames
+    /// are ready, or after the bounded wait. The other value is that of the run's HD value, which every request writes, so a pending switch is covered; the canvas profile can differ from it
+    /// (a pack-problem fallback, an ARC_VISUAL_PROFILE override).</summary>
+    private protected VisualRequestOutcome RequestVisualToggle(string via) => _canvas is null || !_hdSwitchOffered ? VisualRequestOutcome.NoOp : RequestVisualProfile(VisualToggleTarget(_gameSettings.HdInterface), via);
 
-    /// <summary>ARC-UI-2221: what a toggle asks for: the other value than the saved HD value.</summary>
-    internal static VisualProfile VisualToggleTarget(bool savedHd) => savedHd ? VisualProfile.Legacy : VisualProfile.Hd;
+    /// <summary>What a toggle asks for: the other value than the run's HD value. (ARC-UI-2221)</summary>
+    internal static VisualProfile VisualToggleTarget(bool hd) => hd ? VisualProfile.Legacy : VisualProfile.Hd;
 
     /// <summary>ARC-UI-089: requests <paramref name="target"/> (an HD request names its target; the toggle asks for the other one).</summary>
     private protected VisualRequestOutcome RequestVisualProfile(VisualProfile target, string via)
     {
         if (_canvas is null) return VisualRequestOutcome.NoOp;
         var outcome = _canvas.RequestVisualProfile(target);
-        // Persisted at request time; a failure is reported and never blocks the switch.
-        _visualKeyNotice = null;
         var on = target == VisualProfile.Hd;
-        // ARC-UI-2221: a request the canvas finds no change in (a fallback to Legacy while HD is saved On) still changes the saved value when it differs.
-        if (outcome != VisualRequestOutcome.NoOp || on != _gameSettings.HdInterface)
-        {
-            // ARC-UI-2174: the one HD value; the interface follows at once (HD On is the Steamwoven interface, ARC-UI-3142).
-            SaveGameSettings(_gameSettings with { HdInterface = on });
-            if (_visualStore is { } store)
-                _visualNotice = !store.Persistent ? "not saved (automated run)" : store.Save(target) ? null : "save FAILED, this run only";
-        }
-        GD.Print($"ARC-UI-006 visual request via={via} target={target} outcome={outcome} generation={_canvas.VisualGeneration} active={_canvas.VisualProfile} saved={_visualNotice ?? "yes"}");
+        // The run's one HD value: the interface follows it at once, also where the canvas finds no change (a fallback to Legacy). The file keeps the launcher's choice (GameSettingsStore).
+        SaveGameSettings(_gameSettings with { HdInterface = on });
+        GD.Print($"ARC-UI-006 visual request via={via} target={target} outcome={outcome} generation={_canvas.VisualGeneration} active={_canvas.VisualProfile} for this run");
         BindVisualPalette();
-        if (_launcherPanel is not null) LauncherHdShow(); // ARC-UI-4869: the launcher's HD line follows an H press
         RefreshReadyStatus();
         return outcome;
     }
@@ -211,7 +187,7 @@ public partial class TerrainViewerApp
     /// system). Returns true when the key belongs to the toggle.</summary>
     private bool RouteVisualKey(WorldKeyDecision decision, WorldKeyModifiers modifiers)
     {
-        if (decision.Key != WorldKey.H || modifiers != WorldKeyModifiers.None) return false;
+        if (!_hdSwitchOffered || decision.Key != WorldKey.H || modifiers != WorldKeyModifiers.None) return false;
         if (TextFieldHasFocus()) return false; // ARC-UI-4869: the letter belongs to the field
         if (!decision.Pressed || decision.Echo) return true;
         // ARC-UI-4869: H toggles in every interface; the app's input entry takes it first (RouteGlobalVisualKey), this is the chord path's backstop.
@@ -221,10 +197,10 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-4869: the one place H is taken, at the app's input entry before any window, screen or the world sees the key: a fresh press
     /// with no modifier (Cmd+H stays the system's) toggles the visual profile whatever is open. The one exception is a text field with focus
-    /// (save or hero name, search, note, palette entry, report), where H is the letter. Returns true when the event was taken.</summary>
+    /// (save or hero name, search, note, palette entry, report), where H is the letter. On the launcher and in a run started with HD Off it is a key like any other. Returns true when the event was taken.</summary>
     private protected bool RouteGlobalVisualKey(InputEvent input)
     {
-        if (input is not InputEventKey key || _canvas is null) return false;
+        if (!_hdSwitchOffered || _launcher is not null || input is not InputEventKey key || _canvas is null) return false;
         var code = key.Keycode != Key.None ? key.Keycode : key.PhysicalKeycode;
         if (code != Key.H || KeyModifiers(key) != WorldKeyModifiers.None) return false;
         if (TextFieldHasFocus()) return false;
@@ -247,9 +223,9 @@ public partial class TerrainViewerApp
     {
         // Windows that draw interface textures by hand repaint once when the switch or the pack changed.
         EnsureHdTextFont();
-        HdOptimizedStore.ConversionAllowed = _visualStore?.Persistent == true; // ARC-DEV-376: an automated run reads the cache, never writes it
+        HdOptimizedStore.ConversionAllowed = !AutomatedVisualRun; // ARC-DEV-376: an automated run reads the cache, never writes it
         if (InterfaceHd.Configure(_canvas?.HdSource?.Pack, _gameSettings.HdInterface)) InterfaceHd.RedrawAll(GetTree().Root);
-        StripGlow.Configure(_gameSettings.StripGlow && InterfaceHd.Enabled);
+        StripGlow.Configure(_gameSettings.HdEffects, InterfaceHd.Enabled);
         SyncOriginalComposition();
         SyncSteamwovenWorldZoom();
     }
@@ -352,7 +328,7 @@ public partial class TerrainViewerApp
     private protected void SyncRelitLook()
     {
         var want = !_relitLookHeld && RelitLookWanted(_canvas?.VisualProfile);
-        if (want == AreaRelight.Look) return;
+        if (!AreaRelight.Choose(_gameSettings.HdEffects) && want == AreaRelight.Look) return;
         AreaRelight.SetLook(want);
         PushAreaAmbient();
         _canvas?.RefreshRelight();
@@ -362,42 +338,19 @@ public partial class TerrainViewerApp
     private void BindVisualPalette()
     {
         if (_worldPanel is null || !GodotObject.IsInstanceValid(_worldPanel) || _canvas is null) return;
-        _worldPanel.SetVisualStatus($"Visual: {VisualSummary()}.");
+        _worldPanel.SetVisualStatus($"Visual: {VisualSummary()}.", _hdSwitchOffered);
     }
 
     // "Legacy, switching to HD; pack crash-site 4x; saved" — the palette line and the HUD suffix.
     private string VisualSummary()
     {
+        if (!_hdSwitchOffered) return "Original, HD is off in the launcher";
         if (_canvas is null) return "Legacy";
         var active = _canvas.VisualProfile == VisualProfile.Hd ? "HD" : "Legacy";
         var pending = _canvas.PendingVisualProfile is { } p ? $", switching to {(p == VisualProfile.Hd ? "HD" : "Legacy")}" : "";
         var pack = _canvas.HdSource?.Pack is { } loaded ? $"pack {loaded.Id} {loaded.Scale}x ({_visualPack})" : $"no HD pack ({_visualPack})";
-        return $"{active}{pending}; {pack}; startup from {_visualOrigin}" + (_visualNotice is null ? "" : "; " + _visualNotice)
-            + (_visualKeyNotice is null ? "" : "; " + _visualKeyNotice);
+        return $"{active}{pending}; {pack}; startup from {_visualOrigin}";
     }
 
-    private string VisualHudStatus() => $"H visual Legacy/HD: {VisualSummary()}";
-}
-
-/// <summary>The visual profile preference (ARC-UI-006): since ARC-UI-2174 the one <c>hd</c> line (0 or 1) of the one settings file
-/// (ARC-UI-1130, <see cref="ViewerSettingsConfig"/>), HD On meaning profile Hd; a missing or unknown value loads as Legacy (an old file without an <c>hd</c> line
-/// reads its <c>hd interface</c> line; the old <c>visual profile</c> line is ignored).
-/// <c>VISUAL_PROFILE_TEST_PATH</c> names a settings file for tests; an automated run without it has no file at all
-/// (Legacy, nothing saved), so it never reads or changes the owner's setting.</summary>
-public sealed class VisualProfileSettingsStore
-{
-    public const string TestVariable = "VISUAL_PROFILE_TEST_PATH";
-    private readonly string? _path;
-
-    public VisualProfileSettingsStore(bool automated) => _path = ViewerSettingsFile.Choose(TestVariable, automated);
-
-    /// <summary>False for an automated run without a test path: nothing is read or written.</summary>
-    public bool Persistent => _path is not null;
-    /// <summary>A saved line exists (startup reports "saved setting" only then).</summary>
-    public bool HasSaved => _path is not null && ViewerSettingsConfig.HasHd(ArcanumConfig.Read(_path));
-
-    public VisualProfile Load() => _path is null || !ViewerSettingsConfig.ReadHd(ArcanumConfig.Read(_path)) ? VisualProfile.Legacy : VisualProfile.Hd;
-
-    /// <summary>Writes the profile; false when it could not be saved (the caller reports it).</summary>
-    public bool Save(VisualProfile profile) => _path is not null && ArcanumConfig.Save(_path, ViewerSettingsConfig.HdChanges(profile == VisualProfile.Hd)) == ArcanumConfigSaveStatus.Saved;
+    private string VisualHudStatus() => (_hdSwitchOffered ? "H visual Legacy/HD: " : "Visual: ") + VisualSummary();
 }

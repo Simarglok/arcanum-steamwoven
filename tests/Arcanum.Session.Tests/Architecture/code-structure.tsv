@@ -1,8 +1,8 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
 lines	GameSessionOwner	38894
-lines	TerrainViewerApp	32000
+lines	TerrainViewerApp	31876
 files	GameSessionOwner	181
-files	TerrainViewerApp	175
+files	TerrainViewerApp	174
 long-file	Arcanum.Godot/AreaInventoryGridArea.cs	1
 long-file	Arcanum.Godot/AreaWorldMapArtView.cs	1
 long-file	Arcanum.Godot/TerrainViewerAttack.cs	1
@@ -105,8 +105,6 @@ field-written-elsewhere	TerrainViewerApp._fadingOwner	1
 field-written-elsewhere	TerrainViewerApp._frameTap	1
 field-written-elsewhere	TerrainViewerApp._gameBarNotice	3
 field-written-elsewhere	TerrainViewerApp._gameMenuEscapeArmed	1
-field-written-elsewhere	TerrainViewerApp._gameSettings	1
-field-written-elsewhere	TerrainViewerApp._gameSettingsStore	1
 field-written-elsewhere	TerrainViewerApp._generation	2
 field-written-elsewhere	TerrainViewerApp._groundBodies	1
 field-written-elsewhere	TerrainViewerApp._groundOnly	1
@@ -212,8 +210,6 @@ field-written-elsewhere	TerrainViewerApp._turnBasedSetting	1
 field-written-elsewhere	TerrainViewerApp._useOpenInventory	1
 field-written-elsewhere	TerrainViewerApp._useOpenPending	3
 field-written-elsewhere	TerrainViewerApp._useScriptHost	2
-field-written-elsewhere	TerrainViewerApp._visualKeyNotice	1
-field-written-elsewhere	TerrainViewerApp._visualStore	1
 field-written-elsewhere	TerrainViewerApp._weaponPaneCache	3
 field-written-elsewhere	TerrainViewerApp._worldFitView	6
 field-written-elsewhere	TerrainViewerApp._worldGridInput	3

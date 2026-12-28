@@ -89,7 +89,7 @@ public partial class AreaExperienceStripView : Control
     private void Burn(bool atOnce)
     {
         var whole = AreaExperienceStripLayout.Pieces(_progress).Where(piece => piece.WidthPercent >= 100).Select(piece => piece.Art).ToHashSet();
-        for (var i = 0; i < _burning.Length; i++) _burning[i].To(whole.Contains(AreaExperienceStripLayout.Rows[i].Art) ? 1 : 0, atOnce || !StripGlow.On);
+        for (var i = 0; i < _burning.Length; i++) _burning[i].To(whole.Contains(AreaExperienceStripLayout.Rows[i].Art) ? 1 : 0, atOnce || !StripGlow.Smooth);
         Burning();
     }
 

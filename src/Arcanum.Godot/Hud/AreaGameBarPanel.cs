@@ -769,7 +769,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         if (_backdropLayer.Visible) ApplyBackdropHoles(); else foreach (var backdrop in _backdrops) backdrop.SetHoles([]);
     }
 
-    private static List<(Texture2D Texture, SteamwovenKitDraw Draw)>? LoadKit(SteamwovenKitSet set, IEnumerable<SteamwovenKitDraw> draws)
+    internal static List<(Texture2D Texture, SteamwovenKitDraw Draw)>? LoadKit(SteamwovenKitSet set, IEnumerable<SteamwovenKitDraw> draws)
     {
         var loaded = new List<(Texture2D, SteamwovenKitDraw)>();
         foreach (var draw in draws)

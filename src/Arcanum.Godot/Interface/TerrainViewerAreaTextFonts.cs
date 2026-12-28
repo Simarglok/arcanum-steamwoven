@@ -26,8 +26,11 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The fonts of the launcher's choices in force. A smoke run may measure another size of the text's (ARC_HD_TEXT_EM, original pixels); a player's run never reads it. (ARC-UI-4283, ARC-UI-6554)</summary>
-    internal void EnsureHdTextFont() => _hdFonts.Apply(HdTextFontChoiceNow(), _launcherSettings.HdPlaceFonts,
-        _nativeSmoke && double.TryParse(System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_EM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var measured) ? measured : null);
+    internal void EnsureHdTextFont()
+    {
+        if (!_gameSettings.HdInterface) return; // the original's fonts alone
+        _hdFonts.Apply(HdTextFontChoiceNow(), _launcherSettings.HdPlaceFonts, _nativeSmoke && double.TryParse(System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_EM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var measured) ? measured : null);
+    }
 
     /// <summary>The text fonts of the shown module, null without a game folder or when their art did not read.</summary>
     internal AreaTextFonts? TextFonts()

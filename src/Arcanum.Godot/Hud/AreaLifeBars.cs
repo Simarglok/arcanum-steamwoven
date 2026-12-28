@@ -300,7 +300,7 @@ public partial class AreaHeroGauges : CanvasLayer
     public void Show(AreaLife? life, AreaGameBarPanel? bars, bool barHidden = false, (ObjectMark? Game, int Map) of = default)
     {
         if (life is not { } value) { Hide(); Light(); return; }
-        var atOnce = !StripGlow.On || !Visible || !_health.Visible || _of != of;
+        var atOnce = !StripGlow.Smooth || !Visible || !_health.Visible || _of != of;
         _of = of;
         _life = value;
         _bars = bars;

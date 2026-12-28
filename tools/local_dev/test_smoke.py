@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parents[2]
 STAGE_SETS = ("HERO_STAGES", "ALONE_STAGES", "AWAY_STAGES", "LATE_STAGES", "BATTERY_ALSO")
 STAGE_LISTS = {smoke.STAGES_SOURCE: ("MapSmokeStageNames",), "tools/local_dev/smoke.py": ("STAGE_PASS", "STAGE_NEEDS", *STAGE_SETS)}
 ENVIRON = {"HOME": "/Users/x", "PATH": "/usr/bin", "DOTNET_ROOT": "/sdk", "DAT_ROOT": "/game", "ARC_HD_PACK": "/hd",
-           "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_EXE": "/exe", "VISUAL_PROFILE_TEST_PATH": "/owner/v.json",
+           "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_EXE": "/exe", "GAME_SETTINGS_TEST_PATH": "/owner/g.cfg",
            "LAUNCHER_SETTINGS_TEST_PATH": "/owner/l.json", run_queue.TICKET_ENV: "7", run_queue.KIND_ENV: "window"}
 
 
@@ -169,7 +169,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(command[0], "env")
             dropped = {command[index + 1] for index, part in enumerate(command) if part == "-u"}
             self.assertEqual(dropped, {"DAT_ROOT", "ARC_HD_PACK", "ARC_AREA_MAP_SMOKE_ONLY", "ARCANUM_EXE",
-                                       "VISUAL_PROFILE_TEST_PATH", "LAUNCHER_SETTINGS_TEST_PATH"})
+                                       "GAME_SETTINGS_TEST_PATH", "LAUNCHER_SETTINGS_TEST_PATH"})
             for name in smoke.SETTINGS:
                 self.assertIn(f"{name}_TEST_PATH={self.prefs / step.settings / smoke.settings_file(name)}", command)
             self.assertIn("__GODOT_SHELL_ENV_SET=1", command)
@@ -461,11 +461,12 @@ class PlanTests(unittest.TestCase):
 
     def test_the_launcher_stage_needs_the_launcher_and_the_menu_pass_lines(self) -> None:  # ARC-DEV-3447
         log = self.root / "launcher.log"
-        both = smoke.STAGE_PASS["launcher"] + " {}\n" + smoke.STAGE_PASS["menu"] + " {}\n"
-        log.write_text(both, encoding="utf-8")
+        lines = (smoke.STAGE_PASS["launcher"], *smoke.STAGE_ALSO_PASS["launcher"])
+        self.assertIn(smoke.STAGE_PASS["menu"], lines)
+        log.write_text("".join(line + " {}\n" for line in lines), encoding="utf-8")
         self.assertEqual(smoke.stages_not_run(log, ("launcher",))[0], [])
-        for line in (smoke.STAGE_PASS["launcher"], smoke.STAGE_PASS["menu"]):
-            log.write_text(line + " {}\n", encoding="utf-8")
+        for line in lines:  # each one alone is missed
+            log.write_text("".join(other + " {}\n" for other in lines if other != line), encoding="utf-8")
             self.assertEqual(smoke.stages_not_run(log, ("launcher",))[0], ["launcher"], line)
 
     def test_the_launcher_stage_refuses_an_input_it_would_drop(self) -> None:  # ARC-DEV-3447
