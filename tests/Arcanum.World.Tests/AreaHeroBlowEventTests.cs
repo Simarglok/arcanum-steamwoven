@@ -204,6 +204,18 @@ public sealed class AreaHeroBlowEventTests
     }
 
     [TestMethod]
+    public void What_decides_the_backstab_is_kept_as_it_was_while_the_target_slept()
+    {
+        using var scene = new Scene(RuleMode.Steamwoven, Beside, Beside, standpoint: true);
+        scene.Seat();
+
+        var facts = scene.Host.WokenBeforeHeroCheck(scene.F.A, new(() => false, () => !scene.Asleep))!;
+
+        Assert.IsFalse(scene.Asleep);
+        Assert.IsFalse(facts.TargetPerceivesAttacker(), "asked before the event woke it");
+    }
+
+    [TestMethod]
     public void A_shot_that_flies_meets_the_sleeper_asleep_in_the_check()
     {
         using var scene = new Scene(RuleMode.Steamwoven, Beside, Beside, standpoint: true);

@@ -109,6 +109,7 @@ public partial class ViewerToolsApp
             if (await HoverPointAsync(this, commands[bedKey]) is not { } occupiedPoint) { Require(false, "the occupied bed is under the pointer"); return; }
             point = occupiedPoint;
             HoverAtForSelfTest(point);
+            Require(HoverActionForSelfTest == AreaHoverAction.Attack, $"the hover over the occupied bed shows the attack: {HoverActionForSelfTest}");
             // The same press on the occupied bed names the sleeper and its tile, and takes nobody out (ARC-COMBAT-6470).
             var press = HeldThrowPressAt(point, grid);
             Require(press?.Pressed == sleeper.Row.Key && press?.Tile == host.Tile(npc) && occupancy.Occupant(bedKey) == npc, $"a held item pressed on the occupied bed names the sleeper: {press}");

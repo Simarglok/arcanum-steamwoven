@@ -452,8 +452,6 @@ public enum AreaHeroObjectClickKind
     /// <summary>The object refuses the attack (the refusal in <see cref="AreaHeroObjectClick.Target"/>).</summary>
     Refused,
     Attack,
-    /// <summary>The object is a bed somebody sleeps in: the click attacks the sleeper as a pressed critter (0x4F2C60).</summary>
-    Sleeper,
 }
 
 public sealed record AreaHeroObjectClick(AreaHeroObjectClickKind Kind, AreaObjectAttackTarget? Target = null, AreaObjectRecord? Wall = null)
