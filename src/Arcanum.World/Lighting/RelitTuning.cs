@@ -37,6 +37,8 @@ public sealed record RelitTuning
     /// The most times brighter than the original light leaves it a pixel may get; 0 is no bound. A pixel the original leaves black (the back of a wall in a dark room) stays black, and a bright one does not turn white.
     /// </summary>
     public float Cap { get; init; }
+    /// <summary>The least share of the original's brightness the side turned away from a light keeps.</summary>
+    public float Floor { get; init; }
     /// <summary>The factor of a glow the original light does not hold (the wisps, <see cref="AreaWispGlows"/>): the relit term is all of its light, so it takes neither the surface's numbers nor the cap.</summary>
     public float Glow { get; init; } = 1f;
     /// <summary>The factors on a light's colour by its source (<see cref="LightSourceKinds"/>).</summary>
@@ -54,13 +56,13 @@ public sealed record RelitTuning
 
     /// <summary>
     /// The look of the game: the original light says where it is bright, so little is added to it, and the relief shows from which side it comes. The luminance is read two texels away, so the grain of a large floor stays calm.
-    /// A critter takes less added light than the ground it stands on. Roofs keep the outdoor light alone, as in the original (ledger RF2): the lamps stand under them.
+    /// A critter gets a little more added light than the ground: its shape turns more of it away from the lamps than flat ground does, and it would stand darker than the original shows it. Roofs keep the outdoor light alone, as in the original (ledger RF2): the lamps stand under them.
     /// </summary>
     public static RelitTuning Shipped { get; } = new()
     {
-        Ground = new(.3f, 5f, .3f, 0f, 2), Wall = new(.3f, 3.2f, .8f, .3f, 2), Scenery = new(.3f, 3.2f, .8f, .4f, 2), Item = new(.3f, 3.2f, .8f, .4f, 2), Critter = new(.2f, 3f, .6f, .6f, 2),
+        Ground = new(.3f, 5f, .3f, 0f, 2), Wall = new(.3f, 2.2f, .8f, .3f, 2), Scenery = new(.3f, 2.2f, .8f, .4f, 2), Item = new(.3f, 2.2f, .8f, .4f, 2), Critter = new(.5f, 1.8f, .6f, .6f, 2),
         Roof = default(RelitSurface) with { Reach = 1 },
-        Fire = 1.2f, Lamp = 1f, Magic = 1.2f, Room = .8f, Glow = 1.6f, Cap = 1.8f,
+        Fire = 1.2f, Lamp = 1f, Magic = 1.2f, Room = .8f, Glow = 1.6f, Cap = 1.8f, Floor = .8f,
     };
 
     public RelitSurface Of(RelitSurfaceKind kind) => kind switch
@@ -82,7 +84,7 @@ public sealed record RelitTuning
 
     /// <summary>
     /// <paramref name="tuning"/> with what the environment gives: <c>ARC_RELIGHT_GROUND</c>, <c>_WALL</c>, <c>_SCENERY</c>, <c>_ITEM</c>, <c>_CRITTER</c>, <c>_ROOF</c> = <c>light,relief,bend,bevel,reach</c>, and
-    /// <c>ARC_RELIGHT_FIRE</c>, <c>_LAMP</c>, <c>_MAGIC</c>, <c>_ROOM</c>, <c>_GLOW</c>, <c>_CAP</c> = a number. A value that is not whole or out of range is left out.
+    /// <c>ARC_RELIGHT_FIRE</c>, <c>_LAMP</c>, <c>_MAGIC</c>, <c>_ROOM</c>, <c>_GLOW</c>, <c>_CAP</c>, <c>_FLOOR</c> = a number. A value that is not whole or out of range is left out.
     /// </summary>
     public static RelitTuning FromEnvironment(RelitTuning tuning, Func<string, string?> read)
     {
@@ -93,7 +95,7 @@ public sealed record RelitTuning
         {
             Ground = Surface("GROUND", tuning.Ground), Wall = Surface("WALL", tuning.Wall), Scenery = Surface("SCENERY", tuning.Scenery), Item = Surface("ITEM", tuning.Item),
             Critter = Surface("CRITTER", tuning.Critter), Roof = Surface("ROOF", tuning.Roof),
-            Fire = Factor("FIRE", tuning.Fire), Lamp = Factor("LAMP", tuning.Lamp), Magic = Factor("MAGIC", tuning.Magic), Room = Factor("ROOM", tuning.Room), Glow = Factor("GLOW", tuning.Glow), Cap = Factor("CAP", tuning.Cap),
+            Fire = Factor("FIRE", tuning.Fire), Lamp = Factor("LAMP", tuning.Lamp), Magic = Factor("MAGIC", tuning.Magic), Room = Factor("ROOM", tuning.Room), Glow = Factor("GLOW", tuning.Glow), Cap = Factor("CAP", tuning.Cap), Floor = Factor("FLOOR", tuning.Floor),
         };
     }
 

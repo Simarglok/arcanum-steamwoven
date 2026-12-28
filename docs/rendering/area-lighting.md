@@ -416,8 +416,8 @@ shown view, the 32 nearest the view's centre are uploaded; `AreaRelight.SetView`
 
 The best variant of the experiment is a part of the one **HD** option (ARC-UI-2174: HD Off/On is the interface art, fonts and this lighting together; ARC-RENDER-2076 folded the separate HD lighting row, the `relit look` line of ARC-RENDER-2060, into it; an old `relit look`
 line of `arcanum.cfg` is ignored and left alone). It is in force exactly while the visual profile is HD (`SyncRelitLook` follows the profile every frame: HD
-Off, by the H key too, puts the look out of force and the draw is Legacy byte for byte; [HD lines](terrain-viewer.md)). In force it is the night-weighted mode (`NightAdd`) at the strength **1.6**
-(`AreaRelight.LookStrength`, the experiment's pick; `ARC_RELIGHT_LOOK_STRENGTH` changes it for tuning by eye): terrain, scenery, bodies and the hero take a normal derived per pixel from the sprite's
+Off, by the H key too, puts the look out of force and the draw is Legacy byte for byte; [HD lines](terrain-viewer.md)). In force it is the night-weighted mode (`NightAdd`) with the numbers of `RelitTuning.Shipped` ([below](#relit-look-numbers-by-surface-and-light-source-arc-render-2208); up to ARC-RENDER-2208 one strength of 1.6)
+(`ARC_RELIGHT_LOOK_STRENGTH`, a factor on all of them, 1 by default, is for tuning by eye): terrain, scenery, bodies and the hero take a normal derived per pixel from the sprite's
 luminance and the dynamic point-light term, weighted by how dark the item's own ambient is, so daylight stays Legacy and a dark scene takes the full term. The ambient the weight reads leaves out the carried lights (ARC-RENDER-2298: the shader
 uniform `relight_weight`, from the body's colour before `AddCarried` and the hero's colour without the carried view), because the relit term takes those lights from its own list: a light's carrier
 then counts as dark like the ground round it, not as already lit by its own torch (the weight, and so the term, was zero on the carrier before). Where terrain is drawn as chunks, a terrain texel's neighbourhood is the composed ground, across the borders of the 512 px chunks and of the
@@ -426,7 +426,7 @@ the program is told by `relight_apron`, so no sprite reads the colour under its 
 texture (the seam check of the owner self-test, zoom 1 and the first decimated level). Where terrain is drawn per command (a plan that admits no chunks, or textures over the cap) the
 neighbourhood is still the tile frame, and an HD pack terrain chunk, which has no apron, is flat at its own edge (dormant: no world frames are packed); the channel layers of a mixed chunk share its one HD texture (ARC-RENDER-3452), so they add no edge of their own. A companion body drawn from another map's plan (the moving-body path) takes the weight of the same body without the carried lights when the view has any (ARC-RENDER-4188; before it kept no weight, so its own light counted as already lit), The hero's carried light and the map's
 lights are one list with the view-culling rule above (32 nearest the view's centre). The environment's `ARC_RELIGHT` modes stay as a developer override (when set they win over the look and use
-`ARC_RELIGHT_STRENGTH`). No gameplay luminance, clock or RNG is read or changed (FR-LIGHT-009 and FR-LIGHT-011 untouched).
+the factor `ARC_RELIGHT_STRENGTH`, 1 by default). No gameplay luminance, clock or RNG is read or changed (FR-LIGHT-009 and FR-LIGHT-011 untouched).
 
 *HD frames.* An N-times HD frame has N times the texels over the same drawn size, so its luminance steps are 1/N as big: the relit program gets the item's scale (`relight_scale`, the item's `HdScale`)
 and multiplies the Sobel gain by it, and the silhouette bevel reads its alpha N texels away, so the look matches the 1x look (the Godot-free twin check: `experiments/relight-lab` test
@@ -448,6 +448,41 @@ a smoke's synthetic extras. A light flagged OFF or DARK adds no relit term. Befo
 Legacy lattice moved it; the relit list now reads the posed rectangle (the frame's size and hot spot with the pose's offsets), pushed whenever the animation key changes (not while the lighting is toggled off or a rest holds the light). The radius cap and the culling stay as ARC-RES-2007 set them: of the lights whose disk
 meets the shown view the 32 nearest the view's centre are uploaded (`AreaRelight.SetView`); on the largest installed map (5,083 object lights in k'na tha, 109 nocturnal) only the ones reaching the view count; the cap stays a bound on the shader loop, and the two known edges of the rule (with more than 32 lights in view the hero's torch can be dropped, and lights cut in and out at the 32nd as the view pans, see the experiment's findings) are unchanged and not a new decision of this slice. Legacy is untouched (the Legacy lattice reads the same poses as before). Stage `relight` checks that the relit map lights equal the lit posed placements and, on a map with an animated light, that the list changes when the animation moves it;
 test `Posed_placements_follow_the_animation_pose_for_the_relit_light_list`.
+
+## Relit look: numbers by surface and light source (ARC-RENDER-2208)
+
+The rule of the look: **the original light says where it is bright, where it is dark and of what colour; the relit look adds the shape of the surface**, not a second brightness. All numbers are in one immutable record,
+`RelitTuning` (`Arcanum.World`, `Lighting/RelitTuning.cs`), and `RelitTuning.Shipped` is the look of the game. There is no player setting.
+
+**Surfaces** (`RelitSurfaceKind`, from the drawn command: ground is what belongs to no object; else the art class: walls, doors and windows 1 and 3, lying items 6, critters 2, 12 and 13, everything else scenery; roofs by their place in the draw list).
+A light gives a surface `falloff² x (Light x flat + Relief x (lit - flat))`: `flat` is what a flat surface would get, `lit` what the pixel gets with its normal.
+
+| Number | What it does |
+| --- | --- |
+| `Light` | brightness added to the original's: the pools the look had before |
+| `Relief` | turns the shape of the surface towards and away from the light; its sum over a flat surface is about zero |
+| `Bend`, `Bevel` | how strongly luminance steps and the outline of a sprite bend the normal |
+| `Reach` | how many texels away the steps are read (1 or 2): 2 leaves out the finest grain, which made large floors restless. At most `AreaTerrainChunks.Apron`, now 2, so a chunk's border still has its true neighbours |
+| `Cap` | the most times brighter than the original a pixel gets: what is black there stays black (before, the backs of walls in dark rooms showed specks) |
+| `Floor` | the least share of the original's brightness the side turned away keeps. It darkens all channels by one factor; taken away by channel, a warm light left blue outlines |
+
+Roofs take nothing: in the original they have the outdoor light alone (ledger RF2), and the lamps stand under them.
+
+**Light sources** (`LightSourceKind`, `LightSourceKinds` in `Arcanum.Data`): each kind has a factor on the light's colour, applied at the upload, so it costs the shader nothing. The rule and its sources:
+
+- An object light belongs to an object (`Owner`), and the object's description number (field 22, `mes/description.mes`) names the source in every language: **fire** 31011 Torch, 31008 Fire, 30018 Candlestick, 31009 Candle;
+  **lamp** 31010 Lantern, 15070 Electric Light, 31007, 4026 and 4039 Light.
+- A worn light (`CarriedLightRules`) is **fire**. The game keeps only its size, so a torch and a lantern in the hand cannot be told apart. A critter's saved light is a worn one when it has one of the four colours of LT12, else the
+  creature's own glow, **magic**. A lit eye candy (a spell) is **magic**.
+- A light of the map's sector belongs to no object, so the data do not tell what gives it: a kind of its own, **room**. On the 80 interiors and four main-map windows that is about half of the lights; of the object lights of scenery
+  17 have another description (a stove, a crystal ball) and count as room too.
+- The wisps' glow (ARC-RENDER-2064) is not in the original light at all, so it has its own factor `Glow` and takes neither the surface's numbers nor the cap.
+
+**Tuning by eye:** `ARC_RELIGHT_GROUND`, `_WALL`, `_SCENERY`, `_ITEM`, `_CRITTER`, `_ROOF` = `light,relief,bend,bevel,reach`; `ARC_RELIGHT_FIRE`, `_LAMP`, `_MAGIC`, `_ROOM`, `_GLOW`, `_CAP`, `_FLOOR` = a number (0 to 8).
+Several variants in one run: the night city scene of stage `relight` with `ARC_RELIGHT_SHOTS=1` and `ARC_RELIGHT_VARIANTS="name:GROUND=0.3,5,0.3,0,2;FIRE=1.2|name2:..."` ([reproduce](../research/relighting-experiment.md#reproduce)).
+
+Checks: stage `relight` (every surface at zero is Legacy, each group of numbers changes the picture, no black pixel is lit, none falls below the floor, less than half of the brightness 1.6 added), the ground seam check of the owner self-test
+at the widest reach, `RelitTuningTests`, `ObjectLightTests`. The 32-light list, its selection and the light level the rules read are unchanged.
 
 ## Interior lighting check in Dernholm (ARC-RENDER-4585)
 

@@ -171,6 +171,16 @@ public partial class ViewerToolsApp
                             Look(stand);
                         }
                         else Look(Stand(lamp));
+                        // ARC-RENDER-2208: ARC_RELIGHT_DROP=1 lays what the hero carries on the ground there and steps the hero aside, for a lying item in the picture.
+                        if (OS.GetEnvironment("ARC_RELIGHT_DROP") == "1" && _inventoryHost is { } dropHost)
+                        {
+                            var under = ((AreaGridSession)_worldActor.Session!).State.CommittedCell; var laid = 0;
+                            foreach (var thing in session.QueryHeroKit().Where(k => k.Entity != wielded.Entity).Select(k => k.Entity).ToArray())
+                                if (dropHost.GridMoveItem(session, thing, _areaKitGridMove) is { } facts
+                                    && session.DropHeroItem(session.Version, thing, facts, dropHost.ItemScripts(session), ItemTriggersNow()).Disposition == GameSessionDisposition.Changed) laid++;
+                            GD.Print($"ARC-RENDER-2208 relight-city laid {laid} things at {under}");
+                            AreaSmokePlace(map, AreaSmokeStandable(map, new CellCoord(under.X + 2, under.Y - 1), 3));
+                        }
                         PushAreaAmbient(); await Frames();
                         // ARC-RENDER-2064: ARC_RELIGHT_WISP_SHOTS=1 captures the wisps' glow instead: Legacy with the glow on and off (they must be identical), the relit look (night weighted at the
                         // player's strength) without the glow and with it, and logs the wisp lights standing in reach and the lights the relit upload kept.
@@ -203,6 +213,31 @@ public partial class ViewerToolsApp
                 }
                 GD.Print("ARC-RES-2050 relight-city shots " + System.Text.Json.JsonSerializer.Serialize(new { City = city, Spots = shotSpots.Count + atTiles.Length, Hours = hours, Scenes = shotLog }));
                 GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RES-2050 shots " + city);
+                return;
+            }
+            // ARC-RENDER-2208: ARC_RELIGHT_TIMING=1 only measures the graphics card's time of a frame at the densest spot (the display holds the frame time itself at its own rate), Legacy and the look in turns.
+            if (OS.GetEnvironment("ARC_RELIGHT_TIMING") == "1")
+            {
+                Look(Stand(spots[0].Lamp)); await Frames(); AreaRelight.Tuning = wasTuning; 
+                DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+                var target = GetViewport().GetViewportRid(); RenderingServer.ViewportSetMeasureRenderTime(target, true);
+                var gpu = new Dictionary<AreaRelight.Mode, List<double>> { [AreaRelight.Mode.Off] = [], [AreaRelight.Mode.NightAdd] = [] };
+                for (var turn = 0; turn < 6; turn++)
+                {
+                    var mode = turn % 2 == 0 ? AreaRelight.Mode.Off : AreaRelight.Mode.NightAdd;
+                    AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(12);
+                    for (var i = 0; i < 150; i++)
+                    {
+                        AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        gpu[mode].Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(target));
+                    }
+                }
+                RenderingServer.ViewportSetMeasureRenderTime(target, false);
+                foreach (var times in gpu.Values) times.Sort();
+                GD.Print("ARC-RENDER-2208 relight-city gpu " + System.Text.Json.JsonSerializer.Serialize(gpu.ToDictionary(g => g.Key == AreaRelight.Mode.Off ? "legacy" : "look",
+                    g => new { MedianMs = Math.Round(g.Value[g.Value.Count / 2], 3), P95Ms = Math.Round(g.Value[(int)(g.Value.Count * .95)], 3) })) + " lights=" + AreaRelight.UploadedCount);
+                Require(gpu[AreaRelight.Mode.NightAdd][0] > 0, "the graphics card's time is measured");
+                GD.Print("ARC-RES-1978 native-smoke relight PASS ARC-RENDER-2208 gpu time");
                 return;
             }
             var variants = new (string Name, AreaRelight.Mode Mode, float Strength)[]
@@ -284,6 +319,7 @@ public partial class ViewerToolsApp
             // Frame time at spot a: Legacy and relit (night weighted, 0.6) with the city's real lights in view, 90 frames each, vsync off.
             Look(Stand(spots[0].Lamp)); await Frames();
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            AreaRelight.Tuning = wasTuning; // ARC-RENDER-2208: the frame time is that of the shipped numbers
             async Task<object> Time90(AreaRelight.Mode mode)
             {
                 AreaRelight.SetMode(mode); PushAreaAmbient(); await Frames(6);

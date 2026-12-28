@@ -196,7 +196,7 @@ internal static class AreaRelight
             {
                 var surface = Tuning.Of(kind);
                 _lightImage.SetPixel((int)kind * 2, 2, new Color(surface.Light, surface.Relief, surface.Bend, surface.Bevel));
-                _lightImage.SetPixel((int)kind * 2 + 1, 2, new Color(surface.Reach, Tuning.Cap, 0f, 0f));
+                _lightImage.SetPixel((int)kind * 2 + 1, 2, new Color(surface.Reach, Tuning.Cap, Tuning.Floor, 0f));
             }
             _lightTexture!.Update(_lightImage);
         }
@@ -262,7 +262,7 @@ internal static class AreaRelight
             // The surface: x the light added, y the relief, z the bend of the normal, w the bevel.
             vec4 surface = texelFetch(relight_lights, ivec2(relight_kind * 2, 2), 0);
             if (surface.x == 0.0 && surface.y == 0.0 && mode != 3) return vec4(base, texel.a * alpha);
-            vec2 more = texelFetch(relight_lights, ivec2(relight_kind * 2 + 1, 2), 0).xy;
+            vec3 more = texelFetch(relight_lights, ivec2(relight_kind * 2 + 1, 2), 0).xyz;
             int reach = int(more.x + 0.5);
             // A step read over more texels is as many times larger on a slope: the gain takes that back.
             float gain = surface.z * float(max(relight_scale, 1)) / float(max(reach, 1));
@@ -299,8 +299,10 @@ internal static class AreaRelight
                 float flat_scale = clamp(mean / max(hh[1][1], 0.02), 0.5, 2.0);
                 base = texel.rgb * mix(1.0, flat_scale, relight_params.z) * tint;
             }
-            // The side of a grain turned away from the light loses at most a part of what is there, so no pixel turns black; the cap holds the other end.
-            vec3 shaped = max(base + texel.rgb * sum * w, base * 0.6);
+            // The side turned away from the light: all channels fall by one factor (a warm light taken away by channel would leave blue), at most to the floor, so nothing turns black. The cap holds the other end.
+            vec3 change = texel.rgb * sum * w;
+            float change_lum = rl_lum(change);
+            vec3 shaped = change_lum < 0.0 ? base * max(1.0 + change_lum / max(rl_lum(base), 0.001), more.z) : max(base + change, base * more.z);
             if (more.y > 0.0) shaped = min(shaped, base * more.y);
             return vec4(shaped + texel.rgb * glow * w, texel.a * alpha);
         }

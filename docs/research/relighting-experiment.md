@@ -160,7 +160,7 @@ only a pool, because most city lights are 440 px wide (the difference is small p
 
 - Night weighted at strength 1.6 is the clearest on the street: a lamp lights the cobbles and the wall beside it with the stone's own grain, from the side facing the lamp, where Legacy has
   a flat tint. At 0.6 (add or night) the effect is faint at this size.
-- Indoors the candles and lanterns give a warm directional wash on the floor boards; strong at 1.6, a little patchy on large floor areas.
+- Indoors the candles and lanterns give a warm directional wash on the floor boards; strong at 1.6, a little patchy on large floor areas (settled by [ARC-RENDER-2208](../rendering/area-lighting.md#relit-look-numbers-by-surface-and-light-source-arc-render-2208)).
 - Most Ashbury streets at night are close to black in Legacy (few lights), and relighting cannot add light where there is none: the look needs the light sources, not the normals.
 - De-light 0.6 again only softens the art and is not worth keeping as built.
 - The hero's torch pool in the walk frames is nicer relit: the stones round the hero show the direction of the light.
@@ -294,6 +294,10 @@ The smoke logs `ARC-RES-2000 relight-cycle walk` (the render's numbers per facin
 Full-frame night shots for the owner (ARC-RES-2050): add `--env ARC_RELIGHT_SHOTS=1` (and optionally `--env ARC_RELIGHT_HOURS=20,23,3`) to the city commands. The stage then skips the walk and
 the timing and captures up to three spots at least 700 px apart (each with at least four lit lights within 350 px) at every hour, in Legacy, night 1.0 and night 1.6
 (`<city>-shot-<spot>-h<hour>-<variant>.png`, 1280×800). `ARC_RELIGHT_AT=x,y;x,y` (world tiles) stands near those tiles instead (the nearest standable cell within 2, 5 or 9 cells, else the window's start; spots `at1`, `at2`, ...; the window must still hold lit lights, except under `ARC_RELIGHT_WISP_SHOTS=1`; the wisps were found in the window centred on sector 505,975 with `32340,62389;32379,62519`). ARC-RENDER-2064: `--env ARC_RELIGHT_WISP_SHOTS=1` (with the shots mode and `ARC_RELIGHT_AT`) captures per spot Legacy with the wisp glow on and off, the relit look without and with the glow, and logs the pixel differences (Legacy on/off must be 0), the wisp lights in reach and the lights uploaded; it needs no lit light in the window (the amber and cyan wisps were captured in the window centred on sector 1694,1317 with `108500,84300;108515,84320`, the violet ones as above). In the first runs the ambient colour changed only slightly between the night hours 20, 23 and 3, so the hours differ less than the spots.
+
+Numbers by surface and light source (ARC-RENDER-2208): `--env "ARC_RELIGHT_VARIANTS=name:GROUND=0.3,5,0.3,0,2;FIRE=1.2|name2:..."` with `ARC_RELIGHT_SHOTS=1` captures Legacy, the look before (1.6), the shipped numbers and each
+variant (over the shipped ones); `ARC_RELIGHT_TORCH=1` gives the hero a large light, `ARC_RELIGHT_DROP=1` lays the hero's things on the ground. It works on any lit map with `ARC_RELIGHT_AT`. `ARC_RELIGHT_TIMING=1` (city scene) measures only the
+graphics card's time of a frame, Legacy and the look in turns. The strengths 0.6 to 1.6 of this page stand on `RelitTuning.Experiment`, the numbers of the experiment.
 
 The PNGs under `ARC_RELIGHT_CAPTURE` are derived from the player's art: keep them outside git. The lab:
 `experiments/relight-lab/README.md`.

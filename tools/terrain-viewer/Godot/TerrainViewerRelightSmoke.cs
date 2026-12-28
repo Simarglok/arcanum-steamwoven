@@ -184,6 +184,54 @@ public partial class ViewerToolsApp
             }
 
 
+            // ARC-RENDER-2208: the numbers of the look by surface and light source, at the night hour with the torch worn. Each group changes its own part of the picture, all of them at zero give Legacy, a pixel black in
+            // Legacy stays black, none falls below the floor, and the look adds far less brightness than the one strength of 1.6 before it did.
+            async Task<object> TuningChecks(Image legacy, Image shipped)
+            {
+                var tuning = AreaRelight.Tuning; var strength = AreaRelight.Strength;
+                async Task<Image> With(string name, RelitTuning numbers, float factor)
+                {
+                    AreaRelight.Tuning = numbers; AreaRelight.Strength = factor; AreaRelight.SetMode(AreaRelight.Mode.NightAdd); PushAreaAmbient();
+                    return await Capture("tuning-" + name);
+                }
+                double Extra(Image image)
+                {
+                    double was = 0, now = 0;
+                    for (var y = near.Position.Y; y < near.End.Y; y++)
+                        for (var x = near.Position.X; x < near.End.X; x++) { was += legacy.GetPixel(x, y).Luminance; now += image.GetPixel(x, y).Luminance; }
+                    return now / Math.Max(was, 1e-6) - 1;
+                }
+                try
+                {
+                    var none = default(RelitSurface) with { Reach = 1 };
+                    var nothing = tuning with { Ground = none, Wall = none, Scenery = none, Item = none, Critter = none, Roof = none, Glow = 0f };
+                    var off = Differing(legacy, await With("nothing", nothing, 1f));
+                    Require(off == 0, $"the look with every surface at zero is Legacy ({off} pixels differ)");
+                    var changed = new Dictionary<string, int>();
+                    foreach (var (name, numbers) in new[] { ("ground", tuning with { Ground = none }), ("wall", tuning with { Wall = none }), ("critter", tuning with { Critter = none }), ("fire", tuning with { Fire = 0f }) })
+                    {
+                        changed[name] = Differing(shipped, await With(name, numbers, AreaRelight.LookStrength));
+                        Require(changed[name] > 0, $"the numbers of {name} change the picture");
+                    }
+                    var before = await With("before", RelitTuning.Experiment, 1.6f);
+                    double extra = Extra(shipped), extraBefore = Extra(before); int lit = 0, dark = 0;
+                    for (var y = 0; y < size.Y; y++)
+                        for (var x = 0; x < size.X; x++)
+                        {
+                            Color was = legacy.GetPixel(x, y), now = shipped.GetPixel(x, y);
+                            // One step of 255: a value the Legacy picture rounds to 0 may round to 1 under the cap.
+                            if (was is { R: 0, G: 0, B: 0 } && Math.Max(now.R, Math.Max(now.G, now.B)) > 1.5f / 255f) lit++;
+                            // Two steps of 255 for the rounding of the two pictures.
+                            if (now.Luminance < was.Luminance * tuning.Floor - 2f / 255f) dark++;
+                        }
+                    Require(lit == 0 && dark == 0, $"no black pixel is lit ({lit}) and none falls below the floor ({dark})");
+                    Require(extra < extraBefore / 2, $"the look adds less than half of the brightness the strength 1.6 added ({extra:0.000} of {extraBefore:0.000})");
+                    GD.Print($"ARC-RENDER-2208 relight tuning PASS changed={System.Text.Json.JsonSerializer.Serialize(changed)} extra={extra:0.000} before={extraBefore:0.000}");
+                    return new { Changed = changed, Extra = Math.Round(extra, 3), ExtraBefore = Math.Round(extraBefore, 3) };
+                }
+                finally { AreaRelight.Tuning = tuning; AreaRelight.Strength = strength; AreaRelight.SetMode(AreaRelight.Mode.Off); PushAreaAmbient(); }
+            }
+
             // ARC-RENDER-2060, ARC-RENDER-2076: the player's relit look is a part of HD, at the night hour the loop above left. With HD Off it is Legacy,
             // byte for byte; with it On the look is the night-weighted mode at the look's strength (the same pixels as the developer mode set to that), and Off again gives Legacy back.
             var settingReport = new Dictionary<string, object>();
@@ -229,6 +277,7 @@ public partial class ViewerToolsApp
                 AreaRelight.Strength = wasStrength; AreaRelight.SetMode(AreaRelight.Mode.Off);
                 var lookVsDeveloper = Differing(lookImage, developerImage);
                 Require(lookVsDeveloper == 0, $"the look is the night-weighted mode at the look's strength ({lookVsDeveloper} pixels differ)");
+                settingReport["Tuning"] = await TuningChecks(nightLegacy, developerImage);
                 PushAreaAmbient();
                 Require(!AreaRelight.Look, "HD Off puts the look out of force");
                 var settingOff = Differing(nightLegacy, await Capture("setting-4-off-again"));
