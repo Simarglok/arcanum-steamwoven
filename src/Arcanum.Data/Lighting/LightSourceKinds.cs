@@ -14,10 +14,11 @@ public enum LightSourceKind
 }
 
 /// <summary>
-/// ARC-RENDER-2208: the source kind of a light from the installed data. An object light belongs to an object, and the object's description (field 22, a number of <c>mes/description.mes</c>, so the
-/// language does not matter) names it: 31011 Torch, 31008 Fire, 30018 Candlestick, 31009 Candle; 31010 Lantern, 15070 Electric Light, 31007, 4026 and 4039 Light. A critter's saved light has one of the four
+/// ARC-RENDER-2208: the source kind of a light from the installed data. An object light belongs to an object, and the object's description number (field 22, so the
+/// language does not matter) names it. In the module's <c>mes/gamedesc.mes</c> (numbers from 30000): 31011 Torch, 31008 Fire, 30018 Candlestick, 31009 Candle, 31010 Lantern, 31007 Light; in <c>mes/description.mes</c>:
+/// 15070 Electric Light, 4026 and 4039 Light. The names are those of the Arcanum module; another module may give the numbers from 30000 other names, and its lights then have another factor in the look, nothing more. A critter's saved light has one of the four
 /// colours of a worn light (<see cref="CarriedLightRules.Color"/>, ledger LT12) or is the creature's own glow. Counted on the 80 interiors and four main-map windows (Crash Site, Shrouded Hills, Tarant,
-/// Ashbury): of the object lights of scenery all but about a dozen (a stove, a crystal ball, a pedestal) have a description of the list; the sector lights, about half of the lit ones, have no object.
+/// Ashbury): of the object lights of scenery all but 17 (a stove, a crystal ball, a pedestal) have a description of the list; the sector lights, about half of the lit ones, have no object.
 /// </summary>
 public static class LightSourceKinds
 {

@@ -124,7 +124,7 @@ public sealed record RelitTuning
         {
             Ground = Surface("GROUND", tuning.Ground), Wall = Surface("WALL", tuning.Wall), Scenery = Surface("SCENERY", tuning.Scenery), Item = Surface("ITEM", tuning.Item),
             Critter = Surface("CRITTER", tuning.Critter), Roof = Surface("ROOF", tuning.Roof),
-            Fire = Factor("FIRE", tuning.Fire), Lamp = Factor("LAMP", tuning.Lamp), Magic = Factor("MAGIC", tuning.Magic), Room = Factor("ROOM", tuning.Room), Glow = Factor("GLOW", tuning.Glow), Cap = Factor("CAP", tuning.Cap), Floor = Factor("FLOOR", tuning.Floor),
+            Fire = Factor("FIRE", tuning.Fire), Lamp = Factor("LAMP", tuning.Lamp), Magic = Factor("MAGIC", tuning.Magic), Room = Factor("ROOM", tuning.Room), Glow = Factor("GLOW", tuning.Glow), Cap = Factor("CAP", tuning.Cap), Floor = Math.Min(Factor("FLOOR", tuning.Floor), 1f),
         };
     }
 

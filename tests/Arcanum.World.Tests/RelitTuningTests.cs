@@ -62,6 +62,7 @@ public sealed class RelitTuningTests
         var changed = Read(("ARC_RELIGHT_WALL", "0.5,2,0.25,0,1"), ("ARC_RELIGHT_FIRE", "1.5"), ("ARC_RELIGHT_CAP", "3"));
         Assert.AreEqual(RelitTuning.Shipped with { Wall = new(.5f, 2f, .25f, 0f, 1), Fire = 1.5f, Cap = 3f }, changed);
         Assert.AreEqual(1.5f, changed.Of(LightSourceKind.Fire));
+        Assert.AreEqual(1f, Read(("ARC_RELIGHT_FLOOR", "3")).Floor, "a share of the original's brightness");
     }
 
     [TestMethod]

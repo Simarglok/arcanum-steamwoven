@@ -189,7 +189,7 @@ internal static class AreaRelight
             {
                 var l = LastUploaded[i];
                 _lightImage.SetPixel(i, 0, new Color(l.X, l.Y, Height, l.Radius));
-                _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? Tuning.Glow : 0f));
+                _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? 1f + Tuning.Glow : 0f));
             }
             // ARC-RENDER-2208: the third row holds the numbers of the surface kinds, two texels a kind.
             for (var kind = RelitSurfaceKind.None; kind <= RelitSurfaceKind.Roof; kind++)
@@ -283,8 +283,8 @@ internal static class AreaRelight
                 if (!have) { rl_taps(tex, p, texel, reach, relight_scale, bevel > 0.0, hh, aa); n = rl_normal(hh, aa, gain, bevel); have = true; }
                 vec3 l = normalize(vec3(d, l0.z));
                 float lit = max(dot(n, l), 0.0);
-                // A light the original does not hold (its alpha is the factor) gives all of its own light, any other one only what the surface takes on top.
-                if (c.a > 0.0) glow += c.rgb * (att * att * c.a * lit);
+                // A light the original does not hold (its alpha is 1 and the factor) gives all of its own light, any other one only what the surface takes on top.
+                if (c.a > 0.0) glow += c.rgb * (att * att * (c.a - 1.0) * lit);
                 else sum += c.rgb * (att * att * (surface.x * l.z + surface.y * (lit - l.z)));
             }
             if (!have) return vec4(base, texel.a * alpha);

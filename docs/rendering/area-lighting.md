@@ -471,8 +471,8 @@ Roofs take nothing: in the original they have the outdoor light alone (ledger RF
 
 **Light sources** (`LightSourceKind`, `LightSourceKinds` in `Arcanum.Data`): each kind has a factor on the light's colour, applied at the upload, so it costs the shader nothing. The rule and its sources:
 
-- An object light belongs to an object (`Owner`), and the object's description number (field 22, `mes/description.mes`) names the source in every language: **fire** 31011 Torch, 31008 Fire, 30018 Candlestick, 31009 Candle;
-  **lamp** 31010 Lantern, 15070 Electric Light, 31007, 4026 and 4039 Light.
+- An object light belongs to an object (`Owner`), and the object's description number (field 22) names the source in every language: **fire** 31011 Torch, 31008 Fire, 30018 Candlestick, 31009 Candle;
+  **lamp** 31010 Lantern, 15070 Electric Light, 31007, 4026 and 4039 Light. The numbers from 30000 are in the module's `mes/gamedesc.mes`, the others in `mes/description.mes`; another module than Arcanum may name its own numbers otherwise, which changes only the factor.
 - A worn light (`CarriedLightRules`) is **fire**. The game keeps only its size, so a torch and a lantern in the hand cannot be told apart. A critter's saved light is a worn one when it has one of the four colours of LT12, else the
   creature's own glow, **magic**. A lit eye candy (a spell) is **magic**.
 - A light of the map's sector belongs to no object, so the data do not tell what gives it: a kind of its own, **room**. On the 80 interiors and four main-map windows that is about half of the lights; of the object lights of scenery

@@ -208,13 +208,16 @@ public partial class ViewerToolsApp
                     var off = Differing(legacy, await With("nothing", nothing, 1f));
                     Require(off == 0, $"the look with every surface at zero is Legacy ({off} pixels differ)");
                     var changed = new Dictionary<string, int>();
+                    // Whether a light reaches a wall of this view is asked of the experiment's numbers, not of the look's: a map may show no lit wall (the cave shows some, so it is the map that exercises them).
+                    var experiment = await With("before", RelitTuning.Experiment, 1.6f);
+                    var wallLit = Differing(experiment, await With("before-no-wall", RelitTuning.Experiment with { Wall = none }, 1.6f)) > 0;
                     foreach (var (name, numbers) in new[] { ("ground", tuning with { Ground = none }), ("wall", tuning with { Wall = none }), ("critter", tuning with { Critter = none }), ("fire", tuning with { Fire = 0f }) })
                     {
+                        if (name == "wall" && !wallLit) { GD.Print("ARC-RENDER-2208 relight tuning: no lit wall in this view, its numbers are not checked"); continue; }
                         changed[name] = Differing(shipped, await With(name, numbers, AreaRelight.LookStrength));
                         Require(changed[name] > 0, $"the numbers of {name} change the picture");
                     }
-                    var before = await With("before", RelitTuning.Experiment, 1.6f);
-                    double extra = Extra(shipped), extraBefore = Extra(before); int lit = 0, dark = 0;
+                    double extra = Extra(shipped), extraBefore = Extra(experiment); int lit = 0, dark = 0;
                     for (var y = 0; y < size.Y; y++)
                         for (var x = 0; x < size.X; x++)
                         {
