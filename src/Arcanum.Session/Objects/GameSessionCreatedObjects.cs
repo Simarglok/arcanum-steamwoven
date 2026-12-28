@@ -378,6 +378,8 @@ public sealed partial class GameSessionOwner
     internal IReadOnlyList<MapChangeEdit> CarryCreatedCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination) =>
         CreatedCritterLeaves(travelling, destination) ? CarryLeavingCritterRecords(edits, travelling, destination) : edits;
 
+    private static bool PlaceRecord(MapChangeKey key) => key.Property is CompanionCellProperty or SessionNpcPlacement.Property or SessionNpcOffset.Property;
+
     private MapChangeEdit[] CarryLeavingCritterRecords(IReadOnlyList<MapChangeEdit> edits, IReadOnlyCollection<string> travelling, SessionMapId destination)
     {
         var sources = new Dictionary<string, SessionMapId>(StringComparer.Ordinal);
@@ -393,7 +395,8 @@ public sealed partial class GameSessionOwner
             foreach (var key in rows.Select(row => row.Key).Distinct())
             {
                 var held = rows.Where(row => row.Key == key).ToArray();
-                long? value = stepped.Remove(key, out var newest) ? newest
+                // A place is a cell of the map it was recorded on: without the step's own (the companion group had not taken the critter in yet) it is dropped, and the object's cell, its arrival, stands (ARC-WORLD-6229).
+                long? value = stepped.Remove(key, out var newest) ? newest : PlaceRecord(key) ? null
                     : (held.Where(row => row.Map == source).Concat(held.Where(row => row.Map == destination)).Concat(held)).First().Value;
                 if (ObjectStateVocabulary.Mobile(key))
                 {

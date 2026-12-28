@@ -122,6 +122,10 @@ public sealed class FallenCompanionCell6228Tests
         Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(made, new LifeFacts(), default)).Disposition);
         Assert.AreEqual(1, host.Regroup(scene));
         Assert.IsTrue(host.Scene.Npcs.Any(n => n.Entity == made));
+        // With ARC-WORLD-6229: the body lies on its death cell for a host built anew, and on the cell it is pulled to after it.
+        Assert.AreEqual(Died, f.Build(f.Scene(0, Sector(0, 0), [npc])).Tile(made));
+        Changed(f.Session.RecordNpcPlace(f.Session.Version, new(Map), made, Pulled, NeighborDirection.YPlus).Disposition);
+        Assert.AreEqual(Pulled, f.Build(f.Scene(0, Sector(0, 0), [npc])).Tile(made));
     }
 
     [TestMethod]
@@ -137,7 +141,7 @@ public sealed class FallenCompanionCell6228Tests
     }
 
     [TestMethod]
-    public void A_created_critter_keeps_both_records_and_an_npc_without_a_companion_cell_only_its_own()
+    public void A_created_critter_and_an_npc_without_a_companion_cell_keep_the_hosts_record_only()
     {
         using var f = Open();
         var made = f.Session.CreateObject(f.Session.Version, SessionCreatedKind.Critter, 28359, new(Map), Stored).Object!.Entity;
@@ -145,7 +149,7 @@ public sealed class FallenCompanionCell6228Tests
         Changed(f.Session.RecordNpcPlace(f.Session.Version, new(Map), made, Pulled, NeighborDirection.YPlus).Disposition);
         Changed(f.Session.RecordNpcPlace(f.Session.Version, new(Map), f.A, Pulled, NeighborDirection.YPlus).Disposition);
         var place = SessionNpcPlacement.Encode(Pulled, NeighborDirection.YPlus);
-        Assert.AreEqual((place, (long?)place), Recorded(f.Session, made));
+        Assert.AreEqual(((long?)null, (long?)place), Recorded(f.Session, made));
         Assert.AreEqual(((long?)null, (long?)place), Recorded(f.Session, f.A));
     }
 
