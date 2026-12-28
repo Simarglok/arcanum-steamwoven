@@ -512,6 +512,7 @@ public partial class ViewerToolsApp
             if (_prepareTask is { } preparing) await preparing;
             // The launcher's HD Off: the game has no switch and nothing of HD in it. (ARC-UI-6534)
             Require(System.Environment.GetEnvironmentVariable("ARC_HD_PACK") is { Length: > 0 } || !_hdSwitchOffered && !InterfaceHd.Enabled && InterfaceHd.Pack is null && _canvas?.HdSource?.Pack is null && !StripGlow.On, "HD Off started the pure Original look");
+            Require(panel._effects.Sample is null, "the sample of the tab went with the launcher");
             Require(!panel.IsOpen && _ruleMode == RuleMode.Original && _arguments?.GameRoot is not null, "Play started the main map under Original");
             var path = LauncherSettingsPath();
             if (path is not null)

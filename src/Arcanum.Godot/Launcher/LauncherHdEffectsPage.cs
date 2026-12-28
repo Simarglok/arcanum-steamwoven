@@ -21,13 +21,15 @@ public partial class LauncherHdEffectsPage : VBoxContainer
     /// <summary>The player chose other settings of this page.</summary>
     public event Action<HdEffects>? Chosen;
 
-    /// <summary>The live sample of the strip, hidden while there is nothing to draw it from.</summary>
-    internal LauncherStripSample Sample { get; }
+    private readonly HBoxContainer _glowRow;
+
+    /// <summary>The live sample of the strip, made when the page first shows it and hidden while there is nothing to draw it from.</summary>
+    internal LauncherStripSample? Sample { get; private set; }
 
     public LauncherHdEffectsPage()
     {
         Name = "HdEffectsPage";
-        var glow = new HBoxContainer { Name = "Glow" };
+        var glow = _glowRow = new HBoxContainer { Name = "Glow" };
         glow.AddThemeConstantOverride("separation", 24);
         AddChild(glow);
         var rows = new VBoxContainer { Name = "GlowRows" };
@@ -39,7 +41,6 @@ public partial class LauncherHdEffectsPage : VBoxContainer
         Row(rows, "Health", "Health column:", OffOn, ShortButton, true, effects => effects.HealthColumn ? 1 : 0, (effects, at) => effects with { HealthColumn = at == 1 });
         Row(rows, "Fatigue", "Fatigue column:", OffOn, ShortButton, true, effects => effects.FatigueColumn ? 1 : 0, (effects, at) => effects with { FatigueColumn = at == 1 });
         Row(rows, "Smooth", "Levels change smoothly:", OffOn, ShortButton, true, effects => effects.SmoothLevels ? 1 : 0, (effects, at) => effects with { SmoothLevels = at == 1 });
-        glow.AddChild(Sample = new LauncherStripSample { SizeFlagsHorizontal = SizeFlags.ExpandFill | SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkCenter });
         AddChild(new Control { CustomMinimumSize = new Vector2(0, GroupGap) });
         AddChild(Heading("Light of the world"));
         Row(this, "GroundLight", "Ground and floors:", Looks, LongButton, false, effects => (int)effects.GroundLight, (effects, at) => effects with { GroundLight = (RelitLook)at });
@@ -62,6 +63,22 @@ public partial class LauncherHdEffectsPage : VBoxContainer
         var row = LauncherPanel.MakeChoiceRow(name, label, Dark, choices, at => Chosen?.Invoke(choose(_shown, at)), LabelWidth, width);
         _rows.Add((row, chosen, ofGlow));
         into.AddChild(row);
+    }
+
+    /// <summary>The sample with the art of the game folder of <paramref name="module"/>.</summary>
+    internal void ShowSample(string? module)
+    {
+        if (Sample is null) _glowRow.AddChild(Sample = new LauncherStripSample { SizeFlagsHorizontal = SizeFlags.ExpandFill | SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        Sample.Show(module);
+    }
+
+    /// <summary>The screen closed: the sample goes with its picture, art and handlers.</summary>
+    internal void DropSample()
+    {
+        if (Sample is not { } sample) return;
+        Sample = null;
+        _glowRow.RemoveChild(sample);
+        sample.QueueFree();
     }
 
     /// <summary>Shows the settings; the rows of a glow that is off, and everything while <paramref name="busy"/>, take no choice.</summary>

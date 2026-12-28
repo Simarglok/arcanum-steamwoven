@@ -44,6 +44,8 @@ public sealed class LauncherHdSettings
         panel._effects.Chosen += ChooseEffects;
         panel._pages.Turned += Apply;
         panel.HdPackRequested += ChoosePack;
+        panel.Rendered += () => { if (panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another game folder, or one that is ready now
+        panel.Closed += () => { panel._effects.DropSample(); _pack = null; }; // the game opens its own pack
     }
 
     /// <summary>Shows the settings with the note on the pack.</summary>
@@ -110,7 +112,7 @@ public sealed class LauncherHdSettings
         if (_pack is not { } known || known.Source != settings.HdPackSource || known.Path != settings.HdPackPath) _pack = known = (settings.HdPackSource, settings.HdPackPath, _port.Pack());
         InterfaceHd.Configure(known.Pack, true);
         StripGlow.Configure(settings.HdEffects, settings.HdInterface);
-        _panel._effects.Sample.Show(_port.Module());
+        _panel._effects.ShowSample(_port.Module());
     }
 
     private void ChoosePack(HdPackSourceMode mode)

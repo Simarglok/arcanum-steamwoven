@@ -3878,7 +3878,7 @@ never reads, writes or deletes the player's saved
 viewer files: the app marks the process automated before it reads any setting (`ViewerAutomatedStorage`). Each store
 then picks its path by `ViewerStoragePaths.Choose` (Core): an explicit test path wins
 (`WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH`, `WORLD_DIAGNOSTIC_ZOOM_TEST_PATH`, and as before `ALWAYS_RUN_TEST_PATH`,
-`VISUAL_PROFILE_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `GAME_SETTINGS_TEST_PATH`, `ARC_HD_BUDGET_PATH`); otherwise an automated run uses a fresh
+`AUDIO_VOLUMES_TEST_PATH`, `GAME_SETTINGS_TEST_PATH`, `ARC_HD_BUDGET_PATH`); otherwise an automated run uses a fresh
 temporary folder of its own process (`arcanum-viewer-automated-<pid>-<id>` under the system temporary folder, deleted when
 the viewer app exits); only an ordinary run uses the `user://` file. Per setting:
 
@@ -3919,7 +3919,7 @@ The first ordinary start after this change moves the settings of the files the v
 `audio_volumes_v1.json`, `always_run_v1.json`, `visual_profile_v1.json`, `launcher_v1.json`, in `user://`) into `arcanum.cfg`, once, only
 when `arcanum.cfg` does not exist yet (`ViewerSettingsFile.UserFile`, `ViewerSettingsMigration`): each old file is read by its own old codec,
 an invalid one is skipped, and the old files stay where they are, unread and unchanged (the player may delete them). The test variables
-`GAME_SETTINGS_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `ALWAYS_RUN_TEST_PATH`, `VISUAL_PROFILE_TEST_PATH` and `LAUNCHER_SETTINGS_TEST_PATH`
+`GAME_SETTINGS_TEST_PATH`, `AUDIO_VOLUMES_TEST_PATH`, `ALWAYS_RUN_TEST_PATH` and `LAUNCHER_SETTINGS_TEST_PATH`
 keep their names and each now names a settings file; an automated run without one has no file. **Not in the file** (own files, own
 owners): the WORLD diagnostic's input and zoom preferences (`world_diagnostic_*_v1.json`, development diagnostics with their own validation),
 the HD device budget (`hd_budget_v1.json`, a measurement, not a setting) and the labs' files. Checks: `ArcanumConfigTests`,

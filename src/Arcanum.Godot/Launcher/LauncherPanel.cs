@@ -64,6 +64,8 @@ public partial class LauncherPanel : CanvasLayer
     internal bool _busy;
     private bool _rendering;
     public event Action<int>? CandidateRequested;
+    /// <summary>The screen was shown with its present state; the screen was closed.</summary>
+    internal event Action? Rendered, Closed;
     public event Action<string>? FolderChosen;
     public event Action<RuleMode>? RulesRequested;
     public event Action<bool>? ShowAtStartRequested;
@@ -405,6 +407,7 @@ public partial class LauncherPanel : CanvasLayer
             RenderHd(); RenderUpdate();
         }
         finally { _rendering = false; }
+        Rendered?.Invoke();
         FocusFirst();
         ResizePanel();
     }
@@ -412,6 +415,7 @@ public partial class LauncherPanel : CanvasLayer
     public void CloseView()
     {
         Hide();
+        Closed?.Invoke();
         foreach (var child in _candidates.GetChildren()) { _candidates.RemoveChild(child); child.QueueFree(); }
     }
 

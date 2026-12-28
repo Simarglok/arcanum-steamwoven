@@ -20,7 +20,7 @@ public partial class ViewerToolsApp
         require(Stored() == HdEffects.Defaults, "the effects are at their defaults");
         await Press("TabHdEffects");
         require(pages.Shown == 1 && page.IsVisibleInTree() && !panel._rules.IsVisibleInTree() && Named("Play").IsVisibleInTree(), "the tab turns the page, Play stays");
-        require(!page.Sample.Visible && Named("Strength1").Disabled && Named("Smooth0").Disabled && !Named("GroundLight1").Disabled, "no sample without a kit; the rows of a glow that is off take no choice");
+        require(page.Sample is not { Visible: true } && Named("Strength1").Disabled && Named("Smooth0").Disabled && !Named("GroundLight1").Disabled, "no sample without a kit; the rows of a glow that is off take no choice");
         await Press("Glow1");
         require(Stored() == HdEffects.Defaults with { Glow = true } && StripGlow.On && !Named("Strength1").Disabled && Named("Strength1").ButtonPressed, "the glow is on at Medium");
         var expected = HdEffects.Defaults with { Glow = true };
@@ -97,15 +97,15 @@ public partial class ViewerToolsApp
             System.IO.Directory.CreateDirectory(folder);
             require(image.SavePng(System.IO.Path.Combine(folder, $"{name}-{image.GetWidth()}x{image.GetHeight()}.png")) == Error.Ok, "a picture of the launcher is saved");
         }
-        async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); var sample = panel._effects.Sample; if (sample.Visible) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
-        byte[] Sample() { using var image = panel._effects.Sample._picture.GetTexture().GetImage(); return image.GetData(); }
+        async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); if (panel._effects.Sample is { Visible: true } sample) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
+        byte[] Sample() { using var image = panel._effects.Sample!._picture.GetTexture().GetImage(); return image.GetData(); }
         var glow = HdEffects.Defaults with { Glow = true };
         try
         {
-            foreach (var wanted in folder is { Length: > 0 } ? new Vector2I[] { new(1280, 800), new(1920, 1080) } : [window.Size])
+            foreach (var wanted in folder is { Length: > 0 } ? new Vector2I[] { new(1280, 800), new(1920, 1080) } : [new(1280, 800)])
             {
-                // The pictures have the asked size on any monitor.
-                if (folder is { Length: > 0 }) (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, wanted);
+                // The asked size on any monitor.
+                (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, wanted);
                 await Frames(10);
                 panel._pages.Turn(0);
                 panel.HdForSelfTest(false);
@@ -114,9 +114,12 @@ public partial class ViewerToolsApp
                 await Shot("settings");
                 panel._pages.Turn(1);
                 require(panel._pages.Shown == 1, "the tab opens");
-                if (SteamwovenKitStore.Root is null) { require(!panel._effects.Sample.Visible, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
-                for (long until = 0; !panel._effects.Sample.Visible && SmokeWaiting(ref until);) await Frames(1);
-                require(panel._effects.Sample.Visible, "the sample shows over the kit and the game's art");
+                if (SteamwovenKitStore.Root is null) { require(panel._effects.Sample is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
+                for (long until = 0; panel._effects.Sample is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
+                require(panel._effects.Sample is { Visible: true }, "the sample shows over the kit and the game's art");
+                await Frames(3);
+                var (_, content, view) = panel.LayoutForSelfTest();
+                require(content.X <= view.X && content.Y <= view.Y, $"the tab with its sample is not cut at {wanted}: lines {content}, shown {view}");
                 for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await Frames(1);
                 await Effects(HdEffects.Defaults);
                 var off = Sample();
@@ -132,6 +135,13 @@ public partial class ViewerToolsApp
                 }
                 await Effects(glow with { Lamps = false, HealthColumn = false, FatigueColumn = false });
                 require(Sample().AsSpan().SequenceEqual(off), "a glow with no part on is the strip without light");
+                // A game folder that became ready while the tab is open (the end of an install): the next state of the screen brings the sample.
+                var sample = panel._effects.Sample!;
+                sample.Show(null);
+                require(!sample.Visible, "no sample without a game folder");
+                panel.Render(_launcher!);
+                for (long until = 0; !sample.Visible && SmokeWaiting(ref until);) await Frames(1);
+                require(sample.Visible, "the sample comes with the folder");
             }
         }
         finally

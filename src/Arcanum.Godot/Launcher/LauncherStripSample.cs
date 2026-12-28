@@ -28,7 +28,7 @@ public partial class LauncherStripSample : HBoxContainer
     // The pack's pictures of the columns are made for the sample's size.
     private readonly AreaDeviceScale _healthScale, _fatigueScale;
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
-    private string? _module;
+    internal string? _module;
     private double _age;
     internal int _turn;
 
