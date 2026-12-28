@@ -48,6 +48,8 @@ An NPC and a container take the original's weight and grid room test (ARC-UI-257
 
 An item given in the loot window is refused by a body that cannot carry it and by a body, container or junk pile without a free place; it stays with the hero, who reads the line of `item.mes` (ARC-UI-6252, [ledger](../../research/ledger/ARC-UI-6252.md)).
 
+An item the hero cannot take there stays with the holder and the hero reads the line too (ARC-UI-6490, [ledger](../../research/ledger/ARC-UI-6490.md)).
+
 ## Left
 
 ## Documents

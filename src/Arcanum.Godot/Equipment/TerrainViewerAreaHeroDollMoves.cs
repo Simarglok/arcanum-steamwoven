@@ -43,7 +43,7 @@ public partial class TerrainViewerApp
             PickPocketAttempt(PickPocketDirection.Steal, item);
             return;
         }
-        var looted = _inventoryHost.Loot(session, holder, item);
+        var looted = AreaLootMoves.Take(session, _inventoryHost, holder, item);
         GD.Print($"ARC-UI-1925 take-wear loot item={item} slot={slot} disposition={looted.Disposition} failure={looted.Failure}{InsertScriptLog(looted)}");
         if (!AreaInventoryHost.Moved(looted)) { RenderHeroDollMove(holder, $"not taken: {AreaInventoryHost.NotMoved(looted)}"); return; }
         var (result, message) = WearHeroItem(session, item, slot, name);
