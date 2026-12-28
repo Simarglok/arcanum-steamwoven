@@ -168,7 +168,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/` and `archive/ARC-UI-6195/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/` and `archive/ARC-UI-6196/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -186,6 +186,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Jackets and undershirts ([#6193](https://github.com/Simarglok/arcanum-steamwoven/issues/6193)) | 23: 11 drawn, 12 by rule | none |
 | Robes, dresses, barbarian clothes ([#6194](https://github.com/Simarglok/arcanum-steamwoven/issues/6194)) | 24 and 26 further colours of the robes: 2 by the pilot (dress 2167), 19 drawn, 3 by script, the colours by script | none |
 | Suits ([#6195](https://github.com/Simarglok/arcanum-steamwoven/issues/6195)) | 24: 5 drawn, 19 by rule or script | none |
+| Helmets, hats, glasses, boots ([#6196](https://github.com/Simarglok/arcanum-steamwoven/issues/6196)) | 28: 2419 by the pilot, 26 drawn, the worn-out boots 2609 from the boots 2605 | none |
+| Shields and gloves ([#6197](https://github.com/Simarglok/arcanum-steamwoven/issues/6197)) | 25 and three further colours of 2510: 24 drawn, 2506 and the colours by rule or script | none |
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
@@ -239,3 +241,13 @@ Robes, dresses, barbarian clothes and suits:
 - **Robes in other colours**: the tool's palette rule left hard patches in the lights of the cloth, so they were made with light-to-colour curves, cloth and trim apart.
 - **Specks of the original can be meant**: the pinkish spots on the shirt of the worn brown suits (2163, 2168, 2169) were taken out as slips of the palette and came back as soft stains on the owner's word. Name such specks on the sheet before taking them out.
 - **One rendering, several items**: the worn robe 2100 is the worn 2102 without its red, with the cuffs of its own drawing; the barbarian sets 2143 and 2144 are 2142 with another mail.
+
+Helmets, hats, glasses, boots, shields and gloves:
+
+- **Moderation** refused none; 52 requests for 50 drawn pictures (up to four more in a batch cut off by a time limit and run again). The boots 2604 were drawn twice because the embroidery was too poor, the chain gloves 2504 because their rings could not be told apart.
+- **Say the size of the rings**: "very small rings" gave the chain gloves a crackle without rings. "About twelve rings side by side across the sleeve and three across a finger" gave mail that reads as mail. The owner still refused it: lacy, with black holes. The accepted mail was laid by a script from the rings of the accepted shirt 2060, made smaller, with dark metal between them and the light of the original by place; the cuffs stay as painted.
+- **"Corroded iron" came as a honeycomb** on the plates of the shield 2300; the plates were calmed and got irregular pits by a script of the task.
+- **A ripple is not a hair line**: the dark fans of the shield 2303 were drawn as hair lines with pin heads. A script of the task made them anew, only inside the fans, so that the edges of rays and petals stay as painted. Its first version, straight steel ribs, the owner refused as another pattern. The accepted one has rows of small steel plates on both sides of a black axis, with width, length and lights measured in the mean of all the fans of the original: average the repeats of a pattern before naming it. For 2303 and 2504 `words.json` keeps the words that were drawn, not the accepted pattern: change them before a new request.
+- **Round shields** follow the steps of the original's pixels: the radius of the outline was smoothed over the angle by a script (2300, 2302).
+- **The recolour rule leaves rainbow patches on polished metal** (2506 from 2505). There the light and shade came from the new picture and the colours, smoothed over about one unit, from the game's own picture.
+- **Matt leather**: hairs, pale seams and stitches off, the shine pulled to the original, then fine pores of about half a master pixel. Coarser grain passes the check too, but looks like wool.

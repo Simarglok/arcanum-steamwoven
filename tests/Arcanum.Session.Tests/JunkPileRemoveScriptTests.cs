@@ -31,7 +31,7 @@ public sealed class JunkPileRemoveScriptTests
 
     // Two seed items the hero picks up and drops on one cell (a pile of two), with the apple's remove-item script; the NPC and a chest-less map.
     private static SessionMapInventorySeed Seed() => new(
-        [new("npc", SessionHolderKind.Npc, false, false, [], []), new("pile", SessionHolderKind.Container, false, false, [], ["rag", "bone"])],
+        [new("npc", SessionHolderKind.Npc, false, false, [], []), new("pile", SessionHolderKind.Container, false, false, [], ["rag", "bone"]) { JunkPile = true, PileCell = PileCell }],
         [
             new SessionSeedItem("apple", Facts(SessionItemType.Food, 3600, scripts: SessionScriptPoint.RemoveItem), new CellCoord(90, 200)),
             new SessionSeedItem("cup", Facts(SessionItemType.Generic, 5650), new CellCoord(91, 200)),
@@ -211,5 +211,31 @@ public sealed class JunkPileRemoveScriptTests
         Assert.AreEqual(GameSessionDisposition.Changed, done.Disposition, "a pickup cannot be taken back: the pile goes without the script");
         Assert.AreEqual(SessionObjectCondition.Destroyed, bare.QueryObject(MapPile()).Condition);
         Assert.IsFalse(ReadFlag(bare, 3) == true);
+    }
+
+    [TestMethod]
+    public void A_given_item_a_map_pile_releases_runs_its_script_at_the_close_and_after_a_decay()
+    {
+        foreach (var close in new[] { true, false })
+        {
+            using var owner = Owner();
+            var host = Hosted(owner, "rag");
+            foreach (var item in new[] { "rag", "bone" }) Assert.AreEqual(GameSessionFailure.None, owner.LootItem(owner.Version, "pile", item, Accept, host).Failure);
+            void Give(string item) => Assert.AreEqual(GameSessionFailure.None, owner.GiveItemToContainer(owner.Version, "pile", item, Accept, null, host).Failure);
+            if (!close) Give("bone");
+            Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, 1000, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+            Give("rag");
+            var lines = Standing(owner, host);
+            if (close) Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (owner.CloseMapJunkPile(owner.Version, MapPile()) is var closed ? closed.Disposition : default, closed.Failure));
+            else
+            {
+                Assert.AreEqual(ClockMutationDisposition.Changed, owner.AdvanceGameTime(owner.QueryClockSnapshot().Token, ItemDecayRules.DelayMs - 1000, ClockAdvanceReason.OrdinaryAdvance).Disposition);
+                Assert.AreEqual("bone", owner.ProcessEvents(new World(host)).Decays.Single().Entity);
+            }
+            CollectionAssert.AreEqual(new[] { $"line 2 of {RemoveScript}" }, lines);
+            Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObject(MapPile()).Condition);
+            Assert.AreEqual(PileCell, owner.QueryMapInventory(Exterior)!.Ground.Single(lying => lying.Item.Entity == "rag").Cell);
+            Assert.AreEqual("rag", owner.QueryItemDecays().Single().Entity);
+        }
     }
 }

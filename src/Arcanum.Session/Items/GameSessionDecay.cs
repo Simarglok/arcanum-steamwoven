@@ -87,6 +87,7 @@ public sealed partial class GameSessionOwner
             // ARC-SCRIPT-2759 (ledger BS3g, ID3, IDD1): the object destroy (0x43CCA0) runs the item's destroy point (2) first; an answer 0, or a run that did not
             // apply, keeps the item where it lies. The handler does nothing after the destroy and the fired event is gone (the original schedules no other), so a kept
             // item lies on with no decay event, as it does after a move that scheduled none (ID9). The point may itself have deleted the item (its nested destroy wrote the state).
+            var pile = _mapPiles.PileOf(map, entity.Code);
             if (_itemDestroyGate is { } gate && !_durability.Destroyed.Contains(entity.Code))
             {
                 var allowed = gate(entity.Code);
@@ -96,10 +97,11 @@ public sealed partial class GameSessionOwner
                     _passDecays?.Add(new(firing.Event, map, entity.Code, step) { Kept = true });
                     return GameEventHandlerOutcome.Completed;
                 }
-                if (_durability.Destroyed.Contains(entity.Code)) { Revise(); _passDecays?.Add(new(firing.Event, map, entity.Code, step)); return GameEventHandlerOutcome.Completed; }
             }
-            DestroyObject(entity.Code);
+            if (!_durability.Destroyed.Contains(entity.Code)) DestroyObject(entity.Code);
             Revise();
+            // The same check for a pile of the map's data (JP5, JP9), a map change that takes a revision of its own.
+            if (pile is { } left) DissolveMapJunkPile(Version, left.Target, left.Seed, left.Holder, null, refuse: false);
         }
         _passDecays?.Add(new(firing.Event, map, entity.Code, step) { Postponed = postponed });
         return GameEventHandlerOutcome.Completed;

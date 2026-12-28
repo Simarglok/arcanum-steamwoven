@@ -631,6 +631,10 @@ public sealed class AreaInventoryHost
     /// <summary>ARC-UI-2138: an NPC as the wearer of the wear test 0x464D20 (race, gender, crippled arms, in its current life state), the host's part, without the session's spell flags: a wear test asks <see cref="NpcWearerNow"/>; null: the host does not know it (the item goes back).</summary>
     public Func<SessionMapId, string, Arcanum.Simulation.Equipment.EquipmentWearer?>? NpcWearerFacts { get; set; }
 
+    /// <summary>What the NPC's own wield reads (<see cref="AreaRestockHost.Wielder"/>): a release on a slot of its doll (<see cref="AreaHolderWear"/>) asks it for the facts of what the NPC wears without a row, a starting or made item the hero gave,
+    /// and for the art test; null while unset or when the host does not know the NPC.</summary>
+    public Func<SessionMapId, string, SessionNpcWielder?>? NpcWielder { get; set; }
+
     /// <summary>ARC-UI-2138, ARC-MAGIC-5580: <see cref="NpcWearerFacts"/> with the no-wear form the session's spell flags hold (<see cref="GameSessionOwner.NpcWearerNow"/>), asked before a hero's item is sold onto a slot of a merchant's or a follower's doll; null as there.</summary>
     public Arcanum.Simulation.Equipment.EquipmentWearer? NpcWearerNow(GameSessionOwner session, SessionMapId map, string npc)
     {

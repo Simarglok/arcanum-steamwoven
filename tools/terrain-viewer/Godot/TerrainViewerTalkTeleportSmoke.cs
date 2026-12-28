@@ -47,7 +47,7 @@ public partial class ViewerToolsApp
             Require(!ConversationOpen && conversation.ReactionOpen is null, "the change of map ended the open conversation and closed its reaction slot");
             // The hero is on another map now: the second move runs from its host, with no window open.
             Require(_conversationHost is { } arrivedHost && _mapTransfers is not null, "the new map has a conversation host and transfers");
-            var withoutDialog = await RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, Require);
+            var withoutDialog = await RunFateOverMapChangeAsync(() => RunTalkTeleportAsync(_conversationHost!, TalkTeleportToMain, Require), Require);
             // ARC-SCRIPT-3603 (ledger IV59-IV61): the hero stands on the main map again: the same teleports with the inventory, barter and loot windows open.
             var windows = await RunWindowTeleportsAsync(Require);
             // ARC-SCRIPT-3630: under the Esc menu, the options screen and the save and load lists.

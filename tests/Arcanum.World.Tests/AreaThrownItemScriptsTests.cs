@@ -33,7 +33,7 @@ public sealed class AreaThrownItemScriptsTests
     private static readonly SessionItemKind Gadget = new(SessionItemType.Generic, 15086, 7001, 15086);
     private static readonly SessionItemKind Plain = new(SessionItemType.Generic, 15087, 7002, 15087);
 
-    private sealed class OpenMap : IDropMap
+    internal sealed class OpenMap : IDropMap
     {
         private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
         public CellCoord? Step(CellCoord from, int rotation) => rotation == 8 ? from : new(from.X + Offsets[rotation].X, from.Y + Offsets[rotation].Y);
@@ -200,7 +200,7 @@ public sealed class AreaThrownItemScriptsTests
                 CritterScript is null ? null : _ => Critter("oid:critter:1", cell), Tile);
             var items = AreaScriptEmptyWorld.World with { PcCell = () => PcCell ?? new(cell.X + 1, cell.Y),
                 Item = prototype => prototype == GadgetScriptNumber - AreaPrototypeItems.PrototypeOffset ? new AreaPrototypeItem(Gadget, 0x1234, new(1)) : null, DropMap = () => new OpenMap(),
-                HeroTeleportRefusal = _ => null, RequestHeroTeleport = Teleported.Add, Kill = obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
+                HeroTeleportRefusal = _ => null, RequestHeroTeleport = Teleported.Add, Critter = _ => CritterPrototypes, Vitals = _ => new AreaScriptVitals(40, 40, 20, 20, 0), Kill = obj => { Killed.Add(obj); OnKill?.Invoke(obj); return true; },
                 CreatedRow = entity => session.QueryCreatedObject(entity) is { } made ? Critter(entity, made.Cell) : null };
             Use ??= new AreaUseScriptHost(session, Map, Npcs, [], content, items) { PrototypeComplexity = _ => 0 };
             return new AreaThrownItemScripts(session, new AreaItemScriptHost(session, [], content), world, Use).Run(point, item, cell, target);
@@ -1043,9 +1043,11 @@ public sealed class AreaThrownItemScriptsTests
 
     // ARC-SCRIPT-4373 (ledger IAT20): a thrown item's run is an immediate run of the use host. On main its effects were applied together at the finish, the state groups before the object states, and the interpreter's overlays were written.
     // An NPC of the shown map for the extra object of a throw (the target a kill names).
-    private static string AddTarget(Rig rig, CellCoord near)
+    private static string AddTarget(Rig rig, CellCoord near, int dyingScript = 0)
     {
         var npc = AreaAiHostRebindTests.NpcWith(new("npc", Map, AreaSourceKind.Mobile, null, 0, 0, "5001", 0), new(near.X + 2, near.Y), (1, 1));
+        if (dyingScript != 0)
+            npc = npc with { EffectiveFields = [.. npc.EffectiveFields.Where(f => f.Slot != 31), new AreaFieldValue(31, AreaPresence.Array, AreaValueOrigin.Instance, null, [new AreaSparseElement(ScrPoint.Dying, [0, 0, dyingScript])], null)] };
         rig.Npcs.Add(npc);
         return AreaUseScriptHost.EntityId(npc);
     }
@@ -1112,6 +1114,32 @@ public sealed class AreaThrownItemScriptsTests
             Assert.AreEqual(AreaThrownItemOutcome.Stopped, ran.Outcome, ran.Detail);
             Assert.AreEqual(1, rig.Killed.Count, "the kill applied at its line before the refused transform (IAD4)");
             Assert.IsNull(ran.Critter);
+            return 0;
+        });
+    }
+
+    // The item kills its target, whose dying script transforms it (and has the new critter follow the hero); then the item transforms itself. Each transform is its own host's.
+    [TestMethod]
+    public void A_target_whose_dying_script_transforms_it_becomes_its_critter_and_the_item_its_own()
+    {
+        WithRig(KillStoryTransformScript, (session, rig) =>
+        {
+            var target = AddTarget(rig, session.QueryPlacedItems().Single().Cell, PetScript);
+            string? nested = null;
+            rig.OnKill = obj =>
+            {
+                var dying = rig.Use!.RunDying(obj.Code, rig.Use.Pc, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, dying.Outcome, dying.Detail);
+                nested = rig.Use.LastTransformed?.Entity;
+            };
+            var ran = rig.Run(target: target);
+            Assert.AreEqual(AreaThrownItemOutcome.Applied, ran.Outcome, ran.Detail);
+            Assert.IsNotNull(nested, "the target's own transform was made");
+            Assert.IsNotNull(ran.Critter);
+            Assert.AreNotEqual(nested, ran.Critter);
+            Assert.IsTrue(AreaUseScriptHost.Destroyed(session, Map, target));
+            Assert.IsNull(session.QueryMapChange(new(Map), MapChangeKey.ForEntity(target, AreaUseScriptHost.OffProperty)), "the target is not switched off");
+            CollectionAssert.AreEqual(new[] { ran.Critter }, rig.Made, "the thrown item host made only the item's critter");
             return 0;
         });
     }

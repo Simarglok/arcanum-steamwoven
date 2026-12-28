@@ -133,6 +133,39 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-1112 native-smoke fate PASS points={start}->{Points()} arms={FateLogForSelfTest.Count(entry => entry.Arm)} undos={FateLogForSelfTest.Count(entry => !entry.Arm)}");
     }
 
+    /// <summary>Stage "talk-teleport" (ledger FW5): the open window with an armed kind stays over a change to another map, on the new map with the same kind down, and still answers.</summary>
+    private async Task<object> RunFateOverMapChangeAsync(Func<Task<object>> change, Action<bool, string> require)
+    {
+        for (long until = 0; AdoptFateContent() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        var session = _areaSession!;
+        require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, "a fate point was granted");
+        var kind = Enum.GetValues<FateKind>().First(k => k != FateKind.FullHeal && !session.HeroFateArmed(k));
+        require(session.ArmHeroFate(session.Version, kind).Disposition == GameSessionDisposition.Changed, "a fate kind was armed: " + kind);
+        ToggleFate("smoke");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(FateOpen && FateViewForSelfTest!.DownForSelfTest((int)kind), "the Fate window opened with the armed kind down: " + _gameBarNotice);
+        await CaptureAsync("map-change-before");
+        var changed = await change();
+        for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await CaptureAsync("map-change-after");
+        require(FateOpen, "the Fate window stays open over the change to another map");
+        require(ReferenceEquals(_areaSession, session) && session.HeroFateArmed(kind) && FateViewForSelfTest!.DownForSelfTest((int)kind), "the window on the new map shows the armed kind: " + kind);
+        ToggleFate("smoke");
+        require(!FateOpen, "the window closes on the new map as before");
+        require(session.UndoHeroFate(session.Version, kind).Disposition == GameSessionDisposition.Changed, "the armed kind was undone");
+        return changed;
+
+        // The pictures show the window without the diagnostic palette over it.
+        async Task CaptureAsync(string name)
+        {
+            var shown = _hud is { Visible: true };
+            if (shown) _hud!.Visible = false;
+            for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            CaptureFate(name);
+            if (shown) _hud!.Visible = true;
+        }
+    }
+
     // ARC-UI-5101 (ledger FW5): the window stays across the other windows, the Esc menu and the stacking, and closes on the Options window, the Load and Save screens.
     private async Task RunFateStaysOpenSmokeAsync(Func<int, Task> frames, Func<AreaBarButton, Task> click, Action<bool, string> require)
     {

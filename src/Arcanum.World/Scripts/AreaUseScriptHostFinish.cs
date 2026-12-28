@@ -39,7 +39,8 @@ public sealed partial class AreaUseScriptHost
                 finished = new(AreaScriptedUseOutcome.EffectsRejected, null, [], run, $"script {run.Script}: {(failedAtLine is ScrObjectStateRequest failedState ? $"{failedState.Change} of {failedState.Object.Code}" : failedAtLine is ScrCreateRequest failedCreation ? $"create object {failedCreation.Prototype} near {failedCreation.Near.Code}" : failedAtLine is ScrWriteback failedSlot ? $"the slot of point {failedSlot.Point} of {failedSlot.Attachee?.Code ?? "no object"}" : failedAtLine is ScrEffects ? "a flag, variable, story or quest write" : failedAtLine is ScrCallRequest failedCall ? $"the deferred call of script {failedCall.Script}" : failedAtLine is ScrWorldRequest failedToggle ? $"the toggle {failedToggle.Change} ({failedToggle.A},{failedToggle.B})" : "a request")} failed at its line");
             }
             else
-            finished = _thrown is null && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
+            // A thrown item's own transform is its host's (AreaThrownItemScripts); a run of another object raised inside the thrown run makes its own.
+            finished = (_thrown is not { } flying || attachee != flying.Item) && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth)
                 && run.Effects.ObjectStates.Any(request => request.Change == ScrObjectStateChange.Transform)
                     ? FinishTransforming(run, teleportRefusal, write, attachee, takesSlides, takesDialog)
                     : FinishRun(run, teleportRefusal, write, attachee, takesSlides, takesDialog);

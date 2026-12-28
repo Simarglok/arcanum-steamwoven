@@ -282,41 +282,60 @@ public sealed class AreaBarterGambleTests
         Assert.Fail("no losing seed found");
     }
 
+    // A roll of at most 90 wins, one of 96 or more loses. The hero has no room for the won item.
     [TestMethod]
-    public void A_refused_stake_leaves_the_line_and_a_stack_the_hero_cannot_pay_draws_the_merchants()
+    public void A_refused_stake_leaves_the_line()
     {
-        var (won, lost) = (false, false);
-        for (ulong seed = 0; seed < 600 && !(won && lost); seed++)
+        for (ulong seed = 0; seed < 600; seed++)
         {
-            using var session = Session(5, gold: 20, seed: seed, bolts: true);
-            var full = new AreaInventoryHost([], _ => SessionInsertVerdict.NoRoom);
-            var barter = new AreaBarter(session, full, Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity,
+            using var session = Session(5, gold: 1000, seed: seed);
+            var barter = new AreaBarter(session, new AreaInventoryHost([], _ => SessionInsertVerdict.NoRoom), Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity,
                 () => MerchantSkill(3, 0), Line);
             barter.Open();
-            var roll = session.QueryGamblingRoll()!.Value;
-            if (roll is > 90 and < 96 || roll <= 90 && won || roll >= 96 && lost) continue;
-            var check = barter.CheckGamble("bolts");
+            if (session.QueryGamblingRoll() is > 90) continue;
+            var check = barter.CheckGamble("axe");
             Assert.IsTrue(check.Allowed, check.Text);
             var text = new AreaBarterText();
             text.Say(check.Text);
-            var result = barter.Gamble("bolts");
+            var result = barter.Gamble("axe");
             text.Take(result);
-            var told = session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
-            if (roll <= 90)
-            {
-                won = true;
-                Assert.IsFalse(result.Settled);
-                Assert.AreEqual(check.Text, text.Quote, "the project's text of a refused stake is not the merchant's");
-                StringAssert.StartsWith(text.Message, "refused:");
-                CollectionAssert.AreEqual(new[] { 102 }, told);
-            }
-            else
-            {
-                lost = true;
-                Assert.IsFalse(result.Settled);
-                Assert.AreEqual($"line4 {check.Price * 20}", text.Quote, "one unit was within the coins, the stack is not");
-                Assert.AreEqual(0, told.Length);
-            }
+            Assert.IsFalse(result.Settled);
+            Assert.AreEqual(check.Text, text.Quote, "the project's text of a refused stake is not the merchant's");
+            StringAssert.StartsWith(text.Message, "refused:");
+            CollectionAssert.AreEqual(new[] { 102 }, session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray());
+            return;
+        }
+        Assert.Fail("no seed wins");
+    }
+
+    // 0x578FAE (ledger R6496-1): the coins must reach price x count for a win as for a loss; equal coins do.
+    [TestMethod]
+    public void A_stack_the_hero_cannot_pay_is_refused_whether_the_roll_wins_or_loses()
+    {
+        int price;
+        using (var asked = Session(5, bolts: true)) price = Barter(asked, [], MerchantSkill(3, 0)).CheckGamble("bolts").Price;
+        var (won, lost) = (false, false);
+        for (ulong seed = 0; seed < 600 && !(won && lost); seed++)
+        {
+            using var session = Session(5, gold: price * 20 - 1, seed: seed, bolts: true);
+            var changes = new List<int>();
+            var barter = Barter(session, changes, MerchantSkill(3, 0));
+            barter.Open();
+            var roll = session.QueryGamblingRoll()!.Value;
+            if (roll is > 90 and < 96 || roll <= 90 && won || roll >= 96 && lost) continue;
+            Assert.IsTrue(barter.CheckGamble("bolts").Allowed, "one unit is within the coins");
+            var before = (session.Version, session.QueryGamblingRoll(), session.QueryRandom().Draws, session.QueryGold());
+            var result = barter.Gamble("bolts");
+            Assert.AreEqual((false, 0, 0, $"line4 {price * 20}"), (result.Settled, result.Paid, changes.Count, result.Line), $"roll {roll}");
+            Assert.AreEqual(before, (session.Version, session.QueryGamblingRoll(), session.QueryRandom().Draws, session.QueryGold()));
+            Assert.AreEqual(0, session.TakeItemRefusalReceipts().Count);
+
+            using var able = Session(5, gold: price * 20, seed: seed, bolts: true);
+            var covered = Barter(able, [], MerchantSkill(3, 0));
+            covered.Open();
+            var settled = covered.Gamble("bolts");
+            Assert.AreEqual((true, roll <= 90, roll <= 90 ? price * 20 : 0), (settled.Settled, settled.Won, able.QueryGold()), "just enough coins");
+            if (roll <= 90) won = true; else lost = true;
         }
         Assert.IsTrue(won && lost);
     }

@@ -68,7 +68,8 @@ line 500 or 501 (the project's text when the file does not read). A noticed fail
 catching-thief script through the use-script host (`RunCatchingThief`, its slot kept as `scr11.*` map changes), the leader test and
 the AI host's attack event of the hero on the victim, then the window closes. Since ARC-UI-065 the window shows the original's steal
 window with the game's art (the loot frame without Take all; [steal window](../rendering/terrain-viewer.md#inventory-window-pickup-and-loot-arc-ui-004)):
-there each drag across the two grids, or a right release on an item, is the attempt, and the Steal and Plant buttons stay in the
+there each drag across the two grids, or a right release on an item, is the attempt (a right release asks the receiver's weight and room first and starts none after a refusal, `AreaPickPocket.RefusedBeforeLift`,
+[R6503-1](../research/ledger/ARC-UI-6503.md)), and the Steal and Plant buttons stay in the
 debug mode's diagnostic view (ARC-UI-2764; Ctrl+Shift+J, ARC-UI-2615).
 
 **The body after an attempt.** The attempt comes first, then goal 86 asks how it ended (`HeroPickPocketClip`): a success, a refusal and a body without the ART pop at once; a failure plays the skill clip (animation 12, unarmed, 1278 ms with the

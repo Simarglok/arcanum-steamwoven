@@ -379,11 +379,14 @@ public partial class ViewerToolsApp
             Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null && GameCursorItemForSelfTest == wielded.Entity, "it is lifted again");
             RequireHeardItemSounds("another lift", $"drop {wielded.Entity}");
             PutBackGameCursorItem("smoke");
-            await Lift();
+            // Dragged off the hotkey bar: the press that throws it puts it back first (ledger ARC-UI-6502).
+            Require(HoldItemOnGameCursor(wielded.Entity, "hotkey-drag") is null && _gameCursorItem is { Dragged: true }, "the weapon is on the cursor as dragged off the bar");
+            _itemSounds.Clear();
             _thrownLandingsForSelfTest.Clear();
             _lastHeldThrowForSelfTest = null;
             HeroThrowSwingsForSelfTest.Clear();
             var started = ThrowGameCursorItem(World(pick.Target.Row), pick.Target.Row.Key);
+            RequireHeardItemSounds("the throw of an item dragged off the hotkey bar", $"drop {wielded.Entity}");
             // ARC-DEV-182: the throw is goal 37 of the table: its swing plays to the action frame, then the session throws.
             for (var frames = 0; frames < 1500 && started && _lastHeldThrowForSelfTest is null && HeroRunsHost() is { ThrowRun: not null }; frames++)
             {

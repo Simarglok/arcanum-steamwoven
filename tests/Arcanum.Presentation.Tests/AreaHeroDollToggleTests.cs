@@ -137,8 +137,14 @@ public sealed class AreaHeroDollToggleTests
         Assert.AreEqual(AreaInventoryDropKind.Plant, AreaLootArtLayout.Release(plain, onGrid, AreaInventoryMode.Steal).Kind);
         Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.Give, worn, GridSlot: 3), AreaLootArtLayout.Release(worn, onGrid, AreaInventoryMode.Loot));
         Assert.AreEqual(AreaInventoryDropKind.Give, AreaLootArtLayout.Release(plain, onGrid, AreaInventoryMode.Loot).Kind);
-        // A location of the holder's doll slots (1000 and up) is no grid place: the item goes back.
-        Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaLootArtLayout.Release(worn, new AreaLootHit(null, null, 1000, false), AreaInventoryMode.Loot).Kind);
+        // A slot of the holder's doll (1000 and up) names the slot in the loot window (0x574B76); in the steal window the item goes back.
+        var onSlot = new AreaLootHit(null, null, 1000 + 5, false);
+        Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.Give, plain, Slot: (EquipmentSlot)1005), AreaLootArtLayout.Release(plain, onSlot, AreaInventoryMode.Loot));
+        Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaLootArtLayout.Release(worn, onSlot, AreaInventoryMode.Steal).Kind);
+        // The grab's offset leaves the cell, as in the hero's own grid (0x574EB8); a place before the grid puts the item back.
+        var grabbed = new AreaInventoryHeld("own:1", null, 11);
+        Assert.AreEqual(new AreaInventoryDrop(AreaInventoryDropKind.Give, grabbed, GridSlot: 14), AreaLootArtLayout.Release(grabbed, new AreaLootHit(null, null, 25, false), AreaInventoryMode.Loot));
+        Assert.AreEqual(AreaInventoryDropKind.PutBack, AreaLootArtLayout.Release(grabbed, onGrid, AreaInventoryMode.Loot).Kind);
     }
 
     [TestMethod]

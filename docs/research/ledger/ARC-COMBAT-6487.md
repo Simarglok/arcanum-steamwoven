@@ -1,0 +1,15 @@
+# The hero's blow at a sleeper in a bed (ARC-COMBAT-6487)
+
+Source: [#6487](https://github.com/Simarglok/arcanum-steamwoven/issues/6487). Prose and addresses only. Read on 2026-12-28 in the exports of the 1.0.7.4 executable, not run. It continues [R6465-8](ARC-COMBAT-6465.md), [SC16](skills.md) and [SWB15 to SWB18](world.md). R6487-1 is F2 (read twice), the rest F1.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6487-1 | press 0x54DE50, 0x552050, pick 0x4F28A0, 0x4F2C60, 0x4F2D20, click 0x54ED30 | The combat press on an occupied bed names the sleeper before the target test, so goal 18 or 19 holds the sleeper and never the bed. The test refuses a hidden object except a sleeping critter. No Alt is needed. A follower asleep there is passed by without Alt, and the bed is not tried again. The turn-based press is the same one. | Original |
+| R6487-2 | reach 0x429960, approach 0x4280D0, hit node 0x42A630, repeat 0x429760 | Distance, line and approach go to the sleeper's own tile. Nothing refuses a sleeping or hidden target. The repeat keeps the same target, so the next blows strike the woken NPC and not the bed. | Original |
+| R6487-3 | dispatcher 0x4B3170, context 0x4B2210, 0x4B65D0, event 0x4A9650 | A blow that does not fly: the backstab is settled while the target sleeps, then the ammunition test (a refusal ends here and wakes nobody), then the attack event, which takes the sleeper out of the bed, then the check: neither the −50 of a sleeper nor the −30 of the bed. A shot that flies sends its event only when it strikes, so its check has the −50, and a miss leaves the sleeper asleep. | Original |
+| R6487-4 | re-seat 0x4AD0B0, event 0x4A9650 | A sleeper whose bed is at neither of its standpoints is not woken: every blow has the −50. It stays hidden, and the event ends at the hidden flag: no reaction, no witnesses, though the blow hurts. | Original (a gameplay oddity; no installed case is known) |
+| R6487-5 | callers of 0x4B3170: 0x4B3BB0, 0x4B3C00, 0x4BCDC0 | The bed step (SC16) sees an occupied bed only when the bed was chosen while empty and somebody lay down before the blow: the hero's goal on the bed, or an NPC whose combat focus is the bed (0x4AC6E0, 0x434B00; a follower gets it from the hero's attack on the bed). A throw of the hero holds the sleeper, a throw of an NPC a location, a trap its victim. | Original |
+
+**Ours.** `AreaProjectileFlights.PressedSleeper` names the sleeper for the combat press (`TerrainViewerApp.CombatTargetAt`), its hover and for the throw. The quest kit has no beds. `AreaAiHost.WokenBeforeHeroCheck` takes the sleeper out before the check of a blow that does not fly. `AreaHeroBlows.BedOccupant` stays for the bed taken between the press and the blow (R6487-5). A follower asleep in a bed is refused with a notice, as any follower is, where the original walks to the tile; the standpoint step seats no follower, so no play reaches this. No rule switch: both settings follow the original.
+
+**Checked.** `AreaHeroBlowEventTests`, `AreaThrowAtBedTests`, the smoke stage `bed-blow`.

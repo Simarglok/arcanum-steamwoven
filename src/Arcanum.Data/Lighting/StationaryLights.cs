@@ -32,6 +32,8 @@ public sealed record StationaryLight(long Sector, int Index, long X, long Y, int
     /// 0..3 overlay).</summary>
     public AreaObjectKey? Owner { get; init; }
     public int Slot { get; init; } = -1;
+    /// <summary>What gives the light (<see cref="LightSourceKinds"/>); for the relit look only.</summary>
+    public LightSourceKind SourceKind { get; init; }
 }
 
 /// <summary>Detached frame of one light ART: size, hotspot and an RGB contribution mask.
@@ -186,7 +188,7 @@ public sealed class AreaStationaryLightSource
             if (light.Critter || !ObjectLightReader.BuiltAtLoad(light, hour)) continue;
             var sector = new AreaSectorCoordinate(light.X >> 6, light.Y >> 6).Packed;
             lights.Add(new StationaryLight(sector, -1, light.X, light.Y, light.OffsetX, light.OffsetY, ObjectLightReader.FlagsAtLoad(light, hour),
-                light.ArtId, light.Color, light.Object.ObjectIdSha256) { Owner = light.Object, Slot = light.Slot });
+                light.ArtId, light.Color, light.Object.ObjectIdSha256) { Owner = light.Object, Slot = light.Slot, SourceKind = light.SourceKind });
         }
         var frames = new Dictionary<int, StationaryLightFrame>(Frames);
         foreach (var (number, frame) in objects.Frames) frames.TryAdd(number, frame);

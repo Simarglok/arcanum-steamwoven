@@ -108,9 +108,9 @@ public partial class TerrainViewerApp
         return null;
     }
 
-    /// <summary>The NPC under the screen point while the hero is in combat mode (ARC-UI-005 pick), or null.</summary>
+    /// <summary>The NPC under the screen point while the hero is in combat mode (ARC-UI-005 pick; an occupied bed gives its sleeper), or null.</summary>
     private AreaCombatTarget? CombatTargetAt(Vector2 screen) =>
-        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key ? AreaTargetOf(key) : null;
+        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key ? Flights.PressedSleeper(key) ?? AreaTargetOf(key) : null;
 
     /// <summary>ARC-DEV-076 (MIG3): the NPC drawn as <paramref name="key"/> by identity: a row of a held map, else a companion carried
     /// here whose home map is not held (asked by its entity, which reads that map once).</summary>
@@ -171,7 +171,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>A guarded left press (see <c>WorldRouteClick</c>) in combat mode on an NPC: true when the press belongs to combat
-    /// (an attack, a refused one). ARC-INPUT-1937: with no Alt key held the pick has already seen through the followers and the dead, so a corpse or follower reaches here only with an Alt key (a corpse with Alt is looted, a follower attacked with left Alt; right Alt gets the refusal below, FA2).</summary>
+    /// (an attack, a refused one). ARC-INPUT-1937: with no Alt key held the pick has already seen through the followers and the dead, so a corpse or follower reaches here only with an Alt key (a corpse with Alt is looted, a follower attacked with left Alt; right Alt gets the refusal below, FA2). A follower asleep in a bed would get that refusal without Alt too, where the original walks to the tile; no follower is seated in a bed here.</summary>
     private bool TryAreaAttack(Vector2 screen, bool alt, bool shift = false)
     {
         // ARC-COMBAT-008: an object is attacked only with Alt held (ledger OD14); without it the click uses the object as out of combat.

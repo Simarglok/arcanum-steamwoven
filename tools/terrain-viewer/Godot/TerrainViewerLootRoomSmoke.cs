@@ -97,6 +97,7 @@ public partial class ViewerToolsApp
                 bodyArea.SetBodyDoll(false);
             }
             var before = session.QueryPcInventory().Count;
+            var refusalsBefore = _itemRefusalMessagesPosted;
             // ARC-UI-5614, ARC-UI-5667: with the game's art one of the body's items is dragged onto Take all and held there. By the game's own rules (Steamwoven) the button does not answer and the item goes back; under the Original rules
             // the repeat presses it: the item goes back first and the take runs once; what does not fit stays in the body.
             if (_inventoryPanel is { ArtMode: true } handPanel && handPanel._area is { LootLook: true } handArea && handPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => AreaLootArtLayout.ItemRect(item, handArea.LootScroll) is not null) is { } inHand)
@@ -148,10 +149,24 @@ public partial class ViewerToolsApp
             if (_inventoryPanel!._area is { LootLook: true } loot && _inventoryPanel.ViewForSelfTest!.LootGrid.FirstOrDefault(item => leftFirst.Contains(item.Entity) && AreaLootArtLayout.ItemRect(item, loot.LootScroll) is not null) is { } full)
             {
                 var spot = AreaLootArtLayout.ItemRect(full, loot.LootScroll)!.Value;
+                // The message is posted by the frame after the move.
+                async Task Frames() { for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+                var refusals = _itemRefusalMessagesPosted;
+                Require(refusals == refusalsBefore, $"Take all says nothing about the room ({refusals - refusalsBefore})");
                 _itemSounds.Clear();
                 loot.RightReleaseAt(new(spot.X + spot.Width / 2f, spot.Y + spot.Height / 2f));
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 RequireHeardItemSounds($"a right release on {full.Entity} without room");
+                // The right release has its line only under Steamwoven (R6490-2), a drag onto the hero's grid in both modes (R6490-1).
+                var silent = session.Rules.Items.RefusedRightReleaseTakeIsSilent;
+                await Frames();
+                Require(_itemRefusalMessagesPosted == refusals + (silent ? 0 : 1), $"a right release posts {(silent ? "nothing" : "one line")} ({_itemRefusalMessagesPosted - refusals})");
+                refusals = _itemRefusalMessagesPosted;
+                TakeFromBody(full.Entity);
+                await Frames();
+                Require(_itemRefusalMessagesPosted == refusals + 1, $"a drag posts one line ({_itemRefusalMessagesPosted - refusals})");
+                await SaveLootViewAsync("ARC_AREA_LOOT_TAKE_CAPTURE", Require);
+                GD.Print($"ARC-UI-6490 loot-room take refused item={full.Entity} body={body.Entity}");
             }
 
             // A second Take all changes nothing for the plain items: the room did not grow.
@@ -216,20 +231,24 @@ public partial class ViewerToolsApp
             }
             // frames: the message is posted by the frame after the move
             for (var frame = 0; frame < 8 && _itemRefusalMessagesPosted == posted; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (slot is not null && System.Environment.GetEnvironmentVariable("ARC_AREA_LOOT_GIVE_CAPTURE") is { Length: > 0 } capture)
-            {
-                var bar = _gameBarForSelfTest;
-                _gameBarForSelfTest = true;
-                for (var frame = 0; frame < 6; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                using var image = GetViewport().GetTexture().GetImage();
-                require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
-                _gameBarForSelfTest = bar;
-            }
+            if (slot is not null) await SaveLootViewAsync("ARC_AREA_LOOT_GIVE_CAPTURE", require);
             var how = slot is null ? "right release" : "drag";
             require(Place() == place && listed() == 1 && session.Version == revision, $"{how}: {item} stays in its place with the hero: {_inventoryStatus}");
             require(_itemRefusalMessagesPosted == posted + 1 && _inventoryStatus.Contains("the holder has no free room", StringComparison.Ordinal), $"{how}: one message ({_itemRefusalMessagesPosted - posted}): {_inventoryStatus}");
             if (slot is null) RequireHeardItemSounds("a right release of the hero's item the holder has no room for");
         }
         GD.Print($"ARC-UI-6252 loot-room give refused item={item} body={body}, the right release silent");
+    }
+
+    // The view with the bars goes to the path the variable names, the caller's ignored one (never committed); nothing without it.
+    private async Task SaveLootViewAsync(string variable, Action<bool, string> require)
+    {
+        if (System.Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } capture) return;
+        var bar = _gameBarForSelfTest;
+        _gameBarForSelfTest = true;
+        for (var frame = 0; frame < 6; frame++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        using var image = GetViewport().GetTexture().GetImage();
+        require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
+        _gameBarForSelfTest = bar;
     }
 }

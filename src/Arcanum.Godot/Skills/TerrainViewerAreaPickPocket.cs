@@ -191,19 +191,18 @@ public partial class TerrainViewerApp
     private string SkillLine(int number) => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).SkillLine(number);
 
     /// <summary>A Steal or Plant press in the steal window: one attempt through the session.</summary>
-    private void PickPocketAttempt(PickPocketDirection direction, string item)
+    private void PickPocketAttempt(PickPocketDirection direction, string item, bool rightRelease = false)
     {
-        if (!InventoryOpen || _pickPocketVictim is not { } npc || _inventoryPanel!.Holder != npc || _areaSession is null) return;
+        if (!InventoryOpen || _pickPocketVictim is not { } npc || _inventoryPanel!.Holder != npc || _areaSession is not { } session) return;
+        var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
+        if (AreaPickPocket.RefusedBeforeLift(session, _inventoryHost!, npc, direction, item, kind, rightRelease) is { } refused)
+        { _sound.MoveAnswered(item, refused); RenderPickPocket(AreaPickPocket.RefusedText(refused, direction, _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog))); return; }
+        if (HeroRunsHost() is null) { PerformPickPocket(direction, item); return; }
         // ARC-DEV-184/186: the press is the skill goal 33: it walks within reach 1 (goal 8) with the window open (the world runs under it, GT144) and turns; the attempt is made when goal 86's node asks for it.
-        if (HeroRunsHost() is not null)
-        {
-            if (PickPocketRowOf(PickPocketTargetOf(npc)) is null) { RenderPickPocket("pick pocket: the victim is gone"); return; }
-            var started = HeroRequests.Apply(new PickPocketRequest(npc, item, direction == PickPocketDirection.Plant));
-            if (started.Outcome == HeroRequestOutcome.Done) _pickPocketTrying = true;
-            RenderPickPocket(started.Outcome == HeroRequestOutcome.Done ? "pick pocket: trying" : "pick pocket: the skill did not start");
-            return;
-        }
-        PerformPickPocket(direction, item);
+        if (PickPocketRowOf(PickPocketTargetOf(npc)) is null) { RenderPickPocket("pick pocket: the victim is gone"); return; }
+        var started = HeroRequests.Apply(new PickPocketRequest(npc, item, direction == PickPocketDirection.Plant));
+        if (started.Outcome == HeroRequestOutcome.Done) _pickPocketTrying = true;
+        RenderPickPocket(started.Outcome == HeroRequestOutcome.Done ? "pick pocket: trying" : "pick pocket: the skill did not start");
     }
 
     /// <summary>The attempt itself, once goal 86 asked for it (or at once without a table): one try through the session.</summary>

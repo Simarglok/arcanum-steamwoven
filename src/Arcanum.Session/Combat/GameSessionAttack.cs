@@ -1283,6 +1283,9 @@ public sealed partial class GameSessionOwner
     private static bool AttackDistanceFits(SessionHeroAttack hero, int distance) =>
         distance >= 0 && distance <= (hero.RangedSkill ? AttackResolver.MaxMagnitude : hero.Range);
 
+    /// <summary>The hero's wielded weapon has too little ammunition for one attack: the attack is refused before its event and its check (0x4B65D0).</summary>
+    public bool HeroLacksAmmunition => ShotAmmunition() is { Short: true };
+
     /// <summary>ARC-COMBAT-012 (A): the shot's ammunition of the hero's wielded weapon (the dispatcher's 0x4B65D0, ledger RA1–RA3): its
     /// ammunition type and per-shot consumption (fields 125 and 126), and whether the hero carries fewer units of that type; null for
     /// a weapon without an ammunition type (the hero is a PC, so it always needs it). A type outside 0..3 names no stack (AMA3).</summary>
