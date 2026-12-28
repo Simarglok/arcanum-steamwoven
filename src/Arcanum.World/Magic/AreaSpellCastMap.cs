@@ -114,6 +114,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         ArgumentNullException.ThrowIfNull(row);
         // ARC-TECHNOLOGY-5459: a laid trap marker is no row of the map: the cast names it by its session entity.
         if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return AreaUseScriptHost.EntityId(row);
+        // An item of another map that lies here: its place in that map's data may be one of a row of this map.
+        if (IsItem(row) && row.Key.RuntimeMap != _map) return AreaUseScriptHost.EntityId(row);
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
@@ -159,9 +161,21 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     /// <summary>ARC-TECHNOLOGY-5471 (ledger LT6): the damage target of a created object that still stands, by its session entity: a laid trap marker (<see cref="AreaTraps.LaidTarget"/>) or, since ARC-MAGIC-5489, a scenery (<see cref="AreaCreatedSceneryTargets.Target"/>); null for any other object. Null: no created object takes damage.</summary>
     public Func<string, AreaObjectAttackTarget?>? CreatedTarget { get; set; }
 
+    /// <summary>The module's prototype reader of the moment, which the row of a kit or made item on the ground takes its fields from (the sound of its break, its trap); null: such a row holds its place only.</summary>
+    public Func<Func<int, Arcanum.Data.Characters.PrototypeFile>?>? Prototypes { get; set; }
+
+    /// <summary>Whether the use script of an item on the ground with no row on this map is a trap (0x4BBDD0, <see cref="AreaUseScriptHost.IsTrap"/>), so that its break sets it off wherever it was made (ledger OD4); null: none is.</summary>
+    public Func<AreaObjectRecord, bool>? Trapped { get; set; }
+
     /// <summary>The session entity of the object the view draws under a key of its own (it has no row among the map's), so a cast's pixel pick finds it; null for any other key. <see cref="IdOf"/> takes only a laid trap marker
     /// (ARC-TECHNOLOGY-5471), an item on the ground and a junk pile (ARC-MAGIC-5837) from it.</summary>
     public Func<AreaObjectKey, string?>? DrawnEntityOfKey { get; set; }
+
+    /// <summary>The key the view draws an object under that has none of its own among the map's rows, by its session entity: the way back of <see cref="DrawnEntityOfKey"/>. Null: it draws none.</summary>
+    public Func<string, AreaObjectKey?>? DrawnKeyOfEntity { get; set; }
+
+    /// <summary>The key the view picks an object of <see cref="ObjectsAt"/> by; null when it draws no such body.</summary>
+    public AreaObjectKey? KeyOf(string id) => DrawnKeyOfEntity?.Invoke(id) ?? Row(id)?.Key ?? _combat.RowKey(_map, id);
 
     // The rows of the created objects a damage reached: the host reads the row of a hit after the break took the object away.
     private readonly Dictionary<string, AreaObjectRecord> _laidRows = new(StringComparer.Ordinal);
@@ -255,15 +269,27 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
     private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
 
-    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else a bare one that names it. Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
+    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else one with its prototype's fields (a kit or made item). Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
     private AreaObjectRecord? LyingRow(string id)
     {
         if (Ground(id) is not { } lying) return null;
         var kind = lying.Item.Facts.Kind;
         if ((_rows.GetValueOrDefault(id) ?? _combat.Known(_session, _map).Item(id)) is not { } row)
-            return Arcanum.Data.Objects.CreatedObjectRows.GroundItem((int)kind.Type, kind.Prototype, id, _map, lying.Cell.X, lying.Cell.Y);
+            return MadeRow(id, kind, lying.Cell);
         return row.WorldX == lying.Cell.X && row.WorldY == lying.Cell.Y ? row
             : row with { WorldX = lying.Cell.X, WorldY = lying.Cell.Y, EffectiveFields = [.. row.EffectiveFields.Where(field => field.Slot is not (2 or 3))] };
+    }
+
+    // The rows of the kit and made items asked for, by entity: built again on another cell, and kept once the prototypes could be read.
+    private readonly Dictionary<string, AreaObjectRecord> _madeRows = new(StringComparer.Ordinal);
+
+    private AreaObjectRecord MadeRow(string id, SessionItemKind kind, CellCoord cell)
+    {
+        if (_madeRows.TryGetValue(id, out var known) && known.WorldX == cell.X && known.WorldY == cell.Y) return known;
+        var read = Prototypes?.Invoke();
+        var row = Arcanum.Data.Objects.CreatedObjectRows.GroundItem(read, (int)kind.Type, kind.Prototype, id, _map, cell.X, cell.Y);
+        if (read is not null) _madeRows[id] = row;
+        return row;
     }
 
     /// <summary>The item on the map's ground <paramref name="id"/> names as an attack strikes it (ledger R5766); null for any other object, an item in a junk pile or one whose fields do not read.</summary>
@@ -293,6 +319,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // ARC-MAGIC-1230: a map-data item a push left elsewhere stands on the cell of the push.
     private (long X, long Y)? Cell(AreaObjectRecord row, IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> placed) =>
         placed.TryGetValue(row.Key, out var live) ? live : _visitorKeys.ContainsKey(row.Key) ? null
+            : IsItem(row) && _keys.TryGetValue(row.Key, out var item) && Ground(item) is { } lying ? (lying.Cell.X, lying.Cell.Y)
             : _keys.TryGetValue(row.Key, out var id) && Moved().TryGetValue(id, out var pushed) ? (pushed.X, pushed.Y) : (row.WorldX!.Value, row.WorldY!.Value);
 
     // ARC-MAGIC-1230: the map-data items a push left on another cell than their data holds (UO5), by id, read again when the session's state changed.
@@ -306,19 +333,41 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         return moved;
     }
 
-    // The items lying loose on the map's ground (in no holder and no junk pile), by id, built again when the session's state or its attached seeds changed.
-    private (long Revision, long Seeds, Dictionary<string, SessionGroundItem> Items)? _groundAt;
+    // What the session says lies on the map's ground: the loose items (in no holder and no junk pile) by id and by cell, and its junk piles by cell. Not attached: the session cannot tell where the map's items are.
+    private sealed record GroundState(long Revision, long Seeds, bool Attached, Dictionary<string, SessionGroundItem> Items, ILookup<(long X, long Y), string> Loose, ILookup<(long X, long Y), string> Piles);
 
-    private SessionGroundItem? Ground(string id)
+    private GroundState? _groundAt;
+
+    // Built again when the session's state or its attached seeds changed.
+    private GroundState GroundNow()
     {
         var (revision, seeds) = (_session.Version.Revision, _session.QueryInventorySeedGeneration());
-        if (_groundAt is not { } known || known.Revision != revision || known.Seeds != seeds)
-        {
-            var items = new Dictionary<string, SessionGroundItem>(StringComparer.Ordinal);
-            foreach (var lying in _session.QueryMapInventory(new SessionMapId(_map))?.Ground ?? []) items[lying.Item.Entity] = lying;
-            _groundAt = known = (revision, seeds, items);
-        }
-        return known.Items.GetValueOrDefault(id);
+        if (_groundAt is { } known && known.Revision == revision && known.Seeds == seeds) return known;
+        var inventory = _session.QueryMapInventory(new SessionMapId(_map));
+        var items = new Dictionary<string, SessionGroundItem>(StringComparer.Ordinal);
+        foreach (var lying in inventory?.Ground ?? []) items[lying.Item.Entity] = lying;
+        var moved = Moved();
+        return _groundAt = new(revision, seeds, inventory is not null, items,
+            // An item a push moved was put into its tile's list last (0x43E770, ledger R6244-1).
+            items.Values.OrderBy(lying => moved.ContainsKey(lying.Item.Entity)).ToLookup(lying => ((long)lying.Cell.X, (long)lying.Cell.Y), lying => lying.Item.Entity),
+            _session.QueryJunkPiles().Where(pile => pile.Map.RuntimeMap == _map).ToLookup(pile => ((long)pile.Cell.X, (long)pile.Cell.Y), pile => pile.Entity));
+    }
+
+    private SessionGroundItem? Ground(string id) => GroundNow().Items.GetValueOrDefault(id);
+
+    private const int ItemTypes = 0x7FE0;
+
+    private static bool IsItem(AreaObjectRecord row) => row.Type is >= 5 and <= 14;
+
+    // Whether the session, not the map's data, says where a row's item is: its ground view then lists the item where it lies, and one that is taken, deleted or swept into a pile lies nowhere.
+    private bool SessionPlaces(AreaObjectRecord row) => IsItem(row) && GroundNow().Attached && _combat.Entity(_map, row.Key) is not null;
+
+    // The session's loose items on a cell, oldest first; one that is off (0x2) is in no list of the original (the object filter 0x5E2F88).
+    private IEnumerable<string> LyingAt(long x, long y)
+    {
+        var map = new SessionMapId(_map);
+        var ground = GroundNow();
+        return ground.Loose[(x, y)].Where(id => !_session.QueryItemOff(map, id, ground.Items[id].Item.Facts.OffInData));
     }
 
     // ARC-MAGIC-1230 (UO2): the weight the spell area test "weight below 5" reads. An item the ground view does not list (in a junk pile, a pushed carried row) weighs what the session keeps for it, else 0.
@@ -335,7 +384,11 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         var placed = _placed();
         for (long y = (long)centre.Y - radius; y <= (long)centre.Y + radius; y++)
             for (long x = (long)centre.X - radius; x <= (long)centre.X + radius; x++)
+            {
+                AddLying(found, x, y, typeMask);
                 Add(found, x, y, typeMask, placed);
+                AddPiles(found, x, y, typeMask);
+            }
         AddPlaced(found, placed, typeMask, cell => Math.Max(Math.Abs(cell.X - centre.X), Math.Abs(cell.Y - centre.Y)) <= radius);
         return found;
     }
@@ -345,11 +398,30 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     {
         var found = new List<SpellTargetObject>();
         SyncVisitors();
+        // An item lies flat, so it comes before everything that stands; a junk pile stands and was made last (ledger R6244-1).
+        AddLying(found, tile.X, tile.Y, typeMask);
         if ((typeMask & (1 << PcType)) != 0 && HeroObject() is { } hero && hero.Location == tile) found.Add(hero);
         var placed = _placed();
         Add(found, tile.X, tile.Y, typeMask, placed);
         AddPlaced(found, placed, typeMask, cell => cell.X == tile.X && cell.Y == tile.Y);
+        AddPiles(found, tile.X, tile.Y, typeMask);
         return found;
+    }
+
+    // The session's loose items on a cell, whatever their row: a kit or made item, one of another map, one whose data puts it in a holder, and the map's own.
+    private void AddLying(List<SpellTargetObject> found, long x, long y, int typeMask)
+    {
+        if ((typeMask & ItemTypes) == 0) return;
+        foreach (var id in LyingAt(x, y))
+            if (Object(id) is { } lying && (typeMask & (1 << lying.Type)) != 0) found.Add(lying);
+    }
+
+    // The junk piles the session made on a cell; their things are in the pile's list, not the tile's.
+    private void AddPiles(List<SpellTargetObject> found, long x, long y, int typeMask)
+    {
+        if ((typeMask & (1 << SpellTargetObject.Container)) == 0) return;
+        foreach (var id in GroundNow().Piles[(x, y)])
+            if (JunkPile(id) is { } pile) found.Add(pile);
     }
 
     // The rows on a map cell, without the placed ones (they are added where they stand, after the cell's own rows).
@@ -359,17 +431,17 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             if (!placed.ContainsKey(_rows[id].Key) && Matches(_rows[id], typeMask) && !_held(id)) found.Add(RowObject(id, _rows[id], (x, y)));
     }
 
-    // The rows on a map cell: those of the cell index that a push did not move away, then the map-data items a push left here (ARC-MAGIC-1230).
+    // The rows on a map cell without the items the session places (LyingAt): those of the cell index that a push did not move away, then the map-data items a push left here (ARC-MAGIC-1230).
     private IEnumerable<string> IdsAt(long x, long y)
     {
         var moved = Moved();
         if (_cells.TryGetValue((x, y), out var ids))
             foreach (var id in ids)
-                if (moved.Count == 0 || !moved.TryGetValue(id, out var live) || live.X == x && live.Y == y) yield return id;
+                if ((moved.Count == 0 || !moved.TryGetValue(id, out var live) || live.X == x && live.Y == y) && !SessionPlaces(_rows[id])) yield return id;
         foreach (var (id, live) in moved)
-            // A carried row (flag 0x1000: an NPC's dropped item, a broken container's) has no map cell, so it joins the area queries as little after a push as before it.
+            // A carried row (flag 0x1000: an NPC's dropped item, a broken container's) has no map cell, so without the session's ground it joins the area queries as little after a push as before it.
             if (live.X == x && live.Y == y && _rows.TryGetValue(id, out var row) && (row.WorldX != x || row.WorldY != y)
-                && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0) yield return id;
+                && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0 && !SessionPlaces(row)) yield return id;
     }
 
     private void AddPlaced(List<SpellTargetObject> found, IReadOnlyDictionary<AreaObjectKey, (long X, long Y)?> placed, int typeMask,
@@ -589,10 +661,10 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 
     private readonly List<AreaItemHit> _itemHits = [];
 
-    /// <summary>ARC-COMBAT-025: the items lying on <paramref name="cell"/> that damage reaches now (types 5..14 of the cell's rows, not taken or deleted, not in
-    /// a container or a junk pile), by cast id in row order, for the burn of a burning object's tile (<see cref="AreaFireBurner"/>).</summary>
+    /// <summary>ARC-COMBAT-025: the items lying on <paramref name="cell"/> that damage reaches now (types 5..14, whatever their row, not taken or deleted, not in
+    /// a container or a junk pile), by cast id in the order of <see cref="ObjectsAt"/>, for the burn of a burning object's tile (<see cref="AreaFireBurner"/>).</summary>
     public IReadOnlyList<string> GroundItemsAt(CellCoord cell) =>
-        IdsAt(cell.X, cell.Y).Where(id => _rows[id].Type is >= 5 and <= 14 && !_gone(_rows[id].Key) && !_held(id) && ItemTarget(id) is { OnGround: true }).ToArray();
+        LyingAt(cell.X, cell.Y).Concat(IdsAt(cell.X, cell.Y).Where(id => IsItem(_rows[id]) && !_gone(_rows[id].Key) && !_held(id))).Where(id => ItemTarget(id) is { OnGround: true }).ToArray();
 
     /// <summary>ARC-COMBAT-025: the hits the damage reached items with since the last call (id, durability result, host steps), for the host to log and
     /// show; the items' state itself is the session's.</summary>
@@ -612,7 +684,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             return (lying, lyingFacts, true);
         // An item on the ground with no row here takes damage by its own fields (ARC-MAGIC-5837).
         if (_objects is not null && (ItemFlags(id) & OffFlag) == 0 && GroundFields(id) is { } fields
-            && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields) is { } facts)
+            && SessionWearItem.FromCombatFields(id, fields) is { } wear && SessionObjectFacts.ItemFacts(fields, Trapped is { } trap && LyingRow(id) is { } own && trap(own)) is { } facts)
             return (wear, facts, true);
         if (!_wornHolder.TryGetValue(id, out var holder)) return null;
         foreach (var item in Worn(holder))

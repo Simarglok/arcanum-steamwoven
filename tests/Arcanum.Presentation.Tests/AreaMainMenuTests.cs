@@ -126,6 +126,38 @@ public sealed class AreaMainMenuTests
     }
 
     [TestMethod]
+    public void A_letter_of_a_shown_button_reports_its_press_once_before_the_button_acts()
+    {
+        var menu = Menu();
+        var presses = new List<AreaMenuWindow>();
+        AreaMenuCommand Type(char letter) => menu.Type(letter, () => presses.Add(menu.Window));
+        void Pressed(string why, params AreaMenuWindow[] expected) { CollectionAssert.AreEqual(expected, presses, why); presses.Clear(); }
+
+        Type('m'); Type('q');
+        Pressed("a hidden button's letter and a letter of no button are silent");
+        Type('s');
+        Assert.AreEqual(AreaMenuWindow.SinglePlayer, menu.Window);
+        Pressed("the press comes while the main window is still up", AreaMenuWindow.Main);
+        Type('n');
+        Pressed("single player", AreaMenuWindow.SinglePlayer);
+        Type('x');
+        Pressed("new game", AreaMenuWindow.NewGame);
+        Type('c'); Type('o');
+        Assert.AreEqual(AreaMenuWindow.Options, menu.Window);
+        presses.Clear();
+        Type('s');
+        Pressed("an options page's letter", AreaMenuWindow.Options);
+
+        menu = new AreaMainMenu(AreaMainMenuTexts.Project("test"), null, AreaMenuWindow.InPlay);
+        Type('q');
+        Assert.IsTrue(menu.QuitPending);
+        Pressed("the in-play menu's quit", AreaMenuWindow.InPlay);
+        Type('s'); Type('n');
+        Assert.IsFalse(menu.QuitPending);
+        Pressed("the quit box's letters are silent");
+    }
+
+    [TestMethod]
     public void Game_texts_replace_the_projects_and_a_missing_one_falls_back()
     {
         var texts = AreaMainMenuTexts.From(number => number switch { 10 => "Одиночная игра", 20 => "о", 14 => "", _ => null }, "test");

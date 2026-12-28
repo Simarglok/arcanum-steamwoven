@@ -711,6 +711,9 @@ public static partial class AiExecutorRules
                 // No wait drawn; the step still ends here (inference: the next frame goes on at node 10), so a melee walk that keeps
                 // re-planning onto a step that cannot start does not spin within one step.
                 return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);
+            // Ledger R5882-4: the door node comes before the refused step start, so in Original the held walker opens the door and is refused when it comes back. A window has a node of its own before the door's: no opener there.
+            case AiStepBlock.Held when profile.HeldWalkerOpensDoor && !world.WindowOn(owner, next) && world.ClosedDoorOn(owner, next, scripted) is { } shut:
+                return new(Move.Push, Frame: OpenDoorFrame(shut), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
             case AiStepBlock.Held:
                 // The refused step start leads to node 10, which charges its 2 action points and ends the run of goals 5 and 80; no wait is drawn and nothing of the walk is left when the hold ends (GT148, GT213; ARC-AI-5882).
                 if (goal.Goal != GoalType.MeleeApproach) return new(Move.Wait, BlockedNode, Reason: AiExecutorReason.StepBlocked);

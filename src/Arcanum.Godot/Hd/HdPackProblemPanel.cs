@@ -5,7 +5,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>
 /// ARC-DEV-350: the box that tells the player the HD pack cannot be used (or is incomplete) at startup: the reason, a note that the game goes on
 /// with the original (Legacy) graphics, and two buttons, Continue and Close game, over a dimmed screen that takes every click and every key
-/// while it is open (Enter or Escape continue). A PROJECT window (the original has no such window); no original art.
+/// while it is open (Enter or Escape continue; a gamepad's A continues and its B closes the game). A PROJECT window (the original has no such window); no original art.
 /// </summary>
 public partial class HdPackProblemPanel : CanvasLayer
 {
@@ -54,11 +54,14 @@ public partial class HdPackProblemPanel : CanvasLayer
 
     public void CloseView() => Hide();
 
-    // While the box is open it owns the keyboard: Enter and Escape continue, every other key is swallowed so the menu behind it does not act.
+    // While the box is open it owns the keyboard and the pads: Enter, Escape and a pad's A continue, B closes the game, every other key and
+    // button is swallowed so the menu behind it does not act.
     public override void _Input(InputEvent input)
     {
         if (!Visible) return;
         if (input is InputEventKey { Pressed: true, Echo: false } key && key.Keycode is Key.Enter or Key.KpEnter or Key.Escape) ContinueRequested?.Invoke();
+        else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.A }) ContinueRequested?.Invoke();
+        else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.B }) CloseGameRequested?.Invoke();
         if (input is InputEventKey or InputEventJoypadButton) GetViewport().SetInputAsHandled();
     }
 

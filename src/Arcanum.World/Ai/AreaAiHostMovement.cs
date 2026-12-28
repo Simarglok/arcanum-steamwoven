@@ -337,8 +337,9 @@ public sealed partial class AreaAiHost
     public AiStepBlock StepBlocked(string id, CellCoord next, bool flight, bool lastOfPath, bool scripted)
     {
         if (Tile(id) is not { } from) return AiStepBlock.CannotStart;
-        // ARC-DEV-302, ARC-AI-5882 (GT148): the step start refuses a paralysed or stoned mover, which ends its run.
-        if (Paralysed(id) || Stoned(id)) return AiStepBlock.Held;
+        // ARC-DEV-302, ARC-AI-5882 (GT148): the step start refuses a paralysed or stoned mover, which ends its run. In Original it is the last thing asked (ledger R5882-4), so whatever else stops the step answers first.
+        var held = Paralysed(id) || Stoned(id);
+        if (held && !_session.Rules.Combat.HeldWalkerOpensDoor) return AiStepBlock.Held;
         var untested = !flight && !lastOfPath && PassesMiddleCritters(scripted);
         bool? stranded = null;
         bool Stranded() => stranded ??= !flight && NoWayAround(id, next);
@@ -357,11 +358,13 @@ public sealed partial class AreaAiHost
         // ARC-SCRIPT-4144: a stranded walk's terrain test passes the critters of the map data too, as the plan past them does; the route question is asked only where passing them would open the step.
         if (!open && !passing && MayPassWithoutWayAround(id) && new AreaRouteSource(Steps, _scene.Chart, Tested, PassagesFor(id), crittersPass: () => true).Assess(chart, direction) == RouteStepVerdict.Open)
             open = Stranded();
+        // The original has no terrain test on a stored step, so what refuses the held walker there is its step start; only a flight tests the tile first (0x427110).
+        if (held && !open && !flight) return AiStepBlock.Held;
         // ARC-MAGIC-1189 (TT10): on a step that can start, a trap the walker spots on the next tile blocks it, which ends the walk as a step that cannot start does (EX20);
         // a step that cannot start anyway rolls nothing, as the hero's step gate (asked for an open step only).
         // Ledger R6352-2: a jump looks for no trap in Original.
         if (open && !(_session.Rules.Combat.WindowJumpPassesTraps && WindowBetween(from, next, id)) && TrapSpottedOn(id, next)) return AiStepBlock.CannotStart;
-        return open ? AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
+        return open ? held ? AiStepBlock.Held : AiStepBlock.Clear : flight ? AiStepBlock.Occupied : AiStepBlock.CannotStart;
     }
 
     /// <summary>The step onto <paramref name="next"/>: a map NPC's mover takes the cell at once and slides its body there over the step's

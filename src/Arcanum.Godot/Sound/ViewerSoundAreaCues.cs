@@ -306,7 +306,7 @@ internal sealed partial class ViewerSound
         if (_client.ActorCell() is null || ObjectSoundReader.Read(row).Fields is not { } fields || row.WorldX is null || row.WorldY is null) return;
         // Where it dies, not its map cell: the AI may have walked it.
         var (x, y) = _client.LiveWorldCell(row);
-        var action = animation == AreaFallenPoses.FallDown ? CritterSoundAction.Dying : CritterSoundAction.DyingGruesome;
+        var action = DyingSoundOf(animation);
         if (SoundCueRules.Critter(action, SessionSoundCues.Critter(fields), SessionSoundCues.LocalPc(HeroSounds())) is { } cue)
             PlayCueAt(cue, x, y, PositionalSize.Large, "dying");
     }
