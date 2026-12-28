@@ -4,8 +4,8 @@ namespace Arcanum.World;
 
 /// <summary>
 /// What the open barter window says, in two texts: the quote line of the original look (<see cref="Quote"/>), and the project's own last text for the
-/// diagnostic window (<see cref="Message"/>). The original writes no text after an ordinary trade (0x578EA0, ledger R5756-7), so a finished trade and
-/// the questions around it change the second one alone.
+/// diagnostic window (<see cref="Message"/>). The original holds only the merchant's words there: a finished or refused trade (0x578EA0, ledger R5756-7), the
+/// questions around it, the arrange button and the wear moves of the hero's doll (ledger R6261-3) change the second one alone.
 /// </summary>
 public sealed class AreaBarterText
 {

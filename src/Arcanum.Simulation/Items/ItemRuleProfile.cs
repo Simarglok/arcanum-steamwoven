@@ -103,12 +103,19 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool QuotePartsRunTogether { get; init; }
 
+    /// <summary>
+    /// Ledger R6261-4 (0x574262 to 0x574430): a merchant's item right-released in the barter window that the hero has no strength or room for stays where it is without a word, because the refusal's message is
+    /// given the item's present owner (0x574334), and only the hero's is shown, as the retail executable does; the same item dragged over gives the reason. Steamwoven gives it for both
+    /// (doubtful behaviour, owner rule 2026-12-27: the player should read why nothing moved).
+    /// </summary>
+    public bool RefusedRightReleaseBuyIsSilent { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };

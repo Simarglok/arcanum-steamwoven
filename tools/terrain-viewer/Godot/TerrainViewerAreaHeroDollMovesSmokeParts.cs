@@ -139,6 +139,13 @@ public partial class ViewerToolsApp
     private async Task<string> BarterHeroDollMovesStepAsync(GameSessionOwner session)
     {
         void Require(bool value, string why) { if (value) return; GD.Print("ARC-UI-1925 barter hero doll moves FAIL: " + why); throw new InvalidOperationException("ARC-UI-1925 barter hero doll moves"); }
+        async Task CaptureAsync(string variable)
+        {
+            if (System.Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } capture) return;
+            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            Require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
+        }
         var panel = _barterPanel!;
         var area = panel._area;
         if (!area.HeroTogglesShown || panel.ArtView is not { } view) return "not driven (the original look or the toggle art does not read)";
@@ -176,13 +183,8 @@ public partial class ViewerToolsApp
         for (var frame = 0; frame < 8 && !session.QueryEquipment().Worn.Any(entry => entry.Slot == target); frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && session.QueryGold() == gold - pick.Price,
             $"the ware released on the empty {target} slot was bought for {pick.Price} and worn: {_barterText.Message}");
-        // ARC_AREA_BARTER_TRADE_CAPTURE saves an in-app readback of the window after the trade to the caller's ignored path (a graphics report, never committed).
-        if (System.Environment.GetEnvironmentVariable("ARC_AREA_BARTER_TRADE_CAPTURE") is { Length: > 0 } capture)
-        {
-            for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            using var image = GetViewport().GetTexture().GetImage();
-            Require(image.SavePng(capture) == Error.Ok, "the capture saved to " + capture);
-        }
+        // ARC_AREA_BARTER_TRADE_CAPTURE and ARC_AREA_BARTER_REFUSED_CAPTURE save an in-app readback of the window after the trade and after the refused wear to the caller's ignored path (a graphics report, never committed).
+        await CaptureAsync("ARC_AREA_BARTER_TRADE_CAPTURE");
         Require(area.BarterFrame!.Quote == quote && _barterText.Message.StartsWith("bought ", StringComparison.Ordinal), $"the finished trade left the merchant's quote '{quote}': '{area.BarterFrame.Quote}'");
         RequireBarterScriptLine(quote);
         GD.Print("ARC-SCRIPT-6258 native-smoke barter quote kept after a trade PASS");
@@ -197,7 +199,12 @@ public partial class ViewerToolsApp
             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && (_audio is null || _dropSounds == dropSounds + 1),
                 $"{item} released on {place} stays on {target} with one drop sound ({_dropSounds - dropSounds}): {_barterText.Message}");
+            if (place == wrong) await CaptureAsync("ARC_AREA_BARTER_REFUSED_CAPTURE");
+            Require(area.BarterFrame!.Quote == quote && _barterText.Message.Length > 0, $"a wear move on the hero's doll leaves the merchant's quote '{quote}': '{area.BarterFrame.Quote}'");
         }
+        // The wrong slot's reason is on the message window (0x4673F0).
+        Require(_messageLog.Shown is { Kind: AreaMessageKind.Message, Title: var reason } && reason == LevelTexts(TimeSpan.Zero)?.Text(AreaLevelTexts.ItemPath, 103), $"the wear test's refusal is told: '{_messageLog.Shown?.Title}'");
+        GD.Print("ARC-SCRIPT-6261 native-smoke barter quote kept after a refused wear PASS");
         // Sell it back: a right release on the worn item.
         area.RightReleaseAt(slotPoint);
         // frames: an input event reaches the app within a few frames
