@@ -166,6 +166,11 @@ public sealed class AreaViewerRulesTests
         Assert.IsTrue(Outside(800, 882));
         Assert.IsFalse(Outside(49, 0));
         Assert.IsFalse(Outside(1650, 0));
+        // The black above and below the screen in a window narrower than 4:3 is no strip. (ARC-UI-6566)
+        Assert.IsTrue(Outside(800, 0));
+        Assert.IsFalse(Outside(800, -1));
+        Assert.IsTrue(Outside(800, 1199));
+        Assert.IsFalse(Outside(800, 1200));
     }
 
     [TestMethod]
