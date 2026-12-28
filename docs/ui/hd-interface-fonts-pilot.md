@@ -12,22 +12,27 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 
 | ART | Role | Recommendation | Owner's choice |
 | ---: | --- | --- | --- |
-| 27 `morph15font` | titles, labels, names | keep Codex | open |
-| 28 `pork12font` | "Minimum Level: n" on the spells page | EB Garamond (Linden Hill is as near) | open |
-| 171 `cloister18font` | numbers of the bottom strip and the sheet | keep Codex, drawn stronger | open |
-| 230 `flare14font` | hit chance of the combat panel | keep Codex, drawn stronger; ready font: Cantora One | open |
-| 301 `nick16font` | technology page | keep Codex, drawn stronger | open |
-| 327 `morph30font` | main menu | keep Codex, drawn stronger | open |
-| 371 `casablancaantique30font` | name of the shown schematic | keep Codex, drawn stronger; ready font: IM Fell Double Pica | open |
-| 483 `garmond9font` | newspaper articles | EB Garamond | open |
+| 27 `morph15font` | titles, labels, names | CODEX as today, or Morpheus with CODEX as its fallback | open |
+| 28 `pork12font` | "Minimum Level: n" on the spells page | EB Garamond (Linden Hill is as near) | **EB Garamond** (2026-12-28) |
+| 171 `cloister18font` | numbers of the bottom strip and the sheet | Cloister Black with S as its fallback, or S | open |
+| 230 `flare14font` | hit chance of the combat panel | S | **S** (2026-12-28) |
+| 301 `nick16font` | technology page | S | **S** (2026-12-28) |
+| 327 `morph30font` | main menu | Morpheus with S as its fallback, or S | open |
+| 371 `casablancaantique30font` | name of the shown schematic | S, or Caslon Antique with S as its fallback | open |
+| 483 `garmond9font` | newspaper articles | EB Garamond | **EB Garamond** (2026-12-28) |
+
+**S** is the Codex drawing without the faint haze around its letters and with the rest of its cover multiplied. Morpheus, Cloister Black and Caslon Antique
+[may not be passed on](#typefaces-with-restricted-terms): their files never go into git or a build. Owner's decision of 2026-12-28 for such fonts: a fully free font or the Codex drawing stays
+as the fallback. The order in the game is the chosen font when the player's machine has its file, else the fallback, else the original's font.
 
 *Drawn stronger* is not a new font: the viewer draws ART 27 and 327 as an area-averaged copy with the cover multiplied by 1.5 and capped
 ([font note](steamwoven-interface-fonts.md#rules-for-drawing-the-fonts-at-the-four-steps)); the sheets show the same for the other Codex fonts,
-whose ink is 69 to 86 % of the original's, and a higher factor for 327 (82 % today).
+whose ink is 69 to 86 % of the original's, and a higher factor for 327 (82 % today). S first drops the haze: cover up to 16 of 255 goes, from 48 on it is unchanged. More than two
+of its pixels away from a letter the haze is nearly all below 16; without the cut the gain showed it as a pale rim.
 
 ## The typefaces behind the original's bitmaps
 
-Judgements from the shapes; the file name is only a lead. Compared by eye with the original's alphabet at 3 to 5 times its size.
+Judgements from the shapes; the file name is only a lead. For 27, 327 and 171 the font itself was compared afterwards and [confirmed](#each-character-against-the-original). Compared by eye with the original's alphabet at 3 to 5 times its size.
 
 | ART | Most likely typeface | Why |
 | ---: | --- | --- |
@@ -55,39 +60,100 @@ All from the [Google Fonts repository](https://github.com/google/fonts) under th
 allowed; not sold alone; a changed version may not use a Reserved Font Name). Paths, SHA-256 and copyright lines: `interface_candidates` in
 [`candidates.json`](../../tools/font_pilot/candidates.json). Every one has all characters the game's texts of its role need. No font file is in git until the owner has chosen.
 
-| Font, version | For ART | Source folder | Reserved Font Name |
-| --- | --- | --- | --- |
-| Almendra SC 1.002 | 27, 327 | [`ofl/almendrasc`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/almendrasc) | Almendra |
-| Metamorphous 1.001 | 27, 327 | [`ofl/metamorphous`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/metamorphous) | Metamorphous |
-| Macondo Swash Caps 2.001 | 27 | [`ofl/macondoswashcaps`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/macondoswashcaps) | Macondo |
-| Modern Antiqua 1.0 | 27, 327 | [`ofl/modernantiqua`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/modernantiqua) | Modern Antiqua, ModernAntiqua |
-| Milonga 1.000 | 28 | [`ofl/milonga`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/milonga) | Milonga |
-| Linden Hill 1.202 | 28 | [`ofl/lindenhill`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/lindenhill) | none |
-| EB Garamond 1.003 | 28, 483 | [`ofl/ebgaramond`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/ebgaramond) | none |
-| IM Fell Double Pica 3.00 | 301, 371 | [`ofl/imfelldoublepica`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/imfelldoublepica) | none |
-| Libre Caslon Condensed 2.000 | 371 | [`ofl/librecasloncondensed`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecasloncondensed) | none |
-| Goudy Bookletter 1911 2010.07.03 | 371 | [`ofl/goudybookletter1911`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/goudybookletter1911) | none |
-| Fanwood Text 1.1001 | 301 | [`ofl/fanwoodtext`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/fanwoodtext) | none |
-| Bellefair 1.003 | 301 | [`ofl/bellefair`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/bellefair) | none |
-| MedievalSharp 1.0 | 171 | [`ofl/medievalsharp`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/medievalsharp) | MedievalSharp |
-| UnifrakturCook Bold 2011 | 171 | [`ofl/unifrakturcook`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/unifrakturcook) | UnifrakturCook |
-| Halant SemiBold 1.101 | 171 | [`ofl/halant`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/halant) | none |
-| Halant Bold 1.101 | 230 | [`ofl/halant`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/halant) | none |
-| Cantora One 1.002 | 230 | [`ofl/cantoraone`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cantoraone) | Cantora |
-| Farro Bold 1.101 | 230 | [`ofl/farro`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/farro) | none |
-| Crimson Text SemiBold 1.100 | 483 | [`ofl/crimsontext`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext) | none |
-| Libertinus Serif SemiBold 7.051 | 483 | [`ofl/libertinusserif`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/libertinusserif) | none |
+| Font, version | For ART | Source folder | Copyright line of the licence file | Reserved Font Name |
+| --- | --- | --- | --- | --- |
+| Almendra SC 1.002 | 27, 327 | [`ofl/almendrasc`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/almendrasc) | Copyright (c) 2011-2012, Ana Sanfelippo with Reserved Font Name 'Almendra' | Almendra |
+| Metamorphous 1.001 | 27, 327 | [`ofl/metamorphous`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/metamorphous) | Copyright (c) 2011-2012 by Sorkin Type Co | Metamorphous |
+| Macondo Swash Caps 2.001 | 27 | [`ofl/macondoswashcaps`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/macondoswashcaps) | Copyright (c) 1997-2011, John Vargas Beltran | Macondo |
+| Modern Antiqua 1.0 | 27, 327 | [`ofl/modernantiqua`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/modernantiqua) | Copyright (c) 2011, wmk69 | Modern Antiqua, ModernAntiqua |
+| Milonga 1.000 | 28 | [`ofl/milonga`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/milonga) | Copyright (c) 2011, Pablo Impallari | Milonga |
+| Linden Hill 1.202 | 28 | [`ofl/lindenhill`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/lindenhill) | Copyright (c) 2011, Barry Schwartz | none |
+| EB Garamond 1.003 | 28, 483 | [`ofl/ebgaramond`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/ebgaramond) | Copyright 2017 The EB Garamond Project Authors | none |
+| IM Fell Double Pica 3.00 | 301, 371 | [`ofl/imfelldoublepica`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/imfelldoublepica) | Copyright (c) 2010, Igino Marini | none |
+| Libre Caslon Condensed 2.000 | 371 | [`ofl/librecasloncondensed`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/librecasloncondensed) | Copyright 2023 The Libre Caslon Condensed Project Authors | none |
+| Goudy Bookletter 1911 2010.07.03 | 371 | [`ofl/goudybookletter1911`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/goudybookletter1911) | Copyright (c) 2010, Barry Schwartz (crudfactory.com) | none |
+| Fanwood Text 1.1001 | 301 | [`ofl/fanwoodtext`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/fanwoodtext) | Copyright (c) 2011, Barry Schwartz | none |
+| Bellefair 1.003 | 301 | [`ofl/bellefair`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/bellefair) | Copyright 2015 The Bellefair Project Authors | none |
+| MedievalSharp 1.0 | 171 | [`ofl/medievalsharp`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/medievalsharp) | Copyright (c) 2011, wmk69 | MedievalSharp |
+| UnifrakturCook Bold 2011 | 171 | [`ofl/unifrakturcook`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/unifrakturcook) | Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturCook. | UnifrakturCook |
+| Halant SemiBold 1.101 | 171 | [`ofl/halant`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/halant) | Copyright (c) 2014, Indian Type Foundry | none |
+| Halant Bold 1.101 | 230 | [`ofl/halant`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/halant) | Copyright (c) 2014, Indian Type Foundry | none |
+| Cantora One 1.002 | 230 | [`ofl/cantoraone`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/cantoraone) | Copyright (c) 2011, Pablo Impallari | Cantora |
+| Farro Bold 1.101 | 230 | [`ofl/farro`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/farro) | Copyright 2018 The Farro Project Authors | none |
+| Crimson Text SemiBold 1.100 | 483 | [`ofl/crimsontext`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/crimsontext) | Copyright 2010 The Crimson Text Project Authors | none |
+| Libertinus Serif SemiBold 7.051 | 483 | [`ofl/libertinusserif`](https://github.com/google/fonts/tree/1179807583d55291a13604e30b6affd988d08bb4/ofl/libertinusserif) | Copyright 2025 The Libertinus Keyboard Project Authors | none |
+
+Taken on 2026-12-28 from the pinned commit into the ignored `local/font-pilot/fonts/`, for comparison only. **The project's MIT licence does not cover any of these fonts**: each stays under
+its own SIL Open Font License 1.1, which allows non-commercial and commercial use, passing on with a program and changes (a changed version stays under the OFL and drops a Reserved Font Name).
+The chosen one, EB Garamond (ART 28 and 483), goes into git with its `OFL.txt` and an entry in `THIRD-PARTY-NOTICES.md` in the wiring task.
 
 ### Rejected
 
 | Font | For ART | Why |
 | --- | --- | --- |
-| Morpheus (Kiwi Media) | 27, 327 | the original typeface itself; listed as shareware ([FontSpace](https://www.fontspace.com/morpheus-font-f6984)), commercial use only by agreement with its author |
-| Cloister Black (Dieter Steffmann) | 171 | nearest digits; free for non-commercial use only and of doubtful origin ([Fedora's note](https://fedoraproject.org/wiki/Dieter_Steffmann_fonts)) |
-| Caslon Antique (Dieter Steffmann) and copies on GitHub | 371 | the same origin; one copy carries a [licence that forbids changes](https://github.com/mreutman/CaslonAntique2/blob/HEAD/LICENSE.txt), another an MIT label its uploader cannot give |
+| Copies of Caslon Antique on GitHub | 371 | one carries a [licence that forbids changes](https://github.com/mreutman/CaslonAntique2/blob/HEAD/LICENSE.txt), another an MIT label its uploader cannot give |
 | Algiers (URW, in GhostPDL) | 230 | URW's Albertus look-alike; under the [AGPL](https://github.com/ArtifexSoftware/ghostpdl/blob/master/LICENSE), not an accepted licence |
 | Albertus, Flareserif 821, Nicolas Cochin, Cloister Black (Bitstream) | 230, 301, 171 | commercial |
 | Standard Blackletter (CC0), Chomsky (OFL) | 171 | accepted licences; the first has no slash and spidery digits, the second heavy Roman digits 27 % too wide |
+
+## Typefaces with restricted terms
+
+The owner asked on 2026-12-28 to compare the original's own typefaces too, on the owner's Mac only. All three were downloaded that day; the files lie only in ignored folders of that machine.
+**The project's MIT licence does not cover them**, and none may go into git, a pull request, the HD pack, the kit or a build: the terms found give no right to publish them.
+
+| | Morpheus | Cloister Black | Caslon Antique |
+| --- | --- | --- | --- |
+| For ART | 27, 327 | 171 | 371 |
+| Version | "Altsys Fontographer 4.1 5/21/96" | 2.50, 2001 | 002.023, 2000 |
+| Author | Eric Oehler, © 1996 Kiwi Media Inc. | Dieter Steffmann, © Typographer Mediengestaltung | Dieter Steffmann, © Typographer Mediengestaltung |
+| Taken from | [dafont](https://www.dafont.com/morpheus.font); the author's [own page](https://www.kiwi-media.com/fonts.html) offers it too | [dafont](https://www.dafont.com/cloister-black.font) | [1001 Fonts](https://www.1001fonts.com/caslon-antique-font.html) |
+| Font file SHA-256 | `0081bb4271b791ae923afe397427742d85d502edea3636bafb5476511b9fd4f9` | `c9e71c7ceee1a96c9b983b5f7442199ec261dfc4201415123afc1a65617dbccd` | `392bfffbe85297b27b5aa6394bcc76cea5a4402e1f176121b10d3d6b6dbe2338` |
+| Terms in its own words | `README.TXT`: "If you like this font, send me money. I ask $5 for this one." and "Enjoy." | none in the archive; the font says "All rights reserved" and has the embedding flag 2 (restricted). See the author's site below | the archive's text, see below |
+| Non-commercial use | not forbidden; shareware, 5 dollars asked from who likes it | allowed | allowed |
+| Passing the file on | not mentioned, so not allowed | not allowed in writing | only to other people for private use, as the unchanged archive; publishing needs the author's written permission |
+| Changes | not mentioned, so not allowed | the 1001 Fonts copy: only with written permission | only with written permission |
+
+- **Steffmann's own words** ([his site, copy of January 2013](https://web.archive.org/web/20130106194228/http://www.steffmann.de/wordpress/)): he gives his fonts to everyone "für nichtprofessionelle Zwecke kostenlos ohne
+  irgendwelche Einschränkungen" (free for non-professional purposes, without any restrictions). An [English version](https://luc.devroye.org/fonts-93335.html) says "for commercial purposes" in the same sentence, which contradicts the German.
+  1001 Fonts puts its own "Free For Commercial Use" text into the archives of both fonts; it forbids changes and publishing. Fedora [rejected his fonts](https://fedoraproject.org/wiki/Dieter_Steffmann_fonts): non-commercial only, and
+  what he digitised was not always in the public domain. "Without any restrictions" may be read as a right to pass the files on; the project does not rely on that.
+- **Morpheus and Mason.** Fonts In Use calls Morpheus "[a follower of Mason Serif](https://fontsinuse.com/typefaces/242899/morpheus)", and a 2006 [Typophile thread](https://github.com/signalwerk/archive.typophile.com/blob/HEAD/data/parsed/nodes/18985.yaml)
+  calls it derivative of Emigre's Mason (Jonathan Barnbrook), a commercial font. No claim by Emigre was found.
+
+### How others use Morpheus
+
+Found on 2026-12-28 with web and GitHub code searches; the author was not written to.
+
+- **World of Warcraft** has the font in its client as `Fonts/MORPHEUS.TTF`; the file still names Kiwi Media, Eric Oehler, 1996 ([notices of an add-on site](https://github.com/SturmFernmelder/olympus-verify/blob/HEAD/THIRD_PARTY_NOTICES.md)).
+  It is used for mail and quest log titles ([forum](https://wowinterface.com/forums/showthread.php?p=269195)). Under what agreement Blizzard uses it was not found.
+- **Projects that carry the file.** [SurvivorsForge](https://github.com/Rezondes/SurvivorsForge) (AGPL-3.0) builds it into its program with the author's readme and calls it shareware. olympus-verify serves a converted copy and says its own licence does not cover it.
+  [Loctar-Risen](https://github.com/MichaelKraemer-byte/Loctar-Risen/tree/HEAD/fonts) keeps it with the readme. [LCDLLN](https://github.com/tips-of-mine/LCDLLN-test/blob/HEAD/game/data/fonts/CREDITS.md) lists its licence as "to be clarified".
+  None of them names a permission from the author.
+- **A rebuilt engine that does what we would do.** [redace_re](https://github.com/manuvarkey/redace_re), a Godot version of an old game, takes `morpheus.ttf` from the game's own data.
+- **Replaced.** [Kodo Times](https://github.com/zolesz05/PalsAddon/issues/29) dropped it because it has no Hungarian Ő. Font packs for World of Warcraft put other faces under its file name: [Nowar Serif](https://github.com/nowar-fonts/Nowar-Serif),
+  [WoW Font Replacer](https://github.com/Zendevve/WoW-Font-Replacer).
+- **Permission.** The Typophile thread is by someone who drew a Greek version "with the agreement of the original creator": the author answered such a request about 2006.
+- **Claims** against a project for using it: none found; the search saw only what is public on the web and in GitHub issues.
+- **Cyrillic.** The author's file has none. World of Warcraft has a separate `MORPHEUS_CYR.TTF` ([forum](https://wowinterface.com/forums/showpost.php?p=261693&postcount=9)); its author was not found.
+  [MorpheusAlt1Cyr](https://online-fonts.com/fonts/morpheusalt1cyr) is marked "Gophmann A.L., 2006"; a permission from Oehler was not found.
+
+### Each character against the original
+
+Every character of the original font beside the same character of S (for 27: CODEX) and of the typeface, on one base line. The typeface's size is the one whose letters are nearest to the original's, each character stands on the
+original's step and at the place of its ink. *Likeness* is the correlation with the original's frame at its resolution (100 = equal); it is blind to small details, so the shapes were also judged by eye.
+
+| ART | Typeface, em | Letters: S or CODEX | Letters: typeface | Digits: S or CODEX | Digits: typeface | Ink of the texts: S or CODEX | Ink: typeface |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 27 | Morpheus, 15 | 97 | 97 | 97 | 96 | 96 % | 76 %, with the gain 1.5 86 % |
+| 327 | Morpheus, 30 | 93 | 99 | 95 | 99 | 87 % | 102 % |
+| 171 | Cloister Black, 17 | 96 | 98 | 97 | 98 | 88 % | 95 % |
+| 371 | Caslon Antique, 32.5 | 95 | 93 | 96 | 90 | 86 % | 92 % |
+
+- **27, 327: Morpheus is the original's typeface.** Codex differs from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in `$` and x. At the 15 pixels of 27 the original was fitted to the pixel
+  grid, so its small letters are 9 % taller and its strokes stronger than Morpheus drawn plainly: there CODEX is nearer in weight and height.
+- **171: Cloister Black is the original's typeface;** all ten digits agree. `/` and `+` differ, and `<`, `>` and `\` are other characters in this copy. It lacks the soft hyphen and µ.
+- **371: Caslon Antique is the same design in another drawing.** Its g hangs lower, the dot of i is lower, capitals are 5 % taller, and brackets, quotes and most signs differ. It lacks € and µ.
+- Morpheus lacks €. Broken in the Codex drawings of today: `À Á Â` in 27, 171 and 327 and a few signs ([#6527](https://github.com/Simarglok/arcanum-steamwoven/issues/6527)).
 
 ## Measures
 
@@ -106,50 +172,50 @@ Candidates are sized to the original's text width; those of 483 to 92 % of it, b
 | 27 | D. Macondo Swash Caps | 1.23 | 89% | 80% | 101% | 100% | 1.84 | 4.88 | 0.00 |
 | 28 | ORIGINAL | 0.90 | 100% | 100% | 100% | 100% | 0.00 | 1.00 | 1.00 |
 | 28 | CODEX (now) | 0.76 | 83% | 100% | 100% | 100% | 0.79 | 2.12 | 1.19 |
-| 28 | S. CODEX, stronger | 0.95 | 102% | 100% | 100% | 100% | 0.79 | 2.12 | 1.19 |
+| 28 | S. CODEX, stronger | 0.94 | 100% | 100% | 100% | 100% | 0.80 | 2.12 | 1.19 |
 | 28 | A. EB Garamond | 1.10 | 94% | 88% | 84% | 100% | 1.74 | 0.25 | 0.31 |
 | 28 | B. Linden Hill | 1.02 | 93% | 88% | 89% | 100% | 1.69 | 0.22 | 0.19 |
 | 28 | C. Milonga | 1.01 | 102% | 92% | 115% | 100% | 1.11 | 2.19 | 0.12 |
 | 171 | ORIGINAL | 1.85 | 100% | 100% |  | 100% | 0.00 | 0.00 | 0.00 |
 | 171 | CODEX (now) | 1.30 | 73% | 100% |  | 100% | 0.32 | 0.22 | 0.12 |
-| 171 | S. CODEX, stronger | 1.49 | 90% | 101% |  | 100% | 0.32 | 0.22 | 0.12 |
+| 171 | S. CODEX, stronger | 1.46 | 88% | 101% |  | 100% | 0.32 | 0.22 | 0.12 |
 | 171 | A. Halant SemiBold | 1.83 | 92% | 90% |  | 100% | 0.67 | 0.25 | 0.62 |
 | 171 | B. UnifrakturCook Bold | 2.22 | 117% | 98% |  | 100% | 0.66 | 0.50 | 0.78 |
 | 171 | C. MedievalSharp | 1.02 | 62% | 84% |  | 100% | 0.74 | 0.03 | 0.03 |
 | 230 | ORIGINAL | 2.08 | 100% | 100% |  | 100% | 0.00 | 0.00 | 1.00 |
 | 230 | CODEX (now) | 1.75 | 86% | 100% |  | 100% | 0.25 | 0.12 | 0.16 |
-| 230 | S. CODEX, stronger | 1.89 | 101% | 100% |  | 100% | 0.25 | 0.12 | 0.16 |
+| 230 | S. CODEX, stronger | 1.88 | 99% | 100% |  | 100% | 0.25 | 0.12 | 0.16 |
 | 230 | A. Cantora One | 1.78 | 87% | 99% |  | 100% | 0.97 | 0.19 | 0.16 |
 | 230 | B. Farro Bold | 1.98 | 108% | 101% |  | 100% | 0.85 | 0.22 | 0.25 |
 | 230 | C. Halant Bold | 2.31 | 85% | 92% |  | 100% | 0.90 | 0.31 | 0.75 |
 | 301 | ORIGINAL | 1.65 | 100% | 100% | 100% | 100% | 0.00 | 0.00 | 0.00 |
 | 301 | CODEX (now) | 1.18 | 74% | 102% | 96% | 100% | 1.05 | 0.47 | 0.19 |
-| 301 | S. CODEX, stronger | 1.43 | 94% | 108% | 96% | 100% | 1.05 | 0.47 | 0.19 |
+| 301 | S. CODEX, stronger | 1.41 | 92% | 108% | 96% | 100% | 1.06 | 0.47 | 0.19 |
 | 301 | A. Fanwood Text | 1.27 | 92% | 120% | 89% | 100% | 0.77 | 0.28 | 0.22 |
 | 301 | B. IM Fell Double Pica | 1.42 | 100% | 130% | 91% | 100% | 1.43 | 0.25 | 1.16 |
 | 301 | C. Bellefair | 1.04 | 81% | 112% | 90% | 100% | 1.11 | 0.41 | 0.12 |
 | 327 | ORIGINAL | 2.34 | 100% | 100% | 100% | 100% | 0.00 | 5.00 | 0.00 |
 | 327 | CODEX (now) | 2.09 | 82% | 102% | 100% | 100% | 2.28 | 5.00 | 0.12 |
-| 327 | S. CODEX, stronger | 2.29 | 90% | 103% | 101% | 100% | 2.28 | 5.00 | 0.12 |
+| 327 | S. CODEX, stronger | 2.21 | 87% | 103% | 101% | 100% | 2.28 | 5.00 | 0.12 |
 | 327 | A. Almendra SC | 2.37 | 101% | 93% | 94% | 100% | 2.35 | 3.38 | 0.50 |
 | 327 | B. Metamorphous | 2.34 | 88% | 78% | 80% | 100% | 3.80 | 3.94 | 1.09 |
 | 327 | C. Modern Antiqua | 2.60 | 90% | 78% | 86% | 100% | 3.99 | 1.59 | 0.50 |
 | 371 | ORIGINAL | 2.81 | 100% | 100% | 100% | 100% | 0.00 | 0.00 | 0.00 |
 | 371 | CODEX (now) | 1.99 | 69% | 97% | 102% | 100% | 0.94 | 0.66 | 1.00 |
-| 371 | S. CODEX, stronger | 2.47 | 89% | 99% | 103% | 100% | 0.94 | 0.66 | 1.00 |
+| 371 | S. CODEX, stronger | 2.37 | 86% | 98% | 103% | 100% | 0.94 | 0.66 | 1.00 |
 | 371 | A. IM Fell Double Pica | 2.52 | 75% | 96% | 92% | 100% | 1.47 | 0.44 | 2.03 |
 | 371 | B. Goudy Bookletter 1911 | 2.12 | 76% | 93% | 89% | 100% | 1.67 | 2.53 | 1.03 |
 | 371 | C. Libre Caslon Condensed | 2.62 | 101% | 115% | 95% | 100% | 1.50 | 0.41 | 0.25 |
 | 483 | ORIGINAL | 0.93 | 100% | 100% | 100% | 100% | 0.00 | 0.00 | 1.00 |
 | 483 | CODEX (now) | 0.80 | 86% | 85% | 93% | 100% | 0.77 | 0.53 | 0.25 |
-| 483 | S. CODEX, stronger | 0.97 | 105% | 90% | 96% | 100% | 0.77 | 0.53 | 0.25 |
+| 483 | S. CODEX, stronger | 0.95 | 104% | 90% | 96% | 100% | 0.77 | 0.53 | 0.25 |
 | 483 | A. EB Garamond | 0.98 | 97% | 85% | 93% | 92% | 0.81 | 0.19 | 0.22 |
 | 483 | B. Crimson Text SemiBold | 1.00 | 99% | 82% | 89% | 92% | 0.81 | 0.06 | 0.09 |
 | 483 | C. Libertinus Serif SemiBold | 1.05 | 99% | 82% | 88% | 92% | 0.85 | 0.12 | 0.09 |
 
 ## What the comparison says
 
-- **27, 327.** No free font found has this alphabet. Almendra SC keeps the rhythm of small capitals, but its swash capitals close the word gaps; Metamorphous, drawn after
+- **27, 327.** No font with an accepted licence has this alphabet. Almendra SC keeps the rhythm of small capitals, but its swash capitals close the word gaps; Metamorphous, drawn after
   Morpheus, has the round d and diamond dots over ordinary small letters. Codex is far nearer than either.
 - **28.** In the original i, n and m also reach lower than their neighbours, as faint grey feet; Codex made hard strokes of them and left the letters pale, which is the unevenness on
   "Minimum". EB Garamond and Linden Hill are even and lose that feature. If Codex stays: redraw i, n and m with their feet on the line and the stroke of u, and draw the font 1.3 times stronger.
@@ -160,7 +226,8 @@ Candidates are sized to the original's text width; those of 483 to 92 % of it, b
 
 ## Sheets
 
-Local only (they hold game art and texts): `local/steamwoven-ui/archive/ARC-UI-6519/composite/ARC-UI-6519-font-<ART>-v2.png` of the main checkout, one per font: ORIGINAL, CODEX (now), CODEX
+Local only (they hold game art and texts): `local/steamwoven-ui/archive/ARC-UI-6519/composite/` of the main checkout. `ARC-UI-6519-morpheus-<27, 327>-v2.png`, `-cloister-171-v2.png` and
+`-caslon-371-v2.png` show the restricted typefaces, `-glyphs-<ART>-basic-v2.png` and `-other-v2.png` every character. `ARC-UI-6519-font-<ART>-v2.png` (28, 230, 301, 483 also `-v3`, S without the haze) has, one per font, ORIGINAL, CODEX (now), CODEX
 stronger and the candidates with the role's own texts, places and colours on its real window, at 2560 x 1440 and 1920 x 1080 in real size and one word enlarged 4x. They are an offline model, not a game capture.
 Where the neighbouring texts are drawn in another font they are today's HD ones in every panel.
 

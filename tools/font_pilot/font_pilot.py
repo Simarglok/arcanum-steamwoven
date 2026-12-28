@@ -129,12 +129,18 @@ def coverage(item: dict) -> dict:
 
 # --- faces -------------------------------------------------------------------------------------------------------------
 
+def levels(cut: int) -> list[int]:
+    """The 256 output values of the cover without its haze: nothing up to `cut`, unchanged from three times `cut`, a ramp between."""
+    return [round(value * min(1.0, max(0.0, (value - cut) / (2 * cut)))) for value in range(256)]
+
+
 class BitmapFace:
     """The original frames (`scale` 1) or the HD pack's frames (4x) of one interface font, placed by the original advances."""
 
-    def __init__(self, art: "artfont.FontArt", images: dict[int, Image.Image] | None = None, strength: float | None = None) -> None:
+    def __init__(self, art: "artfont.FontArt", images: dict[int, Image.Image] | None = None, strength: float | None = None, cut: int = 0) -> None:
         self.art = art
-        self.images = images
+        # `cut` takes off the faint haze around the redraw's letters before any gain (levels)
+        self.images = {index: image.point(levels(cut)) for index, image in images.items()} if images is not None and cut else images
         self.strength = strength  # the viewer's area copy of an HD font with its cover multiplied (AreaArtFontFace.Strength, ART 27 and 327)
         x = art.frames[ord("x") - 31]
         rows = np.nonzero(np.frombuffer(x.red, np.uint8).reshape(x.height, x.width).max(axis=1) >= 128)[0]

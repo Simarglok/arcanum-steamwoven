@@ -20,6 +20,7 @@ STRENGTH = {27: 1.5, 327: 1.5}  # AreaTextFontLayout.TitleStrength, AreaMenuArtL
 WHITE, GOLD, YELLOW, GREY, BLACK = (255, 255, 255), (255, 210, 0), (255, 255, 0), (128, 128, 128), (0, 0, 0)
 # An option on the sheet: the same redraw through the area copy with this strength, because its ink is far below the original's.
 STRONGER = {28: 1.3, 171: 1.5, 230: 1.5, 301: 1.5, 327: 2.2, 371: 2.0, 483: 1.3}
+HAZE_CUT = 16  # of 255: S loses the redraw's faint haze (more than 2 of its pixels from a letter, nearly all below 16) before the gain shows it as a rim
 STEM_LETTERS = "ilIT1"  # one straight stem in the middle of the height
 SHEET_BYTES = 8 * 1024 * 1024
 
@@ -280,7 +281,7 @@ def sheet(data: "fp.Data", role: Role, kit: Path) -> tuple[Image.Image, list[dic
     pairs = candidate_faces(data, role, original)
     faces = [("ORIGINAL", original), ("CODEX (now)", codex)]
     if role.art in STRONGER:
-        faces.append(("S. CODEX, stronger", fp.BitmapFace(codex.art, codex.images, STRONGER[role.art])))
+        faces.append(("S. CODEX, stronger", fp.BitmapFace(codex.art, codex.images, STRONGER[role.art], HAZE_CUT)))
     faces += [(f"{'ABCDE'[place]}. {item['name']}", face) for place, (item, face) in enumerate(pairs)]
     rows = measures(role, faces, fp.SCREENS["2560x1440"])
     others = other_faces(data, role)
@@ -325,7 +326,7 @@ def sheet(data: "fp.Data", role: Role, kit: Path) -> tuple[Image.Image, list[dic
     if role.note or role.fixed:
         notes.append(" ".join(filter(None, (role.note, "The texts in other fonts are today's HD ones in every panel." if role.fixed else ""))))
     if role.art in STRONGER:
-        notes.append(f"S. The same CODEX drawing with its cover multiplied by {STRONGER[role.art]}; the game draws fonts 27 and 327 so today, by 1.5 (included in their CODEX panel).")
+        notes.append(f"S. The same CODEX drawing without the faint haze around the letters (cover up to {HAZE_CUT} of 255), the rest multiplied by {STRONGER[role.art]}; the game draws fonts 27 and 327 so today, by 1.5 (included in their CODEX panel).")
     for place, (item, face) in enumerate(pairs):
         weight = item["fonts"][str(role.art)]
         notes.append(f"{'ABCDE'[place]}. {item['name']} {item['version']}{f', weight {weight}' if weight else ''}, em {face.size:.1f} px: SIL Open Font License 1.1 "
@@ -358,7 +359,7 @@ def run(data: "fp.Data", out: Path | None, kit: Path | None, arts: list[int] | N
         if out is None:
             original, codex = data.faces(art)
             codex.strength = STRENGTH.get(art)
-            stronger = [("Codex, stronger", fp.BitmapFace(codex.art, codex.images, STRONGER[art]))] if art in STRONGER else []
+            stronger = [("Codex, stronger", fp.BitmapFace(codex.art, codex.images, STRONGER[art], HAZE_CUT))] if art in STRONGER else []
             rows = measures(role, [("Original", original), ("Codex (now)", codex), *stronger,
                                    *[(item["name"], face) for item, face in candidate_faces(data, role, original)]], fp.SCREENS["2560x1440"])
         else:

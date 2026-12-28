@@ -148,6 +148,12 @@ class InterfaceMeasureTests(unittest.TestCase):
         self.assertAlmostEqual(centre[0], 120, delta=1)
         self.assertAlmostEqual(centre[1], 180, delta=1)
 
+    def test_the_haze_goes_before_the_gain_and_the_letter_stays(self) -> None:
+        values = font_pilot.levels(16)
+        self.assertEqual([values[value] for value in (0, 8, 16)], [0, 0, 0])
+        self.assertEqual([values[value] for value in (48, 120, 255)], [48, 120, 255])
+        self.assertEqual(values, sorted(values))
+
 
 if __name__ == "__main__":
     unittest.main()
