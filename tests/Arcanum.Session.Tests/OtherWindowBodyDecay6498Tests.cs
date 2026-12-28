@@ -94,6 +94,15 @@ public sealed class OtherWindowBodyDecay6498Tests
     }
 
     [TestMethod]
+    public void The_later_place_of_an_older_save_wins_over_the_companion_cell()
+    {
+        using var owner = Dead(Home());
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null, [new(Exterior, MapChangeKey.ForEntity(Pal, "npc.pos"), SessionNpcPlacement.Encode(Held, NeighborDirection.XPlus))]).Disposition);
+        Assert.AreEqual(SessionBodyDecayOutcome.Removed, After(owner, BloodPoolRules.CritterDecayDelayMs)!.Outcome);
+        CheckGone(owner, Held);
+    }
+
+    [TestMethod]
     public void It_waits_with_everything_in_it_until_its_list_is_attached()
     {
         using var owner = Dead(home: null);
