@@ -54,10 +54,11 @@ public sealed partial class GameSessionOwner
         var left = removal.Leaves(spells, () => { ThrowIfDisposed(); return _actor.Map != map; }, Revise, point =>
         {
             // Made at the first script, over what the steps before it left.
-            runs ??= new(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = removal.Complexity }, wearer) { NpcTriggerer = removal.Holder != SessionSpellCaster.Hero };
+            runs ??= new(this, scripts!, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [item] = removal.Complexity }, wearer) { NpcTriggerer = removal.Npc is not null, ItemInNpcList = removal.Npc };
             if (runs.Failure == GameSessionFailure.None) runs.Run(point, item, removal.Triggerer, null);
-        });
-        if (left) settle();
+        }, (_removingAtLine, _destroyAskedAtLine), out var asked);
+        if (left && asked) { DestroyObject(item); Revise(); }
+        else if (left) settle();
         var ended = runs is null ? new(GameSessionDisposition.Changed, GameSessionFailure.None, item, null, Version) : AtLineEnded(runs, item, null, null, left ? _revision : started);
         return ended with { ItemSpells = spells.Steps };
     }

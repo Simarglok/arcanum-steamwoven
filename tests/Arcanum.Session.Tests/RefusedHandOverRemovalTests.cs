@@ -1,6 +1,7 @@
 using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.HeroStateTests;
+using static Arcanum.Session.Tests.InsertItemScriptTests;
 using static Arcanum.Session.Tests.InventoryStateTests;
 using static Arcanum.Session.Tests.SessionFixtures;
 
@@ -55,6 +56,28 @@ public sealed class RefusedHandOverRemovalTests
         var settled = owner.SettleRefusedHandoverOf(owner.Version, Friend, Band, new(12, 34), null);
         Assert.AreEqual(GameSessionDisposition.Changed, settled.Disposition, $"{settled.Failure}");
         Assert.AreEqual((true, 0), (owner.IsItemDestroyed(Band), owner.QueryPlacedItems().Count));
+    }
+
+    // The original unlinks the item before its remove-item script, so the script's own destroy of it runs no second removal.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_remove_item_script_that_destroys_the_item_runs_once(bool laid)
+    {
+        using var owner = Holding(false, SessionScriptPoint.RemoveItem);
+        var host = new DestroyRemoveScriptTests.Host(owner, Band);
+        host.Programs[705] = Program(C(Arcanum.Data.Scripts.ScrCatalogue.Action.ReturnRunDefault));
+        InventoryMutationResult? nested = null;
+        host.OnSlot = (_, point) =>
+        {
+            if (point != SessionScriptPoint.RemoveItem) return;
+            host.OnSlot = null;
+            nested = owner.RemoveItemFromNpc(owner.Version, Friend, Band, host);
+        };
+        var settled = owner.SettleRefusedHandoverOf(owner.Version, Friend, Band, laid ? new(12, 34) : null, host);
+        Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, 1), (settled.Disposition, settled.Failure, settled.Scripts.Count));
+        Assert.AreEqual((GameSessionDisposition.NoChange, 0), (nested!.Value.Disposition, nested.Value.Scripts.Count));
+        Assert.AreEqual((true, 0, 0), (owner.IsItemDestroyed(Band), owner.QueryPlacedItems().Count, owner.QueryHolderItems(Friend)!.Count));
     }
 
     private sealed class Taking(GameSessionOwner owner) : ISessionItemTriggers

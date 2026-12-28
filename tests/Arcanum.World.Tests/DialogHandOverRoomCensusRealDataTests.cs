@@ -138,7 +138,7 @@ public sealed class DialogHandOverRoomCensusRealDataTests
         Console.WriteLine($"HAND-OVER-ROOM|dialogs {dialogs.Count} without a placed speaker: {string.Join(',', unplaced)}, items {string.Join(',', unplacedNames)}");
         Console.WriteLine($"HAND-OVER-ROOM|npcs {npcs} speakers {speakers} unbuilt {unbuilt} unread art {unread} refusing {refusing} refusing when stocked {refusingStocked} other npcs refusing {others}; smallest weight margin {margin}, most goods {most}, most cells {cells}");
         CollectionAssert.AreEqual(new[] { 1047, 1867, 2398, 2669, 2701 }, unplaced);
-        // First observation 2026-12-28, ledger R6504-2: no speaker refuses, not even with every line of its inventory source.
+        // First observation 2026-12-28, ledger R6504-4: no speaker refuses, not even with every line of its inventory source.
         Assert.AreEqual((79, 0, 0, 4), (speakers, refusing, refusingStocked, others));
     }
 
