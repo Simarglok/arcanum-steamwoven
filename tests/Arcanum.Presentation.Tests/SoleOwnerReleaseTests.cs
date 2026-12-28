@@ -76,7 +76,7 @@ public sealed class SoleOwnerReleaseTests
         Assert.AreEqual(0, Faults("{ using var image = Read(); Look(image); }\n    }\n    { texture.Update(image); }").Count());
     }
 
-    /// <summary>ARC-DEV-5745: the client updates a texture from no image it keeps in a field: written again, such an image changes under the rendering thread.</summary>
+    /// <summary>The client updates a texture from no image it keeps in a field: written again, such an image changes under the rendering thread (ARC-DEV-5745).</summary>
     [TestMethod]
     public void TheClientUpdatesNoTextureFromAnImageItKeeps()
     {

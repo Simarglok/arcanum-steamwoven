@@ -87,7 +87,7 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     public void ShowFrame(byte[] rgba, int width, int height)
     {
         _picture.TextureFilter = CanvasItem.TextureFilterEnum.Linear;
-        // ARC-DEV-5745: a new image for each frame, because the rendering thread may still read the one of the last frame.
+        // A new image for each frame, because the rendering thread may still read the one of the last frame (ARC-DEV-5745).
         using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
         if (_texture is null || FrameSize != new Vector2I(width, height)) _picture.Texture = _texture = ImageTexture.CreateFromImage(image);
         else _texture.Update(image);

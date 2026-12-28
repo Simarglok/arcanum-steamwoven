@@ -195,7 +195,7 @@ internal static class AreaRelight
         if (changed)
         {
             _lastCount = chosen.Length; _lastHeight = Height; _lastTuning = Tuning;
-            // ARC-DEV-5745: a new image each time, because the rendering thread may still read the one of the last update.
+            // A new image each time, because the rendering thread may still read the one of the last update (ARC-DEV-5745).
             using HeldImage held = NewLightImage();
             var image = held.Value;
             for (var i = 0; i < chosen.Length; i++)
