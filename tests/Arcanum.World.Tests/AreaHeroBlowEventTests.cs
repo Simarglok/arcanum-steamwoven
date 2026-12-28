@@ -36,6 +36,7 @@ public sealed class AreaHeroBlowEventTests
         internal AreaProjectileFlights? Flights;
         internal SessionThrow? Throw;
         internal AttackOutcome? Outcome;
+        internal SessionAttackResult? Struck;
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
@@ -45,7 +46,8 @@ public sealed class AreaHeroBlowEventTests
                 case "get_Flights": return Flights;
                 case nameof(IHeroStrikeLive.ShotFlight) when Flights is not null: return (1, 10);
                 case nameof(IHeroStrikeLive.HeroThrow): return Throw;
-                case nameof(IHeroStrikeLive.ShotPending): Outcome = ((SessionAttackResult)args![0]!).Resolution?.Outcome; return null;
+                case nameof(IHeroStrikeLive.ShotPending): Struck = (SessionAttackResult)args![0]!; Outcome = Struck.Resolution?.Outcome; return null;
+                case nameof(IHeroStrikeLive.CritterStruck): Struck = args!.OfType<SessionAttackResult>().Single(); return null;
                 case "get_Combat": return Combat;
                 case nameof(IHeroStrikeLive.HeroLineOfFire): return Line;
                 case nameof(IHeroStrikeLive.TargetOf): return Critter((AreaObjectKey)args![0]!);
@@ -64,7 +66,7 @@ public sealed class AreaHeroBlowEventTests
 
     private sealed class Scene : IDisposable
     {
-        public readonly AreaAiHostRebindTests.Fixture F = AreaAiHostRebindTests.Open();
+        public readonly AreaAiHostRebindTests.Fixture F;
         public readonly AreaBedOccupancy Beds = new();
         public readonly AreaAiHost Host;
         private readonly AreaObjectAttackTarget _thing;
@@ -72,8 +74,9 @@ public sealed class AreaHeroBlowEventTests
         private readonly IHeroStrikeLive _ports;
 
         // The aimed scenery on its cell, NPC A on its own; NPC B follows the hero, or stands on the line as a stranger.
-        public Scene(RuleMode mode, CellCoord aimedAt, CellCoord a, bool follower = true, Stopper? stopper = null)
+        public Scene(RuleMode mode, CellCoord aimedAt, CellCoord a, bool follower = true, Stopper? stopper = null, bool standpoint = false)
         {
+            F = AreaAiHostRebindTests.Open(standpointA: standpoint ? (aimedAt.X, aimedAt.Y) : null);
             F.Session.SelectRules(mode);
             Assert.AreEqual(mode, F.Session.Rules.Mode);
             var row = Row(3, 'e', aimedAt);
@@ -117,14 +120,14 @@ public sealed class AreaHeroBlowEventTests
         // A weapon on the ranged path; the ports give it no missile.
         public void WieldBow() { Wield(CombatSkill.Bow); Assert.IsTrue(AreaHeroBlows.RangedPath(F.Session.QueryHeroAttack())); }
 
-        public void Wield(CombatSkill skill)
+        public void Wield(CombatSkill skill, int? ammunition = null)
         {
             var kind = new SessionItemKind(SessionItemType.Weapon, 6049, 7013, 7014);
             var item = F.Session.CreateItemForHero(F.Session.Version, kind, _ => SessionInsertVerdict.Accepted).Item!;
             var values = new EquipmentItem
             {
                 Kind = EquipmentItemKind.Weapon, HitPoints = 1000, MaxHitPoints = 1000,
-                Weapon = new EquipmentWeapon { Skill = skill, Range = 10, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15 },
+                Weapon = new EquipmentWeapon { Skill = skill, Range = 10, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15, AmmoType = ammunition, AmmoConsumption = ammunition is null ? 0 : 1 },
             };
             Assert.AreEqual(GameSessionDisposition.Changed,
                 F.Session.Equip(F.Session.Version, item, EquipmentSlot.Weapon, new SessionWearableItem(kind, [], false, values), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
@@ -139,6 +142,16 @@ public sealed class AreaHeroBlowEventTests
             return _live.Stopped;
         }
 
+        // The whole hit step on NPC A, as a press on it starts it.
+        public SessionAttackResult BlowAtA()
+        {
+            var target = F.Combat.Target(F.Session, F.A)!;
+            Assert.AreEqual(AreaHeroHitStep.Struck, AreaHeroBlows.Hit(_ports, F.Session, new(target, target.Build.Combat!, null), Hero));
+            return _live.Struck!;
+        }
+
+        public bool Asleep => (F.Session.QueryObjectFlags(F.A).CritterSet & 0x1000) != 0;
+
         // One blow at NPC A with a weapon that flies; whether the check decided a hit.
         public bool Shoot(bool thrown)
         {
@@ -151,6 +164,7 @@ public sealed class AreaHeroBlowEventTests
             return _live.Outcome is AttackOutcome.Hit or AttackOutcome.CriticalHit;
         }
 
+        public AttackDifficulty LastDifficulty => _live.Struck!.Resolution!.Difficulty!;
         public (DangerState State, string? Focus) Follower => F.Session.QueryDanger(F.B) is var danger ? (danger.State, danger.Focus?.Entity) : default;
         public void Dispose() => F.Dispose();
     }
@@ -170,6 +184,55 @@ public sealed class AreaHeroBlowEventTests
             return;
         }
         Assert.Fail("no hit within the bounded run");
+    }
+
+    // A bed at one of the sleeper's standpoints is left at the attack event, before the check; in any other the sleeper stays and the check meets it asleep. Neither has the bed's -30.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, false)]
+    public void A_melee_blow_at_a_sleeper_wakes_it_before_the_check(RuleMode mode, bool standpoint)
+    {
+        using var scene = new Scene(mode, Beside, Beside, standpoint: standpoint);
+        scene.Seat();
+
+        var difficulty = scene.BlowAtA().Resolution!.Difficulty!;
+
+        Assert.AreEqual((0, !standpoint), (difficulty.Invocation, difficulty.Awareness == -50), $"awareness {difficulty.Awareness}");
+        Assert.AreEqual((!standpoint, standpoint ? 0 : 1), (scene.Asleep, scene.Beds.Count));
+    }
+
+    [TestMethod]
+    public void What_decides_the_backstab_is_kept_as_it_was_while_the_target_slept()
+    {
+        using var scene = new Scene(RuleMode.Steamwoven, Beside, Beside, standpoint: true);
+        scene.Seat();
+
+        var facts = scene.Host.WokenBeforeHeroCheck(scene.F.A, new(() => false, () => !scene.Asleep))!;
+
+        Assert.IsFalse(scene.Asleep);
+        Assert.IsFalse(facts.TargetPerceivesAttacker(), "asked before the event woke it");
+    }
+
+    [TestMethod]
+    public void A_shot_that_flies_meets_the_sleeper_asleep_in_the_check()
+    {
+        using var scene = new Scene(RuleMode.Steamwoven, Beside, Beside, standpoint: true);
+        scene.Seat();
+        scene.Wield(CombatSkill.Bow);
+        scene.Shoot(thrown: false);
+        Assert.AreEqual((0, -50), (scene.LastDifficulty.Invocation, scene.LastDifficulty.Awareness));
+    }
+
+    [TestMethod]
+    public void A_blow_refused_for_want_of_ammunition_leaves_the_sleeper_asleep()
+    {
+        using var scene = new Scene(RuleMode.Steamwoven, Beside, Beside, standpoint: true);
+        scene.Seat();
+        scene.Wield(CombatSkill.Bow, ammunition: 0);
+        Assert.AreEqual(AttackRefusal.OutOfAmmunition, scene.BlowAtA().Resolution!.Refusal);
+        Assert.AreEqual((true, 1), (scene.Asleep, scene.Beds.Count));
     }
 
     [TestMethod]

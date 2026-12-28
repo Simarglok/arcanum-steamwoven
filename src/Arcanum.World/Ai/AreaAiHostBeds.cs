@@ -193,10 +193,27 @@ public sealed partial class AreaAiHost
     private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
     {
         if (target == Pc || !Sleeping(target) || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null) return attack;
-        var asleep = attack.Backstab is { } facts ? facts with { TargetPerceivesAttacker = Settled(facts.TargetPerceivesAttacker()) } : null;
-        if (!HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).WakesVictim || !WakeFromBed(target)) return attack;
+        var asleep = WhileAsleep(attack.Backstab);
+        if (!EventWakes(attacker, target)) return attack;
         return NpcAttackOf(attacker, target, attack.Flight) is { } awake ? awake with { Backstab = asleep } : attack;
-        static Func<bool> Settled(bool answer) => () => answer;
+    }
+
+    /// <summary>The same for the hero's blow that does not fly at the critter <paramref name="target"/>: a sleeper the attack event takes out of its bed is up before the check, and what decides the backstab (<paramref name="backstab"/>) is returned as it was while it slept.</summary>
+    public SessionBackstabFacts? WokenBeforeHeroCheck(string target, SessionBackstabFacts? backstab)
+    {
+        if (!Sleeping(target)) return backstab;
+        var asleep = WhileAsleep(backstab);
+        EventWakes(Pc, target);
+        return asleep;
+    }
+
+    private bool EventWakes(string attacker, string target) => HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).WakesVictim && WakeFromBed(target);
+
+    private static SessionBackstabFacts? WhileAsleep(SessionBackstabFacts? facts)
+    {
+        if (facts is null) return null;
+        var perceives = facts.TargetPerceivesAttacker();
+        return facts with { TargetPerceivesAttacker = () => perceives };
     }
 
     // SWB17 (0x4AD0B0, 0x4AD140): looks for a bed at the night standpoint and, when there is none or its occupant is not the NPC, at the day standpoint; when neither holds the NPC it does nothing, else the unseat.

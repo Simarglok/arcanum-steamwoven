@@ -89,6 +89,8 @@ public sealed class AreaThrowAtBedTests
         Assert.AreEqual((Lies, night.World.Fixture.RowA.Key), night.World.Flights.ThrowPress(BedCell, Bed.Key));
 
         Assert.AreEqual(night.Npc, night.Beds.Occupant(Bed.Key));
+        Assert.AreEqual(night.Npc, night.World.Flights.PressedSleeper(Bed.Key)?.Entity, "a combat press on the bed attacks the sleeper");
+        Assert.IsNull(night.World.Flights.PressedSleeper(night.World.Fixture.RowB.Key), "any other object is itself");
         Assert.AreEqual((BedCell, (AreaObjectKey?)null), night.World.Flights.ThrowPress(BedCell, null), "a press on the tile names nobody");
     }
 
@@ -148,6 +150,7 @@ public sealed class AreaThrowAtBedTests
     {
         using var night = new Night(occupied: false);
         Assert.AreEqual((BedCell, Bed.Key), night.World.Flights.ThrowPress(BedCell, Bed.Key));
+        Assert.IsNull(night.World.Flights.PressedSleeper(Bed.Key));
     }
 
     [TestMethod]
