@@ -269,7 +269,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // The fields of an item on the ground, wherever they come from (its row here or on another map, its prototype); null when none are known.
     private CombatFields? GroundFields(string id) => Ground(id) is { } lying ? _combat.GroundItemFields(_map, lying.Item) : null;
 
-    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else a bare one that names it. Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
+    // The row of an item on the ground, on the cell it lies on: its own (here or on another map), else one with its prototype's fields (a kit or made item). Away from its data's cell it stands at the tile's centre, without the data's pixel offset (slots 2 and 3).
     private AreaObjectRecord? LyingRow(string id)
     {
         if (Ground(id) is not { } lying) return null;

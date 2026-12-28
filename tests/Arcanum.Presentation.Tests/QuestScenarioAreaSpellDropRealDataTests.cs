@@ -67,6 +67,12 @@ public sealed class QuestScenarioAreaSpellDropRealDataTests
             var device = Break(world.Schematics.Kind(file)!.Value, 4);
             Console.WriteLine($"device {file} host {device.Host} script {world.Use.TrapState(device.Lay!)?.Script}");
             Assert.IsTrue(device.Host.HasFlag(SessionObjectHostSteps.TrapFires));
+            // The next hit deletes it: the session knows the item no more, and its row still has the trap of the prototype for the break's steps.
+            Assert.IsTrue(world.SpellCaster.ApplyScriptDamage(device.Id, 5000, 0, unresistable: true).Applied);
+            var gone = map.TakeItemHits().Single(hit => hit.Id == device.Id);
+            Assert.AreEqual((ItemBreakStep.Deleted, true), (gone.Item.Break, gone.Host.HasFlag(SessionObjectHostSteps.TrapFires)));
+            Assert.IsNull(session.QueryPrototypeItemKind(device.Id));
+            Assert.IsTrue(world.Use.TrapState(gone.Lay!) is { Script: 30001, Trapped: true });
         }
     }
 }
