@@ -18,7 +18,7 @@ public partial class ViewerToolsApp
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-6514 coins on the hero's doll smoke: " + why); }
         if (session.QueryGold() < 5) Require(session.GiveGoldToHero(session.Version, 5).Disposition == GameSessionDisposition.Changed, "the hero got coins to give");
         Require(AreaInventoryHost.Moved(AreaLootMoves.GiveStack(session, _inventoryHost!, body, SessionHeroGrid.GoldEntity, SessionHeroGrid.GoldKind, 5)), "the body got coins");
-        SyncAreaInventory();
+        panel.Render(InventoryView(body), "");
         // frames: a release reaches the app by a deferred call, and the line is posted at the next frame
         async Task Frames(int count) { for (var frame = 0; frame < count; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         await Frames(2);
@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
         void TakeBack()
         {
             Require(AreaInventoryHost.Moved(AreaLootMoves.TakeStack(session, _inventoryHost!, body, coins.Entity, coins.Kind, 5)), "the coins come back");
-            SyncAreaInventory();
+            panel.Render(InventoryView(body), "");
         }
         if (AreaLootArtLayout.ItemRect(coins, grid.LootScroll) is not { } rect) { TakeBack(); return "not driven (the coins lie below the shown rows)"; }
         ClearLevelMessages();
