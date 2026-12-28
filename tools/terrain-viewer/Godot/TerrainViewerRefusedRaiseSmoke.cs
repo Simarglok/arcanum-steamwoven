@@ -41,8 +41,13 @@ public partial class ViewerToolsApp
                 Require(AreaAiHostNow() is { } now && now.Tile(entity) is not null && now.Leader(entity) is null, $"{mode}: the AI host has it, without a leader");
                 if (capture is not { Length: > 0 }) continue;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
+                var hudWas = _hud?.Visible ?? false;
+                if (_hud is not null) _hud.Visible = false;
+                foreach (var owner in FloaterLayer().Bubbles.Bubbles.Select(b => b.Owner).Where(o => o != entity).ToArray()) FloaterLayer().Bubbles.Remove(owner);
+                FloaterLayer().Redraw();
                 for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
                 using var image = GetViewport().GetTexture().GetImage();
+                if (_hud is not null) _hud.Visible = hudWas;
                 Require(image is not null && image.SavePng($"{capture}-{mode}.png") == Error.Ok, "the view was not saved");
             }
             GD.Print($"ARC-COMBAT-6500 native-smoke refused-raise PASS entity={entity} map={CurrentAreaMap} limit={session.QueryCountedFollowers()}");
