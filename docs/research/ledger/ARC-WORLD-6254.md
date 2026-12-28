@@ -5,7 +5,7 @@
 
 | ID | Function (address) | Original 1.0.7.4 | Verdict |
 | --- | --- | --- | --- |
-| R6254-1 | item transfer 0x461CA0 → 0x466640, 0x468110, 0x468090 (0x468010) | After the insertion every transfer out of a holder cancels the item's decay event if it no longer decays, then schedules one 172,800,000 ms on if it does. The test asks only the item's flag 0x20000 and whether its holder is described as 3023; no step asks who made the pile. | Original, built for the piles of the map's data (): in both modes a given item goes after two days, a taken one loses the event, a chest or a body schedules none |
+| R6254-1 | item transfer 0x461CA0 → 0x466640, 0x468110, 0x468090 (0x468010) | After the insertion every transfer out of a holder cancels the item's decay event if it no longer decays, then schedules one 172,800,000 ms on if it does. The test asks only the item's flag 0x20000 and whether its holder is described as 3023; no step asks who made the pile. | Original, built for the piles of the map's data (`MapPileDecay`): in both modes a given item goes after two days, a taken one loses the event, a chest or a body schedules none |
 
 Coins and ammunition are given by another function (R5773-2), so the pile of the map's data follows `StackGivenToPileStays` as the session's piles do: no event in Original, two days in Steamwoven.
 A stack that grows follows `MergedStackKeepsOldDecay`. What the map's data put into the pile has no event until someone takes it and gives it back.
