@@ -87,10 +87,41 @@ public sealed class FallenCompanionCell6228Tests
         Changed(f.Session.ForceJoinParty(f.Session.Version, visitor.Entity).Disposition);
         var scene = f.Scene(0, Sector(0, 0), [own]);
         var host = f.Build(scene with { Shared = scene.Shared with { Followers = new AreaAiRouteTests.Walks(visitor) } });
+        Changed(f.Session.ApplyChanges(f.Session.Version, null, [.. AreaCompanionPlacement.Edits(visitor.Entity, new(Map + 1), Stored, new(Map), Died, NeighborDirection.YPlus)]).Disposition);
         if (dies) Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(visitor.Entity, new LifeFacts(), default)).Disposition);
         Assert.AreEqual(dies ? 0 : 1, host.Regroup(scene));
         Assert.AreEqual(!dies, host.Scene.Npcs.Any(n => n.Entity == visitor.Entity));
-        Assert.IsNull(host.Movers.Of(visitor.Entity));
+        Assert.AreEqual(dies ? null : Died, host.Movers.Of(visitor.Entity)?.Cell);
+    }
+
+    [TestMethod]
+    public void A_window_without_its_row_takes_the_body_from_the_host_and_one_with_it_gives_it_back()
+    {
+        using var f = Open();
+        var npc = NpcA(f);
+        Changed(f.Session.ForceJoinParty(f.Session.Version, f.A).Disposition);
+        var host = Hosted(f, npc, led: true);
+        DiesAndLeavesTheGroup(f, host, npc, Died);
+        host.Rebind(f.Scene(64, Sector(1, 0), []));
+        Assert.IsFalse(host.Scene.Npcs.Any(n => n.Entity == f.A));
+        Assert.IsNull(host.Movers.Of(f.A));
+        host.Rebind(SceneOf(f, npc, led: false));
+        Assert.AreEqual(Died, host.Tile(f.A));
+    }
+
+    [TestMethod]
+    public void A_created_companions_body_stays_the_hosts_though_the_scene_lists_no_created_critter()
+    {
+        using var f = Open();
+        var made = f.Session.CreateObject(f.Session.Version, SessionCreatedKind.Critter, 28359, new(Map), Stored).Object!.Entity;
+        var npc = new AreaAiNpc(made, FlightWorld.CreatedRow(made, Stored), Stored);
+        Changed(f.Session.ForceJoinParty(f.Session.Version, made).Disposition);
+        Changed(f.Session.ApplyChanges(f.Session.Version, null, [new(new(Map), AreaCompanionPlacement.Key(made), AreaCompanionPlacement.Encode(Died, NeighborDirection.XPlus))]).Disposition);
+        var scene = f.Scene(0, Sector(0, 0), [NpcA(f)]);
+        var host = f.Build(scene with { Shared = scene.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } });
+        Changed(f.Session.Kill(f.Session.Version, SessionLifeTarget.Critter(made, new LifeFacts(), default)).Disposition);
+        Assert.AreEqual(1, host.Regroup(scene));
+        Assert.IsTrue(host.Scene.Npcs.Any(n => n.Entity == made));
     }
 
     [TestMethod]
