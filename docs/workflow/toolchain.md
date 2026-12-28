@@ -227,6 +227,11 @@ history held about 500 runs of such copies of one template).
   new scale pends, the earlier scale's copy keeps drawing, so "a copy draws and nothing is pending" was true when the worker ended between
   the two reads. The wait now requires the drawn copy's own scale (`HdInterfaceTexture.AreaScale`), and the stage holds the workers
   (`InterfaceHd.HoldDirectWorkers`) once to check that a pending scale is not taken for done on every run.
+- **Item pictures' order of copies (ARC-DEV-6567).** The headless self-test failed once on GitHub (`ARC-UI-6180 item pictures self-test: the copies
+  of the sizes gone through are let go (1384 bytes, then 784)`). The client was right: a picture the stage last drew at 0.95 of the size kept
+  its copy beside the full size's. It passed otherwise only because the full size's copy had been put out of the list, and the copy for 0.95 has
+  as many bytes. Which copy went depended on whether a worker ended between two reads. The stage now holds the workers for the first read, takes
+  the new copy after, draws that picture at the size of the others and compares the kept copy's scale, not only its bytes.
 - **Direct frame waits of the native smoke (ARC-DEV-3698).** The same gap without a seen failure: the Steamwoven and town-map smoke waited
   for one read of `InterfaceHd.DirectPending == 0`, and a later draw may ask for a new scale while the earlier copy keeps drawing. The
   shared wait (`InterfaceHd.WaitDirectDrawnAsync`) now ends only after a two-frame window in which nothing pends and no resample starts
