@@ -105,7 +105,7 @@ public sealed partial class GameSessionOwner
         if (ground is { } onGround) LeaveGoldOnGround(onGround, count);
         else _inventory.GainGold(Math.Min(count, int.MaxValue - _inventory.Gold));
         Revise();
-        if (overloaded && ground is not null && fresh is not { Declined: true }) NoteItemRefused(SessionInsertVerdict.TooHeavy);
+        if (overloaded && ground is not null && fresh is not { Declined: true }) _refusals.Refused(SessionInsertVerdict.TooHeavy);
         return EndFreshHeroGold(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, pile.Entity, null, Version)), fresh, ground is null);
     }
 
@@ -146,7 +146,7 @@ public sealed partial class GameSessionOwner
         else _inventory.GainGold(count);
         Revise();
         // ARC-SCRIPT-3957 (CIM4): a new pile with no free place has the room message; one its get script declined has none.
-        if (ground is not null && fresh is not { Declined: true }) NoteItemRefused(overloaded ? SessionInsertVerdict.TooHeavy : SessionInsertVerdict.NoRoom);
+        if (ground is not null && fresh is not { Declined: true }) _refusals.Refused(overloaded ? SessionInsertVerdict.TooHeavy : SessionInsertVerdict.NoRoom);
         return EndFreshHeroGold(new(GameSessionDisposition.Changed, GameSessionFailure.None, left, null, Version), fresh, ground is null);
     }
 
@@ -323,7 +323,7 @@ public sealed partial class GameSessionOwner
                 _inventory.PayIntoPile(existing.Entity, now, Math.Min(count, int.MaxValue - now));
             }
             Revise();
-            return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version));
+            return _mapPiles.Given(npc, insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version)), grown: true);
         }
         var report = new CreatedScripts { AfterSource = true };
         if (sourceFirst)
@@ -334,7 +334,7 @@ public sealed partial class GameSessionOwner
         if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
         if (!sourceFirst) SourceChanged();
         Revise();
-        return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version)));
+        return _mapPiles.Given(npc, report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version))));
     }
 
     /// <summary>
@@ -394,7 +394,7 @@ public sealed partial class GameSessionOwner
     {
         var result = GiveItemToMove(npc, kind, item, insertCheck, identify, triggers, scripts, slotWearer, slotPoints, out var gate);
         // ARC-SCRIPT-4396 (IE1): a gate script that ran at its line keeps its effects when the move is refused after it.
-        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
+        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : _mapPiles.Given(npc, result, item);
     }
 
     private InventoryMutationResult GiveItemToMove(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
@@ -916,7 +916,7 @@ public sealed partial class GameSessionOwner
             if (!hero && !merging && lying is null) StoreInsertPlace(npc, made.Entity, container: holder == SessionHolderKind.Container);
             if (lying is not null) { report.OnGround = true; report.Declined = declined; report.RefusedVerdict = refusedVerdict; }
             // ARC-SCRIPT-3232 (ledger CIM2, NT2): the hero refused at the insert check is shown the original's message (0x4673F0), as for the hero's created item and gold pile; a get script's skip default shows none.
-            if (lying is not null && hero && !declined && refusedVerdict is { } shown) NoteItemRefused(shown);
+            if (lying is not null && hero && !declined && refusedVerdict is { } shown) _refusals.Refused(shown);
             if (runs is not null)
             {
                 // The object is listed (or lies on the tile) with its quantity: the caller's records are written, then the insert-item script of a listed object runs at its line, and a merged object is destroyed after it.

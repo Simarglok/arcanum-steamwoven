@@ -160,14 +160,23 @@ public sealed partial class GameSessionOwner
         foreach (var (map, cell, walk, _) in plan.Drops) DropWalk(walk, map, cell, worn: true);
     }
 
+    // Tells of the items of a walk that begins now which a pile's script has destroyed or given to somebody since: nothing is left of them to lay down.
+    private Func<string, bool> TakenAwaySince(IEnumerable<string> items)
+    {
+        var holders = items.ToDictionary(item => item, _inventory.NpcOf, StringComparer.Ordinal);
+        return item => _durability.Destroyed.Contains(item) || HeldKind(item) is not null || _inventory.NpcOf(item) != holders[item];
+    }
+
     // Each item leaves its holder in the walk's order; each placement sees the items still to come as not yet dropped (as a container's spill does), and a drop schedules the item's decay (0x468090). A worn item (an NPC's) is unequipped first.
     private void DropWalk(List<BodyItem> walk, SessionMapId map, CellCoord cell, bool worn)
     {
         var later = walk.Select(item => item.Entity).ToHashSet(StringComparer.Ordinal);
+        var gone = TakenAwaySince(later);
         foreach (var entry in walk)
         {
             var (item, placed, _, destroy) = entry;
             later.Remove(item);
+            if (gone(item)) continue;
             if (destroy) { DestroyObject(item); continue; }
             if (placed is not null) LayWalkItem(entry, placed);
             else if (worn) _inventory.Unwear(item);

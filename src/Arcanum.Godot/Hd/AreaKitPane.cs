@@ -66,7 +66,7 @@ internal sealed partial class AreaKitPane : Control
     /// <summary>Lays the button <paramref name="art"/>, which <paramref name="rect"/> shows in frame <paramref name="frame"/>, on its well; false when the button draws itself (no kit pane, or a button that stands in no well).</summary>
     internal bool Lay(TextureRect rect, int art, int frame)
     {
-        if (_set is not { } set || !rect.Visible) return false;
+        if (_set is not { } set || !rect.Visible || AreaKitFlatFaces.SuppressedForSelfTest.Contains(art)) return false;
         var parts = StripPaneParts.Button(art, rect.Position.X, rect.Position.Y, frame);
         if (parts.Count == 0) return false;
         _faces.AddRange(parts.Select(part => new AreaKitFaceLayer.Item(art, SteamwovenKitStore.Texture(set, part.Part)!, new Rect2((float)part.X, (float)part.Y, (float)part.Width, (float)part.Height))));

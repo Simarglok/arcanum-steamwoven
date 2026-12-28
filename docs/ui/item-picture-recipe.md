@@ -24,7 +24,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
-- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26).
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this once, for the seven pictures of #6367 only ([the wording that passed](#the-wording-that-passed)).
 
 ## Steps of a group
 
@@ -41,6 +41,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 The ORIGINAL is the shape: the game's picture enlarged by whole pixels at its place on the flat ground, on a canvas of a size the generator really returns. The others show only the make: the accepted new picture of the other view, the accepted HD schematic drawing (or the game's own one), the worn or inventory picture, the picture of the workshop window. Left out are:
 
 - a ground picture that serves several items (most do) or is smaller than the picture itself;
+- the picture of the workshop window where it shows another item (`workshop_pictures_of_other_items` in `words.json`; nine of the 29 swords have the picture of another sword, by the number of the table);
 - a workshop drawing that shows another item or other details of it (`drawings_of_other_items` in `words.json`, from [#6174](https://github.com/Simarglok/arcanum-steamwoven/issues/6174)).
 
 The ground is green, and magenta for an item that is green itself. More than 1.5 % of the pixels leaning to the ground's colour decides it. 15 of the 701 pictures to draw, most of them dark plate, lean a little to both; `inbox` names them.
@@ -70,6 +71,7 @@ A master has 4 px a unit and exactly the original's frame, so the place, the cel
 
 1. **Cut**: loose parts go to the cell that holds most of them; touching items refuse the sheet. The kit's fit tool takes the ground off and leaves a soft edge ([fit tool](steamwoven-interface-trd.md#asset-kit)).
 2. **Fit**: size, place and a small stretch are found by the outline first and light and dark second; one resampling. More than 15 % of size or shift, or other proportions, fails.
+   `build --inside` (`seat`) draws an item whole that runs over the frame by the width of the original's rim, at most 5 units at one end: only the last 12 units there (at most a third of the side) are drawn together, `drawn_in` in `metrics.json` says by how much (left, right, top, bottom), the rest keeps the fit, so a point, a pommel or a knob is not cut straight. For blades and other long weapons.
 3. **Colour**: one smooth shift to the original's colour over about 1.5 units, never pixel by pixel (3 units left small items flat). The brightest places are lifted to the original's. A cast of the ground on dark steel is taken off before the cut (`cast` is the share of the item it changed; `build` prints it, and such a picture is looked at, because a patch of the ground painted into the item would turn grey and pass), and a fringe of the ground's colour after it; so is a green, cyan or violet tint that the original does not show within two units. Mail goes its own way (`match_mail`): light by a factor over about 2 units, so the holes of the rings stay black, more contrast, and no see-through specks where the original is solid; smooth plates, cloth and straps of such an item go the common way.
 4. **Outline and shadow**: the original's pictures have a dark rim one pixel wide, mixed with black, and no drop shadow. The rim belongs to the shape (the master fills the whole silhouette) but not to the look: it hardly counts in the colour, no line is drawn, and a dark line in the result fails. No shadow is added either.
 5. **Checks**, all in `metrics.json`:
@@ -96,8 +98,48 @@ The words are set after the painting with `tools/steamwoven_ui/item_lettering.py
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; a few lone green pixels, slips of the original's palette, are left out; green that is drawn stays. A palette without colour (silver) gives a picture without colour.
-- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
+- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 18 stay, twelve with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
+
+## A refused picture from its twin
+
+The worn and the inventory picture of an item are often one rendering, turned, mirrored and seen a little from the side. When moderation refuses one and the other is accepted, `item_batch.py twin` tries the refused one without a generator ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); each item takes a few seconds:
+
+```sh
+python3 -B tools/steamwoven_ui/item_batch.py twin --list docs/ui/item-pictures.tsv --only paper:153 --accepted DIR --out DIR
+```
+
+1. **Is it one drawing?** The two originals are laid over each other by a turn with a slight perspective, from 24 directions, plain and mirrored. It is one drawing when they overlap by at least 0.85, the outlines are at most 1.25 units apart (95th percentile) and the far side is not under 0.65 of the near one. Otherwise only the numbers are written: the picture waits for another service. Do not loosen the limits; a stretched twin shows a guard from the wrong side.
+2. **One resampling** of the accepted master through that turn, moved and sized a little so that a pommel or a guard ends inside the frame.
+3. **The light is the original's own.** A highlight does not turn with the item: the twin's broad light is taken off and the original's put in, the strokes stay. The first way, a plain shift of the colour, left lit wood and steel black; the mean colour did not see it, so `went_dark` counts such units (limit 2).
+4. **Look at what the twin cannot show**: the end of a pommel, a ring seen from another side, the colours of small parts. Where the turn bends a straight part, lay the parts of the painter's full-size result one by one at their places in the original, each with one resampling, and say so on the sheet.
+
+| Refused picture | Outlines, units | Without a generator |
+| --- | --- | --- |
+| stiletto, inventory 53 | 0.75 | made from the worn 53 |
+| finely crafted dagger, inventory 54 | 0.75 | one drawing by its outline, but the turn alone gave a tilted, arched guard and brown streaks on the blade, so a script of the task put it together from the parts of the twin at its full size: blade, grip with rings, middle of the guard, its end, stones and claws, each through a turn of its own |
+| Mystic Great Sword, worn 153 | 0.56 | made from the inventory 153 |
+| Sword of Sickness, worn 142 | 1.76 | not the same drawing: guard and pommel ring are seen from another side |
+| hexed dagger, worn 46 | 2.25 | not the same drawing: open rings of the guard and gold lines on the blade, which the inventory picture does not show |
+| Azram's star, worn 26 | 2.06 | not the same drawing: strong perspective, the far side is half the near one |
+| bladed boomerang, worn 21 | 3.69 | not the same drawing: other bend, wavy grain, a star of light on the tip |
+
+In the game, chosen by the owner on 2026-12-28: 53 and 153 from the twin; 21, 26, 46, 54 and 142 from the painter, with the new wording below.
+
+### The wording that passed
+
+The owner asked on 2026-12-28 for a few more tries with the painter, with a prompt that says it is an asset for a fantasy game. This is an exception for the seven pictures of #6367; the rule for every other refusal stands. All seven were drawn at the first request with the new wording, **0 refusals in 8 requests**; the eighth was for the shape of the stiletto 53, whose blade tapered too much. One run of seven does not show whether the words or chance did it: the old prompt also named a fantasy video game, and each picture had been refused only once.
+
+The first paragraph of the prompt became:
+
+```text
+This is an art asset for a fantasy role-playing computer game: a small 2D inventory icon, repainted at a higher resolution in the style of the game's own icon. The game is set in an invented 19th-century world of steam engines and magic, with elves, dwarves and wizards. The icon shows one fictional piece of the hero's equipment as a still-life prop, lying alone on a plain flat background: no people, no hands, no scene, no fight, no blood, nobody uses it. It is only a picture for the game's equipment screen.
+```
+
+- **The item's words stay true**: a dagger is called a fantasy dagger, a sword a fantasy sword, the star is said to be made for throwing. Nothing is passed off as another thing, misspelled or hidden.
+- **Left out** are the words of harm in the refused texts: "stiletto", "cruel", "claw", "needle-like", "needle-thin", "throwing star", "barb", "sharp tip". The parts are named plainly: handle, crosspiece, knob, end. The surface sentence was softened too ("nicks in the edge" became "small dents of age"), for 21 also shortened. The refused prompts never held the proper names of the items, apart from the word "stiletto". Those of 21, 46 and 54 held none of these words of harm and were refused all the same.
+- **The rest** of the prompt (the roles of the references, geometry, light, look, edge, ground) and the references themselves were the same.
+- **Local repairs after it**, colour and light only: green taken off the crown of 54, the glow of 21 made to fall off softly, with the original's lower ray instead of a thin mark.
 
 ## Files
 
@@ -126,7 +168,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/` and `archive/ARC-UI-6189/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/` and `archive/ARC-UI-6195/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -134,8 +176,16 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Money, ammunition, papers, books ([#6182](https://github.com/Simarglok/arcanum-steamwoven/issues/6182)) | 28: 20 drawn (1020 and 5000 by the pilot), 8 manuals show the picture 8004 | newspaper 8006 (one picture for the papers of Tarant and Vendigroth, the title is THE TARANTIAN), schematic 8007, note 8008, telegram 8009, deed 9156 |
 | Medicines and tonics, part 1 ([#6183](https://github.com/Simarglok/arcanum-steamwoven/issues/6183)) | 24, all drawn: 23 here, 4044 with part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)), and here the elixir 4064 of part 2 | oil 4016, aqua vitae 4032, cologne 4034, blood pills 4036 |
 | Medicines and tonics, part 2 ([#6184](https://github.com/Simarglok/arcanum-steamwoven/issues/6184)) | 24: 23 drawn here, 4064 with part 1 | quinine 4047, rheumatism cure 4052, migraine cure 4053, tincture of arnica 4054 |
-| Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused | none |
-| Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused | none |
+| Daggers, part 1 ([#6185](https://github.com/Simarglok/arcanum-steamwoven/issues/6185)) | 22: 20 drawn, the worn 45 from the worn 44, the worn 46 refused, drawn in #6367 | none |
+| Daggers, part 2, and thrown weapons ([#6186](https://github.com/Simarglok/arcanum-steamwoven/issues/6186)) | 22: 18 drawn, four refused and made in #6367 | none |
+| One-handed swords, part 1 ([#6187](https://github.com/Simarglok/arcanum-steamwoven/issues/6187)) | 16 and a second colour of 4: 15 drawn, the inventory 79 from the inventory 64, the colours by rule | none |
+| One-handed swords, part 2 ([#6188](https://github.com/Simarglok/arcanum-steamwoven/issues/6188)) | 16: 74 by the pilot in three colours, 14 drawn; a second colour of the inventory 72 by rule | none |
+| Two-handed swords ([#6207](https://github.com/Simarglok/arcanum-steamwoven/issues/6207)) | 26: 24 drawn, the worn 142 and 153 refused and made in #6367 | none |
+| Chain mail, part 2 ([#6192](https://github.com/Simarglok/arcanum-steamwoven/issues/6192)) | 16: 10 drawn, 6 by rule or script | none |
+| Plate armour ([#6198](https://github.com/Simarglok/arcanum-steamwoven/issues/6198)) | 23: 3 by the pilot, 7 drawn, 13 by rule or script | none |
+| Jackets and undershirts ([#6193](https://github.com/Simarglok/arcanum-steamwoven/issues/6193)) | 23: 11 drawn, 12 by rule | none |
+| Robes, dresses, barbarian clothes ([#6194](https://github.com/Simarglok/arcanum-steamwoven/issues/6194)) | 24 and 26 further colours of the robes: 2 by the pilot (dress 2167), 19 drawn, 3 by script, the colours by script | none |
+| Suits ([#6195](https://github.com/Simarglok/arcanum-steamwoven/issues/6195)) | 24: 5 drawn, 19 by rule or script | none |
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
@@ -150,9 +200,19 @@ Medicines and tonics, part 2: moderation refused none; three were drawn again af
 
 Daggers and thrown weapons:
 
-- **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
-- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
+- **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. All have a picture now ([how](#a-refused-picture-from-its-twin)).
+- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up ([how](#a-refused-picture-from-its-twin)).
 - **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).
+
+Swords:
+
+- **Moderation refused two of 58 pictures**, the worn Sword of Sickness 142 and the worn Mystic Great Sword 153; their inventory pictures passed. Both were made in #6367 ([how](#a-refused-picture-from-its-twin)).
+- **The picture of the workshop window shows another sword** for nine numbers (`workshop_pictures_of_other_items` in the words): it is no reference there.
+- **Ends at the frame**: the originals run into it. The points and pommels are complete by `build --inside`, never cut.
+- **Glow is light**: the filament sword 61 and the charged sword 62 lie on a black or olive patch in the original. There the brightness is the opacity, so both miss the outline check on purpose.
+- **One hilt in several swords**: the worn 62, 64 and 79 have the same hilt in the original, pixel for pixel. The painter gave 62 another one, so it was taken from 64 by a script of the task. Compare such twins before the sheet.
+- **Do not read more into grey steps than they show**: the plates under the guard of the magick great sword 152 were drawn as feathers because its words said so; they are smooth steel with a notched edge (owner decision 2026-12-27).
+- **Thin ochre threads** along the edge of a steel blade, seen only enlarged, took the original's hue by a script (65, 72, 152).
 
 Leather armour and chain mail:
 
@@ -162,3 +222,20 @@ Leather armour and chain mail:
 - **A texture the painter does not give** was added by scripts of the task and named on the sheet: the raised grain of the dark hide 2058 (drawn as scratches at first), the scales of the dragon hide 2049, the pebble grain of the mystic leather 2055, the black net under the straps of 2052 to 2054. A mesh of the net is open only where the original is open.
 - **Second colours need two curves**: one light-to-colour curve for the whole picture left blue in the buckles and orange seams; leather and trim were told apart by their hue and each got its own.
 - **Copper and gold cords on mail** turn grey when the picture is pulled to the original's colour; their own colour was put back after it.
+
+Chain mail part 2, plate and jackets:
+
+- **Moderation** refused none; 29 requests for 28 drawn pictures.
+- **A small part keeps every small detail of the original**: the painter gave the gear clasp of the oiled mail 2070 a simpler middle than the game's, so it was redrawn by a script of the task and made 2071 with it.
+- **A lace drawn by a script looks like a flat pretzel**: the bows of 2022, of the inventory 2025 and of the inventory 2031 are the painted bow of the worn 2028, scaled and coloured.
+- **Glints cut off at a ceiling turn flat**: bright spots are pressed together softly, with the mean of the picture kept.
+- **Emblems and signs on plate** are taken off or put on by a script after the recolour: 2136 is the plate 2086 without its emblem; 2128, 2130 and 2131 are 2126 with the light, stars and signs of their own.
+
+Robes, dresses, barbarian clothes and suits:
+
+- **Moderation** refused none; 26 requests, one of them a repeat because the picture came back with another aspect.
+- **White cloth**: a weave laid evenly over the picture turns the near white places grey, though the mean light is right, and the cloth reads as sackcloth at game size. The threads fade out towards white, and light and deep slits are measured place by place, not over the whole picture (robe 2100).
+- **The gate for fine detail** (1.2 of the enlarged original) is missed by 18 of the 48 pictures of the group #6194, all of them robes, 14 of them further colours (0.84 to 1.16; the four drawn ones 1.08 to 1.19). A coarser weave passes it and looks like sackcloth; the owner accepted them with the red line on the sheet. A script of the task that makes pictures must write the failures of the check into `metrics.json`: one that left them out showed the colours as passed.
+- **Robes in other colours**: the tool's palette rule left hard patches in the lights of the cloth, so they were made with light-to-colour curves, cloth and trim apart.
+- **Specks of the original can be meant**: the pinkish spots on the shirt of the worn brown suits (2163, 2168, 2169) were taken out as slips of the palette and came back as soft stains on the owner's word. Name such specks on the sheet before taking them out.
+- **One rendering, several items**: the worn robe 2100 is the worn 2102 without its red, with the cuffs of its own drawing; the barbarian sets 2143 and 2144 are 2142 with another mail.

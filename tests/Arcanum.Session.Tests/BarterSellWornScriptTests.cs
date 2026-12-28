@@ -88,6 +88,40 @@ public sealed class BarterSellWornScriptTests
         CollectionAssert.AreEqual(new[] { Merchant }, restored.Capture().Inventory.NpcBodyArt.ToArray());
     }
 
+    // A light item the merchant wears notes it for good, also in the save; a refused sale and an item without light flags note nothing (ARC-RENDER-6242, RM3d).
+    [TestMethod]
+    public void A_merchant_that_wore_a_light_item_is_noted_and_the_note_outlives_the_item_and_a_load()
+    {
+        using var owner = Open();
+        var lamp = Ring() with { Item = Ring().Item with { Light = EquipmentLight.Large } };
+        Assert.AreEqual(GameSessionFailure.InsertRefused, owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, lamp, 0, default, _ => SessionInsertVerdict.TooHeavy).Failure);
+        Assert.IsFalse(owner.QueryNpcWoreLight(Merchant), "a refused sale leaves no note");
+        using (var plain = Open())
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, plain.BarterSellWorn(plain.Version, Merchant, "kit:3", EquipmentSlot.Ring1, Ring(), 0, default, Accept).Disposition);
+            Assert.IsFalse(plain.QueryNpcWoreLight(Merchant), "a ring without light flags");
+        }
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.BarterSellWorn(owner.Version, Merchant, "kit:3", EquipmentSlot.Ring1, lamp, 0, default, Accept).Disposition);
+        Assert.IsTrue(owner.QueryNpcWoreLight(Merchant));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TakeItemFromNpc(owner.Version, Merchant, "kit:3", Accept, unwield: true).Disposition);
+        Assert.IsTrue(owner.QueryNpcWoreLight(Merchant), "the item is gone, the note stays");
+        var text = GameSessionSnapshotCodec.Encode(owner.Capture());
+        const string Saved = ",\"npcWornLight\":[\"" + Merchant + "\"]";
+        StringAssert.Contains(text, Saved);
+        using (var restored = Restore(Decode(text))) Assert.IsTrue(restored.QueryNpcWoreLight(Merchant));
+        // A save of schema 115 kept no such note: it loads without one and writes the empty field.
+        using (var older = Restore(Decode(text.Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal).Replace(Saved, "", StringComparison.Ordinal))))
+        {
+            Assert.IsFalse(older.QueryNpcWoreLight(Merchant));
+            Assert.AreEqual(text.Replace(Saved, ",\"npcWornLight\":[]", StringComparison.Ordinal), GameSessionSnapshotCodec.Encode(older.Capture()));
+        }
+        // A field an older schema cannot carry, a missing one, a repeated note and a note of an NPC without a worn record are refused.
+        Assert.AreEqual(SnapshotDecodeFailure.UnknownField, GameSessionSnapshotCodec.TryDecode(text.Replace("\"schemaVersion\":116", "\"schemaVersion\":115", StringComparison.Ordinal)).Failure);
+        Assert.AreEqual(SnapshotDecodeFailure.MissingField, GameSessionSnapshotCodec.TryDecode(text.Replace(Saved, "", StringComparison.Ordinal)).Failure);
+        Assert.AreEqual(SnapshotDecodeFailure.NotCanonical, GameSessionSnapshotCodec.TryDecode(text.Replace(Saved, Saved.Replace("]", ",\"" + Merchant + "\"]", StringComparison.Ordinal), StringComparison.Ordinal)).Failure);
+        Assert.AreEqual(GameSessionFailure.InvalidSnapshot, GameSessionOwner.Restore(Decode(text.Replace(Saved, ",\"npcWornLight\":[\"nobody\"]", StringComparison.Ordinal)), RestoreOptions()).Failure);
+    }
+
     [TestMethod]
     public void Wield_on_and_insert_item_run_for_the_merchant_in_that_order_and_the_insert_run_is_reported()
     {

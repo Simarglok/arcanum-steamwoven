@@ -625,7 +625,9 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(owner.QueryGold() == wornGold && owner.QueryNpcGold("merchant") == wornMerchantGold && owner.Version.Revision == wornRevision && area.Held is null && panel.ArtView!.BodyDoll.Any(slot => slot.Entity == "vest"),
                 "the worn vest dragged onto the hero's grid was refused (no price below Master haggle) and stays worn: " + area.BarterFrame!.Quote);
-            Require(area.BarterFrame!.Quote.Contains("won't sell", StringComparison.Ordinal), "the refusal is on the quote line: " + area.BarterFrame.Quote);
+            Require(area.BarterFrame!.Quote.Contains("vest", StringComparison.Ordinal) && panel.MessageForSelfTest()!.StartsWith("won't sell", StringComparison.Ordinal),
+                $"the refusal is the project's text and leaves the quote line: '{area.BarterFrame.Quote}' '{panel.MessageForSelfTest()}'");
+            var restedVest = area.BarterFrame.Quote;
             RequireItemSounds("a ware put back, then one refused for its price", "lift vest", "lift vest", "drop vest", "drop vest");
             area.RightReleaseAt(vestPoint);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -633,6 +635,8 @@ public partial class ViewerToolsApp
             RequireItemSounds("a right release the merchant refuses", "lift vest", "drop vest");
             area.PressAt(AreaInventoryGridArea.CellCentre(axe.Slot)); area.ReleaseAt(vestPoint);
             Require(area.Held is null && owner.Version.Revision == wornRevision, "the hero's axe released on the merchant's filled armour slot goes back (an occupied slot is never swapped, IW35)");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.BarterFrame!.Quote == restedVest, "a slot that refuses the item leaves the quote line: " + area.BarterFrame.Quote);
             area.ScrollLoot(1);
             Require(area.LootScroll == 0, "the wheel leaves the hidden grid's scroll alone");
             area.PressAt(bagPoint); area.ReleaseAt(bagPoint);
@@ -652,11 +656,13 @@ public partial class ViewerToolsApp
 
             var (gold, merchantGold, sounds) = (owner.QueryGold(), owner.QueryNpcGold("merchant") ?? 0, _barterSounds.Count);
             var sale = panel.View!.Hero.Single(line => line.Entity == "axe").Quote.Price;
+            await RequireRestedFillAsync("barter", area, Require);
             area.StillAt(AreaInventoryGridArea.CellCentre(axe.Slot));
             var quoted = area.BarterFrame!.Quote;
             Require(quoted.Contains("axe", StringComparison.Ordinal), "the resting pointer quotes the axe: " + quoted);
             area.PressAt(AreaInventoryGridArea.CellCentre(axe.Slot)); area.ReleaseAt(Ware(69));
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.Remembered is null, "a placed item is remembered no more, so nothing is filled");
             var paid = Math.Min(sale, merchantGold);
             Require(owner.QueryGold() == gold + paid && panel.ArtView!.LootGrid.Any(item => item.Entity == "axe") && _barterSounds.Count == sounds + 1,
                 $"the axe dragged onto the merchant's grid sold for {paid}: {area.BarterFrame!.Quote}");
@@ -1081,6 +1087,7 @@ public partial class ViewerToolsApp
             using var shot = GetViewport().GetTexture().GetImage();
             if (shot.SavePng(capture) != Error.Ok) throw new InvalidOperationException("AREA_BARTER_CAPTURE_FAILED");
         }
+        await RequireRestedFillAsync("barter", area, Require);
         var line = $"background {background}, image {view.HolderImage?.ToString() ?? "none"}, shown {view.LootGrid.Count} (drawn {drawn}, container {view.HolderContainer}), "
             + $"hero grid {view.Grid.Count}, quote '{quote}', {doll}";
         GD.Print("ARC-UI-064 native-smoke barter-art PASS " + line);
@@ -1358,12 +1365,13 @@ public partial class ViewerToolsApp
         (string Entity, int Slot, int Width, int Height)[] Shown() => _barterPanel!.ArtView!.LootGrid.Select(item => (item.Entity, item.Location, item.Width, item.Height)).ToArray();
         async Task PressAsync(AreaInventoryGridArea area, Vector2 centre)
         {
-            var flag = _arrangeLayout;
+            var (flag, quote) = (_arrangeLayout, area.BarterFrame!.Quote);
             area.PressAt(centre); area.ReleaseAt(centre);
             // frames: an input event reaches the app within a few frames
             for (var frame = 0; frame < 6 && _arrangeLayout == flag; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_arrangeLayout != flag, "the release reaches the app (the layout flag flips once per press)");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(area.BarterFrame!.Quote == quote && _barterText.Message.Length > 0 && _barterText.Message != quote, $"the arrange button leaves the quote line '{quote}': '{area.BarterFrame.Quote}'");
         }
         // 1. The speaker as it stands (a shop's NPC, or a speaker the hero already leads is not driven here): the press leaves its shown slots alone.
         if (session.QueryCompanion(entity).LedByPc) return "not driven (the speaker already follows the hero)";

@@ -67,7 +67,6 @@ public partial class TerrainViewerApp
         public bool HeroStateMayWait(bool getUp) => app.HeroStateMayWait(getUp);
         public void HeroDyingEnded() => app.SpellCasterNow()?.DyingAnimationEnded(Arcanum.Session.SessionSpellCaster.Hero);
 
-
         public void IdleRestart(GoalHandle ending) => app._aiHost?.IdleRestart(AiSchedulerRules.Pc, ending);
 
 
@@ -95,7 +94,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-184: the victim of a pick pocket is named by its session entity (the steal window's holder).
             if (app.PickPocketRowOf(target) is { } victim) { var (vx, vy) = app.LiveWorldCell(victim); return new(new(checked((int)vx), checked((int)vy))); }
             // ARC-DEV-365: an object the item cursor picked is named by the cast host's id; goal 39 reads its cell here.
-            if (app.SpeakerOfTarget(target) is not { } speaker) return app.ItemAimObjectCell(target) is { } aimed ? new(aimed) : null;
+            if (app.SpeakerOfTarget(target) is not { } speaker) return app.ItemAimObjectTarget(target);
             // ARC-AI-1320 (GT122): goal 21 does not refuse a dead target (node 1 tests only that the target is there): a body stays the talk's target.
             if (!app.SpeakerPresent(speaker, includeDead: true)) return null;
             var (x, y) = app.SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY);
@@ -111,7 +110,7 @@ public partial class TerrainViewerApp
         public CellCoord? ApproachTile(string target, int range)
         {
             if (app._areaDoors?.PortalOf(target) is { } door)
-                return Grid is { } doorGrid && app.ApproachCell(doorGrid, door.Cell.X, door.Cell.Y, range) is { } doorCell ? WorldTile(doorGrid, doorCell) : null;
+                return Grid is { } doorGrid && app.HeroAdapter.ReachCell(doorGrid, door.Cell.X, door.Cell.Y, range, portal: true) is { } doorCell ? WorldTile(doorGrid, doorCell) : null;
             if (app.UseKeyOf(target) is { } used)
             {
                 if (IsInventoryTarget(target) && app.InventoryActive && app.AreaInventoryTargetOf(used) is { } inventory)
@@ -124,11 +123,11 @@ public partial class TerrainViewerApp
             if (Grid is { } victimGrid && app.PickPocketRowOf(target) is { } victimRow)
             {
                 var (vx, vy) = app.LiveWorldCell(victimRow);
-                return app.ApproachCell(victimGrid, vx, vy, range) is { } victimCell ? WorldTile(victimGrid, victimCell) : null;
+                return app.HeroAdapter.ReachCell(victimGrid, vx, vy, range) is { } victimCell ? WorldTile(victimGrid, victimCell) : null;
             }
             if (Grid is not { } grid || app.SpeakerOfTarget(target) is not { } speaker) return app.ItemAimApproach(target, range);
             var (x, y) = app.SpeakerCell?.Invoke(speaker) ?? (speaker.WorldX, speaker.WorldY);
-            return app.ApproachCell(grid, x, y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? WorldTile(grid, cell) : null;
+            return app.HeroAdapter.ReachCell(grid, x, y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? WorldTile(grid, cell) : null;
         }
 
         // ARC-DEV-181 (MIG13 S12a): the attack goals' ports are the viewer's attack (the target, the reach, the swing, the hit and the repeat).

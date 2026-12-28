@@ -54,7 +54,7 @@ public static partial class AiExecutorRules
         }
     }
 
-    // Goal 8 `ag_move_near_obj` for the hero: 1 pops when the target is within the frame's range (the original also asks that the step toward it is clear), 2 and 3 the get-up and unconceal pushes (not modelled), 4 a kept
+    // Goal 8 `ag_move_near_obj` for the hero: 1 pops when the target is within the frame's range and the step toward it is clear, 2 and 3 the get-up and unconceal pushes (not modelled), 4 a kept
     // path (goal 61; not modelled), 5 the plan, 6 the common no-path node. The original's plan pushes goal 61 along a path to the target dropping the last step; Steamwoven pushes the hero's walk goal 3 to the
     // host's approach cell next to the target (a deliberate difference: the walk, its far goals and its steps are the one walk of the hero), and the goal tests the range again when the walk pops, so a target that moved
     // is approached again.
@@ -78,7 +78,7 @@ public static partial class AiExecutorRules
         }
     }
 
-    // The distance of goal 8's range test (0x425130; its clear first step is IAiHeroWalkWorld.StepTowardClear): null when the target or the hero is gone.
+    // The range test (0x425130, ledger R6350) of goal 8 and of the use goals: the distance, then the clear first step toward the target; null when the target or the hero is gone.
     private static bool? NearReached(GoalFrame goal, IAiHeroWalkWorld world) =>
-        goal.Target is { } target && world.ObjectTarget(target) is { } there && world.Tile() is { } at ? Distance(at, there.Tile) <= goal.Range : null;
+        goal.Target is { } target && world.ObjectTarget(target) is { } there && world.Tile() is { } at ? Distance(at, there.Tile) <= goal.Range && world.StepTowardClear(target) : null;
 }

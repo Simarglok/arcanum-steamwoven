@@ -20,7 +20,7 @@ font ([decisions](../architecture/decisions.md)).
 | Hit chance of the combat panel | 230 `Flare14` (same family) | | Codex redraw |
 
 The nine fonts redrawn by Codex are 27, 229, 171, 327, 28, 230, 301, 371 and 483 ([pack workflow](../workflow/hd-pack.md#traced-fonts-in-the-pack-arc-dev-361)).
-The pilot replaces nothing but the 229 body text; titles and names keep their fonts.
+The pilot replaces nothing but the 229 body text; titles and names keep their fonts. The other eight have their own pilot: [ARC-UI-6519](hd-interface-fonts-pilot.md).
 
 ## Characters needed
 

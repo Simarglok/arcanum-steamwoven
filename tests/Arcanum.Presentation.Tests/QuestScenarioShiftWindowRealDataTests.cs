@@ -45,13 +45,13 @@ public sealed class QuestScenarioShiftWindowRealDataTests
         Assert.AreEqual(!opens, world.Actions.NoWalkEnds.Contains(container.Entity), "the refusal is told");
     }
 
-    // A door two tiles from where the hero stands after the window: past a blocked tile it is worked, and with blocked terrain under the door itself it is not (0x425840, ledger R6350).
+    // A door two tiles from where the hero stands after the window: past a blocked tile it is worked, and with blocked terrain under the door itself in Steamwoven only (0x425840, ledger R6350).
     [TestMethod, TestCategory("RealData")]
     [DataRow(RuleMode.Original, true)]
     [DataRow(RuleMode.Steamwoven, true)]
     [DataRow(RuleMode.Original, false)]
     [DataRow(RuleMode.Steamwoven, false)]
-    public void A_shift_click_on_a_door_behind_a_window_works_it_past_a_blocked_tile_and_not_on_one(RuleMode rules, bool past)
+    public void A_shift_click_on_a_door_behind_a_window_works_it_past_a_blocked_tile_and_on_one_in_Steamwoven_only(RuleMode rules, bool past)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         const string cellar = "vendigroth underground";
@@ -66,8 +66,9 @@ public sealed class QuestScenarioShiftWindowRealDataTests
         world.Actions.Requests.Apply(new Arcanum.World.ObjectClickRequest(door, Shift: true));
         world.Frames(200);
         Assert.AreEqual(end, world.HeroCell, "the window and one tile");
-        Assert.AreEqual(past, world.Log.Of("door").Any(e => e.Subject == door), "the door is worked");
-        Assert.AreEqual(!past, world.Actions.NoWalkEnds.Contains(door), "the refusal is told");
+        var works = past || rules == RuleMode.Steamwoven;
+        Assert.AreEqual(works, world.Log.Of("door").Any(e => e.Subject == door), "the door is worked");
+        Assert.AreEqual(!works, world.Actions.NoWalkEnds.Contains(door), "the refusal is told");
     }
 
     // The clear first step (0x425840) of the two-tile reach over the installed walls: a container seen from two tiles away on a straight line.

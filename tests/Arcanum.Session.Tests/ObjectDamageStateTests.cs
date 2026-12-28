@@ -16,7 +16,7 @@ public sealed class ObjectDamageStateTests
 {
     private static readonly CellCoord ChestCell = new(120, 210);
 
-    private static SessionObjectTarget Target(string entity, DamageableObjectKind kind, int points = 6, ObjectMaterial material = ObjectMaterial.Cloth,
+    internal static SessionObjectTarget Target(string entity, DamageableObjectKind kind, int points = 6, ObjectMaterial material = ObjectMaterial.Cloth,
         Func<SessionObjectBaseline, SessionObjectBaseline>? with = null)
     {
         var baseline = new SessionObjectBaseline

@@ -6,9 +6,9 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // ARC-UI-029: the quantity window (the original's interface mode 13, ledger QW1–QW6) in the inventory window. A gold pile or an
-// ammunition stack of more than one unit taken from a dead NPC (ARC-WORLD-101: or a container; ARC-UI-1328: or a junk pile), and an ammunition stack the hero drops on its tile, first ask how
-// many units move (QuantityBar.Ask; one unit moves at once by the same stack path); the window starts at 0, Accept moves the count shown (0 moves nothing), Cancel nothing. Take all
-// moves whole stacks without asking (the original's flag 0x20). The moves are the session's: TakeGoldFromNpc, TakeAmmoFromNpc, (a junk pile's) TakeGoldFromJunkPile,
+// ammunition stack of more than one unit that the hero drops on its tile or gives to a looted holder first asks how
+// many units move (QuantityBar.Ask; one unit moves at once by the same stack path); the window starts at 0, Accept moves the count shown (0 moves nothing), Cancel nothing. What the hero
+// takes from a dead NPC, a container or a junk pile, one stack or Take all, moves whole without asking (ledger R5773-1). The moves are the session's: TakeGoldFromNpc, TakeAmmoFromNpc, (a junk pile's) TakeGoldFromJunkPile,
 // TakeAmmoFromJunkPile and DropHeroAmmo. No action points (IW8).
 public partial class TerrainViewerApp
 {
@@ -19,14 +19,12 @@ public partial class TerrainViewerApp
     private protected AreaQuantityMove? _quantityMove;
     private protected InventoryMutationResult? _lastQuantityMove;
 
-    /// <summary>A take button on a gold or ammunition line of a dead NPC: asks, or moves at once (QW1). False for any other line.</summary>
+    /// <summary>The hero takes a gold or ammunition line of a dead NPC, a container or a junk pile: the whole stack at once (ledger R5773-1). False for any other line.</summary>
     private bool TakeStackFromBody(string holder, string item)
     {
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
         var move = new AreaQuantityMove(item, _inventoryHost!.Name(item, _hoverNames?.Catalog), holder, kind, line.Units);
-        // One unit moves at once by the same stack path (0x4658E0 or 0x464830 with count 1, QW1, QW5).
-        if (QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: false, takeAll: false) is { } count) MoveQuantity(move, count);
-        else AskQuantity(move);
+        MoveQuantity(move, QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: true, takeAll: false)!.Value);
         return true;
     }
 
@@ -111,7 +109,6 @@ public partial class TerrainViewerApp
     {
         if (_quantityMove is not { } move) return;
         CloseTargetMode(InterfaceMode.QuantityPicker);
-        _sound.ForgetClick();
         if (move.BarterSell is not null) { CancelBarterQuantity(move); return; }
         if (!InventoryOpen || !InventoryActive) return;
         _inventoryStatus = $"nothing moved: {move.Name} stays";

@@ -23,7 +23,7 @@ public readonly record struct QuantityBar(int Count, int Maximum)
     /// Whether a move of an item of <paramref name="itemType"/> with <paramref name="units"/> to another holder asks for the count
     /// (the move 0x5788C0, QW1): null when it asks, otherwise the count it moves at once: 1 for an item that is not gold or
     /// ammunition and for a stack of one unit, and the whole stack for what the hero takes in a loot window
-    /// (<paramref name="takenFromLoot"/>: the target compared at 0x578B30 is the PC; the callers do not pass it yet, #6251) or a Take all (<paramref name="takeAll"/>). Every other stack asks: a drop, a give
+    /// (<paramref name="takenFromLoot"/>: the target compared at 0x578B30 is the PC) or a Take all (<paramref name="takeAll"/>). Every other stack asks: a drop, a give
     /// to a looted holder, a barter in either direction.
     /// </summary>
     public static int? Ask(int itemType, int units, bool takenFromLoot, bool takeAll)

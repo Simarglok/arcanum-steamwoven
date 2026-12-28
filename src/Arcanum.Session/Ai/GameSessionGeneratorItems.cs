@@ -42,7 +42,9 @@ public sealed partial class GameSessionOwner
         }
         // ARC-RENDER-4176: the copy carries the generator's object whole, its body art too: a marked generator's copy is marked (and holds a worn record, possibly empty, as a marked NPC does).
         var marked = _inventory.NpcBodyArt.Contains(generator);
-        if ((worn.Count > 0 || marked) && _inventory.DressedNpcs < SessionInventoryState.MaxNpcWorn) _inventory.Dress(copy, worn, newBodyArt: marked);
+        // So do its light fields, which a light item it wore once wrote (ARC-RENDER-6242).
+        var light = _inventory.NpcWornLight.Contains(generator);
+        if ((worn.Count > 0 || marked || light) && _inventory.DressedNpcs < SessionInventoryState.MaxNpcWorn) _inventory.Dress(copy, worn, newBodyArt: marked, light: light);
         return copied;
     }
 

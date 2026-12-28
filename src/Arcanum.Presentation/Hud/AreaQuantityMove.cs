@@ -2,7 +2,7 @@ using Arcanum.Session;
 
 namespace Arcanum.Presentation.Hud;
 
-/// <summary>The move the quantity window asks about: a take from a looted NPC (<see cref="Holder"/>), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
+/// <summary>The move the quantity window asks about, or a stack's move that needs no question: a take from a looted holder (<see cref="Holder"/>, never asked), a give to it (<see cref="GiveTo"/>) or a drop on the hero's tile.</summary>
 public sealed record AreaQuantityMove(string Item, string Name, string? Holder, SessionItemKind Kind, int Units)
 {
     /// <summary>ARC-UI-086: the question is the lift of an ammunition stack onto the game cursor (the map drop, QW1): the count accepted is the units to throw.</summary>

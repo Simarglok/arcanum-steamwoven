@@ -153,7 +153,7 @@ internal sealed partial class InventoryDomain
         if (saved.LastDiscardedMade < 0) return GameSessionFailure.InvalidSnapshot;
         inventory.LastDiscardedMade = saved.LastDiscardedMade;
         if (inventory.RestoreGenerated(saved.Generated) is not GameSessionFailure.None and var badContainer) return badContainer;
-        if (inventory.RestoreNpcWear(saved.NpcWorn, saved.NpcBodyArt, destroyed) is not GameSessionFailure.None and var badWear) return badWear;
+        if (inventory.RestoreNpcWear(saved.NpcWorn, saved.NpcBodyArt, saved.NpcWornLight, destroyed) is not GameSessionFailure.None and var badWear) return badWear;
         if (inventory.RestoreScriptSlots(saved.ScriptSlots, destroyed) is not GameSessionFailure.None and var badScript) return badScript;
         if (inventory.RestoreAmmo(saved.Ammo, limits, destroyed) is not GameSessionFailure.None and var badStack) return badStack;
         return inventory.RestoreWeights(saved.Weights, destroyed);

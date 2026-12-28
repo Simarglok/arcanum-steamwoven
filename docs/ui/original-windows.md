@@ -55,7 +55,7 @@ Left for the next inventory slices (each its own task):
 - The doll art's empty box at its top-left (about 18, 14 to 160, 157): the mode-0 redraw draws nothing there (only
   modes 1–6 draw a critter image, 0x553D10, at their own places); whether another path fills it is not read (F0).
 - The two numbers at (80, 358) and (261, 358) of the hero's own window (0x464630, 0x464700; read by ARC-UI-1121 for the body's doll and by ARC-UI-1267 for the hero's own window, [IW41](../research/ledger/ui-audio.md#doll-values-and-weapon-overlay-arc-ui-1121)) and the selected-item fill
-  (0x681458: (64, 0, 0) added to the window's picture, [R6259-1](../research/ledger/ARC-UI-6259.md)).
+  (0x681458: (64, 0, 0) added to the window's picture, [R6259-1](../research/ledger/ARC-UI-6259.md); in every mode, [R6396-1](../research/ledger/ARC-UI-6396.md)).
 
 ## Loot window (done: ARC-UI-052)
 
@@ -75,7 +75,7 @@ container); the frame is the inventory window's.
 Done in the viewer: the backgrounds, the body's image, the body's items at their inventory locations with their art (cut to the
 eight shown rows; a junk pile's items at their pile slots; PROJECT: an item the session keeps at no location, -1, at the first free
 place), the hero's grid, counts and boxes, the Take all button; a press on a body's item and its release on the hero's
-grid takes it (a gold pile or ammunition stack asks how many), on a box or elsewhere it goes back; the mouse wheel scrolls the
+grid takes it (a gold pile or ammunition stack whole, without a question), on a box or elsewhere it goes back; the mouse wheel scrolls the
 body's grid (PROJECT: the original's scroll bar at (330, 136) is not drawn); the debug mode's Ctrl+Shift+J shows the diagnostic
 window with its Take buttons. PROJECT: a taken item goes to the hero's first free cells, not the cell it was released on.
 
@@ -132,7 +132,7 @@ wheel as its scroll (PROJECT: the scroll bar at (330, 168) is not drawn), the he
 the round view; a merchant's item released on the hero's grid is bought and a hero's item released on the merchant's grid sold through the
 session (PROJECT: into the hero's first free cells; an ammunition stack of more than one unit asks how many, ARC-UI-3343; in a companion's window coins do too, ARC-UI-6453), and a right release on an item moves it to the other side the same
 way (IW36); the quote line shows the merchant's own line for the item under a resting
-pointer (ARC-SCRIPT-5756), which a finished trade leaves (ARC-SCRIPT-6258), and the refusals; the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
+pointer (ARC-SCRIPT-5756), which a finished or refused move leaves (ARC-SCRIPT-6258, ARC-SCRIPT-6261; only the no-money line of a purchase replaces it); the debug mode's Ctrl+Shift+J shows the diagnostic window. Since ARC-UI-069 the opening shop shows this
 look too, docked at the screen's (0, 41) over window 15's strips, without the round view and its release (the main menu is up, IW33,
 IW34; [menu windows plan](#menu-windows-plan-arc-ui-058) item 5).
 

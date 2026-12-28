@@ -607,7 +607,7 @@ public sealed class AreaBarterTests
         Assert.IsFalse(silent.Text.Contains('—', StringComparison.Ordinal), "no printed line, no suffix");
 
         CollectionAssert.AreEqual(new[] { said, also }, bought.Printed.ToArray(), "the message window gets the lines themselves");
-        Assert.AreEqual((null, "the merchant cannot pay"), (bought.Line, refused.Line), "none of them is on the quote line");
+        Assert.AreEqual((null, null), (bought.Line, refused.Line), "none of them is on the quote line, nor is the refusal");
     }
 
     [TestMethod]
@@ -630,12 +630,82 @@ public sealed class AreaBarterTests
         Assert.AreEqual("L900.", barter.QuoteDrop(barter.View(), "vest"), "a stack's quantity question comes after the quote");
         text.Take(barter.Buy("vest"));
         Assert.AreEqual(3, picks.Count, "the drop that goes on draws no second line");
-        Assert.AreEqual("L900.", text.Quote, "a refusal takes the line");
+        Assert.AreEqual("L900.", text.Quote, "the drop's own quote stays after the refusal");
 
         var mute = Barter(session, Data(), []);
         text.Say("kept");
         text.Take(mute.Sell("kit:1"));
         Assert.AreEqual("kept", text.Quote, "without a voice the line stays too");
+    }
+
+    // Ledger R6261-1, R6261-2, R6261-4: the hero is told why a move was refused in the message window, and the merchant's quote stays.
+    [TestMethod]
+    public void A_refused_move_leaves_the_quote_and_tells_the_hero_in_the_message_window()
+    {
+        using var session = Session(vest: false, bolts: true);
+        int[] Told() => session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
+        AreaBarterText Rested(AreaBarter barter, string item) { var text = new AreaBarterText(); text.Say(barter.Hover(item)!); return text; }
+        AreaBarter Taking(SessionInsertVerdict hero) => new(session, new AreaInventoryHost([], _ => hero), Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false),
+            () => 50, _ => true, (entity, _) => entity) { Lines = Voice([]) };
+
+        foreach (var (verdict, line) in new[] { (SessionInsertVerdict.TooHeavy, 101), (SessionInsertVerdict.NoRoom, 102) })
+        {
+            var selling = Barter(session, Data(), [], wearer: true, lines: Voice([]), gridCheck: _ => verdict, slotCheck: _ => verdict);
+            foreach (var sell in new Func<AreaBarterTrade>[] { () => selling.Sell("kit:1"), () => selling.SellOnSlot("kit:1", EquipmentSlot.Weapon, Sword) })
+            {
+                var text = Rested(selling, "kit:1");
+                text.Take(sell());
+                Assert.AreEqual("L1100 55.", text.Quote);
+                StringAssert.StartsWith(text.Message, "refused:");
+                CollectionAssert.AreEqual(new[] { line }, Told(), "the merchant's refusal is told to the hero, once");
+            }
+
+            var buying = Taking(verdict);
+            var ware = Rested(buying, "axe");
+            var quote = ware.Quote;
+            ware.Take(buying.Buy("axe"));
+            Assert.AreEqual(quote, ware.Quote);
+            StringAssert.StartsWith(quote, "L800 ");
+            StringAssert.StartsWith(ware.Message, "refused:");
+            CollectionAssert.AreEqual(new[] { line }, Told());
+
+            Assert.IsFalse(buying.Buy("axe", rightRelease: true).Moved);
+            CollectionAssert.AreEqual(new[] { line }, Told(), "Steamwoven gives the reason of a right release too");
+            session.SelectRules(RuleMode.Original);
+            Assert.IsFalse(buying.Buy("axe", rightRelease: true).Moved);
+            Assert.AreEqual(0, Told().Length, "the original asks the ware's owner, so nobody is told");
+            Assert.IsFalse(buying.Buy("axe").Moved);
+            CollectionAssert.AreEqual(new[] { line }, Told(), "a drag tells under both");
+            session.SelectRules(RuleMode.Steamwoven);
+        }
+
+        // A stack without room lies on the tile and is paid for: the move itself has told the hero.
+        var bolts = Barter(session, Data(), []);
+        bolts.Settle(TradeDirection.PcBuys, bolts.View().Wares.Single(line => line.Entity == "bolts"),
+            new(GameSessionDisposition.Changed, GameSessionFailure.None, "made:1", SessionInsertVerdict.NoRoom, session.Version) { OnTile = true });
+        Assert.AreEqual(0, Told().Length, "no second message");
+    }
+
+    [TestMethod]
+    public void A_slot_that_refuses_the_item_leaves_the_quote_line()
+    {
+        using var session = Session(vest: false);
+        var barter = Barter(session, Data(), [], wearer: true, lines: Voice([]));
+        var text = new AreaBarterText();
+        text.Say(barter.Hover("kit:1")!);
+        text.Take(barter.SellOnSlot("kit:1", EquipmentSlot.Shield, Sword));
+        Assert.AreEqual(("L1100 55.", ""), (text.Quote, text.Message));
+        Assert.AreEqual(0, session.TakeItemRefusalReceipts().Count, "the merchant's slot refuses without a word");
+    }
+
+    [TestMethod]
+    public void The_shop_before_a_game_posts_the_scripts_lines_and_then_the_refusals_once()
+    {
+        using var session = Session(vest: false);
+        Barter(session, Data(), [], gridCheck: _ => SessionInsertVerdict.TooHeavy).Sell("kit:1");
+        var said = new SessionScriptMessage(600, 2, 4, "The ring hums.");
+        CollectionAssert.AreEqual(new[] { "The ring hums.", "You cannot carry that much weight" }, AreaScriptMessages.ShopEntries(session, [said], () => null).Select(entry => entry.Title).ToArray());
+        CollectionAssert.AreEqual(new[] { "The ring hums." }, AreaScriptMessages.ShopEntries(session, [said], () => throw new InvalidOperationException("no texts are asked for")).Select(entry => entry.Title).ToArray());
     }
 
     [TestMethod]

@@ -58,13 +58,17 @@ public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart 
     }
 
     /// <summary>The step half of the range test: the target's own tile is not blocked by terrain and the first thing on the first step toward it is no wall. An object or a critter there does not count, and hides a wall behind it; a door
-    /// the walker cannot open counts unless <paramref name="passesDoors"/> (<see cref="NavigationRuleProfile.RangeTestPassesLockedDoors"/>). What stands on the target's tile is not asked. Ledger R6276-4 and R6350.</summary>
+    /// the walker cannot open counts unless <paramref name="passesDoors"/> (<see cref="NavigationRuleProfile.RangeTestPassesLockedDoors"/>). What stands on the target's tile is not asked.
+    /// With <paramref name="blockedGround"/> off the target's tile may be blocked terrain (<see cref="NavigationRuleProfile.HeroRangeTestRefusesBlockedGround"/>). Ledger R6276-4 and R6350.</summary>
     [OriginalFunction(0x425840, OriginalFunctionScope.Partial)]
-    public bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors)
+    public bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors) => RangeStepClear(from, target, passesDoors, blockedGround: true);
+
+    /// <inheritdoc cref="RangeStepClear(CellCoord, CellCoord, bool)"/>
+    public bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors, bool blockedGround)
     {
         if (from == target) return true;
         var there = Chart.ToWorld(target);
-        if (!Contains(from) || Snapshot.Terrain(there)?.Disposition != CardinalTraversalDisposition.Open) return false;
+        if (!Contains(from) || blockedGround && Snapshot.Terrain(there)?.Disposition != CardinalTraversalDisposition.Open) return false;
         var live = occupancy?.Invoke();
         return Snapshot.FirstBlocker(Chart.ToWorld(from), GridReplay.MapDirection(RoutePlanner.Toward(from, target)), live?.WindowsBlock == true, portals?.Invoke(),
             o => o.Cell != there && live?.Moved.Contains(o.Key) != true && !(o.ObjectType is AreaOccupancyRules.PcType or AreaOccupancyRules.NpcType && dead?.Invoke(o.Key) == true),

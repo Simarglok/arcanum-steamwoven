@@ -280,6 +280,7 @@ public partial class ViewerToolsApp
             _editorPanel!.StatMinusForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
             _editorPanel!.StatPlusForSelfTest(2).EmitSignal(BaseButton.SignalName.Pressed);
             Require(_mainMenu!.Creation!.Presses.Count == 9 && _editorPanel!._statsView is { UnspentPoints: 2 }, "the strength bought before the shop is still free");
+            ShopSettingsForSelfTest();
             InventoryKey(Key.Enter);
             Require(_mainMenu!.Window == AreaMenuWindow.Shop, "Return opened the shop again");
             _mainMenuPanel.ShopPressForSelfTest(accept: true);

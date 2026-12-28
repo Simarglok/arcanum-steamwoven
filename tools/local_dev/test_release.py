@@ -300,6 +300,9 @@ class ReleaseTests(unittest.TestCase):
         text = self.hub.notes
         for part in (self.head[:10], "own copy of the game", "from GOG or Steam; the launcher can import both", "tested with the GOG release 1.0.7.4; the Steam copy is less tried", "full map chain and the export checks", "first published build", "Open Anyway", "Run anyway"):
             self.assertIn(part, text)
+        terms = next(line for line in text.splitlines() if licences.DOTNET_LIBRARY_PAGE in line)  # ARC-DEV-6529
+        for part in ("Windows", *licences.DOTNET_LIBRARY_FILES, f"licences/{licences.DOTNET_LIBRARY}"):
+            self.assertIn(part, terms)
         self.assertNotIn("did not run on this build", text)
         self.hub = FakeGitHub()
         self.hub.add("nightly-2026-12-20", self.first)
@@ -358,7 +361,7 @@ class PackageCheckTests(unittest.TestCase):
         data = inside / f"data_Arcanum.TerrainViewer_{package.DATA_FOLDERS[key][0]}"
         self.data, self.pck = data, inside / f"{package.PLAYER_NAME}.pck"
         files = {data / "Arcanum.TerrainViewer.dll": self.COMMIT.encode() + b" /var/folders/x", data / "System.Private.CoreLib.dll": b"built in /Users/runner/work by a@b.com",
-                 self.pck: self.packed({}), **{licences.FOLDERS[key] / name: b"text, mail author@example.org" for name in licences.NEEDED},
+                 self.pck: self.packed({}), **{licences.FOLDERS[key] / name: b"text, mail author@example.org" for name in licences.needed(key)},
                  package.MOVIE_FOLDERS[key] / "SOURCE.txt": b"x"}
         files |= ({Path("Contents/Info.plist"): b"x", Path("Contents/MacOS") / package.PLAYER_NAME: b"x"} if key == "mac" else {Path(f"{package.PLAYER_NAME}.exe"): b"x"})
         for path, content in files.items():
@@ -417,7 +420,8 @@ class PackageCheckTests(unittest.TestCase):
         product = self.product("win")
         (product / licences.FOLDERS["win"] / licences.GODOT).unlink()
         (product / licences.FOLDERS["win"] / licences.DOTNET).write_text(" \n")
-        self.assertEqual(self.findings(product, "win"), [f"licence text {name} is missing" for name in (licences.GODOT, licences.DOTNET)])
+        (product / licences.FOLDERS["win"] / licences.DOTNET_LIBRARY).unlink()  # ARC-DEV-6529
+        self.assertEqual(self.findings(product, "win"), [f"licence text {name} is missing" for name in (licences.GODOT, licences.DOTNET, licences.DOTNET_LIBRARY)])
         product = self.product("win")
         self.assertIn("not the build of", release_check.check_product(product, "win", "cd" * 20, NOBODY)[0])
         self.ffmpeg.side_effect = release_check.ffmpeg_build.BuildError("another build")
