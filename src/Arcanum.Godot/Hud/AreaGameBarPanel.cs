@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
@@ -95,9 +96,11 @@ public partial class AreaGameBarPanel : CanvasLayer
 
     /// <summary>A pointer event on the bars changed something: the host plays the sounds and runs the button's function.</summary>
     public event Action<AreaBarEffect>? Effect;
-    /// <summary>The pointer moved while the bars are shown: its place on the original's 800×600 screen (ARC-UI-023: the hover name is
-    /// written again on each move, and a move over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
-    public event Action<Vector2>? PointerMoved;
+    /// <summary>The pointer came to rest while the bars are shown: its place on the original's 800×600 screen (R6445-5: the hover name is
+    /// written at each rest, and a rest over the bottom strip gives the message window back to a pane, ML2/ML8).</summary>
+    public event Action<int, int>? PointerRested;
+
+    private readonly PointerRest _pointerRest = new();
 
     /// <summary>The message window of the bottom strip (ARC-UI-023).</summary>
     public AreaMessageLogView MessageLog => _messageLog;
@@ -481,7 +484,15 @@ public partial class AreaGameBarPanel : CanvasLayer
     {
         if (input is not InputEventMouseMotion motion || !Visible) return;
         var strip = _strips[AreaBarStrip.Bottom];
-        PointerMoved?.Invoke(strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop));
+        var at = strip.GetGlobalTransform().AffineInverse() * motion.Position + new Vector2(0, AreaGameBarLayout.BottomTop);
+        _pointerRest.Move((long)Time.GetTicksMsec(), Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y));
+        Raise(_bar.Moved());
+    }
+
+    /// <summary>Tells the host of a pointer that has rested by <paramref name="now"/> (the clock of <see cref="Time.GetTicksMsec"/>).</summary>
+    internal void TellRest(long now)
+    {
+        if (_pointerRest.Take(now) is { } at) PointerRested?.Invoke(at.X, at.Y);
     }
 
     /// <summary>ARC-UI-1111: the sky the clock window shows (null: black), drawn from the clock arts the panel was given.</summary>
@@ -551,12 +562,14 @@ public partial class AreaGameBarPanel : CanvasLayer
             changed = true;
         }
         if (changed) Render();
+        if (Visible) TellRest((long)now);
     }
 
     private void OnVisibilityChanged()
     {
         if (!Visible)
         {
+            _pointerRest.Reset();
             foreach (var feedback in _downFeedback.Values)
             {
                 feedback.DrawnSince = null;
@@ -570,7 +583,7 @@ public partial class AreaGameBarPanel : CanvasLayer
     private void Raise(AreaBarEffect effect)
     {
         Render();
-        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverChanged || effect.WritesClock) Effect?.Invoke(effect);
+        if (effect.Sounds.Count > 0 || effect.Act is not null || effect.HoverCleared || effect.WritesClock) Effect?.Invoke(effect);
     }
 
     /// <summary>Redraws the button frames from the bar state and the message window from the log.</summary>

@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
             _gameBarPanel = new AreaGameBarPanel(); AddChild(_gameBarPanel);
             _gameBar.Refuses = _messageLog.Refuses = () => AnotherHasTheTurn;
             _gameBarPanel.Effect += GameBarEffect;
-            _gameBarPanel.PointerMoved += GameBarPointerMoved;
+            _gameBarPanel.PointerRested += GameBarPointerRested;
         }
         var module = _arguments?.ModulePath;
         if (_gameBarContent is null || module != _gameBarModule)
@@ -189,7 +189,7 @@ public partial class TerrainViewerApp
     private void GameBarEffect(AreaBarEffect effect)
     {
         foreach (var id in effect.Sounds) PlayBarSound(id, "bar button");
-        if (effect.HoverChanged) GameBarHover();
+        if (effect.HoverCleared) { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
         if (effect.WritesClock) WriteClockLine();
         if (effect.Act is { } button) RunBarButton(button, effect);
         if (effect.Sounds.Count > 0 || effect.Act is not null) RefreshAreaStatus();
@@ -281,24 +281,18 @@ public partial class TerrainViewerApp
         return false;
     }
 
-    /// <summary>ARC-UI-023: the bar's hover name is a hover entry of the message log (GB5, ML2): written when the pointer enters a
-    /// button and again on each move while it is there (the original: at each rest of 36 ms, R6445-5, not done), shown only in the message mode and when no entry was stored in the last 3 s;
-    /// leaving the button takes it away.</summary>
-    private void GameBarHover()
+    /// <summary>The pointer rested at a place of the original's screen (R6445-5, R6452). First the name of the button under it is posted as a hover entry of the message log
+    /// (GB5, ML2), shown only in the message mode and when no entry was stored in the last 3 s. Then the place moves the window between the log and an open pane, in this
+    /// order: a rest that takes the window from a pane has not shown the name yet, the next one does. Another's turn and the dialog's hook (DB2) stop both.</summary>
+    private void GameBarPointerRested(int x, int y)
     {
+        if (ConversationOpen || AnotherHasTheTurn) return;
         if (_gameBar.HoverMessage is { } message && _gameBarContent is { } content)
             PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, content.Texts.Text(message)), "hover");
-        else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
-    }
-
-    private void GameBarPointerMoved(Vector2 screen)
-    {
-        if (_gameBar.HoverMessage is not null && !AnotherHasTheTurn) GameBarHover();
-        // A move over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); a move above it
+        // A rest over the bottom strip gives the window back to the pane whose button is still down (0x54B70B); one above it
         // gives the spells or skills pane's window to the log (0x54B7C0), not the weapon's spells.
         var down = _gameBar.IsOn(AreaBarButton.Spells) || _gameBar.IsOn(AreaBarButton.Skills);
-        if (_messageLog.PointerMoved((int)MathF.Floor(screen.X), (int)MathF.Floor(screen.Y), down, weaponPane: _itemPaneItem is not null))
-            _gameBarPanel?.MessageLog.Render();
+        if (_messageLog.PointerRested(x, y, down, weaponPane: _itemPaneItem is not null)) _gameBarPanel?.MessageLog.Render();
     }
 
     private string GameBarStatus() => _gameBarPanel is not { Visible: true } ? "" : " | interface bars" + (_gameBarNotice is null ? "" : ": " + _gameBarNotice) + MaintainBarStatus();

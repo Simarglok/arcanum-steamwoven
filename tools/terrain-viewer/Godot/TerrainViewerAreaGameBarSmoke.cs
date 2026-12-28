@@ -242,6 +242,16 @@ public partial class ViewerToolsApp
                 Require(_gameBar.Hovered != button && _gameBarPanel!.FrameForSelfTest(button) == 0, $"{button} goes Idle when the GUI drags the held press off it: {pointer.State()}");
                 SendButton(away, false);
                 Require(_gameBar.Held is null, $"the GUI gives the release outside to {button}, which took the press: {pointer.State()}");
+                // ARC-UI-6452 (0x538220): dragged onto another button, that one takes the pointer with the first move after the release.
+                var other = button == AreaBarButton.Logbook ? AreaBarButton.Map : AreaBarButton.Logbook;
+                var there = _gameBarPanel!.ButtonCentreForSelfTest(other);
+                Move(at); SendButton(at, true);
+                GetViewport().PushInput(new InputEventMouseMotion { Position = there, GlobalPosition = there, ButtonMask = MouseButtonMask.Left });
+                Require(_gameBar.Held == button && _gameBar.Hovered is null, $"{other} takes no pointer while {button} is held: {pointer.State()}");
+                SendButton(there, false);
+                Move(there + Vector2.One);
+                Require(_gameBar.Held is null && _gameBar.Hovered == other, $"{other} takes the pointer after the release: {pointer.State()}");
+                pointer.Park();
             }
             void Key(Key key, char unicode = '\0')
             {
@@ -446,11 +456,37 @@ public partial class ViewerToolsApp
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             var character = panel.ButtonCentreForSelfTest(AreaBarButton.Character);
             // ARC-UI-3902: the motion's enter runs inside the push, so the hover is read at once (the frames the ARC-UI-3108 wait ran were where the engine took it away).
+            // ARC-UI-6452 (R6445-5): the entering lights the button only; the name comes with the pointer's rest.
             Move(character);
-            Require(panel.HoverTextForSelfTest() == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
+            Require(_gameBar.HoverMessage is not null && panel.HoverTextForSelfTest() == "", $"the entering writes no name: '{panel.HoverTextForSelfTest()}'");
+            Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a move is no rest");
+            Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor" && panel.FrameForSelfTest(AreaBarButton.Character) == 2,
                 $"hover: '{panel.HoverTextForSelfTest()}' frame {panel.FrameForSelfTest(AreaBarButton.Character)}");
+            await CaptureHudAsync("name-rested", Frames);
+            // A pointer that keeps moving over the button: a move in every frame, so no frame tells a rest.
+            async Task Moving(int count)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    Move(character + new Vector2(i % 2, 0));
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                }
+            }
+            _messageLog.ClearHover(); panel.MessageLog.Render();
+            await Moving(12);
+            Require(panel.HoverTextForSelfTest() == "", $"a pointer that keeps moving writes no name: '{panel.HoverTextForSelfTest()}'");
+            await CaptureHudAsync("name-moving", Moving);
+            Move(character + Vector2.One);
+            Require(!panel.RestForSelfTest(0) && panel.HoverTextForSelfTest() == "", "a further move writes nothing");
+            Require(panel.RestForSelfTest() && panel.HoverTextForSelfTest() == "Character Editor", "the next rest writes the name again");
             using (var pointer = new BarSmokePointer(this, panel, AreaBarButton.Character))
             {
+                // The production way: the frames tell the rest by the clock (the hover is emitted, so no engine event can take it away).
+                pointer.Leave(); pointer.Hover();
+                Require(panel.HoverTextForSelfTest() == "", $"no name with the entering: {pointer.State()}");
+                await HoldDownAsync(Frames);
+                Require(panel.HoverTextForSelfTest() == "Character Editor", $"the frames told the rest: '{panel.HoverTextForSelfTest()}' {pointer.State()}");
                 _gameBarSoundsForSelfTest.Clear();
                 pointer.Hover();
                 pointer.Press();

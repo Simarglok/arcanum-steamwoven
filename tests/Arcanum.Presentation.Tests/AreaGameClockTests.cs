@@ -133,7 +133,7 @@ public sealed class AreaGameClockTests
         var bar = new AreaGameBar();
         var enter = bar.Enter(AreaBarButton.Clock);
         Assert.IsTrue(enter.WritesClock, "the filter's enter block writes the time and the date (0x54B5D0)");
-        Assert.IsFalse(enter.HoverChanged, "the clock has no hover name");
+        Assert.IsNull(bar.HoverMessage, "the clock has no hover name");
         Assert.IsFalse(bar.Enter(AreaBarButton.Character).WritesClock);
         bar.Exit(AreaBarButton.Character); bar.Enter(AreaBarButton.Clock);
         Assert.IsNull(bar.HoverMessage);
@@ -144,8 +144,7 @@ public sealed class AreaGameClockTests
         var release = bar.Release(AreaBarButton.Clock);
         Assert.AreSame(AreaBarEffect.None, release, "a click writes nothing more");
         var exit = bar.Exit(AreaBarButton.Clock);
-        Assert.IsTrue(exit.HoverChanged, "leaving it clears the hover entry (0x54DC80)");
-        Assert.IsNull(exit.HoverMessage);
+        Assert.IsTrue(exit.HoverCleared, "leaving it clears the hover entry (0x54DC80)");
         // A release elsewhere only lets it go.
         bar.Press(AreaBarButton.Clock);
         Assert.IsNull(bar.Release(null).Act);
