@@ -42,10 +42,11 @@ public sealed class OtherWindowBodyDecay6498Tests
         if (home is not null) Assert.AreEqual(GameSessionFailure.None, owner.AttachWindowHolder(Exterior, home, Pal).Failure);
     }
 
-    private static GameSessionOwner Dead(SessionMapInventorySeed? home, bool recorded = true)
+    private static GameSessionOwner Dead(SessionMapInventorySeed? home, bool recorded = true, bool joined = false)
     {
         var owner = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
         Attach(owner, home);
+        if (joined) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Pal).Disposition);
         if (recorded)
             Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null,
                 [new(Exterior, MapChangeKey.ForEntity(Pal, "npc.cell"), SessionNpcPlacement.Encode(Spot, NeighborDirection.XPlus))]).Disposition);
@@ -94,12 +95,14 @@ public sealed class OtherWindowBodyDecay6498Tests
     }
 
     [TestMethod]
-    public void The_later_place_of_an_older_save_wins_over_the_companion_cell()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_hosts_place_of_an_older_save_counts_only_for_one_that_had_left_the_party(bool follower)
     {
-        using var owner = Dead(Home());
+        using var owner = Dead(Home(), joined: follower);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ApplyChanges(owner.Version, null, [new(Exterior, MapChangeKey.ForEntity(Pal, "npc.pos"), SessionNpcPlacement.Encode(Held, NeighborDirection.XPlus))]).Disposition);
         Assert.AreEqual(SessionBodyDecayOutcome.Removed, After(owner, BloodPoolRules.CritterDecayDelayMs)!.Outcome);
-        CheckGone(owner, Held);
+        CheckGone(owner, follower ? Spot : Held);
     }
 
     [TestMethod]

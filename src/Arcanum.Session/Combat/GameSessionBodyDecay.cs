@@ -232,9 +232,9 @@ public sealed partial class GameSessionOwner
     private CellCoord? CompanionBodyCell(SessionMapId map, string entity) =>
         QueryMapChange(map, MapChangeKey.ForEntity(entity, CompanionCellProperty)) is { } value ? SessionNpcPlacement.Decode(value)?.World : null;
 
-    // The same for a body on its home map's number: in an older save the place the AI host left it on is the later record (as AreaCompanionPlacement.StandingPlaces takes it). One that never was a companion has no such cell.
+    // The same for a body on its home map's number: an older save can hold a place of the AI host beside it, which is the later record only for one that had left the party (as the residency reads the two). One that never was a companion has no such cell.
     private CellCoord? OtherWindowBodyCell(SessionMapId map, string entity) =>
-        CompanionBodyCell(map, entity) is not { } cell ? null : QueryNpcPlace(entity) is { } place && place.Map == map ? place.World : cell;
+        CompanionBodyCell(map, entity) is not { } cell ? null : !_party.Order.Contains(entity) && QueryNpcPlace(entity) is { } place && place.Map == map ? place.World : cell;
 
     // Whether the attached seed of the map lists the NPC and gives it no destroy script (point 2) of its own: what a body the host does not hold needs before it can go.
     private bool ListedWithoutDestroyScript(SessionMapId home, string entity) =>
