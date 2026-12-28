@@ -12,7 +12,7 @@
 | R5777-5 | a closed window (0x4284F0, goals 11, 12, 70 to 72) | Opened as a door before the jump and closed by its own run 1,500 ms later. Nothing on this path breaks it. An NPC whose AI row denies portals passes empty and broken windows only. | Original, built before (GT49, DN1 to DN3) |
 | R5777-6 | a turn of a round (nodes 6 and 9) | The window test comes before the row a fast walk covers at once, so a window on the first tile is jumped as on any walk; a later one is not asked. | Original, built for NPCs as ARC-COMBAT-5524 did for the hero |
 | R5777-7 | a cut jump (0x44E2C0, 0x42B090) | An interrupt of level 3 or above ends it; the critter stands on the tile it is on, centred. Nothing completes the jump or takes it back. | Original, as every ended step here |
-| R5777-8 | cost, landing and end (0x433270, 0x4305D0, 0x42F140) | The jump is free in a round, springs no trap where it lands, and ends the whole run when it is the last step of a segment. | Found (open): [#6352](https://github.com/Simarglok/arcanum-steamwoven/issues/6352) |
+| R5777-8 | cost, landing and end (0x433270, 0x4305D0, 0x42F140) | The jump is free in a round, springs no trap where it lands, and ends the whole run when it is the last step of a segment. | Built by ARC-AI-6352 ([R6352](ARC-AI-6352.md)) |
 
 Two oddities of 0x42CAA0 and 0x42F140 (a second window in one segment plays the clip without the move; a window as the segment's first step replays the path from its start) are read by static flow only and are not built: they are
 technical bugs.

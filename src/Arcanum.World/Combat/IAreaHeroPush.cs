@@ -16,6 +16,8 @@ public interface IAreaHeroPush
     bool Slide(CellCoord tile);
     /// <summary>ARC-COMBAT-5524: as <see cref="Slide"/>, for the one relocation of a fast walk (0x42E9B0): the hero then faces <paramref name="facing"/>. False when the body refuses it.</summary>
     bool Jump(CellCoord tile, NeighborDirection facing) => false;
+    /// <summary>Breaks off the hero's window jump under way: the hero stands on the tile it is on (<see cref="AreaAiMovers.BreakJump"/>); false when none is.</summary>
+    bool BreakJump() => false;
     /// <summary>ARC-RENDER-5593: a push of the hero was cut half way: <paramref name="offset"/> is added to its pixel offset (<see cref="AreaAiHost.PushInterrupted"/>).</summary>
     void LeaveOffCentre((int X, int Y) offset) { }
     /// <summary>ARC-WORLD-5698: the hero stands off its tile's centre (its pixel offset is not 0, 0).</summary>

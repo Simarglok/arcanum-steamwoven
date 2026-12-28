@@ -41,6 +41,9 @@ public sealed class AreaHeroPush(IAreaHeroPushLive live) : IAreaHeroPush
     /// <summary>ARC-COMBAT-5524: the fast walk's one relocation, by the same ordinary move 0x43E770 (<see cref="IAreaHeroPush.Jump"/>).</summary>
     public bool Jump(CellCoord tile, NeighborDirection facing) => Move(tile, facing, keepOffset: false);
 
+    /// <summary>Only the step ends: the tile it is on was entered by the jump itself (<see cref="IAreaHeroPush.BreakJump"/>).</summary>
+    public bool BreakJump() => live.Actor.Session is AreaGridSession { Jumping: true } grid && live.Actor.Relocate(grid.State.CommittedCell);
+
     private bool Move(CellCoord tile, NeighborDirection? facing, bool keepOffset)
     {
         if (live.Actor.Session is not AreaGridSession grid) return false;

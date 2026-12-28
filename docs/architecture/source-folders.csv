@@ -194,6 +194,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
+World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
@@ -202,6 +203,7 @@ World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
+World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel

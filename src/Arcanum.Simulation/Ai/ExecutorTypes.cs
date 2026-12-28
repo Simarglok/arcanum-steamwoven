@@ -108,6 +108,8 @@ public enum AiExecutorReason
     DoorPush,
     /// <summary>ARC-COMBAT-5212 (0x4288A0 node 11): a no-walk hero run met a window on its step and pushed goal 14.</summary>
     WindowPush,
+    /// <summary>A window jump was the last step of the walk's stored path and ended the whole run (0x42F140, ledger R6352-3).</summary>
+    WindowEndsRun,
 }
 
 /// <summary>

@@ -65,7 +65,7 @@ public sealed partial class GameSessionOwner
         var armour = DollRatings.Armour(armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic);
         return new(damage, armour, slots.Contains(EquipmentSlot.Weapon) && DollRatings.TooHeavy(hero.Weapon.MinimumStrength, hero.Combatant.Strength))
         {
-            Detail = new(effectiveness, DollRatings.Ranges(hero.Weapon, hero.Combatant.DamageBonus, hero.Skill), armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic),
+            WeaponMinimumStrength = hero.Weapon.MinimumStrength, Detail = new(effectiveness, DollRatings.Ranges(hero.Weapon, hero.Combatant.DamageBonus, hero.Skill), armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic),
         };
     }
 }

@@ -389,6 +389,8 @@ public static partial class AiExecutorRules
 
     // The walk goals' blocked-step exit (the original's node 10).
     private const int BlockedNode = 10;
+    // The walk's node after a window jump that was the last step of its stored path: the original's goal 14 ends the run there (0x42F140); no node of the original's walk goals has the number.
+    private const int JumpedNode = 14;
 
     private readonly record struct Transition(Move Move, int Node = 0, GoalFrame? Frame = null, int Delay = 0,
         AiExecutorReason Reason = AiExecutorReason.None, GoalFrame? Top = null, GoalRunFlags? Flags = null, GoalPathFlags? PathFlags = null);
@@ -665,6 +667,8 @@ public static partial class AiExecutorRules
             ChargeSmall(world, owner);
             return goal.Goal == GoalType.MeleeApproach ? new(Move.Pop, Reason: AiExecutorReason.StepBlocked) : End(AiExecutorReason.StepBlocked);
         }
+        // Ledger R6352-3: the whole run ends with every goal in it, whatever it was made for.
+        if (goal.Node == JumpedNode) return End(AiExecutorReason.WindowEndsRun);
         // ARC-WORLD-4162 (0x425430, goal 5 node 5; the hero's step node shares it): a retarget in place (GS14) set the run's replan flag; the step under way has ended (the walk reaches this node
         // only between steps), so the walk charges one step's cost (0x430FC0, in a round for the critter whose turn it is; a refusal kills the run as an unpaid step does), clears the flag,
         // drops the rest of the segment and pops to the plan goal (3, 4, 7, 55), which plans again from the tile the walker stands on. No wait. The charge is read in F1 only (ledger RW1).
@@ -730,13 +734,16 @@ public static partial class AiExecutorRules
         if (mover.Fatigue < 1) flags &= ~GoalRunFlags.Running;
         var running = Running(world, owner, flags);
         var cost = TurnBasedRules.StepCost(running, mover.Fatigue);
-        if (!Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
+        // Ledger R6352-1: the jump is not paid in Original. The points of a step are asked for at the centre of a walked tile, whatever comes next; a jump that begins the path asks nothing.
+        var jump = world.WindowOn(owner, next);
+        var free = jump && profile.WindowJumpIsFree;
+        if (!(free && goal.PathIndex == 0) && !Check(world, owner, cost)) return new(Move.Kill, Reason: AiExecutorReason.Unpaid);
         // ARC-COMBAT-5628 (0x4B8040, GT230): the current participant's walk covers its tiles at once: one jump over the stored path in Original.
         var at = world.Tile(owner) ?? next;
         // A window (node 6, 0x427640) comes before the walk of a turn at once, so it is jumped as on any walk; in Original a later tile of the row is not asked.
-        var fast = world.FastWalk(owner) && !world.WindowOn(owner, next);
+        var fast = !jump && world.FastWalk(owner);
         if (fast && world.FastWalkIsOneJump) return NpcJump(owner, goal, at, frames, flags, world);
-        Consume(world, owner, cost);
+        if (!free) Consume(world, owner, cost);
         if (fast)
         {
             // ARC-COMBAT-5628 (Steamwoven): an ordinary step taken at once. The segment's end leaves the stepper once, so a long row stays under its node guard; a tile with a script runs it first, since it may end the walk.
@@ -747,9 +754,15 @@ public static partial class AiExecutorRules
                 Top: goal with { PathIndex = met ? goal.Path.Length : goal.PathIndex + 1, RunSteps = counted }, Flags: flags);
         }
         var ms = lastOfPath || flight ? world.BeginStep(owner, next, running) : world.BeginCritterUntestedStep(owner, next, running, scripted);
-        var count = running ? world.CountRunStep(owner, goal.RunSteps, replan: false) : goal.RunSteps;
+        var count = running && !free ? world.CountRunStep(owner, goal.RunSteps, replan: false) : goal.RunSteps;
+        // Ledger R6352-3: a jump that is the path's last step ends the run.
+        if (jump && lastOfPath && profile.WindowJumpEndsOrder)
+        {
+            if (!profile.WindowJumpPassesTraps) world.StepMeetsTrap(owner, next);
+            return new(Move.Next, JumpedNode, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = goal.PathIndex + 1, RunSteps = count }, Flags: flags);
+        }
         // ARC-WORLD-1469 (TT9): a trap object on the tile the step started onto is met at once; a spotted or fired trap ends the walk on that tile (the original's path index := its length).
-        var trapped = world.StepMeetsTrap(owner, next);
+        var trapped = !(jump && profile.WindowJumpPassesTraps) && world.StepMeetsTrap(owner, next);
         return new(Move.Next, 1, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = trapped ? goal.Path.Length : goal.PathIndex + 1, RunSteps = count }, Flags: flags);
     }
 

@@ -228,6 +228,62 @@ public sealed class AreaNpcWindows5777Tests
         Assert.AreEqual(window, steps[0] == At(1));
     }
 
+    // Ledger R6352-4 (0x42D910): a jumper that is paralysed or stoned stands on the tile it is on, the near one before the clip's action frame, and its run is over.
+    [TestMethod]
+    [DataRow(false, 60, 1)]
+    [DataRow(false, 400, 2)]
+    [DataRow(true, 60, 1)]
+    [DataRow(true, 400, 2)]
+    public void A_hold_in_the_middle_of_a_jump_breaks_it_off_on_the_tile_it_is_on(bool stoned, int after, int at)
+    {
+        var scene = Open(Townsman, RuleMode.Steamwoven, null);
+        using var session = scene.Session;
+        var frames = scene.Host.Frames();
+        Assert.IsNotNull(scene.Host.OrderWalk(scene.Npc, At(4)));
+        for (var i = 0; i < 400 && scene.Host.Movers.Of(scene.Npc)?.Jumping != true; i++) frames.AdvanceHost(10);
+        Assert.IsTrue(scene.Host.Movers.Of(scene.Npc)!.Jumping, "the jump began");
+        for (var ms = 0; ms < after; ms += 10) frames.AdvanceHost(10);
+        var (field, flag) = stoned ? (SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag) : (SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, scene.Npc, field, flag, true).Disposition);
+        frames.AdvanceHost(10);
+        var mover = scene.Host.Movers.Of(scene.Npc)!;
+        Assert.AreEqual((At(at), false, false), (mover.Cell, mover.Jumping, mover.Stepping(0)));
+        Assert.IsNull(scene.Host.RunOf(scene.Npc), "the run is over");
+        Assert.AreEqual(At(at), session.QueryNpcPlaces(new(AreaAiRouteTests.Map)).Single(p => p.Entity == scene.Npc).World, "the session knows the tile");
+        for (var i = 0; i < 300; i++) frames.AdvanceHost(10);
+        Assert.AreEqual(At(at), scene.Host.Tile(scene.Npc));
+    }
+
+    [TestMethod]
+    public void A_hold_leaves_a_walked_step_to_its_end()
+    {
+        var scene = Open(Townsman, RuleMode.Steamwoven, null);
+        using var session = scene.Session;
+        var frames = scene.Host.Frames();
+        frames.AdvanceHost(10);
+        scene.Host.BeginStep(scene.Npc, At(1), false);
+        session.WriteObjectFlag(session.Version, scene.Npc, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, true);
+        frames.AdvanceHost(10);
+        Assert.AreEqual((At(1), Start), (scene.Host.Movers.Of(scene.Npc)!.Cell, scene.Host.Movers.Of(scene.Npc)!.From!.Value));
+    }
+
+    // The grid of the hero and of a companion: the step under way knows it is a jump, and the cut leaves its actor on the committed cell.
+    [TestMethod]
+    [DataRow(60, 1)]
+    [DataRow(400, 2)]
+    public void A_grid_actors_jump_is_cut_on_the_tile_it_is_on(int after, int at)
+    {
+        var scene = Open(Townsman, RuleMode.Original, null);
+        using var session = scene.Session;
+        var grid = new AreaGridSession(scene.Steps!, SimulationTime.At(0), chart: new AreaChart(0, 0, new(0, 0), "TEST"), start: At(1)) { Timing = GaitTiming.HumanFixed };
+        Assert.IsTrue(grid.JumpsWindow(At(1), At(2), NeighborDirection.XPlus) || grid.JumpsWindow(At(1), At(2), RoutePlanner.Toward(At(1), At(2))));
+        Assert.IsFalse(grid.Jumping);
+        grid.Advance(new SimulationTime(ExactScalar.Create(after, 1000)), [new InputBatch(SimulationTime.At(0), [MovementInput.Set(0, ActorIntent.Toward(RoutePlanner.Toward(At(1), At(2))))])]);
+        Assert.IsTrue(grid.Jumping);
+        Assert.IsTrue(grid.Relocate(grid.State.CommittedCell));
+        Assert.AreEqual((At(at), MovementPhase.Settled, false), (grid.State.CommittedCell, grid.State.Phase, grid.Jumping));
+    }
+
     private sealed class Live(GameSessionOwner session) : IPcOccupancyLive
     {
         public GameSessionOwner? Session => session;
