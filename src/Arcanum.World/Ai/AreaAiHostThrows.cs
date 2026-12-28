@@ -78,7 +78,7 @@ public sealed partial class AreaAiHost
         var result = _session.ThrowByNpc(_session.Version, request);
         var attack = result.Attack;
         var thrownWeapon = fields.Object.Type == WeaponObjectType ? (int?)fields.Object.Prototype : null;
-        Trace(id).Throw = $"throw {item} at {tile.X},{tile.Y} struck={struck?.Who ?? "-"} {result.Disposition} {result.Failure} {attack?.Resolution?.Outcome}"
+        Trace(id).Throw = $"throw {item} at {tile.X},{tile.Y} struck={struck?.Who ?? thing?.Object?.Entity ?? (thing is null ? "-" : "a wall")} {result.Disposition} {result.Failure} {attack?.Resolution?.Outcome}"
             + $" landed={(result.Landed is { } at ? $"{at.X},{at.Y}" : "-")}";
         if (result.ScriptDeclined) Trace(id).Throw += " script-declined";
         if (result.AmmunitionShort) { Trace(id).Throw += " out-of-ammunition"; NeedsAmmunition(id); }
