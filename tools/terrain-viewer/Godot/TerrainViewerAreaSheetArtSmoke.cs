@@ -106,6 +106,7 @@ public partial class ViewerToolsApp
             Require(written.Count == 3 && written[2] is null, "leaving for another region takes the text away at once and writes none: " + written.Count);
             // The production way: the frames tell the rest by the clock. The engine can take the hover away at a frame (ARC-UI-3902), so it is tried a few times.
             written.Clear();
+            // frames: the loop counts attempts; each waits its 100 ms by the clock.
             for (var attempt = 0; attempt < 5 && !written.Contains(strength); attempt++)
             {
                 Move(plus + new Vector2(attempt % 2, 0));
@@ -161,6 +162,30 @@ public partial class ViewerToolsApp
                 await Click(pages.PointForSelfTest(sx + 3, sy + 3));
                 Require(session.Version.Revision == revision && _messageLog.Shown is { Kind: AreaMessageKind.Message } skillRefusal && Original(skillRefusal.Title, 18),
                     "a skill's + with no points is refused in the message window");
+                // A held + dragged onto another skill's keeps its own text, a rebuild of the page included (0x538220; ledger R6473-3); no frame runs, so the press stays held.
+                var (otherX, otherY) = AreaCharacterSheetPagesLayout.SkillPlus(2);
+                var (from, onto) = (pages.PointForSelfTest(sx + 3, sy + 3), pages.PointForSelfTest(otherX + 3, otherY + 3));
+                void Button(Vector2 at, bool down) => GetViewport().PushInput(new InputEventMouseButton
+                {
+                    ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at, ButtonMask = down ? MouseButtonMask.Left : 0,
+                });
+                AreaMessageEntry? Rested()
+                {
+                    entries.Clear();
+                    _sheetPanel.RestForSelfTest();
+                    return entries.LastOrDefault();
+                }
+                Move(from);
+                var own = Rested();
+                Button(from, true);
+                entries.Clear();
+                GetViewport().PushInput(new InputEventMouseMotion { Position = onto, GlobalPosition = onto, ButtonMask = MouseButtonMask.Left });
+                pages.Render(pages._skills, pages._tech);
+                Require(entries.Count == 0, "a held + dragged onto another keeps its text: " + entries.Count);
+                Require(own is not null && Rested() == own, "a rest there writes the held button's text again");
+                Button(onto, false);
+                Move(onto + Vector2.One);
+                Require(Rested() is { } other && other != own, "after the release the button under the pointer is entered");
             }
             // The tech tab shows the tech page: a discipline button, the pointer over the header, a degree's + refused with no points.
             var (_, techX, techY, _) = AreaCharacterSheetArtLayout.Tab(AreaSheetTab.Tech);

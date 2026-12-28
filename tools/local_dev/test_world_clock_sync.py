@@ -23,6 +23,7 @@ PRESS = "a held window button: its repeat (input)"
 HOST_READS = {
     "AreaCharacterSheetArtView.cs": (2, PRESS),
     "AreaCharacterSheetPageView.cs": (2, PRESS),
+    "AreaCharacterSheetPanel.cs": (2, "the pointer's rest before a hover text"),
     "AreaCharacterSheetSchemesView.cs": (2, PRESS),
     "AreaCharacterSheetSpellsView.cs": (2, PRESS),
     "AreaGameBarPanel.cs": (4, "how long a clicked bar button is drawn down, and the pointer's rest before a button's name"),

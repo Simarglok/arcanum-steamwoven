@@ -94,9 +94,9 @@ public partial class AreaCharacterSheetSpellsView : Control
         QueueRedraw();
         if (_hovered is null) return;
         // A press moves the + and − (the next and the last icon slot): the part under the pointer is found again.
-        _hovered = HitAt(GetLocalMousePosition());
-        // Its text comes with the next rest.
-        if (_told is not null) Tell(_hovered);
+        _hovered = HitAt(_pointer);
+        // Its text comes with the next rest; a button still held keeps its own (0x538220).
+        if (_told is not null && _press.Held is null) Tell(_hovered);
     }
 
     /// <summary>The pointer came to rest: the text of the part it entered is written, again at each rest (a hover entry shows only when nothing was stored in the last 3 s, ML2).</summary>

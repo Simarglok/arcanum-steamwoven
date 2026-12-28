@@ -112,6 +112,9 @@ public partial class ViewerToolsApp
         Require(hints.Count == 0, "a further move over assemble writes nothing: " + hints.Count);
         Move(5, 395); Move(ax + 4, ay + 4);
         Require(hints is [null, not null], "leaving clears the text and the next entering writes it: " + hints.Count);
+        hints.Clear();
+        SyncAreaSchematics(force: true);
+        Require(hints.Count == 0 && art.HoveredForSelfTest() is not null, "a rebuild under a still pointer writes nothing: " + hints.Count);
         panel.HoverEntryRequested -= Hint;
         Move(5, 395);
         // The shown record's components are put in the pack: both slots turn to found and the button to can-assemble; a click on the button assembles.
