@@ -59,6 +59,11 @@ public sealed class AreaGreeterTests
                 Write($"modules/Syn/scr/00{number}talk.scr", new byte[64]);
                 Write($"modules/Syn/dlg/00{number}talk.dlg", Encoding.ASCII.GetBytes("{1}{Hello.}{}{}{}{}{}{2}{Flag.}{}{1}{lf 1 0}{0}{}{5}{We know you.}{}{}{}{}{gf 1 1}{6}{Leaving.}{}{1}{}{" + reply + "}{}"));
             }
+            // 883 gives its attachee the dialog script 882, which marks its local flag 2 and opens its conversation; the first line marks flag 1, and its reply asks for flag 2.
+            const byte Attachee = 1, Number = 3;
+            Write("modules/Syn/scr/00882given.scr", AreaScriptTeleportCallTests.Program((ScrCatalogue.Action.SetLocalFlag, [(Number, 2)]), (ScrCatalogue.Action.Dialog, [(Number, 1)])));
+            Write("modules/Syn/scr/00883give.scr", AreaScriptTeleportCallTests.Program((ScrCatalogue.Action.ChangeScript, [(Attachee, 0), (Number, ScrPoint.Dialog), (Number, 882)]), (ScrCatalogue.Action.ReturnRunDefault, [])));
+            Write("modules/Syn/dlg/00882given.dlg", Encoding.ASCII.GetBytes("{1}{Mine now.}{}{}{}{}{lf 1 1}{2}{Flag.}{}{1}{lf 2 1}{0}{}"));
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
             Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
             Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));
@@ -226,6 +231,35 @@ public sealed class AreaGreeterTests
         Assert.IsNull(StartedByAScript(host, AreaScriptHost.PcCode, 880).Opened);
         Assert.IsNull(host.ScriptedTalker(new ScrObjectRef(host.Map.RuntimeMap + 1, AreaConversationState.EntityId(guard))), "another map's");
         Assert.AreEqual(1, host.Speakers.Count);
+    });
+
+    [TestMethod]
+    public void A_click_on_an_npc_a_change_script_gave_a_dialog_script_talks_as_that_npc() => OnMap(RuleMode.Steamwoven, (snapshot, content, session, guard, talker) =>
+    {
+        var host = new AreaConversationHost(snapshot, content, session);
+        var use = new AreaUseScriptHost(session, snapshot.RuntimeMap, [guard, talker], [], content, AreaScriptEmptyWorld.World);
+        host.Scripts.QueryHost = () => use;
+        var (map, own, first) = (new SessionMapId(snapshot.RuntimeMap), AreaConversationState.EntityId(guard), AreaConversationState.EntityId(talker));
+        Assert.IsTrue(host.RunCall(new(883, 0, new(map, AreaScriptHost.PcCode), new(map, own)), out var detail), detail);
+        var clicked = host.PresentTalker(guard.Key, _ => true)!;
+        Assert.IsTrue(host.Greeters.Holds(clicked), "a click still finds the greeter");
+
+        var live = new AreaDialogFlowTests.Live { Host = host, Map = host.Map.RuntimeMap };
+        for (var talk = 0; talk < 2; talk++)
+        {
+            new AreaDialogFlow(live).BeginConversation(clicked);
+            Assert.AreEqual((AreaConversationStartStatus.Started, "Mine now."), (live.Opened?.Status, live.Opened?.Conversation?.NpcLine?.Text), live.Opened?.Detail);
+            var speaker = live.Opened!.Speaker!;
+            Assert.AreEqual((own, 1), (AreaConversationState.EntityId(speaker.Row), speaker.Index), "the NPC's own place, not the first speaker's");
+            Assert.AreSame(speaker, live.OpenedFor, "the window is that speaker's");
+            Assert.IsNotNull(session.QueryReactionRecord(own), "the talk is the NPC's to remember");
+            Assert.IsNull(session.QueryReactionRecord(first), "the first speaker was not talked to");
+            Assert.AreEqual(0b110u, use.Slot(new ScrObjectRef(snapshot.RuntimeMap, own), ScrPoint.Dialog)?.LocalFlags, "the script's flag and the line's");
+            Assert.IsNull(session.QueryObjectChange(map, MapChangeKey.ForEntity(first, AreaConversationState.LocalFlagsProperty)), "the first speaker's flags");
+            Assert.AreEqual("Flag.", live.Opened.Conversation!.Options.Single().Text, "the reply reads the NPC's own flag");
+            host.EndReaction();
+        }
+        Assert.AreEqual(2, host.Speakers.Count);
     });
 
     [TestMethod]

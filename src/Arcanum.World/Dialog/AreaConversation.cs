@@ -250,7 +250,7 @@ public sealed class AreaConversationHost
         return speaker;
     }
 
-    // The NPCs without a dialog script a scripted start has listed: speakers from then on until the host is replaced, never for a click, which goes to the greeter as before.
+    // The NPCs loaded without a dialog script that a scripted start, or a click after a change script gave them one, has listed: speakers from then on until the host is replaced, never for a click, which goes to the greeter as before (RunCore takes it on from there).
     private readonly HashSet<AreaSpeaker> _scriptedTalkers = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
@@ -615,6 +615,13 @@ public sealed class AreaConversationHost
         // ARC-SCRIPT-011: one content never mixes two versions of a file; every file read before is checked again, and once
         // one changed nothing more runs from it.
         if (!_content.VerifySeen()) return new(AreaConversationStartStatus.SourceChanged, null, speaker, "a script or dialog file changed since it was first read");
+        // A click on an NPC a change script gave a dialog script since it was loaded: its script talks as that NPC, so it needs a place of its own in State (a greeter's index is 0 whoever it is).
+        if (Greeters.Holds(speaker) && Scripts.Slot(Scripts.Object(speaker), ScrPoint.Dialog) is { Script: > 0 } given)
+        {
+            if (ScriptedTalker(Scripts.Object(speaker)) is not { } own)
+                return new(AreaConversationStartStatus.EntryNotAdmitted, null, speaker, $"script {given.Script}: the stored dialog state of the NPC it was given to cannot be read");
+            speaker = own;
+        }
         var slot = AreaScriptHost.LoadedSlot(speaker);
         // An NPC without a dialog script has no slot to bind, and its index is not one of State's.
         if (!Greeters.Holds(speaker)) State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
