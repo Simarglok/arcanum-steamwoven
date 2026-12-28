@@ -1,4 +1,5 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -72,6 +73,41 @@ public sealed class AreaHeldThrowTests
         CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 2, 2), "the cursor art's top-left, over the item art");
         CollectionAssert.AreEqual(new byte[] { 200, 0, 0, 255 }, Pixel(held, 5, 6), "the cursor art's bottom-right");
         CollectionAssert.AreEqual(new byte[] { 50, 0, 0, 255 }, Pixel(held, 9, 7), "the item art's bottom-right");
+    }
+
+    [TestMethod]
+    public void AHeldItemGoesBackByItselfForTheFirstReasonOnly()
+    {
+        static bool Yes() => true;
+        static bool No() => false;
+        static bool Never() => throw new AssertFailedException("asked of a game that is no longer shown");
+        Assert.IsNull(AreaHeldThrow.GoesBack(shown: true, windowOpen: false, Yes, Yes));
+        Assert.AreEqual("the map changed", AreaHeldThrow.GoesBack(shown: false, windowOpen: true, Never, Never));
+        Assert.AreEqual("a window opened", AreaHeldThrow.GoesBack(shown: true, windowOpen: true, No, No));
+        Assert.AreEqual("the hero cannot act", AreaHeldThrow.GoesBack(shown: true, windowOpen: false, No, No));
+        Assert.AreEqual("the hero no longer holds it", AreaHeldThrow.GoesBack(shown: true, windowOpen: false, Yes, No));
+    }
+
+    [TestMethod]
+    public void ARefusedStartKeepsTheItemOnlyForACompanion()
+    {
+        Assert.AreEqual((null, null), AreaHeldThrow.NotStarted(AreaHeroThrowRefusal.None));
+        Assert.AreEqual(("throwing at a companion is NOT READY (the item stays on the cursor)", null), AreaHeldThrow.NotStarted(AreaHeroThrowRefusal.Companion));
+        Assert.AreEqual((null, "its facts do not read here"), AreaHeldThrow.NotStarted(AreaHeroThrowRefusal.NoFacts));
+        Assert.AreEqual((null, "it is still in flight"), AreaHeldThrow.NotStarted(AreaHeroThrowRefusal.InFlight));
+        Assert.AreEqual((null, "the hero cannot act"), AreaHeldThrow.NotStarted(AreaHeroThrowRefusal.CannotAct));
+    }
+
+    [TestMethod]
+    public void TheStatusLineOfAThrow()
+    {
+        var at = new CellCoord(3, 4);
+        Assert.AreEqual("Axe thrown at 3,4", AreaHeldThrow.Thrown("Axe", at, null, rolled: false, hit: false, null));
+        Assert.AreEqual("Axe thrown at 3,4: it lands there", AreaHeldThrow.Thrown("Axe", at, null, rolled: true, hit: true, null));
+        Assert.AreEqual("Axe thrown at 3,4: it missed and flies to 5,6", AreaHeldThrow.Thrown("Axe", at, null, rolled: true, hit: false, new CellCoord(5, 6)));
+        Assert.AreEqual("Axe thrown at 3,4: it missed", AreaHeldThrow.Thrown("Axe", at, null, rolled: true, hit: false, null));
+        Assert.AreEqual("Axe thrown at 3,4: it will hit npc:7", AreaHeldThrow.Thrown("Axe", at, "npc:7", rolled: true, hit: true, null));
+        Assert.AreEqual("Axe thrown at 3,4: it missed", AreaHeldThrow.Thrown("Axe", at, "npc:7", rolled: true, hit: false, null));
     }
 
     [TestMethod]

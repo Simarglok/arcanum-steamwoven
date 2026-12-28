@@ -17,10 +17,15 @@ public sealed partial class AreaProjectileFlights
     /// </summary>
     public (CellCoord Tile, AreaObjectKey? Pressed) ThrowPress(CellCoord tile, AreaObjectKey? pressed)
     {
-        if (pressed is not { } key || live.Session is not { } owner || live.AiBuilt?.SleeperIn(key) is not { } sleeper || PressedRow(owner, key) is not { Type: SceneryType }) return (tile, pressed);
-        if (live.Combat?.Target(owner, sleeper) is not { } npc) return (tile, null);
-        return (live.NpcCell(npc.Row), npc.Row.Key);
+        if (pressed is not { } key || SleeperEntity(key) is null) return (tile, pressed);
+        return PressedSleeper(key) is { } npc ? (live.NpcCell(npc.Row), npc.Row.Key) : (tile, null);
     }
+
+    /// <summary>The critter a press on the scenery <paramref name="key"/> names instead of it (0x4F2C60): the one asleep in that bed, left where it lies; null for an empty bed and any other object.</summary>
+    public AreaCombatTarget? PressedSleeper(AreaObjectKey key) => SleeperEntity(key) is { } sleeper ? live.Combat?.Target(live.Session!, sleeper) : null;
+
+    private string? SleeperEntity(AreaObjectKey key) =>
+        live.Session is { } owner && live.AiBuilt?.SleeperIn(key) is { } sleeper && PressedRow(owner, key) is { Type: SceneryType } ? sleeper : null;
 
     // The projectile's end (0x4B2690 -> 0x4A9650): the thrown item's attack event on the critter it was thrown at, before the damage. It takes a sleeper out of the bed. A stray strike raises its own.
     private void ThrownItemStrikes(AreaProjectile projectile, ProjectileStrikeKind kind, string victim)

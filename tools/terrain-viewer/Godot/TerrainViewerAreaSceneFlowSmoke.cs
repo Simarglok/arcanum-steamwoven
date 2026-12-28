@@ -82,6 +82,9 @@ public partial class ViewerToolsApp
             Require(!SaveListOpen && !MainMenuOpen && _mainMenu is null && _saveLibraryForSelfTest.List().Entries.Count == 1, "the save ended the menu: " + _quickSaveStatus);
 
             // Quit: the box asks; Y loads the start map again with a fresh session and the main menu reopened.
+            for (long until = 0; AdoptFateContent() is null && SmokeWaiting(ref until);) await Frames(1);
+            ToggleFate("smoke");
+            Require(FateOpen, "the Fate Point window opened before the quit: " + _gameBarNotice);
             Key(Godot.Key.Escape); Choose(33);
             Require(_mainMenu!.QuitPending, "the quit box asks");
             // ARC-DEV-334: with the dialog box's art read the question is the original's dialog box (DB1–DB4) over the in-play window;
@@ -120,6 +123,7 @@ public partial class ViewerToolsApp
             Require(_readyMapName == start && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main && _mainMenu.Reopened
                 && !ReferenceEquals(game, _areaSession) && _areaSession!.QueryHero() is null && _saveLibraryForSelfTest.List().Entries.Count == 1,
                 "Quit loaded the start map with a fresh session and reopened the main menu, the save kept");
+            Require(!FateOpen, "the quit to the main menu closed the Fate Point window");
             Key(Godot.Key.Escape);
             Require(exits == 1, "Escape on the reopened root exits the game");
             GD.Print("ARC-UI-012 native-smoke scene flow PASS " + System.Text.Json.JsonSerializer.Serialize(new {

@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
@@ -222,7 +223,33 @@ public partial class ViewerToolsApp
                 Require(image.SavePng($"{held}-held.png") == Error.Ok, "the capture is saved");
             }
             Require(_fallenBodies.ContainsKey(key), "the held body is drawn in its fallen pose");
-            return new { Cell = cell, Fallen = body!.Frame.Frame, Ground = _canvas.AreaVisibleCommands.Any(c => c.Identity == key) };
+            var ground = _canvas.AreaVisibleCommands.Any(c => c.Identity == key);
+            var decayed = await DecayedVisitorBodyAsync(who, owner, key, new((int)cell.X, (int)cell.Y));
+            return new { Cell = cell, Fallen = body!.Frame.Frame, Ground = ground, Decayed = decayed };
+        }
+
+        // One game day after the death the body of another window goes and what it held lies on its cell (ledger BD9, R6498-1; ARC-COMBAT-6498).
+        async Task<object> DecayedVisitorBodyAsync(string who, GameSessionOwner owner, AreaObjectKey key, CellCoord cell)
+        {
+            var map = new SessionMapId(CurrentAreaMap);
+            Require(_aiHost?.BodyCell(map, who) is null && _inventoryHost?.Map(CurrentAreaMap)?.TryGetRow(who, out _) != true, "neither the AI host nor the shown window's own data holds the body");
+            var held = owner.QueryNpcHolder(who)?.Holder.Items.Select(item => item.Entity).ToArray() ?? [];
+            Require(held.Length > 0, "the body holds its list");
+            Require(owner.QueryBodyDecays().Any(e => e.Entity == who && e.Map == map), "its decay is queued on the shown map");
+            Require(owner.JumpClocks(owner.QueryClockSnapshot().Token, 86_400_000L).Disposition == Arcanum.Simulation.Clock.ClockMutationDisposition.Changed, "a game day passes");
+            // The day's pass also runs every other event of the day, a few hundred at a time.
+            SessionBodyDecayFiring? fired = null;
+            for (var pass = 0; pass < 40 && fired is null; pass++) fired = owner.ProcessEvents(AreaEvents).BodyDecays.FirstOrDefault(f => f.Entity == who);
+            Require(fired is { Outcome: SessionBodyDecayOutcome.Removed }, "the day's pass removes the body: " + fired?.Outcome);
+            Require(AreaUseScriptHost.Destroyed(owner, map.RuntimeMap, who) && owner.QueryBodyDecays().All(e => e.Entity != who), "the body is destroyed and its event gone");
+            var view = owner.QueryMapInventory(map)!;
+            var lying = view.Ground.Select(g => (g.Item.Entity, g.Cell)).Concat(view.JunkPiles.SelectMany(p => p.Items.Select(i => (i.Entity, p.Cell)))).Where(g => held.Contains(g.Entity)).ToArray();
+            Require(lying.Length == fired!.Dropped && lying.Length + fired.Destroyed == held.Length && lying.All(g => g.Cell == cell), $"each item lies on the body's cell once: held {held.Length}, dropped {fired.Dropped}, destroyed {fired.Destroyed}, lying {string.Join(";", lying)}");
+            SyncAreaCombatBodies();
+            _canvas!.SetAreaMovingBodies(AreaMovingCommands());
+            for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(!_fallenBodies.ContainsKey(key) && AreaMovingCommands()?.Any(c => c.Identity == key) != true && AreaInventoryTargetOf(key) is null, "the body is neither drawn nor picked");
+            return new { fired.Dropped, fired.Destroyed };
         }
 
         // The companion is bound to the shown map and drawn after ten seconds of frames (a hundred frames of a tenth of a second), with its portrait's bars.

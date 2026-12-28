@@ -1,6 +1,8 @@
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Movement;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.SessionFixtures;
 
@@ -15,6 +17,8 @@ public sealed class MapPileDecayStateTests
     private static readonly SessionItemKind GoldPile = new(SessionItemType.Gold, 9056, 3200, 33200);
     private static readonly SessionItemKind Bullets = new(SessionItemType.Ammo, 7059, 3301, 33301);
 
+    private static readonly CellCoord PileCell = new(120, 210);
+
     private sealed class World(bool shows = false) : ISessionLootWindowWorld
     {
         public bool LootWindowShowsContainer => shows;
@@ -24,7 +28,7 @@ public sealed class MapPileDecayStateTests
     private static SessionMapInventorySeed Seed(bool window = false, bool pile = true) => new(
         [
             new("virgil", SessionHolderKind.Npc, false, false, [], []), new("chest", SessionHolderKind.Container, false, false, [], []),
-            .. pile ? [new SessionSeedHolder("pile", SessionHolderKind.Container, false, false, [], ["cup", "knife"]) { JunkPile = true }] : Array.Empty<SessionSeedHolder>(),
+            .. pile ? [new SessionSeedHolder("pile", SessionHolderKind.Container, false, false, [], ["cup", "knife"]) { JunkPile = true, PileCell = PileCell }] : Array.Empty<SessionSeedHolder>(),
         ],
         pile ? [new("cup", InventoryStateTests.Facts(SessionItemType.Generic, 5650), null), new("knife", InventoryStateTests.Facts(SessionItemType.Generic, 5651) with { NoDecay = true }, null)] : []) { Window = window };
 
@@ -98,7 +102,7 @@ public sealed class MapPileDecayStateTests
         Assert.AreEqual("cup", owner.QueryItemDecays().Single().Entity);
         Advance(owner, ItemDecayRules.DelayMs);
         Assert.AreEqual(ItemDecayStep.Destroy, Fired(owner));
-        Assert.AreEqual("knife", Holds(owner, "pile"));
+        AssertReleased(owner, "knife", decays: false);
     }
 
     [TestMethod]
@@ -191,5 +195,119 @@ public sealed class MapPileDecayStateTests
         Advance(restored, ItemDecayRules.RetryDelayMs);
         Assert.AreEqual(ItemDecayStep.Destroy, Fired(restored));
         Assert.IsTrue(restored.IsItemDestroyed("kit:1"));
+    }
+
+    // The pile is gone and its last item lies on its cell, two new days ahead of it.
+    private static void AssertReleased(GameSessionOwner owner, string item, bool decays = true)
+    {
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "pile", DamageableObjectKind.Container), "the pile is gone");
+        Assert.AreEqual(PileCell, owner.QueryMapInventory(Exterior)!.Ground.Single(lying => lying.Item.Entity == item).Cell);
+        Assert.AreEqual(decays ? $"{item}@{InTwoDays(owner)}" : "", string.Join(" ", owner.QueryItemDecays().Select(decay => $"{decay.Entity}@{decay.DeadlineMs}")));
+        Assert.AreEqual(0, owner.QueryJunkPiles().Count, "one item alone makes no pile");
+    }
+
+    private static void Take(GameSessionOwner owner, params string[] items)
+    {
+        foreach (var item in items) Changed(owner.LootItem(owner.Version, "pile", item, Accept));
+    }
+
+    private static GameSessionMutationResult Close(GameSessionOwner owner) => owner.CloseMapJunkPile(owner.Version, new(Exterior, "pile", new SessionObjectBaseline
+    {
+        Kind = DamageableObjectKind.Container, Points = 6, Material = ObjectMaterial.Cloth, JunkPile = true, Cell = PileCell, Openable = new SessionOpenableBaseline(OpenableKind.Container, 0, 0, 0, true),
+    }));
+
+    private static GameSessionOwner Reloaded(GameSessionOwner owner)
+    {
+        var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        Assert.AreEqual(GameSessionFailure.None, restored.AttachMapInventory(Exterior, Seed()).Failure);
+        return restored;
+    }
+
+    [TestMethod]
+    public void A_decay_that_leaves_an_item_of_the_map_s_data_dissolves_the_pile()
+    {
+        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
+        {
+            using var owner = Hero(rules);
+            Take(owner, "knife");
+            Give(owner, "pile", "kit:1");
+            Advance(owner, ItemDecayRules.DelayMs);
+            Assert.AreEqual(ItemDecayStep.Destroy, Fired(owner));
+            AssertReleased(owner, "cup");
+            using var restored = Reloaded(owner);
+            AssertReleased(restored, "cup");
+        }
+    }
+
+    [TestMethod]
+    public void A_decay_that_leaves_a_given_item_dissolves_the_pile_and_the_hero_gets_the_item_back()
+    {
+        using var owner = Hero();
+        Take(owner, "cup", "knife");
+        Give(owner, "pile", "kit:1");
+        Advance(owner, 1000);
+        Give(owner, "pile", "kit:2");
+        Advance(owner, ItemDecayRules.DelayMs - 1000);
+        Assert.AreEqual(ItemDecayStep.Destroy, Fired(owner));
+        AssertReleased(owner, "kit:2");
+        using var restored = Reloaded(owner);
+        AssertReleased(restored, "kit:2");
+        Changed(restored.PickUpItem(restored.Version, "kit:2", Accept));
+        Assert.IsTrue(restored.QueryHeroKit().Any(item => item.Entity == "kit:2"));
+        Assert.AreEqual(0, restored.QueryItemDecays().Count);
+    }
+
+    [TestMethod]
+    public void A_decay_that_leaves_nothing_removes_the_pile()
+    {
+        using var owner = Hero();
+        Take(owner, "cup", "knife");
+        Give(owner, "pile", "kit:1");
+        Advance(owner, ItemDecayRules.DelayMs);
+        Assert.AreEqual(ItemDecayStep.Destroy, Fired(owner));
+        Assert.AreEqual(SessionObjectCondition.Destroyed, owner.QueryObjectCondition(Exterior, "pile", DamageableObjectKind.Container));
+        Assert.AreEqual(0, owner.QueryItemDecays().Count);
+    }
+
+    [TestMethod]
+    public void The_window_s_close_drops_the_last_item_the_map_s_or_a_given_one()
+    {
+        using (var owner = Hero())
+        {
+            Take(owner, "knife");
+            Assert.AreEqual(GameSessionDisposition.Changed, Close(owner).Disposition);
+            AssertReleased(owner, "cup");
+        }
+        foreach (var item in new[] { "kit:1", "cup" })
+        {
+            using var owner = Hero();
+            Take(owner, "cup", "knife");
+            Give(owner, "pile", item);
+            Advance(owner, 1000);
+            Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (Close(owner).Disposition, Close(owner).Failure));
+            AssertReleased(owner, item);
+            using var restored = Reloaded(owner);
+            AssertReleased(restored, item);
+        }
+    }
+
+    [TestMethod]
+    public void The_window_s_close_drops_coins_and_ammunition_with_their_count_and_keeps_a_pile_of_two()
+    {
+        using var owner = Hero();
+        Take(owner, "cup");
+        Give(owner, "pile", "kit:1");
+        Assert.AreEqual(GameSessionDisposition.NoChange, Close(owner).Disposition, "the knife and the given item");
+        Assert.AreEqual("knife kit:1", Holds(owner, "pile"));
+        foreach (var coins in new[] { true, false })
+        {
+            using var other = Hero();
+            Take(other, "cup", "knife");
+            var stack = Changed(coins ? other.GiveGoldToNpc(other.Version, "pile", 10, GoldPile, Accept) : other.GiveAmmoToNpc(other.Version, "pile", "made:2", 10, Bullets, Accept)).Item!;
+            Assert.AreEqual(GameSessionDisposition.Changed, Close(other).Disposition);
+            AssertReleased(other, stack);
+            using var restored = Reloaded(other);
+            Assert.AreEqual(10, restored.QueryMapInventory(Exterior)!.Ground.Single(lying => lying.Item.Entity == stack).Item.Facts.Quantity);
+        }
     }
 }

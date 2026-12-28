@@ -130,6 +130,7 @@ public partial class ViewerToolsApp
         var before = inventory.Holders.First(h => h.Entity == candidate.Entity).Items.Select(item => item.Entity).ToArray();
         var target = _inventoryHost.Target(session, CurrentAreaMap, candidate.Row.Key);
         Require(target is { Kind: AreaInventoryTargetKind.Container }, "the pile is picked as a container");
+        Require(map.Seed.Holders.First(h => h.Entity == candidate.Entity) is { JunkPile: true, PileCell: { } stands } && stands == candidate.Object!.Baseline.Cell, "the session knows the pile and its cell");
         OpenContainer(target!);
         Require(InventoryOpen && ContainerLootOpen && _inventoryPanel!.Holder == candidate.Entity, "the loot window opens on the pile");
         TakeAllFromBody();
@@ -144,6 +145,8 @@ public partial class ViewerToolsApp
             var again = _inventoryHost.Loot(session, candidate.Entity, returned);
             Require(AreaInventoryHost.Moved(again), $"and is taken again ({again.Failure})");
             Require(!session.QueryItemDecays().Any(decay => decay.Entity == returned), "a taken item has no decay event");
+            // Given once more it is the pile's last item, which the close drops on the pile's cell (0x463540).
+            Require(AreaInventoryHost.Moved(AreaLootMoves.Give(session, _inventoryHost, candidate.Entity, returned, null, null)), "the item goes back once more");
         }
         var left = session.QueryMapInventory(mapId)!.Holders.First(h => h.Entity == candidate.Entity).Items.Count;
         Require(AreaContainerLoot.Lootable(session, map, candidate.Entity), "the pile stays while the window shows it");

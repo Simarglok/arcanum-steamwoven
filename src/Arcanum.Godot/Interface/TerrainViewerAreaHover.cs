@@ -228,7 +228,7 @@ public partial class TerrainViewerApp
         public bool CombatAim => app.AttackMapActive && app.HeroInCombatMode;
         public AreaHoverFoe? Foe()
         {
-            _foe = app.AreaTargetOf(key!.Value);
+            _foe = app.Flights.PressedSleeper(key!.Value) ?? app.AreaTargetOf(key.Value);
             return _foe is null ? null : new(_foe.Dead, _foe.Follower, _foe.Build.Combat is not null, Distance(_foe.Row));
         }
         public bool AltHeld => Godot.Input.IsKeyPressed(Key.Alt);
