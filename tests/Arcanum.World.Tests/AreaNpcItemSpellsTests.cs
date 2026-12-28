@@ -147,6 +147,28 @@ public sealed class AreaNpcItemSpellsTests
         Assert.IsNull(caster.Facts(Entity(3)), "a container's item the lookup does not know is no object either");
     }
 
+    // A companion on a map that is not its own (its row and its items stay with its home map): the cast host knows its item as its, and places it where the companion stands now.
+    [TestMethod]
+    public void A_companion_from_another_map_and_its_item_stand_on_the_shown_map_for_the_cast_host()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var rows = Host().Rows;
+        var home = new AreaInventoryMap(1, new([new(Entity(0), SessionHolderKind.Npc, false, false, [], [Entity(1)])], [new SessionSeedItem(Entity(1), Facts(), null)]),
+            rows.Take(2).ToDictionary(row => Entity(row.Key.SourceIndex)));
+        var shown = new AreaInventoryMap(2, new([], []), new Dictionary<string, AreaObjectRecord>());
+        var inventory = new AreaInventoryHost([home, shown]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, new(1), AreaCompanionPlacement.MapKey(Entity(0)), 2).Disposition);
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var spells = combat.NpcItemSpells(session, Entity(1))!;
+        Assert.AreEqual((Entity(0), 171, 3), (spells.Holder, spells.Spells[0], spells.Charges));
+        var placed = new Dictionary<AreaObjectKey, (long X, long Y)?> { [rows[0].Key] = (7, 8) };
+        var map = new AreaSpellCastMap(session, 2, Steps(), [], combat, () => null, () => null, placed: () => placed, visitors: () => [(Entity(0), rows[0])]);
+        var caster = new SessionSpellCaster(session, _ => null, map, new NoEvents(), id => combat.NpcItemSpells(session, id) ?? combat.ContainerItemSpells(session, id));
+        Assert.AreEqual(Entity(0), caster.Item(Entity(1))!.Holder);
+        Assert.AreEqual(new SpellLocation(7, 8), caster.Facts(Entity(1))!.Location);
+    }
+
     // ARC-MAGIC-2556 (ledger IW44, JP1): an item of a junk pile the session made is a target too: the pile is a container object on its cell the map's seed does not list, so the
     // cast host knows it as a holder at that cell and places the item there.
     [TestMethod]

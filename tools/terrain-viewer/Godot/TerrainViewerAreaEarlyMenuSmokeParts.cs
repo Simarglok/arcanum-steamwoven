@@ -173,7 +173,7 @@ public partial class ViewerToolsApp
             await Settled();
             require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer && _mainMenu.Notice == told.Title && !_transitionScreen.Covering,
                 $"a failed Last Save gives the menu back with the original's message (no scene {awaits}): {_mainMenu?.Notice}");
-            require(_interfaceSoundsPlayed > before, $"a failed Last Save sounds (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}");
+            require(_interfaceSoundsPlayed > before + 1, $"a failed Last Save sounds besides its letter (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}");
             await Capture(awaits ? "last-save-failed-before-scene" : "last-save-failed");
             _menuAwaitsScene = false;
             EndMainMenu("smoke: failed last save");

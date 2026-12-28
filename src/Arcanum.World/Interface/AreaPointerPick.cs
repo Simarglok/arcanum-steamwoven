@@ -32,7 +32,7 @@ public static class AreaPointerPick
         if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
         if (tile is not { } at) return null;
         foreach (var listed in map.ObjectsAt(at, SpellUiRules.PickTileTypes))
-            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Accepts(session, map, listed, mask) && map.Row(listed.Id)?.Key is { } key && passable(key)) return key;
+            if (listed.Type != SpellTargetObject.Pc && (listed.ObjectFlags & SpellUiRules.ClickThrough) == 0 && Accepts(session, map, listed, mask) && map.KeyOf(listed.Id) is { } key && passable(key)) return key;
         return null;
     }
 

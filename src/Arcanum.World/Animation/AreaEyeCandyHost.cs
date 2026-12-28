@@ -294,11 +294,28 @@ public sealed class AreaEyeCandyHost : IAiOverlayWorld, IGoalStepHost
     }
 
     /// <summary>
-    /// A native trap run fires (ledger TT8, 0x4BCB70): its entry of the trap list that only sounds is heard once at the triggerer; a shot's (30002) is the bow. Nothing without a triggerer. An entry with a picture is not played yet (#6243).
+    /// A native trap run fires (ledger TT8, 0x4BCB70): its entry of the trap list plays once on the triggerer, before the victims are handled: the picture with its sound, or the sound alone (a shot's, 30002, is the bow).
+    /// Nothing without a triggerer. The spotted mark on the trapped object then stops, whether or not the trap is spent.
     /// </summary>
     public void PlayTrapFired(SessionTrapFiring firing)
     {
-        if (firing.Triggerer is { } triggerer && EyeCandyEntryRef.Make(EyeCandyList.Trap, firing.Run.TriggererEyeCandy) is { } index && _entry(index) is { Art: null }) Play(triggerer, index, 0, -1);
+        ArgumentNullException.ThrowIfNull(firing);
+        if (firing.Triggerer is { } triggerer) PlayTrapEntry(triggerer, firing.Run.TriggererEyeCandy);
+        StopTrap(firing.Trap, firing.Run.SpottedEyeCandy);
+    }
+
+    /// <summary>A victim of a native trap run was handled (ledger TT8): the run's victim entry of the trap list plays on it, the triggerer's own beside the entry it plays already.</summary>
+    public void PlayTrapVictim(SessionTrapFiring firing, string victim)
+    {
+        ArgumentNullException.ThrowIfNull(firing);
+        ArgumentNullException.ThrowIfNull(victim);
+        PlayTrapEntry(victim, firing.Run.VictimEyeCandy);
+    }
+
+    // The add 0x4CCF70 as the trap code calls it: play flags 0, no run id, no art modifier.
+    private void PlayTrapEntry(string owner, int entry)
+    {
+        if (EyeCandyEntryRef.Make(EyeCandyList.Trap, entry) is { } index) Play(owner, index, 0, -1);
     }
 
     /// <summary>ARC-RENDER-4885 (the trap removal stops the spotted entry): the carrier's runs of trap-list entry <paramref name="entry"/> end. Returns how many.</summary>

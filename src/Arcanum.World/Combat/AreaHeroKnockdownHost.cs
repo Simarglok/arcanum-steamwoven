@@ -38,6 +38,8 @@ public interface IHeroKnockdownLive
     void ClearHeroArt();
     /// <summary>ARC-RENDER-5593 (WO7): the hero stands on its feet again: the get-up's end node writes the hero's pixel offset 0, 0.</summary>
     void GotUp() { }
+    /// <summary>The hero's dying animation starts (ledger DA3): its dying sound plays, of the kind the animation names. A hero that dies lying in its fall plays none.</summary>
+    void DyingStarts(int animation) { }
     /// <summary>One diagnostic line.</summary>
     void Log(string line);
 }
@@ -56,6 +58,8 @@ public sealed class AreaHeroKnockdownHost
     // The session's identity and the map generation the knockdown follows (no reference to the result, which a reload must free).
     private (GameSessionOwnerIdentity? Session, long? Generation, ActorDiagnosticProfile? Profile) _for;
     private long? _ms;
+    // The death whose dying animation has started (its sound played) or was found under way (a load).
+    private bool _dyingStarted;
     private int _octant;
     // ARC-DEV-189 (MIG13 S13c): the hero's knock-down goal (62) forces the fall while it runs: a knock-down result leaves the hero conscious, so its life state alone does not show it.
     private bool _forcedDown;
@@ -147,7 +151,7 @@ public sealed class AreaHeroKnockdownHost
             // A new session or map (a load, a transfer, a window move): a hero down already lies, none falls. A forced fall belongs to a run of the old session.
             _forcedDown = false;
             // A new session drops the dying animation; a window move or transfer of the same session keeps it (the dead hero's corpse keeps its bloody pose).
-            if (_for.Session != session.Version.Owner) { _dyingAnimation = 0; _deathFrom = null; }
+            if (_for.Session != session.Version.Owner) { _dyingAnimation = 0; _deathFrom = null; _dyingStarted = false; }
             rebased = true;
             down = status.IsDead || status.IsUnconscious;
             _knockdown.Rebase(down, fall);
@@ -163,7 +167,7 @@ public sealed class AreaHeroKnockdownHost
         // the goal's count says so for an unconscious or knocked-down one, and the stage the death was first seen in for a conscious one lying in the fall (its goal 62 is gone). The goal may start a frame late (a kill inside a spell run
         // waits for the spell system's end), so the frame is read whenever it shows, until the plain fall has reached its end. A death found at a rebase (a load kept the goal) reads it in the rebase's own frame.
         var raised = _deathFrom is not null && !status.IsDead;
-        if (!status.IsDead) { _dyingAnimation = 0; _deathFrom = null; }
+        if (!status.IsDead) { _dyingAnimation = 0; _deathFrom = null; _dyingStarted = false; }
         else
         {
             _deathFrom ??= rebased ? AreaKnockdownStage.Standing : _knockdown.Stage;
@@ -190,6 +194,11 @@ public sealed class AreaHeroKnockdownHost
         _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");
+        if (_dyingAnimation != 0 && !_dyingStarted && (rebased || _knockdown.Lying))
+        {
+            _dyingStarted = true;
+            if (!rebased) _live.DyingStarts(_dyingAnimation);
+        }
         // A conscious hero gets up by this machine with no goal 63 on the table, so the get-up's end is told here (a body without a get-up ART stands up at once).
         if (wasLying && !_knockdown.Lying) _live.GotUp();
         (ActorDiagnosticAction, int, int)? pose = _knockdown.Stage switch
