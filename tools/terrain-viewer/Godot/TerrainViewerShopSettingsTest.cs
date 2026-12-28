@@ -61,6 +61,25 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-UI-6108 native-smoke opening shop settings PASS haggle {normal.Haggle} to {hard.Haggle}, wares in both {both.Length}, ware {dearest} costs {before[dearest]} on Normal and {after[dearest]} on Hard");
     }
 
+    /// <summary>ARC_SHOP_SETTINGS_CAPTURE: a folder for two pictures of the open Hard shop with the pointer on its dearest ware (never in git): normal.png as at Normal difficulty, hard.png as the player set it.</summary>
+    private async Task CaptureShopPricesAsync(GameSessionOwner owner)
+    {
+        if (System.Environment.GetEnvironmentVariable("ARC_SHOP_SETTINGS_CAPTURE") is not { Length: > 0 } folder) return;
+        var ware = _barter!.View().Wares.Where(line => line.Quote.Refusal == Arcanum.Simulation.Items.TradeRefusal.None).MaxBy(line => line.Quote.Price)!.Entity;
+        foreach (var (difficulty, name) in new[] { (GameDifficulty.Normal, "normal"), (GameDifficulty.Hard, "hard") })
+        {
+            owner.SelectDifficulty(difficulty);
+            BarterPointerStill(null);
+            BarterPointerStill(ware);
+            for (var i = 0; i < 4; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            if (image.SavePng(System.IO.Path.Combine(folder, name + ".png")) != Error.Ok) throw new InvalidOperationException("AREA opening shop settings: the capture was not saved");
+            GD.Print($"ARC-UI-6108 capture {name}: '{_barterText.Quote}'");
+        }
+        BarterPointerStill(null);
+    }
+
     private const int ShopAxe = 4040;
 
     private static AreaShopMapLoad SyntheticShopMap()

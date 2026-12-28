@@ -312,6 +312,7 @@ public partial class ViewerToolsApp
             var shop = await ShopBarterAsync();
             Require(!ReferenceEquals(shop.Owner, firstOwner) && _barter!.View().HeroGold == shopKit.Gold, "the shop opened anew: the first trade went with its Back");
             RequireHardShop(Require, shop.Owner!, firstShopView, _barter.View());
+            await CaptureShopPricesAsync(shop.Owner!);
             var bought = BuyCheapest();
             Require(_barterPanel!.ArtView?.Pc.Any(line => line.Entity == bought.Entity) == true, "the bought ware is on the hero's side of the original look");
             var shopMap = shop.Map;
