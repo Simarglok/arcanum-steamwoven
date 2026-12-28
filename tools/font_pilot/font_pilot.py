@@ -5,6 +5,8 @@ The owner chose Alegreya SemiBold; RECOMMENDED keeps what the shown composites r
     font_pilot.py fetch                      # download the candidates of candidates.json into local/font-pilot/fonts (hashes checked)
     font_pilot.py measure                    # defect numbers of the original, the installed HD fonts and every candidate, plus coverage
     font_pilot.py compose --out DIR [--map-capture PNG]   # one composite per role and screen size; DIR must lie under a `local/` folder
+    font_pilot.py interface-measure [--art N ...]         # ARC-UI-6519: the eight interface fonts beside their `interface_candidates`
+    font_pilot.py interface-compose --out DIR --kit DIR [--art N ...]   # one sheet per font on its real window (interface_roles.py)
 
 Reads the player's installation and the installed HD pack and writes nothing there. The composites hold original and
 derived art and the player's own texts: they are local files and never go to git. Dependencies: requirements.lock.
@@ -51,7 +53,7 @@ def load_candidates(path: Path = HERE / "candidates.json") -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not re.fullmatch(r"[0-9a-f]{40}", data["commit"]):
         raise PilotError("candidates.json: the source commit must be a full hash")
-    for item in data["candidates"]:
+    for item in [*data["candidates"], *data.get("interface_candidates", [])]:
         if item["license"] not in ALLOWED_LICENSES:
             raise PilotError(f"{item['id']}: licence {item['license']} is not allowed")
         if not all(re.fullmatch(r"[0-9a-f]{64}", item.get(key, "")) for key in ("sha256", "license_sha256")):
@@ -73,7 +75,7 @@ def font_file(item: dict) -> Path:
 
 def fetch() -> None:
     data = load_candidates()
-    for item in data["candidates"]:
+    for item in [*data["candidates"], *data["interface_candidates"]]:
         target = font_file(item)
         target.parent.mkdir(parents=True, exist_ok=True)
         for source, out, digest in ((item["path"], target, item["sha256"]), (item["license_file"], target.parent / Path(item["license_file"]).name, item["license_sha256"])):
@@ -127,12 +129,19 @@ def coverage(item: dict) -> dict:
 
 # --- faces -------------------------------------------------------------------------------------------------------------
 
+def levels(cut: int) -> list[int]:
+    """The 256 output values of the cover without its haze: nothing up to `cut`, unchanged from three times `cut`, a ramp between."""
+    return [round(value * min(1.0, max(0.0, (value - cut) / (2 * cut)))) for value in range(256)]
+
+
 class BitmapFace:
     """The original frames (`scale` 1) or the HD pack's frames (4x) of one interface font, placed by the original advances."""
 
-    def __init__(self, art: "artfont.FontArt", images: dict[int, Image.Image] | None = None) -> None:
+    def __init__(self, art: "artfont.FontArt", images: dict[int, Image.Image] | None = None, strength: float | None = None, cut: int = 0) -> None:
         self.art = art
-        self.images = images
+        # `cut` takes off the faint haze around the redraw's letters before any gain (levels)
+        self.images = {index: image.point(levels(cut)) for index, image in images.items()} if images is not None and cut else images
+        self.strength = strength  # the viewer's area copy of an HD font with its cover multiplied (AreaArtFontFace.Strength, ART 27 and 327)
         x = art.frames[ord("x") - 31]
         rows = np.nonzero(np.frombuffer(x.red, np.uint8).reshape(x.height, x.width).max(axis=1) >= 128)[0]
         self.baseline = int(rows.max()) + 1  # original rows from the line's top
@@ -172,6 +181,8 @@ class BitmapFace:
         factor = metrics.SUPER // scale
         resample = Image.NEAREST if scale == 1 else Image.BILINEAR
         big = np.asarray(image.resize((image.width * factor, image.height * factor), resample), dtype=float) / 255
+        if self.strength is not None and scale != 1:  # the edges are those of the drawn letter, the gain included
+            big = np.minimum(big * self.strength, 1.0)
         return metrics.make_glyph(big, 0, self.baseline * metrics.SUPER)
 
     def draw(self, layer: Image.Image, text: str, x: float, top: float, k: float) -> None:
@@ -188,8 +199,13 @@ class BitmapFace:
                 step = scale / k
                 padded = Image.new("L", (image.width + 2, image.height + 2), 0)
                 padded.paste(image, (1, 1))
-                part = padded.transform(size, Image.AFFINE, (step, 0, (x0 - left) * step + 1, 0, step, (y0 - up) * step + 1),
-                                        Image.NEAREST if scale == 1 else Image.BILINEAR)
+                if self.strength is None or scale == 1:
+                    part = padded.transform(size, Image.AFFINE, (step, 0, (x0 - left) * step + 1, 0, step, (y0 - up) * step + 1),
+                                            Image.NEAREST if scale == 1 else Image.BILINEAR)
+                else:
+                    fine = padded.transform((size[0] * 8, size[1] * 8), Image.AFFINE,
+                                            (step / 8, 0, (x0 - left) * step + 1, 0, step / 8, (y0 - up) * step + 1), Image.BILINEAR)
+                    part = fine.resize(size, Image.BOX).point([min(255, round(value * self.strength)) for value in range(256)])
                 stamp(layer, part, x0, y0)
             pen += self.advance(ch)
 
@@ -611,21 +627,29 @@ def compose_command(data: Data, out: Path, map_capture: Path | None) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("fetch", "measure", "compose"))
+    parser.add_argument("command", choices=("fetch", "measure", "compose", "interface-measure", "interface-compose"))
     parser.add_argument("--game-dir", default=os.environ.get("ARCANUM_GAME_DIR") or "/Applications/Arcanum")
     parser.add_argument("--pack", default=str(PACK), help="installed HD pack (read only)")
     parser.add_argument("--out", help="folder for the composites (compose)")
+    parser.add_argument("--art", type=int, action="append", help="only these fonts (interface-measure, interface-compose)")
+    parser.add_argument("--kit", help="the baked Steamwoven kit folder with x2-3 and x1-2 (interface-compose, read only)")
     parser.add_argument("--map-capture", help="a viewer screenshot whose lower left corner stands in for the map behind the dialog")
     args = parser.parse_args(argv)
     try:
         if args.command == "fetch":
             fetch()
             return 0
-        if args.command == "compose" and not args.out:
-            raise PilotError("compose needs --out")
-        out = local_out(args.out) if args.command == "compose" else None
+        composing = args.command in ("compose", "interface-compose")
+        if composing and not args.out:
+            raise PilotError(f"{args.command} needs --out")
+        if args.command == "interface-compose" and not args.kit:
+            raise PilotError("interface-compose needs --kit")
+        out = local_out(args.out) if composing else None
         data = Data(Path(args.game_dir), Path(args.pack))
-        if args.command == "measure":
+        if args.command.startswith("interface-"):
+            import interface_roles
+            interface_roles.run(data, out, Path(args.kit) if args.kit else None, args.art)
+        elif args.command == "measure":
             measure_command(data)
         else:
             compose_command(data, out, Path(args.map_capture) if args.map_capture else None)
