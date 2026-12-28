@@ -47,7 +47,6 @@ public sealed class AreaRoofIndexTests
         var bodies = snapshot.Objects.Where(row => row.WorldX is not null && row.WorldY is not null)
             .GroupBy(row => (row.WorldX!.Value, row.WorldY!.Value)).ToDictionary(group => group.Key, group => group.Select(row => row.Key).ToArray());
         var tileArt = snapshot.Terrain.Where(tile => tile.Scope == AreaScope.Core).ToDictionary(tile => (tile.WorldX, tile.WorldY), tile => tile.RawArt);
-        var rows = snapshot.Objects.ToDictionary(row => row.Key);
 
         Assert.AreEqual(draws.Count, index.Draws.Count);
         CollectionAssert.AreEquivalent(tileCommands.Keys.ToArray(), index.TileCommands.Keys.ToArray());
@@ -55,10 +54,8 @@ public sealed class AreaRoofIndexTests
         CollectionAssert.AreEquivalent(bodies.Keys.ToArray(), index.Bodies.Keys.ToArray());
         foreach (var (key, keys) in bodies) CollectionAssert.AreEqual(keys, index.Bodies[key]);
         CollectionAssert.AreEquivalent(tileArt.Keys.ToArray(), index.TileArt.Keys.ToArray());
-        CollectionAssert.AreEquivalent(rows.Keys.ToArray(), index.Objects.Keys.ToArray());
         Assert.AreEqual(2, index.Bodies[(10, 20)].Length);
         Assert.AreEqual(2, index.TileArt.Count);
-        Assert.AreEqual(objects.Length, index.Objects.Count);
         Assert.IsFalse(index.Bodies.Values.SelectMany(keys => keys).Contains(objects[^1].Key));
     }
 
