@@ -558,6 +558,7 @@ Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
+Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
