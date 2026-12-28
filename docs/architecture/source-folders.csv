@@ -488,6 +488,7 @@ Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud
 Godot,AreaBarterPanel.cs,Items
 Godot,AreaBrightnessLayer.cs,Lighting
+Godot,AreaBubbleSpace.cs,Hud
 Godot,AreaBugReportPanel.cs,Diagnostics
 Godot,AreaCharacter*.cs,Character
 Godot,AreaChunkTextureCache.cs,Rendering
