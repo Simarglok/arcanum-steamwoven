@@ -146,11 +146,10 @@ public sealed class LootGiveStackStateTests
         using var owner = Hero();
         var pile = Pile(owner);
         var kit = Facts(owner, "kit:3");
-        // A drop script has no say in a give; the insert-item script needs a host.
-        Assert.AreEqual(GameSessionFailure.ItemScriptUnsupported, owner.DropHeroItem(owner.Version, "kit:3", kit with { ScriptPoints = [SessionScriptPoint.InsertItem] }, intoPile: pile).Failure);
+        // A drop script has no say in a give, nor has an insert-item script no host can run.
         Assert.AreEqual(GameSessionFailure.ItemNotDroppable, owner.DropHeroItem(owner.Version, "kit:3", kit with { NoDrop = true }, intoPile: pile).Failure);
         Assert.AreEqual(GameSessionFailure.UnknownHolder, owner.DropHeroItem(owner.Version, "kit:3", kit, intoPile: "junk:99").Failure);
-        Changed(owner.DropHeroItem(owner.Version, "kit:3", kit with { ScriptPoints = [SessionScriptPoint.Drop] }, intoPile: pile));
+        Changed(owner.DropHeroItem(owner.Version, "kit:3", kit with { ScriptPoints = [SessionScriptPoint.Drop, SessionScriptPoint.InsertItem] }, intoPile: pile));
         Assert.AreEqual("kit:1= kit:2= kit:3=", Piled(owner));
         Assert.AreEqual(3, owner.QueryItemDecays().Count);
         Assert.AreEqual(Start.Cell, owner.QueryPlacedItems().Single(item => item.Entity == "kit:3").Cell, "the pile's cell, not the hero's");
