@@ -593,7 +593,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
     {
         if (_root is null) return;
         var size = GetViewport().GetVisibleRect().Size;
-        // ARC-UI-2510: where the strips put the 800 × 600 screen (the Steamwoven layout: its top left under the top band's strip, at the strips' scale), else the whole factor centred at the window's top.
+        // ARC-UI-2510: where the strips put the 800 × 600 screen (the Steamwoven layout: its top left under the top band's strip, at the strips' scale), else, the bars hidden or HD off, where they would put it, its top at the window's top.
         // ARC-UI-2925 (owner decision 2026-11-20): the whole follower group (portraits, scroll arrows, show/hide button) stays in the column on the original's places, counted from the composition's left edge at its scale, so the button
         // stands at the top left corner of the bottom strip as in the original at every window size; nothing is carried to the window's edge.
         if (AreaGameBarPanel.TopScreen is { } screen)

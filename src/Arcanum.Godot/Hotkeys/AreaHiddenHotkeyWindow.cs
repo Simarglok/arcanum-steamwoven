@@ -6,8 +6,8 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// ARC-UI-3928 (ledger IB19): the hidden bar's hotkey window on its own layer, placed like the other compact windows
-/// (<see cref="AreaCompactPanel"/>, <see cref="AreaMessagePopupView"/>): the original's 800 × 600 screen at the whole factor, centred,
-/// at the window's bottom, in both layouts; under the hover tooltip and the windows, as they are.
+/// (<see cref="AreaCompactPanel"/>, <see cref="AreaMessagePopupView"/>): on the original's 800 × 600 screen
+/// (<see cref="AreaOverWorldScreen"/>); under the hover tooltip and the windows, as they are.
 /// </summary>
 public partial class AreaHiddenHotkeyWindow : CanvasLayer
 {

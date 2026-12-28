@@ -1121,7 +1121,7 @@ FR-UI-002: the in-game panel's art after the [interface bars](#interface-bars-ar
   technical). The numbers are drawn in the original's font (art 229, white; ARC-UI-2795).
 - **Follower frames** (CH9, PA6). The [follower portraits](../world/companion-orders-runtime.md#area-viewer) are the
   original's frames: up to six 40 × 49 frames (art 503) at 11, 50 + 62 × slot of the 800 × 600 screen, scaled by the
-  bars' whole factor with the screen centred and its top at the window's top (with or without the bars), each with the
+  bars' scale with the screen centred and its top at the window's top (with or without the bars), each with the
   follower's portrait at 4, 4 scaled to 32 × 32, the health bar (505, 616 while poisoned) at 3, 39 and the fatigue bar
   (504) at 3, 44, cropped to the percent (under the HD option, with a pack, the three bars are fills by value in the Legacy frames' row colours, every edge on a whole device pixel, ARC-UI-3060), and pure red added over the portrait below 20 % health. A follower's portrait
   is its stored field 0xE7 (critter slot 49 of its map record), its image the portrait catalogue's small `.bmp`
@@ -3134,8 +3134,8 @@ Without an `area` session F10 stays [reserved](#reserved-key-hint-arc-input-003)
 While F10 has hidden the bar, a message the [message log](#message-log-arc-ui-023) draws (a stored entry, also a repeat, and a
 posted hint under the log's own tests) shows in the original's popup
 ([ledger IB7, IB9–IB11](../research/ledger/ui-audio.md#interface-bar-toggle-arc-ui-3623)): a 385 × 84 box at (210, 479) of the
-800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (whole factor,
-centred, at the window's bottom, in both layouts), with the entry's icon and texts in the original's fonts 21 px above their
+800 × 600 screen, filled (5, 5, 5) and outlined (9, 9, 9), placed as the [compact panel](#panel-art-arc-ui-024) (on the
+screen's place: with HD On at the strips' scale, else the whole factor, centred, at the window's bottom; ARC-UI-6558), with the entry's icon and texts in the original's fonts 21 px above their
 places in the bar, no background art and no scroll areas. It goes after 3 s of real time, at once when F10 shows the bar or a
 window mode brings it back, when a dialog starts, and under the main menu, the save list or the palette; a message posted during
 a dialog never shows it. It takes the pointer over its rectangle. **Technical fix, both rule modes:** the original's timer cancel

@@ -378,7 +378,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         return true;
     }
 
-    /// <summary>ARC-DEV-201: <see cref="AreaInterfaceRules.OutsideGameView"/> at the whole factor the viewer draws the screen at, centred. The original tests the
+    /// <summary>ARC-DEV-201: <see cref="AreaInterfaceRules.OutsideGameView"/> on the screen as the viewer draws it (<see cref="AreaOverWorldScreen"/>). The original tests the
     /// coordinates, not whether the bars are drawn, so the strips count while the world map and the reading window hide the bars.</summary>
     private bool OutsideGameViewWindow(Vector2 position)
     {

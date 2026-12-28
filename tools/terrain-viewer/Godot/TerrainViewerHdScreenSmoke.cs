@@ -207,6 +207,9 @@ public partial class ViewerToolsApp
                         AreaSmokeFramesUntilConversation();
                         GD.Print($"ARC-UI-6535 talk open={ConversationOpen} {_conversationNotice}");
                         await Shot("talk");
+                        // The replies by themselves: at full width the speaker's line lies over them. (#6562)
+                        _floaters?.Bubbles.Remove(AreaConversationState.EntityId(template.Speaker.Row)); _floaters?.Redraw();
+                        await Shot("replies");
                         await PressReplyRowAsync(look);
                         if (ConversationOpen) CloseWindowMode(InterfaceMode.Dialog);
                         _floaters?.Bubbles.Remove(AreaConversationState.EntityId(template.Speaker.Row)); _floaters?.Redraw();
