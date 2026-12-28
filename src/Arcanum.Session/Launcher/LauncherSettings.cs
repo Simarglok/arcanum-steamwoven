@@ -30,9 +30,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
 {
     public static readonly LauncherSettings Defaults = new(null, GameSource.Other, null, false, RuleMode.Steamwoven, RuleOptions.Standard, LauncherDisplay.Default);
 
-    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk.</summary>
-    public static LauncherSettings DefaultsKeeping(LauncherMonitor? monitor)
-        => monitor is null ? Defaults : Defaults with { Display = LauncherDisplay.Default with { Monitor = monitor } };
+    /// <summary>The defaults after "Reset settings": the chosen monitor stays (ARC-UI-5789), it is a fact of the player's desk, and so do the HD fonts, which have a reset of their own (ARC-UI-6532).</summary>
+    public static LauncherSettings DefaultsKeeping(LauncherSettings now)
+        => Defaults with { Display = LauncherDisplay.Default with { Monitor = now.Display.Monitor }, HdTextFont = now.HdTextFont, HdPlaceFonts = now.HdPlaceFonts };
 
     /// <summary>ARC-DEV-050: the debug mode (off by default): every world-map area listed and open to an instant teleport, a
     /// development aid, never gameplay. Stored so that it stays on until it is turned off on the launcher screen.</summary>

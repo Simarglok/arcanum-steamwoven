@@ -148,6 +148,11 @@ public sealed class LauncherScreenTests
         Assert.AreEqual("The settings file is a newer build's; it is kept until Reset settings replaces it.", screen.FileText);
         screen.SelectRules(RuleMode.Original);
         Assert.AreEqual(LauncherSettings.Defaults, screen.Reset());
+        screen.SetHdTextFont(HdTextFontChoice.YrsaSemiBold);
+        screen.SetHdPlaceFont(27, "metamorphous");
+        screen.SetDebugMode(true);
+        var fonts = screen.Settings;
+        Assert.AreEqual(LauncherSettings.Defaults with { HdTextFont = fonts.HdTextFont, HdPlaceFonts = fonts.HdPlaceFonts }, screen.Reset(), "the HD fonts have a reset of their own");
         screen.ResetDone(written: true);
         Assert.IsTrue(screen.FileUsable);
         Assert.AreEqual(RuleMode.Steamwoven, screen.Settings.Rules);

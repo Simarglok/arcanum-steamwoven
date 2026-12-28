@@ -93,10 +93,20 @@ internal sealed class AreaHdPlaceFont : IAreaHdTextSource
         if (Character(frame, variant) is { } character && _file.Shape(character, (int)Math.Round(variant.Em * MetricPerPixel)) is { } shaped)
         {
             var step = (int)Math.Round(shaped.Advance / MetricPerPixel * AreaArtGlyph.Fine);
+            if (character == " " && !variant.OwnSpace) step = Math.Max(step, _frames[frame].HotX * AreaArtGlyph.Fine);
             made = new(step, step, 0, Math.Max(1, (step + AreaArtGlyph.Fine - 1) / AreaArtGlyph.Fine), _frames[frame].Height);
         }
         return _metrics[frame] = made;
     }
+
+    /// <summary>Whether a variant's font is here: its file opens, or a pack is in use for the redrawn frames.</summary>
+    public static bool CanDraw(int art, AreaHdFontVariant variant) => variant.Source switch
+    {
+        AreaHdFontSource.PackFrames => InterfaceHd.Pack is not null,
+        AreaHdFontSource.PackFile => InterfaceHd.Pack is { } pack && PackFile(pack, art).Raster is not null,
+        AreaHdFontSource.ProjectFile => variant.File is { } file && ProjectFile(file, variant.Weight) is not null,
+        _ => true,
+    };
 
     private bool Opens(AreaHdFontVariant variant, List<string> said)
     {

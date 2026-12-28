@@ -278,6 +278,7 @@ STAGE_ALSO_PASS = {
     ),
     "launcher": (
         "ARC-UI-6538 native-smoke launcher effects PASS",
+        "ARC-UI-6532 native-smoke launcher fonts PASS",
         "ARC-UI-011 native-smoke main menu PASS",
     ),
 }

@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
         var controls = panel._contents.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().Where(control => control.IsVisibleInTree() && !control.Disabled).ToHashSet<Control>();
         foreach (var arrows in new[] { true, false })
         {
-            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.Single(control => control.Name == "TabHdEffects")]));
+            var (seen, open) = (new HashSet<Control>(), new Queue<Control>([controls.First(control => control is Button { ButtonPressed: true } && control.Name.ToString().StartsWith("Tab", StringComparison.Ordinal))]));
             while (open.TryDequeue(out var at))
             {
                 if (!seen.Add(at)) continue;

@@ -1,4 +1,3 @@
-using Arcanum.Data.Content;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.World;
@@ -57,21 +56,12 @@ public partial class LauncherStripSample : HBoxContainer
         if (module is null) return;
         ViewerEngineTeardown.Work.Track(Task.Run(() =>
         {
-            var read = Read(module);
+            var read = LauncherGameArt.Read(module, [.. AreaExperienceStripLayout.ArtNumbers, .. Vials]);
             if (!ViewerEngineTeardown.Work.Closing) Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree() && _module == module) ArtRead(read); }).CallDeferred();
         }));
     }
 
     private static readonly int[] Vials = [AreaGameBarLayout.HealthVialArt, AreaGameBarLayout.FatigueVialArt, AreaGameBarLayout.EmptyVialArt];
-
-    private static IReadOnlyDictionary<int, AreaInterfaceArtLoad> Read(string module)
-    {
-        var none = new Dictionary<int, AreaInterfaceArtLoad>();
-        var found = AreaContentRoot.Discover(module);
-        if (found.Status != AreaContentRootStatus.Ready || ContentStack.OpenShared(found.Plan!) is not { Status: ContentStackStatus.Ready } opened) return none;
-        using var stack = opened.Stack!;
-        return AreaInterfaceArt.Load(stack, [.. AreaExperienceStripLayout.ArtNumbers, .. Vials]);
-    }
 
     private void ArtRead(IReadOnlyDictionary<int, AreaInterfaceArtLoad> read)
     {

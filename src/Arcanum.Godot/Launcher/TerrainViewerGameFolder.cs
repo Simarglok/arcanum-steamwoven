@@ -162,7 +162,7 @@ public partial class TerrainViewerApp
             _launcherPanel.HoldToQuitRequested += on => LauncherChange(launcher => launcher.SetHoldToQuit(on));
             _launcherPanel.RenderThreadRequested += on => LauncherChange(launcher => launcher.SetSeparateRenderThread(on));
             _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
-            _launcherPanel.HdTextFontRequested += choice => LauncherChange(launcher => launcher.SetHdTextFont(choice));
+            _launcherPanel._fonts.Asked += LauncherChange;
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherHd = new(_launcherPanel, LauncherHdPort());
@@ -201,7 +201,7 @@ public partial class TerrainViewerApp
         if (launcher.Busy) return;
         var defaults = launcher.Reset();
         var path = LauncherSettingsPath();
-        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults.Display.Monitor);
+        var status = path is null ? (LauncherSettingsSaveStatus?)null : LauncherSettingsFile.Reset(path, defaults);
         launcher.ResetDone(status == LauncherSettingsSaveStatus.Saved);
         if (status == LauncherSettingsSaveStatus.Saved || path is null) _launcherSettings = defaults;
         GD.Print($"ARC-UI-014 launcher reset save={status?.ToString() ?? "skipped (automated run)"}");

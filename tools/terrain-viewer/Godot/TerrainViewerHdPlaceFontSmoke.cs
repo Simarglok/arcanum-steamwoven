@@ -224,6 +224,7 @@ public partial class ViewerToolsApp
             require(drawn == variant.Id || variant.Source is AreaHdFontSource.PackFile or AreaHdFontSource.PackFrames, $"{role}: {variant.Id} is drawn, not {drawn}");
             if (drawn != variant.Id) { report.Add($"{art} {variant.Id}: not in the pack"); continue; }
             var (own, original) = (new AreaArtFont(arts[art].Frames), new AreaArtFont(arts[art].Frames, allowHd: false));
+            require(variant.OwnSpace || own.Glyph(' ')!.Value.AdvanceU >= original.Glyph(' ')!.Value.AdvanceU, $"{role}, {variant.Id}: the word space is no narrower than the original's");
             int lines = 0, leaving = 0; double nearest = double.MaxValue; string? sample = null;
             foreach (var text in texts)
             {
