@@ -115,7 +115,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         // ARC-TECHNOLOGY-5459: a laid trap marker is no row of the map: the cast names it by its session entity.
         if (row.Key.SourceSha256 == Arcanum.Data.Objects.CreatedObjectRows.MarkerSource) return AreaUseScriptHost.EntityId(row);
         // An item of another map that lies here: its place in that map's data may be one of a row of this map.
-        if (row.Key.RuntimeMap != _map && _visitorKeys.GetValueOrDefault(row.Key) is null) return AreaUseScriptHost.EntityId(row);
+        if (IsItem(row) && row.Key.RuntimeMap != _map) return AreaUseScriptHost.EntityId(row);
         // ARC-DEV-255: a static row of a sector is told by its sector (the entity a script names it by, AreaUseScriptHost.EntityId): the source
         // index alone repeats from sector to sector, so two statics shared one id and a damage hit the wrong one.
         return _combat.Entity(_map, row.Key) ?? _visitorKeys.GetValueOrDefault(row.Key)
