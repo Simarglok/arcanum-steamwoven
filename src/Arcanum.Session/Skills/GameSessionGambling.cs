@@ -66,6 +66,7 @@ public sealed partial class GameSessionOwner
     /// <para>The roll, the draws, the fate and the move are one revision: a move or payment that is refused without changing anything (no room for the won item, a script, a budget, the hero's
     /// coins for a lost stack) leaves the saved roll, the generator and the fate as they were, so a refused bet never rerolls. Refused before any
     /// effect: no living hero (<see cref="GameSessionFailure.GamblingUnavailable"/>), a merchant level outside 0..20, the version, and
+    /// coins below the unit price × count whatever the roll would say (<see cref="GameSessionFailure.GoldShort"/>, 0x578FAE; the original rolls first, so its refusal uses the roll up, ledger R6496-1), and
     /// <see cref="BarterBuy"/>'s own refusals on a win and the payment's on a loss (<c>PayForStakedItem</c>: an item the merchant does not list, too few units, too few coins).</para>
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x579B60, Arcanum.Simulation.OriginalFunctionScope.Partial)]
@@ -80,6 +81,7 @@ public sealed partial class GameSessionOwner
         if (bet.MerchantLevel is < 0 or > SkillRules.MaxLevel || bet.UnitPrice < 0 || bet.Count < 1 || (bet.WornItem && bet.Container is not null)) return RejectGamble(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectGamble(GameSessionFailure.StaleVersion);
         if (_revision == long.MaxValue) return RejectGamble(GameSessionFailure.RevisionExhausted);
+        if ((long)bet.UnitPrice * bet.Count > QueryGold()) return RejectGamble(GameSessionFailure.GoldShort);
 
         var hero = _hero!;
         var rolls = new SkillRolls(new SeededRandom(_random.Seed, _random.Draws));

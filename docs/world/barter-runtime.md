@@ -117,12 +117,13 @@ text of each goes to `AreaBarterText.Message` (the diagnostic window) and the lo
 | The hero has no strength or room for a ware, or is a technophobe; the ware or the sold item has the no-drop flag; the merchant or its container has no strength or room | 101, 102, 115 or 111, once (`GameSessionOwner.NoteHeroTransferRefusal`), in the opening shop through `AreaScriptMessages.ShopEntries` |
 | The hero's own slot: the wear test, a no-drop item, an occupant the pack cannot take back | 100 + the code (`AreaHeroWear`) |
 | The merchant's slot, any other occupant, a transfer script's refusal | none |
-| A right-released ordinary ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; a stack still takes the path of the drag ([#6496](https://github.com/Simarglok/arcanum-steamwoven/issues/6496)) |
+| A right-released item or stack the merchant or its container has no strength or room for | 101 or 102, before the quote, the price and the quantity question (`AreaBarter.RefusedBeforeLift`); nothing moves |
+| A right-released ware or stack the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; asked at the same place, with the whole stack |
 
-A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A stack the hero cannot pay after a lost bet draws the merchant's line of category 4 with the total.
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A bet on a stack whose whole price is above the hero's coins is refused before the roll, a winning one too, with the merchant's line of category 4 and the total ([R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
 
-NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
+NOT READY: a sale dragged into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
 ## Restock rules (ARC-WORLD-093)
 
@@ -406,7 +407,7 @@ A release on the box bets (`AreaBarter.Gamble`, the session's `GameSessionOwner.
 on the saved d100; a win moves the item for nothing and costs the merchant the item's worth in reaction (`GamblingRules.WonReaction`), a loss only charges the
 unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: the item stays with the merchant, also a worn one on its slot). A stack goes whole. The saved roll is thrown at the first barter window (`GameSessionOwner.EnsureGamblingRoll`), the
 check's own draw replaces it for the next bet, and the roll is part of the snapshot (schema 101). A refused move or payment (no room for the won item, a script, too few coins for
-a lost stack) leaves the roll, the generator and the fate as they were.
+the whole stack, won or lost) leaves the roll, the generator and the fate as they were.
 
 ### Gambling in the opening shop (ARC-UI-1806)
 
