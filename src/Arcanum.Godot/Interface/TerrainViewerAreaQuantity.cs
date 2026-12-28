@@ -35,7 +35,7 @@ public partial class TerrainViewerApp
     private protected AreaQuantityMove? _quantityMove;
     private protected InventoryMutationResult? _lastQuantityMove;
 
-    /// <summary>The hero takes a gold or ammunition line of a dead NPC, a container or a junk pile: the whole stack at once (0x5788C0 at 0x578B20 to 0x578B3E, R5773-1). False for any other line.</summary>
+    /// <summary>The hero takes a gold or ammunition line of a dead NPC, a container or a junk pile: the whole stack at once (ledger R5773-1). False for any other line.</summary>
     private bool TakeStackFromBody(string holder, string item)
     {
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
