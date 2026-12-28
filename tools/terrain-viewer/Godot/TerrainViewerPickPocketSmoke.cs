@@ -285,6 +285,9 @@ public partial class ViewerToolsApp
         session.AttachItemArtSizes((entity, kind) => entity == item ? (320u, 200u * 32u) : InventoryItemArtSize(session, entity, kind));
         try
         {
+            // frames: the skill run of the attempt before ends on the area clock
+            for (var frame = 0; frame < 60 && HeroRunsHost() is { SkillRun: not null }; frame++) AreaSmokeFrame();
+            require(HeroRunsHost() is { SkillRun: null }, "the attempt before has ended");
             var shown = panel.ViewForSelfTest!;
             var at = plant ? AreaInventoryGridArea.CellCentre(shown.Grid.First(entry => entry.Entity == item).Slot)
                 : CentreOf(AreaLootArtLayout.ItemRect(shown.LootGrid.First(entry => entry.Entity == item), grid.LootScroll)!.Value);
@@ -295,7 +298,8 @@ public partial class ViewerToolsApp
             // frames: the release is a deferred call and the message is posted by the frame after it
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await SaveLootViewAsync(plant ? "ARC_AREA_PLANT_ROOM_CAPTURE" : "ARC_AREA_STEAL_ROOM_CAPTURE", require);
-            require(_lastPickPocket is null && !_pickPocketTrying && HeroRunsHost() is { SkillRun: null } && session.Version == revision, $"{what} starts no attempt: {_inventoryStatus}");
+            require(_lastPickPocket is null && !_pickPocketTrying && HeroRunsHost() is { SkillRun: null }, $"{what} starts no attempt: {_inventoryStatus}");
+            require(session.Version == revision, $"{what} changes nothing: revision {revision.Revision} -> {session.Version.Revision}");
             require(InventoryOpen && _pickPocketVictim == victim && _inventoryStatus!.Contains("no free room", StringComparison.Ordinal), $"{what}: the window stays and says why: {_inventoryStatus}");
             RequireHeardItemSounds(what);
             var lines = plant || !session.Rules.Items.RefusedRightReleaseStealIsSilent ? 1 : 0;
