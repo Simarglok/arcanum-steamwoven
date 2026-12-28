@@ -37,10 +37,15 @@ public sealed partial class QuestWorld
     {
         if (Use is null) return null;
         if (_kitTraps is { } known && ReferenceEquals(known.Use, Use)) return known.Traps;
-        var traps = new AreaTraps(Session, Use, Area.Snapshot.Objects, row => Targets()?.Gone(Session).Contains(row.Key) ?? false, () => null, prototypes: () => (_createdPrototypes ??= ContentPrototypes.Open(_stack)).Read);
+        var traps = new AreaTraps(Session, Use, Area.Snapshot.Objects, row => Targets()?.Gone(Session).Contains(row.Key) ?? false, () => null, prototypes: ReadPrototypes);
         _kitTraps = (Use, traps);
         return traps;
     }
+
+    private Func<int, Arcanum.Data.Characters.PrototypeFile> ReadPrototypes() => (_createdPrototypes ??= ContentPrototypes.Open(_stack)).Read;
+
+    // An item on the ground with no row here: its prototype's fields, and whether it is a trap (the viewer's wiring).
+    internal void WireGroundItems(AreaSpellCastMap map) => (map.Prototypes, map.Trapped) = (ReadPrototypes, row => Use.IsTrap(row) == true);
 
     /// <summary>The kit's live side of the item aiming host.</summary>
     public QuestItemAimLive AimLive => _aimLive ??= new(this);
@@ -118,6 +123,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
         var map = new AreaSpellCastMap(owner, runtimeMap, grid.Snapshot, world.Area.Snapshot.Objects, world.Combat, () => world.HeroCell, () => null, key => world.PcOverlay.IsRemoved(key),
             placed: () => CompanionPlaces(runtimeMap), visitors: () => [.. Companions(runtimeMap)?.CastVisitors() ?? [], .. world.Inventory.FallenHere(world.Session, runtimeMap)],
             held: Holds, objects: row => world.ObjectTargetsOrNull()?.Target(owner, row.Key, trapped => world.Use.IsTrap(trapped) == true), dropMap: () => world.DropMap());
+        world.WireGroundItems(map);
         var sceneries = world.CreatedSceneryTargets();
         map.CreatedTarget = entity => world.TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         var caster = new SessionSpellCaster(owner, _spells.Record, map, world.Events,

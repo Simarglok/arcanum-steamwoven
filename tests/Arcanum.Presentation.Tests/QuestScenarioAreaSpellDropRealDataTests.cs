@@ -1,8 +1,11 @@
+using Arcanum.Data.Audio;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Sound;
+using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -37,5 +40,33 @@ public sealed class QuestScenarioAreaSpellDropRealDataTests
         Console.WriteLine($"item {made.Item} at {cell.X},{cell.Y} hits {hit.Length} amount {hit.FirstOrDefault()?.Amount}");
         Assert.AreEqual(1, hit.Length, "the spell strikes it once");
         Assert.IsTrue(hit[0].Amount > 0);
+    }
+
+    /// <summary>An installed weapon and trap device, made and laid on the ground (issue #6246): the break of the weapon has the sound of its prototype, the device goes off.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_made_weapon_and_trap_device_broken_on_the_ground_sound_and_go_off()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, new(92958, 82592));
+        world.UseSpells();
+        var (session, map) = (world.Session, world.SpellCastMap);
+        AreaItemHit Break(SessionItemKind kind, int x)
+        {
+            var made = session.CreateGroundItem(session.Version, kind, new SessionMapId(world.MapNumber), new CellCoord(world.HeroCell.X + x, world.HeroCell.Y + 2), world.DropMap(), DropOwner.PcSide).Item!;
+            map.TakeItemHits();
+            Assert.IsTrue(world.SpellCaster.ApplyScriptDamage(made, 5000, 0, unresistable: true).Applied);
+            return map.TakeItemHits().Single(hit => hit.Id == made);
+        }
+        var weapon = Break(world.Schematics.Prototypes.Values.Select(p => p.Kind).Where(kind => kind.Type == SessionItemType.Weapon).MinBy(kind => kind.Prototype)!, 2);
+        var sound = ObjectSoundReader.Read(weapon.Lay!).Fields!;
+        var cue = SoundCueRules.Misc(sound.Type, sound.SoundEffect, MiscSoundAction.Busting);
+        Console.WriteLine($"weapon host {weapon.Host} sound {sound.SoundEffect} cue {cue?.Id}");
+        Assert.IsTrue(weapon.Host.HasFlag(SessionObjectHostSteps.BustSound) && !weapon.Host.HasFlag(SessionObjectHostSteps.TrapFires) && cue is not null);
+        foreach (var file in new[] { 15100, 15120 })
+        {
+            var device = Break(world.Schematics.Kind(file)!.Value, 4);
+            Console.WriteLine($"device {file} host {device.Host} script {world.Use.TrapState(device.Lay!)?.Script}");
+            Assert.IsTrue(device.Host.HasFlag(SessionObjectHostSteps.TrapFires));
+        }
     }
 }

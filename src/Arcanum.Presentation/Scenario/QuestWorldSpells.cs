@@ -88,6 +88,7 @@ public sealed partial class QuestWorld
             objects: row => ObjectTargetsNow()?.Target(owner, row.Key, trapped => Use.IsTrap(trapped) == true), heroKit: () => _premade?.KitDurability, dropMap: () => DropMap());
         // ARC-TECHNOLOGY-5471: a laid trap marker takes damage as in the viewer; the kit runs no break steps (a hit's trap and the marker's end are the caller's, AreaObjectBreakHost).
         // ARC-MAGIC-5489: and a created scenery.
+        WireGroundItems(map);
         var sceneries = CreatedSceneryTargets();
         map.CreatedTarget = entity => TrapsOrNull()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.ParentOffset = id => _ai?.ShooterOffset(id) ?? (0, 0);
