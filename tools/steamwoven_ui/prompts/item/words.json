@@ -191,8 +191,33 @@
  },
  "no_text": "No text, letters, numbers, labels, frames, grid lines or watermarks.",
  "blank": "No text, letters, numbers or marks that look like writing. Where the ORIGINAL has blurred writing or print, leave the plain material empty there, with its own colour, grain, wear, light and shade, and keep only the printed frames, bands and pictures that are named above: the words are set later. No added labels, frames, grid lines or watermarks.",
- "mail": [2060, 2061, 2062, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2504],
- "drawings_of_other_items": [515, 523, 530, 533, 553, 619, 660, 689, 709, 767],
+ "mail": [
+  2060,
+  2061,
+  2062,
+  2066,
+  2067,
+  2068,
+  2069,
+  2070,
+  2071,
+  2072,
+  2073,
+  2074,
+  2504
+ ],
+ "drawings_of_other_items": [
+  515,
+  523,
+  530,
+  533,
+  553,
+  619,
+  660,
+  689,
+  709,
+  767
+ ],
  "items": {
   "inventory:i_enchantedsword.art": {
    "subject": "a long straight two-edged sword of pale steel, point down",
@@ -884,6 +909,46 @@
   "paper:p_kitesword.art": {
    "subject": "a thin sword with a curled handle of bright red lacquered metal and a wavy blade, held at a slant with the point up to the left",
    "details": "the long narrow blade with gently wavy uneven edges like a flame, mid grey, a dark grey hollow along its lower middle, three hard white lights along the left edge near the point; the handle of one piece of polished scarlet red: the guard with two arms that swing out and roll in at their ends towards the blade, long pale pink lights along them, dark red in the middle; the short grip that bends down and rolls in at the bottom to a hook, cut by the frame below. The narrow end runs out in two clean even edges that meet in the point, one line each: the steps of the ORIGINAL there are only its pixels, never notches, shelves or a broken tip."
+  },
+  "paper:p_oiledchain_m.art": {
+   "subject": "a short-sleeved shirt of oiled black iron mail with brown leather straps and a big gear-shaped clasp on the belly, as worn, turned a little to the right",
+   "details": "the high open collar of dark grey mail, black inside, with a pale worn edge; brown leather piping along the big near sleeve at the left, round its opening and along its lower edge; the dark hollow of the sleeve; a broad brown leather strap from the collar over the near shoulder down to a pale steel oval buckle with a leather tongue; a second, narrower strap at the right side of the neck that ends in a loose twisted tip; thin crossed brown laces between them at the throat; the mail in slanting rows, bright on the chest and at the lower part of the sleeve, nearly black in the folds, with a small faint rusty stain on the chest; a thin leather seam across the waist; a round clasp of old copper-brown metal on the belly: a toothed outer wheel, on it a broad ring with dark slots and a rolled bright upper edge, a pale worn plate at each side, in the middle a round dial with a pale steel rim, sunk, black inside, with a cross of four thick petal-shaped spokes, brighter at their middles, and a small steel hub; it is turned to the right and stands out over the right edge with its teeth; a brown leather strap from the clasp to the upper left; below the waist a broad brown belt that curves up to the clasp and has a small round steel buckle under it; a second level below: a black skirt with upright brown leather loops at the left and the right, a grey-blue leather band, and at the right a worn brown leather pouch with a strap and light worn edges. The mail is oiled: black holes and clear small glints, never brown wool."
+  },
+  "inventory:i_oiledchain_m.art": {
+   "subject": "a short-sleeved shirt of oiled black iron mail with brown leather straps and a big gear-shaped clasp on the belly, lying flat, seen from the front",
+   "details": "the high collar of dark mail at the top, a little to the right; a brown leather strap from the collar down each side of the chest, the left one ending in a pale steel buckle, the right one twisted, with a bright white glint on its upper part and a steel buckle with dark laces below; thin brown laces that meet in the middle; a short wide sleeve at each side with a brown leather piping on its upper edge and along its lower edge, the seam of the right sleeve slanting down; the mail in rows, brightest on the left of the chest and at both shoulders, blue-grey in the shade; a round clasp of old copper-brown metal on the belly: a toothed outer wheel, on it a broad ring with dark slots and a rolled bright upper edge, a pale worn plate at each side, in the middle a round dial with a pale steel rim, sunk, black inside, with a cross of four thick petal-shaped spokes, brighter at their middles, and a small steel hub; it is seen from the front, two short brown leather straps go up from it to the left and right; below the sleeves a black skirt with upright brown leather loops at the left and right and a broad brown strap that hangs across in a bow, with a round steel stud at each side; small openings show the ground at both ends of it. The mail is oiled: black holes and clear small glints, never brown wool."
+  },
+  "paper:p_gnomishchain_s.art": {
+   "subject": "a sleeveless shirt of fine grey iron mail with a mail hood and a wide pointed mail cape, all edged with thin gold wire, as worn, turned a little to the left",
+   "details": "the narrow hood stands empty: its oval opening for the face has a thin gold edge, inside it the back of the hood is seen, very fine dark mail with curved rows above, a paler grey field at the lower right; a mail neck with folds and a gold edge that lies like a collar; the wide cape with a long sharp point on each shoulder, a gold edge all along it and one gold line down its middle; its mail is very fine, rows that run round the shoulders, soft light on both shoulders near the neck, dark below; a flat gold brooch where the cape ends on the chest: a long point up, two rounded short arms, a longer blunt foot down; below it the close-fitting body of coarser mail in wavy level rows with clear white glints, dark under the cape; the arm opening at the right with a gold edge, dark mail inside; two gold lines round the hem, the upper one broken by the folds. The mail stays grey and black without colour."
+  },
+  "inventory:i_gnomishchain_s.art": {
+   "subject": "a sleeveless shirt of fine grey iron mail with a wide pointed mail cape edged with thin gold wire, seen from the front, without a hood",
+   "details": "the neck opening is one shallow curve with a gold edge between two short upright points; the wide cape with a long sharp point on each shoulder, a gold edge all along it and one gold line down its middle; its mail is very fine, bright grey on both sides of the middle near the neck, darker outwards; a flat gold brooch where the cape ends on the chest: a point up, two rounded short arms, a longer foot down; below it the body of coarser mail in wavy level rows with clear pale glints, dark under the cape; a dark arm opening at each side with a gold edge; two thin gold lines round the hem. The mail stays grey and black without colour."
+  },
+  "paper:p_dwarvenchain.art": {
+   "subject": "a dwarven shirt: a body of thick dark green-grey moulded leather, with sleeves and shoulder parts of coarse iron mail, as worn, turned a little to the right",
+   "details": "the big near sleeve at the left of coarse heavy mail that falls in long slanting folds, bright on the shoulder and at the cuff, wide at the wrist with a plain even edge; the mail covers the near side of the chest and ends in one round edge like a big shield, with a very thin brown border; the smaller mail part of the far shoulder and the far sleeve at the right, turned away; between them and below the body of dull green-grey leather with an even fine pebbled grain, moulded to a strong chest and belly, soft pale light in the middle of the chest, on the belly and at the lower left, dark towards the sides, a few soft folds at the waist; the low neck with a thin brown edge and a small pale spot of the lining above it; the lower edge curved, with a thin pale brown border. The mail grey and black without colour. The leather is matt: no scales, no metal shine."
+  },
+  "inventory:i_dwarvenchain.art": {
+   "subject": "a dwarven shirt: a body of thick dark green-grey moulded leather, with sleeves and shoulder parts of coarse iron mail, lying flat, seen from the front, both halves alike",
+   "details": "a mail sleeve at each side, hanging down and a little outwards, in long slanting folds with pale glints, wide at the wrist; the mail covers both sides of the chest and ends towards the middle in a curved edge with a very thin brown border; between them a broad upright band of dull green-grey leather with an even fine pebbled grain, a pale level band of light across it at the height of the armpits, a small pale light at the neck and one below the chest, then the moulded belly with an upright furrow and two soft swellings, dark at the sides, a level fold above the curved lower edge; the wide low neck with a dark edge. The mail grey and black without colour. The leather is matt: no scales, no metal shine."
+  },
+  "paper:p_caladon_chainmail_blue.art": {
+   "subject": "the mail shirt of a royal guard: long sleeves of black iron mail, on the chest a yellow cloth panel with a blue wolf's head, held by four yellow leather straps, as worn, turned a little to the right",
+   "details": "the big near sleeve at the left in front of the body, with a pale line of light along the body behind it; the mail in rows with clear white glints, brightest on the chest left of the panel, in long slanting folds below the panel; the lower edge nearly straight, a little higher at the right; the ochre-yellow panel of thick coarse woven cloth, paler at the lower left, darker at the upper right, with a raised pale edge; on it a deep blue wolf's head in profile to the left: a pointed ear at the top, a square open muzzle with a row of small yellow teeth between the upper and the lower jaw, a neck that runs to a point below; thin pale yellow cords sewn on in curls: one from the ear down over the cheek, one round the lower jaw, one in a hook at the right; under the emblem a level seam and a pale folded flap whose two halves meet in the middle, the panel ends in a point with a very small blue spot; four broad pale yellow leather straps, two from the shoulders and two from the sides, each through a square buckle with a dull red rim and a small red tongue; the right shoulder strap stands off and open ground shows below its arch. The mail grey and black without colour."
+  },
+  "inventory:i_caladon_chainmail_blue.art": {
+   "subject": "the mail shirt of a royal guard: long sleeves of black iron mail, on the chest a yellow cloth panel with a blue wolf's head, held by four yellow leather straps, lying flat, seen from the front",
+   "details": "a long sleeve at each side, with a narrow slit of open ground between the sleeve and the body; the mail in close rows with small pale glints, dark in the folds beside the sleeves; the low neck with a point at each side; the ochre-yellow panel of thick coarse woven cloth with a raised pale edge, paler at the left; on it a deep blue wolf's head in profile to the left: a pointed ear at the top, a square open muzzle with small yellow teeth between the upper and the lower jaw, a neck that runs to a point below; thin pale yellow cords sewn on in curls: one from the ear down over the cheek, one round the lower jaw, one in a hook at the right; under the emblem a level seam and a pale folded flap whose two halves meet in the middle, the panel ends in a point with a very small blue spot; four broad pale yellow leather straps, two from the shoulders and two from the sides, the upper left one the brightest, each through a square buckle with a dull red rim and a small red tongue; the lower edge of the body uneven, higher than the sleeves. The mail grey and black without colour."
+  },
+  "paper:p_regenarmor_l.art": {
+   "subject": "a jacket of brown leather belts with thin copper wires and two round steel devices, as worn, seen from the front: four broad belts cross on the chest and four on the belly",
+   "details": "a leather cap on each shoulder, pointed outwards, pale blue-grey worn leather with a brown lower edge, a black thin fringe of straps on its top and black shade below it; in the middle of the chest a round disc of dark steel: a black hole in the middle, a dark ring, a pale steel ring that is brightest at the lower right; four broad brown leather belts run from it to the shoulders and round the sides, each strap ends in a small dark steel buckle frame at the disc; below it three small rounded square buckles of dull steel in a column, each with a wide pale blue-grey leather strap to the right; on the belly a round steel device: a bright polished half dome above, below it a black round glass with a few white glints and a thin brass edge; four broad belts run from it to both sides, each strap ends in a small dark steel buckle frame at the disc; the belts cross at both hips; between the belts brown leather, black gaps and many thin copper wires that are bent in loops: two pale rings of wire below the right shoulder, one ring with a cross bar at the left side, a red copper wire that runs in waves from the left to the buckles, a large oval loop and a star of wires at the right of the middle, bundles of upright bright copper wires at the right side with a drop-shaped loop that stands free over the ground, a bundle of bright pale flame-like wire ends at the left above the lower belt; open ground at the left between two belts; below two short rounded brown leather flaps side by side with a gap, a pale blue-grey patch on each. Do not turn the wires into letters or ornaments: they are bent copper wire with small glints. The single black dot at the far left is a slip: leave it out. Matt old leather: fine grain, creases, scuffs, a visible row of hand stitches along each edge; nowhere shiny like plastic."
+  },
+  "inventory:i_regenarmor_l.art": {
+   "subject": "the upper part of a jacket of brown leather belts with thin copper wires and a round steel device, seen from the front",
+   "details": "a leather cap on each shoulder, pointed outwards, the right one bigger, pale blue-grey worn leather with a brown lower edge, a black thin fringe of straps on its top and black shade below it; in the middle a round disc of dark steel: a black hole in the middle, a dark ring, a pale steel ring that is brightest at the lower right; four broad brown leather belts run from it to the shoulders and to both sides, each strap ends in a small dark steel buckle frame at the disc, the two lower belts end in a pointed curved tip that hangs down; below the disc two small rounded square buckles of dull steel, one above the other, each with a wide pale blue-grey leather strap to the right; between the belts brown leather, black gaps and thin bent copper wires: two pale rings of wire below the right shoulder and upright pale wires beside them, one ring with a cross bar at the left side, a red copper wire in a wave at the lower left with loose wire ends over the ground, a large oval loop at the right of the buckles and a small bright star of crossed wires beside it; small openings show the ground between the straps at the neck. They are bent copper wire with small glints, no letters, no ornaments. Matt old leather: fine grain, creases, scuffs, a visible row of hand stitches along each edge; nowhere shiny like plastic."
   }
  }
 }
