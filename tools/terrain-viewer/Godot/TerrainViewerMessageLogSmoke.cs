@@ -64,6 +64,16 @@ public partial class ViewerToolsApp
         await Click(view.NewerCentreForSelfTest());
         Require(view.ShownTextForSelfTest() == Line(2) && (_audio is null || _interfaceSoundsPlayed == played + 4), "the lower half showed the newer entry, silently");
 
+        // With an item on the game cursor a click on either area puts it back and scrolls nothing (ledger ARC-UI-6502).
+        foreach (var (area, centre) in new[] { ("upper", view.OlderCentreForSelfTest()), ("lower", view.NewerCentreForSelfTest()) })
+        {
+            var held = HoldForPutBackSounds(_areaSession!) ?? throw new InvalidOperationException("ARC-UI-6502: the hero holds nothing that can be lifted");
+            await Click(centre);
+            Require(_gameCursorItem is null && view.ShownTextForSelfTest() == Line(2), $"a click on the {area} area puts the held item back and scrolls nothing ({_gameCursorItem?.Item}, '{view.ShownTextForSelfTest()}')");
+            RequireHeardItemSounds($"the {area} scroll area with an item on the game cursor", $"drop {held}");
+        }
+        GD.Print("ARC-UI-6502 put back at the message window's scroll areas PASS");
+
         // ARC-UI-4192 (CU6): the pointer over the upper area shows the up arrow cursor, over the lower the down arrow, elsewhere none.
         view.PointerForSelfTest = view.OlderCentreForSelfTest();
         Require(GameBarScrollUnderPointer() == AreaMessageScroll.Older && AreaCursorArt.WithScroll(AreaCursorArt.Gauntlet, GameBarScrollUnderPointer(), false) == AreaCursorArt.ScrollUp, "the upper area shows the up arrow cursor");

@@ -19,7 +19,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     // ARC-UI-086: an ammunition stack on the cursor carries the units to throw (the lift's quantity question) and the kind the split makes.
-    private protected sealed record GameCursorItem(string Item, string Name, GameSessionOwner Owner, int Map, int? Count = null, SessionItemKind? StackKind = null);
+    private protected sealed record GameCursorItem(string Item, string Name, GameSessionOwner Owner, int Map, int? Count = null, SessionItemKind? StackKind = null, bool Dragged = false);
 
     private protected GameCursorItem? _gameCursorItem;
     private protected string? _heldThrowNotice;
@@ -105,7 +105,7 @@ public partial class TerrainViewerApp
         CancelTargetModes("an item was taken");
         PutBackGameCursorItem("another item was taken");
         if (InventoryOpen) EndInventory();
-        PutOnGameCursor(new(item, name, session, CurrentAreaMap, count, count is null ? null : item == SessionHeroGrid.GoldEntity ? GoldPileKind() : facts.Kind), source, worn);
+        PutOnGameCursor(new(item, name, session, CurrentAreaMap, count, count is null ? null : item == SessionHeroGrid.GoldEntity ? GoldPileKind() : facts.Kind, Dragged: source == "hotkey-drag"), source, worn);
         return null;
     }
 
@@ -159,8 +159,22 @@ public partial class TerrainViewerApp
         if (_gameCursorItem is not { } held) return;
         if (!InventoryActive || !ReferenceEquals(held.Owner, _areaSession) || held.Map != CurrentAreaMap) PutBackGameCursorItem("the map changed");
         else if (WorldModal) PutBackGameCursorItem("a window opened");
+        else if (_areaSession!.QueryHeroLife() is not { Status.IsActive: true }) PutBackGameCursorItem("the hero cannot act"); // at the fall itself (0x57CC10)
         else if (_areaSession!.QueryHeroThrowRange(held.Item, held.Count) is null) PutBackGameCursorItem("the hero no longer holds it");
     }
+
+    /// <summary>A mouse release over the bars or the game view with an item on the cursor (<see cref="HeldCursorRelease"/>); true when the item went back. The message window's scroll areas have their own (<see cref="PutBackAtScroll"/>).</summary>
+    private bool GameCursorReleased(bool left, Vector2 at, bool overSlot)
+    {
+        if (_gameCursorItem is not { } held || GameCursorThrowPending || WorldModal || ConversationOpen || AnotherHasTheTurn || GameBarActive && _gameBarPanel!.MessageLog.ScrollAreaAt(at)) return false;
+        var kind = HeldCursorRelease.Decide(held.Count is not null, left, OutsideGameViewWindow(at), overSlot);
+        if (kind == HeldCursorReleaseKind.Drag) _gameCursorItem = held with { Dragged = true };
+        else if (kind == HeldCursorReleaseKind.PutBack) PutBackGameCursorItem("released over the bar");
+        return kind == HeldCursorReleaseKind.PutBack;
+    }
+
+    private bool PutBackAtScroll() { var held = _gameCursorItem is not null; PutBackGameCursorItem("released on the message window"); return held; }
+    private bool GameCursorThrowPending => _gameCursorItem is { } held && HeroRunsHost()?.ThrowRun?.Bottom.Item == held.Item; // the press threw it; the swing's start empties the cursor
 
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>
     private protected void GameCursorRightRelease()
@@ -216,6 +230,7 @@ public partial class TerrainViewerApp
             case AreaHeroThrowRefusal.InFlight: PutBackGameCursorItem("it is still in flight"); return false;
             case AreaHeroThrowRefusal.CannotAct: PutBackGameCursorItem("the hero cannot act"); return false;
         }
+        if (held.Dragged) { _sound.PlayCursorPutBack(held.Item, held.Owner, owner, defaultThrow: false); _gameCursorItem = held = held with { Dragged = false }; } // back, lifted again and thrown by the one press: one sound (0x57E8B0)
         CancelAreaAttack("a throw replaced it");
         CancelTalkApproach("a throw replaced it"); CancelAreaUseApproach("a throw replaced it"); CancelInventoryApproach("a throw replaced it");
         // The throw goal replaces the walk (the hero throws from the cell it stands on).
@@ -338,22 +353,14 @@ public partial class TerrainViewerApp
         { SetHeldThrowNotice($"not thrown: the hero's body has no ART for animation {animation}"); RefreshAreaStatus(); return null; }
         if (!replay && !ChargeHeroAction(owner.QueryHeroThrowCost(), "throw")) { SetHeldThrowNotice(_turnBasedNotice ?? "the throw was refused"); RefreshAreaStatus(); return null; }
         var attack = owner.QueryHeroAttack();
-        var speed = Math.Clamp(attack?.Speed ?? RealTimeCombatRules.MaxStat / 2, 1, RealTimeCombatRules.MaxStat);
-        var weaponSpeed = attack?.WeaponSpeed ?? 0;
-        var weapon = (AttackArtWeapon)Arcanum.Simulation.Equipment.WeaponArtRules.Weapon(_worldActor.Profile.Attack!.Selector);
-        var rate = RealTimeCombatRules.AttackFramesPerSecond(rateTable, weapon, speed, art.RawFramesPerSecond);
-        var clip = new AttackClip(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, weaponSpeed), weapon);
+        var clip = HeroThrowClip.Of(art, _worldActor.Profile.Attack!, rateTable, attack?.Speed, attack?.WeaponSpeed);
         var octant = HeroThrowOctant(session, tile);
         _gameCursorItem = null;
         _throwSwing = new HeroThrowSwing(held, tile, new AreaAttackPlayer(clip, WorldMilliseconds()), action, octant);
         _worldActor.AttackPose = (action, octant, 0);
         GD.Print($"ARC-DEV-182 throw-start item={item} tile={tile.X},{tile.Y} animation={animation} drawn={action} frames={clip.Frames} action={clip.ActionFrame} pause={clip.PauseMs}" + (replay ? " replay" : ""));
         PublishWorldSelection();
-        var moments = RealTimeCombatRules.Schedule(clip);
-        var hit = moments.FirstOrDefault(m => m.Kind == AttackUpdateKind.Hit);
-        var end = moments[^1];
-        var actionMs = (int)Math.Max(1, hit.Kind == AttackUpdateKind.Hit ? hit.AtMs : end.AtMs);
-        return new Arcanum.Simulation.Ai.AiAttackSwing(actionMs, (int)Math.Max(1, end.AtMs - actionMs));
+        return HeroThrowClip.Swing(clip);
     }
 
     /// <summary>The hero's facing octant for a throw at <paramref name="tile"/>: toward the tile, else the facing it has.</summary>
@@ -366,13 +373,6 @@ public partial class TerrainViewerApp
 
     /// <summary>The steps per tick of the projectiles the viewer launched (smoke seam), by launch order.</summary>
     internal readonly List<int> ProjectileStepsForSelfTest = [];
-
-    /// <summary>Appends to a smoke seam list, keeping the newest 256 so normal play never grows it without bound.</summary>
-    private static void RecordForSelfTest<T>(List<T> list, T value)
-    {
-        if (list.Count >= 256) list.RemoveAt(0);
-        list.Add(value);
-    }
 
     /// <summary>The throw goal's action frame (0x42AB90 → 0x4B3C00): the item is thrown through the session. False when the swing is gone or the session refuses.</summary>
     internal bool HeroThrowItem(string item, CellCoord tile)
@@ -494,7 +494,7 @@ public partial class TerrainViewerApp
         // ARC-RENDER-2035 (RH10, 0x4B3C00 → 0x4B3170): the throw's swing, the weapon list's kind 1 on the hero turned to its facing, for a thrown weapon object only (a thrown non-weapon plays none); every throw that was taken, hit or miss,
         // after the refusals above (a refused script or an attack out of ammunition ends before the swing).
         if (thrownWeapon is { } swung)
-            RecordForSelfTest(HeroThrowSwingsForSelfTest, (swung, SpellCasterNow() is { } caster && caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swung,
+            SelfTestLists.Record(HeroThrowSwingsForSelfTest, (swung, SpellCasterNow() is { } caster && caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swung,
                 _throwSwing is { } swinging && swinging.Held.Item == held.Item ? swinging.Octant : _worldActor.Session is AreaGridSession gridNow ? HeroThrowOctant(gridNow, tile) : 0)));
         var (art, unfaced) = HeldThrowArt(held.Item, wearable);
         var hit = thrown.Hit;
@@ -505,7 +505,6 @@ public partial class TerrainViewerApp
         return result;
     }
 
-    // ARC-COMBAT-2435: the reaction to a critical miss of a throw at a location: the self-hit's floaters, the hero's weapon that wore out and its stun (the attacker is the victim, no struck critter).
     // An NPC's cell now (one the AI walked stands on its own cell, ARC-WORLD-092).
     private CellCoord NpcCell(AreaObjectRecord row) => LiveWorldCell(row) is var (x, y) ? new(checked((int)x), checked((int)y)) : default;
 

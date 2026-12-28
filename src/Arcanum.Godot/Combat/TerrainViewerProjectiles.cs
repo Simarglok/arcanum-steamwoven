@@ -238,7 +238,7 @@ public partial class TerrainViewerApp
 
         public void Log(string line) => GD.Print(line);
         public AreaSpellCastMap? CastMap => app._spellCastMap;
-        public void FlightPace(int stepsPerTick) => RecordForSelfTest(app.ProjectileStepsForSelfTest, stepsPerTick);
+        public void FlightPace(int stepsPerTick) => SelfTestLists.Record(app.ProjectileStepsForSelfTest, stepsPerTick);
         public void RunThrownItemScript(AreaProjectile projectile, string item, CellCoord tile, int point, string? target) => app.RunThrownItemScript(projectile, item, tile, point, target);
         public void NpcObjectHit(string shooter, AreaObjectRecord row, AreaObjectAttackTarget? target, SessionObjectAttackResult result, AreaStrikeWeapon? weapon) => app.NpcObjectHit(shooter, row, target, result, weapon);
         public AreaInventoryHost? Inventory => app._inventoryHost;
