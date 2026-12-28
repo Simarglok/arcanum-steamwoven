@@ -103,7 +103,8 @@ public sealed partial class GameSessionOwner
         var created = _inventory.Objects.CreatedObject(at.Code);
         // ARC-WORLD-5752: a companion that died on a map of another number keeps its record and its list on its home map.
         var home = created is null ? BodyHome(map, at.Code) : map;
-        var cell = PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, at.Code) ?? (created is { } held && held.Map == map ? held.Cell : home != map ? CompanionBodyCell(map, at.Code) : null);
+        var cell = PassWorldAs<ISessionBodyWorld>()?.BodyCell(map, at.Code) ?? (created is { } held ? held.Map == map ? held.Cell : null : home != map || ListedWithoutDestroyScript(home, at.Code) ? CompanionBodyCell(map, at.Code) : null);
+        // A body in another window of its home map's number is not the host's either: its cell is the recorded one too, once its list is attached (its items would be lost to the walk else; R6498-1).
         // The body's place is the host's; without it (or when the drop's cell does not fit the packing) the event waits a minute, as an item's decay waits. So does a body away from home whose list cannot be laid down whole here (CanLayAway).
         if (cell is not { } where || !DropCellFits(where) || _revision >= long.MaxValue - 3 || home != map && !CanLayAway(home, at.Code))
         {
@@ -231,13 +232,19 @@ public sealed partial class GameSessionOwner
     private CellCoord? CompanionBodyCell(SessionMapId map, string entity) =>
         QueryMapChange(map, MapChangeKey.ForEntity(entity, CompanionCellProperty)) is { } value ? SessionNpcPlacement.Decode(value)?.World : null;
 
+    // Whether the attached seed of the map lists the NPC and gives it no destroy script (point 2) of its own: what a body the host does not hold needs before it can go.
+    private bool ListedWithoutDestroyScript(SessionMapId home, string entity) =>
+        _inventory.Seeds.TryGetValue(home, out var seed) && seed.Holders.TryGetValue(entity, out var row) && row.Kind == SessionHolderKind.Npc && !row.ScriptPoints.Contains(SessionScriptPoint.Destroy);
+
     /// <summary>
     /// ARC-WORLD-5752: whether the body of a companion away from <paramref name="home"/> can go now with nothing lost: the attached home seed lists it, no destroy script (point 2) of its own has to be asked (the script host does not read the row of a fallen
     /// companion here) and every item of its map data can have a ground record. The record is the hero's (a save restores it only with one) and holds no key ring, so a body that holds one of its map data waits until it is taken (no installed NPC does).
     /// </summary>
     private bool CanLayAway(SessionMapId home, string entity)
     {
-        if (!_inventory.Seeds.TryGetValue(home, out var seed) || !seed.Holders.TryGetValue(entity, out var row) || row.Kind != SessionHolderKind.Npc || row.ScriptPoints.Contains(SessionScriptPoint.Destroy)) return false;
+        if (!ListedWithoutDestroyScript(home, entity)) return false;
+        var seed = _inventory.Seeds[home];
+        var row = seed.Holders[entity];
         return _inventory.Current(seed, row, item => DroppedCell(home, seed, item), added: false).All(item => DestroyedWithBody(seed.Items[item.Entity].Facts) || _hero is not null && item.Facts.Kind.Type switch
         {
             SessionItemType.Gold or SessionItemType.Key => true,
