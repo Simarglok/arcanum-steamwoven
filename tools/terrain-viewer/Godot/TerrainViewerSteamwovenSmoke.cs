@@ -360,6 +360,13 @@ public partial class ViewerToolsApp
                     require(Math.Abs(_camera.PlayHeight - OriginalComposition.ViewHeight * whole) < 1e-6, $"[{tag}] the camera's map-edge clamp uses the play view's height {OriginalComposition.ViewHeight * whole}, got {_camera.PlayHeight}");
                     if (_camera.State.Zoom == 2) require(Math.Abs(virtualWidth / _camera.Camera.Zoom.X - OriginalComposition.ViewWidth) < 1e-3, $"[{tag}] the view is {OriginalComposition.ViewWidth} world pixels wide at the default zoom");
                 }
+                // A text bubble's place lies between the strips, on the whole screen while they are hidden; the regions are counted from the screen's middle in both. (ARC-UI-6572)
+                void BubbleSpaceIs(string when, float top, float height) => require(FloaterLayer().BubbleSpace!() == new AreaBubbleSpace(new(0, top, virtualWidth, height), new(virtualWidth / 2f, virtualHeight / 2f), Rounded: true),
+                    $"[{tag}] a bubble's place {when}: {FloaterLayer().BubbleSpace!()}");
+                BubbleSpaceIs("with the bars", AreaGameBarLayout.TopHeight * whole, 400 * whole);
+                await HdScreenBarsAsync(frames);
+                BubbleSpaceIs("without the bars", 0, virtualHeight);
+                await HdScreenBarsAsync(frames);
                 if (AreaGameWindow() is { } outOfSight)
                     require(outOfSight.Width == OriginalComposition.ViewWidth && outOfSight.Height == OriginalComposition.ViewHeight, $"[{tag}] the out-of-sight window is the fixed 800 x 400, got {outOfSight.Width}x{outOfSight.Height}");
                 // AC2: the strips are sampled with nearest pixels (the virtual screen is reduced to s by the window afterwards); their art nodes inherit it.

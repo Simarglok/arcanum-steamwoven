@@ -101,9 +101,9 @@ public static partial class TerrainViewerSelfTest
     private static void CheckBubblesOverReplies(SubViewport viewport, Rect2 band, float scale, bool hd, string at, Action<bool, string> require)
     {
         Vector2 window = viewport.Size;
-        require(AreaBubbleSpace.Of(window, playViewCentred: true, band) == (hd ? new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), window / 2, Rounded: true) : new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null)), $"the 4:3 pictures take no notice of the replies {at}");
+        require(AreaBubbleSpace.Of(window, playViewCentred: true, band) == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), window / 2, Rounded: true), $"the 4:3 pictures take no notice of the replies {at}");
         var space = AreaBubbleSpace.Of(window, playViewCentred: false, band);
-        if (!hd) { require(space == new AreaBubbleSpace(AreaGameBarPanel.FreeRect(window), null), $"HD Off takes no notice of the replies {at}: {space}"); return; }
+        if (!hd) { require(space == new AreaBubbleSpace(new(Vector2.Zero, window), window / 2, Rounded: true), $"HD Off takes no notice of the replies {at}: {space}"); return; }
         var layer = new AreaFloaterLayer(null) { BubbleSpace = () => space };
         viewport.AddChild(layer);
         try
