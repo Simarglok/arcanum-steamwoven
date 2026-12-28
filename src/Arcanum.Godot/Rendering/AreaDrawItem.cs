@@ -165,7 +165,7 @@ public partial class AreaDrawItem : Node2D
     // when only the transform differs by a whole-pixel camera move; the carried lattice's place is in the view state, so only its textures are read here.
     internal readonly record struct Prepared(ImageTexture Frame, int HdScale, int Pad, AreaLayerMask? Layer, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
         bool Additive, bool Multiply, int Alpha, int WadeRows, Color Ambient, Color AmbientRight, Color? Weight, AreaLatticeBinding? Lattice,
-        ImageTexture? CarryLighter, ImageTexture? CarryDarker, int RelightKind, Vector4? Corners, AreaWallFade Fade, bool Relit, Transform2D Transform, Vector2I Viewport);
+        ImageTexture? CarryLighter, ImageTexture? CarryDarker, RelitSurfaceKind RelightKind, Vector4? Corners, AreaWallFade Fade, bool Relit, Transform2D Transform, Vector2I Viewport);
 
     // The uniform names as engine names, made once: a string argument made and freed a StringName at every call. Made on first use, so the class loads without an engine.
     private static class Uniform
@@ -205,8 +205,8 @@ public partial class AreaDrawItem : Node2D
     internal AreaLatticeBinding? Lattice { get; set; }
     /// <summary>ARC-DEV-335: the carried lights' lattice, or null.</summary>
     internal AreaCarriedBinding? Carried { get; set; }
-    /// <summary>ARC-RES-1978: what the relit look treats this item as (<see cref="AreaRelight.KindNone"/> .. KindCritter); read only while it is on.</summary>
-    internal int RelightKind { get; set; }
+    /// <summary>What the relit look treats this item as (<see cref="RelitTuning"/>); read only while it is on.</summary>
+    internal RelitSurfaceKind RelightKind { get; set; }
     /// <summary>ARC-RENDER-2298: the ambient the relit night weight reads, the item's colour without the carried lights (null: <see cref="Ambient"/>); read only while the relit look is on.</summary>
     internal Color? WeightAmbient { get; set; }
     /// <summary>Shared index rows owned by the canvas. A standalone item (tests, probes)
@@ -317,7 +317,7 @@ public partial class AreaDrawItem : Node2D
                 : relit ? (command.Additive ? RelitAddShader.Value : layered ? RelitLayerShader.Value : RelitNormalShader.Value)
                 : command.Additive ? AddShader.Value : layered ? LayerShader.Value : NormalShader.Value;
             s.Layered = layered;
-            s.RelitState = (relit, -1, -1, false);
+            s.RelitState = (relit, null, -1, false);
             Wear(material);
             material.SetShaderParameter(Uniform.ViewState, view.Texture);
             material.SetShaderParameter(Uniform.BodyAlpha, command.Alpha / 255f);
@@ -359,7 +359,7 @@ public partial class AreaDrawItem : Node2D
         var mode = Lattice is not null || Carried is not null ? 2 : AmbientRight != Ambient ? 1 : 0;
         if (relit && (s.RelitState?.Kind != RelightKind || s.RelitState?.Scale != HdScale || s.RelitState?.Apron != TexturePad > 0))
         {
-            material.SetShaderParameter(Uniform.RelightKind, RelightKind);
+            material.SetShaderParameter(Uniform.RelightKind, (int)RelightKind);
             // ARC-RENDER-2060: an N-times HD frame has N times the texels over the same drawn size, so its luminance steps are 1/N as big: the gradient gain scales with N.
             material.SetShaderParameter(Uniform.RelightScale, HdScale);
             material.SetShaderParameter(Uniform.RelightApron, TexturePad > 0);
@@ -538,7 +538,7 @@ internal sealed class AreaItemState
     internal (AreaWallFade Fade, int Width, bool Flip, int Scale, int Start)? FadeState;
     internal (bool On, Vector4 Corners)? CornerState;
     internal (int Mode, Color Right, AreaLatticeBinding? Lattice, ImageTexture? CarryLighter, ImageTexture? CarryDarker, TerrainRect Rect)? LightState;
-    internal (bool Relit, int Kind, int Scale, bool Apron)? RelitState;
+    internal (bool Relit, RelitSurfaceKind? Kind, int Scale, bool Apron)? RelitState;
     internal bool Layered;
     internal AreaLayerMask? LayerState;
     internal ImageTexture? Mapping;

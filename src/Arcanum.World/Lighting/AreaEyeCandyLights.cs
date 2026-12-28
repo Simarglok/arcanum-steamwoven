@@ -46,6 +46,6 @@ public static class AreaEyeCandyLights
     {
         var sector = new AreaSectorCoordinate(cellX >> 6, cellY >> 6).Packed;
         return new StationaryLight(sector, -1, cellX, cellY, offsetX, offsetY, StationaryLightFlags.NoAnimation, (9u << 28) | ((uint)light.ArtNumber << 19),
-            new AmbientColor(light.Color.R, light.Color.G, light.Color.B), "eye-candy-light") { Owner = owner, Slot = light.Slot };
+            new AmbientColor(light.Color.R, light.Color.G, light.Color.B), "eye-candy-light") { Owner = owner, Slot = light.Slot, SourceKind = LightSourceKind.Magic };
     }
 }

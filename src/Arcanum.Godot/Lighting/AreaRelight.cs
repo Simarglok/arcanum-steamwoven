@@ -1,6 +1,7 @@
 using Arcanum.Data.Lighting;
 using Arcanum.Data.Terrain;
 using Arcanum.Presentation;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -16,7 +17,9 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal static class AreaRelight
 {
-    /// <summary>Lights the shader reads (a 32 x 2 float texture). ARC-RES-2007 culling rule: of the carried, map and synthetic lights, the ones whose disk reaches the shown view are kept
+    /// <summary>The rows of the light texture: place and radius, colour, the surface numbers.</summary>
+    private const int LightRows = 3;
+    /// <summary>Lights the shader reads (a 32 x 3 float texture). ARC-RES-2007 culling rule: of the carried, map and synthetic lights, the ones whose disk reaches the shown view are kept
     /// and the 32 whose centre is nearest the view's centre are uploaded (every light when no view is known); the rest are dropped.</summary>
     internal const int MaxLights = 32;
 
@@ -32,10 +35,7 @@ internal static class AreaRelight
         DelightAdd = 3,
     }
 
-    /// <summary>What an item is, for the normal strength (the shader's <c>relight_kind</c>): 0 not relit (masks, roofs, rings, highlight).</summary>
-    internal const int KindNone = 0, KindGround = 1, KindObject = 2, KindCritter = 3;
-
-    internal readonly record struct Light(float X, float Y, float Radius, Color Colour);
+    internal readonly record struct Light(float X, float Y, float Radius, Color Colour, LightSourceKind Source = LightSourceKind.Room, bool Glow = false);
 
     private static bool _registered;
     private static ImageTexture? _lightTexture;
@@ -50,8 +50,9 @@ internal static class AreaRelight
     private static readonly Light[] LastUploaded = new Light[MaxLights];
     private static int _lastCount;
     private static float _lastHeight = float.NaN;
+    private static RelitTuning? _lastTuning;
     private static readonly List<Light> UploadedList = new(MaxLights);
-    private static readonly StringName ParamsName = new("relight_params"), KindsName = new("relight_kinds");
+    private static readonly StringName ParamsName = new("relight_params");
 
     private static Mode _developerMode = FromEnvironment();
     private static bool _look;
@@ -64,18 +65,18 @@ internal static class AreaRelight
     internal static Mode DeveloperMode => _developerMode;
     /// <summary>ARC-RENDER-2060: the player's relit look is on (a part of HD, ARC-RENDER-2076; the caller decides).</summary>
     internal static bool Look => _look;
-    /// <summary>ARC-RENDER-2060: the energy of the player's look: the night-weighted mode at 1.6 after the experiment ARC-RES-2007 (<c>ARC_RELIGHT_LOOK_STRENGTH</c> overrides it for tuning by eye).</summary>
-    internal static float LookStrength { get; } = FloatFromEnvironment("ARC_RELIGHT_LOOK_STRENGTH", 1.6f);
-    /// <summary>Overall energy of the relit term in a developer mode (0.6 is a mild one); the player's look uses <see cref="LookStrength"/>.</summary>
-    internal static float Strength { get; set; } = FloatFromEnvironment("ARC_RELIGHT_STRENGTH", 0.6f);
+    /// <summary>The numbers by surface and by light source that every mode uses; set only by a smoke or a self-test, which puts them back.</summary>
+    internal static RelitTuning Tuning { get; set; } = RelitTuning.FromEnvironment(RelitTuning.Shipped, OS.GetEnvironment);
+    /// <summary>The factor of the player's look on <see cref="Tuning"/> (<c>ARC_RELIGHT_LOOK_STRENGTH</c> changes it for tuning by eye).</summary>
+    internal static float LookStrength { get; } = FloatFromEnvironment("ARC_RELIGHT_LOOK_STRENGTH", 1f);
+    /// <summary>The factor of a developer mode on <see cref="Tuning"/>; the player's look uses <see cref="LookStrength"/>.</summary>
+    internal static float Strength { get; set; } = FloatFromEnvironment("ARC_RELIGHT_STRENGTH", 1f);
     /// <summary>The energy the shader gets now.</summary>
     private static float EffectiveStrength => _developerMode != Mode.Off ? Strength : LookStrength;
     /// <summary>How much of the baked shading mode <see cref="Mode.DelightAdd"/> flattens (0..1).</summary>
     internal static float Delight { get; set; } = FloatFromEnvironment("ARC_RELIGHT_DELIGHT", 0.35f);
     /// <summary>Light height above the ground in screen pixels (Godot's <c>PointLight2D.height</c>).</summary>
     internal static float Height { get; set; } = FloatFromEnvironment("ARC_RELIGHT_HEIGHT", 48f);
-    /// <summary>How strongly the luminance gradient bends the normal, per kind: ground is nearly flat, objects and critters bend more.</summary>
-    internal static (float Ground, float Object, float Critter) NormalGain { get; set; } = (FloatFromEnvironment("ARC_RELIGHT_GROUND", 0.15f), FloatFromEnvironment("ARC_RELIGHT_OBJECT", 0.5f), FloatFromEnvironment("ARC_RELIGHT_CRITTER", 0.5f));
     /// <summary>Extra synthetic lights (the performance run's 5 or 20): placed by the caller, appended after the real ones.</summary>
     internal static List<Light> Extra { get; } = [];
     /// <summary>ARC-RES-2000: the smoke's frame-time run lights exactly the <see cref="Extra"/> lights (1, 5, 20), with no carried or map light; never set outside a smoke.</summary>
@@ -135,22 +136,29 @@ internal static class AreaRelight
         if ((light.Flags & (StationaryLightFlags.Off | StationaryLightFlags.Dark)) != 0) return null;
         var colour = StationaryLightField.Tint(light, pair);
         return new Light(rect.X + rect.Width / 2f, rect.Y + rect.Height / 2f, Math.Max(rect.Width, rect.Height) / 2f,
-            new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f));
+            new Color(colour.R / 255f, colour.G / 255f, colour.B / 255f), light.SourceKind);
+    }
+
+    // The light as its source kind gives it (a glow has a factor of its own, in the shader); the shader sees only the colour, so the kinds cost it nothing.
+    private static Light Weighed(Light light)
+    {
+        if (light.Glow) return light;
+        var factor = Tuning.Of(light.Source);
+        return factor == 1f ? light : light with { Colour = new Color(light.Colour.R * factor, light.Colour.G * factor, light.Colour.B * factor) };
     }
 
     /// <summary>Registers the global uniforms the relit shaders declare; a shader that uses them must not compile earlier.</summary>
     internal static void EnsureRegistered()
     {
         if (_registered) return;
-        _lightImage = Image.CreateEmpty(MaxLights, 2, false, Image.Format.Rgbaf);
+        _lightImage = Image.CreateEmpty(MaxLights, LightRows, false, Image.Format.Rgbaf);
         _lightTexture = ImageTexture.CreateFromImage(_lightImage);
         RenderingServer.GlobalShaderParameterAdd("relight_lights", RenderingServer.GlobalShaderParameterType.Sampler2D, _lightTexture);
         RenderingServer.GlobalShaderParameterAdd("relight_params", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, 0, 0, 0));
-        RenderingServer.GlobalShaderParameterAdd("relight_kinds", RenderingServer.GlobalShaderParameterType.Vec4, new Vector4(0, 0, 0, 0));
         _registered = true;
     }
 
-    /// <summary>Writes the lights and the parameters the shaders read this frame (cheap: a 64-texel image and two vectors). ARC-RENDER-3127: allocation-free in the steady state.</summary>
+    /// <summary>Writes the lights and the parameters the shaders read this frame (cheap: a small image and a vector). ARC-RENDER-3127: allocation-free in the steady state.</summary>
     internal static void Upload()
     {
         if (!Active) return;
@@ -160,38 +168,44 @@ internal static class AreaRelight
         var n = 0;
         if (!OnlyExtra)
         {
-            for (var i = 0; i < CarriedLights.Count; i++, n++) { var l = CarriedLights[i]; _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, true); }
-            for (var i = 0; i < MapLights.Count; i++, n++) { var l = MapLights[i]; _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, false); }
+            for (var i = 0; i < CarriedLights.Count; i++, n++) { var l = Weighed(CarriedLights[i]); _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, true); }
+            for (var i = 0; i < MapLights.Count; i++, n++) { var l = Weighed(MapLights[i]); _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, false); }
         }
-        for (var i = 0; i < Extra.Count; i++, n++) { var l = Extra[i]; _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, false); }
+        for (var i = 0; i < Extra.Count; i++, n++) { var l = Weighed(Extra[i]); _pool[n] = l; _geometry[n] = new RelightCandidate(l.X, l.Y, l.Radius, false); }
         if (_view is { } view) Selector.Select(_geometry.AsSpan(0, n), true, view.Position.X, view.Position.Y, view.Size.X, view.Size.Y);
         else Selector.Select(_geometry.AsSpan(0, n), false, 0, 0, 0, 0);
         InViewCount = Selector.InView;
         CarriedInViewCount = Selector.CarriedInView;
         var chosen = Selector.Chosen;
-        var changed = chosen.Length != _lastCount || Height != _lastHeight;
+        var changed = chosen.Length != _lastCount || Height != _lastHeight || !ReferenceEquals(Tuning, _lastTuning);
         for (var i = 0; !changed && i < chosen.Length; i++) changed = !Same(_pool[chosen[i]], LastUploaded[i]);
         UploadedList.Clear();
         for (var i = 0; i < chosen.Length; i++) { LastUploaded[i] = _pool[chosen[i]]; UploadedList.Add(LastUploaded[i]); }
         if (changed)
         {
-            _lastCount = chosen.Length; _lastHeight = Height;
+            _lastCount = chosen.Length; _lastHeight = Height; _lastTuning = Tuning;
             _lightImage!.Fill(new Color(0, 0, 0, 0));
             for (var i = 0; i < chosen.Length; i++)
             {
                 var l = LastUploaded[i];
                 _lightImage.SetPixel(i, 0, new Color(l.X, l.Y, Height, l.Radius));
-                _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, 1f));
+                _lightImage.SetPixel(i, 1, new Color(l.Colour.R, l.Colour.G, l.Colour.B, l.Glow ? 1f + Tuning.Glow : 0f));
+            }
+            // The third row holds the numbers of the surface kinds, two texels a kind.
+            for (var kind = RelitSurfaceKind.None; kind <= RelitSurfaceKind.Roof; kind++)
+            {
+                var surface = Tuning.Of(kind);
+                _lightImage.SetPixel((int)kind * 2, 2, new Color(surface.Light, surface.Relief, surface.Bend, surface.Bevel));
+                _lightImage.SetPixel((int)kind * 2 + 1, 2, new Color(surface.Reach, Tuning.Cap, Tuning.Floor, 0f));
             }
             _lightTexture!.Update(_lightImage);
         }
         UploadedCount = chosen.Length;
-        RenderingServer.GlobalShaderParameterSet(ParamsName, new Vector4((float)Current, EffectiveStrength, Delight, Height));
-        RenderingServer.GlobalShaderParameterSet(KindsName, new Vector4(NormalGain.Ground, NormalGain.Object, NormalGain.Critter, chosen.Length));
+        RenderingServer.GlobalShaderParameterSet(ParamsName, new Vector4((float)Current, EffectiveStrength, Delight, chosen.Length));
     }
 
     private static bool Same(Light a, Light b) =>
-        a.X == b.X && a.Y == b.Y && a.Radius == b.Radius && a.Colour.R == b.Colour.R && a.Colour.G == b.Colour.G && a.Colour.B == b.Colour.B;
+        a.X == b.X && a.Y == b.Y && a.Radius == b.Radius && a.Glow == b.Glow && a.Colour.R == b.Colour.R && a.Colour.G == b.Colour.G && a.Colour.B == b.Colour.B;
 
     // The relit shader text is spliced into the Legacy program only for the relit variants; the Legacy programs are never edited.
     // h and a are 3x3 matrices indexed [x][y] of the neighbourhood: luminance (a transparent neighbour takes the centre's, so a silhouette
@@ -199,7 +213,6 @@ internal static class AreaRelight
     internal const string Declarations = """
         global uniform sampler2D relight_lights;
         global uniform vec4 relight_params;
-        global uniform vec4 relight_kinds;
         uniform int relight_kind = 0;
         // ARC-RENDER-2298: the ambient the night weight reads: the item's Legacy ambient without the carried lights (the relit term takes those from the light list itself).
         uniform vec3 relight_weight = vec3(1.0);
@@ -208,11 +221,12 @@ internal static class AreaRelight
         // a texel with a colour at alpha 0 is ground the neighbourhood reads.
         uniform bool relight_apron = false;
         float rl_lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-        void rl_taps(sampler2D tex, ivec2 p, vec4 centre, int stride, out mat3 h, out mat3 a) {
+        // The luminance is read reach texels away (ARC-RENDER-2208: calmer than every grain), the alpha of the bevel stride texels away.
+        void rl_taps(sampler2D tex, ivec2 p, vec4 centre, int reach, int stride, bool edges, out mat3 h, out mat3 a) {
             ivec2 size = textureSize(tex, 0);
             float hc = rl_lum(centre.rgb);
             for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
-                ivec2 q = p + ivec2(x - 1, y - 1);
+                ivec2 q = p + ivec2(x - 1, y - 1) * reach;
                 if (x == 1 && y == 1) { h[x][y] = hc; a[x][y] = centre.a; }
                 else if (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, size))) { h[x][y] = hc; a[x][y] = 0.0; }
                 else {
@@ -221,7 +235,7 @@ internal static class AreaRelight
                     a[x][y] = t.a;
                 }
                 // An N-times HD frame: the silhouette bevel looks N Legacy-pixel-widths less far than in the 1x look unless the alpha taps reach N texels.
-                if (stride > 1 && !(x == 1 && y == 1)) {
+                if (edges && stride != reach && !(x == 1 && y == 1)) {
                     ivec2 r = p + ivec2(x - 1, y - 1) * stride;
                     a[x][y] = (any(lessThan(r, ivec2(0))) || any(greaterThanEqual(r, size))) ? 0.0 : texelFetch(tex, r, 0).a;
                 }
@@ -241,27 +255,37 @@ internal static class AreaRelight
             vec3 tint = light_tint(frag);
             vec3 base = texel.rgb * tint;
             int mode = int(relight_params.x + 0.5);
-            int count = int(relight_kinds.w + 0.5);
+            int count = int(relight_params.w + 0.5);
             if (mode == 0 || relight_kind == 0 || texel.a <= 0.0 || (count == 0 && mode != 3)) return vec4(base, texel.a * alpha);
             vec4 raster = view_raster();
             vec2 world = (frag - raster.xy) / raster.zw;
-            float gain = (relight_kind == 1 ? relight_kinds.x : (relight_kind == 2 ? relight_kinds.y : relight_kinds.z)) * float(max(relight_scale, 1));
-            float bevel = relight_kind == 1 ? 0.0 : 0.6;
+            // The surface: x the light added, y the relief, z the bend of the normal, w the bevel.
+            vec4 surface = texelFetch(relight_lights, ivec2(relight_kind * 2, 2), 0);
+            if (surface.x == 0.0 && surface.y == 0.0 && mode != 3) return vec4(base, texel.a * alpha);
+            vec3 more = texelFetch(relight_lights, ivec2(relight_kind * 2 + 1, 2), 0).xyz;
+            int reach = int(more.x + 0.5);
+            // A step read over more texels is as many times larger on a slope: the gain takes that back.
+            float gain = surface.z * float(max(relight_scale, 1)) / float(max(reach, 1));
+            float bevel = surface.w;
             vec3 sum = vec3(0.0);
+            vec3 glow = vec3(0.0);
             mat3 hh; mat3 aa;
             bool have = false;
             vec3 n = vec3(0.0, 0.0, 1.0);
             // De-light flattens the baked shading everywhere (not only near a light), so the base has no step at a light's edge.
-            if (mode == 3) { rl_taps(tex, p, texel, relight_scale, hh, aa); n = rl_normal(hh, aa, gain, bevel); have = true; }
+            if (mode == 3) { rl_taps(tex, p, texel, reach, relight_scale, bevel > 0.0, hh, aa); n = rl_normal(hh, aa, gain, bevel); have = true; }
             for (int i = 0; i < count; i++) {
                 vec4 l0 = texelFetch(relight_lights, ivec2(i, 0), 0);
-                vec3 c = texelFetch(relight_lights, ivec2(i, 1), 0).rgb;
+                vec4 c = texelFetch(relight_lights, ivec2(i, 1), 0);
                 vec2 d = l0.xy - world;
                 float att = max(1.0 - length(d) / max(l0.w, 1.0), 0.0);
                 if (att <= 0.0) continue;
-                if (!have) { rl_taps(tex, p, texel, relight_scale, hh, aa); n = rl_normal(hh, aa, gain, bevel); have = true; }
+                if (!have) { rl_taps(tex, p, texel, reach, relight_scale, bevel > 0.0, hh, aa); n = rl_normal(hh, aa, gain, bevel); have = true; }
                 vec3 l = normalize(vec3(d, l0.z));
-                sum += c * att * att * max(dot(n, l), 0.0);
+                float lit = max(dot(n, l), 0.0);
+                // A light the original does not hold (its alpha is 1 and the factor) gives all of its own light, any other one only what the surface takes on top.
+                if (c.a > 0.0) glow += c.rgb * (att * att * (c.a - 1.0) * lit);
+                else sum += c.rgb * (att * att * (surface.x * l.z + surface.y * (lit - l.z)));
             }
             if (!have) return vec4(base, texel.a * alpha);
             float w = relight_params.y;
@@ -275,7 +299,12 @@ internal static class AreaRelight
                 float flat_scale = clamp(mean / max(hh[1][1], 0.02), 0.5, 2.0);
                 base = texel.rgb * mix(1.0, flat_scale, relight_params.z) * tint;
             }
-            return vec4(base + texel.rgb * sum * w, texel.a * alpha);
+            // The side turned away from the light: all channels fall by one factor (a warm light taken away by channel would leave blue), at most to the floor, so nothing turns black. The cap holds the other end.
+            vec3 change = texel.rgb * sum * w;
+            float change_lum = rl_lum(change);
+            vec3 shaped = change_lum < 0.0 ? base * max(1.0 + change_lum / max(rl_lum(base), 0.001), more.z) : max(base + change, base * more.z);
+            if (more.y > 0.0) shaped = min(shaped, base * more.y);
+            return vec4(shaped + texel.rgb * glow * w, texel.a * alpha);
         }
         """;
 

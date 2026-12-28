@@ -225,7 +225,7 @@ public static partial class TerrainViewerSelfTest
         var packChunks=terrain.Intersecting(at.X-1500,at.Y-1500,3000,3000).Select(chunk=>HdNearestPack.Chunk(terrain,chunk)).ToArray();
         var root=ViewerAutomatedStorage.TempFolder("arc-hd-layers-");
         var sources=new List<HdFrameSource>();
-        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasSprites=canvas.WorldSpritesFromPack;
+        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasTuning=AreaRelight.Tuning; var wasSprites=canvas.WorldSpritesFromPack;
         var budget=HdDeviceBudget.Ceiling(4);
         var views=0;
         byte[] Read() { using var image=viewport.GetTexture().GetImage(); return image.GetData(); }
@@ -268,7 +268,7 @@ public static partial class TerrainViewerSelfTest
                 if(Differing(legacy,await Legacy(new(two,mixed)))!=0) throw new InvalidOperationException("AREA_OWNER_HD_LAYER_BACK");
                 foreach(var relit in new[]{false,true})
                 {
-                    AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=relit; AreaRelight.Strength=relit?1.6f:wasStrength;
+                    AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=relit; AreaRelight.Strength=relit?1.6f:wasStrength; AreaRelight.Tuning=relit?RelitTuning.Experiment:wasTuning;
                     if(relit) AreaRelight.Extra.Add(new AreaRelight.Light(at.X-150,at.Y-90,1200f,new Color(1f,.8f,.6f)));
                     AreaRelight.SetMode(relit?AreaRelight.Mode.Add:wasMode);
                     canvas.RefreshRelight();
@@ -286,12 +286,12 @@ public static partial class TerrainViewerSelfTest
                     views++;
                 }
                 // The nearest identity of the next zoom is plain: HD chunks hold no apron, so relit they differ from Legacy at borders.
-                AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.SetMode(wasMode); canvas.RefreshRelight();
+                AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.Tuning=wasTuning; AreaRelight.SetMode(wasMode); canvas.RefreshRelight();
             }
         }
         finally
         {
-            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.SetMode(wasMode);
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.Tuning=wasTuning; AreaRelight.SetMode(wasMode);
             canvas.SetVisualProfile(VisualProfile.Legacy,null); canvas.WorldSpritesFromPack=wasSprites; canvas.SetAreaAmbient(null); canvas.RefreshRelight();
             foreach(var source in sources) source.Dispose();
             System.IO.Directory.Delete(root,true);
@@ -304,7 +304,7 @@ public static partial class TerrainViewerSelfTest
         IReadOnlyDictionary<AreaFrameKey,DecodedAreaFrame> frames,SyntheticActor actor,TerrainTextureCache cache,
         IReadOnlyDictionary<AreaVisualKey,AreaAmbientChannel> channels)
     {
-        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasGain=AreaRelight.NormalGain;
+        var wasMode=AreaRelight.DeveloperMode; var wasStrength=AreaRelight.Strength; var wasTuning=AreaRelight.Tuning;
         var lamp=new Arcanum.Data.Lighting.AmbientColor(90,140,230);
         var same=new Arcanum.Data.Lighting.AmbientPair(lamp,lamp); // both channels one colour, so only the layer border itself could show
         var mixed=new Dictionary<AreaVisualKey,AreaAmbientChannel>(channels);
@@ -321,7 +321,7 @@ public static partial class TerrainViewerSelfTest
         try
         {
             canvas.SetStaticVisibilityForReadback(false);
-            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=true; AreaRelight.Strength=1.6f; AreaRelight.NormalGain=(1f,wasGain.Object,wasGain.Critter);
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=true; AreaRelight.Strength=1.6f; AreaRelight.Tuning=RelitTuning.Experiment with { Ground=new(1f,1f,1f,0f,RelitSurface.MaxReach) }; // the widest neighbourhood the look can read
             foreach(var (zoom,level) in new[]{(1f,0),(.5f,1)})
             {
                 var origin=new Vector2(60,100)-new Vector2(0,MathF.Round(2520*zoom));
@@ -356,7 +356,7 @@ public static partial class TerrainViewerSelfTest
                 using var texture=ImageTexture.CreateFromImage(source);
                 var item=new AreaDrawItem
                 {
-                    TextureFilter=CanvasItem.TextureFilterEnum.Nearest,FrameTexture=texture,RelightKind=AreaRelight.KindGround,
+                    TextureFilter=CanvasItem.TextureFilterEnum.Nearest,FrameTexture=texture,RelightKind=RelitSurfaceKind.Ground,
                     Ambient=new(lamp.R/255f,lamp.G/255f,lamp.B/255f),AmbientRight=new(lamp.R/255f,lamp.G/255f,lamp.B/255f),
                     Command=AreaTerrainChunks.Command((x0,y0),level) with
                     {
@@ -379,7 +379,7 @@ public static partial class TerrainViewerSelfTest
         finally
         {
             canvas.Visible=true; canvas.SetAreaAmbient(null);
-            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.NormalGain=wasGain; AreaRelight.SetMode(wasMode);
+            AreaRelight.Extra.Clear(); AreaRelight.OnlyExtra=false; AreaRelight.Strength=wasStrength; AreaRelight.Tuning=wasTuning; AreaRelight.SetMode(wasMode);
             canvas.RefreshRelight(); await settle();
         }
         return views;
