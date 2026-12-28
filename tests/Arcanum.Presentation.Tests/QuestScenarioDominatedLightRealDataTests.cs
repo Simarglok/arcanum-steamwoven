@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Characters;
+using Arcanum.Data.Content;
 using Arcanum.Data.Lighting;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
@@ -62,5 +63,34 @@ public sealed class QuestScenarioDominatedLightRealDataTests
         var (before, after) = (lighting.Local!.LightLevel(stood.X, stood.Y, dark), lighting.Local.WithCarried(frames, [stood]).LightLevel(stood.X, stood.Y, dark));
         Assert.IsTrue(after > before, $"the ground under it is lit: {before} -> {after}");
         Console.WriteLine($"ARC-RENDER-5795 dominated npc proto={LitPrototype} home={home} map={there.MapNumber} level {before} -> {after}");
+    }
+
+    /// <summary>The same NPC, handed a lamp of the installed data that it wears, is dark once the hero has it back, not lit by its saved light again; also after a load (ARC-RENDER-6242, 0x467CB0, 0x467E80).</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(15090, CarriedLightSize.Medium)]
+    [DataRow(15092, CarriedLightSize.Large)]
+    public void A_lit_npc_that_wore_a_lamp_and_gave_it_back_is_dark(int lampPrototype, CarriedLightSize size)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var cave = QuestWorld.Open(root, Cave, QuestWorld.MapStart(root, Cave), premade: "human-male");
+        var row = cave.Area.Snapshot.Objects.First(o => o.PrototypeNumber == LitPrototype && o.Scope == AreaScope.Core && o.WorldX is not null);
+        Assert.IsNotNull(ObjectLightReader.CritterPrimary(row), "it has a light of its own");
+        var entity = AreaConversationState.EntityId(row);
+        cave.StartAi();
+        cave.Frames(1);
+        var session = cave.Session;
+        // The restock host the viewer gives its events, with the wear check over the installed art; the kit's own events have none.
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var restock = new AreaRestockHost(session, cave.Inventory, cave.Barter, new QuestScenarioNpcEncumbranceRealDataTests.Offscreen(), new AreaExtraArt(stack).CritterArtExists);
+        var events = new AreaEventWorld(() => cave.Combat, () => null, restock: () => restock, itemScripts: () => cave.Inventory.ItemScripts(session));
+        var lamp = cave.Give(lampPrototype);
+        Assert.AreEqual(GameSessionFailure.None, session.GiveItemToNpc(session.Version, entity, lamp, _ => SessionInsertVerdict.Accepted).Failure);
+        Assert.IsNull(events.NpcLight(entity), "the lamp is in its pack: the saved light stands");
+        Assert.AreEqual(GameSessionFailure.None, session.RewieldNpc(session.Version, entity, true, events).Failure);
+        Assert.AreEqual(size, events.NpcLight(entity), "it wears the lamp");
+        Assert.AreEqual(GameSessionFailure.None, session.TakeItemFromNpc(session.Version, entity, lamp, _ => SessionInsertVerdict.Accepted, unwield: true).Failure);
+        Assert.AreEqual(CarriedLightSize.None, events.NpcLight(entity), "dark, not its saved light");
+        var saved = GameSessionSnapshotCodec.TryDecode(GameSessionSnapshotCodec.Encode(session.Capture()));
+        CollectionAssert.Contains(saved.Snapshot!.Inventory.NpcWornLight.ToArray(), entity, "the save keeps it");
     }
 }

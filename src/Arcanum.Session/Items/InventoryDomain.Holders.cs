@@ -43,6 +43,7 @@ internal sealed partial class InventoryDomain
     {
         _npcWorn.Remove(entity);
         _npcBodyArt.Remove(entity);
+        _npcWornLight.Remove(entity);
         _holderSlots.Remove(entity);
     }
 

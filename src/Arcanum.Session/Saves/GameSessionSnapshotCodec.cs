@@ -87,7 +87,7 @@ public static partial class GameSessionSnapshotCodec
     // generated-once containers; ARC-WORLD-103 (schema 57): the dressed NPCs' worn items. The junk piles (schema 46), the pools of blood (schema 58) and the number marks (schema 60)
     // were inventory fields until schema 61 moved them to the objects section (ARC-DEV-091).
     private static readonly string[] InventoryFields = ["gold", "kit", "pc", "made", "npcs", "placed", "ammo", "given", "piles", "scriptSlots", "weights",
-        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops", "npcBodyArt"];
+        "identified", "lastDiscardedMade", "grid", "generated", "npcWorn", "itemFields", "holderSlots", "lastDrops", "npcBodyArt", "npcWornLight"];
     // ARC-SCRIPT-1279 (schema 94): the item fields scripts wrote.
     private static readonly string[] ItemFieldFields = ["entity", "writtenStart", "displayFlipped"];
     // ARC-RES-1441 (schema 95): the arranged slots of seed holders.
@@ -691,6 +691,10 @@ public static partial class GameSessionSnapshotCodec
             // ARC-RENDER-4176 (schema 110): the NPCs whose body-armour slot the session changed, in ordinal order.
             w.WriteStartArray("npcBodyArt");
             foreach (var npc in snapshot.Inventory.NpcBodyArt) w.WriteStringValue(npc);
+            w.WriteEndArray();
+            // The NPCs that wore a light item, in ordinal order (ARC-RENDER-6242, schema 116).
+            w.WriteStartArray("npcWornLight");
+            foreach (var npc in snapshot.Inventory.NpcWornLight) w.WriteStringValue(npc);
             w.WriteEndArray();
             w.WriteEndObject();
 
@@ -2366,15 +2370,21 @@ public static partial class GameSessionSnapshotCodec
             lastDrops[i] = new(entity, new(Int(row["x"], path + ".x", 0, (1 << 24) - 1), Int(row["y"], path + ".y", 0, (1 << 24) - 1)));
         }
         // ARC-RENDER-4176: the NPCs whose body art the hooks wrote, by entity in strictly ascending ordinal order (which entities may carry one is the owner's restore).
-        var bodyArtRows = Array(f["npcBodyArt"], p + ".npcBodyArt", SessionInventoryState.MaxNpcWorn);
-        var npcBodyArt = new string[bodyArtRows.Length];
-        for (var i = 0; i < bodyArtRows.Length; i++)
+        // ARC-RENDER-6242: the NPCs that wore a light item, in the same form.
+        string[] Marks(string field)
         {
-            npcBodyArt[i] = Entity(bodyArtRows[i], $"{p}.npcBodyArt[{i}]");
-            if (i > 0 && string.CompareOrdinal(npcBodyArt[i - 1], npcBodyArt[i]) >= 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, $"{p}.npcBodyArt[{i}]");
+            var rows = Array(f[field], $"{p}.{field}", SessionInventoryState.MaxNpcWorn);
+            var marks = new string[rows.Length];
+            for (var i = 0; i < rows.Length; i++)
+            {
+                marks[i] = Entity(rows[i], $"{p}.{field}[{i}]");
+                if (i > 0 && string.CompareOrdinal(marks[i - 1], marks[i]) >= 0) throw new DecodeException(SnapshotDecodeFailure.NotCanonical, $"{p}.{field}[{i}]");
+            }
+            return marks;
         }
+        var (npcBodyArt, npcWornLight) = (Marks("npcBodyArt"), Marks("npcWornLight"));
         return new(gold, kit, pc, made, npcs, placed, ammo, given, piles, scriptSlots, weights, identified,
-            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops, NpcBodyArt = npcBodyArt };
+            Int(f["lastDiscardedMade"], p + ".lastDiscardedMade", 0, int.MaxValue), grid, generated, npcWorn) { ItemFields = itemFields, HolderSlots = holderSlots, LastDrops = lastDrops, NpcBodyArt = npcBodyArt, NpcWornLight = npcWornLight };
     }
 
     // ARC-DEV-091 (MIG6d-3, schema 61): the created objects the directory records, in the order they were made; the owner's restore checks the rest.
