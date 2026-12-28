@@ -293,7 +293,7 @@ A plan goes round a trap its walker knows when the detour costs less: a step ont
   and the drawing of a spotted trap object (the area data resolves no body for a don't-draw
   object yet).
 - The shooter list's exact rectangle around the triggerer (TT12); the floating line and the eye candy of a fired run, and the damage effect (TT14),
-  are the host's presentation. The eye candy entries that only sound (30002, 30003) are played (ARC-UI-5865), those with a picture not yet ([#6243](https://github.com/Simarglok/arcanum-steamwoven/issues/6243)).
+  are the host's presentation. The eye candy of a fired run is played as TT8 orders it: the triggerer's entry with its sound before the victims are handled (`AreaEyeCandyHost.PlayTrapFired`, which also stops the spotted mark), a victim's after its own effect (`SessionSpellCaster.TrapVictimHandled`, `PlayTrapVictim`). In the installed list 30001 and 30004..30006 have a picture on the triggerer, 30001 and 30004 one on each victim; 30002 and 30003 only sound (`SpellEyeCandyRealDataTests`). Smoke: the traps of the stage `script-eye-candy`.
 - The multiplayer per-player lists. (Trap devices the player places: [placed devices](trap-device-runtime.md).)
 
 ## Census of Bessie Toone's mine (ARC-WORLD-4190)
