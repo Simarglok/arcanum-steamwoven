@@ -187,9 +187,9 @@ public partial class LauncherPanel : CanvasLayer
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
         _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdLookRequested?.Invoke(index, _hd.StripGlow));
         // At the end of the zoom row, which shows only with HD On: a row of its own does not fit 1280x800. (ARC-UI-5807)
-        _stripGlow = new CheckBox { Name = "HdStripGlow", Text = "Glowing lamps and columns", Modulate = dark, TooltipText = "The experience lamps and the health and fatigue columns light the strip around them, and their levels move smoothly." };
+        _stripGlow = new CheckBox { Name = "HdStripGlow", Text = "Lamp glow", Modulate = dark, TooltipText = "The experience lamps and the health and fatigue columns light the strip around them, and their levels move smoothly." };
         _stripGlow.Toggled += on => { if (!_rendering) HdLookRequested?.Invoke(_hd.WorldZoom, on); };
-        _hdZoom.AddChild(new Control { Name = "HdStripGlowGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hdZoom.AddChild(new Control { Name = "HdStripGlowGap", CustomMinimumSize = new Vector2(24, 0) });
         _hdZoom.AddChild(_stripGlow);
         // ARC-UI-4332: the face of the HD interface's text of the original's Flare12 (art 229), a drop-down at the end of the HD pack row (a row of its own, or six buttons, did not fit 1280x800 with HD On);
         // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
@@ -199,7 +199,7 @@ public partial class LauncherPanel : CanvasLayer
         foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
         _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
         _hdPack.AddThemeConstantOverride("separation", 4);
-        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(24, 0) });
         _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
@@ -210,7 +210,7 @@ public partial class LauncherPanel : CanvasLayer
         };
         _monitor.ItemSelected += index => { if (!_rendering) MonitorRequested?.Invoke(_monitors.Lines[(int)index].Choice); };
         _hd1.AddThemeConstantOverride("separation", 4);
-        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hd1.AddChild(new Control { Name = "MonitorGap", CustomMinimumSize = new Vector2(24, 0) });
         _hd1.AddChild(_monitorLabel); _hd1.AddChild(_monitor);
         _hdNote = Line(new Color(.3f, .3f, .3f));
         // ARC-UI-3453: the two start options share one row, so the screen still fits 1280x800 with HD On (ARC-UI-3432).

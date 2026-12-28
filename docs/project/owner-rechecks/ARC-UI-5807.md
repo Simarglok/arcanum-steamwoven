@@ -1,6 +1,6 @@
 ## ARC-UI-5807 — the glow of the bottom strip's lamps and columns (2026-12-28)
 
-A trial, off by default: the launcher's World zoom row (shown with HD On) has the box "Glowing lamps and columns" (issue #5807).
+A trial, off by default: the launcher's World zoom row (shown with HD On) has the box "Lamp glow" (issue #5807).
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
