@@ -98,7 +98,7 @@ The words are set after the painting with `tools/steamwoven_ui/item_lettering.py
 ## One drawing, several pictures
 
 - **Palettes.** The change between the two palettes is taken from the original's pixels round each place, those of the master pixel's own colour first, so a border stays sharp. Checked on 62 variants of the game with the original enlarged as the master: all pass, the largest colour distance is 1.5. Signs that only another palette shows are found in all palettes of the item together and drawn as strokes; a few lone green pixels, slips of the original's palette, are left out; green that is drawn stays. A palette without colour (silver) gives a picture without colour.
-- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
+- **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 19 stay, eleven with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
 ## Files
@@ -128,7 +128,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/` and `archive/ARC-UI-6189/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/` and `archive/ARC-UI-6192/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -141,6 +141,9 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | One-handed swords, part 1 ([#6187](https://github.com/Simarglok/arcanum-steamwoven/issues/6187)) | 16 and a second colour of 4: 15 drawn, the inventory 79 from the inventory 64, the colours by rule | none |
 | One-handed swords, part 2 ([#6188](https://github.com/Simarglok/arcanum-steamwoven/issues/6188)) | 16: 74 by the pilot in three colours, 14 drawn; a second colour of the inventory 72 by rule | none |
 | Two-handed swords ([#6207](https://github.com/Simarglok/arcanum-steamwoven/issues/6207)) | 26: 24 drawn, the worn 142 and 153 refused | none |
+| Chain mail, part 2 ([#6192](https://github.com/Simarglok/arcanum-steamwoven/issues/6192)) | 16: 10 drawn, 6 by rule or script | none |
+| Plate armour ([#6198](https://github.com/Simarglok/arcanum-steamwoven/issues/6198)) | 23: 3 by the pilot, 7 drawn, 13 by rule or script | none |
+| Jackets and undershirts ([#6193](https://github.com/Simarglok/arcanum-steamwoven/issues/6193)) | 23: 11 drawn, 12 by rule | none |
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
@@ -177,3 +180,11 @@ Leather armour and chain mail:
 - **A texture the painter does not give** was added by scripts of the task and named on the sheet: the raised grain of the dark hide 2058 (drawn as scratches at first), the scales of the dragon hide 2049, the pebble grain of the mystic leather 2055, the black net under the straps of 2052 to 2054. A mesh of the net is open only where the original is open.
 - **Second colours need two curves**: one light-to-colour curve for the whole picture left blue in the buckles and orange seams; leather and trim were told apart by their hue and each got its own.
 - **Copper and gold cords on mail** turn grey when the picture is pulled to the original's colour; their own colour was put back after it.
+
+Chain mail part 2, plate and jackets:
+
+- **Moderation** refused none; 29 requests for 28 drawn pictures.
+- **A small part keeps every small detail of the original**: the painter gave the gear clasp of the oiled mail 2070 a simpler middle than the game's, so it was redrawn by a script of the task and made 2071 with it.
+- **A lace drawn by a script looks like a flat pretzel**: the bows of 2022, of the inventory 2025 and of the inventory 2031 are the painted bow of the worn 2028, scaled and coloured.
+- **Glints cut off at a ceiling turn flat**: bright spots are pressed together softly, with the mean of the picture kept.
+- **Emblems and signs on plate** are taken off or put on by a script after the recolour: 2136 is the plate 2086 without its emblem; 2128, 2130 and 2131 are 2126 with the light, stars and signs of their own.
