@@ -84,4 +84,7 @@ public sealed partial class GameSessionOwner
         else if (result.Verdict is { } verdict) NoteItemRefused(verdict);
         return result;
     }
+
+    /// <summary>The message of a hero's item an NPC did not take in a dialog (the original tells the end that is the PC): the NPC's insert check's 101 or 102, the remove check's 111; none for a transfer script that declined it.</summary>
+    internal void NoteHandoverRefused(InventoryMutationResult refused) => NoteHeroTransferRefusal(refused);
 }

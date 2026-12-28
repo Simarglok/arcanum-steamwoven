@@ -112,7 +112,7 @@ internal sealed class InstalledCompanions
     private static SessionWearableItem? Weapon(int number, CombatFields fields) =>
         SessionEquipmentFacts.Wearable(new(SessionItemType.Weapon, number, fields.Object.Name, fields.Object.Description), fields);
 
-    private static AreaObjectRecord Effective(WorldObject instance, WorldObject prototype, int index)
+    internal static AreaObjectRecord Effective(WorldObject instance, WorldObject prototype, int index)
     {
         static AreaFieldValue Value(int slot, WorldFieldValue v, AreaValueOrigin origin) =>
             new(slot, (AreaPresence)((int)v.Presence + 1), origin, v.Number, v.Elements.Select(e => new AreaSparseElement(e.Key, e.Words)).ToArray(), v.Fingerprint);
