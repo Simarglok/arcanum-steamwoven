@@ -13,6 +13,7 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
     private PanelContainer _panel = null!;
     private VBoxContainer _rows = null!;
     private readonly List<Control> _controls = new();
+    private Control _visualToggle = null!;
     private int _selected;
     private Label _status = null!;
     private bool _binding;
@@ -104,6 +105,7 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
         _lighting = new Label { Name = "PaletteLighting", AutowrapMode = TextServer.AutowrapMode.WordSmart }; _rows.AddChild(_lighting);
         // ARC-UI-006: the one HD setting, Off/On (also the H key; ARC-UI-2174); the switch commits once the visible frames are ready.
         AddAction("HD Off/On (H)", () => VisualToggleRequested?.Invoke());
+        _visualToggle = _controls[^1];
         _visual = new Label { Name = "PaletteVisual", AutowrapMode = TextServer.AutowrapMode.WordSmart }; _rows.AddChild(_visual);
         // ARC-WORLD-020: the original's Always Run option (Num Lock and Ctrl act on top of it).
         AddAction("Always Run on/off", () => AlwaysRunToggleRequested?.Invoke());
@@ -188,7 +190,8 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
     public void SetSummary(string text) => _summary.Text = "Diagnostic summary: " + text;
     public void SetActionStatus(string text) => _actionStatus.Text = text;
     public void SetLightingStatus(string text) => _lighting.Text = text;
-    public void SetVisualStatus(string text) => _visual.Text = text;
+    /// <summary>The line on the look; its action shows only in a run that may switch HD. (ARC-UI-6534)</summary>
+    public void SetVisualStatus(string text, bool switchOffered) { _visual.Text = text; _visualToggle.Visible = switchOffered; }
     public void SetGaitStatus(string text) => _gait.Text = text;
     public void SetSoundStatus(string text) => _sound.Text = text;
     /// <summary>ARC-UI-044: shows the three volume settings without reporting a change.</summary>
@@ -234,6 +237,8 @@ public partial class DiagnosticInputSettingsPanel : CanvasLayer
     {
         SynchronizeSelection();
         _selected = Math.Clamp(_selected + direction, 0, _controls.Count - 1);
+        // The one row that can be hidden is never the first or the last.
+        if (!_controls[_selected].Visible) _selected += direction < 0 ? -1 : 1;
         var control = _controls[_selected];
         if (control is SpinBox spin) spin.GetLineEdit().GrabFocus(); else control.GrabFocus();
     }

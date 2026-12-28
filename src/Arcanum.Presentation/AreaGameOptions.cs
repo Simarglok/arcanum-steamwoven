@@ -210,12 +210,12 @@ public sealed record AreaGameSettings
 
     public bool AutoAttack { get; init; }
 
-    /// <summary>ARC-UI-2174: the one HD setting (default off; launcher row HD Off/On, the H key, the palette action): the interface art and fonts draw their HD
+    /// <summary>ARC-UI-2174: the one HD setting (default off; only the launcher's HD row saves it, H and the palette action change it for their run): the interface art and fonts draw their HD
     /// redraws and the relit lighting is on, together. The name is the earlier interface switch (ARC-UI-095); the saved line is <c>hd</c>.</summary>
     public bool HdInterface { get; init; }
 
-    /// <summary>The lamps and columns of the bottom strip glow and their levels move smoothly in the Steamwoven look (default off; the settings line is <c>strip glow</c>). (ARC-UI-5807)</summary>
-    public bool StripGlow { get; init; }
+    /// <summary>The settings of the launcher's tab "HD effects": the glow of the bottom strip and the light of the world. (ARC-UI-5807, ARC-UI-6538)</summary>
+    public HdEffects HdEffects { get; init; } = HdEffects.Defaults;
 
     /// <summary>ARC-UI-3059: the world's zoom in the Steamwoven look, in whole steps: 0 = automatic (the highest step the window offers), else 1 to 4 (a step above the window's cap reads as the cap, see <see cref="SteamwovenWorldZoom"/>).
     /// Read only while the Steamwoven look is on; the settings line is <c>world zoom</c>.</summary>

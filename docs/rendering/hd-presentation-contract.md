@@ -263,7 +263,7 @@ profile loads in either profile.
 **Implementation (ARC-UI-006).** The rules above are implemented as written; these points
 settle what they leave open, without changing a rule:
 
-- The diagnostic key is `H` without modifiers while the world owns input; the setting is the
+- The key is `H` without modifiers, only in a run started with HD On (ARC-UI-6534); the setting is the
   palette action "HD Off/On (H)". Both request the other profile than the pending one,
   else the active one, so a second press during a pending switch is the cancel of step 1.
 - A request equal to the profile already pending is a no-op, like one equal to the active
@@ -275,8 +275,8 @@ settle what they leave open, without changing a rule:
 - A map change during a pending switch drops its decodes (step 6) and keeps the request, which
   commits on the new map's view. While a reload or failure has cleared the scene nothing is
   visible, so a pending request commits at once; the next view's frames load lazily.
-- Step 2's store is `VisualProfileSettingsStore` with the test override
-  `VISUAL_PROFILE_TEST_PATH`; an automated run (self-test, native smoke) without it neither reads
+- Step 2 saves nothing (ARC-UI-6534): only the launcher saves the HD value, a switch in the game is for its run, and a run started with HD Off has none. The settings file's
+  test override is `GAME_SETTINGS_TEST_PATH`; an automated run (self-test, native smoke) without it neither reads
   nor writes the file and starts `Legacy`. The ARC-RENDER-014 environment selection
   (`ARC_HD_PACK`, `ARC_VISUAL_PROFILE`) still overrides the saved profile for that run and is
   not saved.

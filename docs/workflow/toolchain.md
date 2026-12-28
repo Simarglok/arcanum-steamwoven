@@ -460,7 +460,7 @@ history held about 500 runs of such copies of one template).
   fails its start (exit 125); the self-test keeps the default start lines.
 - **Own settings and environment.** Each smoke gets its own folder in a fresh `arcanum-smoke-*` folder under the system
   temporary folder, with every settings file pointed into it (`ALWAYS_RUN`, `AUDIO_VOLUMES`, `GAME_SETTINGS`,
-  `LAUNCHER_SETTINGS`, `VISUAL_PROFILE`, `WORLD_DIAGNOSTIC_SETTINGS`, `WORLD_DIAGNOSTIC_ZOOM` `_TEST_PATH`); the
+  `LAUNCHER_SETTINGS`, `WORLD_DIAGNOSTIC_SETTINGS`, `WORLD_DIAGNOSTIC_ZOOM` `_TEST_PATH`); the
   folder is removed after every run, also a failed or stopped one ([ARC-DEV-6400](local-data.md#our-entries-in-the-temporary-folder-arc-dev-6400)), and kept only with `--keep-settings`
   (as `arcanum-smoke-kept-*`; its user removes it); the viewer's own temporary files lie in it too (`ARCANUM_VIEWER_TEMP`). The owner's variables
   (`DAT_ROOT`, `ARC_*`, `ARCANUM_*` except the queue's own, the settings paths) are dropped from the viewer's

@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Input;
 using Arcanum.Presentation.Audio;
@@ -26,7 +27,7 @@ public sealed class ViewerSettingsConfigTests
 
     private static readonly AreaGameSettings Chosen = new(2, true, false)
     {
-        FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, StripGlow = true, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
+        FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdEffects = new() { Glow = true, Strength = StripGlowStrength.Strong, Lamps = false, HealthColumn = false, FatigueColumn = false, SmoothLevels = false, GroundLight = RelitLook.Brighter, ObjectLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter }, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
         Pad = PadScheme.Pointer, Touch = TouchScheme.Off, Prompts = PromptStyle.SteamDeck,
     };
 
@@ -93,7 +94,7 @@ public sealed class ViewerSettingsConfigTests
     public void The_game_settings_round_trip_as_lines_and_a_missing_file_reads_the_defaults()
     {
         var text = ArcanumConfig.Format(ViewerSettingsConfig.GameChanges(Chosen).Select(change => new ArcanumConfigEntry(change.Name, change.Value!)));
-        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nstrip glow=1\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n"
+        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nworld zoom=auto\nstrip glow=1\nstrip glow strength=strong\nstrip glow lamps=0\nstrip glow health=0\nstrip glow fatigue=0\nstrip glow smooth=0\nhd light ground=c\nhd light objects=b\nhd light people=c\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\npad scheme=pointer\ntouch scheme=off\nprompt style=steamdeck\n"
             + "pad pause=1\npad holds=hold\nleft stick deadzone=5\nleft stick sensitivity=5\nright stick deadzone=5\nright stick sensitivity=5\n", text);
         var read = Lines(text);
         Assert.AreEqual(Chosen, ViewerSettingsConfig.ReadGame(read));
@@ -188,10 +189,6 @@ public sealed class ViewerSettingsConfigTests
         Assert.IsFalse(ViewerSettingsConfig.ReadHd(Lines("hd=0\n")));
         Assert.IsFalse(ViewerSettingsConfig.ReadHd(Lines("hd=sepia\n")));
         Assert.IsFalse(ViewerSettingsConfig.ReadHd(Lines("")));
-        Assert.IsTrue(ViewerSettingsConfig.HasHd(Lines("hd=0\n")));
-        Assert.IsFalse(ViewerSettingsConfig.HasHd(Lines("visual profile=hd\n")));
-        Assert.AreEqual("1", ViewerSettingsConfig.HdChanges(true).Single().Value);
-        Assert.AreEqual("hd", ViewerSettingsConfig.HdChanges(false).Single().Name);
 
         // The migration of an older file: with no `hd` line the earlier `hd interface` line is the value (On only when it was 1); `visual profile` is ignored, so HD graphics alone never turns HD on;
         // an `hd` line wins over the earlier ones; the old lines are neither read nor changed.
@@ -201,7 +198,6 @@ public sealed class ViewerSettingsConfigTests
         Assert.IsFalse(ViewerSettingsConfig.ReadHd(Lines("visual profile=hd\n")));
         Assert.IsFalse(ViewerSettingsConfig.ReadHd(Lines("hd=0\nhd interface=1\nvisual profile=hd\n")), "the hd line wins");
         Assert.IsTrue(ViewerSettingsConfig.ReadHd(Lines("hd=1\nhd interface=0\n")));
-        Assert.IsTrue(ViewerSettingsConfig.HasHd(Lines("hd interface=0\n")), "an old file with only hd interface holds a saved value");
         Assert.IsTrue(ViewerSettingsConfig.ReadGame(Lines("hd interface=1\ngenerated interface=1\n")) is { HdInterface: true }, "the retired generated interface line is ignored (ARC-UI-3142)");
         Assert.IsTrue(ViewerSettingsConfig.ReadGame(Lines("visual profile=hd\ngenerated interface=1\n")) is { HdInterface: false }, "a visual profile line alone does not turn HD on");
         Assert.IsFalse(ViewerSettingsConfig.GameChanges(Chosen).Any(change => change.Name == ViewerSettingsConfig.GeneratedInterfaceLine), "ARC-UI-3142: the retired line is not written");
@@ -222,6 +218,18 @@ public sealed class ViewerSettingsConfigTests
     }
 
     [TestMethod]
+    public void The_effects_of_HD_keep_the_old_switch_and_read_anything_else_as_their_defaults()
+    {
+        Assert.AreEqual(HdEffects.Defaults, ViewerSettingsConfig.ReadGame(Lines("")).HdEffects);
+        Assert.IsTrue(HdEffects.Defaults is { Glow: false, Strength: StripGlowStrength.Medium, Lamps: true, HealthColumn: true, FatigueColumn: true, SmoothLevels: true,
+            GroundLight: RelitLook.OriginalLike, ObjectLight: RelitLook.OriginalLike, PeopleLight: RelitLook.OriginalLike }, "the looks the owner accepted");
+        Assert.AreEqual(HdEffects.Defaults with { Glow = true }, ViewerSettingsConfig.ReadGame(Lines("strip glow=1\n")).HdEffects, "a file of the build before the tab");
+        Assert.AreEqual(HdEffects.Defaults, ViewerSettingsConfig.ReadGame(Lines("strip glow=yes\nstrip glow strength=2\nstrip glow lamps=\nstrip glow smooth=no\nhd light ground=d\nhd light people=1\n")).HdEffects);
+        Assert.AreEqual(HdEffects.Defaults with { Strength = StripGlowStrength.Weak, GroundLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter },
+            ViewerSettingsConfig.ReadGame(Lines("strip glow strength=weak\nhd light ground=b\nhd light people=C\n")).HdEffects);
+    }
+
+    [TestMethod]
     public void Every_group_and_the_launcher_live_in_one_file_and_a_save_changes_its_own_lines_only()
     {
         var path = Path.Combine(_root, "user", ArcanumConfig.FileName);
@@ -229,7 +237,6 @@ public sealed class ViewerSettingsConfigTests
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.GameChanges(Chosen)));
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.AudioChanges(new AudioVolumes(1, 2, 3))));
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.AlwaysRunChanges(true)));
-        Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsConfig.HdChanges(true)));
         Assert.AreEqual(LauncherSettingsSaveStatus.Saved, LauncherSettingsFile.Save(path, launcher));
         CollectionAssert.AreEqual(new[] { ArcanumConfig.FileName }, Directory.EnumerateFiles(Path.GetDirectoryName(path)!).Select(Path.GetFileName).ToArray(), "one file, no other");
 
@@ -263,7 +270,7 @@ public sealed class ViewerSettingsConfigTests
         Assert.AreEqual(ArcanumConfigSaveStatus.Saved, ArcanumConfig.Save(path, ViewerSettingsMigration.Import(legacy)));
         var read = ArcanumConfig.Read(path);
         // The old file knew no controller lines and no combat taunts line (ARC-AI-1527) and no violence filter or brightness line (ARC-UI-1737): they come in at their defaults (Off, Off, Auto; taunts on; filter off; brightness 0).
-        Assert.AreEqual(Chosen with { StripGlow = false, FastTurnBased = false, Pad = PadScheme.Off, Touch = TouchScheme.Off, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
+        Assert.AreEqual(Chosen with { HdEffects = HdEffects.Defaults, FastTurnBased = false, Pad = PadScheme.Off, Touch = TouchScheme.Off, Prompts = PromptStyle.Auto, CombatTaunts = true, ViolenceFilter = false, Brightness = 0, TextDuration = 6, AutoSwitchWeapons = false, FollowerSkills = true }, ViewerSettingsConfig.ReadGame(read));
         Assert.AreEqual(new AudioVolumes(4, 0, 10), ViewerSettingsConfig.ReadAudio(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadAlwaysRun(read));
         Assert.IsTrue(ViewerSettingsConfig.ReadHd(read), "the game file hdInterface is the HD value");

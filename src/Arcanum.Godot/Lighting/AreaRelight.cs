@@ -67,6 +67,18 @@ internal static class AreaRelight
     internal static bool Look => _look;
     /// <summary>The numbers by surface and by light source that every mode uses; set only by a smoke or a self-test, which puts them back.</summary>
     internal static RelitTuning Tuning { get; set; } = RelitTuning.FromEnvironment(RelitTuning.Shipped, OS.GetEnvironment);
+    private static (RelitLook Ground, RelitLook Objects, RelitLook People) _chosen;
+
+    /// <summary>Takes the player's looks of the three groups into <see cref="Tuning"/> when they are others than before, and says whether they were. (ARC-UI-6538)</summary>
+    internal static bool Choose(Arcanum.Presentation.Hud.HdEffects effects)
+    {
+        var looks = (effects.GroundLight, effects.ObjectLight, effects.PeopleLight);
+        if (looks == _chosen) return false;
+        _chosen = looks;
+        Tuning = RelitTuning.FromEnvironment(RelitTuning.For(looks.GroundLight, looks.ObjectLight, looks.PeopleLight), OS.GetEnvironment);
+        return true;
+    }
+
     /// <summary>The factor of the player's look on <see cref="Tuning"/> (<c>ARC_RELIGHT_LOOK_STRENGTH</c> changes it for tuning by eye).</summary>
     internal static float LookStrength { get; } = FloatFromEnvironment("ARC_RELIGHT_LOOK_STRENGTH", 1f);
     /// <summary>The factor of a developer mode on <see cref="Tuning"/>; the player's look uses <see cref="LookStrength"/>.</summary>
