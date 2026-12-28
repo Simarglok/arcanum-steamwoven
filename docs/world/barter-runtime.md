@@ -119,7 +119,7 @@ text of each goes to `AreaBarterText.Message` (the diagnostic window) and the lo
 | The merchant's slot, any other occupant, a transfer script's refusal | none |
 | A right-released ware the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven |
 
-NOT READY: a sale into a substitute container asks no room. Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
+NOT READY: a sale into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
 
 ## Restock rules (ARC-WORLD-093)
 
