@@ -72,6 +72,8 @@ public sealed class AreaInventoryMap
     /// <summary>ARC-DEV-085 (MIG6b): the entities of the area's items flagged as held that no holder of the area lists. They are in no seed list and
     /// have no row; the original finds them through nothing (RL3), so the session neither places nor lends them.</summary>
     public IReadOnlyList<string> Detached { get; init; } = [];
+    /// <summary>The sectors (world cell &gt;&gt; 6) a window of the main map lists whole; null for a whole map.</summary>
+    public IReadOnlySet<(long X, long Y)>? CoreSectors { get; init; }
     public AreaObjectRecord Row(string entity) => _rows[entity];
     /// <summary>ARC-WORLD-090: the NPC's substitute container, or null.</summary>
     public AreaSubstituteContainer? Substitute(string npc) => _substitutes.GetValueOrDefault(npc);
@@ -145,7 +147,7 @@ public sealed class AreaInventoryMap
         var persistent = inventory.Items.Where(item => RestockRules.Keeps(item.ItemFlags)).Select(item => Id(item.Key));
         var detached = inventory.Detached.Select(item => Id(item.Key)).ToArray();
         var staleGold = inventory.Holders.Count(holder => holder.StaleGoldHandle is not null);
-        return new(AreaInventoryMapStatus.Ready, new(snapshot.RuntimeMap, seed, rows, dead.Count, unknown, substitutes, restock, persistent) { Detached = detached },
+        return new(AreaInventoryMapStatus.Ready, new(snapshot.RuntimeMap, seed, rows, dead.Count, unknown, substitutes, restock, persistent) { Detached = detached, CoreSectors = snapshot.Window?.Sectors.Where(sector => sector.Scope == AreaScope.Core).Select(sector => (sector.Coordinate.X, sector.Coordinate.Y)).ToHashSet() },
             $"{inventory.Items.Count} items, {inventory.Holders.Count} holders, {dead.Count} dead NPCs, {unknown} without life evidence" +
             (detached.Length > 0 ? $", {detached.Length} held but unlisted (detached)" : "") +
             (staleGold > 0 ? $", {staleGold} gold handles outside their holder's list (stale)" : ""));

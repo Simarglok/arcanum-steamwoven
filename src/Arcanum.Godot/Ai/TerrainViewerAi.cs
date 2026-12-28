@@ -186,7 +186,7 @@ public partial class TerrainViewerApp
         var group = (_areaCompanions?.Companions.Select(c => c.Entity) ?? []).ToHashSet(StringComparer.Ordinal);
         var party = session.QueryParty();
         return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
-            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key))).Order(StringComparer.Ordinal)];
+            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>The scene the shown window gives the AI host: its chart and evidence, the rows its map data holds (the companions and the NPCs the party leads
@@ -268,7 +268,7 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-2828: the critical-hit scripts of the worn armour of a critical damage step.
             ArmourScripts = RunArmourScripts,
             // ARC-RENDER-038: an NPC's attack plays its body's attack ART for its animation and the weapon it shows.
-            AttackArt = NpcAttackArt,
+            AttackArt = NpcAttackArt, HeroHasCrouchArt = _bodies.HeroHasCrouchArt,
             AlertedSound = AiAlertedSound,
             // ARC-DEV-116 (MIG11 S5): the maps an NPC's change of place can name.
             MapListed = MapListedNow,

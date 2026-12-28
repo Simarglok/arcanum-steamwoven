@@ -174,10 +174,11 @@ public readonly record struct GameEventScheduleResult(GameEventScheduleDispositi
 /// One pass. <see cref="ActiveMap"/> is the active runtime map (0: none, only global events are eligible).
 /// <see cref="Budget"/> is the most events the pass takes off the queue, fired or dropped, 1..<see
 /// cref="GameEventQueueLimits.MaxPerPass"/>. <see cref="EntityExists"/> tells whether a referenced entity still exists;
-/// an event that names a missing one is dropped without running (anomalies TE6, TE9).
+/// an event that names a missing one is dropped without running (anomalies TE6, TE9). <see cref="Held"/> tells whether a due event stays
+/// pending as it is and takes no budget, asked at every pass (null: none is held).
 /// </summary>
 public sealed record GameEventPassRequest(GameEventClocks Clocks, int ActiveMap, int Budget,
-    Func<GameEventEntity, bool> EntityExists);
+    Func<GameEventEntity, bool> EntityExists, Func<GameEvent, bool>? Held = null);
 
 public enum GameEventOutcomeKind
 {

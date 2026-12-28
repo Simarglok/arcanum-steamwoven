@@ -64,22 +64,48 @@ public partial class AreaVialGauge : Control
     public int? FillArt { get; private set; }
     public bool EmptyArt => _emptyArt is not null;
 
+    private readonly LevelGlide _level = new();
+
+    /// <summary>The height drawn now: <see cref="Filled"/>, or on its way there while the strip's glow is on. (ARC-UI-5807)</summary>
+    internal double Level => _level.Shown;
+
+    /// <summary>The drawn height moved on.</summary>
+    internal event Action? Moved;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        SetProcess(_level.Moving);
         CustomMinimumSize = new Vector2(AreaGameBarLayout.HealthGauge.Width, LifeBarRules.GaugeHeight);
     }
 
-    public void Set(int filled, int? art, Texture2D? fillArt, Texture2D? emptyArt, Color fallback)
+    /// <summary>Ends the way of the level at its height.</summary>
+    internal void StandAtOnce() => Set(Filled, FillArt, _fillArt, _emptyArt, _fallback);
+
+    /// <summary>Shows a height; <paramref name="atOnce"/>: without the way there.</summary>
+    public void Set(int filled, int? art, Texture2D? fillArt, Texture2D? emptyArt, Color fallback, bool atOnce = true)
     {
         filled = Math.Clamp(filled, 0, LifeBarRules.GaugeHeight);
+        var moved = _level.Moving;
+        _level.To(filled, atOnce);
+        SetProcess(_level.Moving);
+        if (moved && !_level.Moving) QueueRedraw();
         if (filled == Filled && FillArt == (fillArt is null ? null : art) && _fillArt == fillArt && _emptyArt == emptyArt && _fallback == fallback) return;
         Filled = filled; FillArt = fillArt is null ? null : art; _fillArt = fillArt; _emptyArt = emptyArt; _fallback = fallback;
         QueueRedraw();
     }
 
+    public override void _Process(double delta)
+    {
+        _level.Step(delta);
+        SetProcess(_level.Moving);
+        QueueRedraw();
+        Moved?.Invoke();
+    }
+
     public override void _Draw()
     {
+        if (_level.Moving) { DrawMoving(); return; }
         var width = AreaGameBarLayout.HealthGauge.Width;
         var (empty, top, source, rows) = LifeBarRules.GaugeArt(Filled, LifeBarRules.GaugeHeight);
         // Each part is cut from its art's top left (the empty vial is wider and taller than the gauge).
@@ -89,6 +115,19 @@ public partial class AreaVialGauge : Control
         if (_fillArt is null) { DrawRect(new Rect2(0, LifeBarRules.GaugeHeight - Filled, width, Filled), _fallback); return; }
         var shown = Math.Min(rows, _fillArt.GetHeight() - source);
         if (shown > 0) DrawTextureRectRegion(_fillArt, new Rect2(0, top, width, shown), new Rect2(0, source, Math.Min(width, _fillArt.GetWidth()), shown));
+    }
+
+    // The same two parts at a height between two units, on a whole device pixel.
+    private void DrawMoving()
+    {
+        float width = AreaGameBarLayout.HealthGauge.Width, height = LifeBarRules.GaugeHeight, scale = Math.Max(GetGlobalTransformWithCanvas().Scale.Y, 0.01f);
+        var empty = Math.Clamp(height - MathF.Round((float)_level.Shown * scale) / scale, 0, height);
+        if (_emptyArt is not null && empty > 0)
+            DrawTextureRectRegion(_emptyArt, new Rect2(0, 0, width, empty), new Rect2(0, 0, Math.Min(width, _emptyArt.GetWidth()), empty));
+        if (empty >= height) return;
+        if (_fillArt is null) { DrawRect(new Rect2(0, empty, width, height - empty), _fallback); return; }
+        var top = Math.Max(0, empty - LifeBarRules.GaugeLip);
+        DrawTextureRectRegion(_fillArt, new Rect2(0, top, width, height - top), new Rect2(0, top - empty + LifeBarRules.GaugeLip, Math.Min(width, _fillArt.GetWidth()), height - top));
     }
 }
 
@@ -197,6 +236,7 @@ public partial class AreaHeroGauges : CanvasLayer
     internal AreaBarNumber _poison = null!;
     private AreaGameBarPanel? _bars;
     internal AreaLife _life;
+    private (ObjectMark? Game, int Map) _of;
 
     /// <summary>ARC-UI-4032: whether the shown compact panel takes the pointer at a window point: a drawn pixel of it while the bar is hidden.</summary>
     internal bool CompactCovers(Vector2 screen) => Visible && _compact is { Visible: true, MouseFilter: Control.MouseFilterEnum.Stop }
@@ -212,6 +252,8 @@ public partial class AreaHeroGauges : CanvasLayer
         _compact = new AreaCompactPanel { Name = "CompactPanel" };
         // ARC-UI-2368: the digit writer's slots (ledger BC5, BC9): black fill (not the poison's), white bar font with a shadow.
         _healthNumber = Number("HealthNumber", BarNumberRules.Health); _fatigueNumber = Number("FatigueNumber", BarNumberRules.Fatigue); _poison = Number("Poison", BarNumberRules.Poison);
+        _health.Moved += Light; _fatigue.Moved += Light;
+        StripGlow.Changed += LevelsAtOnce;
         _root.AddChild(_health); _root.AddChild(_fatigue); _root.AddChild(_compact);
         _root.AddChild(_healthNumber); _root.AddChild(_fatigueNumber); _root.AddChild(_poison);
         GetViewport().SizeChanged += Place;
@@ -223,6 +265,21 @@ public partial class AreaHeroGauges : CanvasLayer
     {
         GetViewport().SizeChanged -= Place;
         AreaGameBarPanel.InsetsChanged -= Place;
+        StripGlow.Changed -= LevelsAtOnce;
+    }
+
+    // The liquids as drawn light the strip under them. (ARC-UI-5807)
+    private void Light()
+    {
+        var shown = Visible && _health.Visible;
+        _bars?._glow.Vials(_health, _fatigue);
+        _bars?._glow.Columns(shown ? _health.Level : 0, _life.Poisoned, shown ? _fatigue.Level : 0);
+    }
+
+    private void LevelsAtOnce()
+    {
+        foreach (var gauge in new[] { _health, _fatigue }) gauge.StandAtOnce();
+        Light();
     }
 
     private static AreaBarNumber Number(string name, int slot)
@@ -239,18 +296,20 @@ public partial class AreaHeroGauges : CanvasLayer
 
     /// <summary>Shows the PC's values, in the vials of <paramref name="bars"/> when given (shown), else in the compact panel; or
     /// hides the gauges (null life). <paramref name="barHidden"/> (F10, ARC-UI-4032) makes the compact panel take the pointer over its
-    /// drawn pixels.</summary>
-    public void Show(AreaLife? life, AreaGameBarPanel? bars, bool barHidden = false)
+    /// drawn pixels. <paramref name="of"/> is the game and the map the values belong to: with another one, or when the vials were not on the screen, the levels stand at once.</summary>
+    public void Show(AreaLife? life, AreaGameBarPanel? bars, bool barHidden = false, (ObjectMark? Game, int Map) of = default)
     {
-        if (life is not { } value) { Hide(); return; }
+        if (life is not { } value) { Hide(); Light(); return; }
+        var atOnce = !StripGlow.On || !Visible || !_health.Visible || _of != of;
+        _of = of;
         _life = value;
         _bars = bars;
         var healthArt = value.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt;
         var empty = bars?.ArtFrame(AreaGameBarLayout.EmptyVialArt);
         _health.Set(LifeBarRules.GaugeFill(value.Health, value.MaxHealth, LifeBarRules.GaugeHeight), healthArt, bars?.ArtFrame(healthArt), empty,
-            value.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor);
+            value.Poisoned ? AreaLifeBar.PoisonedHealthColor : AreaLifeBar.HealthColor, atOnce);
         _fatigue.Set(LifeBarRules.GaugeFill(value.Fatigue, value.MaxFatigue, LifeBarRules.GaugeHeight), AreaGameBarLayout.FatigueVialArt,
-            bars?.ArtFrame(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor);
+            bars?.ArtFrame(AreaGameBarLayout.FatigueVialArt), empty, AreaLifeBar.FatigueColor, atOnce);
         _healthNumber.Text = LifeBarRules.GaugeNumber(value.Health);
         _fatigueNumber.Text = LifeBarRules.GaugeNumber(value.Fatigue);
         _poison.Text = value.Poisoned ? LifeBarRules.GaugeNumber(value.Poison) : "";
@@ -283,10 +342,12 @@ public partial class AreaHeroGauges : CanvasLayer
         {
             var (x, y, width, height) = AreaCompactPanelLayout.Window;
             Put(_compact, new Rect2(x, y, width, height));
+            Light();
             return;
         }
         var (hx, hy, hw, hh) = AreaGameBarLayout.HealthGauge; var (fx, fy, fw, fh) = AreaGameBarLayout.FatigueGauge;
         Put(_health, new Rect2(hx, hy, hw, hh)); Put(_fatigue, new Rect2(fx, fy, fw, fh));
+        Light();
     }
 }
 

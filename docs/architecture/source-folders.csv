@@ -194,6 +194,7 @@ World,AreaStrikeWeapon.cs,Combat
 World,AreaTalkPresentation.cs,Dialog
 World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
+World,AreaThrowAtBed.cs,Combat
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
@@ -456,6 +457,10 @@ Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
+Session,RefusedRemoval.cs,Items
+Session,RestockDomain*.cs,Items
+Session,RestockPlans.cs,Items
+Session,RestockWaits.cs,Items
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character

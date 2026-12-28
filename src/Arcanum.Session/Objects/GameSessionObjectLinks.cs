@@ -91,5 +91,5 @@ public sealed partial class GameSessionOwner
     }
 
     // The property of the away record that names the map an NPC stands on while it is elsewhere (World.EntityHomes.AwayProperty).
-    private const string EntityAwayProperty = "npc.map";
+    internal const string EntityAwayProperty = "npc.map";
 }

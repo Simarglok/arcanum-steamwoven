@@ -544,6 +544,47 @@ The inventory pictures of items (`art/item/<file>`) are ordinary sprite entries 
 and until that copy is there the original's pixels draw in the same rectangle. The copy is asked for when the game reads the item's picture (at a load, when an item is taken, when a container or a shop opens), so a window normally finds it ready. The copies
 kept, in memory and as textures together, are at most 96 MB (about 900 pictures at 1920 x 1080, 230 at 3840 x 2160); past that the least recently used go, never one that a visible control drew last. With the HD option off the pack is asked nothing.
 
+## Font files (ARC-UI-6531)
+
+A pack may hold whole font files of the player's own (owner decision 2026-12-28, [#6519](https://github.com/Simarglok/arcanum-steamwoven/issues/6519): the
+typefaces whose terms give no right to pass them on belong to the local pack, never to the repository or a build). They have a list of their own beside
+the manifest, **`fonts/fonts.json`**, so `manifest.json`, the pack's identity and every other file stay as they were, a pack without fonts is as valid as
+before, and an older reader does not see them (it ignores unlisted files).
+
+```json
+{
+  "schema": 1,
+  "kind": "arcanum-steamwoven-hd-pack-fonts",
+  "fonts": [
+    { "arts": [27, 327], "file": "fonts/example/example.ttf", "sha256": "<64 hex>", "bytes": 68044,
+      "name": "Example", "version": "1.0", "author": "Somebody", "source": "https://example.org/font",
+      "terms": "what its terms allow, in one line",
+      "termsFiles": [ { "file": "fonts/example/readme.txt", "sha256": "<64 hex>", "bytes": 896 } ] }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| list | UTF-8 JSON, at most 256 KiB, exactly the properties shown, 0..32 fonts |
+| `arts` | 1..16 interface art numbers (`interface.mes`), 0..65535; an art has one font in the whole list |
+| `file` | the pack's [path rule](#pack-directory), under `fonts/`, ending in `.ttf` or `.otf`; at most 8 MiB; every file named once |
+| `sha256`, `bytes` | of the whole file |
+| `name`, `version`, `author`, `terms` | printable ASCII, at most 128, 128, 200 and 1000 characters |
+| `source` | an `https://` address, at most 300 characters |
+| `termsFiles` | 0..8 texts of the terms (`.txt`, `.html`, at most 1 MiB each), kept beside the font; the game does not read them |
+
+`HdPackFonts.Open(pack)` reads the list and `Read(art)` the font of one art. Nothing is thrown for pack content and nothing here touches the other
+entries: the answer is the checked bytes (`Found`) or one of `PackRejected`, `NoList`, `ListUnreadable` (also a link), `ListInvalid`, `NoEntry`,
+`FileMissing`, `FileUnreadable` (a link, an empty or a special file), `TooLarge`, `SizeMismatch`, `HashMismatch`, `NotAFont`, each of which means "draw the
+fallback". One bad entry makes the whole list invalid. `NotAFont` is decided from the table directory alone: a TrueType or OpenType header (no
+collection, no web font), at most 64 tables, each inside the file and named once, the tables `cmap`, `head` (with its magic number), `hhea`, `hmtx`,
+`maxp` and an outline (`glyf` with `loca`, `CFF ` or `CFF2`). It is not a full check of the font: the text engine still parses it.
+
+Only the reader is here; which text is drawn in which font is the viewer's
+([#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533)). Installing: [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531).
+`HdPackImport` copies only what the manifest lists, so it brings no fonts.
+
 ## Device budget file
 
 `HdDeviceBudget` / `HdDeviceBudgetCodec` read the per-device HD limits that the contract

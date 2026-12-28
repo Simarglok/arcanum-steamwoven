@@ -22,7 +22,7 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    pack.
 2. **Never replace the installed pack folder as a whole**, and never delete, move or re-create it. The installed
    pack holds work that no rebuild reproduces (the Codex repairs in the slices `character-hd114` and `interface-refinement02-soft`,
-   `recipe-refinement02.json`, the unlisted main-menu picture `main-menu-16x9.png`, ARC-UI-3483). Change it only with `hd_pack.py apply`, `relayout`, `refresh` or `rollback`.
+   `recipe-refinement02.json`, the unlisted main-menu picture `main-menu-16x9.png`, ARC-UI-3483). Change it only with `hd_pack.py apply`, `relayout`, `refresh`, `fonts-install` or `rollback`.
 3. **Every command that writes is run with `--dry-run` first**, the output is read, and only then the real run.
    A command given to the owner was run with `--dry-run` or `--help` first (launch-check rule).
 4. **Build into staging, never into an installed pack or the iCloud copy.** Staging is
@@ -30,7 +30,7 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest.
 5. **Back up outside `hd-packs`.** The game discovers every folder inside `hd-packs/` as a pack; a backup there is
    a second pack. Backups live in `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/`.
-6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to
+6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `fonts-install`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to
    the installed pack (a file there is not a pack); a lock of a dead process is taken over, one held by a live process
    means wait. Do not start a second agent on the same pack: check with `status` and the backup folder first.
 7. If something is missing or the same failure repeats twice, stop and ask the owner with options. Do not edit a
@@ -445,7 +445,7 @@ run opens no box.
 ### The second device and the iCloud copy (ARC-DEV-343, ARC-DEV-349)
 
 What `mirror` does for unlisted files such as `main-menu-16x9.png` and `recipe-refinement02.json` (code and `test_hd_pack.py`, not a live cloud run): they are not in the manifest, but
-`mirror` copies **every** file of the source pack except `.DS_Store`, so they
+`mirror` copies **every** file of the source pack except `.DS_Store` and the [player's fonts](#font-files-in-the-pack-arc-ui-6531), so they
 travel with it; an unlisted file is compared by SHA-256 on every run (a listed one by the manifest's hash and size), so a
 changed one is noticed and copied. Run `mirror` after every `apply`, or the iCloud copy keeps the old picture.
 
@@ -521,6 +521,35 @@ not a font change, stop and look. The real `apply` (then `verify --deep`, then `
   `./arcanum smoke pr --stages map --env ARC_AREA_WINDOW_ART=hd --env ARC_HD_PACK=<pack> --env ARC_AREA_WINDOW_CAPTURE=<prefix> --env ARC_AREA_READING_SIZE=2560x1440` (about 65 s, a capture of each reading window; `ARC_AREA_WINDOW_ART=legacy`
   without a pack gives the original-look reference) saves the windows for a labelled before/after composite (local, never in git). Applied on 2026-11-15 with the owner's go: manifest 175a19a0fed1 to a39a9dfef966 (3370 to 5599 entries, `interface/fonts` 2228 to 4457), `verify --deep` PASS, `mirror` 2233 files; the backup is `ARC-UI-2309-175a19a0fed1`, so the next base is its `staged-manifest.json`. Garmond6 and Garmond8 were not in that update; they followed in ARC-UI-2329 (next bullet).
 - **Garmond8 and Garmond6 (ARC-UI-2329, 2026-11-16, owner-run Codex delivery, generated like the nine Codex fonts).** Each font is its own staging pack (62 generated Latin letters and digits, the other 161 frames the cap 0.5 trace; 223 keys each) with the saved base manifest of the ARC-UI-2309 backup. Dry-run on the current pack: `0 interface entries differ`, `staged-only entries: 223`, no CONFLICT. Applied one after the other with the owner's go, game closed: `apply --add-new --map layout-additions.tsv`, manifest a39a9dfef966 to a31b8f3f9c32 (Garmond8, 482, backup `ARC-UI-2329-a39a9dfef966`) to 9292e4afa87d (Garmond6, 481, backup `ARC-UI-2329-a31b8f3f9c32`), 5599 to 6045 entries (`interface/fonts` 4457 to 4903), `verify --deep` PASS after each, `mirror` 450 files. The next base of this line is the `staged-manifest.json` of `ARC-UI-2329-a31b8f3f9c32`. Rollback is these two backups, newest first. The newspaper masthead (482) and the telegram form lines (481) are the reading-window callers (ledger WR8, WR20); the owner's brief said some masthead/legend text already uses Garmond9, which is unverified here, so installing these frames changes only the callers that still ask for 481/482. Garmond6 stays tiny at 1x and its spacing follows the original advances.
+
+## Font files in the pack (ARC-UI-6531)
+
+The pack also holds whole font files of the player's own, in `fonts/` with the list `fonts/fonts.json` ([format](../formats/hd-pack.md#font-files-arc-ui-6531)).
+Today these are the three typefaces the owner chose on 2026-12-28 whose terms give no right to pass them on: Morpheus (ART 27, 327), Cloister Black (171)
+and Caslon Antique (371) ([comparison and terms](../ui/hd-interface-fonts-pilot.md#typefaces-with-restricted-terms), [notices](../../THIRD-PARTY-NOTICES.md#only-on-the-players-machine)).
+**Their files never enter git, a build, a pull request or a log**: a test compares every tracked file, and the package builder the source and the
+product, with their SHA-256.
+
+```sh
+python3 -I -B tools/hd_pack/hd_pack.py fonts-install --fonts FOLDER --task ARC-XXX-NNN --dry-run
+python3 -I -B tools/hd_pack/hd_pack.py fonts-install --fonts FOLDER --task ARC-XXX-NNN
+python3 -I -B tools/hd_pack/hd_pack.py status      # names each font and its arts
+python3 -I -B tools/hd_pack/hd_pack.py rollback BACKUP --dry-run
+```
+
+- `FOLDER` holds the files as [`restricted_fonts.json`](../../tools/hd_pack/restricted_fonts.json) names them (`from`). Another `--list` of the same form
+  installs other fonts. The owner's Mac keeps the originals with their archives, terms and `SHA256SUMS` in `local/font-pilot/restricted/` of the main checkout,
+  a folder the [local audit](local-data.md) counts as in use (`font-pilot` in `tools/local_dev/local_audit_rules.json`); do not delete it.
+- Every source file is untrusted: an absolute path, `..`, a link anywhere on the way, a file over the limit, one that is not a TrueType or OpenType font
+  and one with another size or SHA-256 are refused by name (`BadPath`, `Link`, `TooLarge`, `NotAFont`, `SizeMismatch`, `HashMismatch`) before anything is
+  written. No font library runs. `-I` keeps Python from loading code of the current folder.
+- The manifest and all other files stay byte for byte, so the pack's identity does not change. The backup `<task>-fonts-<time>` holds the manifest, the old list
+  and any replaced file with a receipt; `rollback` undoes the fonts alone, also after later updates of the pack. A font for an art that has another one
+  needs `--replace`; so does a damaged list. After an install that did not finish the tool asks for its `rollback` first.
+- `status` and `verify` read and check every font. A damaged one is a problem of the pack for the tool (`apply` and `mirror` stop) and is repaired by the
+  same `fonts-install`; the game draws the fallback for that font only.
+- **`mirror` leaves the fonts out and says so;** `--with-fonts` copies them. In the owner's iCloud copy they go only with the owner's OK for them. While
+  the launcher's HD pack line is *Auto*, the game on a Mac reads the [iCloud copy first](#hd-pack-source-arc-dev-350): without the fonts there it draws the fallbacks.
 
 ## Kit-assembled frames in the pack (ARC-UI-3077)
 

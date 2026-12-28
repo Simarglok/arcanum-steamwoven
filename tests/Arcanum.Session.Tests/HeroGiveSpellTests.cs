@@ -84,6 +84,38 @@ public sealed class HeroGiveSpellTests
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
     }
 
+    // The dialog's refused hand-over (ledger TK2): destroyed (0x43CCA0) or taken out and laid on the NPC's cell (0x466E00, 0x466E50), both through the removal 0x467860.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_refused_hand_over_makes_the_steps_before_the_item_is_destroyed_or_laid_down(bool laid)
+    {
+        using var owner = Wearing(out var steps, (session, step) => Assert.IsTrue(session.QueryPlacedItems().Count == 0 && !session.IsItemDestroyed(Coat), step));
+        var at = laid ? new Arcanum.Simulation.Movement.CellCoord(12, 34) : (Arcanum.Simulation.Movement.CellCoord?)null;
+        var revision = owner.Version.Revision;
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.SettleRefusedHandover(owner.Version, Coat, at).Failure, "without executors it stays worn");
+        owner.StandingItemTriggers = () => steps;
+        Assert.AreEqual(GameSessionFailure.DropTileUnfit, owner.SettleRefusedHandover(owner.Version, Coat, new(-1, 5)).Failure);
+        Assert.AreEqual((0, revision), (steps.Calls.Count, owner.Version.Revision), "a refused settling runs no step");
+        var settled = owner.SettleRefusedHandover(owner.Version, Coat, at);
+        Assert.AreEqual(GameSessionDisposition.Changed, settled.Disposition, $"{settled.Failure}");
+        CollectionAssert.AreEqual(WornSteps, steps.Calls, string.Join(", ", steps.Calls));
+        Assert.AreEqual((3, 0, laid, laid ? 1 : 0), (settled.ItemSpells.Count, owner.QueryEquipment().Worn.Count, !owner.IsItemDestroyed(Coat), owner.QueryPlacedItems().Count));
+        Assert.AreEqual(owner.Version, settled.Version);
+    }
+
+    [TestMethod]
+    [DataRow("unwear")]
+    [DataRow("drop")]
+    public void A_step_that_takes_the_item_away_leaves_the_refused_hand_over_nothing_to_settle(string at)
+    {
+        using var owner = Wearing(out var steps, (session, step) => { if (step == at) session.DestroyObject(Coat); });
+        owner.StandingItemTriggers = () => steps;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SettleRefusedHandover(owner.Version, Coat, new(12, 34)).Disposition);
+        CollectionAssert.AreEqual(at == "drop" ? WornSteps : WornSteps[..2], steps.Calls, string.Join(", ", steps.Calls));
+        Assert.AreEqual(0, owner.QueryPlacedItems().Count);
+    }
+
     // A script's transfer and the loot window's give come to the same move; on the script path wield off 25 lies between the unwear and the drop, remove item 28 after it (R6414-1).
     [TestMethod]
     public void A_scripts_transfer_makes_the_steps_too()

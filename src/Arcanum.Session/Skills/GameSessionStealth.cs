@@ -29,7 +29,7 @@ public sealed class SessionConcealmentState
 }
 
 /// <summary>ARC-COMBAT-4112 (ledger ATB36, ATB37): one concealment call the session made, as the host answers it: 0x45EE90 on <paramref name="Entity"/> (<see cref="SessionEventKinds.PlayerEntity"/>
-/// or an NPC) with <paramref name="Concealed"/> as the state it wrote, or, with null, a bare level-5 interrupt of the critter's runs (the leave's own, 0x45E040). ARC-COMBAT-4118: with
+/// or an NPC) with <paramref name="Concealed"/> as the state it was called with (a body without a crouch ART may keep its flag clear: ask <see cref="GameSessionOwner.IsConcealed"/>), or, with null, a bare level-5 interrupt of the critter's runs (the leave's own, 0x45E040). ARC-COMBAT-4118: with
 /// <paramref name="LeaderCleared"/> it is no concealment call and no interrupt at all: the NPC's leader handle was cleared without a leave (0x45DE50: a wait that ran out under the hero or an NPC, 0x4AA990, or an
 /// unwait under an NPC leader whose join refused, 0x4AA8C0 → 0x45DE90), so the host only forgets the leader it saw; <paramref name="Concealed"/> is then null.</summary>
 public sealed record SessionConcealmentCall(string Entity, bool? Concealed, bool LeaderCleared = false);
@@ -60,6 +60,20 @@ public sealed partial class GameSessionOwner
     }
 
     private Action<IReadOnlyList<SessionConcealmentCall>>? _concealmentNotice;
+
+    private Func<string, bool>? _crouchArt;
+
+    /// <summary>Who tells whether the body of a critter (<see cref="SessionEventKinds.PlayerEntity"/> or an NPC) has a crouch ART, asked at each concealment under
+    /// <see cref="StealthRuleProfile.MissingCrouchArtPreventsConcealment"/>. Null, and a host that throws: every body has one. Never saved.</summary>
+    public void AskCrouchArt(Func<string, bool>? has) => _crouchArt = has;
+
+    // 0x45EE90 with 1 returns before it writes the flags when the crouch ART is missing: the critter keeps the flag it has, whether or not it can act.
+    private bool MayConceal(string entity)
+    {
+        if (!Rules.Stealth.MissingCrouchArtPreventsConcealment || _crouchArt is not { } has) return true;
+        try { return has(entity); }
+        catch (Exception error) when (SessionHostErrors.CaughtAny(error, nameof(AskCrouchArt))) { return true; }
+    }
 
     private void NoteConcealment(string entity, bool? concealed)
     {
@@ -104,8 +118,8 @@ public sealed partial class GameSessionOwner
     /// The skill bar's prowling button (0x579FA0 → 0x57A0A0 → 0x45EE30, ledger ST1): the hero's concealment turns to the opposite
     /// and every follower in the follower list takes the hero's new state; a waiting NPC has left that list (HK2) and is not touched. No check, no action points, no fate, no experience.
     /// Refused without a hero or for a dead or unconscious one (<see cref="GameSessionFailure.ConcealmentUnavailable"/>). The
-    /// crouch animation and its art are the host's: the source sets no flags on a critter whose crouch art is missing, which the
-    /// session does not see. One revision.
+    /// crouch animation and its art are the host's. Under the Original rules a critter whose crouch art is missing gets no flag (<see cref="AskCrouchArt"/>), each asked for itself: the followers of a
+    /// hero without one start to sneak and the hero does not. One revision.
     /// </summary>
     [OriginalFunction(0x45EE90, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x45EE30, OriginalFunctionScope.Partial)]
@@ -120,7 +134,7 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         var on = !_combat.HeroConcealed;
         // 0x45EE30 forces the state on the PC and its recursive follower list (0x441260): the followers of followers too (ARC-WORLD-2118).
-        if (on) _combat.ConcealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
+        if (on) _combat.ConcealHeroWith(MayConceal(SessionEventKinds.PlayerEntity), [.. FollowerTreeOf(SessionEventKinds.PlayerEntity).Where(MayConceal)]);
         else _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, on);
         Revise();
@@ -282,7 +296,7 @@ public sealed partial class GameSessionOwner
     private void SetConcealment(string critter, bool on)
     {
         foreach (var entity in FollowerTreeOf(critter).Prepend(critter))
-            if (on && PcLeads(entity)) _combat.Conceal(entity); else _combat.Reveal(entity);
+            if (!on || !PcLeads(entity)) _combat.Reveal(entity); else if (MayConceal(entity)) _combat.Conceal(entity);
         NoteConcealmentOfGroup(critter, on);
     }
 
