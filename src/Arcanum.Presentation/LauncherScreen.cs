@@ -128,6 +128,15 @@ public sealed class LauncherScreen
     /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by Play and used from that start on.</summary>
     public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
 
+    /// <summary>The HD font of one place of the interface (<see cref="AreaHdFontPlaces"/>); its default is stored as no choice. (ARC-UI-6554)</summary>
+    public void SetHdPlaceFont(int art, string variant)
+    {
+        var place = AreaHdFontPlaces.Standard.FirstOrDefault(place => place.Art == art) ?? throw new ArgumentOutOfRangeException(nameof(art));
+        if (place.Variant(variant) is null) throw new ArgumentOutOfRangeException(nameof(variant));
+        Settings = Settings with { HdPlaceFonts = Settings.HdPlaceFonts.With(art, variant == place.Default ? null : variant) };
+        Notice = null;
+    }
+
     /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
     public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
 

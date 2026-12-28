@@ -60,6 +60,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     /// <summary>ARC-UI-4332: the font of the HD interface's text of art 229 (Alegreya SemiBold by default, owner 2026-12-08); only read with HD on.</summary>
     public HdTextFontChoice HdTextFont { get; init; } = HdTextFontChoices.Default;
 
+    /// <summary>The HD fonts the player chose for the other places of the interface; only read with HD on. (ARC-UI-6554)</summary>
+    public LauncherPlaceFonts HdPlaceFonts { get; init; } = LauncherPlaceFonts.Standard;
+
     /// <summary>These settings with <paramref name="check"/>'s ready folder, source and identity; a folder that is not ready throws.</summary>
     public LauncherSettings WithGameFolder(GameFolderCheck check)
     {
@@ -101,7 +104,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "lookForUpdates", "updateFound"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound"];
     private static readonly string[] DisplayKeys = ["window", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -173,6 +176,12 @@ public static class LauncherSettingsCodec
             {
                 if (HdTextFontChoices.TryParse(Text(font), out var choice)) settings = settings with { HdTextFont = choice };
                 else defaulted.Add("hdTextFont");
+            }
+            if (root.TryGetPropertyValue("hdPlaceFonts", out var places))
+            {
+                var (fonts, whole) = LauncherPlaceFonts.Read(places);
+                settings = settings with { HdPlaceFonts = fonts };
+                if (!whole) defaulted.Add("hdPlaceFonts");
             }
             var unknownRules = new JsonObject();
             var unknownOptions = new JsonObject();
@@ -255,6 +264,7 @@ public static class LauncherSettingsCodec
             ["hdTextFont"] = HdTextFontChoices.Name(settings.HdTextFont),
             ["lookForUpdates"] = settings.LookForUpdates,
         };
+        if (!settings.HdPlaceFonts.IsStandard) root["hdPlaceFonts"] = settings.HdPlaceFonts.ToJson();
         if (settings.FoundUpdate is { } found) root["updateFound"] = new JsonObject { ["answered"] = found.Answered, ["build"] = found.Build.ToJson() };
         if (settings.Display.Monitor is { IsSystem: false } monitor)
         {

@@ -65,8 +65,33 @@ public static class AreaHdFontPlaces
     /// <summary>EB Garamond 1.003 (SIL OFL 1.1).</summary>
     public static AreaHdFontFile EbGaramond { get; } = new("ebgaramond", "EBGaramond[wght].ttf", "ebgaramond-wght.bin");
 
+    // The other free fonts of the comparison (SIL OFL 1.1 all; sources, versions and hashes in the README of each folder), never a default. (ARC-UI-6554)
+    public static AreaHdFontFile AlmendraSc { get; } = new("almendrasc", "AlmendraSC-Regular.ttf", "almendrasc-regular.bin");
+    public static AreaHdFontFile Bellefair { get; } = new("bellefair", "Bellefair-Regular.ttf", "bellefair-regular.bin");
+    public static AreaHdFontFile CantoraOne { get; } = new("cantora", "CantoraOne-Regular.ttf", "cantora-regular.bin");
+    public static AreaHdFontFile CaslonCondensed { get; } = new("librecasloncondensed", "LibreCaslonCondensed[wght].ttf", "librecasloncondensed-wght.bin");
+    public static AreaHdFontFile CrimsonText { get; } = new("crimsontext", "CrimsonText-SemiBold.ttf", "crimsontext-semibold.bin");
+    public static AreaHdFontFile FanwoodText { get; } = new("fanwoodtext", "FanwoodText-Regular.ttf", "fanwoodtext-regular.bin");
+    public static AreaHdFontFile FarroBold { get; } = new("farro", "Farro-Bold.ttf", "farro-bold.bin");
+    public static AreaHdFontFile FellDoublePica { get; } = new("imfelldoublepica", "IMFELLDoublePica-Regular.ttf", "imfelldoublepica-regular.bin");
+    public static AreaHdFontFile GoudyBookletter { get; } = new("goudybookletter1911", "GoudyBookletter1911.ttf", "goudybookletter1911-regular.bin");
+    public static AreaHdFontFile HalantBold { get; } = new("halant", "Halant-Bold.ttf", "halant-bold.bin");
+    public static AreaHdFontFile HalantSemiBold { get; } = new("halant", "Halant-SemiBold.ttf", "halant-semibold.bin");
+    public static AreaHdFontFile LibertinusSerif { get; } = new("libertinusserif", "LibertinusSerif-SemiBold.ttf", "libertinusserif-semibold.bin");
+    public static AreaHdFontFile LindenHill { get; } = new("lindenhill", "LindenHill-Regular.ttf", "lindenhill-regular.bin");
+    public static AreaHdFontFile MacondoSwashCaps { get; } = new("macondoswashcaps", "MacondoSwashCaps-Regular.ttf", "macondoswashcaps-regular.bin");
+    public static AreaHdFontFile MedievalSharp { get; } = new("medievalsharp", "MedievalSharp.ttf", "medievalsharp-regular.bin");
+    public static AreaHdFontFile Metamorphous { get; } = new("metamorphous", "Metamorphous-Regular.ttf", "metamorphous-regular.bin");
+    public static AreaHdFontFile Milonga { get; } = new("milonga", "Milonga-Regular.ttf", "milonga-regular.bin");
+    public static AreaHdFontFile ModernAntiqua { get; } = new("modernantiqua", "ModernAntiqua-Regular.ttf", "modernantiqua-regular.bin");
+    public static AreaHdFontFile UnifrakturCook { get; } = new("unifrakturcook", "UnifrakturCook-Bold.ttf", "unifrakturcook-bold.bin");
+
     /// <summary>Every font file of the project a place can be drawn with; a package carries them all.</summary>
-    public static IReadOnlyList<AreaHdFontFile> ProjectFiles { get; } = [EbGaramond];
+    public static IReadOnlyList<AreaHdFontFile> ProjectFiles { get; } =
+    [
+        EbGaramond, AlmendraSc, Bellefair, CantoraOne, CaslonCondensed, CrimsonText, FanwoodText, FarroBold, FellDoublePica,
+        GoudyBookletter, HalantBold, HalantSemiBold, LibertinusSerif, LindenHill, MacondoSwashCaps, MedievalSharp, Metamorphous, Milonga, ModernAntiqua, UnifrakturCook,
+    ];
 
     /// <summary>The haze around the redrawn letters is nearly all below this level.</summary>
     public const int Haze = 16;
@@ -75,23 +100,36 @@ public static class AreaHdFontPlaces
 
     private static AreaHdFontVariant Redrawn(float gain, int hazeCut) => new(RedrawnId, "Redrawn original", AreaHdFontSource.PackFrames) { Gain = gain, HazeCut = hazeCut };
 
+    // A free font stands on its own steps, at the size at which it sets the place's texts as wide as the original does (docs/ui/hd-interface-fonts-pilot.md).
+    private static AreaHdFontVariant Free(string id, string name, AreaHdFontFile file, double em, int? weight = null, double lower = 0) =>
+        new(id, name, AreaHdFontSource.ProjectFile) { File = file, Em = em, Weight = weight, Lower = lower, OwnSteps = true };
+
     /// <summary>The project's table.</summary>
     public static IReadOnlyList<AreaHdFontPlace> Standard { get; } =
     [
         new(27, "morph15font", "Titles and names", "morpheus", RedrawnId,
-            [new("morpheus", "Morpheus", AreaHdFontSource.PackFile) { Em = 15, Gain = 1.5f, FromFallback = "\u20AC" }, Redrawn(1.5f, 0), Original]),
+            [new("morpheus", "Morpheus", AreaHdFontSource.PackFile) { Em = 15, Gain = 1.5f, FromFallback = "\u20AC" }, Redrawn(1.5f, 0),
+                Free("almendra-sc", "Almendra SC", AlmendraSc, 16.39), Free("metamorphous", "Metamorphous", Metamorphous, 13.11),
+                Free("modern-antiqua", "Modern Antiqua", ModernAntiqua, 14.31), Free("macondo-swash", "Macondo Swash Caps", MacondoSwashCaps, 17.12), Original]),
         new(327, "morph30font", "Menu buttons", "morpheus", RedrawnId,
-            [new("morpheus", "Morpheus", AreaHdFontSource.PackFile) { Em = 30, FromFallback = "\u20AC" }, Redrawn(2.2f, Haze), Original]),
+            [new("morpheus", "Morpheus", AreaHdFontSource.PackFile) { Em = 30, FromFallback = "\u20AC" }, Redrawn(2.2f, Haze),
+                Free("almendra-sc", "Almendra SC", AlmendraSc, 31.11), Free("metamorphous", "Metamorphous", Metamorphous, 23.74), Free("modern-antiqua", "Modern Antiqua", ModernAntiqua, 26.72), Original]),
         new(171, "cloister18font", "Numbers", "cloister-black", RedrawnId,
-            [new("cloister-black", "Cloister Black", AreaHdFontSource.PackFile) { Em = 17, FromFallback = "+/<>\\\u00B5\u00AD" }, Redrawn(1.5f, Haze), Original]),
-        new(230, "flare14font", "Hit chance", RedrawnId, OriginalId, [Redrawn(1.5f, Haze), Original]),
-        new(301, "nick16font", "Technology page", RedrawnId, OriginalId, [Redrawn(1.5f, Haze), Original]),
+            [new("cloister-black", "Cloister Black", AreaHdFontSource.PackFile) { Em = 17, FromFallback = "+/<>\\\u00B5\u00AD" }, Redrawn(1.5f, Haze),
+                Free("halant-semibold", "Halant SemiBold", HalantSemiBold, 14.92), Free("unifraktur-cook", "UnifrakturCook", UnifrakturCook, 15.1), Free("medieval-sharp", "MedievalSharp", MedievalSharp, 12.56), Original]),
+        new(230, "flare14font", "Hit chance", RedrawnId, OriginalId,
+            [Redrawn(1.5f, Haze), Free("cantora-one", "Cantora One", CantoraOne, 14.93), Free("farro-bold", "Farro Bold", FarroBold, 14.22), Free("halant-bold", "Halant Bold", HalantBold, 14.9), Original]),
+        new(301, "nick16font", "Technology page", RedrawnId, OriginalId,
+            [Redrawn(1.5f, Haze), Free("fanwood-text", "Fanwood Text", FanwoodText, 15.08), Free("fell-double-pica", "IM Fell Double Pica", FellDoublePica, 14.52), Free("bellefair", "Bellefair", Bellefair, 15.52), Original]),
         new(371, "casablancaantique30font", "Schematic name", "caslon-antique", RedrawnId,
-            [new("caslon-antique", "Caslon Antique", AreaHdFontSource.PackFile) { Em = 32.5, FromFallback = "'-\u20AC\u00B5" }, Redrawn(2f, Haze), Original]),
+            [new("caslon-antique", "Caslon Antique", AreaHdFontSource.PackFile) { Em = 32.5, FromFallback = "'-\u20AC\u00B5" }, Redrawn(2f, Haze),
+                Free("fell-double-pica", "IM Fell Double Pica", FellDoublePica, 25.73), Free("goudy-bookletter", "Goudy Bookletter 1911", GoudyBookletter, 26.35),
+                Free("caslon-condensed", "Libre Caslon Condensed", CaslonCondensed, 26.25, weight: 500), Original]),
         new(28, "pork12font", "Spell level line", "eb-garamond", RedrawnId,
-            [new("eb-garamond", "EB Garamond", AreaHdFontSource.ProjectFile) { File = EbGaramond, Em = 12.7, Weight = 440, OwnSteps = true }, Redrawn(1f, 0), Original]),
+            [Free("eb-garamond", "EB Garamond", EbGaramond, 12.7, weight: 440), Redrawn(1f, 0), Free("linden-hill", "Linden Hill", LindenHill, 13.21), Free("milonga", "Milonga", Milonga, 11.28), Original]),
         new(483, "garmond9font", "Newspaper articles", "eb-garamond", RedrawnId,
-            [new("eb-garamond", "EB Garamond", AreaHdFontSource.ProjectFile) { File = EbGaramond, Em = 9.86, Weight = 500, Lower = 0.4, OwnSteps = true }, Redrawn(1f, 0), Original]),
+            [Free("eb-garamond", "EB Garamond", EbGaramond, 9.86, weight: 500, lower: 0.4), Redrawn(1f, 0),
+                Free("crimson-text", "Crimson Text", CrimsonText, 9.51, lower: 0.4), Free("libertinus", "Libertinus Serif", LibertinusSerif, 9.19, lower: 0.4), Original]),
     ];
 
     private static IReadOnlyList<AreaHdFontPlace> _table = Standard;

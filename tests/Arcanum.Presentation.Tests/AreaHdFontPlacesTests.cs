@@ -1,3 +1,5 @@
+using Arcanum.Data.Content;
+using Arcanum.Session.Launcher;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -24,6 +26,40 @@ public sealed class AreaHdFontPlacesTests
         CollectionAssert.AreEqual(new[] { font, fallback }, AreaHdFontPlaces.Order(art).Select(variant => variant.Id).ToArray());
         var redrawn = AreaHdFontPlaces.For(art)!.Variant("codex")!;
         Assert.AreEqual((redrawnGain, hazeCut), (redrawn.Gain, redrawn.HazeCut));
+    }
+
+    // The table of #6532: the default first, the original's own font last.
+    [TestMethod]
+    [DataRow(27, "morpheus codex almendra-sc metamorphous modern-antiqua macondo-swash original")]
+    [DataRow(327, "morpheus codex almendra-sc metamorphous modern-antiqua original")]
+    [DataRow(171, "cloister-black codex halant-semibold unifraktur-cook medieval-sharp original")]
+    [DataRow(230, "codex cantora-one farro-bold halant-bold original")]
+    [DataRow(301, "codex fanwood-text fell-double-pica bellefair original")]
+    [DataRow(371, "caslon-antique codex fell-double-pica goudy-bookletter caslon-condensed original")]
+    [DataRow(28, "eb-garamond codex linden-hill milonga original")]
+    [DataRow(483, "eb-garamond codex crimson-text libertinus original")]
+    public void EveryPlaceOffersItsVariants(int art, string variants)
+    {
+        var place = AreaHdFontPlaces.For(art)!;
+        Assert.AreEqual(variants, string.Join(' ', place.Variants.Select(variant => variant.Id)));
+        Assert.AreEqual(place.Default, place.Variants[0].Id);
+        Assert.IsTrue(place.Variants.Where(variant => variant.File is not null).All(variant => variant.OwnSteps));
+    }
+
+    [TestMethod]
+    public void EveryProjectFileIsUsed() => CollectionAssert.AreEquivalent(
+        AreaHdFontPlaces.ProjectFiles.ToArray(), AreaHdFontPlaces.Standard.SelectMany(place => place.Variants).Select(variant => variant.File).OfType<AreaHdFontFile>().Distinct().ToArray());
+
+    [TestMethod]
+    public void TheLauncherStoresAPlacesFontAndItsDefaultAsNoChoice()
+    {
+        var screen = new LauncherScreen(LauncherSettingsCodec.Deserialize(null), GameFolderStartup.Resolve(LauncherSettings.Defaults, new(GameFolderPlatformKind.MacOS, "/nowhere", "/nowhere", null, null, _ => null)), LauncherShowReason.FirstRun);
+        screen.SetHdPlaceFont(27, "metamorphous"); screen.SetHdPlaceFont(230, "original");
+        Assert.AreEqual("27 metamorphous, 230 original", screen.Settings.HdPlaceFonts.ToString());
+        screen.SetHdPlaceFont(27, "morpheus");
+        Assert.AreEqual("230 original", screen.Settings.HdPlaceFonts.ToString());
+        Assert.Throws<ArgumentOutOfRangeException>(() => screen.SetHdPlaceFont(229, "original"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => screen.SetHdPlaceFont(27, "bellefair"));
     }
 
     [TestMethod]
