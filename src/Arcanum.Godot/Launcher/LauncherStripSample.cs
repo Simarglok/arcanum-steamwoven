@@ -58,7 +58,7 @@ public partial class LauncherStripSample : HBoxContainer
         ViewerEngineTeardown.Work.Track(Task.Run(() =>
         {
             var read = Read(module);
-            if (!ViewerEngineTeardown.Work.Closing) Callable.From(() => { if (IsInstanceValid(this) && _module == module) ArtRead(read); }).CallDeferred();
+            if (!ViewerEngineTeardown.Work.Closing) Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree() && _module == module) ArtRead(read); }).CallDeferred();
         }));
     }
 
