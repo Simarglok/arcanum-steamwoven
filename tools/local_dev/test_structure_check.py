@@ -1,12 +1,15 @@
 """The part of the code structure's rules that needs the diff: structure_check.py, each rule with a planted fault."""
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+import io
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
-from tools.local_dev import structure_check
+from tools.local_dev import smoke_zones, structure_check
 
 
 class CommentTests(unittest.TestCase):
@@ -87,6 +90,71 @@ class BaselineTests(unittest.TestCase):
 
     def test_the_real_baseline_can_be_read(self) -> None:
         self.assertGreater(len(structure_check.read((structure_check.smoke_history.ROOT / structure_check.BASELINE).read_text(encoding="utf-8"))), 100)
+
+
+class SizeTests(unittest.TestCase):
+    """The sizes the baseline limits, in a small checkout: the owner has 5 lines in 2 files, the app 3 in 1."""
+    limits = "# head\nlines\tGameSessionOwner\t5\nlines\tTerrainViewerApp\t4\nfiles\tGameSessionOwner\t2\nfiles\tTerrainViewerApp\t1\nlong-file\tArcanum.Session/Old.cs\t1\n"
+    owner = "namespace Arcanum.Session;\npublic sealed partial class GameSessionOwner { }\n"
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.write(structure_check.BASELINE, self.limits)
+        for project in ("Arcanum.Session", "Arcanum.Godot"):
+            self.write(f"src/{project}/{project}.csproj", "<Project />")
+        self.write("src/Arcanum.Session/Owner.cs", self.owner + "\n")
+        self.write("src/Arcanum.Session/Combat/OwnerHits.cs", self.owner + "// no line feed at the end")
+        self.write("src/Arcanum.Godot/App.cs", "namespace Arcanum.TerrainViewer;\n\npublic partial class TerrainViewerApp { }\n")
+        self.write("src/Arcanum.Session/Old.cs", "//\n" * 1001)
+        self.write("src/Arcanum.Session/obj/Made.cs", self.owner + "//\n" * 2000)
+        self.write("src/Arcanum.Session/Uses.cs", "namespace Arcanum.Session;\n// class GameSessionOwner\nclass Other { GameSessionOwner a; }\nclass GameSessionOwnerParts { }\n")
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_sizes_at_their_limits_pass_and_the_lines_left_are_said(self) -> None:
+        self.assertEqual(structure_check.over(self.root), [])
+        self.assertEqual(structure_check.left(self.root), "GameSessionOwner 0, TerrainViewerApp 1")
+
+    def test_a_line_over_the_limit_is_named_with_both_numbers(self) -> None:
+        self.write("src/Arcanum.Session/Owner.cs", self.owner + "\n// one more\n")
+        found = structure_check.over(self.root)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("GameSessionOwner has 6 lines, allowed 5", found[0])
+
+    def test_a_file_more_and_a_long_file_are_named(self) -> None:
+        self.write("src/Arcanum.Godot/More.cs", "namespace Arcanum.TerrainViewer;\npublic partial class TerrainViewerApp { }")
+        self.write("src/Arcanum.Godot/New.cs", "//\n" * 1001)
+        self.write("src/Arcanum.Godot/Full.cs", "//\n" * 1000)
+        found = "\n".join(structure_check.over(self.root))
+        self.assertIn("TerrainViewerApp has 2 files, allowed 1", found)
+        self.assertIn("Arcanum.Godot/New.cs has 1001 lines, allowed 1000", found)
+        self.assertEqual(found.count("\n"), 1, found)
+
+    def test_the_lower_of_two_lines_counts_and_a_lost_class_is_a_fault(self) -> None:
+        self.write(structure_check.BASELINE, self.limits + "lines\tGameSessionOwner\t4\nlines\tTerrainViewerApp\t9\n")
+        self.assertIn("5 lines, allowed 4", structure_check.over(self.root)[0])
+        self.assertEqual(structure_check.left(self.root), "GameSessionOwner -1, TerrainViewerApp 1")
+        (self.root / "src/Arcanum.Godot/App.cs").unlink()
+        self.assertIn("TerrainViewerApp is not in the source", structure_check.over(self.root)[0])
+
+    def test_the_command_fails_on_a_fault_and_says_the_lines_left_without_one(self) -> None:
+        for faults, code, last in (([], 0, "STRUCTURE ok, lines left: GameSessionOwner 0, TerrainViewerApp 1"), (["Owner has 6 lines"], 1, "STRUCTURE FAIL: 1 fault(s)")):
+            output = io.StringIO()
+            with mock.patch.object(structure_check, "faults", return_value=faults), mock.patch.object(structure_check.smoke_history, "ROOT", self.root), \
+                    mock.patch.object(smoke_zones, "changed_files", return_value=("abc", ())), redirect_stdout(output):
+                self.assertEqual(structure_check.main([]), code)
+            self.assertIn(last, output.getvalue().splitlines()[-1])
+
+    def test_the_real_source_has_every_size_the_baseline_names(self) -> None:
+        root = structure_check.smoke_history.ROOT
+        found, _ = structure_check.sizes(root)
+        rows = {key for key in structure_check.read((root / structure_check.BASELINE).read_text(encoding="utf-8")) if key[0] in structure_check.NEVER_EXCHANGED}
+        self.assertEqual({key for key, count in found.items() if count}, rows)
 
 
 if __name__ == "__main__":
