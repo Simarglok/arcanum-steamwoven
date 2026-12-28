@@ -983,6 +983,8 @@ public sealed partial class GameSessionOwner
     {
         handle = null;
         if (!_rules.Items.StaleGoldHandleSharesStack) return false;
+        // A generator copy's handle (R6402-1): the copied pile and later gold in its own list do not repair it.
+        if (GeneratorGoldHandle(npc) is { } copied) { handle = copied; return true; }
         foreach (var seed in _inventory.Seeds.Values)
             if (seed.Holders.TryGetValue(npc, out var row) && row.Kind == SessionHolderKind.Npc && row.StaleGoldHandle is { } named) handle = named;
         return handle is not null && !_inventory.AddedTo(npc).Any(item => item.Kind.Type == SessionItemType.Gold);

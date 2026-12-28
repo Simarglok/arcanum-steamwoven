@@ -57,4 +57,31 @@ public sealed partial class GameSessionOwner
         _inventory.CopyMarks(from, to);
         _durability.CopyWear(from, to, _limits);
     }
+
+    // The gold pile each generator copy got with its items, by the copy's entity (null: it held none when it was attached). Derived, not saved.
+    private readonly Dictionary<string, string?> _copiedGold = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Ledger R6402-1 to R6402-4 (0x406010): the raw copy leaves a generator copy's gold handle (field 0xE8) on the generator's own stack, while the copied stack only lies in the copy's list. The world tells the session of each copy
+    /// WITHOUT an inventory source (one with a source is restocked at its creation, 0x463C60, which clears the handle and gives it gold of its own). The session notes the gold pile the copy lists then, and the Original setting
+    /// <c>ItemRuleProfile.StaleGoldHandleSharesStack</c> reads the copy's gold through the generator's stack as long as that pile is in the copy's list (0x467860 clears the handle when it leaves; later gold does not repair it, 0x466640).
+    /// The first call for a copy counts. Nothing is saved and no revision is made: after a load the first gold pile in the copy's list is taken for the copied one (a limit: the sharing starts again when the copied gold was looted and the
+    /// copy received gold later). Anything but a generator's copy is ignored.
+    /// </summary>
+    public void AttachGeneratorCopyGold(string copy)
+    {
+        ThrowIfDisposed();
+        if (!SessionValidation.Entity(copy) || _copiedGold.ContainsKey(copy) || _generators.CopySlot(copy) is null) return;
+        _copiedGold[copy] = _inventory.AddedTo(copy).Where(item => item.Kind.Type == SessionItemType.Gold).Select(item => item.Entity).FirstOrDefault();
+    }
+
+    // The generator's stack a copy's gold handle still names, or null when the copied pile left the copy's list (or it is no such copy).
+    private string? GeneratorGoldHandle(string copy)
+    {
+        if (!_copiedGold.TryGetValue(copy, out var pile) || pile is null || !_inventory.AddedTo(copy).Any(item => item.Entity == pile) || QueryCreatedObject(copy)?.Summoner is not { } generator) return null;
+        foreach (var seed in _inventory.Seeds.Values)
+            if (seed.Holders.TryGetValue(generator, out var row) && row.Kind == SessionHolderKind.Npc)
+                return row.Items.FirstOrDefault(item => seed.Items[item].Facts.Kind.Type == SessionItemType.Gold);
+        return null;
+    }
 }
