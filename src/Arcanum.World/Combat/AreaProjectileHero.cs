@@ -164,7 +164,7 @@ public sealed partial class AreaProjectileFlights
         var owner = live.Session!;
         // ARC-COMBAT-1930 (0x4B3170, PF1, PF5, VCG9): a throw sends no attack event at the throw; the projectile's end alerts only the object it strikes. A throw decided a hit raises it here for the aimed critter (the arrival's
         // time is the accepted deviation A) with the thrown item's loudness as a weapon (0x4B2810); a throw decided a miss never strikes its aimed target and alerts none.
-        if (aimed is not null && hit && result.Attack?.Resolution?.Refusal == AttackRefusal.None)
+        if (aimed is not null && hit && result.Attack?.Resolution?.Refusal == AttackRefusal.None && !EventWaitsForStrike(aimed.Entity, result))
             live.AiBuilt?.HeroAttacked(aimed.Entity, live.Inventory?.WeaponNoise(owner, ask.Item, live.KitDurability) ?? Loudness.Normal);
         foreach (var shot in result.Shots)
             // ARC-COMBAT-2435: a hit with no struck critter flies to its tile and strikes nothing (the targetless hit shot, ProjectileRules.Cross); a miss flies toward its scattered tile and strikes what it passes.
@@ -248,6 +248,7 @@ public sealed partial class AreaProjectileFlights
         if (goal is not null)
         {
             var entity = goal.Target.Entity;
+            if (aimedCritter is not null) AlertSleeper(projectile, kind, entity);
             var result = owner.LandShot(owner.Version, projectile.Shot, AreaHeroAttackRequests.Critter(live, owner, goal.Target, goal.Aim, 1, null));
             Ended(projectile, kind, entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} damage={result.Life?.HitPointDamage}");
             // A refused strike leaves the shot in the session: it ends there too (a boomerang turns back). ARC-MAGIC-042: a thrown item's hit script runs for a hit, its miss script for anything else.

@@ -178,7 +178,7 @@ public partial class TerrainViewerApp
         if (HeldThrowPressAt(screen, grid) is { } press) ThrowGameCursorItem(press.Tile, press.Pressed);
     }
 
-    /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall, else the pointed tile; null off the chart.</summary>
+    /// <summary>What a press at the screen point throws at (TT2, TT6): the tile of the object under the pointer, named unless it is a wall (an occupied bed as its sleeper, <see cref="AreaProjectileFlights.ThrowPress"/>), else the pointed tile; null off the chart.</summary>
     private protected (CellCoord Tile, AreaObjectKey? Pressed)? HeldThrowPressAt(Vector2 screen, AreaGridSession grid)
     {
         // ARC-MAGIC-5630: a critter the session created has no row in the map's snapshot; the projectile rules find it by its key.
@@ -186,7 +186,7 @@ public partial class TerrainViewerApp
             && (AreaHeldThrowPress.AimsAtLiveCell(row.Type, IsAreaCompanion(row.Key), row.WorldX is not null && row.WorldY is not null) ? NpcCell(row) : LiveCell(_areaSession!, row)) is { } at)
             // TT6 (ARC-COMBAT-2425): the press on an object stores the object as the throw goal's target. ARC-SCRIPT-4483 (IAT42): every pressed object but a wall is an
             // object press (a door or scenery too), so a lift that left the hero down puts nothing back; a critter is rolled for (AreaProjectileFlights.HeroThrowStruck), any other object hit at once (HeroThrowThing).
-            return (at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
+            return Flights.ThrowPress(at, AreaHeldThrowPress.NamesObject(row.Type) ? key : null);
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell) return null;
         var world = grid.Chart.ToWorld(cell);

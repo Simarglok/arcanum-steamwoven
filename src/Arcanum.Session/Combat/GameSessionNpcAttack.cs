@@ -736,7 +736,7 @@ public sealed partial class GameSessionOwner
         npc = npc.WithUnarmedBody(UnarmedBodyOf(npc.Entity, npc.DataSpellFlags));
         // ARC-MAGIC-1323: the undead bit (and so the monstrous test) a spell wrote over the data's critter flags.
         if (QueryObjectFlags(npc.Entity) is { IsEmpty: false } writtenCritter)
-            npc = npc.WithWrittenMonstrousBits(unchecked((uint)writtenCritter.Critter(unchecked((int)npc.MonstrousBits))));
+            npc = npc.WithWrittenMonstrousBits(unchecked((uint)writtenCritter.Critter(unchecked((int)npc.MonstrousBits)))).WithWrittenSleep(writtenCritter);
         // The stoned, paralysed and invulnerable flags the session wrote over the data's reach the combatant too: the damage step (0x4B4390), the dodge and the checks read the fields as they are now.
         npc = npc.WithTraits(WithWrittenTraits(npc.Entity, npc.Facts.Traits));
         // ARC-MAGIC-056 (MA-9): the speed change of Tempus Fugit, from the spell flags held now.

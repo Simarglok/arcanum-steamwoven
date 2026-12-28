@@ -35,8 +35,8 @@ public partial class ViewerToolsApp
         // The NPC with the most hit points that is no companion: one blow must leave it standing.
         var sleepers = session.QueryMapInventory(new(runtimeMap))?.Holders
             .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free)
-            .Select(h => (h.Entity, Build: combat.Build(session, runtimeMap, h.Entity)))
-            .Where(c => c.Build.Combat is not null)
+            .Select(h => (h.Entity, Build: combat.Build(session, runtimeMap, h.Entity), Row: combat.Target(session, h.Entity)?.Row!))
+            .Where(c => c.Build.Combat is not null && c.Row is not null)
             .OrderByDescending(c => LifeRules.MaxHitPoints(c.Build.Combat!.Facts, 0)).ThenBy(c => c.Entity, StringComparer.Ordinal).ToArray() ?? [];
         if (beds.Length == 0 || sleepers.Length == 0)
         { GD.Print($"ARC-COMBAT-2167 native-smoke bed-blow NONE map={_readyMapName} beds={beds.Length} (reachable, drawn, attackable) npcs={sleepers.Length} (living, not companions, with combat values)"); return; }
@@ -87,6 +87,7 @@ public partial class ViewerToolsApp
             Require(host is not null, "the AI host is built");
             Require(host!.Tile(npc) is not null, "the AI host runs the sleeper");
             Require(host.HeroBlowOccupant(target.Entity) is null, "an empty bed gives no occupant");
+            Require(HeldThrowPressAt(point, grid) is { Pressed: { } emptyPress } && emptyPress == bedKey, "a held item pressed on the empty bed names the bed");
             Require(occupancy.Seat(bedKey, npc), "the sleeper takes the bed");
             seatedBed = bedKey;
             Require(session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Critter, 0x1000, true, false).Failure == GameSessionFailure.None
@@ -96,6 +97,9 @@ public partial class ViewerToolsApp
             if (await HoverPointAsync(this, commands[bedKey]) is not { } occupiedPoint) { Require(false, "the occupied bed is under the pointer"); return; }
             point = occupiedPoint;
             HoverAtForSelfTest(point);
+            // The same press on the occupied bed names the sleeper and its tile, and takes nobody out (ARC-COMBAT-6470).
+            var press = HeldThrowPressAt(point, grid);
+            Require(press?.Pressed == sleeper.Row.Key && press?.Tile == host.Tile(npc) && occupancy.Occupant(bedKey) == npc, $"a held item pressed on the occupied bed names the sleeper: {press}");
 
             var hpBefore = session.QueryLife(sleeper.Build.Combat!.Target).View!.Record.State.HitPointDamage;
             var bedBefore = session.QueryObject(target.Object!);

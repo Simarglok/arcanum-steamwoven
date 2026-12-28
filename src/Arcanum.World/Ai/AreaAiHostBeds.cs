@@ -180,6 +180,18 @@ public sealed partial class AreaAiHost
         if (_scene.Beds is { } beds && beds.Occupancy.BedOf(npc) is { } bed) Unseat(npc, beds, bed);
     }
 
+    /// <summary>The NPC lying in <paramref name="bed"/>, left where it lies; null for an empty bed, any other object and the bed the hero rests in.</summary>
+    public string? SleeperIn(AreaObjectKey bed)
+    {
+        if (_scene.Beds is not { } beds) return null;
+        // As at a blow on a bed: the first question settles the shared occupancy with the saved sleepers.
+        ReconcileBeds(beds);
+        return beds.Occupancy.Occupant(bed) is { } occupant && occupant != Pc ? occupant : null;
+    }
+
+    /// <summary>Whether the NPC lies in a bed now.</summary>
+    public bool LiesInBed(string npc) => _scene.Beds?.Occupancy.BedOf(npc) is not null;
+
     // SWB17 (0x4AD0B0, 0x4AD140): looks for a bed at the night standpoint and, when there is none or its occupant is not the NPC, at the day standpoint; when neither holds the NPC it does nothing, else the unseat.
     [OriginalFunction(0x4AD0B0, OriginalFunctionScope.Partial)]
     private string Reseat(string npc, AreaAiBeds beds, AreaNpcRoute route)
