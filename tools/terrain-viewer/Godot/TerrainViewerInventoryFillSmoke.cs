@@ -143,23 +143,30 @@ public partial class ViewerToolsApp
         var cells = AreaServiceArtLayout.SelectedRect(area._view, item.Entity)!.Value;
         var wanted = new AreaFillLayer.Fill(new Rect2(new Vector2(cells.X, cells.Y) * area._scale, new Vector2(cells.Width, cells.Height) * area._scale), AreaServiceArtLayout.SelectedFill);
         bool Filled() => area._fillLayer._fills.Contains(wanted);
-        area.ResetStill(); area.QueueRedraw();
-        await Frames();
-        require(!Filled(), $"the {window} window fills nothing before the pointer rests");
-        area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
-        await Frames();
-        require(Filled(), $"the {window} window fills the cells of {item.Entity} under the resting pointer");
-        area.MoveAt(new Vector2(1, 1));
-        await Frames();
-        require(Filled(), $"a move alone keeps the {window} window's fill");
-        if (area.HeroTogglesShown)
+        // The rests below are given by calls. The real mouse crossing the run's window, or a motion the engine places at it, is a rest of its own 35 ms later and rightly ends the fill, so the window takes no mouse meanwhile.
+        var filter = area.MouseFilter;
+        (area._pointerOver, area.MouseFilter) = (false, Control.MouseFilterEnum.Ignore);
+        try
         {
-            var doll = area.HeroDoll;
-            area.SetHeroDoll(true); await Frames();
-            require(!Filled(), $"the {window} window with the hero's doll on has no fill in the grid");
-            area.SetHeroDoll(doll); await Frames();
-            require(Filled() != doll, $"the {window} window's bag has the fill again");
+            area.ResetStill(); area.QueueRedraw();
+            await Frames();
+            require(!Filled(), $"the {window} window fills nothing before the pointer rests");
+            area.StillAt(AreaInventoryGridArea.CellCentre(item.Slot));
+            await Frames();
+            require(Filled(), $"the {window} window fills the cells of {item.Entity} under the resting pointer (remembered {area.Remembered ?? "none"}, pointer over {area._pointerOver}, wanted {wanted}, filled {string.Join("; ", area._fillLayer._fills)})");
+            area.MoveAt(new Vector2(1, 1));
+            await Frames();
+            require(Filled(), $"a move alone keeps the {window} window's fill");
+            if (area.HeroTogglesShown)
+            {
+                var doll = area.HeroDoll;
+                area.SetHeroDoll(true); await Frames();
+                require(!Filled(), $"the {window} window with the hero's doll on has no fill in the grid");
+                area.SetHeroDoll(doll); await Frames();
+                require(Filled() != doll, $"the {window} window's bag has the fill again");
+            }
         }
+        finally { area.MouseFilter = filter; }
         if (leave)
         {
             // Real pointer events: a rest on the item, then the pointer goes off the window, where no more movement reaches it.
