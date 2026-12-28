@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Godot;
 
@@ -14,6 +15,12 @@ public partial class AreaExperienceStripView : Control
 {
     private IReadOnlyDictionary<int, Texture2D[]> _art = new Dictionary<int, Texture2D[]>();
     private int? _progress;
+
+    // How far each section burns; it fades in and out while the strip's glow is on, else it is there or not.
+    private readonly LevelGlide[] _burning = [.. StripGlowRules.Tubes.Select(_ => new LevelGlide())];
+
+    /// <summary>The light the burning sections throw on the strip. (ARC-UI-5807)</summary>
+    internal AreaStripGlow? Glow { get; set; }
 
     private Transform2D _drawnDevice;
     private IReadOnlyDictionary<int, (Texture2D Texture, SteamwovenKitDraw Draw)>? _kit;
@@ -46,17 +53,20 @@ public partial class AreaExperienceStripView : Control
         Size = CustomMinimumSize = new Vector2(AreaGameBarLayout.ScreenWidth, AreaGameBarLayout.BottomHeight);
         // ARC-UI-3060: the code-drawn remainder piece follows the HD option and the device scale.
         SetNotifyTransform(true);
+        SetProcess(_burning.Any(section => section.Moving));
     }
 
     public override void _EnterTree()
     {
         InterfaceHd.Changed += QueueRedraw;
+        StripGlow.Changed += BurnAtOnce;
         GetViewport().SizeChanged += QueueRedraw; // the stretch (a window resize) moves the device pixel grid without moving the strip's own transform
     }
 
     public override void _ExitTree()
     {
         InterfaceHd.Changed -= QueueRedraw;
+        StripGlow.Changed -= BurnAtOnce;
         if (GetViewport() is { } viewport) viewport.SizeChanged -= QueueRedraw;
     }
 
@@ -65,11 +75,34 @@ public partial class AreaExperienceStripView : Control
         if (what == NotificationTransformChanged && AreaThinBarDraw.Active && IsInsideTree() && AreaThinBarDraw.Device(this) != _drawnDevice) QueueRedraw();
     }
 
-    /// <summary>Gives the view the hero's progress in thousandths (null: nothing drawn) and the arts' frames by number.</summary>
-    public void Set(int? progress, IReadOnlyDictionary<int, Texture2D[]> art)
+    /// <summary>Gives the view the hero's progress in thousandths (null: nothing drawn) and the arts' frames by number; <paramref name="atOnce"/>: no section fades to its new state.</summary>
+    public void Set(int? progress, IReadOnlyDictionary<int, Texture2D[]> art, bool atOnce = false)
     {
-        if (_progress == progress && ReferenceEquals(_art, art)) return;
+        if (_progress == progress && ReferenceEquals(_art, art) && !atOnce) return;
         _progress = progress; _art = art;
+        Burn(atOnce);
+        QueueRedraw();
+    }
+
+    private void BurnAtOnce() { Burn(true); QueueRedraw(); }
+
+    private void Burn(bool atOnce)
+    {
+        var whole = AreaExperienceStripLayout.Pieces(_progress).Where(piece => piece.WidthPercent >= 100).Select(piece => piece.Art).ToHashSet();
+        for (var i = 0; i < _burning.Length; i++) _burning[i].To(whole.Contains(AreaExperienceStripLayout.Rows[i].Art) ? 1 : 0, atOnce || !StripGlow.On);
+        Burning();
+    }
+
+    private void Burning()
+    {
+        SetProcess(_burning.Any(section => section.Moving));
+        Glow?.Tubes(_burning);
+    }
+
+    public override void _Process(double delta)
+    {
+        foreach (var section in _burning) section.Step(delta);
+        Burning();
         QueueRedraw();
     }
 
@@ -77,6 +110,9 @@ public partial class AreaExperienceStripView : Control
     {
         var drawn = new List<(AreaExperiencePiece, int)>();
         CodeRectsForSelfTest = 0;
+        // The sections that burn out.
+        for (var i = 0; i < _burning.Length; i++)
+            if (_burning[i] is { Target: 0, Moving: true } && _kit?.TryGetValue(AreaExperienceStripLayout.Rows[i].Art, out var old) == true) DrawKit(old, i);
         foreach (var piece in AreaExperienceStripLayout.Pieces(_progress))
         {
             if (!_art.TryGetValue(piece.Art, out var frames) || frames.Length == 0) continue;
@@ -94,11 +130,7 @@ public partial class AreaExperienceStripView : Control
             // ARC-UI-5805: over the kit's strip a lit section is the kit's clear layer, at the device rectangle the composer gives it.
             if (_kit is not null && _kit.TryGetValue(piece.Art, out var lit))
             {
-                DrawSetTransformMatrix(GetGlobalTransformWithCanvas().AffineInverse());
-                var rect = Rect(lit.Draw.Rect);
-                if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, rect, lit.Draw.PartId);
-                DrawTextureRect(lit.Texture, rect, false);
-                DrawSetTransformMatrix(Transform2D.Identity);
+                DrawKit(lit, piece.Art - AreaExperienceStripLayout.Rows[0].Art);
                 drawn.Add((piece, width));
                 continue;
             }
@@ -123,6 +155,16 @@ public partial class AreaExperienceStripView : Control
             drawn.Add((piece, width));
         }
         DrawnForSelfTest = drawn;
+    }
+
+    // A section of the kit, as strong as it burns.
+    private void DrawKit((Texture2D Texture, SteamwovenKitDraw Draw) lit, int section)
+    {
+        DrawSetTransformMatrix(GetGlobalTransformWithCanvas().AffineInverse());
+        var rect = Rect(lit.Draw.Rect);
+        if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, rect, lit.Draw.PartId);
+        DrawTextureRect(lit.Texture, rect, false, new Color(1, 1, 1, (float)_burning[section].Shown));
+        DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     private static Rect2 Rect(PixelRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);

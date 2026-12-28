@@ -133,7 +133,7 @@ public partial class TerrainViewerApp
         _barterPanel?.SetKitBackdrop(menuOpen && _smokeKitBackdrop is null ? _gameBarPanel.KitWindowBackdrop : null);
         _gameBarPanel.SetClock(_gameClock.Face);
         // ARC-UI-1365 (GB13): the experience strip follows the hero's progress toward the next level (null without a hero or experience data).
-        _gameBarPanel.SetExperience(_areaSession?.QueryHeroExperience()?.Progress);
+        _gameBarPanel.SetExperience(_areaSession?.QueryHeroExperience()?.Progress, (ObjectMark.Of(_areaSession), CurrentAreaMap));
         _hud?.SetTopInset(AreaGameBarPanel.TopInset);
         HideHiddenHotkeys();
         SyncHotkeyBar();

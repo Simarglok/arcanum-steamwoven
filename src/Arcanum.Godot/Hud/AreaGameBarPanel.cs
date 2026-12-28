@@ -29,6 +29,8 @@ public partial class AreaGameBarPanel : CanvasLayer
     private AreaClockFace? _clockFace;
     // ARC-UI-1365: the experience progress strip of the bottom strip (GB13) and the progress the host last gave it.
     internal AreaExperienceStripView _experience = null!;
+    internal AreaStripGlow _glow = null!;
+    private (ObjectMark? Game, int Map)? _experienceOf;
     private int? _experienceProgress;
     // ARC-UI-2452: the Steamwoven layout (the HD option on): the plan in use (null: the whole-factor layout), the black bars around the frame in a window that is not the frame's shape and the kit background an open menu gets over the middle band.
     internal SteamwovenHudPlan? _plan;
@@ -401,6 +403,8 @@ public partial class AreaGameBarPanel : CanvasLayer
         // ARC-UI-2461: the kit's strip art, under the strip roots (so the buttons and gauges stay over it).
         _kitBoards = new SteamwovenKitView { Name = "KitBoards" };
         AddChild(_kitBoards); MoveChild(_kitBoards, 0);
+        _glow = new(_kitBoards);
+        StripGlow.Changed += _glow.Write;
         AddChild(_kitRounds); MoveChild(_kitRounds, 1);
         // Under the buttons: the message window's scroll areas lie between them (ARC-UI-023).
         _messageLog = new AreaMessageLogView();
@@ -422,7 +426,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         _clock.MouseExited += () => Raise(_bar.Exit(AreaBarButton.Clock));
         _clock.GuiInput += input => ButtonInput(AreaBarButton.Clock, _clock, input);
         _strips[AreaBarStrip.Top].AddChild(_clock);
-        _experience = new AreaExperienceStripView();
+        _experience = new AreaExperienceStripView { Glow = _glow };
         _strips[AreaBarStrip.Bottom].AddChild(_experience);
         var (ix, iy) = AreaGameBarLayout.HoverImage;
         _hoverImage = new TextureRect
@@ -522,11 +526,13 @@ public partial class AreaGameBarPanel : CanvasLayer
         RenderClock();
     }
 
-    /// <summary>ARC-UI-1365: the hero's progress toward the next level in thousandths (null: no strip pieces), drawn from the strip's arts.</summary>
-    public void SetExperience(int? progress)
+    /// <summary>The hero's progress toward the next level in thousandths (null: no strip pieces), drawn from the strip's arts. <paramref name="of"/> is the game and the map it belongs to: with another one, or when the bars
+    /// were hidden, the sections stand at once. (ARC-UI-1365, ARC-UI-5807)</summary>
+    public void SetExperience(int? progress, (ObjectMark? Game, int Map) of)
     {
         _experienceProgress = progress;
-        _experience.Set(progress, _art);
+        _experience.Set(progress, _art, _experienceOf != of);
+        _experienceOf = of;
     }
 
     private void RenderClock() =>
@@ -590,6 +596,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         if (!Visible)
         {
             _pointerRest.Reset();
+            _experienceOf = null;
             foreach (var feedback in _downFeedback.Values)
             {
                 feedback.DrawnSince = null;
@@ -802,6 +809,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         _experience.Kit = set is not null && _kitStrips[AreaBarStrip.Bottom] is not null && SteamwovenKitComposer.ExperienceSections(plan, set).Value is { } sections
             && LoadKit(set, sections.Values) is { } lit ? sections.Keys.Zip(lit).ToDictionary(pair => pair.First, pair => pair.Second) : null;
         _kitBoards.Visible = boards.Count > 0; _kitBoards.Set(boards, size);
+        _glow.Place(_kitStrips[AreaBarStrip.Bottom] is null ? null : (new(plan.StripLeft, plan.BottomStripY), (float)plan.StripScale));
         _kitShadows.Visible = shadows.Count > 0; _kitShadows.Set(shadows, size);
         return (_kitStrips[AreaBarStrip.Top] is not null, _kitStrips[AreaBarStrip.Bottom] is not null);
     }
@@ -892,6 +900,7 @@ public partial class AreaGameBarPanel : CanvasLayer
             foreach (var name in new[] { "Black", "Art", "Sides" }) _strips[strip].GetNode<CanvasItem>(name).Visible = true;
         }
         _experience.Kit = null;
+        _glow.Place(null);
         RenderClock();
         _kitBoards.Visible = false; _kitShadows.Visible = false; _kitBackground = []; _kitOverlays.Clear(); _kitWindowBackdrop = null;
         PublishKitBackground(null, null);
@@ -949,6 +958,7 @@ public partial class AreaGameBarPanel : CanvasLayer
         RenderingServer.Singleton.FramePostDraw -= RecordDownDraw;
         GetViewport().SizeChanged -= Place;
         InterfaceHd.Changed -= Place;
+        StripGlow.Changed -= _glow.Write;
         SetTopScreen(null);
         RoomKept = false;
         SetInsets(0, 0, 0, 0);

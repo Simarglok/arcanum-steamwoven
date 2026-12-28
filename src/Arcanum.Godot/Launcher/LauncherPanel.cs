@@ -9,7 +9,7 @@ namespace Arcanum.TerrainViewer;
 /// <summary>ARC-UI-143, ARC-UI-2174: the HD lines of the launcher screen: HD (Off or On: the HD interface art and fonts and the relit lighting together),
 /// the HD pack source (where the interface pack is read from) and the world zoom of the Steamwoven interface (shown only with HD On), with the note
 /// saying what the next start reads. ARC-UI-3142: HD On is the Steamwoven interface and HD Off the Original look; the generated-interface row is retired. The host keeps the settings, the screen only shows and asks.</summary>
-public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep);
+public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, string Note, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, bool StripGlow = false);
 
 /// <summary>
 /// ARC-UI-014: the launcher screen before the original main menu (research ARC-RES-074 task 2): why it shows, the settings file's
@@ -40,6 +40,7 @@ public partial class LauncherPanel : CanvasLayer
     internal CheckBox _skipStartupMovies = null!;
     internal HBoxContainer _hd1 = null!;
     internal HBoxContainer _hdZoom = null!;
+    internal CheckBox _stripGlow = null!;
     internal OptionButton _hdTextFont = null!;
     private Label _hdTextFontLabel = null!;
     internal HBoxContainer _hdPack = null!;
@@ -71,8 +72,8 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>ARC-UI-143, ARC-UI-2174: the HD line asked for Off or On (true), the HD pack line for a source. ARC-UI-3142: HD On is the Steamwoven interface; there is no generated-interface line.</summary>
     public event Action<bool>? HdRequested;
     public event Action<HdPackSourceMode>? HdPackRequested;
-    /// <summary>ARC-UI-3059: the Steamwoven world zoom row asked for 0 (auto) or a whole step.</summary>
-    public event Action<int>? HdWorldZoomRequested;
+    /// <summary>The row of the Steamwoven look asked for a world zoom, 0 (auto) or a whole step, and for the strip's glow on or off. (ARC-UI-3059, ARC-UI-5807)</summary>
+    public event Action<int, bool>? HdLookRequested;
     /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
     public event Action<HdTextFontChoice>? HdTextFontRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
@@ -98,8 +99,9 @@ public partial class LauncherPanel : CanvasLayer
     public bool IsOpen => Visible;
     internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
     internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
-    internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button.ButtonPressed)?.Text ?? "none";
-    internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
+    internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button is not CheckBox && button.ButtonPressed)?.Text ?? "none";
+    internal void HdWorldZoomForSelfTest(int step) => HdLookRequested?.Invoke(step, _hd.StripGlow);
+    internal void HdStripGlowForSelfTest(bool on) => _stripGlow.ButtonPressed = on;
     internal void HdForSelfTest(bool on) => HdRequested?.Invoke(on);
     internal void HdPackForSelfTest(HdPackSourceMode mode) => HdPackRequested?.Invoke(mode);
     internal bool PlayEnabledForSelfTest => !_play.Disabled;
@@ -183,7 +185,12 @@ public partial class LauncherPanel : CanvasLayer
         // ARC-UI-143, ARC-UI-2174, ARC-UI-3142: the HD lines (HD, HD pack, world zoom: the saved settings, no longer in the options window since ARC-UI-146), before the game starts.
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
-        _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
+        _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdLookRequested?.Invoke(index, _hd.StripGlow));
+        // At the end of the zoom row, which shows only with HD On: a row of its own does not fit 1280x800. (ARC-UI-5807)
+        _stripGlow = new CheckBox { Name = "HdStripGlow", Text = "Glowing lamps and columns", Modulate = dark, TooltipText = "The experience lamps and the health and fatigue columns light the strip around them, and their levels move smoothly." };
+        _stripGlow.Toggled += on => { if (!_rendering) HdLookRequested?.Invoke(_hd.WorldZoom, on); };
+        _hdZoom.AddChild(new Control { Name = "HdStripGlowGap", CustomMinimumSize = new Vector2(32, 0) });
+        _hdZoom.AddChild(_stripGlow);
         // ARC-UI-4332: the face of the HD interface's text of the original's Flare12 (art 229), a drop-down at the end of the HD pack row (a row of its own, or six buttons, did not fit 1280x800 with HD On);
         // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
         var fontChoices = Enum.GetValues<HdTextFontChoice>();
@@ -316,14 +323,15 @@ public partial class LauncherPanel : CanvasLayer
         var was = _rendering; _rendering = true;
         try
         {
-            void Mark(HBoxContainer row, int chosen) { var i = 0; foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not OptionButton)) { button.ButtonPressed = i++ == chosen; button.Disabled = _busy; } }
+            void Mark(HBoxContainer row, int chosen) { var i = 0; foreach (var button in row.GetChildren().OfType<Button>().Where(button => button is not (OptionButton or CheckBox))) { button.ButtonPressed = i++ == chosen; button.Disabled = _busy; } }
             Mark(_hd1, _hd.Hd ? 1 : 0);
             Mark(_hdPack, (int)_hd.Pack);
             // ARC-UI-3059, ARC-UI-3142: the world zoom is read only with HD On (the Steamwoven interface), so its row shows only then; the steps above the window's cap are not offered (Auto is index 0, step n is index n).
             _hdZoom.Visible = _hd.Hd;
             Mark(_hdZoom, Math.Clamp(_hd.WorldZoom, 0, SteamwovenWorldZoom.MaxStep));
             var zoomIndex = 0;
-            foreach (var button in _hdZoom.GetChildren().OfType<Button>()) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
+            foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
+            _stripGlow.ButtonPressed = _hd.StripGlow; _stripGlow.Disabled = _busy;
             // ARC-UI-4332: the text font is read only with HD On; the choice itself comes from the settings (Render).
             _hdTextFont.Visible = _hdTextFontLabel.Visible = _hd.Hd;
             _hdNote.Text = _hd.Note;
