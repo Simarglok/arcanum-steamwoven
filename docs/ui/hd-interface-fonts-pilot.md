@@ -12,7 +12,7 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 
 | ART | Role | Recommendation | Owner's choice |
 | ---: | --- | --- | --- |
-| 27 `morph15font` | titles, labels, names | CODEX as today, or Morpheus with CODEX as its fallback | open |
+| 27 `morph15font` | titles, labels, names | CODEX as today, or Morpheus with CODEX as its fallback | **Morpheus, stronger** (gain 1.5) in every window, fallback **CODEX with repaired characters** (2026-12-28) |
 | 28 `pork12font` | "Minimum Level: n" on the spells page | EB Garamond (Linden Hill is as near) | **EB Garamond** (2026-12-28) |
 | 171 `cloister18font` | numbers of the bottom strip and the sheet | Cloister Black with S as its fallback, or S | open |
 | 230 `flare14font` | hit chance of the combat panel | S | **S** (2026-12-28) |
@@ -22,8 +22,17 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 | 483 `garmond9font` | newspaper articles | EB Garamond | **EB Garamond** (2026-12-28) |
 
 **S** is the Codex drawing without the faint haze around its letters and with the rest of its cover multiplied. Morpheus, Cloister Black and Caslon Antique
-[may not be passed on](#typefaces-with-restricted-terms): their files never go into git or a build. Owner's decision of 2026-12-28 for such fonts: a fully free font or the Codex drawing stays
-as the fallback. The order in the game is the chosen font when the player's machine has its file, else the fallback, else the original's font.
+[may not be passed on](#typefaces-with-restricted-terms). Owner's decisions of 2026-12-28 for such fonts: the chosen ones are part of the player's local HD pack and are not added to the repository;
+a fully free font or the Codex drawing stays as the fallback; without HD the original's fonts are drawn. So the order in the game is:
+
+| HD | Drawn |
+| --- | --- |
+| on | the font in the HD pack; without its file the fallback; without that the original's font |
+| off | always the original's font, pixel for pixel as today |
+
+For the wiring task: the files enter the pack only through `tools/hd_pack/hd_pack.py`; if the [pack format](../formats/hd-pack.md) cannot hold a font file, that is part of the task, with checks of its size and type and untrusted
+paths and names. The repairs of the fallbacks belong there too, as local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
+diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and `X x`.
 
 *Drawn stronger* is not a new font: the viewer draws ART 27 and 327 as an area-averaged copy with the cover multiplied by 1.5 and capped
 ([font note](steamwoven-interface-fonts.md#rules-for-drawing-the-fonts-at-the-four-steps)); the sheets show the same for the other Codex fonts,
@@ -102,7 +111,8 @@ The chosen one, EB Garamond (ART 28 and 483), goes into git with its `OFL.txt` a
 ## Typefaces with restricted terms
 
 The owner asked on 2026-12-28 to compare the original's own typefaces too, on the owner's Mac only. All three were downloaded that day; the files lie only in ignored folders of that machine.
-**The project's MIT licence does not cover them**, and none may go into git, a pull request, the HD pack, the kit or a build: the terms found give no right to publish them.
+**The project's MIT licence does not cover them**, and none may go into git, a pull request or a build: the terms found give no right to publish them. A chosen one is installed only into the player's
+local HD pack, which is never distributed.
 
 | | Morpheus | Cloister Black | Caslon Antique |
 | --- | --- | --- | --- |
