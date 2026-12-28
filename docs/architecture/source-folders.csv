@@ -446,6 +446,7 @@ Session,HdTextFontChoice.cs,Launcher
 Session,HeroDropRemoval.cs,Items
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
+Session,ItemRefusalMessages.cs,Items
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
