@@ -1832,6 +1832,26 @@
    "details": "the thin reddish-brown cord lies in a long flat loop across the whole width, wound round twice, so that two or three strands lie side by side with narrow open gaps between them, all strands turning back in tight bends at the left and right end; a tiny dark knot in the middle; from it hangs the relic: one narrow piece of cream-white bone in a gentle curve down to the right, made of three slim joints one after another, thicker and knobbed at the top, tapering to a blunt end; a museum relic, dry, clean and old. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
    "surface": "cordwork",
    "alone": true
+  },
+  "inventory:i_snake_amulet.art": {
+   "subject": "a round green amulet with a carved bronze serpent coiled round a red stone, on a gold chain",
+   "details": "the disc of mottled green enamel stone, pale mint lights at the upper right and upper left; on it a thick serpent of brown bronze closes a full ring, its body divided by even cross ribs like small scales, tan lights at the left, its flat head at the top lies over its own tail and points to the left, with one red eye at the very top; inside the ring a green ground with pale mint flecks; in the middle a round smooth domed stone of deep blood red with one short level violet-pink light above its middle; seven bright yellow-gold wire loops stand out from the edge of the disc: one tall at the top, one at the upper left, upper right, left, right, lower left, lower right and one below; a long fine gold chain of small oval links is laid loosely round the whole amulet, threaded through the loops, mostly in dark old gold with small bright yellow lights; the links are separate and thin, wide ground between chain and disc. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "paper:p_snake_amulet.art": {
+   "subject": "a round green amulet with a carved bronze serpent coiled round a red stone, on a gold chain that lies spread to both sides",
+   "details": "the same amulet as in ACCEPTED, half as large: the green disc, the ribbed brown bronze serpent closed to a ring with its head at the top, the round deep red stone with its violet-pink light; small gold wire loops at the edge of the disc; the fine gold chain of small oval links forms one long flat loop to the left and one to the right and a small pointed arch over the top; the links are separate, dark old gold with bright yellow lights; the ground shows inside the loops. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "inventory:i_locket.art": {
+   "subject": "an open round locket of gold with an old sepia portrait photograph, on a thin gold chain",
+   "details": "two round halves joined by a small hinge: the lid at the left stands open and is seen at a slant as a narrow upright oval, its inside dark brown-grey metal, a bright yellow-gold rim at the upper left and a strong gleaming one at the lower right; the case at the right is round and faces the viewer, a thin olive-gold rim, brightest below; in it a rosy-brown sepia photograph of the 1880s: the serious face of a grown woman of about thirty, seen nearly from the front, the light on her forehead and her right cheek, dark hair parted in the middle and tied back, dark shade at the left of her neck; the thin chain of tiny gold links goes up from the case to a small point, comes down along the right side, hangs in a deep curve and rises to the right edge. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
+  },
+  "inventory:necklacebase.art": {
+   "subject": "a necklace: one oval red gem on a very fine gold chain",
+   "details": "the chain is a closed long loop laid in soft waves, made of very small oval links of dark old gold, each link seen, paler tan where the light falls on it, nearly black in shade; the gem hangs a little left of the middle of the lower strand: an upright oval of bright red, cut in flat facets, a white light at its left and tiny pale ones above, one black-red facet at the lower right; a thin rim of pale gold, brightest at the lower left, dark at the right; the ground shows inside the loop. Count the parts in SOFT: every small part and glint of it is painted, at its place, and none is added.",
+   "surface": "chainwork"
   }
  },
  "workshop_pictures_of_other_items": [60, 61, 62, 65, 68, 72, 73, 79, 140]
