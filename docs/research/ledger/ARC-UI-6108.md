@@ -1,0 +1,7 @@
+# ARC-UI-6108: the difficulty the opening shop trades with
+
+Continues SC2 of [skills.md](skills.md), BT1 of [items.md](items.md), OP1, OP2 and OP5 of [ui-audio.md](ui-audio.md) and OS1 to OS10 of [character.md](character.md).
+
+| ID | Original place | Behaviour | Status |
+| --- | --- | --- | --- |
+| R6108-1 | difficulty source: getter 0x404590, setter 0x404570, start-up 0x4020F0 (site 0x402158), options setter 0x589580; readers 0x4C62E0 (haggle) and 0x461F80 (price); shop refresh 0x545E80, barter open 0x572240, game reset 0x4B9BE0, new character 0x5446F0 → 0x40DB70 | Read on 2026-12-28 by ARC-UI-6108 (the retail 1.0.7.4 exports, one Opus reader, F1, not run). The opening shop is priced with the difficulty of the options menu. The skill effectiveness 0x4C62E0 takes it for the local PC (0x40DA50) through the getter, which returns one global with no test of a menu, a map or a running game. That global has one writer, the setting's change callback 0x404570: it runs at start-up after the settings file is read and at each press of the Difficulty control, in the main menu too. Neither the game reset, the new character, the shop's refresh nor the barter's open writes it. The new character is the local PC from window 12 on, and the price 0x461F80 has no path of its own for the shop. A trade keeps the price of its moment: the start reprices nothing. Limit: a write through a computed pointer would not show in the exports; none was seen. | Original; the shop's session takes the player's difficulty and rule mode when it is made (`OpenShopSession`) |

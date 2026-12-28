@@ -2688,7 +2688,7 @@ project's, except as below.
   a click on an arrow choose, or a controller's confirm) change the value at once, as the original's setters run on each step: a list wraps around at either end, a
   slider stops there. Hidden with its reason: Module (one module).
 - **What each setting does.** Difficulty is the session's difficulty (its skill and experience readers, ARC-WORLD-030;
-  a new game or a load takes the setting). Default Combat Mode is the turn-based setting Space also toggles: with a
+  a new game, its opening shop or a load takes the setting). Default Combat Mode is the turn-based setting Space also toggles: with a
   hero it goes through the hero's turn-based switch (a hero in combat mode starts or ends a round; a refusal keeps the
   value and names why, where the original's setting keeps the new value, OP5), without one the setting changes alone;
   a quick load that brings a round turns it on and saves it. Fast Turn Based (ARC-COMBAT-5427) sets turn-based and the
@@ -2967,7 +2967,8 @@ teleports the PC to the start map.
   it loads the note says so (`AreaMainMenu.ShopLoading`) and Accept starts the game with the kit.
 - **The shop's session** (`AreaShopSession.Open`): when the shop opens with its map and the barter data loaded, the new character's
   session is made as the start makes it (this scene's new-game recipe, the kit's hero, the window's choices and the editor's
-  presses) but with its actor at the shop map's start, as the original's PC stands there. On it the shop map's seed is attached, the
+  presses) but with its actor at the shop map's start, as the original's PC stands there. It takes the player's difficulty and rules
+  first, so the shop's prices follow them ([R6108-1](../research/ledger/ARC-UI-6108.md)). On it the shop map's seed is attached, the
   merchant forgets the PC (`ForgetReaction`, R6), its inventory regenerates (`GameSessionOwner.RegenerateInventory`, 0x463E20 asked
   directly, OS8: a merchant without a source is only cleared, its persistent items stay) and then its substitute container's
   (installed: 2000 coins and 59 items), and the barter opens as a conversation's does (`AreaBarter.Open`: the container's coins move
@@ -2994,7 +2995,9 @@ Self-test inside `ARC-UI-011 self-test PASS synthetic main menu`: the synthetic 
 is the kit alone. Native smoke (`menu` stage, original data): the elf woman's shop waits for the shop map, the barter opens with the
 merchant's coins and wares, the cheapest affordable ware is bought, Back returns to the editor with the shop's session dropped, the shop
 opens anew with the kit's gold, a ware is bought again and Return starts the game on the shop's session on the start map with the ware
-and the gold left; `ARC-UI-038 native-smoke shop merchant PASS`. Checks: `AreaShopMerchantTests` (with the opt-in
+and the gold left; `ARC-UI-038 native-smoke shop merchant PASS`. The last shop runs on Hard
+under the Original rules against the first one's prices (`ARC-UI-6108 native-smoke opening shop settings PASS`); the self-test's part with an invented shop
+tries every difficulty in both modes (`ARC-UI-6108 self-test PASS`). Checks: `AreaShopMerchantTests` (with the opt-in
 `Original_shop_map_and_its_merchant`), `RestockStateTests`, `MapTransitionsTests`.
 
 ### Opening shop in the original's look (ARC-UI-069)
