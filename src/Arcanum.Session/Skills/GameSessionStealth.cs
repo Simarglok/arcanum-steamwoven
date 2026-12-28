@@ -31,7 +31,7 @@ public sealed class SessionConcealmentState
 /// <summary>ARC-COMBAT-4112 (ledger ATB36, ATB37): one concealment call the session made, as the host answers it: 0x45EE90 on <paramref name="Entity"/> (<see cref="SessionEventKinds.PlayerEntity"/>
 /// or an NPC) with <paramref name="Concealed"/> as the state it wrote, or, with null, a bare level-5 interrupt of the critter's runs (the leave's own, 0x45E040). ARC-COMBAT-4118: with
 /// <paramref name="LeaderCleared"/> it is no concealment call and no interrupt at all: the NPC's leader handle was cleared without a leave (0x45DE50: a wait that ran out under the hero or an NPC, 0x4AA990, or an
-/// unwait under an NPC leader whose join refused, 0x4AA8C0 → 0x45DE90), so the host only forgets the leader it saw; <paramref name="Concealed"/> is then null.</summary>
+/// unwait under an NPC leader whose join refused, 0x4AA8C0 → 0x45DE90, or a raise whose join refused, 0x4B58C0), so the host only forgets the leader it saw; <paramref name="Concealed"/> is then null.</summary>
 public sealed record SessionConcealmentCall(string Entity, bool? Concealed, bool LeaderCleared = false);
 
 /// <summary>A prowling margin over one observer (ARC-SKILLS-008, AW4): the margin (0 while the hero is not concealed), the
