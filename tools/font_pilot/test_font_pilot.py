@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import font_pilot  # noqa: E402
+import interface_roles  # noqa: E402
 import metrics  # noqa: E402
 
 S = metrics.SUPER
@@ -68,6 +69,23 @@ class PilotTests(unittest.TestCase):
             self.assertIn(item["license"], font_pilot.ALLOWED_LICENSES)
             self.assertIn(data["commit"], font_pilot.raw_url(data, item["path"]))
 
+    def test_every_interface_font_has_its_candidates_in_a_known_order(self) -> None:
+        items = {item["id"]: item for item in font_pilot.load_candidates()["interface_candidates"]}
+        self.assertEqual(sorted(interface_roles.CHOICES), [27, 28, 171, 230, 301, 327, 371, 483])
+        for art, (decide, order) in interface_roles.CHOICES.items():
+            self.assertTrue(decide)
+            self.assertTrue(2 <= len(order) <= 4, art)
+            self.assertEqual({name for name, item in items.items() if str(art) in item["fonts"]}, set(order), art)
+
+    def test_an_interface_candidate_with_a_disallowed_licence_is_refused(self) -> None:
+        bad = json.loads((Path(font_pilot.HERE) / "candidates.json").read_text(encoding="utf-8"))
+        bad["interface_candidates"][0]["license"] = "Freeware"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "candidates.json"
+            path.write_text(json.dumps(bad), encoding="utf-8")
+            with self.assertRaises(font_pilot.PilotError):
+                font_pilot.load_candidates(path)
+
     def test_a_disallowed_licence_or_a_loose_path_is_refused(self) -> None:
         good = json.loads((Path(font_pilot.HERE) / "candidates.json").read_text(encoding="utf-8"))
         for change in ({"license": "Personal-Use"}, {"path": "ofl/../x.ttf"}, {"sha256": "0"}, {"license_sha256": ""},
@@ -94,6 +112,41 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(font_pilot.BitmapFace.index("A"), 65 - 31)
         self.assertEqual(font_pilot.BitmapFace.index("’"), 0x92 - 31)
         self.assertEqual(font_pilot.BitmapFace.index("Ж"), -1)
+
+
+class BarFace:
+    """Every letter is a bar `wide` original pixels thick from `top` to `bottom`, on a line that starts at the given place."""
+
+    def __init__(self, wide: float, top: float, bottom: float, cover: int = 255) -> None:
+        self.wide, self.top, self.bottom, self.cover = wide, top, bottom, cover
+
+    def width(self, text: str) -> float:
+        return 6.0 * len(text)
+
+    def draw(self, layer, text: str, x: float, top: float, k: float) -> None:
+        for place in range(len(text)):
+            left = (x + 6 * place) * k
+            layer.paste(self.cover, (round(left), round((top + self.top) * k), round(left + self.wide * k), round((top + self.bottom) * k)))
+
+
+class InterfaceMeasureTests(unittest.TestCase):
+    def test_stroke_is_the_ink_across_a_stem_paleness_included(self) -> None:
+        self.assertAlmostEqual(interface_roles.stroke(BarFace(2, 2, 12), 4), 2.0)
+        self.assertAlmostEqual(interface_roles.stroke(BarFace(2, 2, 12, cover=102), 4), 0.8)
+
+    def test_height_counts_soft_rows_and_ignores_faint_ones(self) -> None:
+        self.assertEqual(interface_roles.height(BarFace(2, 2, 12, cover=102), "x"), 10.0)
+        self.assertEqual(interface_roles.height(BarFace(2, 2, 12, cover=25), "x"), 0.0)
+
+    def test_a_stronger_copy_multiplies_the_cover_and_caps_it(self) -> None:
+        from types import SimpleNamespace
+        from PIL import Image
+        frame = SimpleNamespace(width=4, height=8, centre_x=5, red=bytes([255] * 32))
+        art = SimpleNamespace(frames=[frame] * 226)
+        plain, strong = (font_pilot.BitmapFace(art, {ord("I") - 31: Image.new("L", (16, 32), 120)}, strength) for strength in (1.0, 1.5))
+        centre = [interface_roles.rendered(face, "I", 2.0).max() * 255 for face in (plain, strong)]
+        self.assertAlmostEqual(centre[0], 120, delta=1)
+        self.assertAlmostEqual(centre[1], 180, delta=1)
 
 
 if __name__ == "__main__":
