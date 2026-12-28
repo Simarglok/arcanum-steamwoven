@@ -26,12 +26,19 @@ public sealed class AreaArtFontFace
     private readonly Dictionary<(int Frame, AreaArtTextBlend Blend, int ScaleMilli), AreaGlyphCopy?> _hdTextCopies = [];
     private readonly List<int> _hdTextScales = [];
     private AreaHdTextFont? _hdTextFor;
+    // The HD font of the place these frames are the font of (AreaHdFontPlaces); null for every other font.
+    private readonly AreaHdPlaceFont? _place;
+    private int _placeStamp;
+    private readonly Dictionary<(int Frame, AreaArtTextBlend Blend), Texture2D?> _placeTextures = [];
+    private readonly Dictionary<(int Frame, AreaArtTextBlend Blend, int ScaleMilli, int Phase), AreaGlyphCopy?> _placeCopies = [];
+    private readonly List<int> _placeScales = [];
 
     public AreaArtFontFace(IReadOnlyList<AreaInterfaceFrame> frames)
     {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
         Font = new(frames);
         _hdTextTarget = AreaHdText.IsTarget(frames);
+        _place = AreaHdPlaceFont.For(frames);
     }
 
     // ARC-UI-4283: the HD text font's glyph of a frame now, null while the original's glyph draws (HD off, no font file, a face that is not the text font, a character the face lacks).
@@ -50,9 +57,22 @@ public sealed class AreaArtFontFace
 
     public AreaArtFont Font { get; }
 
-    /// <summary>How much stronger the cover of the pack's glyphs is drawn (1: as the pack holds it), for a font whose redrawn strokes are thinner than the original's and pale at the window's size.
-    /// Above 1 every Steamwoven scale draws the area copy, strengthened after its averaging. The original's glyphs and the HD text font stay as they are (ARC-UI-5970).</summary>
-    public float Strength { get; init; } = 1f;
+    // The place's character from a font file, null while its fallback or the original's glyph draws. Every HD cache of another choice is dropped here.
+    private AreaHdPlaceGlyph? PlaceGlyph(int frame, AreaArtTextBlend blend)
+    {
+        if (_place is not { } place) return null;
+        place.Drawn();
+        if (_placeStamp != place.Stamp)
+        {
+            _placeStamp = place.Stamp;
+            _placeTextures.Clear(); _placeCopies.Clear(); _placeScales.Clear();
+            _hdTextures.Clear(); _copies.Clear(); _copyScales.Clear();
+        }
+        return blend is AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive ? place.Picture(frame) : null;
+    }
+
+    // How the pack's frames of this font are drawn: a place's own way, plain for every other font, null when the place draws the original's font.
+    private (float Gain, int HazeCut)? PackLook => _place is { } place ? place.Redrawn : (1f, 0);
 
     public IReadOnlyList<AreaInterfaceFrame> Frames => _frames;
 
@@ -61,6 +81,7 @@ public sealed class AreaArtFontFace
     {
         // ARC-UI-4283: the text font with the HD text font on.
         if (HdTextGlyph(frame) is { } text) return HdTextTexture(frame, blend, text);
+        if (PlaceGlyph(frame, blend) is { } own) return PlaceTexture(frame, blend, own);
         // ARC-UI-2795: the additive blend (the inventory windows' counts, font flag 0x10) draws the same HD coverage frame, as the glyph pixel added instead of covering.
         if (blend is AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive && HdTexture(frame, blend) is { } hd) return hd;
         if (_textures.TryGetValue((frame, blend), out var known)) return known;
@@ -70,6 +91,59 @@ public sealed class AreaArtFontFace
             : null;
         _textures[(frame, blend)] = texture;
         return texture;
+    }
+
+    /// <summary>Where a character drawn from a place's font file lies, in original pixels from the frame's own corner; null when another glyph draws, which fills its frame.</summary>
+    public Rect2? PlaceBox(int frame, AreaArtTextBlend blend)
+    {
+        const float raster = AreaHdPlaceFont.Raster;
+        return PlaceGlyph(frame, blend) is { } own ? new Rect2(own.Left / raster, own.Top / raster, own.Width / raster, own.Height / raster) : null;
+    }
+
+    // Drawn only where the layout is not the Steamwoven one, as the text font's below.
+    private Texture2D PlaceTexture(int frame, AreaArtTextBlend blend, AreaHdPlaceGlyph glyph)
+    {
+        if (_placeTextures.TryGetValue((frame, blend), out var known) && known is not null) return known;
+        using HeldImage image = Image.CreateFromData(glyph.Width, glyph.Height, false, Image.Format.Rgba8, AreaArtTextRules.LayerPixels(glyph.Rgba, blend));
+        image.Value.GenerateMipmaps();
+        Texture2D texture = new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps };
+        _placeTextures[(frame, blend)] = texture;
+        return texture;
+    }
+
+    // A place's character at the device's size. Its rows lie as the redrawn frames' do (a frame's height rounded to whole device pixels), so a line in which the fallback draws some of the
+    // characters has one base line; its columns take the fraction of a device pixel the pen stands at, in quarters, so the gaps between the letters stay even.
+    private AreaGlyphCopy? PlaceCopy(int frame, AreaArtTextBlend blend, float deviceScale, int phase, AreaHdPlaceGlyph glyph)
+    {
+        if (deviceScale <= 0f || _place?.Drawn() is not { } look) return null;
+        var milli = (int)Math.Round(deviceScale * 1000f);
+        Used(_placeScales, milli, dropped => { foreach (var key in _placeCopies.Keys.Where(key => key.ScaleMilli == dropped).ToArray()) _placeCopies.Remove(key); });
+        if (_placeCopies.TryGetValue((frame, blend, milli, phase), out var known)) return known;
+        AreaGlyphCopy? copy = null;
+        var lines = _frames[frame].Height;
+        var rows = InterfaceResample.PixelSize(1, lines, milli / 1000.0).Height;
+        if (lines > 0 && rows > 0)
+        {
+            double stepX = AreaHdPlaceFont.Raster / (milli / 1000.0), stepY = AreaHdPlaceFont.Raster * lines / (double)rows, shift = phase / (double)Phases;
+            int left = (int)Math.Floor(glyph.Left / stepX + shift), right = (int)Math.Ceiling((glyph.Left + glyph.Width) / stepX + shift);
+            int top = (int)Math.Floor(glyph.Top / stepY), bottom = (int)Math.Ceiling((glyph.Top + glyph.Height) / stepY);
+            var pixels = AreaArtTextRules.Strengthen(AreaHdFontPictures.Sample(AreaArtTextRules.LayerPixels(glyph.Rgba, blend), glyph.Width, glyph.Height,
+                (left - shift) * stepX - glyph.Left, top * stepY - glyph.Top, stepX, stepY, right - left, bottom - top), look.Gain);
+            using HeldImage image = Image.CreateFromData(right - left, bottom - top, false, Image.Format.Rgba8, pixels);
+            copy = new AreaGlyphCopy(new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear }, right - left, bottom - top, left, top);
+        }
+        _placeCopies[(frame, blend, milli, phase)] = copy;
+        return copy;
+    }
+
+    /// <summary>The parts of a device pixel a place's character is made for.</summary>
+    public const int Phases = 4;
+
+    // The three scales used last are kept; the one in use moves to the end.
+    private static void Used(List<int> scales, int milli, Action<int> drop)
+    {
+        if (!scales.Remove(milli) && scales.Count >= 3) { drop(scales[0]); scales.RemoveAt(0); }
+        scales.Add(milli);
     }
 
     private Texture2D? HdTextTexture(int frame, AreaArtTextBlend blend, AreaHdTextGlyph glyph)
@@ -85,7 +159,7 @@ public sealed class AreaArtFontFace
     }
 
     /// <summary>True when <paramref name="frame"/> draws its HD coverage frame now (the switch is on and the pack holds a valid entry).</summary>
-    public bool IsHd(int frame) => HdTextGlyph(frame) is not null || HdTexture(frame, AreaArtTextBlend.Coverage) is not null;
+    public bool IsHd(int frame) => HdTextGlyph(frame) is not null || PlaceGlyph(frame, AreaArtTextBlend.Coverage) is not null || HdTexture(frame, AreaArtTextBlend.Coverage) is not null;
 
     // The glyph's HD frame as a premultiplied coverage layer (the HD pixels are grey with alpha 255 on ink: LayerPixels gives (w, w, w, w)),
     // decoded once per pack and frame; null while Legacy draws. Dropped when the pack or the switch changes.
@@ -122,24 +196,28 @@ public sealed class AreaArtFontFace
     private (int Width, int Height, byte[] Pixels)? HdLayer(HdPack pack, int frame, AreaArtTextBlend blend)
     {
         var art = _frames[frame];
-        return art.Hd is { } query && art.Width > 0 && art.Height > 0
-            && pack.ResolveSprite(query, art.Rgba) is { Status: HdFrameStatus.Hd, Rgba: { } rgba } result
-            ? (result.Width, result.Height, AreaArtTextRules.LayerPixels(rgba, blend)) : null;
+        if (PackLook is not { } look || art.Hd is not { } query || art.Width <= 0 || art.Height <= 0
+            || pack.ResolveSprite(query, art.Rgba) is not { Status: HdFrameStatus.Hd, Rgba: { } rgba } result) return null;
+        var pixels = AreaArtTextRules.LayerPixels(rgba, blend);
+        if (look.HazeCut > 0) for (var i = 0; i < pixels.Length; i++) pixels[i] = AreaHdFontPictures.WithoutHaze(pixels[i], look.HazeCut);
+        return (result.Width, result.Height, pixels);
     }
 
-    /// <summary>ARC-RENDER-2939: one glyph's area-averaged copy at a device scale: the texture and its size in device pixels (drawn 1:1).</summary>
-    public readonly record struct AreaGlyphCopy(Texture2D Texture, int Width, int Height);
+    /// <summary>ARC-RENDER-2939: one glyph's area-averaged copy at a device scale: the texture, its size in device pixels (drawn 1:1) and its corner from the frame's own.</summary>
+    public readonly record struct AreaGlyphCopy(Texture2D Texture, int Width, int Height, int Left = 0, int Top = 0);
 
     /// <summary>ARC-RENDER-2939: below 0.4 of the HD frame's pixels (the Steamwoven step x1/3) the HD glyph of the Coverage or Additive blend is an area-averaged copy of the pack frame at the exact
     /// device size (the Legacy size times <paramref name="deviceScale"/>, each edge rounded), made once per scale and blend and kept for the three most recently used scales (the pack frame's average of the same
     /// box filter as the direct frames' copies, ARC-RENDER-3002, made here on the main thread because a glyph is a few hundred pixels); null when the glyph draws as before (no HD entry, another blend, the scale
     /// at or above the bound, a frame that is not the pack's scale times the Legacy one).</summary>
-    public AreaGlyphCopy? AreaCopy(int frame, AreaArtTextBlend blend, float deviceScale)
+    public AreaGlyphCopy? AreaCopy(int frame, AreaArtTextBlend blend, float deviceScale, int phase = 0)
     {
         // ARC-UI-4283: the HD text font's glyph at every Steamwoven step is the area average of its tenfold picture at the exact device size (a box filter, no bilinear skip of texels).
         if (HdTextGlyph(frame) is { } text) return HdTextCopy(frame, blend, deviceScale, text);
+        if (PlaceGlyph(frame, blend) is { } own) return PlaceCopy(frame, blend, deviceScale, phase, own);
+        var strength = PackLook?.Gain ?? 1f;
         if (blend is not (AreaArtTextBlend.Coverage or AreaArtTextBlend.Additive) || !HdPackNow(out var pack)
-            || !(Strength > 1f ? deviceScale > 0f : AreaArtTextRules.NeedsAreaCopy(deviceScale, pack.Scale))) return null;
+            || !(strength > 1f ? deviceScale > 0f : AreaArtTextRules.NeedsAreaCopy(deviceScale, pack.Scale))) return null;
         var milli = (int)Math.Round(deviceScale * 1000f);
         // Least recently used: the scale drawn now moves to the end, so a scale in use is not the one dropped.
         var at = _copyScales.IndexOf(milli);
@@ -163,7 +241,7 @@ public sealed class AreaArtFontFace
             var (width, height) = InterfaceResample.PixelSize(art.Width, art.Height, milli / 1000.0);
             if (width >= 1 && height >= 1)
             {
-                var pixels = AreaArtTextRules.Strengthen(AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height), Strength);
+                var pixels = AreaArtTextRules.Strengthen(AreaArtTextRules.AreaAverage(layer.Pixels, layer.Width, layer.Height, width, height), strength);
                 using HeldImage image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, pixels);
                 // Drawn 1:1, so the filter only decides a sub-pixel offset of the window's origin: linear, not nearest (as the direct frames' copies at a fractional device scale).
                 copy = new AreaGlyphCopy(new CanvasTexture { DiffuseTexture = ImageTexture.CreateFromImage(image), TextureFilter = CanvasItem.TextureFilterEnum.Linear }, width, height);
@@ -241,12 +319,30 @@ public static class AreaArtTextDraw
         var held = Held(canvas);
         foreach (var (gx, glyph) in placed)
         {
+            var pen = x + (gx + glyph.Sub / (float)AreaArtGlyph.Fine) * scale;
+            // A place's font file: the copy is made for the quarter of a device pixel the pen stands at, and its corner may lie outside the original's frame.
+            if (face.PlaceBox(glyph.Frame, blend) is { } box)
+            {
+                if (unit > 0f)
+                {
+                    var quarters = (int)MathF.Round((origin.X + pen * unit) * AreaArtFontFace.Phases);
+                    var phase = (quarters % AreaArtFontFace.Phases + AreaArtFontFace.Phases) % AreaArtFontFace.Phases;
+                    if (face.AreaCopy(glyph.Frame, blend, scale * unit, phase) is not { } made) continue;
+                    var corner = new Vector2((quarters - phase) / AreaArtFontFace.Phases + made.Left, MathF.Round(origin.Y + y * unit) + made.Top);
+                    held.Add(made.Texture);
+                    canvas.DrawTextureRect(made.Texture, new Rect2((corner - origin) / unit, new Vector2(made.Width, made.Height) / unit), false, tint);
+                }
+                else if (face.Texture(glyph.Frame, blend) is { } whole)
+                {
+                    held.Add(whole);
+                    canvas.DrawTextureRect(whole, new Rect2(pen + box.Position.X * scale, y + box.Position.Y * scale, box.Size.X * scale, box.Size.Y * scale), false, tint);
+                }
+            }
             // ARC-RENDER-2939: below 0.4 of the HD frame (x1/3) the glyph is the area copy at the exact device size, drawn 1:1 at a whole device pixel (the position is snapped in device space from the node's own origin).
-            if (unit > 0f && face.AreaCopy(glyph.Frame, blend, scale * unit) is { } copy)
+            else if (unit > 0f && face.AreaCopy(glyph.Frame, blend, scale * unit) is { } copy)
             {
                 // ARC-UI-4283: the HD text font's glyph sits at a fraction of a pixel (Sub) and may reach left of its pen (OffsetX); an original glyph has neither.
-                var shift = (glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale;
-                var left = (MathF.Round(origin.X + (x + gx * scale + shift) * unit) - origin.X) / unit;
+                var left = (MathF.Round(origin.X + (pen + glyph.OffsetX * scale) * unit) - origin.X) / unit;
                 var top = (MathF.Round(origin.Y + y * unit) - origin.Y) / unit;
                 held.Add(copy.Texture);
                 canvas.DrawTextureRect(copy.Texture, new Rect2(left, top, copy.Width / unit, copy.Height / unit), false, tint);
@@ -254,7 +350,7 @@ public static class AreaArtTextDraw
             else if (face.Texture(glyph.Frame, blend) is { } texture)
             {
                 held.Add(texture);
-                canvas.DrawTextureRect(texture, new Rect2(x + (gx + glyph.OffsetX + glyph.Sub / (float)AreaArtGlyph.Fine) * scale, y, glyph.Width * scale, glyph.Height * scale), false, tint);
+                canvas.DrawTextureRect(texture, new Rect2(pen + glyph.OffsetX * scale, y, glyph.Width * scale, glyph.Height * scale), false, tint);
             }
         }
     }

@@ -32,10 +32,6 @@ public static class AreaMenuArtLayout
     public static IReadOnlyList<(int Dx, int Dy, (byte R, byte G, byte B) Colour, AreaArtTextBlend Blend)> Passes { get; } =
         [(-1, -1, (0, 0, 0), AreaArtTextBlend.Coverage), (1, 1, (97, 61, 42), AreaArtTextBlend.Additive), (0, 0, (100, 0, 0), AreaArtTextBlend.Coverage)];
 
-    /// <summary>How much stronger the menu's HD letters are drawn (<see cref="AreaArtTextRules.Strengthen"/>): the pack's strokes are thinner than the original's and got pale at the window's size.
-    /// With 1.5 the names of the options have the original's stroke width and at least its contrast at every window size, and so have the menu's own lines in a small window (ARC-UI-5970).</summary>
-    public const float LetterStrength = 1.5f;
-
     /// <summary>The face colour of a hovered button (the second font set, 0x64C234, third entry).</summary>
     public static (byte R, byte G, byte B) HoverFace { get; } = (240, 15, 15);
 
@@ -184,7 +180,7 @@ public sealed class AreaArtFont
 {
     public const int FirstFrameCharacter = 31;
     private readonly IReadOnlyList<AreaInterfaceFrame> _frames;
-    private readonly bool _hdTarget;
+    private readonly bool _hdTarget, _place;
 
     /// <param name="frames">The font's frames.</param>
     /// <param name="allowHd">False for the original's own metrics even for the text font while the HD text font is on (the layout check's "before").</param>
@@ -192,6 +188,7 @@ public sealed class AreaArtFont
     {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
         _hdTarget = allowHd && AreaHdText.IsTarget(frames);
+        _place = allowHd && AreaHdFontPlaces.ArtOf(frames) is not null;
     }
 
     /// <summary>ARC-UI-1877 (ledger WR21): the height of a line of this font as the text draw 0x535570 steps it, the height of the space glyph (frame 1); a font
@@ -211,6 +208,9 @@ public sealed class AreaArtFont
             var advance = frame == SpaceFrame || ",.:;!?".Contains(character) ? Math.Max(hd.AdvanceFine, art.HotX * AreaArtGlyph.Fine) : hd.AdvanceFine;
             return new(frame, hd.CellWidth, hd.CellHeight, (advance + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, advance, hd.WidthFine, 0, hd.OffsetX);
         }
+        // A place of the interface whose HD font stands on its own steps (AreaHdFontPlaces); the original's hold else.
+        if (!original && _place && AreaHdFontPlaces.Steps?.Invoke(_frames) is { Active: true } steps && steps.Glyph(frame) is { } own)
+            return new(frame, own.CellWidth, own.CellHeight, (own.AdvanceFine + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, own.AdvanceFine, own.WidthFine, 0, own.OffsetX);
         return new(frame, art.Width, art.Height, art.HotX);
     }
 

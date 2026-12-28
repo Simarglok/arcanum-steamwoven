@@ -59,7 +59,7 @@ public partial class TerrainViewerApp
             _textFontContent = AreaTextFontContent.Load(module);
             GD.Print("ARC-DEV-156 text fonts " + _textFontContent.Detail);
             if (_textFontContent.ArtReady)
-                _textFonts = new(new AreaArtFontFace(_textFontContent.Art[AreaTextFontLayout.TitleArt].Frames) { Strength = AreaTextFontLayout.TitleStrength },
+                _textFonts = new(new AreaArtFontFace(_textFontContent.Art[AreaTextFontLayout.TitleArt].Frames),
                     new AreaArtFontFace(_textFontContent.Art[AreaTextFontLayout.TextArt].Frames),
                     _textFontContent.NumberArtReady ? new AreaArtFontFace(_textFontContent.Art[AreaTextFontLayout.NumberArt].Frames) : null)
                 {

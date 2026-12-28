@@ -713,6 +713,10 @@ class PackageTests(unittest.TestCase):
             folder = package.ROOT / package.TEXT_FONT_ROOT / candidate["id"]
             self.assertEqual(hashlib.sha256((folder / Path(candidate["path"]).name).read_bytes()).hexdigest(), candidate["sha256"], candidate["id"])
             self.assertEqual(hashlib.sha256((folder / "OFL.txt").read_bytes()).hexdigest(), candidate["license_sha256"], candidate["id"])
+        garamond = next(item for item in data["interface_candidates"] if item["id"] == "eb-garamond")
+        folder = package.ROOT / package.TEXT_FONT_ROOT / "ebgaramond"
+        self.assertEqual(hashlib.sha256((folder / Path(garamond["path"]).name).read_bytes()).hexdigest(), garamond["sha256"])
+        self.assertEqual(hashlib.sha256((folder / "OFL.txt").read_bytes()).hexdigest(), garamond["license_sha256"])
 
     def test_a_commit_without_the_font_folder_places_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -731,6 +735,8 @@ class PackageTests(unittest.TestCase):
         spec = (package.ROOT / "src/Arcanum.Presentation/AreaHdTextFontSpec.cs").read_text()
         import re
         rows = re.findall(r'new\(HdTextFontChoice\.\w+, "(\w+)", "([^"]+)", "([^"]+)"', spec)
+        places = (package.ROOT / "src/Arcanum.Presentation/AreaHdFontPlaces.cs").read_text()
+        rows += re.findall(r'AreaHdFontFile \w+ \{ get; \} = new\("(\w+)", "([^"]+)", "([^"]+)"', places)  # ARC-UI-6533: the fonts of the interface's places
         self.assertEqual(sorted(rows), sorted(package.TEXT_FONTS))
 
     def test_the_callers_shell_cannot_turn_a_player_build_into_a_profiling_one(self) -> None:

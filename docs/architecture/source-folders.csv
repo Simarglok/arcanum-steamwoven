@@ -507,6 +507,8 @@ Godot,AreaFillLayer.cs,Items
 Godot,AreaFloaterLayer.cs,Hud
 Godot,AreaFollowerPortraits.cs,Party
 Godot,AreaGameBarPanel.cs,Hud
+Godot,AreaHdFontRaster.cs,Hd
+Godot,AreaHdPlaceFont.cs,Hd
 Godot,AreaHdTextFont.cs,Hd
 Godot,AreaHeldButton.cs,Input
 Godot,AreaHiddenHotkeyWindow.cs,Hotkeys
