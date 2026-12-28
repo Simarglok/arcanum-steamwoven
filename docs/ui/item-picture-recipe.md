@@ -99,6 +99,31 @@ The words are set after the painting with `tools/steamwoven_ui/item_lettering.py
 - **Another picture as a recolour.** The rows `recolour` of the census were made once from the originals and looked at: 20 stay, ten with a sign, an emblem or another weave are drawn. The check compares outline and mean colour only, so a wrong sign or texture passes it: look at every new pair before it becomes a rule.
 - **Sizes.** Many garments of the game are one rendering, mirrored, scaled and cut off. The rule finds how the other size lies in the master, cuts along that size's own outline and gives it its colours. `item_batch.py sizes` tries it on the game's originals: 96 of 121 pairs from a larger to a smaller size pass. A sign or an ornament can be wrong and still pass, so each pair was looked at; 92 are confirmed in [`item_rules.tsv`](../../tools/steamwoven_ui/item_rules.tsv), which the census reads. The largest size is the master: made smaller, it keeps all its detail.
 
+## A refused picture from its twin
+
+The worn and the inventory picture of an item are often one rendering, turned, mirrored and seen a little from the side. When moderation refuses one and the other is accepted, `item_batch.py twin` tries the refused one without a generator ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); each item takes a few seconds:
+
+```sh
+python3 -B tools/steamwoven_ui/item_batch.py twin --list docs/ui/item-pictures.tsv --only paper:153 --accepted DIR --out DIR
+```
+
+1. **Is it one drawing?** The two originals are laid over each other by a turn with a slight perspective, from 24 directions, plain and mirrored. It is one drawing when they overlap by at least 0.85, the outlines are at most 1.25 units apart (95th percentile) and the far side is not under 0.65 of the near one. Otherwise nothing is written: the picture waits for another service. Do not loosen the limits; a stretched twin shows a guard from the wrong side.
+2. **One resampling** of the accepted master through that turn, moved and sized a little so that a pommel or a guard ends inside the frame.
+3. **The light is the original's own.** A highlight does not turn with the item: the twin's broad light is taken off and the original's put in, the strokes stay. The first way, a plain shift of the colour, left lit wood and steel black; the mean colour did not see it, so `went_dark` counts such units (limit 2).
+4. **Look at what the twin cannot show**: the end of a pommel, a ring seen from another side, the colours of small parts. A small part may be drawn by hand from the original's pixels, and the sheet says so.
+
+| Refused picture | Outlines, units | Result |
+| --- | --- | --- |
+| stiletto, inventory 53 | 0.75 | made from the worn 53 |
+| finely crafted dagger, inventory 54 | 0.75 | made from the worn 54, mirrored; pommel, rings and grip redrawn by a script of the task; its guard is more arched than the original's, as in the twin |
+| Mystic Great Sword, worn 153 | 0.56 | made from the inventory 153 |
+| Sword of Sickness, worn 142 | 1.76 | another service: guard and pommel ring are seen from another side |
+| hexed dagger, worn 46 | 2.25 | another service: open rings of the guard and gold lines on the blade, which the inventory picture does not show |
+| Azram's star, worn 26 | 2.06 | another service: strong perspective, the far side is half the near one |
+| bladed boomerang, worn 21 | 3.69 | another service: other bend, wavy grain, a star of light on the tip |
+
+The three made pictures wait for the owner's look.
+
 ## Files
 
 All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
@@ -151,7 +176,7 @@ Medicines and tonics, part 2: moderation refused none; three were drawn again af
 Daggers and thrown weapons:
 
 - **Moderation refused six of 44 pictures**, and no rule is seen in which: in the inventory the stiletto 53 and the finely crafted dagger 54, whose worn pictures passed; worn the rusty dagger 45, the hexed dagger 46, the bladed boomerang 21 and Azram's star 26, whose inventory pictures passed. The five without a picture keep the original in the game and wait in `other-service/`.
-- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up.
+- **The worn 45 was made without the generator**: in the original it is the drawing of the worn 44, turned and rusted, so it was made from the new 44 by a script of the task, and its sheet said so. Look for such twins before giving a refused picture up ([how](#a-refused-picture-from-its-twin)).
 - **The kite sword 58 has two blades**, as in the original: the worn picture shows waves drawn with light and shade, the steps of the inventory picture are only its pixels, so that blade is straight (owner decision 2026-12-27).
 
 Leather armour and chain mail:
