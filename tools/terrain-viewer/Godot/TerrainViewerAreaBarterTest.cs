@@ -664,8 +664,8 @@ public partial class ViewerToolsApp
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(area.Remembered is null, "a placed item is remembered no more, so nothing is filled");
             var paid = Math.Min(sale, merchantGold);
-            Require(owner.QueryGold() == gold + paid && panel.ArtView!.LootGrid.Any(item => item.Entity == "axe") && _barterSounds.Count == sounds + 1,
-                $"the axe dragged onto the merchant's grid sold for {paid}: {area.BarterFrame!.Quote}");
+            Require(owner.QueryGold() == gold + paid && panel.ArtView!.LootGrid.Any(item => item.Entity == "axe" && item.Location == 69) && _barterSounds.Count == sounds + 1,
+                $"the axe dragged onto the merchant's grid sold for {paid} and lies on the released cell: {area.BarterFrame!.Quote}");
             Require(area.BarterFrame!.Quote == quoted && panel.MessageForSelfTest() == $"sold axe for {paid}",
                 $"the finished trade left the quote and reported in the diagnostic text alone: '{area.BarterFrame.Quote}' '{panel.MessageForSelfTest()}'");
             RequireItemSounds("a sale", "lift axe", "drop axe");
@@ -1332,6 +1332,7 @@ public partial class ViewerToolsApp
             // ARC-UI-3198 (IW38): last, because it joins the speaker to the party: the arrange button in the window of a shop's NPC and of the hero's follower.
             GD.Print($"ARC-UI-3198 barter {await BarterArrangeFollowerStepAsync(session, talk, chosen.Entity, chosen.Index)}");
             GD.Print($"ARC-UI-6453 barter coins {await BarterCoinsStepAsync(session, talk, chosen.Entity, chosen.Index, companion: true)}");
+            GD.Print($"ARC-UI-6522 barter release {await BarterReleaseStepAsync(session, talk, chosen.Entity, chosen.Index)}");
         }
         finally
         {

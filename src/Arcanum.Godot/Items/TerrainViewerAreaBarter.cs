@@ -221,7 +221,7 @@ public partial class TerrainViewerApp
 
     private protected void BuyFromMerchant(string entity) => Trade(entity, sell: false);
 
-    private bool Trade(string entity, bool sell, int? units = null, bool rightRelease = false)
+    private bool Trade(string entity, bool sell, int? units = null, bool rightRelease = false, int? cell = null)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return false;
         // A right release asks the receiver before the quote, the price and the quantity question (R6261-4).
@@ -233,7 +233,7 @@ public partial class TerrainViewerApp
         }
         // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
-        var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
+        var trade = sell ? _barter.Sell(entity, units, cell) : _barter.Buy(entity, units);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
         _sound.MoveAnswered(entity, trade.Result);
         return ShowTrade(trade);
@@ -440,13 +440,13 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-064: an item released in the original look: the merchant's on the hero's grid is bought, the hero's on the merchant's grid
-    /// sold (BT5; PROJECT: a bought item goes to the hero's first free cells; a stack asks the quantity); anything else goes back.</summary>
+    /// sold onto the released cell (BT5; PROJECT: a bought item goes to the hero's first free cells; a stack asks the quantity); anything else goes back.</summary>
     private protected void BarterDrop(AreaInventoryDrop drop)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-064 barter drag kind={drop.Kind} item={drop.Held.Entity} cell={drop.GridSlot?.ToString() ?? "-"}");
         if (drop.Kind == AreaInventoryDropKind.Buy) Trade(drop.Held.Entity, sell: false, rightRelease: drop.GridSlot is null);
-        else if (drop.Kind == AreaInventoryDropKind.Sell) Trade(drop.Held.Entity, sell: true, rightRelease: drop.GridSlot is null);
+        else if (drop.Kind == AreaInventoryDropKind.Sell) Trade(drop.Held.Entity, sell: true, rightRelease: drop.GridSlot is null, cell: drop.GridSlot);
         else if (drop.Kind == AreaInventoryDropKind.Gamble) Gamble(drop.Held.Entity);
         // ARC-UI-1925: the wear moves on the hero's doll (a ring to the other slot, the merchant's item bought and worn).
         else if (drop.Kind is AreaInventoryDropKind.Wear or AreaInventoryDropKind.BuyWear or AreaInventoryDropKind.SellWear) BarterWearDrop(drop);
