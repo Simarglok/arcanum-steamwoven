@@ -415,6 +415,107 @@ public sealed class AreaScenePlanTests
         Assert.IsTrue(ghost.WadeRows == 15 && ghost.Alpha == 95 && ghost.Blended);
     }
     [TestMethod]
+    [DataRow(0x20004u, 100, 60, 45, 15, 0, 15, DisplayName = "the lowest 15 rows at the top")]
+    [DataRow(0x20004u, 50, 80, 50, 30, 0, 15, DisplayName = "scaled: 15 rows as drawn, 30 of the picture")]
+    [DataRow(0x20004u, 150, 100, 90, 10, 0, 15, DisplayName = "enlarged: 10 of the picture")]
+    [DataRow(0x20084u, 100, 80, 50, 30, 0, 15, DisplayName = "shrunk")]
+    [DataRow(0x20084u, 50, 160, 100, 60, 0, 15, DisplayName = "scaled and shrunk")]
+    [DataRow(0x20004u, 100, 15, 0, 15, 0, 15, DisplayName = "15 rows: whole")]
+    [DataRow(0x20004u, 100, 14, 0, 13, 1, 13, DisplayName = "14 rows: the lowest one is lost")]
+    [DataRow(0x20004u, 100, 8, 0, 1, 7, 1, DisplayName = "8 rows: one row")]
+    [DataRow(0x20004u, 100, 7, 0, 0, 0, 0, DisplayName = "7 rows: nothing")]
+    public void Of_a_flat_body_in_water_the_original_draws_the_lowest_rows_at_the_top_ARC_RENDER_6355(uint flags, int scale, int height, int from, int rows, int top, int drawn)
+    {
+        var whole = AreaScenePlan.Create([], [Body(0, flags: flags, scale: scale)], [BodyVisual(Body(0), height: height)]).Commands.Single();
+        Assert.AreEqual((whole.Destination.Height, height), (whole.WadeRows, whole.Source.Height), "the plan, and Steamwoven, hold it whole and see-through");
+        var cut = AreaFlatBodies.LowestRows(whole);
+        if (rows == 0) { Assert.IsNull(cut); return; }
+        Assert.AreEqual(new TerrainRect(0, from, whole.Source.Width, rows), cut!.Source);
+        Assert.AreEqual(new TerrainRect(whole.Destination.X, whole.Destination.Y + top, whole.Destination.Width, drawn), cut.Destination);
+        Assert.AreEqual(drawn, cut.WadeRows, "all of it see-through");
+        Assert.AreEqual(whole.Destination.Y + whole.Hot!.Value.Y, cut.Destination.Y + cut.Hot!.Value.Y, "the anchor stays");
+    }
+
+    [TestMethod]
+    public void Only_a_flat_body_in_water_is_cut_and_an_additive_one_keeps_its_blend_ARC_RENDER_6355()
+    {
+        foreach (var flags in new[] { 0u, 0x4u, 0x20000u, 0x60004u })
+        {
+            var command = Drawn(Body(0, flags: flags));
+            Assert.IsFalse(AreaFlatBodies.Is(command)); Assert.AreSame(command, AreaFlatBodies.LowestRows(command), $"{flags:X}");
+        }
+        var additive = AreaFlatBodies.LowestRows(Drawn(With(Body(0, flags: 0x20004), (8, 0x10))))!;
+        Assert.AreEqual((15, 0, true), (additive.Destination.Height, additive.WadeRows, additive.Additive));
+        // A dead critter's upright body lies flat from the end of its dying on: its new pose is see-through as a whole.
+        var body = Body(0, flags: 0x20000); var visual = BodyVisual(body);
+        var lying = AreaScenePlan.Repose(AreaFlatBodies.LieFlat(Drawn(body)), body, visual, Drawn(body).Frame, 90, 40, 45, 30);
+        Assert.IsTrue(AreaFlatBodies.Is(lying)); Assert.AreEqual(40, lying.WadeRows);
+    }
+
+    [TestMethod]
+    public void A_corpse_lies_over_its_pool_of_blood_and_the_things_on_its_tile_and_under_everybody_upright_ARC_RENDER_6355()
+    {
+        var body = Body(0); var standing = Drawn(body);
+        // The corpse of a created critter and the pool have keys that differ by nothing the order reads but the art; an NPC may stand off its tile's centre, which ranks it lower than the pool.
+        var pool = standing with { Phase = 3, Identity = body.Key with { ObjectIdSha256 = "pool" }, Visual = standing.Visual with { SourceIndex = int.MaxValue } };
+        foreach (var (first, second) in new[] { (0, 0), (-9, -30), (9, 30) })
+        {
+            var corpse = AreaFlatBodies.LieFlat(standing with { FirstRank = first, SecondRank = second });
+            foreach (var moving in new[] { new[] { corpse, pool }, [pool, corpse] })
+                CollectionAssert.AreEqual(new[] { pool, corpse }, AreaScenePlan.WithMovingFlat([], moving, new HashSet<AreaObjectKey?>()).ToArray(), $"{first},{second}");
+            Assert.IsTrue(corpse.Phase < standing.Phase, "everybody upright is drawn after it");
+        }
+    }
+
+    /// <summary>The hero's marker with an upright NPC behind it (one row up the screen) and one before it, the hero's tile holding a pool of blood; the names in draw order. With <paramref name="parts"/> the hero also has the three parts of an eye candy.</summary>
+    private static (string Order, AreaDrawCommand Hero) HeroAmongOthers(bool dead, bool parts = false)
+    {
+        var placement = AreaCompositionFixture.Placement(AreaCompositionFixture.Cases.Single(item => item.Name == "same-tie"));
+        var frame = new TerrainRect(100, 200, 60, 40);
+        var actor = new ActorDiagnosticDrawCommand(default, frame, 130, 230, ActorDiagnosticAction.FallDown, 0, 0, false, 0, 0, 0, 0, 0, 1, 10);
+        var marker = AreaScenePlan.ActorMarker(placement, actor, AreaCompositionFixture.ActorKey, AreaChart.Exterior);
+        AreaDrawCommand Npc(string name, int row) => Drawn(Body(0)) with { MapX = marker.MapX, MapY = marker.MapY + row, Identity = Body(0).Key with { ObjectIdSha256 = name } };
+        var behind = Npc("behind", -1); var before = Npc("before", 1);
+        var pool = Npc("pool", 0) with { Phase = 3 };
+        var ground = marker with { Identity = null, Phase = 0 };
+        var upright = new AreaUprightOrder([behind, before]).With(placement, actor, AreaCompositionFixture.ActorKey);
+        AreaDrawCommand Part(string name, AreaPartPlace place) => Npc(name, 0) with { Place = place, PartOwner = AreaCompositionFixture.ActorKey };
+        AreaPartOrder moved = new(parts ? [Part("fore", AreaPartPlace.OverAll), Part("back", AreaPartPlace.BeforeOwner), Part("under", AreaPartPlace.UnderAll)] : null);
+        var order = AreaFlatBodies.Order([ground, pool], moved, new HashSet<AreaObjectKey?>(), upright, dead ? AreaCompositionFixture.ActorKey : null).ToArray();
+        return (string.Join(',', order.Select(c => c.Identity is not { } key ? "ground" : key == AreaCompositionFixture.ActorKey ? "hero" : key.ObjectIdSha256)),
+            order.Single(c => c.Identity == AreaCompositionFixture.ActorKey));
+    }
+
+    [TestMethod]
+    public void The_dead_hero_lies_under_everybody_upright_and_over_the_blood_on_his_tile_ARC_RENDER_6430()
+    {
+        Assert.AreEqual("ground,pool,behind,hero,before", HeroAmongOthers(dead: false).Order);
+        Assert.AreEqual("ground,pool,hero,behind,before", HeroAmongOthers(dead: true).Order);
+        // A view that does not hold the hero is ordered as it stands.
+        var npc = Drawn(Body(0));
+        CollectionAssert.AreEqual(new[] { npc }, AreaFlatBodies.Order([], new(null), new HashSet<AreaObjectKey?>(), [npc], AreaCompositionFixture.ActorKey).ToArray());
+    }
+
+    [TestMethod]
+    public void The_parts_of_eye_candy_keep_their_places_around_the_dead_hero_ARC_RENDER_6430_ARC_RENDER_6433()
+    {
+        Assert.AreEqual("ground,under,pool,behind,back,hero,before,fore", HeroAmongOthers(dead: false, parts: true).Order);
+        Assert.AreEqual("ground,under,pool,hero,behind,back,before,fore", HeroAmongOthers(dead: true, parts: true).Order);
+    }
+
+    [TestMethod]
+    public void The_dead_hero_in_water_is_see_through_as_a_whole_and_the_original_draws_his_lowest_rows_ARC_RENDER_6430()
+    {
+        var wades = AreaBodyStyle.Plain with { Wades = true };
+        var alive = AreaBodyStyleRules.Apply(HeroAmongOthers(dead: false).Hero, wades);
+        Assert.AreEqual((AreaScenePlan.WadingRows, false), (alive.WadeRows, AreaFlatBodies.Is(alive)));
+        var dead = AreaBodyStyleRules.Apply(HeroAmongOthers(dead: true).Hero, wades);
+        Assert.AreEqual((40, true, new TerrainRect(0, 0, 60, 40), new TerrainRect(100, 215, 60, 40)), (dead.WadeRows, AreaFlatBodies.Is(dead), dead.Source, dead.Destination));
+        var cut = AreaFlatBodies.LowestRows(dead)!;
+        Assert.AreEqual((15, new TerrainRect(0, 25, 60, 15), new TerrainRect(100, 215, 60, 15)), (cut.WadeRows, cut.Source, cut.Destination));
+    }
+
+    [TestMethod]
     public void AreaModeRequiresAllRolesAndRejectsCallerActorOverrides()
     {
         var args = new[] { "--mode","crash-site-area","--module","module","--resource","resource2","--actor-resource","resource1","--prototypes","directory","--area-mobile","mobile","--area-effects","resource3","--area-patch","patch","--source-id","synthetic" };

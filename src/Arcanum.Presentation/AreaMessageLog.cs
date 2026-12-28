@@ -55,6 +55,10 @@ public sealed class AreaMessageLog
     /// (the Original rules); read at each draw, false (Steamwoven) when not set.</summary>
     public Func<bool>? WideWordBlanks { get; set; }
 
+    /// <summary>Whether the bar's filter passes no pointer event now (another participant's turn, GB12): the scroll areas and the pointer's
+    /// change between the log and a pane (ML7, ML8) do nothing.</summary>
+    public Func<bool>? Refuses { get; set; }
+
     /// <summary>The sound the drawing of an entry plays (ML5): 3005 a level-up entry, 3006 the poison notice, 3003 a curse, 3002 a blessing,
     /// 3004 a message; none for the others (ARC-SCRIPT-1118: types 1 to 3 added).</summary>
     public static int? Sound(AreaMessageKind kind) => kind switch
@@ -121,7 +125,7 @@ public sealed class AreaMessageLog
     /// <summary>The upper half of the window was clicked (0x5528E0): the next older entry, at most as far back as the log holds.</summary>
     public bool Older()
     {
-        if (PaneMode) return false;
+        if (PaneMode || Refuses?.Invoke() == true) return false;
         var older = (_view + Capacity - 1) % Capacity;
         if (older != _head && (_head - older + Capacity) % Capacity < _count) _view = older;
         return Redraw(sound: false).Shown;
@@ -130,7 +134,7 @@ public sealed class AreaMessageLog
     /// <summary>The lower half of the window was clicked (0x552930): the next newer entry, up to the newest.</summary>
     public bool Newer()
     {
-        if (PaneMode) return false;
+        if (PaneMode || Refuses?.Invoke() == true) return false;
         if (_view != _head) _view = (_view + 1) % Capacity;
         return Redraw(sound: false).Shown;
     }
@@ -170,6 +174,7 @@ public sealed class AreaMessageLog
     /// window changed.</summary>
     public bool PointerMoved(int x, int y, bool paneButtonDown, bool weaponPane = false)
     {
+        if (Refuses?.Invoke() == true) return false;
         if (y < PaneReturnTop)
         {
             if (!PaneMode || weaponPane) return false;

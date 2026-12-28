@@ -1,0 +1,194 @@
+using System.Reflection;
+using Arcanum.Data.Area;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
+using Arcanum.Simulation.Movement;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>
+/// Which attack event (0x4A9650, sent by 0x4B3170) the hero's whole hit step raises: for the occupant of a bed (SC16), and for an aimed object or bed when a ranged weapon without a missile is stopped by a critter or a wall on
+/// the line (EX15, R5766-9). The hit step traces its own line over an invented sector and the AI host answers the event; invented rows, no original data.
+/// </summary>
+[TestClass]
+public sealed class AreaHeroBlowEventTests
+{
+    private const string Aimed = "oid:aimed";
+    private static readonly CellCoord Hero = AreaAiHostRebindTests.HeroCell, Between = new(Hero.X + 2, Hero.Y), Far = new(Hero.X + 4, Hero.Y), Beside = new(Hero.X + 1, Hero.Y), Aside = new(Hero.X, Hero.Y + 3);
+
+    public enum Stopper { Critter, Wall }
+
+    // The host program of a blow with nothing to show; no weapon has a missile here (ShotFlight answers null).
+    public class BlowLive : DispatchProxy
+    {
+        internal AreaAiHost? Ai;
+        internal AreaCombatHost? Combat;
+        internal AreaLineOfFire? Line;
+        internal Dictionary<AreaObjectKey, CellCoord> Cells = [];
+        internal Func<AreaObjectKey, AreaCombatTarget?> Critter = _ => null;
+        internal readonly List<string> Stopped = [];
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            switch (method!.Name)
+            {
+                case "get_AiBuilt": return Ai;
+                case "get_Combat": return Combat;
+                case nameof(IHeroStrikeLive.HeroLineOfFire): return Line;
+                case nameof(IHeroStrikeLive.TargetOf): return Critter((AreaObjectKey)args![0]!);
+                case nameof(IHeroStrikeLive.NpcCell): return Cells[((AreaObjectRecord)args![0]!).Key];
+                case nameof(IHeroStrikeLive.CellLight): return AttackRules.MaxLightLevel;
+                case nameof(IHeroStrikeLive.TakingDamageGoesOn): return true;
+                case nameof(IHeroStrikeLive.LineStruck): Stopped.Add((string)args![0]!); return null;
+                default: return method.ReturnType is { IsValueType: true } type && type != typeof(void) ? Activator.CreateInstance(type) : null;
+            }
+        }
+    }
+
+    private static AreaObjectRecord Row(int type, char id, CellCoord cell, long art = 0) =>
+        new(new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, id, id * 100L, new string(id, 64), 100), 0, type, 9999, "p", "p", "r", "s", AreaScope.Core, null,
+            cell.X, cell.Y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [AreaAiHostRebindTests.Field(0, art), AreaAiHostRebindTests.Field(18, 0), AreaAiHostRebindTests.Field(19, 0)], true, true, true);
+
+    private sealed class Scene : IDisposable
+    {
+        public readonly AreaAiHostRebindTests.Fixture F = AreaAiHostRebindTests.Open();
+        public readonly AreaBedOccupancy Beds = new();
+        public readonly AreaAiHost Host;
+        private readonly AreaObjectAttackTarget _thing;
+        private readonly BlowLive _live;
+        private readonly IHeroStrikeLive _ports;
+
+        // The aimed scenery on its cell, NPC A on its own; NPC B follows the hero, or stands on the line as a stranger.
+        public Scene(RuleMode mode, CellCoord aimedAt, CellCoord a, bool follower = true, Stopper? stopper = null)
+        {
+            F.Session.SelectRules(mode);
+            Assert.AreEqual(mode, F.Session.Rules.Mode);
+            var row = Row(3, 'e', aimedAt);
+            _thing = new(Aimed, row, DamageableObjectKind.Scenery, new SessionObjectTarget(new SessionMapId(1), Aimed,
+                new SessionObjectBaseline { Kind = DamageableObjectKind.Scenery, Points = 100, Material = ObjectMaterial.Cloth, Cell = aimedAt }), null, null, null);
+            if (follower) Assert.AreEqual(GameSessionDisposition.Changed, F.Session.ForceJoinParty(F.Session.Version, F.B).Disposition);
+            var b = follower ? Aside : Between;
+            var steps = AreaAiHostRebindTests.Sector(0, 0);
+            var scene = F.Scene(0, steps, follower ? [new(F.A, F.RowA, a)] : [new(F.A, F.RowA, a), new(F.B, F.RowB, b)]) with
+            {
+                ObjectFacts = id => id == Aimed ? new AreaAiObjectFacts(3, aimedAt) : null,
+                ObjectAttackTarget = id => id == Aimed ? _thing : null,
+                Beds = new AreaAiBeds(Beds, () => [(row.Key, aimedAt)]),
+            };
+            if (follower)
+                scene = scene with { Shared = scene.Shared with { Companions = () => [(F.B, F.RowB.Key, b)], Followers = new AreaAiRouteTests.Walks(new(F.B, F.RowB, b)) } };
+            Host = F.Build(scene);
+
+            _ports = DispatchProxy.Create<IHeroStrikeLive, BlowLive>();
+            _live = (BlowLive)(object)_ports;
+            _live.Ai = Host;
+            _live.Combat = F.Combat;
+            _live.Cells = new() { [row.Key] = aimedAt, [F.RowA.Key] = a, [F.RowB.Key] = b };
+            _live.Critter = key => key == F.RowA.Key ? F.Combat.Target(F.Session, F.A) : key == F.RowB.Key ? F.Combat.Target(F.Session, F.B) : null;
+            // A solid wall piece on the edge the line leaves its tile by (rotation 4).
+            var wall = Row(0, 'f', Between, 4 << 11);
+            _live.Cells[wall.Key] = Between;
+            var standing = new Dictionary<CellCoord, AreaObjectRecord>();
+            if (stopper == Stopper.Critter) standing[Between] = follower ? F.RowA : F.RowB;
+            _live.Line = new AreaLineOfFire(steps, stopper == Stopper.Wall ? [row, wall] : [row], new HashSet<AreaObjectKey>(), standing, _ => false, _ => false, _ => null);
+        }
+
+        // A lies asleep in the bed with a sleeper's two flags (sleeping, not drawn).
+        public void Seat()
+        {
+            Assert.IsTrue(Beds.Seat(_thing.Row.Key, F.A));
+            Assert.AreEqual(GameSessionDisposition.Changed, F.Session.WriteObjectFlag(F.Session.Version, F.A, SessionObjectFlagField.Critter, 0x1000, true, false).Disposition);
+            Assert.AreEqual(GameSessionDisposition.Changed, F.Session.WriteObjectFlag(F.Session.Version, F.A, SessionObjectFlagField.Object, 0x100, true, false).Disposition);
+        }
+
+        // A weapon on the ranged path; the ports give it no missile.
+        public void WieldBow()
+        {
+            var kind = new SessionItemKind(SessionItemType.Weapon, 6049, 7013, 7014);
+            var item = F.Session.CreateItemForHero(F.Session.Version, kind, _ => SessionInsertVerdict.Accepted).Item!;
+            var values = new EquipmentItem
+            {
+                Kind = EquipmentItemKind.Weapon, HitPoints = 1000, MaxHitPoints = 1000,
+                Weapon = new EquipmentWeapon { Skill = CombatSkill.Bow, Range = 10, Damage = DamageRanges.None with { Normal = new(2, 2) }, SpeedFactor = 15 },
+            };
+            Assert.AreEqual(GameSessionDisposition.Changed,
+                F.Session.Equip(F.Session.Version, item, EquipmentSlot.Weapon, new SessionWearableItem(kind, [], false, values), (_, _) => true, _ => SessionInsertVerdict.Accepted).Disposition);
+            Assert.IsTrue(AreaHeroBlows.RangedPath(F.Session.QueryHeroAttack()));
+        }
+
+        // The whole hit step on the aimed scenery; what stopped the line.
+        public IReadOnlyList<string> Blow()
+        {
+            var goal = new AreaHeroAttackGoal(_thing, null);
+            Assert.AreEqual(AreaHeroHitStep.Struck, AreaHeroBlows.Hit(_ports, F.Session, goal, Hero));
+            Assert.AreEqual((1, false), (goal.Attacks, goal.Stop), "the session took the blow");
+            return _live.Stopped;
+        }
+
+        public (DangerState State, string? Focus) Follower => F.Session.QueryDanger(F.B) is var danger ? (danger.State, danger.Focus?.Entity) : default;
+        public void Dispose() => F.Dispose();
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_blow_on_an_occupied_bed_raises_the_deliberate_event_for_the_occupant(RuleMode mode)
+    {
+        using var scene = new Scene(mode, Beside, Beside);
+        scene.Seat();
+
+        Assert.AreEqual(0, scene.Blow().Count);
+
+        Assert.AreEqual(0, scene.Beds.Count, "the occupant was pulled out");
+        Assert.AreEqual(nameof(AttackEventStop.None), scene.Host.TraceOf(scene.F.A)?.Event, "the occupant's event ran to its end");
+        Assert.AreEqual(SessionCombatant.Hero, scene.F.Session.QueryDanger(scene.F.A).HitBy);
+        Assert.IsNull(scene.Host.TraceOf(Aimed)?.Event, "the bed is no victim");
+        Assert.AreEqual((DangerState.CombatFocus, scene.F.A), scene.Follower, "told without the accidental bit: " + scene.Host.TraceOf(scene.F.B)?.Event);
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, Stopper.Critter)]
+    [DataRow(RuleMode.Steamwoven, Stopper.Wall)]
+    [DataRow(RuleMode.Original, Stopper.Critter)]
+    [DataRow(RuleMode.Original, Stopper.Wall)]
+    public void A_ranged_blow_without_a_missile_stopped_on_its_way_to_an_object_tells_of_the_object_in_Original_only(RuleMode mode, Stopper stopper)
+    {
+        using var scene = new Scene(mode, Far, stopper == Stopper.Critter ? Between : new(2, 2), stopper: stopper);
+        scene.WieldBow();
+
+        var stopped = scene.Blow();
+
+        Assert.AreEqual(1, stopped.Count);
+        Assert.AreEqual(stopper == Stopper.Critter, stopped[0] == scene.F.A, stopped[0]);
+        Assert.AreEqual(mode == RuleMode.Original ? (DangerState.CombatFocus, Aimed) : (DangerState.None, null), scene.Follower, scene.Host.TraceOf(scene.F.B)?.Event);
+        Assert.AreEqual(mode == RuleMode.Original, scene.Host.TraceOf(Aimed)?.Event is not null, "the aimed object's own event");
+        if (stopper == Stopper.Critter)
+            Assert.AreEqual(mode == RuleMode.Original ? null : SessionCombatant.Hero, scene.F.Session.QueryDanger(scene.F.A).HitBy, "the critter that took the blow is told in Steamwoven only");
+    }
+
+    // The attack record names the pulled-out occupant in both target slots (SC16), so the aimed target of the event is the occupant and never the bed.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, Stopper.Critter)]
+    [DataRow(RuleMode.Steamwoven, Stopper.Wall)]
+    [DataRow(RuleMode.Original, Stopper.Critter)]
+    [DataRow(RuleMode.Original, Stopper.Wall)]
+    public void A_ranged_blow_stopped_on_its_way_to_an_occupied_bed_tells_the_occupant_in_Original_only(RuleMode mode, Stopper stopper)
+    {
+        using var scene = new Scene(mode, Far, Far, follower: false, stopper: stopper);
+        scene.Seat();
+        scene.WieldBow();
+
+        Assert.AreEqual(1, scene.Blow().Count);
+
+        Assert.AreEqual(0, scene.Beds.Count, "the occupant was pulled out");
+        Assert.IsNull(scene.Host.TraceOf(Aimed)?.Event, "the bed is no victim");
+        Assert.AreEqual(mode == RuleMode.Original ? SessionCombatant.Hero : null, scene.F.Session.QueryDanger(scene.F.A).HitBy, "the occupant");
+        if (stopper == Stopper.Critter)
+            Assert.AreEqual(mode == RuleMode.Original ? null : SessionCombatant.Hero, scene.F.Session.QueryDanger(scene.F.B).HitBy, "the critter on the line");
+    }
+}

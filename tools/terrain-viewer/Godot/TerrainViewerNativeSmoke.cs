@@ -128,6 +128,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("walked-offset") == true) await RunInterruptedHeroPushSmokeAsync(result);
                         // ARC-RENDER-5421: and the blood on the walking hero.
                         if (only?.Contains("walked-offset") == true) await RunWalkedHeroEyeCandySmokeAsync(result);
+                        // And the parts of an effect among the bodies: under all, right before their owner, over all.
+                        if (only?.Contains("walked-offset") == true) await RunEyeCandyOrderSmokeAsync();
                         // Only when named, the hero and an NPC sink on a sinkable tile and rise on another (--hero, a map window with a shore).
                         if (only?.Contains("wading") == true) await RunWadingSmokeAsync(result);
                         // ARC-DEV-362 (technology audit T-a): only when named, degrees bought on the sheet, a Herbology heal and a Gun Smithy gun assembled, used and loaded again (--hero, best on the map "crash site cave").
@@ -202,6 +204,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("npc-wander") == true) await RunAreaNpcWanderSmokeAsync();
                         // ARC-DEV-298 (B20): only when named, the cave tiles of script 2768 (the ghost of Brego) run and cast (AI on, --hero, map crash site cave) (SM16).
                         if (only?.Contains("tile-ghost") == true) await RunAreaGhostTileSmokeAsync();
+                        // Only when named, the generated sectors around a whole map are drawn (the Crash Site cave).
+                        if (only?.Contains("surround") == true) await RunSurroundSmokeAsync(result);
                         // ARC-DEV-299 (B23): only when named, every container of the window is clicked as the player does (--hero, best on --sector 1409,1314) (SM16).
                         if (only?.Contains("container-click") == true) await RunAreaContainerClickSmokeAsync();
                         // ARC-AI-2113: only when named, a blow on an object beside a guard: the viewer's witness ask, the witness's line as a bubble (--hero, a whole map with guards).

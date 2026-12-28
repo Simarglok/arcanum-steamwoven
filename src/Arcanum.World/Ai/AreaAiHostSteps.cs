@@ -59,7 +59,12 @@ public sealed partial class AreaAiHost
             // A path planned through a window is asked for a way through one too: with the windows barred none would ever be found.
             var ahead = path.IndexOf(next);
             var window = WindowBetween(from, next, id) || Enumerable.Range(ahead + 1, path.Length - ahead - 1).Any(i => WindowBetween(path[i - 1], path[i], id));
-            return PlanRoute(id, request, from, end, passes: false, !window && KeepsFromWindows(id, request), out _) is null;
+            var keeps = KeepsFromWindows(id, request);
+            var plan = new WindowPlan(RoundWindows: !window && keeps);
+            if (PlanRoute(id, request, from, end, passes: false, plan, out _) is not { } around) return true;
+            // And a path without fire for one without fire: the way through the fire it was planned round is no way.
+            return keeps && JumpsWindows(id) && around.Steps.Any(cell => Burns(id, cell)) && !path.Skip(ahead).Any(cell => Burns(id, cell))
+                && PlanRoute(id, request, from, end, passes: false, plan with { RoundFires = true }, out _) is null;
         }
         return false;
     }
@@ -105,12 +110,14 @@ public sealed partial class AreaAiHost
         var duration = timing?.For(gait, direction) ?? DiagnosticGridSession.LiveDuration;
         // A window is jumped in the vault's own time, whatever the gait.
         var jumps = timing is { Vault: not null, VaultEntry: not null } && WindowBetween(from, next, id);
-        if (jumps) duration = timing!.Vault!.Value;
+        if (jumps) { duration = timing!.Vault!.Value; if (!_followers.ContainsKey(id)) _jumpers.Add(id); }
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
         if (_followers.ContainsKey(id)) { if (_scene.Shared.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: jumps ? timing!.VaultFrameMs : timing?.FrameMs(gait) ?? 0,
             shiftMs: jumps ? (int)(timing!.VaultEntry!.Value.Value.Numerator * 1000 / timing.VaultEntry.Value.Value.Denominator) : null); RecordPlace(id); NoteEntered(id, next); _startedStep = id; }
+        // The step's own animation replaces the crouch (0x42E9B0; ledger R6340-1): a follow goal walks without an unconceal, and the walk's end node crouches a flagged critter again.
+        if (_startedStep == id && ShownAnimation(id) == AiExecutorRules.ConcealedAnimation) ShowArt(id, 0, 0);
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
     }

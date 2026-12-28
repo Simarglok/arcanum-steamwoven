@@ -12,7 +12,7 @@ Escape opens it on the key's release, as the main loop does (ARC-INPUT-1124, 0x4
 
 Options opens the settings window (ARC-UI-013, OP1).
 
-ARC-UI-1111: the top strip's clock window ([clock](../../rendering/terrain-viewer.md#clock-and-date-arc-ui-1111), GB8–GB12) shows the sky of the game time and its silent button writes the time and the date into the message log; it opens no menu (the menu is Escape's, SF1).
+ARC-UI-1111: the top strip's clock window ([clock](../../rendering/terrain-viewer.md#clock-and-date-arc-ui-1111), GB8–GB12) shows the sky of the game time and the pointer entering it writes the time and the date into the message log (ARC-UI-6445); it opens no menu (the menu is Escape's, SF1).
 
 The menu text in HD is sharper with ARC-UI-145 (the filter and the font tracing parameters, see FR-UI-001).
 

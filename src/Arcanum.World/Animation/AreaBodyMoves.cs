@@ -109,6 +109,25 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
         ActorDiagnosticAction.Idle => Stand,
         _ => null,
     };
+
+    /// <summary>
+    /// These moves with the ART of <paramref name="action"/> as the critter shows its weapon part and shield now (0x465020), in place of the letters of its map art. The walk keeps the weapon and clears the shield, and is the
+    /// body's own when none names that very weapon; a run the body has no ART for is that walk. The stealth walk keeps both (MA2, 0x41D510) and is the file that times it (<see cref="AreaCritterArtFiles.Timing"/>): the one
+    /// without the shield when that is missing, then the one without the weapon, then the walk with the weapon, then the bare walk. The same instance for an action whose ART the shown weapon does not change.
+    /// </summary>
+    /// <param name="armed">The ART of an animation, weapon part and shield (<see cref="AreaBodyMoveArt.LoadArmed"/>).</param>
+    public AreaBodyMoves Showing(ActorDiagnosticAction action, int weapon, int shield, Func<int, int, int, AreaBodyArmedLoad> armed)
+    {
+        ArgumentNullException.ThrowIfNull(armed);
+        if (Status != AreaBodyMoveStatus.Ready) return this;
+        var sneaks = action == ActorDiagnosticAction.Sneak;
+        if (sneaks && armed(AreaBodyMoveArt.Sneak, weapon, shield).Art is { } stealth) return this with { Sneak = stealth };
+        if (!sneaks && action != ActorDiagnosticAction.Walk && !(action == ActorDiagnosticAction.Run && Run is null)) return this;
+        var load = armed(AreaBodyMoveArt.Walk, weapon, 0);
+        var walk = load.Weapon == weapon ? load.Art : null;
+        if (sneaks) return this with { Sneak = null, Walk = walk ?? armed(AreaBodyMoveArt.Walk, 0, 0).Art ?? Walk };
+        return walk is null ? this : this with { Walk = walk };
+    }
 }
 
 /// <summary>
@@ -122,7 +141,7 @@ public sealed record AreaBodyMoves(AreaBodyMoveStatus Status, AreaBodyArt? Stand
 /// </summary>
 public static class AreaBodyMoveArt
 {
-    public const int Stand = 0, Walk = 1, Sneak = 3, Run = 6, Vault = 13;
+    public const int Stand = 0, Walk = 1, Sneak = 3, Concealed = 5, Run = 6, Vault = 13;
     public const string Policy = "steamwoven-body-move-v1";
 
     /// <summary>
@@ -223,8 +242,8 @@ public static class AreaBodyMoveArt
         foreach (var (w, s) in new[] { (weapon, shield), (weapon, 0), (WeaponArtRules.Unarmed, 0) })
         foreach (var a in animation == WeaponArtRules.LowAttackAnimation && HeroBody.LowAttackRepaired(w) ? new[] { animation, WeaponArtRules.AttackAnimation } : [animation])
         {
-            // MA2: animations 6..19 clear weapon and shield.
-            var named = a is >= 6 and <= 19 ? (a, 0, 0) : (a, w, s);
+            // MA2: animations 6..19 clear weapon and shield; the stealth walk and the concealed pose have no ART of weapon 1.
+            var named = a is >= 6 and <= 19 ? (a, 0, 0) : (a, w == 1 && a is (Sneak or Concealed) ? 0 : w, s);
             if (!tries.Contains(named)) tries.Add(named);
         }
         return tries;

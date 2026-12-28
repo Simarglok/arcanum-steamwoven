@@ -88,7 +88,9 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **An NPC's best-items choice.** The AI gate's re-wield, the regeneration's wield and the one after a Trait ends (`RewieldNpc`, `WieldNpcBest`) move items with item spells too, over a host that gives
   the NPC's script context: the standing executors run with the NPC as the holder, the unwear before the wield off 25 and the wear before the wield on 24 (`NpcWieldSpells`, [R6362-1](../research/ledger/ARC-MAGIC-6362.md)).
   Without executors, or for a chosen item they do not know as the NPC's, the step names it (`ItemEffectUnsupported`) and it stays in the pack; a worn one then stays on.
-  NOT READY ([#6414](https://github.com/Simarglok/arcanum-steamwoven/issues/6414)): the hero who takes such a worn item off a companion's doll in the barter window (`BarterBuy`) fires no unwear and ends none of its runs, so its wear spell stays on the companion.
+- **An item the hero takes from an NPC.** The purchase off a companion's doll or pack (`BarterBuy`), the theft (`PickPocket`), the loot of a body (`LootItem`), the dialog's negative `IN` (`GiveItemToPc`) and a script's transfer to the hero (`TransferNamedItem`) make the removal's steps through the
+  standing executors with the NPC as the holder (`NpcTakeSpells`, [R6414-1](../research/ledger/ARC-MAGIC-6414.md)): the item's runs end and a worn item's unwear fires before the move, the drop's withdrawal follows the wield-off script. Without executors an item that is the
+  source of a run is refused (`ItemEffectUnsupported`); an item an executor moved away is not taken (`StaleVersion`).
 - **Batches.** The notes of an event pass are applied after the pass, so two charge payments of one pass are both made against the
   count before it; one that then finds no charge left spends nothing, where the original would refuse it.
 - **Always written (ARC-MAGIC-2434).** The original's payment writes field 105 of the source it is given, so `SpendItemCharge` asks
@@ -294,8 +296,8 @@ it, as in the original (a MAINTAIN with an empty target list would count as appl
 
 ## Not ready
 
-- The other inventory moves run no pickup or removal executor yet: barter (a sale of an item that sources a run is refused), the
-  throw, a critical drop of an NPC's item, items placed or created on the ground by the session, the NPCs' own inventories and the items scripts move
+- The other inventory moves run no pickup or removal executor yet: barter (a sale into the pack of an item that sources a run is refused; a purchase fires no pickup), the
+  throw, a critical drop of an NPC's item, items placed or created on the ground by the session, the NPCs' own inventories and the other items scripts move
   (their pickup and drop fire nothing in the installed game; the removal's ending of runs is missing there). Picking such an item up
   again through `PickUpItem` or `LootItem` fires its pickup.
 - The item use's other branches (reading, lockpick, healing kit, food and scroll spending without magic) are the host's own calls

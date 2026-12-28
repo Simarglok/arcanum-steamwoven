@@ -3175,20 +3175,21 @@ The top strip's clock window, as the 1.0.7.4 executable draws and answers it (le
   period, counted from the last refresh and not on the hour; a late refresh happens once and a jump of many hours refreshes once). A
   new session (a new game, a load, a quick load) starts the chain with a refresh (for a load this follows the interface being made again, an inference, GB10). The chain runs under the session also while the bars
   are hidden. The face is not saved.
-- **The click.** The window is an invisible silent push button (no press or release sound). Its release over it writes a hover entry of
+- **The pointer over it.** The window is an invisible silent push button (no press or release sound). The pointer entering it writes, once, a hover entry of
   the [message log](#message-log-arc-ui-023) (never stored, shown only in the message mode and when no entry was stored in the last
   3 s): `<message 22>: hh:mm:ss   <message 23>: d/m/y` (the installed texts read "Current Time" and "Current Date"; the project's "Time"
   and "Date" stand in without the game's file), the date with no padding, in the order of the system's short date pattern (the
-  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does); entering it
-  writes nothing, and the clock has no name of its own. It opens no menu.
-- **Not modelled.** The original ignores every mouse event on another combatant's turn of a turn-based round, the clock's press
-  too (GB12); the viewer gates none of the bar buttons so. A window made again with the offset it last drew stays blank in the
+  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does). The line
+  keeps the second of the entering; a click writes nothing more and opens no menu (ARC-UI-6445, [R6445](../research/ledger/ARC-UI-6445.md)).
+- **Another combatant's turn.** In a turn-based round the buttons of the bars only sound then and the clock writes nothing, as in the original
+  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer. The bars' keys do nothing then either ([R6444](../research/ledger/ARC-UI-6444.md)).
+- **Not modelled.** A window made again with the offset it last drew stays blank in the
   original (GB8); the viewer redraws. The viewer's compact panel (shown while the bars are not drawn) has no clock; whether the original's compact interface keeps one was not read.
 
 Tests `AreaGameClockTests` (layout, moon phases, offsets over a day, slices, the refresh chain, the silent button, the text and date
 orders; with `DAT_ROOT` the arts' sizes in `AreaGameBarTests`). Native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints
-`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer over
-it writes no name, a press writes nothing and the release writes the line with the game's two labels and the day/month/year order,
+`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer
+entering it writes the line with the game's two labels and the day/month/year order, a click and a move on it write nothing more,
 no sound plays, leaving it clears the entry, and an hour of game time later the window refreshes once. `ARC_AREA_BAR_CAPTURE=PREFIX`
 also saves the strip with and without the window and at three later hours for a graphics report (local files, never committed).
 
@@ -3293,7 +3294,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   a map change. Owner look check: the arrows in a play session (separate, not a gate).
 - **Button names.** The pointer entering a bar button and every move while it is there write the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
-  no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
+  no entry was stored in the last 3 s (real time). Leaving the button takes the name away. The original writes it only when the pointer has rested 36 ms ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
 - **Panes.** While Spells (the spell pane, `M`) or Skills is down the window belongs to that pane and draws nothing of the log
   (since ARC-UI-053 the spell pane is drawn there as the original's bar mode 1, with its art, college buttons and spell icons:
   [spell pane](../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053), and since ARC-UI-1113 the skill pane as bar mode 2: [skill pane](../world/spell-cast-host.md#the-skill-pane-in-the-bottom-strip-arc-ui-1113)). A new stored entry puts the
@@ -3632,11 +3633,14 @@ drew, and the main thread decoded the 4× frame to build it. `TickDirectFrameWar
   the map opens on go first, the others outwards. The inventory step of the [art warm-up](#window-art-warm-up-arc-dev-369) no longer prepares mip chains at such a scale.
 - **Limits.** `DirectFrameWarm` uses the two workers of the draws and starts a batch (4 MiB of copies, or one frame) only when no copy is being made, so a draw's own
   request waits for one batch at most. Copies made ahead and not drawn yet are at most 160 MiB; a frame over that is made at its first draw as before; when the hero comes to a part of the world whose tiles were left out, the tiles are named again from there. Another scale or pack drops them.
-- **Not covered.** A whole scale that divides the pack's (1, 2) draws the mip chain by design and is not warmed here; a window opened before its copies are ready
+- **Whole scales 1 and 2 of a 4× pack (ARC-RENDER-5636).** The settled look there is the mip chain, of which such a scale samples one level (level 2 at 1, level 1 at 2). The worker builds the chain as a draw would,
+  or reads it from the [device cache](../workflow/hd-pack.md), and keeps only that level (`InterfaceHd.MipLevel`), so the pixels are the same and all 163 frames fit the 160 MiB, where their whole chains would take about 470 MiB.
+  `HdInterfaceTexture.KeepsChain` marks a texture that needs the whole chain, which the main thread decodes at the draw: the flag-and-race picture of the identify and repair windows, drawn at half its size.
+- **Not covered.** A scale from the pack's up (4), which draws the whole chain; a window opened before its copies are ready
   draws as before; art drawn premultiplied and textures that claim no scale never use a copy.
 
 `InterfaceHd.DirectChainDraws` and `DirectMainDecodes` count what the warm-up avoids; the smoke stage `direct-warm`
-(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at two scales (a zone of its own that runs only when named: it needs a pack).
+(`./arcanum smoke pr --stages direct-warm --env ARC_HD_PACK=PACK`) requires 0 of both for the first inventory and world map at 1280 × 800, 800 × 600, 1440 × 810 and 1600 × 1200, and for a change to 800 × 600 and 1600 × 1200 while one of the two is open (a zone of its own that runs only when named: it needs a pack).
 Measured by that stage on the owner's Mac (Debug viewer, installed 4× pack, 1280 × 800; four runs without and five with, so a ranking): 17–33 and 13 draws of a mip chain and 0 and 7 main-thread
 decodes at the first inventory and world map → 0; first inventory 146–479 → 97–179 ms, world map 147–257 → 102–145 ms; texture memory before the first opening 317 → 198 MiB; peak working set
 1465–1749 → 1638–1925 MiB (equal runs differ by up to 290 MiB); copies waiting 39 MiB, made in about 10 s of worker time. At 3840 × 2160 (3.6) the waiting copies reach 159 MiB and 41 far tiles are left out.

@@ -47,8 +47,10 @@ World,AreaExamine*.cs,Scripts
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
+World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOverlayPartRules.cs,Animation
+World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
 World,AreaFollowerSpeech.cs,Party
@@ -192,6 +194,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrownItemScripts.cs,Combat
 World,AreaTimedFidget.cs,Ai
+World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
@@ -200,6 +203,7 @@ World,AreaUseScript*.cs,Scripts
 World,AreaWading.cs,ChangeOfPlace
 World,AreaWallCheck.cs,Rendering
 World,AreaWholeMobile.cs,Maps
+World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
@@ -443,6 +447,7 @@ Session,ISpellMissileCaster.cs,Magic
 Session,Launcher*.cs,Launcher
 Session,LockKeySearch.cs,Locks
 Session,MapLocalNames.cs,Objects
+Session,NpcTakeSpells.cs,Items
 Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
@@ -527,6 +532,7 @@ Godot,AreaTransitionPanel.cs,ChangeOfPlace
 Godot,AreaWeaponBarView.cs,Magic
 Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
+Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd

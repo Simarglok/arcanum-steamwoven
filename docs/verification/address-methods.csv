@@ -18,6 +18,7 @@ Arcanum.Data,TrapMarker,,exempt,reference
 Arcanum.Executable,InitializeArtLibrary,,pending,
 Arcanum.Executable,InitializeColourTables,,pending,
 Arcanum.Executable,ModuleGuidFromArchiveFooter,,pending,
+Arcanum.Input,BarFilterTakes,,exempt,reference
 Arcanum.Input,CharacterKeySilenced,,pending,
 Arcanum.Presentation,Add,,pending,
 Arcanum.Presentation,AddForObject,,pending,
@@ -664,7 +665,6 @@ Arcanum.TerrainViewer,ApplyBedUse,,exempt,host
 Arcanum.TerrainViewer,AreaBodyRect,,pending,
 Arcanum.TerrainViewer,ArmLockpick,,pending,
 Arcanum.TerrainViewer,ArmPickPocketFromBar,,exempt,host
-Arcanum.TerrainViewer,ArmedWalk,,exempt,host
 Arcanum.TerrainViewer,ArrowFrame,AreaCharacterSheetSchemesView,exempt,reference
 Arcanum.TerrainViewer,ArrowFrame,AreaSaveListArtView,exempt,reference
 Arcanum.TerrainViewer,AttachAreaItemArtSizes,,pending,
@@ -752,6 +752,7 @@ Arcanum.TerrainViewer,LeaveBarPane,,exempt,reference
 Arcanum.TerrainViewer,LeaveBloodPoolsForNewDeaths,,pending,
 Arcanum.TerrainViewer,LeaveFollowersCombatMode,,pending,
 Arcanum.TerrainViewer,LeaveInterfaceForHeroTeleport,,exempt,reference
+Arcanum.TerrainViewer,LiesFlat,,exempt,reference
 Arcanum.TerrainViewer,LockMovieSound,,exempt,host
 Arcanum.TerrainViewer,LoneRelease,AreaCharacterSheetArtView,exempt,reference
 Arcanum.TerrainViewer,LoneRelease,AreaSchematicWindowView,exempt,reference
@@ -810,6 +811,7 @@ Arcanum.TerrainViewer,ScrollLimitDistance,,pending,
 Arcanum.TerrainViewer,SetNoteText,,exempt,host
 Arcanum.TerrainViewer,SheetCycle,,exempt,reference
 Arcanum.TerrainViewer,SheetHoverEntry,,pending,
+Arcanum.TerrainViewer,ShownMoves,,exempt,host
 Arcanum.TerrainViewer,ShownPortrait,,exempt,host
 Arcanum.TerrainViewer,SkillBarDrag,,exempt,host
 Arcanum.TerrainViewer,SkillBarEntered,,exempt,host
@@ -852,6 +854,7 @@ Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,MaintainMarkSmokeAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,ObserveSneakingFollowerArt,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionAttackClick,,exempt,reference
 Arcanum.TerrainViewer.Tools,RequireCompanionOnLineOfFire,,exempt,reference
 Arcanum.TerrainViewer.Tools,RunAreaBodyStylesStageAsync,,exempt,reference
@@ -964,7 +967,7 @@ Arcanum.World,FinishTurnedAtOnce,,exempt,reference
 Arcanum.World,FireShotEnd,,pending,
 Arcanum.World,FirstLockpicks,AreaAiHost,exempt,host
 Arcanum.World,FirstLockpicks,AreaInventoryHost,exempt,reference
-Arcanum.World,FirstStepClear,,pending,
+Arcanum.World,FirstStepClear,,exempt,host
 Arcanum.World,Fly,,exempt,host
 Arcanum.World,FollowerHurt,,exempt,host
 Arcanum.World,FollowerSkillUsers,,exempt,host
@@ -1060,6 +1063,7 @@ Arcanum.World,LeaveOffCentre,,exempt,host
 Arcanum.World,LeavePutsHeldItemBack,,pending,
 Arcanum.World,LeaveUnforced,,exempt,host
 Arcanum.World,LevelOf,,exempt,host
+Arcanum.World,LieFlat,,exempt,reference
 Arcanum.World,Lift,,pending,
 Arcanum.World,LineMap,,exempt,host
 Arcanum.World,LineOfFire,,pending,
@@ -1070,6 +1074,7 @@ Arcanum.World,List,,pending,
 Arcanum.World,LoopSounds,,exempt,reference
 Arcanum.World,LooseItems,,exempt,host
 Arcanum.World,LowerThiefAlignment,,exempt,host
+Arcanum.World,LowestRows,,exempt,host
 Arcanum.World,LoyaltyCheck,,exempt,host
 Arcanum.World,MagickCancelPercent,,exempt,host
 Arcanum.World,Make,,pending,
@@ -1229,6 +1234,7 @@ Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
 Arcanum.World,Settle,AreaBarter,exempt,reference
 Arcanum.World,ShooterTrace,,exempt,host
+Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
 Arcanum.World,SlotInsertCheck,,exempt,host

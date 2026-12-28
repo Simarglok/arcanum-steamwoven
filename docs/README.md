@@ -99,6 +99,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Dead code and leftovers of old iterations (ARC-RES-3381)](research/dead-code-audit-2026-11-26.md): evidence table, owner questions and the removal issues under #3377
 - [Game rules still in the Godot viewer and a plan to move them out (ARC-RES-4343)](research/viewer-rules-inventory.md): inventory by system with line counts, target projects, sliced plan with the smoke stages each slice makes headless, ADR proposal on the client's location
 - [Crash Site scenery placement and overlap (ARC-RES-008)](research/scenery-placement.md)
+- [The inventory paper doll: body, layer order, places (ARC-UI-4410)](research/paper-doll-layers.md)
 
 ## Player
 

@@ -21,6 +21,7 @@ internal sealed partial class ViewerBodies
     internal void SyncAreaBodyStyles()
     {
         if (_client.Canvas is null) return;
+        _client.Canvas.FlatWadingLowestRows = _scene.ActiveRules.Scene.FlatWadingShowsLowestRowsOnly;
         if (_scene.Area is not { } area || _scene.Session is not { } session || _client.CombatHost is null || _client.InventoryHost is not { } inventory
             || !inventory.Covers(area.Snapshot.RuntimeMap))
         {
