@@ -268,27 +268,34 @@ public partial class TerrainViewerApp
         var line = _barter.Offered(view, entity, sell);
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
         if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
+        AskBarterQuantity(line, sell, null);
+        return true;
+    }
+
+    // The question itself, of a trade or of a bet.
+    private void AskBarterQuantity(AreaBarterLine line, bool sell, AreaBarterStake? bet)
+    {
         var name = line.Text.Replace($" ×{line.Count}", "");
         if (!OpenQuantityMode())
         {
             _barterText.Note($"not moved: the quantity window did not open for {name}");
             SyncAreaBarter(force: true);
-            return true;
+            return;
         }
-        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _barterSession?.QueryAmmo(entity)?.AmmoType };
+        _quantityMove = new AreaQuantityMove(line.Entity, name, null, line.Kind, line.Count) { BarterSell = sell, Bet = bet, AmmoType = _barterSession?.QueryAmmo(line.Entity)?.AmmoType };
         _barterText.Note($"how many of {name}? (0..{line.Count})");
-        _barterPanel.AskQuantity(name, line.Count, _barterText.Message, entity);
-        GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
+        _barterPanel!.AskQuantity(name, line.Count, _barterText.Message, line.Entity);
+        GD.Print($"ARC-UI-3343 quantity-ask item={line.Entity} kind={line.Kind.Type} units={line.Count} from=barter-{(bet is not null ? "bet" : sell ? "sell" : "buy")}");
         RefreshReadyStatus();
-        return true;
     }
 
     /// <summary>ARC-UI-3343 (QW4, QW5): the quantity window's Accept: the trade of the count shown; 0 moves nothing (the request returns before any move).</summary>
     private void FinishBarterQuantity(AreaQuantityMove move, bool sell, int count)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
-        GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(sell ? "sell" : "buy")}");
-        if (count == 0) { _barterText.Note($"nothing {(sell ? "sold" : "bought")}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
+        GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(move.Bet is not null ? "bet" : sell ? "sell" : "buy")}");
+        if (count == 0) { _barterText.Note($"nothing {(move.Bet is not null ? "staked" : sell ? "sold" : "bought")}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
+        else if (move.Bet is { } bet) Gamble(move.Item, count, bet.Thrown);
         else Trade(move.Item, sell, count);
         RefreshReadyStatus();
     }
@@ -468,11 +475,12 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-1740 (0x579B60): the merchant's item released on the bet box is bet. A refused gate says nothing (the hover's line stays); a settled bet
-    /// prints its line, asks the trade sound (0x578EA0, SN31) and rebuilds the window.</summary>
-    private void Gamble(string entity)
+    /// prints its line, asks the trade sound (0x578EA0, SN31) and rebuilds the window. A stack of more than one unit first asks how many are staked (0x578AEA).</summary>
+    private void Gamble(string entity, int? units = null, SessionGambleThrow? thrown = null)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
-        var result = _barter.Gamble(entity);
+        if (units is null && _barter.AskStake(entity) is { } stake) { AskBarterQuantity(stake.Line, sell: false, stake); return; }
+        var result = _barter.Gamble(entity, units, thrown);
         if (result.Bet is null)
         {
             GD.Print($"ARC-UI-1740 barter gamble item={entity} refused by the gate: {result.Gate.Refusal}");

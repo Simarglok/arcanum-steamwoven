@@ -174,7 +174,9 @@ public partial class ViewerToolsApp
             panel.SellButtonsForSelfTest().Single(button => button.Text.Contains(last.Entity, StringComparison.Ordinal) || button.Text.Contains("bolts", StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(!panel.Asking && MerchantBolts() == 20, "a single unit sold at once");
-            return $"asks both ways, Accept {3 * unit} then {2 * sellUnit}, Cancel and 0 move nothing, one unit at once";
+            EndBarter();
+            var bets = await AreaBarterBetQuestionForSelfTestAsync(seed, data, merchant);
+            return bets + $", asks both ways, Accept {3 * unit} then {2 * sellUnit}, Cancel and 0 move nothing, one unit at once";
         }
         finally
         {

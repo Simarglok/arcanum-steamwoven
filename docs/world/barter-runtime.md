@@ -121,7 +121,7 @@ text of each goes to `AreaBarterText.Message` (the diagnostic window) and the lo
 | A right-released item or stack the merchant or its container has no strength or room for | 101 or 102, before the quote, the price and the quantity question (`AreaBarter.RefusedBeforeLift`); nothing moves |
 | A right-released ware or stack the hero has no strength or room for | none in Original (`ItemRuleProfile.RefusedRightReleaseBuyIsSilent`), the reason in Steamwoven; asked at the same place, with the whole stack |
 
-A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A bet on a stack whose whole price is above the hero's coins is refused before the roll, a winning one too, with the merchant's line of category 4 and the total ([R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
+A won stake the hero cannot take is told the same way and leaves the line; the original also says its won line then (not copied, ledger GB6). A bet whose price for the units staked is above the hero's coins is refused, a winning one too, with the merchant's line of category 4 and the total ([R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
 
 NOT READY: a sale dragged into a substitute container asks no room (its grid has 960 cells, which no installed stock and no play fills). Tests: `AreaBarterTests`, `AreaHeroWearArtTests`; the viewer self-test and smoke stage `barter`.
@@ -406,9 +406,10 @@ The lines come from the player's generated NPC files (one draw each); without th
 
 A release on the box bets (`AreaBarter.Gamble`, the session's `GameSessionOwner.Gamble`): the Gambling check of the hero against the merchant's level
 on the saved d100; a win moves the item for nothing and costs the merchant the item's worth in reaction (`GamblingRules.WonReaction`), a loss only charges the
-unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: the item stays with the merchant, also a worn one on its slot). A stack goes whole. The saved roll is thrown at the first barter window (`GameSessionOwner.EnsureGamblingRoll`), the
+unit price × count (the exe skips the move block under flag 0x10, ARC-UI-2215: the item stays with the merchant, also a worn one on its slot). A stack of more than one unit first asks how many are staked (`AreaBarter.AskStake`, 0x578AEA to 0x578B69), in the quantity window a trade uses; Cancel and 0 bet nothing. The saved roll is thrown at the first barter window (`GameSessionOwner.EnsureGamblingRoll`), the
 check's own draw replaces it for the next bet, and the roll is part of the snapshot (schema 101). A refused move or payment (no room for the won item, a script, too few coins for
-the whole stack, won or lost) leaves the roll, the generator and the fate as they were.
+the units staked, won or lost), like Cancel and 0, leaves the roll, the generator and the fate as they were in Steamwoven; under the Original rules the bet is thrown at the release and they are used up
+(`ItemRuleProfile.UnsettledBetUsesRoll`, [R6496-1](../research/ledger/ARC-SCRIPT-6496.md)).
 
 ### Gambling in the opening shop (ARC-UI-1806)
 

@@ -214,6 +214,9 @@ public sealed record AreaBarterGambleResult(GambleGate Gate, SessionGambleResult
     public IReadOnlyList<SessionScriptMessage> Printed => Bet?.Move?.Messages ?? [];
 }
 
+/// <summary>A stack on the bet box whose units are being asked, and the throw already made for it (Original rules), or null.</summary>
+public sealed record AreaBarterStake(AreaBarterLine Line, SessionGambleThrow? Thrown);
+
 /// <summary>
 /// ARC-UI-050: the barter window's model over the session (contract docs/world/barter-runtime.md, viewer docs/rendering/terrain-viewer.md):
 /// the hero's items with their sale quotes, the merchant's items that are not worn and not coins with their buy quotes
@@ -599,21 +602,24 @@ public sealed class AreaBarter
     /// ARC-UI-1740 (0x579B60, ledger BT6): the hero bets <paramref name="entity"/>, a merchant's item. The gate runs again with its text off, so a refused bet
     /// is silent (the text the hover showed stays). Then the session's bet (<see cref="GameSessionOwner.Gamble"/>): a win moves the item for nothing and costs the
     /// merchant reaction (<see cref="GamblingRules.WonReaction"/>), a loss only charges its price × count (ARC-UI-2215: the move block of 0x578EA0 is skipped, the item stays in the merchant's list; the surplus
-    /// gift of a generous price still lifts the reaction of a merchant in love, as a buy's does). A stack goes whole (the window's rule). The roll for the next bet is thrown in the same step.
+    /// gift of a generous price still lifts the reaction of a merchant in love, as a buy's does). The roll for the next bet is thrown in the same step.
     /// </summary>
-    public AreaBarterGambleResult Gamble(string entity)
+    /// <param name="units">The units of a stack the hero stakes, as answered to the question of <see cref="AskStake"/>; null stakes all. A count the stack has not is no bet.</param>
+    /// <param name="thrown">The throw <see cref="AskStake"/> made before the question.</param>
+    public AreaBarterGambleResult Gamble(string entity, int? units = null, SessionGambleThrow? thrown = null)
     {
         var view = View();
-        var (gate, line, price) = BetGate(view, entity);
-        if (!gate.Allowed || line is null) return new(gate, null, false, 0, 0, "");
+        var (gate, ware, price) = BetGate(view, entity);
+        if (!gate.Allowed || ware is null || Counted(ware, units) is not { } line) return new(gate, null, false, 0, 0, "");
+        thrown ??= ThrowBefore();
         // ARC-UI-2139: a worn item is taken off the merchant's slot (0x461CA0 → 0x467860 → 0x467CB0), from the merchant itself, never from a substitute container.
         var worn = view.WornWares.Any(item => item.Entity == entity);
         var bet = new SessionGambleBet(Merchant.Entity, _merchantGambling?.Invoke()?.Level ?? 0, entity, line.Count, price, line.Kind, GoldKind(), worn ? null : Merchant.Container,
             WornItem: worn, NpcWearer: worn ? _inventory.NpcWearer?.Invoke(HolderMap(), Merchant.Entity) : null);
-        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session));
+        var result = _session.Gamble(_session.Version, bet, _inventory.InsertCheck, MerchantCoinsInsertCheck, _inventory.ItemScripts(_session), thrown);
         if (!result.Settled)
         {
-            // The gate read the price of one unit; the session asks the coins for the whole stack, and the merchant says so (category 4, 0x57973E).
+            // The gate read the price of one unit; the session asks the coins for every unit staked, and the merchant says so (category 4, 0x57973E).
             if (result.Failure == GameSessionFailure.GoldShort)
                 return new(gate, result, result.Won, 0, 0, BetLine(GamblingRules.LineCategory(GambleRefusal.TooPoor), price * line.Count));
             if (result.Move is { } stake) NoteRefused(stake);
@@ -635,6 +641,17 @@ public sealed class AreaBarter
         if (change != 0 && !_adjustReaction(change)) change = 0;
         return new(gate, result, result.Won, result.Paid, change, said + PrintedOf(result)) { Line = said };
     }
+
+    /// <summary>
+    /// The quantity question of a bet (0x578AEA to 0x578B69, ledger R6496-1): the stack of more than one unit released on the bet box, or null when the bet needs no question or the gate refuses it.
+    /// The original has thrown by then (<see cref="ItemRuleProfile.UnsettledBetUsesRoll"/>), and that throw decides the bet however the question is answered.
+    /// </summary>
+    public AreaBarterStake? AskStake(string entity) =>
+        BetGate(View(), entity) is { Gate.Allowed: true, Line: { Stack: true, Count: > 1 } line } ? new(line, ThrowBefore()) : null;
+
+    // Null in Steamwoven, and when nothing could be thrown: then the session's bet throws, or tells why it cannot.
+    private SessionGambleThrow? ThrowBefore() => _session.Rules.Items.UnsettledBetUsesRoll
+        && _session.ThrowGamblingBet(_session.Version, _merchantGambling?.Invoke()?.Level ?? 0) is { Check: not null } thrown ? thrown : null;
 
     // ARC-UI-1824: the lines a won item's move scripts printed follow the report.
     private static string PrintedOf(SessionGambleResult bet) => bet.Move is { } move ? AreaInventoryHost.Printed(move) : "";
