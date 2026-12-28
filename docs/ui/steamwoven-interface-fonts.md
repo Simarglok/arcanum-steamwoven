@@ -152,7 +152,7 @@ The choice is stored as `hdPlaceFonts` of the launcher's settings, an object of 
 out; a name this build does not know is kept and draws the default. `AreaHdFontsInForce` puts the choice into force after Play. The stage `interface-fonts` lays out the installed texts of every place in every variant, and
 `ARC_PLACE_FONTS_LOOKS=<variant ids>` captures the windows in them (`variants`: each window in every variant of its own places).
 
-NOT READY: the list in the launcher ([#6532](https://github.com/Simarglok/arcanum-steamwoven/issues/6532)).
+The player chooses on the launcher's tab "HD fonts" ([ARC-UI-6532](../rendering/terrain-viewer.md)), which offers only fonts whose file is here.
 
 ## Readability sample at x1/3
 

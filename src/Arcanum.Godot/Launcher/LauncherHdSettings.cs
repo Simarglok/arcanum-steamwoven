@@ -44,8 +44,8 @@ public sealed class LauncherHdSettings
         panel._effects.Chosen += ChooseEffects;
         panel._pages.Turned += Apply;
         panel.HdPackRequested += ChoosePack;
-        panel.Rendered += () => { if (panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another game folder, or one that is ready now
-        panel.Closed += () => { panel._effects.DropSample(); _pack = null; }; // the game opens its own pack
+        panel.Rendered += () => { if (panel._fonts.Visible || panel._effects is { Visible: true, Sample: { } sample } && sample._module != _port.Module()) Apply(); }; // another font or game folder, or one that is ready now
+        panel.Closed += () => { panel._effects.DropSample(); panel._fonts.DropSamples(); _pack = null; }; // the game opens its own pack
     }
 
     /// <summary>Shows the settings with the note on the pack.</summary>
@@ -97,7 +97,7 @@ public sealed class LauncherHdSettings
         Saved();
     }
 
-    /// <summary>The tab "HD effects" is on the screen: the sample follows the settings, with the same art and pack as the game. Nothing of HD is read before.</summary>
+    /// <summary>A tab of HD is on the screen: its samples follow the settings, with the same art, fonts and pack as the game. Nothing of HD is read before.</summary>
     private void Apply()
     {
         var settings = _port.Settings();
@@ -108,11 +108,18 @@ public sealed class LauncherHdSettings
             _pack = null;
             return;
         }
-        if (!_panel._effects.Visible) return;
+        if (!_panel._effects.Visible && !_panel._fonts.Visible) return;
         if (_pack is not { } known || known.Source != settings.HdPackSource || known.Path != settings.HdPackPath) _pack = known = (settings.HdPackSource, settings.HdPackPath, _port.Pack());
         InterfaceHd.Configure(known.Pack, true);
-        StripGlow.Configure(settings.HdEffects, settings.HdInterface);
-        _panel._effects.ShowSample(_port.Module());
+        if (_panel._effects.Visible)
+        {
+            StripGlow.Configure(settings.HdEffects, settings.HdInterface);
+            _panel._effects.ShowSample(_port.Module());
+            return;
+        }
+        AreaHdFontsInForce.Apply(_panel._shown.HdTextFont, _panel._shown.HdPlaceFonts);
+        _panel._fonts.Fill(_panel._shown, _panel._busy);
+        _panel._fonts.ShowSamples(_port.Module());
     }
 
     private void ChoosePack(HdPackSourceMode mode)

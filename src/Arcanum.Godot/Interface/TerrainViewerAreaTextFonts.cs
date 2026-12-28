@@ -15,8 +15,6 @@ public partial class TerrainViewerApp
     // ARC-UI-2968: a self-test with no game folder gives the users of the fonts a synthetic face for the length of one check.
     private protected AreaTextFonts? _textFontsForSelfTest;
 
-    private readonly AreaHdFontsInForce _hdFonts = new();
-
     /// <summary>ARC-UI-4332: the choice in force: the launcher's stored line, or (smoke runs only) ARC_HD_TEXT_FONT=ID (alegreya, cantora, yrsa, gentium, grenze, old) or =off, which is the old HD font too.</summary>
     internal HdTextFontChoice HdTextFontChoiceNow()
     {
@@ -29,7 +27,7 @@ public partial class TerrainViewerApp
     internal void EnsureHdTextFont()
     {
         if (!_gameSettings.HdInterface) return; // the original's fonts alone
-        _hdFonts.Apply(HdTextFontChoiceNow(), _launcherSettings.HdPlaceFonts, _nativeSmoke && double.TryParse(System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_EM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var measured) ? measured : null);
+        AreaHdFontsInForce.Apply(HdTextFontChoiceNow(), _launcherSettings.HdPlaceFonts, _nativeSmoke && double.TryParse(System.Environment.GetEnvironmentVariable("ARC_HD_TEXT_EM"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var measured) ? measured : null);
     }
 
     /// <summary>The text fonts of the shown module, null without a game folder or when their art did not read.</summary>

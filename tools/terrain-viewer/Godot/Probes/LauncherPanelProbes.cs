@@ -26,15 +26,15 @@ internal static class LauncherPanelProbes
         "Skip start-up movies: " + (self._skipStartupMovies.ButtonPressed ? "on" : "off"),
         // ARC-DEV-3515: appended, so the numbers above stay.
         "Steam steps: " + (self._steamGuide.Visible ? "shown" : "hidden"),
-        // ARC-UI-4332: appended, so the numbers above stay; shown only with HD On.
-        "HD text font: " + (self._hdTextFont.Visible ? self._hdTextFont.GetItemText(self._hdTextFont.Selected) : "hidden"),
+        // The stored choice, on the tab "HD fonts" with HD On only; its place among the lines stays. (ARC-UI-4332, ARC-UI-6532)
+        "HD text font: " + (self.Hd.Hd ? HdTextFontChoices.Label(self._shown.HdTextFont) : "hidden"),
         // ARC-DEV-3519: appended, so the numbers above stay.
         "Steam status: " + self._steamStatus.Text, self._steamTargetLabel.Text, "Steam remark: " + self._steamRemark.Text,
         // ARC-UI-5789: appended, so the numbers above stay; hidden with one monitor attached.
         "Monitor: " + (self._monitor.Visible ? self._monitor.GetItemText(self._monitor.Selected) : "hidden"),
     ];
 
-    internal static void OpenHdTextFontForSelfTest(this LauncherPanel self) => self._hdTextFont.ShowPopup();
+    internal static void HdTextFontForSelfTest(this LauncherPanel self, HdTextFontChoice choice) => self._fonts.AskForSelfTest(screen => screen.SetHdTextFont(choice));
 
     internal static void OpenMonitorsForSelfTest(this LauncherPanel self) => self._monitor.ShowPopup();
     internal static void CloseMonitorsForSelfTest(this LauncherPanel self) => self._monitor.GetPopup().Hide();

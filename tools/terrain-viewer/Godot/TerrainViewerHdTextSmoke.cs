@@ -174,6 +174,8 @@ public partial class ViewerToolsApp
                         Require(made is not null, $"{HdTextFontChoices.Label(choice)}: the font did not read");
                     }
                     AreaHdText.Source = made;
+                    AreaHdText.Original = choice == HdTextFontChoice.OriginalFont;
+                    Require(!AreaHdText.Original || !face.IsHd('A' - AreaArtFont.FirstFrameCharacter), "the original's font draws no HD letter");
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     var perFont = Roles(new AreaArtFont(face.Frames));
                     foreach (var report in perFont)
@@ -190,7 +192,7 @@ public partial class ViewerToolsApp
                     string readback;
                     if (made is null)
                     {
-                        Require(width == originalWidth, $"the old HD font lays the known line out with the original's metrics: {width} against {originalWidth}");
+                        Require(width == originalWidth, $"a font without a file lays the known line out with the original's metrics: {width} against {originalWidth}");
                         readback = "bitmap";
                     }
                     else
@@ -225,7 +227,7 @@ public partial class ViewerToolsApp
                     }
                 }
             }
-            finally { AreaHdText.Source = chosenSource; }
+            finally { (AreaHdText.Source, AreaHdText.Original) = (chosenSource, _launcherSettings.HdTextFont == HdTextFontChoice.OriginalFont); }
             var spells = reports.Single(report => report.Role.Contains("spell"));
             // The message window's two capture texts are chosen here, with the HD text font on, so every look of a capture run shows the same two: a skill description (the longest that fits its three rows in the original) and the first spell description that needs a third line.
             skillPick = corpus.SkillTexts.Where(text => AreaHdTextCheck.Layout(original, text, 291, 0, AreaHdTextCheck.MessageLayout(line, 291, 54)) is { Leaves: false }).OrderByDescending(text => text.Length).FirstOrDefault();

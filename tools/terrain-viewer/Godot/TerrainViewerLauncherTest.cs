@@ -396,12 +396,14 @@ public partial class ViewerToolsApp
                 shotWindow.Size = new(1280, 800);
                 _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.Alegreya);
                 for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                _launcherPanel.OpenHdTextFontForSelfTest();
+                _launcherPanel._pages.Turn(2);
+                _launcherPanel._fonts._text.ShowPopup();
                 for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var shotImage = GetViewport().GetTexture().GetImage();
                 Require(shotImage.SavePng(hdShot) == Error.Ok, "the HD launcher screenshot was not written");
                 shotWindow.Size = shotWas;
+                _launcherPanel._pages.Turn(0);
                 _launcherPanel.HdTextFontForSelfTest(HdTextFontChoice.GrenzeSemiBold);
             }
             _launcherPanel.SteamGuideForSelfTest();
@@ -423,6 +425,7 @@ public partial class ViewerToolsApp
             _launcherPanel.HdWorldZoomForSelfTest(0);
             Require(Lines()[11] == "World zoom: Auto" && System.IO.File.ReadAllText(gameSettingsPath).Contains("world zoom=auto", StringComparison.Ordinal), "Auto is saved at once: " + Lines()[11]);
             await LauncherEffectsForSelfTest(gameSettingsPath, Require);
+            await LauncherFontsForSelfTest(Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
             await Start(true);
@@ -507,6 +510,7 @@ public partial class ViewerToolsApp
                 panel.SteamGuideForSelfTest();
             }
             await LauncherEffectsSmokeAsync(Require);
+            await LauncherFontsSmokeAsync(Require);
             _prepareTask = null;
             panel.PlayForSelfTest();
             if (_prepareTask is { } preparing) await preparing;

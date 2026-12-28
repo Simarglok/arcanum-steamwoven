@@ -137,6 +137,9 @@ public sealed class LauncherScreen
         Notice = null;
     }
 
+    /// <summary>Every font of the HD interface back to its default; nothing else changes. (ARC-UI-6532)</summary>
+    public void ResetHdFonts() { Settings = Settings with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard }; Notice = null; }
+
     /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
     public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
 

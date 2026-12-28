@@ -98,6 +98,15 @@ internal sealed class AreaHdPlaceFont : IAreaHdTextSource
         return _metrics[frame] = made;
     }
 
+    /// <summary>Whether a variant's font is here: its file opens, or a pack is in use for the redrawn frames.</summary>
+    public static bool CanDraw(int art, AreaHdFontVariant variant) => variant.Source switch
+    {
+        AreaHdFontSource.PackFrames => InterfaceHd.Pack is not null,
+        AreaHdFontSource.PackFile => InterfaceHd.Pack is { } pack && PackFile(pack, art).Raster is not null,
+        AreaHdFontSource.ProjectFile => variant.File is { } file && ProjectFile(file, variant.Weight) is not null,
+        _ => true,
+    };
+
     private bool Opens(AreaHdFontVariant variant, List<string> said)
     {
         switch (variant.Source)
