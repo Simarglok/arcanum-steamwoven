@@ -197,6 +197,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 | Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
+| Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
+| Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
 
 Common to the first three groups:
 
@@ -269,3 +271,15 @@ Machine and gun parts, gems and ores:
 - **Do not smooth facets by script**: medians and tone pulls made for hair strokes also blurred the edges. A script of the task reduces the painter's result once (Lanczos, a light sharpening) and moves the tone only in fields of more than a unit; an edge is then one or two master pixels wide.
 - **Show a small picture as it is**: a master stretched four or five times on the sheet looks soft though it is not. The sheet shows the original, the master at a whole 3x without smoothing and the painter's result at full size.
 - **Steps of the original on top of a stone** (9149, 9178, 9180) are pixels: the painter makes a small slab of them; cut it to an even curve.
+
+Chemicals, materials and traps:
+
+- **Requests**: 45 for 41 pictures; moderation refused none, the acids, the nitroglycerin and the traps included. Every prompt began by saying that it is one prop of a fantasy game, painted as a still life. Eleven pictures were asked for twice.
+- **Learn the thing before the words**: the texts of the game (dialogues, `schematic_text.mes`, the drawing of the schematic) named the copper coil of the acid 4020, the museum's fake pelt 9072 and the mithril 9058, which the pixels alone do not tell.
+- **One view for the whole vessel**: rim, surface of the liquid, its foot, label and writing are seen from the same height. The owner sent back an electrolyte 4025 whose rim was seen from the side, and words that ran straight across a round tin. A blank label bends too (9185). The sheet shows the arc of the rim beside the arc of the words.
+- **The sentence of a surface is copied into the picture**: "coarse uneven stitches" in the sentence for leather gave stitches to straps that have none (9053). An item that differs gets a surface sentence of its own.
+- **Marks of a worn pattern need the pattern**: the gold dashes of the jar 9101, painted one by one, gave a fish and a plus sign. The words that passed name one worn vine, of which only pieces still shine, at the places of the marks.
+- **A white patch in ore is a crystal face**: say that light runs over it from white to grey, with fine growth lines and a dark side face; "white faces" gave scraps of paper (9061).
+- **Two states of one thing share their pixels**: the full trap 9070 is the empty 9069 outside the rabbit and its shadow, taken over by a script of the task.
+- **The black edge pixels are left out, not painted as metal**: look at every master on a light ground as well. On the trap springer 9019 the painter kept the edge as a dark band. Recolouring it made the parts fat and cut its rings at the frame; making it transparent was right.
+- **Lines finer than two master pixels turn into a chequer** on a slanting edge: the five plates of 9028 became two. Windings and layers set by a script are drawn several times finer and averaged.
