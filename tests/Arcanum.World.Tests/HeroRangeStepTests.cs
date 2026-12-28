@@ -12,7 +12,7 @@ using static Arcanum.World.Tests.AreaRangeStepTests;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>The hero's own range test at a refused step of a Shift approach (0x425840, ledger R6350): what stands between the hero and a target without a rule of its own.</summary>
+/// <summary>The hero's range test (0x425840, ledger R6350): what stands between the hero and a target without a rule of its own, and the cell an approach walks to.</summary>
 [TestClass]
 public sealed class HeroRangeStepTests
 {
@@ -30,14 +30,20 @@ public sealed class HeroRangeStepTests
         }
     }
 
-    private static bool Clear(RuleMode rules, AreaRouteSource source, CellCoord? target = null, bool portal = false, bool? own = null)
+    private static bool Clear(RuleMode rules, AreaRouteSource source, CellCoord? target = null, bool portal = false, bool? own = null) =>
+        With(rules, source, target, portal, own, (hero, _) => hero.StepTowardClear("target"));
+
+    private static CellCoord? Reach(RuleMode rules, AreaRouteSource source, CellCoord target, int range, bool portal = false) =>
+        With(rules, source, target, portal, null, (hero, grid) => hero.ReachCell(grid, target.X, target.Y, range, portal));
+
+    private static T With<T>(RuleMode rules, AreaRouteSource source, CellCoord? target, bool portal, bool? own, Func<HeroAdapter, AreaGridSession, T> ask)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         using var session = GameSessionOwner.Create(new(ConversationSessionFixture.Clock, AreaStartingHero.NewGameFlags(identity, new OwnerEpoch(Guid.NewGuid()), null),
             new(new(1), Walker, NeighborDirection.XPlus), Rules: rules)).Owner!;
         var grid = new AreaGridSession(source.Snapshot, SimulationTime.At(0), StepDuration.Of(1), chart: source.Chart, start: Walker);
         var ports = Stand.Of<IHeroPorts>(("ObjectTarget", () => new AiHeroTarget(target ?? Ahead(2), Portal: portal)), ("UsableFromHere", () => own));
-        return new HeroAdapter(Stand.Of<IHeroLive>(("get_Session", () => session), ("get_Grid", () => grid), ("get_Ports", () => ports), ("RouteSource", () => source))).StepTowardClear("target");
+        return ask(new HeroAdapter(Stand.Of<IHeroLive>(("get_Session", () => session), ("get_Grid", () => grid), ("get_Ports", () => ports), ("RouteSource", () => source))), grid);
     }
 
     private static (bool Original, bool Steamwoven) Both(AreaRouteSource source, CellCoord? target = null, bool portal = false) =>
@@ -74,10 +80,27 @@ public sealed class HeroRangeStepTests
     }
 
     [TestMethod]
-    public void Blocked_terrain_under_the_target_counts_beside_the_hero_too()
+    public void Blocked_terrain_under_the_target_counts_in_Original_only_beside_the_hero_too()
     {
-        Assert.AreEqual((false, false), Both(Source(blockedTile: Ahead(2))));
-        Assert.AreEqual((false, false), Both(Source(blockedTile: Ahead(1)), Ahead(1)));
+        Assert.AreEqual((false, true), Both(Source(blockedTile: Ahead(2))));
+        Assert.AreEqual((false, true), Both(Source(blockedTile: Ahead(1)), Ahead(1)));
+        Assert.AreEqual((false, false), Both(Source(Edge(portal: false), blockedTile: Ahead(1)), Ahead(1)), "a wall counts all the same");
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_approach_leaves_out_the_cells_behind_a_wall(RuleMode rules)
+    {
+        Assert.AreEqual(Walker, Reach(rules, Source(), Ahead(1), 1), "nothing between: the hero is there");
+        var walled = Source(Edge(portal: false));
+        var cell = Reach(rules, walled, Ahead(1), 1);
+        Assert.IsTrue(cell is { } round && round != Walker && walled.RangeStepClear(round, Ahead(1), passesDoors: true), $"{cell}");
+        // Walls on every side of the target's tile: no cell reaches it, and the hero walks up to it all the same.
+        var closed = Source(Enumerable.Range(0, 4).Select(side => (Ahead(1), side * 2 + 1, AreaStepEdgeRule.Block, false)));
+        Assert.AreEqual(Walker, Reach(rules, closed, Ahead(1), 1));
+        closed = Source(Enumerable.Range(0, 4).Select(side => (Ahead(4), side * 2 + 1, AreaStepEdgeRule.Block, false)));
+        Assert.IsTrue(Reach(rules, closed, Ahead(4), 1) is { } near && near != Walker && AiExecutorRules.Distance(near, Ahead(4)) == 1);
     }
 
     [TestMethod]

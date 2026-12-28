@@ -275,16 +275,16 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         : _inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found ? AreaInventoryApproach.Target(Adapter, Grid, found.Kind, x, y)
         : _cellOf(target) is { } cell ? new(cell)
         : _targetCells is { } cells && cells.TryGetValue(target, out var container) ? new(container, UseRange: AiExecutorRules.HeroContainerUseRange)
-        : _itemAim?.Invoke()?.ObjectCell(target) is { } aimed ? new(aimed) : null;
+        : _itemAim?.Invoke()?.ObjectTarget(target);
 
     public CellCoord? ApproachTile(string target, int range)
     {
-        if (DoorOf(target) is { } door) return Adapter.ApproachCell(Grid, door.Cell.X, door.Cell.Y, range) is { } beside ? HeroAdapter.WorldTile(Grid, beside) : null;
+        if (DoorOf(target) is { } door) return Adapter.ReachCell(Grid, door.Cell.X, door.Cell.Y, range, portal: true) is { } beside ? HeroAdapter.WorldTile(Grid, beside) : null;
         if (_inventoryTarget?.Invoke(target) is { Row: { WorldX: { } x, WorldY: { } y } } found) return AreaInventoryApproach.ApproachTile(Adapter, Grid, found.Kind, x, y, range);
         if (_targetCells is { } cells && cells.TryGetValue(target, out var container))
-            return Adapter.ApproachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
+            return Adapter.ReachCell(Grid, container.X, container.Y, range) is { } near ? HeroAdapter.WorldTile(Grid, near) : null;
         if (_cellOf(target) is { } at)
-            return Adapter.ApproachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
+            return Adapter.ReachCell(Grid, at.X, at.Y, AiExecutorRules.HeroTalkApproachRange) is { } cell ? HeroAdapter.WorldTile(Grid, cell) : null;
         return _itemAim?.Invoke()?.Approach(target, range);
     }
 

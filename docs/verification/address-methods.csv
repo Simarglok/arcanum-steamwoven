@@ -1170,6 +1170,7 @@ Arcanum.World,QuickSaveClosesWindow,,pending,
 Arcanum.World,QuoteDrop,AreaBarter,exempt,reference
 Arcanum.World,RaiseRefuses,,exempt,reference
 Arcanum.World,ReWield,,exempt,host
+Arcanum.World,ReachCell,,exempt,host
 Arcanum.World,ReactionOf,,pending,
 Arcanum.World,Reframe,,exempt,host
 Arcanum.World,Refresh,,exempt,host

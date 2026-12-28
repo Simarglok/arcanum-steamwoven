@@ -77,6 +77,8 @@ public interface IItemAimLive
     // ---- the use goals' cells ----
     AreaGridSession? Grid { get; }
     CellCoord? ApproachCell(AreaGridSession grid, long x, long y, int range);
+    /// <summary><see cref="HeroAdapter.ReachCell"/>.</summary>
+    CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal);
 
     void Log(string line);
 }
@@ -299,14 +301,15 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     // Only the hero's own item use run reads the cast host's objects as targets of the walk and the range test; every other goal keeps its own target kinds.
     private bool RunTargets(string target) => live.Runs?.ItemUseRun is { } run && run.Bottom.Target == target;
 
-    /// <summary>The cell of an object of the cast host's map, for the goals' range test and approach (a target picked by the item cursor is named by the cast host's id).</summary>
-    public CellCoord? ObjectCell(string target) =>
-        RunTargets(target) && live.Caster?.Facts(target)?.Location is { } at && at != SpellLocation.None ? new(checked((int)at.X), checked((int)at.Y)) : null;
+    /// <summary>An object of the cast host's map as the goals' target, for their range test and approach (a target picked by the item cursor is named by the cast host's id).</summary>
+    public AiHeroTarget? ObjectTarget(string target) =>
+        RunTargets(target) && live.Caster?.Facts(target) is { Location: var at, Type: var type } && at != SpellLocation.None ? new(new(checked((int)at.X), checked((int)at.Y)), Portal: type == PortalType) : null;
+
+    private const int PortalType = 1;
 
     /// <summary>The cell the hero walks to so as to stand next to the cast host's object <paramref name="target"/> (goal 8 under goal 39).</summary>
     public CellCoord? Approach(string target, int range) =>
-        RunTargets(target) && live.Grid is { } grid && live.Caster?.Facts(target)?.Location is { } at && at != SpellLocation.None
-            && live.ApproachCell(grid, at.X, at.Y, range) is { } cell ? WorldTile(grid, cell) : null;
+        live.Grid is { } grid && ObjectTarget(target) is { } at && live.ReachCell(grid, at.Tile.X, at.Tile.Y, range, at.Portal) is { } cell ? WorldTile(grid, cell) : null;
 
     /// <summary>The cell the hero walks to so as to stand next to a tile (goal 41's walk).</summary>
     public CellCoord? TileApproach(CellCoord tile, int range) =>

@@ -243,6 +243,9 @@ public sealed class QuestScenarioItemAimRealDataTests
         Assert.IsTrue(world.Actions.Runs.ItemUseRun is null && aim.Last is { Length: > 0 }, "the use run ended and the HUD answered");
     }
 
+    private static bool NoWall(QuestWorld world, CellCoord from, AreaObjectRecord target) =>
+        world.Actions.RouteSource((AreaGridSession)world.Hero.Session!).RangeStepClear(from, world.Chart.ToChart(new(target.WorldX!.Value, target.WorldY!.Value)), passesDoors: false);
+
     [TestMethod, TestCategory("RealData")]
     public void Lockpicks_on_the_nearest_locked_container_walk_the_hero_to_it_and_the_session_picks_its_lock()
     {
@@ -257,9 +260,9 @@ public sealed class QuestScenarioItemAimRealDataTests
             .Select(row => world.Inventory.Target(session, world.MapNumber, row.Key)).OfType<AreaInventoryTarget>().Where(t => t.Kind == AreaInventoryTargetKind.Container)
             .Where(t => !Arcanum.Data.Traversal.AreaStepInspector.HasUnlockScript(t.Row) && Arcanum.Data.Combat.CombatFieldReader.ReadBreakable(t.Row).Fields is { } box
                 && session.AttemptOpen(new(mapId, t.Entity), AreaObjectTargets.ContainerBaseline(t.Row, box), false) == OpenAttempt.Locked
-                && world.Actions.Adapter.ApproachCell((AreaGridSession)world.Hero.Session!, t.Row.WorldX!.Value, t.Row.WorldY!.Value, 1) is not null)
+                && world.Actions.Adapter.ApproachCell((AreaGridSession)world.Hero.Session!, t.Row.WorldX!.Value, t.Row.WorldY!.Value, 1, cell => NoWall(world, cell, t.Row)) is not null)
             .OrderBy(t => Distance(WorldOf(t.Row), hero)).FirstOrDefault();
-        Assert.IsNotNull(locked, "a locked container with a standable cell next to it in the window");
+        Assert.IsNotNull(locked, "a locked container with a standable cell next to it and no wall between in the window");
         var picks = world.Give(15101);
         var lockpick = world.Inventory.Lockpick(session, picks, null);
         Assert.IsNotNull(lockpick, "prototype 15101 reads as lockpicks");
