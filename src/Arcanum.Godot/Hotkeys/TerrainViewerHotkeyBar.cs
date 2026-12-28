@@ -103,6 +103,7 @@ public partial class TerrainViewerApp
         view.LightReleased += over => { if (over) PlayBarSound(AreaGameBarLayout.ReleaseSound, "hotkey light"); };
         view.DragReleased += (button, point) => HotkeyDragReleased(button, point, view.Compact);
         view.ItemHeld = () => HotkeysActive && HotkeyItemHeld && !ReportModalOpen;
+        view.CursorReleased = _cursorItem.GameCursorReleased;
         view.ItemReleased += point => HotkeyItemReleased(point, view.Compact);
         view.SlotEntered += HotkeySlotEntered;
         view.RecentEntered += HotkeyRecentEntered;

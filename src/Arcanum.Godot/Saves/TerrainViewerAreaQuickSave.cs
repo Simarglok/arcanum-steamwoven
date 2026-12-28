@@ -117,6 +117,7 @@ public partial class TerrainViewerApp
     {
         var busy = QuickBusyReason();
         if (busy != QuickBusy.None && !SaveGoesBeforeTeleport(busy, messages)) { SetQuickStatus(prefix + "save refused: " + Describe(busy)); return null; }
+        if (messages == AreaSaveMessageRoute.QuickKey && !GameCursorThrowPending) PutBackGameCursorItem("the quick save"); // 0x401560: before the save, also before one that then fails
         // ARC-DEV-321: an attempt goal 86 or 67 asked for in the last frame waits for the next frame's safe point, after its run popped; it is made now, so the save holds its outcome instead of losing it.
         ProcessPickPocketPending(); ProcessLockpickPending(); ProcessItemUsePending();
         // ARC-SCRIPT-3599, ARC-SCRIPT-3613: what script runs (this input batch's, or the attempt's) left for a later frame is done first; no save holds it.

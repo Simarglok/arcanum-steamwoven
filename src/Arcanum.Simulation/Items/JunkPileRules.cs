@@ -82,7 +82,8 @@ public static class InventoryGridRules
     /// writes beyond it) and only the first <paramref name="rows"/> rows are searched. An item with no known place (a made, given or picked-up item carries none in the session) takes
     /// the first free place for its size after the items with a place, in list order, as the original's insert gave it one; one that finds none takes no cell. Godot-free.
     /// </summary>
-    public static int HolderFreeSlot(IReadOnlyList<HolderListItem> list, int rows, int width, int height)
+    /// <param name="wanted">The place asked for, the released cell of a window: it is the answer when the rectangle from it lies inside the grid and is free (0x466390), else the first free one is.</param>
+    public static int HolderFreeSlot(IReadOnlyList<HolderListItem> list, int rows, int width, int height, int? wanted = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         if (rows is not (ContainerRows or CritterRows)) throw new ArgumentOutOfRangeException(nameof(rows));
@@ -104,7 +105,15 @@ public static class InventoryGridRules
         }
         foreach (var item in unplaced)
             if (item.Width <= Columns && item.Height <= rows && FindSlot(buffer.AsSpan(0, rows * Columns).ToArray(), item.Width, item.Height) is >= 0 and var slot) Mark(slot, item.Width, item.Height);
-        return width > Columns || height > rows ? -1 : FindSlot(buffer.AsSpan(0, rows * Columns).ToArray(), width, height);
+        return width > Columns || height > rows ? -1 : PlaceIn(buffer.AsSpan(0, rows * Columns).ToArray(), rows, width, height, wanted);
+    }
+
+    /// <summary>The place <paramref name="wanted"/> when an item of this size fits there (0x466390), else the first free one, -1 when none is.</summary>
+    [OriginalFunction(0x466390, OriginalFunctionScope.Partial)]
+    public static int PlaceIn(IReadOnlyList<bool> occupied, int rows, int width, int height, int? wanted)
+    {
+        ArgumentNullException.ThrowIfNull(occupied);
+        return wanted is { } slot && Fits(new(slot, width, height), rows) && Free(occupied, slot, width, height) ? slot : FindSlot(occupied, width, height);
     }
 
     private static bool Free(IReadOnlyList<bool> occupied, int slot, int width, int height)

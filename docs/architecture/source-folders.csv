@@ -82,6 +82,7 @@ World,AreaHeroStrikes.cs,Combat
 World,AreaHeroTeleportInterface.cs,ChangeOfPlace
 World,AreaHeroWeaponLoss.cs,Equipment
 World,AreaHeroWearArt.cs,Equipment
+World,AreaHolderWear.cs,Equipment
 World,AreaHomes.cs,Maps
 World,AreaHover.cs,Interface
 World,AreaHoverDecision.cs,Interface
@@ -566,6 +567,7 @@ Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
+Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
@@ -657,7 +659,7 @@ Godot,TerrainViewerGroundItems.cs,Items
 Godot,TerrainViewerGuardWitnesses.cs,Ai
 Godot,TerrainViewerHd.cs,Hd
 Godot,TerrainViewerHeldMouse.cs,Input
-Godot,TerrainViewerHeldThrow.cs,Combat
+Godot,TerrainViewerHeldThrowPort.cs,Combat
 Godot,TerrainViewerHeroBody.cs,Animation
 Godot,TerrainViewerHeroDeath.cs,Combat
 Godot,TerrainViewerHeroKnockdown.cs,Combat
@@ -734,10 +736,12 @@ Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
+Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
