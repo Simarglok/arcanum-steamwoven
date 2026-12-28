@@ -294,6 +294,7 @@ public partial class ViewerToolsApp
             grid.RightReleaseAt(at);
             // frames: the release is a deferred call and the message is posted by the frame after it
             for (var frame = 0; frame < 4; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            await SaveLootViewAsync(plant ? "ARC_AREA_PLANT_ROOM_CAPTURE" : "ARC_AREA_STEAL_ROOM_CAPTURE", require);
             require(_lastPickPocket is null && !_pickPocketTrying && HeroRunsHost() is { SkillRun: null } && session.Version == revision, $"{what} starts no attempt: {_inventoryStatus}");
             require(InventoryOpen && _pickPocketVictim == victim && _inventoryStatus!.Contains("no free room", StringComparison.Ordinal), $"{what}: the window stays and says why: {_inventoryStatus}");
             RequireHeardItemSounds(what);
