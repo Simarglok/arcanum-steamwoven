@@ -66,7 +66,7 @@ and saves the charges the spells spend. The other events are later slices (see [
 - **Mark.** A worn item that carries item spells and was worn through a trigger host keeps the mark `SessionWornItem.ItemSpells`;
   without a host `Equip` and `Unequip` refuse a move of a marked item or occupant (`ItemEffectUnsupported`), so a loaded game (whose
   runs are not saved, MT9b) still takes the item off through a host and runs its unwear. The other ways a worn item leaves run no
-  executor yet and refuse a marked item: the attack with a wielded "default throws" weapon and a dialog's refused hand-over (`ItemEffectUnsupported`). A first break still takes it off without its unwear (not ready).
+  executor yet and refuse a marked item: the attack with a wielded "default throws" weapon, a dialog's refused hand-over and a script's "destroy item named" (`ItemEffectUnsupported`, #6488). A first break still takes it off without its unwear (not ready).
 - **A drop the hero did not ask for (ARC-MAGIC-6327).** A critical hit, a crippled arm and a spell's Disarm drop a marked item of the hero as any
   other, through the host's standing executors (`GameSessionOwner.StandingItemTriggers`, `HeroDropRemoval`), in the original's order (0x461AB0 →
   0x466E00 → 0x467860, IU9, PI2): the runs the item is the source of end (`EndRuns`, 0x457450), the unwear fires (0x4CBFC0), the item leaves the
@@ -147,7 +147,7 @@ The hero's inventory moves take an optional `ISessionItemTriggers` like `Equip` 
   triggers and no maintenance period (0x457450), and a worn item's unwear fires before the move; the drop's withdrawal (0x4CC130) follows the
   wield-off script. A refused move runs none of them; an executor that takes the item away ends the move (`StaleVersion`, nothing paid).
   Without executors a source of a run or a marked worn item is refused (`ItemEffectUnsupported`). An ammunition item merged into the
-  recipient's stack is deleted before the drop; no installed ammunition carries item spells.
+  recipient's stack is deleted with the move, or after its scripts when it has any; no installed ammunition carries item spells.
 - Without a host the moves run no executor; no installed record fires on a pickup or a drop (census), so only the removal's ending
   of runs is visible in the installed game. No viewer or dialog caller passes a host yet (the viewer's pickup and loot, the dialog
   `IN` port).

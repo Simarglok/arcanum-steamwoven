@@ -387,8 +387,8 @@ public sealed partial class GameSessionOwner
     }
 
     // The move of GiveItemToNpc after its input, version and holder checks, into an NPC's or (ARC-WORLD-090) a container's list;
-    // identify marks the moved item identified in the same revision (a barter window's sale, BT5); without triggers (ARC-MAGIC-022) an
-    // item that is the source of a spell run is refused.
+    // identify marks the moved item identified in the same revision (a barter window's sale, BT5); without triggers and without the
+    // host's standing ones an item that is the source of a spell run, or worn with the item spells mark, is refused.
     private InventoryMutationResult GiveItemTo(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
         ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null, NpcWearer? slotWearer = null, IReadOnlyList<int>? slotPoints = null)
     {

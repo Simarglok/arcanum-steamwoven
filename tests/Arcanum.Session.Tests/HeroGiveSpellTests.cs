@@ -32,13 +32,14 @@ public sealed class HeroGiveSpellTests
 
     private static readonly string[] WornSteps = [$"end {Coat} {SessionSpellCaster.Hero} worn=True", $"unwear {Coat} {SessionSpellCaster.Hero} worn=True", $"drop {Coat} {SessionSpellCaster.Hero} worn=False"];
 
+    private static readonly EquipmentItem Vest = new() { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
+
     private static GameSessionOwner Wearing(out Steps steps, Action<GameSessionOwner, string>? ran = null)
     {
         var owner = CreateWith(HalfElf());
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, InventoryStateTests.Seed()).Failure);
         steps = new Steps(owner) { Ran = step => ran?.Invoke(owner, step) };
-        var armor = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
-        var worn = owner.Equip(owner.Version, Coat, EquipmentSlot.Armor, new(Kit[1].Kind, [], true, armor), (_, _) => true, Accept, null, steps);
+        var worn = owner.Equip(owner.Version, Coat, EquipmentSlot.Armor, new(Kit[1].Kind, [], true, Vest), (_, _) => true, Accept, null, steps);
         Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure}");
         steps.Calls.Clear();
         return owner;
@@ -81,6 +82,51 @@ public sealed class HeroGiveSpellTests
         Assert.AreEqual(GameSessionDisposition.Changed, thrown.Disposition, $"{thrown.Failure}");
         CollectionAssert.AreEqual(new[] { $"unwear {Coat} {SessionSpellCaster.Hero} worn=False", $"remove {Coat} {SessionSpellCaster.Hero} worn=False" }, steps.Calls, string.Join(", ", steps.Calls));
         Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+    }
+
+    // A script's transfer and the loot window's give come to the same move; on the script path wield off 25 lies between the unwear and the drop, remove item 28 after it (R6414-1).
+    [TestMethod]
+    public void A_scripts_transfer_makes_the_steps_too()
+    {
+        using var owner = Wearing(out var steps);
+        var host = new NoDropTransferStateTests.QuietHost(owner);
+        int name = Kit[1].Kind.Name;
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.QueryNamedItemTransfer(null, Merchant, name, host, Accept).Failure);
+        owner.StandingItemTriggers = () => steps;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.TransferNamedItem(owner.Version, null, Merchant, name, Accept, host).Disposition);
+        CollectionAssert.AreEqual(WornSteps, steps.Calls, string.Join(", ", steps.Calls));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_steps_of_a_give_lie_between_its_scripts(bool container)
+    {
+        using var owner = CreateWith(HalfElf());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, InventoryStateTests.Seed()).Failure);
+        var log = new List<string>();
+        var host = new BreakTakeOffTests.Host(log);
+        var worn = owner.Equip(owner.Version, Coat, EquipmentSlot.Armor, new(Kit[1].Kind, [SessionScriptPoint.WieldOff, SessionScriptPoint.RemoveItem], true, Vest), (_, _) => true, Accept, host, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure}");
+        log.Clear();
+        var given = container ? owner.GiveItemToContainer(owner.Version, "chest", Coat, Accept, host, host) : owner.GiveItemToNpc(owner.Version, Merchant, Coat, Accept, host, host);
+        Assert.AreEqual(GameSessionDisposition.Changed, given.Disposition, $"{given.Failure}");
+        CollectionAssert.AreEqual(new[] { $"end runs {Coat}", $"unwear {Coat} {SessionEventKinds.PlayerEntity} True", $"point {SessionScriptPoint.WieldOff}", $"drop spells {Coat} {SessionEventKinds.PlayerEntity}", $"point {SessionScriptPoint.RemoveItem}" }, log, string.Join(", ", log));
+    }
+
+    [TestMethod]
+    public void An_unwear_that_puts_the_item_away_leaves_the_merchants_doll_as_it_was()
+    {
+        Steps? quiet = null;
+        using var owner = Wearing(out var steps, (session, step) =>
+        {
+            if (step == "unwear" && session.QueryEquipment().Worn.Count > 0 && quiet is { } host) session.Unequip(session.Version, EquipmentSlot.Armor, Accept, null, host);
+        });
+        quiet = new Steps(owner);
+        var sold = owner.BarterSellWorn(owner.Version, Merchant, Coat, EquipmentSlot.Armor, new(Kit[1].Kind, [], true, Vest), 5, default, Accept, triggers: steps);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, sold.Failure);
+        Assert.IsNull(owner.QueryNpcWorn(Merchant), "no record made by the ended sale");
+        CollectionAssert.DoesNotContain(steps.Calls, $"fire {Coat} {Merchant} worn=False");
     }
 
     [TestMethod]

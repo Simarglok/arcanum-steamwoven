@@ -151,7 +151,7 @@ public sealed class AreaHeroKnockdownHost
             // A new session or map (a load, a transfer, a window move): a hero down already lies, none falls. A forced fall belongs to a run of the old session.
             _forcedDown = false;
             // A new session drops the dying animation; a window move or transfer of the same session keeps it (the dead hero's corpse keeps its bloody pose).
-            if (_for.Session != session.Version.Owner) { _dyingAnimation = 0; _deathFrom = null; }
+            if (_for.Session != session.Version.Owner) { _dyingAnimation = 0; _deathFrom = null; _dyingStarted = false; }
             rebased = true;
             down = status.IsDead || status.IsUnconscious;
             _knockdown.Rebase(down, fall);
