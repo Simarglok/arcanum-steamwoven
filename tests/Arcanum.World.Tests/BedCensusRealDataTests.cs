@@ -34,7 +34,7 @@ public sealed class BedCensusRealDataTests
 
         // the placed beds
         var catalog = WorldCatalog.Open(stack);
-        int maps = 0, skipped = 0, beds = 0, withScript = 0;
+        int maps = 0, skipped = 0, beds = 0, withScript = 0, shootThrough = 0;
         var protoBeds = new SortedSet<int>();
         var scripts2 = new SortedDictionary<int, int>();
         int npcRoutes = 0, nightOnBed = 0, dayOnBed = 0, eitherOnBed = 0;
@@ -58,6 +58,7 @@ public sealed class BedCensusRealDataTests
             foreach (var row in AreaBeds.Beds(snapshot.Objects))
             {
                 beds++; protoBeds.Add(row.PrototypeNumber);
+                if (((uint)(row.EffectiveFields.FirstOrDefault(f => f.Slot == AreaLineOfFire.ObjectFlagsSlot)?.Number ?? 0) & Arcanum.Simulation.Combat.LineOfFireRules.ShootThrough) != 0) shootThrough++;
                 var element = row.EffectiveFields.SingleOrDefault(f => f.Slot == 31)?.Elements.SingleOrDefault(e => e.Key == 1);
                 var script = element is { Words.Count: 3 } ? (int)element.Words[2] : 0;
                 if (script != 0) { withScript++; scripts2[script] = scripts2.GetValueOrDefault(script) + 1; }
@@ -68,6 +69,7 @@ public sealed class BedCensusRealDataTests
         Console.WriteLine($"ARC-WORLD-1162 npc standpoints on beds: npc-rows-with-route={npcRoutes} night-on-bed={nightOnBed} day-on-bed={dayOnBed} either={eitherOnBed}");
         Console.WriteLine($"ARC-WORLD-1162 bed prototypes of the placed beds: {string.Join(",", protoBeds)}");
         Console.WriteLine($"ARC-WORLD-1162 bed census maps={maps} not-read={skipped} placed-beds={beds} with-use-script={withScript} without={beds - withScript}");
+        Console.WriteLine($"ARC-COMBAT-6470 beds a shot passes={shootThrough} of {beds}");
         foreach (var pair in perMap.Where(p => p.Value.Scripted > 0)) Console.WriteLine($"ARC-WORLD-1162 scripted map={pair.Key} beds={pair.Value.Beds} scripted={pair.Value.Scripted}");
         foreach (var pair in scripts2) Console.WriteLine($"ARC-WORLD-1162 script {pair.Key} beds={pair.Value}");
         var content = ScriptContent.Over(stack);

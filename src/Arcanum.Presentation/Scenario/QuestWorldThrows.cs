@@ -67,6 +67,7 @@ public sealed partial class QuestWorld
     /// </summary>
     public bool ThrowItem(string item, CellCoord tile, ulong? seed = null, AreaObjectKey? pressed = null)
     {
+        (tile, pressed) = Flights.ThrowPress(tile, pressed);
         if (Flights.ThrowStartRefusal(item, tile, pressed) is var refused && refused != AreaHeroThrowRefusal.None)
         {
             Note(new("hero-throw-refused", item, $"{tile.X},{tile.Y} {refused}"));

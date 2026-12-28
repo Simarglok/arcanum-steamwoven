@@ -266,7 +266,7 @@ public partial class TerrainViewerApp
             // ARC-SCRIPT-2828: the critical-hit scripts of the worn armour of a critical damage step.
             ArmourScripts = RunArmourScripts,
             // ARC-RENDER-038: an NPC's attack plays its body's attack ART for its animation and the weapon it shows.
-            AttackArt = NpcAttackArt,
+            AttackArt = NpcAttackArt, HeroHasCrouchArt = _bodies.HeroHasCrouchArt,
             AlertedSound = AiAlertedSound,
             // ARC-DEV-116 (MIG11 S5): the maps an NPC's change of place can name.
             MapListed = MapListedNow,

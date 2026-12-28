@@ -200,6 +200,7 @@ public sealed partial class AreaAiHost
         // ARC-AI-1636: the focus is an object that is no critter (a door, container, scenery or trap) and nothing stops the line to it: the attack is the session's object attack.
         if (target == aimed && target != Pc && _scene.ObjectFacts(target) is not null) { HitObjectFocus(id, target); return; }
         if (NpcAttackOf(id, target, flight: _scene.LaunchShot is not null, inBed) is not { } attack) return;
+        if (target == aimed) attack = WokenBeforeCheck(id, target, attack);
         // ARC-COMBAT-1930 (0x4B2810): the loudness is the context weapon's, read before the roll (a critical may drop or break the weapon).
         var noise = AwarenessRules.WeaponLoudness(Wielded(id).Flags);
         var weapon = WieldedPrototype(id); // the context's weapon, read before the strike (a critical may drop or break it)

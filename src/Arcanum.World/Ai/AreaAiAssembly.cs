@@ -63,7 +63,7 @@ public static class AreaAiAssembly
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(companions);
         var party = session.QueryParty();
         return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
-            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key))).Order(StringComparer.Ordinal)];
+            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>What the game and the quest kit answer the same way over <paramref name="live"/>; the caller puts it into the scene it builds.</summary>

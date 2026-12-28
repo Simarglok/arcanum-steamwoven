@@ -157,6 +157,19 @@ public partial class ViewerToolsApp
             Require((monsterProfile.Idle.Selector >> 23 & 31) == heroArt.Species && ReferenceEquals(_readyActorPlan?.Profile, monsterProfile), "the plan draws the monster profile of the record's species");
             Require(_readyActor is { } drawnHero && drawnHero.TextureKey.Selector >> 28 == 12 && _cache.TryGet(drawnHero.TextureKey, out _), "the drawn hero frame is a monster frame and uploaded: " + _readyActor?.TextureKey);
             await Shot("hero-after");
+            // Ledger ST1, R6478-3: this shape has no crouch ART, so the hero does not start to sneak under the Original rules and does under Steamwoven.
+            Require(!_bodies.HeroHasCrouchArt(), $"the shape of species {heroArt.Species} has no crouch ART");
+            var rules = session.Rules.Mode;
+            foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+            {
+                session.SelectRules(mode);
+                session.ToggleHeroConcealment(session.Version);
+                Require(session.IsConcealed(SessionCombatant.Hero) == (mode == RuleMode.Steamwoven), $"the shaped hero sneaks under Steamwoven only: {mode}");
+            }
+            session.ToggleHeroConcealment(session.Version);
+            session.SelectRules(rules);
+            Require(!session.IsConcealed(SessionCombatant.Hero), "the shaped hero stands up");
+            GD.Print($"trait-body hero-sneak species={heroArt.Species} crouch=none original=refused steamwoven=sneaks");
             SpellCasterNow()!.Act(new(SessionSpellRunActionKind.ForceEnd, heroPoly));
             FlushSpellLog(null);
             await Until(() => session.QueryTraitArt(SessionSpellCaster.Hero) is null && !WantedHeroBody().IsMonster && _worldActor.Profile.Idle.Selector >> 28 != 12, "the END of Polymorph gave the hero its own body back");
@@ -239,6 +252,7 @@ public partial class ViewerToolsApp
                     var body = session.QueryTraitArt(SessionSpellCaster.Hero)!.Value;
                     Require(body.Species is 3 or 26 or 27 or 28, $"spell {spell} is an elemental body (species {body.Species})");
                     seen.Add(body.Species);
+                    Require(_bodies.HeroHasCrouchArt(), $"the elemental body of species {body.Species} has a crouch ART");
                     await Until(() => WantedHeroBody() is { IsMonster: true, MonsterSpecies: var species } && species == body.Species && _worldActor.Profile.Idle.Selector >> 28 == 12
                         && (_worldActor.Profile.Idle.Selector >> 23 & 31) == body.Species, $"spell {spell}: the hero is drawn as species {body.Species} ({_heroBodyStatus})");
                     Require(!_heroBodyFailures.Keys.Any(f => f.IsMonster), $"spell {spell}: the elemental body read (palette {body.Palette} asked): {string.Join("; ", _heroBodyFailures.Select(f => f.Key.Label + " " + f.Value))}");

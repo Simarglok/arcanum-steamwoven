@@ -129,7 +129,8 @@ public sealed partial class AreaAiHost
     {
         InterruptRuns(id, ConcealmentLevel);
         if (!concealed) { ConcealmentCleared(id); return; }
-        if (id == Pc) return;
+        // Without a crouch ART the call returns after its interrupt: no flag was written and the art stays.
+        if (id == Pc || !_session.IsConcealed(SessionCombatant.Critter(id))) return;
         // The change is seen whether or not the critter can act: the art is written only for one that can (0x45D790), and no later read writes it.
         _crouchFlag.Add(id);
         if (!Active(id)) return;

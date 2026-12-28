@@ -180,6 +180,25 @@ public sealed partial class AreaAiHost
         if (_scene.Beds is { } beds && beds.Occupancy.BedOf(npc) is { } bed) Unseat(npc, beds, bed);
     }
 
+    /// <summary>The NPC lying in <paramref name="bed"/>, left where it lies; null for an empty bed, any other object and the bed the hero rests in.</summary>
+    public string? SleeperIn(AreaObjectKey bed)
+    {
+        if (_scene.Beds is not { } beds) return null;
+        // As at a blow on a bed: the first question settles the shared occupancy with the saved sleepers.
+        ReconcileBeds(beds);
+        return beds.Occupancy.Occupant(bed) is { } occupant && occupant != Pc ? occupant : null;
+    }
+
+    // An attack that does not fly sends its event before the check (0x4B3170), so a sleeper it takes out of the bed is awake to the check (ARC-COMBAT-6470). Whether it is a backstab was settled while it slept (the context builder 0x4B2210).
+    private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
+    {
+        if (target == Pc || !Sleeping(target) || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null) return attack;
+        var asleep = attack.Backstab is { } facts ? facts with { TargetPerceivesAttacker = Settled(facts.TargetPerceivesAttacker()) } : null;
+        if (!HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).WakesVictim || !WakeFromBed(target)) return attack;
+        return NpcAttackOf(attacker, target, attack.Flight) is { } awake ? awake with { Backstab = asleep } : attack;
+        static Func<bool> Settled(bool answer) => () => answer;
+    }
+
     // SWB17 (0x4AD0B0, 0x4AD140): looks for a bed at the night standpoint and, when there is none or its occupant is not the NPC, at the day standpoint; when neither holds the NPC it does nothing, else the unseat.
     [OriginalFunction(0x4AD0B0, OriginalFunctionScope.Partial)]
     private string Reseat(string npc, AreaAiBeds beds, AreaNpcRoute route)

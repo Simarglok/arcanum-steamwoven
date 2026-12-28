@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
         lap.Step("bind");
         // ARC-SCRIPT-4131, ARC-WORLD-5729: a dead or destroyed NPC of another window or map number is no companion; its list is attached all the same, before the templates are asked who is dead and before the companions' own windows are read (so those are read last).
         _inventoryHost?.AttachFallenHolders(session, CurrentAreaMap);
-        var templates = _readyMapName is null ? _companionTemplates : AreaCompanionBodies.Included(session, _companionTemplates, SpeakerDead);
+        var templates = _readyMapName is null ? _companionTemplates : CompanionBodies.Living(session, _companionTemplates, SpeakerDead);
         var group = CompanionBodies.Bind(templates, session, grid, new(CurrentAreaMap),
             // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: a companion steps with its own body's (CompanionLive.TimingOf), the human's where that does not read.
             grid.Timing is null ? null : GaitTiming.HumanFixed);
@@ -110,16 +110,16 @@ public partial class TerrainViewerApp
         _companionDeathChecked = stamp;
         // A dead companion the rebuilt group still holds (a group kept without the dead filter) is rebuilt for once, not at every revision.
         var fallen = group.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity).ToHashSet(StringComparer.Ordinal);
-        // ARC-WORLD-5729: a body of another window or map raised here is a companion of the group again.
-        foreach (var template in _companionTemplates)
-            if (!GroupHolds(template.Entity) && _inventoryHost?.AddedRow(template.Entity) is not null && !session.QueryNpcKilled(template.Entity)
-                && AreaCompanionPlacement.Where(session, template.Home, template.Entity).Map.RuntimeMap == CurrentAreaMap) fallen.Add(template.Entity);
+        // ARC-WORLD-5729, ARC-COMBAT-6497: one that was dead when the group was built and is raised here is a companion of the group again, on its home map as on another.
+        if (InventoryActive) fallen.UnionWith(CompanionBodies.Raised(session, new(CurrentAreaMap), SpeakerDead));
         _rebuiltForDeath.IntersectWith(fallen);
         if (fallen.All(_rebuiltForDeath.Contains)) return;
         _rebuiltForDeath.UnionWith(fallen);
         _rebuildingOnDeath = true;
-        try { BindAreaCompanions(); }
+        // The others go on from where they stand: the new group starts each companion on its recorded cell.
+        try { RecordAreaCompanions("a companion died or was raised"); BindAreaCompanions(); }
         finally { _rebuildingOnDeath = false; }
+        _rebuiltForDeath.IntersectWith(_areaCompanions?.Companions.Where(c => CompanionFallen(session, c)).Select(c => c.Entity) ?? []); // One the new group left out dead may be raised at once.
         _companionDeathChecked = (ObjectMark.Of(session), session.Version.Revision);
     }
 

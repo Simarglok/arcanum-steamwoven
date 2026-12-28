@@ -51,4 +51,13 @@ public sealed class AreaItemMoveSoundsTests
         Assert.IsFalse(AreaItemMoveSounds.WonBet(false, SessionItemType.Weapon), "a lost bet moves nothing");
         Assert.IsFalse(AreaItemMoveSounds.WonBet(true, SessionItemType.Ammo), "won ammunition is silent");
     }
+
+    [TestMethod]
+    public void AnItemThatLeavesTheGameCursorUnthrownSoundsOnlyWhenItGoesBackToItsHero()
+    {
+        Assert.IsTrue(AreaItemMoveSounds.CursorPutBack(sameGame: true, heroHolds: true, defaultThrow: false), "a right click, a window, a throw that cannot start, a teleport");
+        Assert.IsFalse(AreaItemMoveSounds.CursorPutBack(sameGame: false, heroHolds: false, defaultThrow: false), "a loaded game");
+        Assert.IsFalse(AreaItemMoveSounds.CursorPutBack(sameGame: true, heroHolds: false, defaultThrow: false), "the hero lost it");
+        Assert.IsFalse(AreaItemMoveSounds.CursorPutBack(sameGame: true, heroHolds: true, defaultThrow: true), "a default throw refused: the weapon never left the hand");
+    }
 }

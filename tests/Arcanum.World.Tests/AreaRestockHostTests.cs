@@ -136,6 +136,60 @@ public sealed class AreaRestockHostTests
         Assert.IsNull(host.Merchant(map, Entity(0)), "an NPC is no container");
     }
 
+    // The shown window of the main map lists the chest at its edge (sector 1,1); its merchant may stand in a sector that is not read yet.
+    [TestMethod]
+    public void A_chest_at_the_edge_of_a_window_waits_for_the_part_its_merchant_may_stand_in()
+    {
+        static AreaInventoryMap Shown(bool merchant, params (long X, long Y)[] sectors)
+        {
+            var all = Map();
+            string[] left = merchant ? [Entity(1), Entity(0)] : [Entity(1)];
+            var rows = left.Concat([Entity(2), Entity(3)]).ToDictionary(entity => entity, all.Row);
+            return new(1, new(all.Seed.Holders.Where(holder => left.Contains(holder.Entity)).ToArray(), all.Seed.Items) { Window = true }, rows,
+                substitutes: merchant ? new Dictionary<string, AreaSubstituteContainer> { [Entity(0)] = new(Entity(1), 5, new(105, 100)) } : null,
+                restock: new Dictionary<string, AreaRestockSeed> { [Entity(1)] = new(5, 0x1) }, persistent: [Entity(3)]) { CoreSectors = sectors.ToHashSet() };
+        }
+        var (session, _, _, screen) = Host();
+        using var owned = session;
+        SessionRestockFiring Pass(AreaInventoryMap map, long ms)
+        {
+            var inventory = new AreaInventoryHost([map]);
+            Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+            var combat = new AreaCombatHost(inventory, session: () => session);
+            var restock = new AreaRestockHost(session, inventory, Data(), screen);
+            return new FrameStep(session, new AreaEventWorld(() => combat, () => null, restock: () => restock)).Jump(ms).Restocks.Single();
+        }
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, Entity(1), true).Disposition);
+        // The area around the chest is x 93..118, y 88..113: one sector. A larger game window reaches into the next one.
+        screen.WindowSize = (2400, 1200);
+        Assert.IsTrue(Pass(Shown(false, (1, 1)), RestockRules.MaxDelayMs).Postponed);
+        var every = (from x in Enumerable.Range(0, 4) from y in Enumerable.Range(0, 4) select ((long)x, (long)y)).ToArray();
+        var fired = Pass(Shown(true, every), SessionEventKinds.RestockWindowDelayMs);
+        Assert.AreEqual((false, RestockStep.RegenerateMerchantAndContainer), (fired.Postponed, fired.Decision.Step));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, Entity(1), true).Disposition);
+        Assert.IsTrue(Pass(Shown(false, every), RestockRules.MaxDelayMs) is { Postponed: false, Decision.Step: RestockStep.None }, "no merchant in the whole area: nothing (RK3)");
+    }
+
+    // The queue asked the shown window's host whether the holder exists and dropped its event.
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public void An_event_of_an_npc_or_a_chest_of_another_window_waits_through_the_event_world(int holder)
+    {
+        var (session, _, _, screen) = Host();
+        using var owned = session;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRestock(session.Version, Entity(holder), true).Disposition);
+        var row = Row(5, 2, 101, 101);
+        var inventory = new AreaInventoryHost([new AreaInventoryMap(1, new([new(Entity(5), SessionHolderKind.Container, false, false, [], [])], []) { Window = true },
+            new Dictionary<string, AreaObjectRecord> { [Entity(5)] = row })]);
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var combat = new AreaCombatHost(inventory, session: () => session);
+        var restock = new AreaRestockHost(session, inventory, Data(), screen);
+        var step = new FrameStep(session, new AreaEventWorld(() => combat, () => null, restock: () => restock));
+        Assert.IsTrue(step.Jump(RestockRules.MaxDelayMs).Restocks.Single().Postponed);
+        Assert.AreEqual(Entity(holder), session.QueryRestocks().Single().Holder);
+    }
+
     [TestMethod]
     public void The_merchant_search_reads_the_cells_the_ai_has_the_npcs_on_now()
     {
