@@ -146,9 +146,7 @@ public partial class TerrainViewerApp
     {
         if (_gameCursorItem is not { } held) return;
         _gameCursorItem = null;
-        var sameGame = ReferenceEquals(held.Owner, _areaSession); // a replaced game's session is disposed and answers nothing
-        if (AreaItemMoveSounds.CursorPutBack(sameGame, sameGame && held.Owner.QueryHeroThrowRange(held.Item, held.Count) is not null, _defaultThrow.Item == held.Item))
-            _sound.PlayItemSound(held.Item, _sound.DropSoundFacts(held.Item), Arcanum.Simulation.Sound.ItemSoundAction.Drop);
+        _sound.PlayCursorPutBack(held.Item, held.Owner, _areaSession, _defaultThrow.Item == held.Item);
         SetHeldThrowNotice($"{held.Name} went back ({why})");
         GD.Print($"ARC-UI-063 put-back item={held.Item} why={why}");
         RefreshReadyStatus();

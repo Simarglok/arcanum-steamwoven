@@ -55,9 +55,11 @@ public partial class TerrainViewerApp
     /// <summary>
     /// ARC-SCRIPT-3633 (ledger IV59-IV63): the interface's part of a script's hero teleport, run once the session accepted the request (a refusal leaves every window as it was) and, with a fade-out, once the screen is black: the
     /// original's preparation closes the windows there (0x4D3E20 → 0x4601D0), after the fade that blocks. Before the old host, session and companions are replaced by the load.
+    /// Every change of place of the hero, a jump point's and a door's too, puts the item on the game cursor back (0x4D3D60; ARC-UI-6493).
     /// </summary>
     private void AfterScriptTeleportAccepted(AreaMapTransfer transfer)
     {
+        PutBackGameCursorItem("the hero was teleported");
         if (!transfer.ByTalkScript) return;
         LeaveInterfaceForHeroTeleport(transfer.SameMap);
         NoteTeleportUnderSaveList();

@@ -356,10 +356,21 @@ public partial class ViewerToolsApp
                 $"a window opened puts it back ({HeldThrowNoticeForSelfTest})");
             RequireHeardItemSounds("a window opened over the held item", $"drop {wielded.Entity}");
             EndInventory();
+            Heal();
+            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
+            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
+            PublishWorldSelection();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // A right click, and another item lifted from the bar (here the same one, which goes back first; ARC-UI-6493).
             await Lift();
             _itemSounds.Clear();
-            Require(WorldClickInputOpen, "the game view takes a right click");
+            // The world's input opens again a few neutral frames after the window closed.
+            for (var frames = 0; frames < 60 && !WorldClickInputOpen; frames++)
+            {
+                _areaSmokeTime++;
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            }
+            Require(WorldClickInputOpen, $"the game view takes a right click (focused={_worldFocused} gameView={GameViewModeOpen} uiFocus={WorldUiFocus} plan={_readyActorPlan is not null} gate={_worldGate.IsOpen} lifecycle={_worldLifecycleSession is not null})");
             GameCursorRightRelease();
             Require(GameCursorItemForSelfTest is null, "a right click puts it back");
             RequireHeardItemSounds("a right click", $"drop {wielded.Entity}");
@@ -368,11 +379,6 @@ public partial class ViewerToolsApp
             Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null && GameCursorItemForSelfTest == wielded.Entity, "it is lifted again");
             RequireHeardItemSounds("another lift", $"drop {wielded.Entity}");
             PutBackGameCursorItem("smoke");
-            Heal();
-            AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
-            _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
-            PublishWorldSelection();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await Lift();
             _thrownLandingsForSelfTest.Clear();
             _lastHeldThrowForSelfTest = null;
