@@ -17,7 +17,7 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 | 171 `cloister18font` | numbers of the bottom strip and the sheet | Cloister Black with S as its fallback, or S | open |
 | 230 `flare14font` | hit chance of the combat panel | S | **S** (2026-12-28) |
 | 301 `nick16font` | technology page | S | **S** (2026-12-28) |
-| 327 `morph30font` | main menu | Morpheus with S as its fallback, or S | open |
+| 327 `morph30font` | main menu | Morpheus with S as its fallback, or S | **Morpheus**, fallback **S with repaired letters** (2026-12-28) |
 | 371 `casablancaantique30font` | name of the shown schematic | S, or Caslon Antique with S as its fallback | open |
 | 483 `garmond9font` | newspaper articles | EB Garamond | **EB Garamond** (2026-12-28) |
 
@@ -29,6 +29,9 @@ as the fallback. The order in the game is the chosen font when the player's mach
 ([font note](steamwoven-interface-fonts.md#rules-for-drawing-the-fonts-at-the-four-steps)); the sheets show the same for the other Codex fonts,
 whose ink is 69 to 86 % of the original's, and a higher factor for 327 (82 % today). S first drops the haze: cover up to 16 of 255 goes, from 48 on it is unchanged. More than two
 of its pixels away from a letter the haze is nearly all below 16; without the cut the gain showed it as a pale rim.
+
+The repair of S for 327 belongs to the wiring task: the double bar of `A a H h`, the shape of `@` and the diamond dots of ``i j ! ? . , : ; ' "`` come back, drawn after the original's frames as a local
+correction of the Codex drawing, never by copying outlines from the Morpheus file.
 
 ## The typefaces behind the original's bitmaps
 
