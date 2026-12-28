@@ -126,7 +126,7 @@ public sealed partial class AreaProjectileFlights
                 LineOfFire = HeroShotLine(owner, from, aimed.Row),
             };
         }
-        // ARC-COMBAT-6465: an object that is no critter, pressed or on the line, is hit without a roll.
+        // An object that is no critter, pressed or on the line, is hit without a roll.
         var thing = aimed is null ? HeroThrowThing(owner, from, ask.Tile, ask.Pressed) : null;
         if (thing is not null) request = request with { StruckObject = thing.Thrown };
         // ARC-COMBAT-2435 (TW11): a throw that names no critter rolls as a throw at the location: the light of the tile and the line of fire's cost are its terms (the blocker, if any, is no living critter, or it would be the struck one); the line

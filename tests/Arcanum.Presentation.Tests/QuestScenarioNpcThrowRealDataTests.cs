@@ -87,7 +87,7 @@ public sealed class QuestScenarioNpcThrowRealDataTests
         return starts;
     }
 
-    /// <summary>ARC-COMBAT-6465: the object that is no critter on the line of fire: a throw past it hits it without a roll, so the throws at the hero's tile judged here need none.</summary>
+    /// <summary>The object that is no critter on the line of fire: a throw past it hits it without a roll, so the throws at the hero's tile judged here need none.</summary>
     internal static AreaObjectRecord? LineObject(QuestWorld world, CellCoord from, CellCoord to) =>
         LineOfFireRules.Trace(from, 0, 0, to, world.LineOfFireNow()!, world.Session.Rules.Combat).Blocker is { Type: not (15 or 16) } thing ? thing : null;
 

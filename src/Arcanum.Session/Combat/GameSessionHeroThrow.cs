@@ -48,7 +48,7 @@ public sealed record SessionHeroThrow(string Item, SessionGridMoveItem Facts, Ce
     public bool ObjectPress { get; init; }
     public SessionCritterCombat? Struck { get; init; }
     public CellCoord? StruckCell { get; init; }
-    /// <summary>ARC-COMBAT-6465: the object that is no critter the throw is launched at (pressed, or the line of fire's blocker): it is hit without a roll. Never with <see cref="Struck"/>.</summary>
+    /// <summary>The object that is no critter the throw is launched at (pressed, or the line of fire's blocker): it is hit without a roll. Never with <see cref="Struck"/>.</summary>
     public SessionThrowObject? StruckObject { get; init; }
     public SessionLineOfFire? LineOfFire { get; init; }
     public IReadOnlyDictionary<EquipmentSlot, SessionWearItem>? HeroWorn { get; init; }
@@ -340,7 +340,7 @@ public sealed partial class GameSessionOwner
     /// failure and magick cancel rolls (they cannot succeed for a throw), the hit and the critical (<see cref="AttackRequest.NoDefender"/>: only the distance, the line of fire's cost, the light at the tile and the thrower's own flags count, no dodge),
     /// the critical miss's own rolls and, for any miss, the scatter direction. A hit flies to the tile and lands striking nothing; a miss flies toward its scattered tile and strikes the critters it passes (the shot's landing); a critical miss turns
     /// on the hero as for any attack (its damage step and the item steps after it).
-    /// ARC-COMBAT-6465 (0x4B3170, ledger R6465-2): a throw launched at an object that is no critter (<see cref="SessionHeroThrow.StruckObject"/>) is a hit without the skill roll: no light, cover, range or scatter; the shot carries the object and strikes it where it leaves its tile
+    /// A throw launched at an object that is no critter (<see cref="SessionHeroThrow.StruckObject"/>) is a hit without the skill roll: no light, cover, range or scatter; the shot carries the object and strikes it where it leaves its tile
     /// (<see cref="LandShotOnObject"/>), so the result names no <see cref="SessionHeroThrowResult.Destination"/>.
     /// </summary>
     private (GameSessionFailure Failure, SessionHeroThrowResult? Result) ThrowAtLocation(SessionHeroThrow request, SessionHeroAttack hero, int range, bool split, (int Type, int Count)? ammo = null)

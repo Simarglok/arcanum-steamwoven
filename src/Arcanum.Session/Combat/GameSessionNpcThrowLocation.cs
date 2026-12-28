@@ -16,7 +16,7 @@ public sealed partial class GameSessionOwner
     /// miss turns on the thrower: its damage step, then the wear and critical steps. The item leaves the NPC's hand first (a revision of its own, no decay) and lies on the thrower's cell while it flies; a host that cannot fly a thrown weapon
     /// lands it at once on the hit location or the scatter tile. A random stream that cannot give the rolls (the bounded project stream) throws the item unrolled instead of refusing it after its scripts ran.
     /// ARC-COMBAT-2693: a generic item's flight carries its check too (<see cref="SessionNpcShotFacts.Generic"/>), so a critter a missed grenade passes takes a forced hit with the damage of the item's weight (the stray strike of 0x4B2870).
-    /// ARC-COMBAT-6465 (0x4B3170, ledger R6465-2, R6465-7): the object that is no critter the line of fire stops at (<see cref="SessionNpcThrow.StruckObject"/>) is hit without the skill roll, no scatter: the shot carries it and strikes it on its tile (<see cref="LandNpcShotOnObject"/>);
+    /// The object that is no critter the line of fire stops at (<see cref="SessionNpcThrow.StruckObject"/>) is hit without the skill roll, no scatter: the shot carries it and strikes it on its tile (<see cref="LandNpcShotOnObject"/>);
     /// an item that cannot fly lands on the location without the strike.
     /// The self-hit's sounds, floaters and the thrower's death reaction are the host's.
     /// </summary>

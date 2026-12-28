@@ -112,7 +112,7 @@ public sealed partial class AreaAiHost
                 else
                 {
                     // ARC-COMBAT-1717 (PF1: no art, the hit resolves at once): a thrown weapon decided a hit strikes where the flight would have met it, then the item lands there.
-                    // ARC-COMBAT-6465: decided for the object on the line, it strikes that one and lands on its tile.
+                    // Decided for the object on the line, it strikes that one and lands on its tile.
                     if (thing is not null && _session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget }) destination = StrikeThingAtOnce(id, shot, thing) ?? destination;
                     else if (_session.QueryNpcShot(shot) is { Hit: true, Target: not SessionNpcShotFacts.LocationTarget } decided) LandShot(id, shot, decided.Target == SessionNpcShotFacts.HeroTarget ? Pc : decided.Target);
                     // A decided miss that resolves at once gives the victim its miss-path pass, as an unflown throw's did (ARC-DEV-292).

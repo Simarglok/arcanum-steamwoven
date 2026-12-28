@@ -192,7 +192,7 @@ public sealed partial class AreaProjectileFlights(IProjectileLive live) : IAreaP
     /// item's own art unfaced, not on the size arc (the parent item is a weapon); the item lands where it ends and its event goes off there. False when the thrower has no row (<see cref="CritterRow"/>), the item has no row and
     /// is no item the session made or laid down for the flight (ARC-DEV-315, ARC-MAGIC-5723: its art is its prototype's), the struck critter has none, or the flight did not launch (the AI host then lands the item at once, a decided hit striking first).
     /// </summary>
-    /// <param name="thing">ARC-COMBAT-6465: the row of the object or wall that stops the line of fire, which the throw was decided to hit; it is struck where the flight leaves its tile (<see cref="AreaAiHost.LandShotOnObject"/>).</param>
+    /// <param name="thing">The row of the object or wall that stops the line of fire, which the throw was decided to hit; it is struck where the flight leaves its tile (<see cref="AreaAiHost.LandShotOnObject"/>).</param>
     public bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination, AreaObjectRecord? thing = null)
     {
         if (live.Session is not { } owner || live.MapRows is null || CritterRow(owner, thrower) is not { } row

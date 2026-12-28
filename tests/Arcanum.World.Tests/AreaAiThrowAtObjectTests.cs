@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>ARC-COMBAT-6465 (ledger R6465-7): an NPC's thrown weapon hits the door or wall that stops its line of fire without a roll, strikes it where the flight meets it and lands there.</summary>
+/// <summary>An NPC's thrown weapon hits the door or wall that stops its line of fire without a roll, strikes it where the flight meets it and lands there.</summary>
 public sealed partial class AreaAiThrowTests
 {
     // A wall is an edge piece of the blocker's tile, any other object stands on it.

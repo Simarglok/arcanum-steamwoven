@@ -59,7 +59,7 @@ public sealed record SessionNpcThrow(SessionCritterCombat Thrower, string Item, 
 {
     public SessionCritterCombat? Struck { get; init; }
     public bool StruckHero { get; init; }
-    /// <summary>ARC-COMBAT-6465: the object that is no critter the line of fire stops at (a door, a wall, scenery): it is hit without a roll. Never with a struck critter.</summary>
+    /// <summary>The object that is no critter the line of fire stops at (a door, a wall, scenery): it is hit without a roll. Never with a struck critter.</summary>
     public SessionThrowObject? StruckObject { get; init; }
     public CellCoord? StruckCell { get; init; }
     public SessionLineOfFire? LineOfFire { get; init; }

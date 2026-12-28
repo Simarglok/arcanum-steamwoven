@@ -7,7 +7,7 @@ using static Arcanum.Session.Tests.SessionFixtures;
 
 namespace Arcanum.Session.Tests;
 
-// ARC-COMBAT-6465 (0x4B3170, ledger R6465-2, R6465-4): the hero's throw launched at an object that is no critter hits it without the skill roll, whatever the light, cover and range; its shot strikes the object and the item
+// The hero's throw launched at an object that is no critter hits it without the skill roll, whatever the light, cover and range; its shot strikes the object and the item
 // lands on the object's tile. Objects, materials and hit points are invented.
 [TestClass]
 public sealed class ThrowAtObjectStateTests
