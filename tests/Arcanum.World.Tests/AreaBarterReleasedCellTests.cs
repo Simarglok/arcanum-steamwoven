@@ -14,7 +14,7 @@ public sealed partial class AreaBarterTests
     private static AreaBarter Shop(GameSessionOwner session, bool container)
     {
         session.AttachItemArtSizes((entity, _) => entity == "kit:1" ? (64u, 32u) : (32u, 32u));
-        var data = Data();
+        var data = Data("{1}{4010 4020 7039}");
         var merchant = new AreaBarterMerchant("merchant", "Smith", 100, false, false, data.BuyList(1), false) { Container = container ? "chest" : null };
         return new(session, new AreaInventoryHost([]), data, merchant, () => 50, _ => true, (entity, _) => entity);
     }
@@ -40,9 +40,10 @@ public sealed partial class AreaBarterTests
     {
         using var session = Session(chest: true, vest: false, bolts: true);
         Assert.IsTrue(Barter(session, Data(), []).Buy("bolts", 3).Moved);
-        var held = session.QueryHeroHeld().Single(item => item.Kind.Type == SessionItemType.Ammo);
         // The container holds no bolts, so the sale makes a new stack there.
-        Assert.IsTrue(Shop(session, container: true).Sell(held.Entity, 3, 45).Moved);
+        var shop = Shop(session, container: true);
+        var sold = shop.Sell(shop.View().Hero.Single(line => line.Stack).Entity, 3, 45);
+        Assert.IsTrue(sold.Moved, sold.Text);
         Assert.AreEqual(1, session.QueryHolderItems("chest")!.Single(item => item.Facts.Kind.Type == SessionItemType.Ammo).Facts.InventoryLocation);
     }
 }

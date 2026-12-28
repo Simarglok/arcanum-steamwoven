@@ -25,7 +25,7 @@ public partial class ViewerToolsApp
         try
         {
             AreaLootGridItem? Lying(string item) => panel.ArtView!.LootGrid.FirstOrDefault(entry => entry.Entity == item);
-            var single = session.QueryHeroHeld().Where(held => held.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key)).Select(held => held.Entity).ToHashSet();
+            var single = panel.View!.Hero.Where(held => held.Kind.Type is not (SessionItemType.Gold or SessionItemType.Ammo or SessionItemType.Key)).Select(held => held.Entity).ToHashSet();
             foreach (var own in panel.ArtView!.Grid.Where(entry => single.Contains(entry.Entity)).ToArray())
             {
                 grid.RightReleaseAt(AreaInventoryGridArea.CellCentre(own.Slot));
