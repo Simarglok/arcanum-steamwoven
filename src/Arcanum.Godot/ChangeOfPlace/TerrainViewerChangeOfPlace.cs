@@ -181,6 +181,7 @@ public partial class TerrainViewerApp
     private void BeginLandingLoad(AreaGridSession grid, TerrainViewerArguments origin, TerrainViewerArguments next, string target,
         IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? companions, bool changeOfPlace, IReadOnlyList<AreaBodylessFollower>? bodyless = null)
     {
+        PutBackGameCursorItem("the hero was teleported"); // the area portal opens no window that would have done it
         BeginTransitionLoad();
         _mapHandoff = new(_areaSession, CurrentAreaMap, target, grid.State.Facing, origin, grid.Chart.ToWorld(grid.State.CommittedCell), target,
             Companions: companions, MoveList: null, ChangeOfPlace: changeOfPlace, WithinMap: !changeOfPlace, Bodyless: bodyless);
