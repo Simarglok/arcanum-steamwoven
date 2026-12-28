@@ -23,7 +23,7 @@ internal sealed class MapPileDecay
     internal void Entered(string holder, string entity)
     {
         var map = _core.Actor.Map;
-        if (IsPile(map, holder)) _session.DecayAt(entity, map, _session.DropDeadline(entity));
+        if (Pile(map, holder) is not null) _session.DecayAt(entity, map, _session.DropDeadline(entity));
     }
 
     /// <summary>
@@ -57,8 +57,8 @@ internal sealed class MapPileDecay
     /// pile's cell is not known.
     /// </summary>
     internal StandingPile? PileOf(SessionMapId map, string entity) =>
-        _inventory.Lists.HolderOf(entity) is { } holder && IsPile(map, holder) && _inventory.Seeds[map] is var seed && seed.Holders[holder] is { PileCell: { } cell } row
-            ? new(new(map, holder, new() { Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, JunkPile = true, Cell = cell }), seed, row) : null;
+        _inventory.Lists.HolderOf(entity) is { } holder && Pile(map, holder) is { Holder.PileCell: { } cell } pile
+            ? new(new(map, holder, new() { Kind = Arcanum.Simulation.Combat.DamageableObjectKind.Container, JunkPile = true, Cell = cell }), pile.Seed, pile.Holder) : null;
 
     /// <summary>A junk pile of the map's data with the seed that lists it.</summary>
     internal sealed record StandingPile(SessionObjectTarget Target, InventoryDomain.Seed Seed, SessionSeedHolder Holder);
@@ -66,5 +66,6 @@ internal sealed class MapPileDecay
     /// <summary>Whether the item is in the list the session keeps of a container.</summary>
     internal bool Holds(string entity) => _inventory.Lists.HolderOf(entity) is { } holder && _inventory.Lists.IsContainer(holder);
 
-    private bool IsPile(SessionMapId map, string holder) => _inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(holder, out var row) && row.JunkPile;
+    private (InventoryDomain.Seed Seed, SessionSeedHolder Holder)? Pile(SessionMapId map, string holder) =>
+        _inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(holder, out var row) && row.JunkPile ? (seed, row) : null;
 }

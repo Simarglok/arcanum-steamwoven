@@ -171,7 +171,7 @@ public sealed partial class GameSessionOwner : IDropPort
     /// (<see cref="DissolveJunkPile"/> does the same for a pile the session made). The pile is recorded as destroyed with its cell as the
     /// spill cell, as a broken container is (<see cref="ObjectConditionProperty"/>; the map changes the snapshot already carries, so no
     /// schema step), and the item lies on that cell like a spilled one. An item given to the pile counts and is dropped as any other. A pile with two items or more, one already gone and one
-    /// whose last item no ground record holds (a key, or a given item in a session without a hero) change nothing. One revision when the pile went; <see cref="GameSessionFailure.InvalidObject"/>
+    /// whose last item no ground record holds (a made key, a summoned or undisplayed item, or a given item in a session without a hero) change nothing. One revision when the pile went; <see cref="GameSessionFailure.InvalidObject"/>
     /// for a target that is no junk pile and <see cref="GameSessionFailure.UnknownHolder"/> for one that is no container of the actor's map's seed.
     /// </summary>
     public GameSessionMutationResult CloseMapJunkPile(GameSessionVersion expected, SessionObjectTarget target)
@@ -232,7 +232,7 @@ public sealed partial class GameSessionOwner : IDropPort
         return new(GameSessionDisposition.Changed, failure, Version);
     }
 
-    // The item a dissolved pile of the map's data released lies on the pile's cell with a decay two days on, unless a line of its script took a given one elsewhere.
+    // The item a dissolved pile of the map's data released lies on the pile's cell with a decay two days on, unless a line of its script took it elsewhere.
     private void DropFromMapPile(BodyItem last, SessionObjectTarget pile)
     {
         if (last.Placed is { } placed)
@@ -240,6 +240,7 @@ public sealed partial class GameSessionOwner : IDropPort
             if (_inventory.Lists.HolderOf(last.Entity) != pile.Entity) return;
             _inventory.LayFromHolder(placed);
         }
+        else if (_inventory.Taken.Contains(last.Entity)) return;
         SettleDrop(last.Entity, pile.Map, pile.Baseline.Cell);
         ScheduleDecay(last.Entity, pile.Map);
     }
