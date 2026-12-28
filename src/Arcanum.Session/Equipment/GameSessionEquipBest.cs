@@ -283,6 +283,9 @@ public sealed partial class GameSessionOwner
         }
 
         /// <summary>The host's facts of what is worn now in the plan, by slot (ARC-RENDER-5131, ARC-RENDER-5417: the art check reads the weapon, the shield and the body armour the critter holds).</summary>
+        // Whether an item worn in the plan has light flags (ARC-RENDER-6242).
+        internal bool WearsLight => Worn.Values.Any(worn => Facts[worn.Entity].Item.Light != 0);
+
         internal IReadOnlyDictionary<EquipmentSlot, SessionWearableItem> WornFacts() => Worn.ToDictionary(pair => pair.Key, pair => Facts[pair.Value.Entity]);
 
         internal EquipmentCandidate Candidate(string entity)

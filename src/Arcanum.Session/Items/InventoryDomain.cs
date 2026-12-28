@@ -136,6 +136,7 @@ internal sealed partial class InventoryDomain
             ItemFields = _itemFields.Select(pair => new SessionItemFieldRecord(pair.Key, pair.Value)).ToArray(),
             LastDrops = Hero.LastDrops.Select(pair => new SessionItemDrop(pair.Key, pair.Value)).ToArray(),
             NpcBodyArt = _npcBodyArt.ToArray(),
+            NpcWornLight = _npcWornLight.ToArray(),
             HolderSlots = CaptureHolderSlots(),
         };
 

@@ -97,7 +97,7 @@ public sealed partial class GameSessionOwner
                 }
                 if (changed)
                 {
-                    SetNpcWorn(npc, record);
+                    SetNpcWorn(npc, record, plan.WearsLight);
                     foreach (var worn in record.Values) _inventory.ForgetSlot(worn);
                     Revise();
                 }

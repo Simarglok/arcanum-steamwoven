@@ -78,8 +78,8 @@ public sealed class SpellCollegeStateTests
         for (var schema = GameSessionSnapshotCodec.OldestReadableSchemaVersion; schema < 114; schema++)
         {
             // The golden session has no hero, no item and no shot, so the fields of its older texts differ by these alone.
-            var old = GoldenJson.Replace("\"schemaVersion\":115,\"world\"", $"\"schemaVersion\":{schema},\"world\"", StringComparison.Ordinal)
-                .Replace(NoSpellCollege + NoHeroOffset, "", StringComparison.Ordinal);
+            var old = GoldenJson.Replace("\"schemaVersion\":116,\"world\"", $"\"schemaVersion\":{schema},\"world\"", StringComparison.Ordinal)
+                .Replace(NoSpellCollege + NoHeroOffset, "", StringComparison.Ordinal).Replace(",\"npcWornLight\":[]", "", StringComparison.Ordinal);
             if (schema < 110) old = old.Replace(",\"npcBodyArt\":[]", "", StringComparison.Ordinal);
             var decoded = GameSessionSnapshotCodec.TryDecode(old);
             Assert.AreEqual((SnapshotDecodeFailure.None, null), (decoded.Failure, decoded.Path), schema.ToString());
@@ -99,7 +99,7 @@ public sealed class SpellCollegeStateTests
             (GoldenJson.Replace(NoSpellCollege, Field("\"4\"")), SnapshotDecodeFailure.WrongType),
             (GoldenJson.Replace(NoSpellCollege + NoHeroOffset, ""), SnapshotDecodeFailure.MissingField),
             // An older schema cannot carry it.
-            (GoldenJson.Replace("\"schemaVersion\":115,\"world\"", "\"schemaVersion\":113,\"world\""), SnapshotDecodeFailure.UnknownField),
+            (GoldenJson.Replace("\"schemaVersion\":116,\"world\"", "\"schemaVersion\":113,\"world\"").Replace(",\"npcWornLight\":[]", ""), SnapshotDecodeFailure.UnknownField),
         ];
         foreach (var (text, failure) in cases)
         {
