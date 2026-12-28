@@ -19,7 +19,7 @@ public partial class ViewerToolsApp
         {
             if (TrapRules.NativeRun(script, TrapRules.NonmagicalFlag) is not { Effect: NativeTrapEffect.Attack } run) continue;
             var own = EyeCandyEntryRef.Make(EyeCandyList.Trap, run.TriggererEyeCandy)!.Value;
-            if (EyeCandyEntryOf(own) is not { Art: not null } entry) continue;
+            if (_spellData?.TrapEyeCandy?.At(run.TriggererEyeCandy) is not { Art: not null } entry) continue;
             _eyeCandyHost?.LoseAll();
             await frames(2);
             _eyeCandyDrawnForSelfTest.Clear();
@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
             await shot($"trap-{script}-before");
             SpellCasterNow()!.ApplyTrapEffect(new("smoke:trap", SessionSpellCaster.Hero, run, 0, 0));
             var victim = EyeCandyEntryRef.Make(EyeCandyList.Trap, run.VictimEyeCandy)!.Value;
-            int[] expected = EyeCandyEntryOf(victim) is { Art: not null } ? [own, victim] : [own];
+            int[] expected = _spellData.TrapEyeCandy.At(run.VictimEyeCandy) is { Art: not null } ? [own, victim] : [own];
             var playing = Playing();
             // frames: some animation frames in, so the picture holds a grown effect
             await frames(10);
