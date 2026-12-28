@@ -161,7 +161,7 @@ original's step and at the place of its ink. *Likeness* is the correlation with 
 | 171 | Cloister Black, 17 | 96 | 98 | 97 | 98 | 88 % | 95 % |
 | 371 | Caslon Antique, 32.5 | 95 | 93 | 96 | 90 | 86 % | 92 % |
 
-- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in `$` and x. At the 15 pixels of 27 the original was fitted to the pixel
+- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in x; it still differs in the `$` of 27. At the 15 pixels of 27 the original was fitted to the pixel
   grid, so its small letters are 9 % taller and its strokes stronger than Morpheus drawn plainly: there CODEX is nearer in weight and height.
 - **171: Cloister Black is the original's typeface;** all ten digits agree. `/` and `+` differ, and `<`, `>` and `\` are other characters in this copy. It lacks the soft hyphen and µ.
 - **371: Caslon Antique is the same design in another drawing.** Its g hangs lower, the dot of i is lower, capitals are 5 % taller, and brackets, quotes and most signs differ. It lacks € and µ.
@@ -176,7 +176,7 @@ ARC-UI-6527, accepted by the owner and installed on 2026-12-28: 43 frames of the
 - **171:** whole `À Á Â ® ± µ ¢ ¾`.
 
 Likeness to the original is at least 95 for all of them but `A` 93, `a` 95 (94.8), `H` 94 of 327 and `?` 93 of 27: the strokes of the Codex drawings are thinner than the original's, and heavier ones would stand out among their neighbours.
-The dots are sized so that their ink with the gain of the drawing (1.5 for 27, 2.2 for 327) is that of the original. The other accented letters of 327 and 27 still have one bar and round dots ([#6544](https://github.com/Simarglok/arcanum-steamwoven/issues/6544)).
+The dots are sized so that their ink with the gain of the drawing (1.5 for 27, 2.2 for 327) is about that of the original (up to 12 % more in the comma, semicolon and quotes of 327). The other accented letters of 327 and 27 still have one bar and round dots ([#6544](https://github.com/Simarglok/arcanum-steamwoven/issues/6544)).
 `frame_edges.py` ([how](../workflow/hd-font.md)) reported two accents of 327 as lost before the install and nothing after it. The frames, the scripts that drew them and the plan are local: `local/hd-font/repairs-ARC-UI-6527/` of the main checkout.
 
 ## Measures
