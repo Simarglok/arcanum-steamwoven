@@ -29,7 +29,7 @@ public sealed class AreaSpellCastItemDamageTests
     private static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
 
     // A generic item (type 14): hit points 10, material 4 (flesh), normal resistance 50, at an inventory location; lying (positioned) when x is given.
-    private static AreaObjectRecord Item(int index, int location, long? x = null, long? y = null) => new(Key(index), 0, 14, 15199, "p", "p", "r", "s",
+    internal static AreaObjectRecord Item(int index, int location, long? x = null, long? y = null) => new(Key(index), 0, 14, 15199, "p", "p", "r", "s",
         AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 10), Field(27, 0), Field(28, 0), Field(29, 4),

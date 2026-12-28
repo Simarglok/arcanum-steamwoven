@@ -26,7 +26,7 @@ interface sound is non-positional at the plain volume (127, centre) through the 
 | The list's Take button; Take all | one pickup sound; one drop sound (the first item's) |
 | An item is used by a right click, an item to throw goes onto the cursor | nothing |
 | A button of the [interface bars](../rendering/terrain-viewer.md#interface-bars-arc-ui-018) is pressed; released over it (ARC-UI-018) | 3000; 3001. A toggle (Spells, Skills) plays 3000 turning on and 3001 turning off. The pointer entering or leaving plays nothing ([GB6](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
-| The pointer enters a button of the main menu, in-play menu or options window; a press on it (ARC-UI-018) | 3026; 3027. The release plays nothing ([GB7](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)) |
+| The pointer enters a button of the main menu, in-play menu or options window; a press on it (ARC-UI-018) or its letter typed (ARC-UI-6475) | 3026; 3027, for the letter before the button acts. The release plays nothing ([GB7](../research/ledger/ui-audio.md#interface-bars-arc-ui-018)); a letter of no button, of the name field or of the quit box is silent |
 
 The viewer's logbook has no pages to turn, so the page sound plays only for the tab. The original's Take all
 asks for one drop sound per item in the same frame; Steamwoven plays the first one alone. Quest completed is noticed once per session revision; the original plays

@@ -282,7 +282,7 @@ public sealed class HeroBodyArtTests
             var names = Arcanum.Data.Area.AreaObjectArt.ReadNameTable(holder.ReadEntry(table)) ?? throw new AssertFailedException("monster.mes did not read");
             string? Name(Arcanum.Data.Area.AreaMappingRole role, int number) => names.GetValueOrDefault(number);
             (ActorDiagnosticAction Action, int Animation)[] optional = [(ActorDiagnosticAction.FallDown, 7), (ActorDiagnosticAction.GetUp, 8), (ActorDiagnosticAction.LowAttack, 21), (ActorDiagnosticAction.Stunned, 23),
-                (ActorDiagnosticAction.Decapitation, 17), (ActorDiagnosticAction.BlownOutChunk, 18), (ActorDiagnosticAction.SeveredLeg, 19), (ActorDiagnosticAction.Sneak, 3), (ActorDiagnosticAction.Skill, 12)];
+                (ActorDiagnosticAction.Decapitation, 17), (ActorDiagnosticAction.BlownOutChunk, 18), (ActorDiagnosticAction.SeveredLeg, 19), (ActorDiagnosticAction.Sneak, 3), (ActorDiagnosticAction.Skill, 12), (ActorDiagnosticAction.Crouch, 5)];
             var leftOut = new SortedSet<string>(StringComparer.Ordinal); var noStunned = new SortedSet<string>(StringComparer.Ordinal);
             var refused = new SortedSet<string>(StringComparer.Ordinal); var large = new SortedDictionary<string, long>(StringComparer.Ordinal);
             void Check(HeroBody body, HeroBodyLoad load, Func<int, string> path, Func<string, bool> holds)
@@ -563,7 +563,7 @@ public sealed class HeroBodyArtTests
     // ARC-COMBAT-1741, ARC-COMBAT-1793 and ARC-RENDER-2539: the stunned ART (23), the three bloody dying ARTs (17, 18, 19) and the stealth walk (3) come on top of a body's
     // other actions, five used groups of each, where the key cap allows.
     private static int ExtraKeys(ActorDiagnosticProfile profile) =>
-        5 * new[] { profile.Stunned, profile.Decapitation, profile.BlownOutChunk, profile.SeveredLeg, profile.Sneak, profile.Skill }.Sum(art => art?.FramesPerGroup ?? 0);
+        5 * new[] { profile.Stunned, profile.Decapitation, profile.BlownOutChunk, profile.SeveredLeg, profile.Sneak, profile.Skill, profile.Crouch }.Sum(art => art?.FramesPerGroup ?? 0);
 
     [TestMethod, TestCategory("RealData")]
     public void EveryCreatableBodyLoadsFromTheInstalledArt()

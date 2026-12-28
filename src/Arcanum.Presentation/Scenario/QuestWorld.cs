@@ -387,7 +387,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-4323: the shared part of the scene and the host's build are the viewer's own (AreaAiAssembly); the kit's side is KitAiSceneLive, which also gives the scene the removed and switched-on objects of the overlay. What the kit does not play stays as on an empty map.
         var scene = WithRound(WithHeroPush(WithSpells(WithKnockdown(WithProjectiles(WithScriptHooks(AreaAiEmptyScene.On(MapNumber, Chart, Steps, npcs, Combat, () => HeroCell) with { Shared = AreaAiAssembly.Shared(new KitAiSceneLive(this), Session, Chart) }))))));
         // ARC-DEV-4418 (ARC-DEV-116): the maps an NPC's change of place can name: the shown one and the destinations of its exits (the viewer's MapListedNow).
-        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
+        return scene with { ConversationPartner = () => _current.Value?.ConversationPartner(), HeroSwitchedOff = () => Travelling, MapListed = map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true };
     }
 
     private AreaAiHostStamp AiStamp() => AreaAiHostStamp.Of(Session, MapNumber, Area);

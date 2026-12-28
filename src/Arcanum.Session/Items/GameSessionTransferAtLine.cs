@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
     /// (only a worn item) and remove item 28 with the hero as the triggerer, then insert item 21 with the recipient as the triggerer, each at its line. A script that destroys the item in the recipient's list does so at its line
     /// (the nested destroy runs its own scripts); a script's refusal after lines applied keeps them and the move.</summary>
     private InventoryMutationResult GiveAtLine(string npc, SessionHolderKind kind, string item, (SessionItemKind Kind, SessionPlacedSource Source, SessionMapId? Origin, int Complexity) held, int complexity,
-        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool WieldOn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts, NpcWearer? slotWearer)
+        SessionAmmoRecord? into, bool identify, (bool WieldOff, bool RemoveOwn, bool WieldOn, bool InsertOwn) points, SessionInsertVerdict verdict, ItemScriptRuns? gate, ISessionItemScriptHost scripts, NpcWearer? slotWearer, NpcTakeSpells? spells)
     {
         // The move (0x467860 out of the hero, 0x466640 into the recipient).
         if (into is { } target)
@@ -74,6 +74,7 @@ public sealed partial class GameSessionOwner
         var items = new Dictionary<string, int>(StringComparer.Ordinal) { [item] = complexity };
         var runs = gate ?? new ItemScriptRuns(this, scripts, _actor.Map.RuntimeMap, items) { WearerOnly = slotWearer is not null };
         if (points.WieldOff) runs.Run(SessionScriptPoint.WieldOff, item, SessionEventKinds.PlayerEntity, null);
+        spells?.AfterWieldOff(IsItemDestroyed(item));
         if (runs.Failure == GameSessionFailure.None && points.RemoveOwn && !IsItemDestroyed(item)) runs.Run(SessionScriptPoint.RemoveItem, item, SessionEventKinds.PlayerEntity, null);
         // ARC-UI-2159, ARC-SCRIPT-4094 (IE4): an item sold onto a slot of the merchant's doll is wielded by the merchant (wield on 24, then insert item 21): those runs are the merchant's (its effect list the runs change, its stats they read). The hero's runs end
         // first, so the merchant's read what they left.

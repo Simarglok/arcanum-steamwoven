@@ -28,7 +28,7 @@ A companion that dies on a map it was carried to and a created critter leave the
 
 ## Left
 
-The death sounds beside the dying line do not play (no issue); a hero raised from the dead gets up instead of standing at once (#6345).
+Nothing known.
 
 ## Documents
 

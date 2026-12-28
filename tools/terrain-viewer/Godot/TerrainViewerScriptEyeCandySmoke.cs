@@ -163,6 +163,7 @@ public partial class ViewerToolsApp
             await Frames(8);
             Require(_eyeCandyDrawnForSelfTest.Contains(spellRef), "the draw placed the spell entry's parts");
             await Shot("spell");
+            await TrapEyeCandySmokeAsync(session, Frames, Shot, Require);
             _hud.Visible = hudShown;
             GD.Print($"ARC-SCRIPT-3901 script-eye-candy spell PASS number={SmokeSpellEyeCandy} entry={EyeCandyEntryRef.IndexOf(spellRef)}");
             // ARC-MAGIC-5457 (ES4, ES7): a maintained spell's looping entry (Agility of Fire's, place 2) asks for its sound once and holds one voice over its cycles; the scene's stop (a map change, a load) silences it, the run that is still shown

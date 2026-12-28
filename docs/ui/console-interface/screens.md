@@ -102,7 +102,7 @@ Read in `src/Arcanum.Input.Godot/GodotInputAdapter.cs`, `src/Arcanum.Godot/Terra
 
 - The left stick walks the hero through the game's own walk, the right stick moves the view, the triggers zoom. This works whatever the option Controls says.
 - In the windows A accepts and B closes. The D-pad moves the focus up and down in inventory, trade, services, reading, sleep, dialogue, menus and the save list; sheet, schematics and world map have no focus to move. Left and right do nothing. LB and RB turn the logbook's pages.
-- The quit question and the notice of an unusable HD pack swallow the pad's buttons, so the pad cannot answer them ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
+- In the quit question A answers yes and B no. In the notice of an unusable HD pack A continues with the original graphics and B closes the game. The pad does nothing behind these two boxes ([#6428](https://github.com/Simarglok/arcanum-steamwoven/issues/6428)).
 - Menu opens the diagnostic palette when no window is open.
 - In the world A does nothing: no target, no talk, no attack, no window can be opened.
 - Built beneath it: recognising the device in hand, the signs of five families of pads, a prompt line, the settings and the test log ([controller schemes](../../input/controller-schemes.md)). The schemes A, B and C themselves are not built.
