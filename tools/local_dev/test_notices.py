@@ -40,6 +40,7 @@ class NoticesTests(unittest.TestCase):
     def test_a_product_without_a_row_is_named(self) -> None:
         for file, text, named in (
                 ("assets/fonts/newface/New.ttf", "", "assets/fonts/newface/"),
+                ("assets/fonts/Loose.ttf", "", "assets/fonts/Loose.ttf"),
                 ("Directory.Packages.props", '<PackageVersion Include="New.Pack" Version="3" />', "New.Pack 3"),
                 ("Directory.Packages.props", '<PackageVersion Include="Pack.One" Version="1.3" />', "Pack.One 1.3"),
                 ("src/B/B.csproj", '<PackageReference Version="3" Include="New.Pack" />', "New.Pack 3"),
@@ -67,7 +68,7 @@ class NoticesTests(unittest.TestCase):
 
     def test_a_row_in_an_example_does_not_count(self) -> None:
         page = TREE[notices.PAGE]
-        self.assertEqual(len(TREE) , len(self.problems(**{notices.PAGE: "# N\n\n```\n" + page + "```\n"})))
+        self.assertEqual(len(TREE), len(self.problems(**{notices.PAGE: "# N\n\n```\n" + page + "```\n"})))
 
 
 if __name__ == "__main__":

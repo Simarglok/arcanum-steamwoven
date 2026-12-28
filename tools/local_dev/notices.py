@@ -82,8 +82,8 @@ def problems_of(present: Iterable[str], root: Path) -> list[str]:
             problems.append(f"{PAGE}:{number}: notice: {start[1]} is {RESTRICTED} and names no '{FALLBACK}'")
         rows.append(line)
         products.add(start[1].lower())
-    fonts = {file[len(FONTS):].split("/")[0] for file in files if file.startswith(FONTS) and "/" in file[len(FONTS):]}
-    problems += [f"{PAGE}: notice: the font folder {FONTS}{font}/ has no row" for font in sorted(fonts) if not any(f"{FONTS}{font}/" in row for row in rows)]
+    fonts = {re.sub(r"/.*", "/", file[len(FONTS):]) for file in files if file.startswith(FONTS)}  # a folder, or a file that lies in none
+    problems += [f"{PAGE}: notice: the font {FONTS}{font} has no row" for font in sorted(fonts) if not any(f"{FONTS}{font}" in row for row in rows)]
     for name, version, file in sorted(pinned(files, root)):
         if name.endswith("/"):  # a font's place at Google Fonts
             known = any(f"`{name}`" in row for row in rows)

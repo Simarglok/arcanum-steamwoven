@@ -251,7 +251,7 @@ Every package holds the folder `licences` (`Contents/Resources/licences` in the 
 everything compiled into it, as the engine that exports holds them; the licence and notices of the .NET runtime pack that the export's `deps.json` names; the texts of the NuGet
 libraries (`assets/licences/`); the OFL texts of the HD text fonts. FFmpeg's texts and its source archive lie in [its own folder](#ffmpeg-in-the-packages-arc-dev-5788).
 A NuGet library without a text in `licences.LIBRARIES`, or a missing text, fails the package.
-What the project uses of others, shipped or not, is listed in [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md); `tools/docs_check.py` fails when a pinned product has no row there.
+What the project uses of others, shipped or not, is listed in [`THIRD-PARTY-NOTICES.md`](../../THIRD-PARTY-NOTICES.md); `tools/docs_check.py` fails when a font, package or lock-file entry has no row there.
 
 ## What the launcher reads (ARC-DEV-6399)
 
