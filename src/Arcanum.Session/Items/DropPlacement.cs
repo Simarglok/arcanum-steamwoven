@@ -22,7 +22,7 @@ internal interface IDropPort
     /// <summary>A new junk pile with these items; null, and nothing written, beyond the project's bounds.</summary>
     SessionJunkPile? CreatePile(SessionMapId map, CellCoord cell, IReadOnlyList<SessionJunkPileItem> items);
 
-    /// <summary>The item is destroyed and its decay event goes.</summary>
+    /// <summary>The item is destroyed, unless it already is, and its decay event goes.</summary>
     void Destroy(string entity);
 
     /// <summary>When an item dropped now decays: two days on; null for one that never does.</summary>
@@ -33,7 +33,16 @@ internal interface IDropPort
 
     /// <summary>The item decays at this time from now on; null: it does not.</summary>
     void DecayAt(string entity, SessionMapId map, long? deadlineMs);
+
+    /// <summary>The insert-item script (21) of an item that has just entered this junk pile runs, if it has one the session can run; <paramref name="scripts"/>: the host of the caller, null for the session's own.</summary>
+    void RunInsertItem(string entity, string pile, SessionMapId map, ISessionItemScriptHost? scripts);
+
+    /// <summary>Whether the item is still where the placement left it: neither destroyed nor in anybody's list.</summary>
+    bool Lies(string entity);
 }
+
+/// <summary>An item that entered a junk pile: a stack that <paramref name="Joined"/> another is destroyed once its script has run.</summary>
+internal readonly record struct PileEntry(string Entity, string Pile, bool Joined);
 
 /// <summary>Where an item that was dropped comes to lie: in a junk pile, in a stack of its kind there, or loose. It holds no state of its own.</summary>
 internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory, IDropPort session)
@@ -45,17 +54,17 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     /// <summary>
     /// ARC-WORLD-063: the drop's placement (0x466E50 → 0x466EF0, ledger JP1–JP3): an item the session laid on the ground at
     /// <paramref name="cell"/> of <paramref name="map"/> joins the first of the cell's junk piles with room for it, or, when loose items
-    /// lie there, a new pile is made from them (each that fits, in ground order; a loose item whose get or insert-item script the
+    /// lie there, a new pile is made from them (each that fits, in ground order; a loose item whose get script the
     /// session would have to run stays on the ground) and the item joins it when it fits; else it stays loose. Gold and ammunition join the
     /// stack of their prototype in the pile and are destroyed (R5774-1), so <paramref name="entity"/> may be gone after the call. The drop's caller then
     /// schedules its decay. <paramref name="notYetDropped"/> are items the caller lays on the ground after this one (a spill drops
-    /// its items one by one). The session runs no script here: an item with an insert-item script stays loose and makes no pile
-    /// (Not ready). Beyond <see cref="SessionJunkPile.MaxPiles"/> or <see cref="SessionJunkPile.MaxItems"/> nothing is piled (project bound).
+    /// its items one by one). Once everything lies in its place the insert-item script (21) of each item that entered the pile runs, in the order they entered, with the pile
+    /// as the triggerer (0x466640, R5774-1): a script the session cannot run changes nothing about the placement, one that can may take the item away again. Beyond <see cref="SessionJunkPile.MaxPiles"/> or <see cref="SessionJunkPile.MaxItems"/> nothing is piled (project bound).
     /// </summary>
     [OriginalFunction(0x466E50, OriginalFunctionScope.Partial)]
-    internal void Settle(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped)
+    internal void Settle(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped, ISessionItemScriptHost? scripts = null)
     {
-        if (_inventory.Objects.PileOf(entity) is not null || _session.HasScript(entity, SessionScriptPoint.InsertItem)) return;
+        if (_inventory.Objects.PileOf(entity) is not null) return;
         var (width, height) = _session.GridSize(entity);
         var piles = _inventory.Objects.Piles.Where(pile => pile.Map == map && pile.Cell == cell).ToArray();
         var loose = _session.LooseAt(map, cell).Where(item => item != entity && notYetDropped?.Contains(item) != true).ToArray();
@@ -66,7 +75,22 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
             loose.Select(item => Loose(item, merges)).ToArray(), width, height);
         if (placement.Kind == JunkPilePlacementKind.Loose) return;
         var pile = placement.Kind == JunkPilePlacementKind.JoinPile ? piles[placement.Pile] : Gather(map, cell, loose, placement);
-        if (pile is not null && placement.Slot >= 0) Enter(pile, new(entity, placement.Slot, width, height), merges);
+        if (pile is null) return;
+        var entries = new List<PileEntry>();
+        for (var i = 0; placement.Kind != JunkPilePlacementKind.JoinPile && i < loose.Length; i++)
+            if (placement.Swept[i] >= 0 || placement.Joins[i] >= 0) entries.Add(new(loose[i], pile.Entity, placement.Joins[i] >= 0));
+        if (placement.Slot >= 0 && Enter(pile, new(entity, placement.Slot, width, height), merges) is { } entered) entries.Add(entered);
+        RunEntries(entries, map, scripts);
+    }
+
+    // The scripts run after the whole placement, so a script that takes an item out of the pile, or dissolves the pile, finds it complete. A stack that joined another is destroyed whatever its script did (0x43CCA0).
+    private void RunEntries(List<PileEntry> entries, SessionMapId map, ISessionItemScriptHost? scripts)
+    {
+        foreach (var (entity, pile, joined) in entries)
+        {
+            if (joined ? _session.Lies(entity) : _inventory.Objects.PileOf(entity)?.Entity == pile) _session.RunInsertItem(entity, pile, map, scripts);
+            if (joined) _session.Destroy(entity);
+        }
     }
 
     /// <summary>Where the hero's item goes: the hero's own cell, or the cell of the pile it is given to; false when that is no pile of the hero's map.</summary>
@@ -78,11 +102,11 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     }
 
     /// <summary>The hero's item, laid on the cell, is dropped there and decays two days on, or enters the pile it is given to in the loot window. A pile that is gone by then (a script of the move destroyed it) leaves an ordinary drop.</summary>
-    internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into)
+    internal void Lay(string entity, SessionMapId map, CellCoord cell, string? into, ISessionItemScriptHost? scripts = null)
     {
-        if (into is not null && _inventory.Objects.Pile(into) is { } pile) { Give(entity, pile); return; }
-        Settle(entity, map, cell, null);
-        _session.DecayAt(entity, map, _session.DropDeadline(entity));
+        if (into is not null && _inventory.Objects.Pile(into) is { } pile) { Give(entity, pile, scripts); return; }
+        Settle(entity, map, cell, null, scripts);
+        if (_session.Lies(entity)) _session.DecayAt(entity, map, _session.DropDeadline(entity));
     }
 
     /// <summary>Whether the pile has a free place for an item the hero gives it (R5773-3: a container asks no weight).</summary>
@@ -94,12 +118,12 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     /// prototype, which needs no place; anything else takes the first free place, or lies loose beside the pile without one. An item then decays two days on, as anything else in a junk pile;
     /// a new stack has no decay event in Original (<see cref="ItemRuleProfile.StackGivenToPileStays"/>).
     /// </summary>
-    private void Give(string entity, SessionJunkPile pile)
+    private void Give(string entity, SessionJunkPile pile, ISessionItemScriptHost? scripts)
     {
         var stack = _inventory.StackOf(entity) is not null;
         var (width, height) = _session.GridSize(entity);
-        Enter(pile, new(entity, FreeSlot(pile, (width, height)), width, height), _session.CanMerge(1));
-        if (!stack || !_core.Rules.Items.StackGivenToPileStays) _session.DecayAt(entity, pile.Map, _session.DropDeadline(entity));
+        if (Enter(pile, new(entity, FreeSlot(pile, (width, height)), width, height), _session.CanMerge(1)) is { } entered) RunEntries([entered], pile.Map, scripts);
+        if (_session.Lies(entity) && (!stack || !_core.Rules.Items.StackGivenToPileStays)) _session.DecayAt(entity, pile.Map, _session.DropDeadline(entity));
     }
 
     /// <summary>Whether what the hero gave to the pile lies on the ground instead: the pile was full or gone. A stack that joined another is no more.</summary>
@@ -111,7 +135,7 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
     private JunkPileLooseItem Loose(string item, bool merges)
     {
         var (width, height) = _session.GridSize(item);
-        return new(width, height, !_session.HasScript(item, SessionScriptPoint.Get) && !_session.HasScript(item, SessionScriptPoint.InsertItem), merges ? _inventory.StackOf(item) : null);
+        return new(width, height, !_session.HasScript(item, SessionScriptPoint.Get), merges ? _inventory.StackOf(item) : null);
     }
 
     // The new pile with what it takes of the loose items (the original leaves a new pile that took nothing standing; so does the session). The swept items keep their decay
@@ -127,20 +151,24 @@ internal sealed class DropPlacement(SessionCore core, InventoryDomain inventory,
         return pile;
     }
 
-    // The insertion of the dropped item (0x466640): into the first stack of its prototype, else as the last item at its slot; without a slot (-1) it stays loose.
-    private void Enter(SessionJunkPile pile, SessionJunkPileItem item, bool merges)
+    // The insertion of the dropped item (0x466640): into the first stack of its prototype, else as the last item at its slot; without a slot (-1) it stays loose (null).
+    private PileEntry? Enter(SessionJunkPile pile, SessionJunkPileItem item, bool merges)
     {
         if (merges && _inventory.StackOf(item.Entity) is { } stack &&
             StackMergeRules.Target(pile.Items.Select(held => _inventory.StackOf(held.Entity)).ToArray(), stack) is >= 0 and var target)
+        {
             Merge(pile.Items[target].Entity, item.Entity, pile.Map, _session.DropDeadline(item.Entity));
-        else if (item.Slot >= 0 && _inventory.Objects.PileItems < SessionJunkPile.MaxItems) _inventory.JoinPile(pile, item);
+            return new(item.Entity, pile.Entity, Joined: true);
+        }
+        if (item.Slot < 0 || _inventory.Objects.PileItems >= SessionJunkPile.MaxItems) return null;
+        _inventory.JoinPile(pile, item);
+        return new(item.Entity, pile.Entity, Joined: false);
     }
 
-    // One stack goes into another: the grown one keeps its decay event (R5774-2), or in Steamwoven takes the later of the two times. `decaysAt` is when the added stack would go; null: never.
+    // One stack goes into another and is destroyed after its script (RunEntries): the grown one keeps its decay event (R5774-2), or in Steamwoven takes the later of the two times. `decaysAt` is when the added stack would go; null: never.
     private void Merge(string into, string from, SessionMapId map, long? decaysAt)
     {
         _inventory.MergeStack(into, from);
-        _session.Destroy(from);
         if (_core.Rules.Items.MergedStackKeepsOldDecay || _session.DecayDeadline(into) is not { } deadline) return;
         if (decaysAt is not { } later || later > deadline) _session.DecayAt(into, map, decaysAt);
     }

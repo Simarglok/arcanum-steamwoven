@@ -18,11 +18,13 @@ Piles of the map's data take, give and dissolve as the session's do (ARC-DEV-310
 
 Gold and ammunition join the stack of their prototype in the pile, by a drop and as a new pile gathers the loose items (ARC-WORLD-5774, R5774-1, R5774-2).
 
-Evidence: `JunkPileStackMergeStateTests`, `ItemDecayStateTests`, `JunkPileStateTests`, `MapJunkPileStateTests`, smoke stage `junk`.
+An item with an insert-item script goes into the pile as any other and runs its script there, with the pile as the triggerer (ARC-WORLD-6247, R5774-1, R6247-1).
+
+Evidence: `JunkPileInsertScriptTests`, `AreaPileInsertOriginalTests`, `JunkPileStackMergeStateTests`, `ItemDecayStateTests`, `JunkPileStateTests`, `MapJunkPileStateTests`, smoke stage `junk`.
 
 ## Left
 
-An item with an insert-item script lies beside the pile ([#6247](https://github.com/Simarglok/arcanum-steamwoven/issues/6247)); one with a get script too, but no installed item has one ([#6248](https://github.com/Simarglok/arcanum-steamwoven/issues/6248)).
+An item with a get script lies beside a new pile, but no installed item has one ([#6248](https://github.com/Simarglok/arcanum-steamwoven/issues/6248)).
 
 ## Documents
 

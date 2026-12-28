@@ -708,6 +708,7 @@ public sealed partial class GameSessionOwner
                 SettleDrop(step.Entity, target.Map, target.Baseline.Cell, later);
                 ScheduleDecay(step.Entity, target.Map);
             }
+            applied = applied with { Version = Version }; // a script of the pile may have changed the session after the break
         }
         if (applied.Disposition == GameSessionDisposition.Rejected && (failure != GameSessionFailure.None || messages.Count > 0)) return Result(applied.Disposition, applied.Failure);
         if (applied.Disposition != GameSessionDisposition.Changed || hit.Break != ObjectBreak.SceneryRespawns) return failure == GameSessionFailure.None && messages.Count == 0 ? applied : Result(applied.Disposition, applied.Failure);
