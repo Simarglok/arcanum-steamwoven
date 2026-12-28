@@ -8,18 +8,48 @@ namespace Arcanum.World;
 /// </summary>
 public static class AreaLootMoves
 {
-    /// <summary>The hero's item, worn or not, goes into the shown holder. <paramref name="kitMove"/> are the move facts of the hero's kit.</summary>
+    /// <summary>
+    /// The hero's item, worn or not, goes into the shown holder. <paramref name="kitMove"/> are the move facts of the hero's kit. The holder's transfer script, the no-drop flag and then the insert check
+    /// answer in this order (0x461CA0); a refusal leaves the item where it was and the player reads its line of <c>mes\item.mes</c> (0x4673F0).
+    /// </summary>
     public static InventoryMutationResult Give(GameSessionOwner session, AreaInventoryHost host, string holder, string item, IReadOnlyList<SessionGridMoveItem?>? kitMove, ISessionItemTriggers? triggers)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(host);
         var scripts = host.ItemScripts(session);
         if (SessionJunkPile.Number(holder) is not null)
-            return host.GridMoveItem(session, item, kitMove) is { } facts ? session.DropHeroItem(session.Version, item, facts, scripts, triggers, holder)
-                : new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, null, null, session.Version);
-        var given = session.GiveItemToNpc(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts);
-        return given.Failure == GameSessionFailure.UnknownHolder
-            ? session.GiveItemToContainer(session.Version, holder, item, AreaInventoryHost.DiagnosticInsertCheck, triggers, scripts) : given;
+        {
+            if (host.GridMoveItem(session, item, kitMove) is not { } facts) return new(GameSessionDisposition.Rejected, GameSessionFailure.InvalidItem, null, null, session.Version);
+            var laid = session.DropHeroItem(session.Version, item, facts, scripts, triggers, holder);
+            return session.NoteHeroTransferRefusal(laid.Failure == GameSessionFailure.ItemNotDroppable ? laid with { PcMessage = GameSessionOwner.NoDropMessage } : laid);
+        }
+        var check = HolderCheck(session, host, holder);
+        var given = session.GiveItemToNpc(session.Version, holder, item, check, triggers, scripts);
+        if (given.Failure == GameSessionFailure.UnknownHolder) given = session.GiveItemToContainer(session.Version, holder, item, check, triggers, scripts);
+        return session.NoteHeroTransferRefusal(given);
+    }
+
+    /// <summary>
+    /// The question of a right release before anything is lifted (0x574262 to 0x574430, R5773-4): the holder's insert check with the whole stack. The refusal, which the player reads, or null when the
+    /// move may go on; no script has run and the no-drop flag was not asked.
+    /// </summary>
+    public static InventoryMutationResult? RefusedBeforeLift(GameSessionOwner session, AreaInventoryHost host, string holder, string item, SessionItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        var verdict = HolderCheck(session, host, holder)(new(item, new(kind, 0, 0, -1, null, [])));
+        return verdict == SessionInsertVerdict.Accepted ? null
+            : session.NoteHeroTransferRefusal(new(GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, null, verdict, session.Version));
+    }
+
+    // The insert check of the shown holder (0x466510): the weight and the room of a body, dead or alive, the room alone of a container or a junk pile. A body the host has no combat values of answers its room.
+    // A key for a critter that holds a key ring needs neither (0x4631A0).
+    private static SessionInsertCheck HolderCheck(GameSessionOwner session, AreaInventoryHost host, string holder)
+    {
+        if (host.NpcGridInsertCheck?.Invoke(holder) is not { } critter)
+            return item => session.QueryHolderRoom(holder, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom;
+        return item => item.Facts.Kind.Type == SessionItemType.Key && (session.QueryHolderItems(holder) ?? []).Any(held => held.Facts.Kind.Type == SessionItemType.KeyRing)
+            ? SessionInsertVerdict.Accepted : critter(item);
     }
 
     /// <summary>
@@ -34,7 +64,7 @@ public static class AreaLootMoves
         var gold = kind.Type == SessionItemType.Gold;
         if (SessionJunkPile.Number(holder) is not null)
             return gold ? session.DropHeroGold(session.Version, count, kind, scripts, holder) : session.DropHeroAmmo(session.Version, stack, count, kind, scripts, holder);
-        var check = host.NpcGridInsertCheck?.Invoke(holder) ?? (item => session.QueryHolderRoom(holder, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom);
+        var check = HolderCheck(session, host, holder);
         return gold ? session.GiveGoldToNpc(session.Version, holder, count, kind, check, scripts) : session.GiveAmmoToNpc(session.Version, holder, stack, count, kind, check, scripts);
     }
 
@@ -50,6 +80,11 @@ public static class AreaLootMoves
         return pile ? session.TakeAmmoFromJunkPile(session.Version, holder, stack, count, kind, host.InsertCheck, scripts)
             : session.TakeAmmoFromNpc(session.Version, holder, stack, count, kind, host.InsertCheck, scripts);
     }
+
+    /// <summary>What the window says after <see cref="Give"/> or <see cref="RefusedBeforeLift"/>.</summary>
+    public static string GivenText(InventoryMutationResult result, string name) => AreaInventoryHost.Moved(result) ? $"put {name} into the holder{AreaInventoryHost.Printed(result)}"
+        : "not moved: " + (result.Failure == GameSessionFailure.InsertRefused ? result.Verdict == SessionInsertVerdict.TooHeavy ? "the holder cannot carry that much weight" : "the holder has no free room"
+            : AreaInventoryHost.NotMoved(result));
 
     /// <summary>What the window says after <see cref="GiveStack"/>.</summary>
     public static string GivenText(InventoryMutationResult result, string name, int count) => result.Disposition switch

@@ -76,6 +76,8 @@ public partial class TerrainViewerApp
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         var kind = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : InventoryItemKind(session, item);
         if (kind is null) { RenderHeroDollMove(holder, $"{name} went back to its place (no facts)"); return; }
+        // A right release asks the holder before it lifts anything (0x57431D, R5773-4); a drag asks in the move.
+        if (drop.GridSlot is null && AreaLootMoves.RefusedBeforeLift(session, _inventoryHost, holder, item, kind.Value) is { } refused) { RenderHeroDollMove(holder, AreaLootMoves.GivenText(refused, name)); return; }
         if (kind is { Type: SessionItemType.Gold or SessionItemType.Ammo } stack)
         {
             var units = stack.Type == SessionItemType.Gold ? session.QueryGold() : session.QueryAmmo(item)?.Units ?? 0;
@@ -85,9 +87,8 @@ public partial class TerrainViewerApp
         }
         var result = AreaLootMoves.Give(session, _inventoryHost, holder, item, _areaKitGridMove, ItemTriggersNow());
         GD.Print($"ARC-UI-1925 give item={item} holder={holder} from={drop.Held.Worn?.ToString() ?? "grid"} disposition={result.Disposition} failure={result.Failure}{InsertScriptLog(result)}");
-        var message = AreaInventoryHost.Moved(result) ? $"put {name} into the holder{AreaInventoryHost.Printed(result)}" : $"not moved: {AreaInventoryHost.NotMoved(result)}";
         SyncAreaInventory();
-        RenderHeroDollMove(holder, message);
+        RenderHeroDollMove(holder, AreaLootMoves.GivenText(result, name));
     }
 
     private void RenderHeroDollMove(string holder, string message)
