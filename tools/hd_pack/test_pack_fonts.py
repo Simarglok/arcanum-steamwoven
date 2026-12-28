@@ -187,6 +187,21 @@ class PackFontsTests(unittest.TestCase):
         self.assertEqual(run("rollback", backup, "--installed", self.inst)[0], 0)
         self.assertEqual(tree(self.inst), broken)
 
+    def test_a_repair_can_be_rolled_back_and_made_again(self):
+        self.assertEqual(self.install()[0], 0)
+        whole = tree(self.inst)
+        for step, damage in enumerate((lambda p: p.write_bytes(sfnt(3)), lambda p: p.unlink())):
+            damage(self.inst / "fonts/one/a.ttf")
+            with mock.patch.object(hp.time, "strftime", side_effect=lambda f, t=None: f"LATER{step}"):
+                self.assertEqual(self.install()[0], 0)
+            backup = next(p for p in self.backups.iterdir() if p.name.endswith(f"LATER{step}"))
+            rc, out, err = run("rollback", backup, "--installed", self.inst)
+            self.assertEqual(rc, 0, out + err)
+            self.assertEqual("note: as before the install," in out, step == 0)
+            with mock.patch.object(hp.time, "strftime", side_effect=lambda f, t=None: f"AGAIN{step}"):
+                self.assertEqual(self.install()[0], 0)
+            self.assertEqual(tree(self.inst), whole)
+
     def test_a_missing_folder_is_a_typed_refusal(self):
         self.src = self.tmp / "none"
         rc, _, err = self.install()

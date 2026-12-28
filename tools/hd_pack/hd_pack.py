@@ -1405,9 +1405,9 @@ def rollback_fonts(a, receipt: dict) -> int:
         if hashlib.sha256(old).hexdigest() != receipt["oldListSha256"]:
             raise PackError("the backup's font list does not match its receipt")
     try:
-        listed, damaged = pack_fonts.parse(old) if old is not None else [], False
+        listed = pack_fonts.parse(old) if old is not None else []
     except pack_fonts.FontRefused:  # the install repaired a damaged list; going back brings it back as it was
-        listed, damaged = [], True
+        listed = []
     keep = {row["file"] for f in listed for row, _, _ in pack_fonts.files_of(f)}
     for r in receipt["replaced"]:
         pack_fonts.pack_path(r["file"], pack_fonts.FONT_TYPES + pack_fonts.TERMS_TYPES)
@@ -1434,11 +1434,18 @@ def rollback_fonts(a, receipt: dict) -> int:
         for rel in gone:
             (inst / rel).unlink()
         prune_empty_dirs(inst, [*gone, pack_fonts.LIST])
-        problems = [p for p in verify(inst, deep=False)[0] if not (damaged and p.startswith(f"{pack_fonts.LIST}: "))]
-        ok = not problems and (sha256(path) if path.is_file() else None) == receipt["oldListSha256"]
+        found = verify(inst, deep=False)[0]
+        notes = [p for p in found if p.startswith(("font file ", f"{pack_fonts.LIST}: "))]  # as before the install, which may have repaired them
+        problems = [p for p in found if p not in notes] + [f"not restored: {r['file']}" for r in receipt["replaced"] if sha256(inst / r["file"]) != r["sha256"]] \
+            + [f"not removed: {rel}" for rel in gone if (inst / rel).exists()]
+        if (sha256(path) if path.is_file() else None) != receipt["oldListSha256"]:
+            problems.append(f"{pack_fonts.LIST} is not the old one")
+        ok = not problems
         atomic_write(a.backup / "RECEIPT.json", json.dumps({**receipt, "status": "rolled-back" if ok else "failed"}, indent=1).encode())
     for p in problems[:20]:
         print("FAIL", p)
+    for p in notes[:20]:
+        print("note: as before the install,", p, "(fonts-install repairs it)")
     print(f"{'PASS' if ok else 'FAIL'} rollback")
     return 0 if ok else 1
 
