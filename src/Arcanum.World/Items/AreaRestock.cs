@@ -135,6 +135,17 @@ public sealed class AreaRestockHost
         return null;
     }
 
+    /// <summary>Whether the map's rows cover every sector of the merchant search's area around the container (<see cref="Merchant"/>): always for a whole map, not at the edge of a window whose neighbouring sectors are not read.</summary>
+    public bool AreaListed(SessionMapId map, string container)
+    {
+        if (Holder(map.RuntimeMap, container) is not { } found || found.Map.CoreSectors is not { } read || Cell(found.Map, container) is not { } at) return true;
+        var (minX, minY, maxX, maxY) = Vicinity(at, _screen.WindowSize);
+        for (var x = minX >> 6; x <= maxX >> 6; x++)
+            for (var y = minY >> 6; y <= maxY >> 6; y++)
+                if (!read.Contains((x, y))) return false;
+        return true;
+    }
+
     /// <summary>The tile rectangle (inclusive) of 0x440FC0 around <paramref name="center"/>: the tiles under the four corners of a
     /// <paramref name="window"/>-sized screen rectangle centred on the tile's centre, and every tile between them.</summary>
     public static (int MinX, int MinY, int MaxX, int MaxY) Vicinity(CellCoord center, (double Width, double Height) window)
