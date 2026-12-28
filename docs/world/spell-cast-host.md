@@ -656,7 +656,7 @@ Read in the retail executable (F1, ARC-DEV-302): the ObjFlag component 0x454A10 
   nothing. No goal starts and no turn ends.
 - **The hold's effect.** The step start refuses a paralysed or stoned mover (GT148): an NPC's run ends there
   (`AiStepBlock.Held`; ARC-AI-5882, [R5882](../research/ledger/ARC-AI-5882.md)): goals 5 and 80 through node 10 with its 2 action points, goal 61 as the node guard ends it, with the
-  subturn. The movement gate starts no new walk while the NPC is held (`AreaAiHost.StartGatePasses`), so its next goal comes from its first AI pass after the hold. The hero's step node asks
+  subturn; in Original a closed door on that step is opened first (`HeldWalkerOpensDoor`, ARC-AI-6262). The movement gate starts no new walk while the NPC is held (`AreaAiHost.StartGatePasses`), so its next goal comes from its first AI pass after the hold. The hero's step node asks
   again in a frame, and its run resumes toward its old destination when the hold ends, where the original ends it too ([#6267](https://github.com/Simarglok/arcanum-steamwoven/issues/6267)). The
   path request set-up refuses an entangled PC or NPC (GT149), so a new walk of an entangled critter fails at its plan. An entangled hero
   already running keeps running in **Original** and has its steps held in **Steamwoven** (owner decision D8 of 2026-11-07,
