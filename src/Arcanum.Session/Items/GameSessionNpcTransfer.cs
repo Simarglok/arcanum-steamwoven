@@ -323,7 +323,7 @@ public sealed partial class GameSessionOwner
                 _inventory.PayIntoPile(existing.Entity, now, Math.Min(count, int.MaxValue - now));
             }
             Revise();
-            return insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version));
+            return _mapPiles.Given(npc, insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, existing.Entity, null, Version)), grown: true);
         }
         var report = new CreatedScripts { AfterSource = true };
         if (sourceFirst)
@@ -334,7 +334,7 @@ public sealed partial class GameSessionOwner
         if (created is null) return sourceFirst ? SourceMovedRefusal(insert, refusal!.Value) : insert.Refused(refusal!.Value);
         if (!sourceFirst) SourceChanged();
         Revise();
-        return report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version)));
+        return _mapPiles.Given(npc, report.Apply(insert.Result(new(GameSessionDisposition.Changed, GameSessionFailure.None, created.Value.Entity, SessionInsertVerdict.Accepted, Version))));
     }
 
     /// <summary>
@@ -406,7 +406,7 @@ public sealed partial class GameSessionOwner
     {
         var result = GiveItemToMove(npc, kind, item, insertCheck, identify, triggers, scripts, slotWearer, slotPoints, out var gate);
         // ARC-SCRIPT-4396 (IE1): a gate script that ran at its line keeps its effects when the move is refused after it.
-        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : result;
+        return gate is not null && result.Disposition == GameSessionDisposition.Rejected ? GateKept(gate, result) : _mapPiles.Given(npc, result, item);
     }
 
     private InventoryMutationResult GiveItemToMove(string npc, SessionHolderKind kind, string item, SessionInsertCheck insertCheck, bool identify,
