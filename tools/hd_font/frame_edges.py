@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL the pack has no font {', '.join(unknown) or 'at all'}")
         return 2
     total = {"cut": 0, "lost": 0}
-    checked = 0
+    checked = absent = 0
     for name in sorted(args.art or fonts):
         digest, entries = fonts[name]
         frames = original_art(content, name, digest)
@@ -84,11 +84,12 @@ def main(argv: list[str] | None = None) -> int:
             for kind, side in findings(frame.red, frame.width, frame.height, bytes(image.data[0::4]), scale):
                 found[kind].append(f"0x{index + 31:02X} {side}")
         checked += len(entries)
+        absent += len(frames) - len(entries)
         for kind, rows in found.items():
             total[kind] += len(rows)
             if rows:
                 print(f"{name} {kind}: {', '.join(rows)}")
-    print(f"{'FAIL' if total['cut'] else 'PASS'} frame edges: {checked} frames of {len(args.art or fonts)} fonts, {total['cut']} cut, {total['lost']} lost")
+    print(f"{'FAIL' if total['cut'] else 'PASS'} frame edges: {checked} frames of {len(args.art or fonts)} fonts, {total['cut']} cut, {total['lost']} lost; {absent} frames are not in the pack (the original's are drawn)")
     return 1 if total["cut"] else 0
 
 

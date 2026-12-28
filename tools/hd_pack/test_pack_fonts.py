@@ -113,6 +113,10 @@ class PackFontsTests(unittest.TestCase):
         with mock.patch.object(hp, "atomic_write", fail):
             rc, _, err = self.install()
         self.assertEqual(rc, 2)
+        rc, _, again = self.install()
+        self.assertEqual(rc, 2)
+        self.assertIn("did not finish; roll it back first", again)
+        (self.inst / "fonts/one/.a.ttf.part").write_bytes(b"half")
         self.assertIn("Roll back with", err)
         self.assertEqual(run("rollback", self.one_backup(), "--installed", self.inst)[0], 0)
         self.assertEqual(tree(self.inst), self.start)
@@ -153,7 +157,7 @@ class PackFontsTests(unittest.TestCase):
         self.refused("BadList", name="a\x1b[31m")
         self.refused("BadList", extra=1)
         self.refused("BadList", termsFiles=[row("One/README.TXT", "fonts/one/readme.txt", self.terms)] * 2)
-        for raw in (b"", b"[]", b'{"schema":1,"schema":1}', b'{"schema":2,"kind":"x","fonts":[]}', b"[" * 100_000, b" " * (pf.MAX_LIST + 1)):
+        for raw in (b"", b"[]", b'{"schema":1,"schema":1}', b'{"schema":1,"kind":"x","fonts":[-0]}', b'{"schema":2,"kind":"x","fonts":[]}', b"[" * 100_000, b" " * (pf.MAX_LIST + 1)):
             self.assertEqual(self.install(raw=raw)[0], 2)
         self.assertEqual(tree(self.inst), self.start)
 
@@ -167,6 +171,39 @@ class PackFontsTests(unittest.TestCase):
         with mock.patch.object(hp.time, "strftime", side_effect=lambda f, t=None: "LATER"):
             self.assertEqual(self.install()[0], 0)
         self.assertEqual(tree(self.inst), whole)
+
+    def test_a_damaged_list_is_replaced_only_when_asked(self):
+        self.assertEqual(self.install()[0], 0)
+        whole = tree(self.inst)
+        (self.inst / pf.LIST).write_text("{")
+        broken = tree(self.inst)
+        rc, _, err = self.install()
+        self.assertEqual((rc, tree(self.inst)), (2, broken))
+        self.assertIn("--replace", err)
+        with mock.patch.object(hp.time, "strftime", side_effect=lambda f, t=None: "LATER"):
+            rc, out, err = self.install("--replace")
+        self.assertEqual((rc, tree(self.inst)), (0, whole), out + err)
+        backup = next(p for p in self.backups.iterdir() if p.name.endswith("LATER"))
+        self.assertEqual(run("rollback", backup, "--installed", self.inst)[0], 0)
+        self.assertEqual(tree(self.inst), broken)
+
+    def test_a_missing_folder_is_a_typed_refusal(self):
+        self.src = self.tmp / "none"
+        rc, _, err = self.install()
+        self.assertEqual(rc, 2)
+        self.assertIn("FAIL Missing:", err)
+
+    def test_mirror_stops_when_the_fonts_change_while_it_plans(self):
+        self.assertEqual(self.install()[0], 0)
+        lock = hp.Lock.__enter__
+
+        def enter(this):
+            (self.inst / pf.LIST).write_text((self.inst / pf.LIST).read_text() + "\n")
+            return lock(this)
+        with mock.patch.object(hp.Lock, "__enter__", enter):
+            rc, _, err = run("mirror", "--src", self.inst, "--dst", self.tmp / "copy", "--with-fonts")
+        self.assertEqual((rc, (self.tmp / "copy").exists()), (2, False))
+        self.assertIn("changed while planning", err)
 
     def test_mirror_leaves_the_fonts_unless_asked(self):
         self.assertEqual(self.install()[0], 0)

@@ -58,7 +58,10 @@ def from_path(rel) -> str:
 
 def read_file(root: Path, rel: str, limit: int) -> bytes:
     """The bytes of a regular file below root; no part of the way may be a link, and nothing but a regular file is opened for reading."""
-    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        raise FontRefused("Missing", f"{root} is not a folder that opens ({e.strerror})") from e
     try:
         parts = rel.split("/")
         for i, part in enumerate(parts):
@@ -121,6 +124,12 @@ def _unique(pairs: list) -> dict:
     return out
 
 
+def _integer(text: str) -> int:
+    if text == "-0":  # the game's reader takes no such number
+        raise FontRefused("BadList", "-0 is not an integer")
+    return int(text)
+
+
 def _text(value, where: str, limit: int) -> None:
     if not isinstance(value, str) or not 1 <= len(value) <= limit or not all(" " <= c <= "~" for c in value) or value != value.strip():
         raise FontRefused("BadList", f"{where} must be 1..{limit} printable ASCII characters")
@@ -143,7 +152,7 @@ def parse(raw: bytes, source: bool = False) -> list[dict]:
     if len(raw) > MAX_LIST:
         raise FontRefused("TooLarge", f"the font list is larger than {MAX_LIST} bytes")
     try:
-        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_int=_integer)
     except (ValueError, RecursionError) as e:
         raise FontRefused("BadList", f"not JSON ({e})") from e
     _object(data, "the list", {"schema", "kind", "fonts"})

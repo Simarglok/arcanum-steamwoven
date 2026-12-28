@@ -1292,7 +1292,13 @@ def fonts_plan(a) -> dict:
         raise PackError(f"{a.list} names no font")
     blobs = {row["file"]: pack_fonts.checked(a.fonts, row["from"], row, limit, is_font) for f in source for row, limit, is_font in pack_fonts.files_of(f)}
     new = [pack_fonts.pack_entry(f) for f in source]
-    old = pack_fonts.installed(a.installed) or []
+    list_path, damaged = a.installed / pack_fonts.LIST, False
+    try:
+        old = pack_fonts.installed(a.installed) or []
+    except pack_fonts.FontRefused as e:
+        if not a.replace:
+            raise PackError(f"the pack's font list is damaged ({e}); nothing was changed (--replace keeps it in the backup and writes a new one)") from e
+        old, damaged = [], True
     names = lambda f: {row["file"] for row, _, _ in pack_fonts.files_of(f)}
     out = [f for f in old if f not in new and any(set(f["arts"]) & set(n["arts"]) or names(f) & names(n) for n in new)]
     if out and not a.replace:
@@ -1303,12 +1309,18 @@ def fonts_plan(a) -> dict:
     before = {rel for f in old for rel in names(f)}
     keep = {rel for f in fonts for rel in names(f)}
     todo = {rel: data for rel, data in blobs.items() if not (a.installed / rel).is_file() or sha256(a.installed / rel) != hashlib.sha256(data).hexdigest()}
-    unknown = sorted(rel for rel in todo if rel not in before and os.path.lexists(a.installed / rel))
+    unknown = sorted(rel for rel in todo if not damaged and rel not in before and os.path.lexists(a.installed / rel))
     if unknown:
         raise PackError(f"the pack holds {unknown[0]}, which its font list does not name; nothing was changed")
-    list_path = a.installed / pack_fonts.LIST
     return {"fonts": new, "raw": raw, "todo": todo, "gone": sorted(rel for rel in before - keep if (a.installed / rel).is_file()),
             "oldList": list_path.read_bytes() if list_path.is_file() else None}
+
+
+def drop_parts(inst: Path, rels: list[str]) -> None:
+    """The half-written copies an interrupted write of these files left (atomic_write's names)."""
+    for rel in rels:
+        p = inst / rel
+        p.with_name(f".{p.name}.part").unlink(missing_ok=True)
 
 
 def cmd_fonts_install(a) -> int:
@@ -1318,9 +1330,16 @@ def cmd_fonts_install(a) -> int:
     backup = a.backup_root / f"{a.task}-fonts-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     with contextlib.nullcontext() if a.dry_run else Lock(inst.parent):  # planned under the lock that covers the writes
         damaged, _ = verify(inst, deep=False)
-        damaged = [p for p in damaged if not p.startswith("font file ")]  # a damaged font file is what an install repairs
+        damaged = [p for p in damaged if not p.startswith(("font file ", f"{pack_fonts.LIST}: "))]  # a damaged font or list is what an install repairs
         if damaged:
             raise PackError(f"the installed pack is already damaged ({damaged[0]}; {len(damaged)} problems); nothing was changed")
+        for path in sorted(a.backup_root.glob("*-fonts-*/RECEIPT.json")):  # a second run would not know what the first one already wrote
+            try:
+                earlier = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(earlier, dict) and earlier.get("kind") == "fonts" and earlier.get("pack") == inst.name and earlier.get("status") in UNFINISHED:
+                raise PackError(f"an earlier fonts-install did not finish; roll it back first: python3 -I -B tools/hd_pack/hd_pack.py rollback {path.parent} --installed {inst}")
         plan = fonts_plan(a)
         for f in plan["fonts"]:
             print(f"  art {', '.join(map(str, f['arts']))}: {f['name']} {f['version']} -> {f['file']} ({f['bytes']} bytes, sha256 {f['sha256'][:12]}), {len(f['termsFiles'])} terms files")
@@ -1343,7 +1362,7 @@ def cmd_fonts_install(a) -> int:
         if plan["oldList"] is not None:
             (backup / pack_fonts.LIST).parent.mkdir(exist_ok=True)
             atomic_write(backup / pack_fonts.LIST, plan["oldList"])
-        receipt = {"kind": "fonts", "task": a.task, "createdUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "started",
+        receipt = {"kind": "fonts", "pack": inst.name, "task": a.task, "createdUtc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "status": "started",
                    "oldManifestSha256": msha, "newManifestSha256": msha,
                    "oldListSha256": None if plan["oldList"] is None else hashlib.sha256(plan["oldList"]).hexdigest(), "newListSha256": new_list,
                    "replaced": [{"file": rel, "sha256": sha256(backup / rel)} for rel in replaced], "added": sorted(set(plan["todo"]) - set(replaced))}
@@ -1358,6 +1377,7 @@ def cmd_fonts_install(a) -> int:
                 (inst / rel).unlink()
             prune_empty_dirs(inst, plan["gone"])
         except (OSError, KeyboardInterrupt) as e:
+            drop_parts(inst, [*plan["todo"], pack_fonts.LIST])
             receipt["status"] = "failed"
             atomic_write(backup / "RECEIPT.json", json.dumps(receipt, indent=1).encode())
             raise PackError(f"the font install was interrupted ({e!r}). Roll back with: {undo}") from e
@@ -1384,7 +1404,11 @@ def rollback_fonts(a, receipt: dict) -> int:
         old = (a.backup / pack_fonts.LIST).read_bytes() if (a.backup / pack_fonts.LIST).is_file() else b""
         if hashlib.sha256(old).hexdigest() != receipt["oldListSha256"]:
             raise PackError("the backup's font list does not match its receipt")
-    keep = {row["file"] for f in (pack_fonts.parse(old) if old else []) for row, _, _ in pack_fonts.files_of(f)}
+    try:
+        listed, damaged = pack_fonts.parse(old) if old is not None else [], False
+    except pack_fonts.FontRefused:  # the install repaired a damaged list; going back brings it back as it was
+        listed, damaged = [], True
+    keep = {row["file"] for f in listed for row, _, _ in pack_fonts.files_of(f)}
     for r in receipt["replaced"]:
         pack_fonts.pack_path(r["file"], pack_fonts.FONT_TYPES + pack_fonts.TERMS_TYPES)
         if not (a.backup / r["file"]).is_file() or sha256(a.backup / r["file"]) != r["sha256"]:
@@ -1395,21 +1419,22 @@ def rollback_fonts(a, receipt: dict) -> int:
         if current != receipt["newListSha256"] and not (receipt["status"] in ("started", "failed", "rolling-back") and current == receipt["oldListSha256"]):
             raise PackError("the pack's font list is not the one this install wrote (another install followed); refusing to roll back over it")
         gone = [rel for rel in added if rel not in keep and (inst / rel).is_file()]
-        print(f"rollback fonts {receipt['task']}: restore {len(receipt['replaced'])} old files, remove {len(gone)}, {'the old list back' if old else 'no list'}")
+        print(f"rollback fonts {receipt['task']}: restore {len(receipt['replaced'])} old files, remove {len(gone)}, {'the old list back' if old is not None else 'no list'}")
         if a.dry_run:
             print("DRY-RUN: nothing changed")
             return 0
         atomic_write(a.backup / "RECEIPT.json", json.dumps({**receipt, "status": "rolling-back"}, indent=1).encode())
         for r in receipt["replaced"]:
             atomic_copy(a.backup / r["file"], inst / r["file"])
-        if old:
+        drop_parts(inst, [*added, *(r["file"] for r in receipt["replaced"]), pack_fonts.LIST])
+        if old is not None:
             atomic_write(path, old)
         elif path.is_file():
             path.unlink()
         for rel in gone:
             (inst / rel).unlink()
         prune_empty_dirs(inst, [*gone, pack_fonts.LIST])
-        problems, _ = verify(inst, deep=False)
+        problems = [p for p in verify(inst, deep=False)[0] if not (damaged and p.startswith(f"{pack_fonts.LIST}: "))]
         ok = not problems and (sha256(path) if path.is_file() else None) == receipt["oldListSha256"]
         atomic_write(a.backup / "RECEIPT.json", json.dumps({**receipt, "status": "rolled-back" if ok else "failed"}, indent=1).encode())
     for p in problems[:20]:
@@ -1427,7 +1452,8 @@ def cmd_mirror(a) -> int:
         raise PackError(f"{a.dst} is the source or inside the game's own folder; mirror writes only to a copy elsewhere (iCloud), never to an installed pack")
     if a.dst.is_dir() and symlinks_in(a.dst):
         raise PackError(f"{a.dst} holds symbolic links; refusing to write through them")
-    src_manifest_sha = load_manifest(a.src)[1]
+    fonts_sha = lambda: sha256(a.src / pack_fonts.LIST) if (a.src / pack_fonts.LIST).is_file() else None
+    src_manifest_sha, src_fonts_sha = load_manifest(a.src)[1], fonts_sha()
     if a.dst.exists() and a.dst.is_symlink():
         print(f"note: {a.dst} is a symbolic link; writing through it to {a.dst.resolve()}")
     todo, orphans = [], []
@@ -1459,7 +1485,7 @@ def cmd_mirror(a) -> int:
         print("DRY-RUN: nothing changed" if a.dry_run else "up to date")
         return 0
     with Lock(a.src.parent):
-        if load_manifest(a.src)[1] != src_manifest_sha:
+        if load_manifest(a.src)[1] != src_manifest_sha or fonts_sha() != src_fonts_sha:
             raise PackError("the source pack changed while planning the mirror; run again")
         for rel in todo:
             atomic_copy(a.src / rel, a.dst / rel)

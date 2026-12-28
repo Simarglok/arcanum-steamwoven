@@ -539,13 +539,13 @@ python3 -I -B tools/hd_pack/hd_pack.py rollback BACKUP --dry-run
 
 - `FOLDER` holds the files as [`restricted_fonts.json`](../../tools/hd_pack/restricted_fonts.json) names them (`from`). Another `--list` of the same form
   installs other fonts. The owner's Mac keeps the originals with their archives, terms and `SHA256SUMS` in `local/font-pilot/restricted/` of the main checkout,
-  a folder no cleanup removes ([local data](local-data.md)); do not delete it.
+  a folder the [local audit](local-data.md) counts as in use (`font-pilot` in `tools/local_dev/local_audit_rules.json`); do not delete it.
 - Every source file is untrusted: an absolute path, `..`, a link anywhere on the way, a file over the limit, one that is not a TrueType or OpenType font
   and one with another size or SHA-256 are refused by name (`BadPath`, `Link`, `TooLarge`, `NotAFont`, `SizeMismatch`, `HashMismatch`) before anything is
   written. No font library runs. `-I` keeps Python from loading code of the current folder.
 - The manifest and all other files stay byte for byte, so the pack's identity does not change. The backup `<task>-fonts-<time>` holds the manifest, the old list
   and any replaced file with a receipt; `rollback` undoes the fonts alone, also after later updates of the pack. A font for an art that has another one
-  needs `--replace`.
+  needs `--replace`; so does a damaged list. After an install that did not finish the tool asks for its `rollback` first.
 - `status` and `verify` read and check every font. A damaged one is a problem of the pack for the tool (`apply` and `mirror` stop) and is repaired by the
   same `fonts-install`; the game draws the fallback for that font only.
 - **`mirror` leaves the fonts out and says so;** `--with-fonts` copies them. In the owner's iCloud copy they go only with the owner's OK for them. While
