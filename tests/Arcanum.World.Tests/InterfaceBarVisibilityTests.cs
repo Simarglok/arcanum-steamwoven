@@ -98,6 +98,25 @@ public sealed class InterfaceBarVisibilityTests
     }
 
     [TestMethod]
+    public void A_bar_hidden_inside_a_window_comes_back_with_the_question_or_after_it()
+    {
+        foreach (var asked in new[] { true, false })
+        {
+            var rig = new Rig();
+            rig.Stack.Push(InterfaceMode.Barter);
+            rig.Bar.Toggle();
+            rig.Stack.Push(InterfaceMode.QuantityPicker);
+            Assert.IsTrue(rig.Bar.Hidden, "the picker itself shows nothing");
+            if (asked) rig.Bar.QuantityAsked();
+            Assert.AreEqual(!asked, rig.Bar.Hidden, $"asked {asked}");
+            rig.Stack.Pop();
+            Assert.IsFalse(rig.Bar.Hidden, "the window entered again shows the bar");
+            rig.Stack.Pop();
+            Assert.IsTrue(rig.Bar.Hidden, "the window's close hides it again");
+        }
+    }
+
+    [TestMethod]
     public void A_pane_key_brings_a_hidden_bar_back_and_the_same_keys_close_hides_it()
     {
         var bar = new InterfaceBarVisibility();

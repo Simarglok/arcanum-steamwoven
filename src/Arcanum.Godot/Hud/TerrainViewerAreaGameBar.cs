@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
             HideSpellBar();
             HideWeaponBar();
             HideSkillBar();
-            HideQuantityPane();
+            SyncQuantityOffBar();
             HideOrderLine();
             HideMapNoteEntry();
             return;
@@ -142,7 +142,7 @@ public partial class TerrainViewerApp
         SyncBarCounters();
         SyncFateCounter();
         SyncSkillBar();
-        SyncQuantityPane();
+        SyncQuantityPane(_gameBarPanel._strips[AreaBarStrip.Bottom]);
         SyncOrderLine();
         SyncMapNoteEntry();
     }

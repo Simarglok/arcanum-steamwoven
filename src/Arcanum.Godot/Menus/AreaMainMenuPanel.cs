@@ -99,6 +99,8 @@ public partial class AreaMainMenuPanel : CanvasLayer
     public event Action? PressedOutsideName;
     /// <summary>The message log the bottom message window of windows 12 to 15 draws (the menu's own: its entries go with the menu).</summary>
     public AreaMessageLog MessageLog => _message.Log;
+    /// <summary>Where the opening shop's quantity pane stands (null: the shop draws no bottom strip).</summary>
+    internal Control? QuantityPlace => ShopArtMode ? _message.PanePlace : null;
     internal bool MessageWindowShownForSelfTest => _message.IsVisibleInTree();
     internal void ChangeForSelfTest(int index, int direction) => OptionChangeRequested?.Invoke(index, direction);
     internal string NameFieldText => _creation.GetNodeOrNull<Button>("CreationName/Field")?.Text ?? "";

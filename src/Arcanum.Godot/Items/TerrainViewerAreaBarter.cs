@@ -260,13 +260,13 @@ public partial class TerrainViewerApp
         if (line is not { Stack: true } || !_barter.CanTrade(view, line, sell) || QuantityBar.Ask((int)line.Kind.Type, line.Count, takenFromLoot: false, takeAll: false) is not null) return false;
         if (_barter.QuoteDrop(view, entity) is { } quote) { _barterText.Say(quote); _barterPanel.ShowQuote(quote); }
         var name = line.Text.Replace($" ×{line.Count}", "");
-        if (!OpenOverlayMode(InterfaceMode.QuantityPicker, _ => _quantityMove = null))
+        if (!OpenQuantityMode())
         {
             _barterText.Note($"not moved: the quantity window did not open for {name}");
             SyncAreaBarter(force: true);
             return true;
         }
-        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _areaSession?.QueryAmmo(entity)?.AmmoType };
+        _quantityMove = new AreaQuantityMove(entity, name, null, line.Kind, line.Count) { BarterSell = sell, AmmoType = _barterSession?.QueryAmmo(entity)?.AmmoType };
         _barterText.Note($"how many of {name}? (0..{line.Count})");
         _barterPanel.AskQuantity(name, line.Count, _barterText.Message, entity);
         GD.Print($"ARC-UI-3343 quantity-ask item={entity} kind={line.Kind.Type} units={line.Count} from=barter-{(sell ? "sell" : "buy")}");
