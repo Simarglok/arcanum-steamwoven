@@ -249,4 +249,28 @@ public sealed class AreaSpellDroppedItemTests
         map.DrawnKeyOfEntity = entity => entity == made ? Key('b') : null;
         Assert.AreEqual(Key('b'), Pick());
     }
+
+    // The data gives an item in a holder's list no cell; the view draws it under its own row's key once it is dropped.
+    [TestMethod]
+    public void The_pointers_tile_answers_with_a_drop_whose_row_has_no_cell()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        AreaObjectRecord[] rows = [Holder('e', 16) with { WorldX = 1, WorldY = 1 }, Held('c') with { WorldX = null, WorldY = null }];
+        string npc = AreaUseScriptHost.EntityId(rows[0]), dropped = AreaUseScriptHost.EntityId(rows[1]);
+        var (map, _) = Cast(session, new([new(npc, SessionHolderKind.Npc, false, false, [], [dropped])], [new(dropped, new SessionItemFacts(Kind, 5, 0, -1, null, []), null)]), rows, []);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.SetMapChange(session.Version, Map1, MapChangeKey.ForEntity(dropped, GameSessionOwner.ItemDroppedProperty), GameSessionOwner.ItemDroppedValue(new(5, 6))).Disposition);
+        Assert.AreEqual(GameSessionFailure.None, session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Object, SpellTargetObject.DontDraw, true, dataHas: false).Failure);
+        Assert.AreEqual(rows[1].Key, AreaPointerPick.Settle(rows[0].Key, session, map, new(5, 6), AreaPointerPick.PressMask, _ => true));
+    }
+
+    [TestMethod]
+    public void A_made_item_a_push_moved_comes_after_the_made_item_of_the_tile()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        var (map, _) = Cast(session, new([], []), [], []);
+        string older = Make(session, 9, 9), newer = Make(session, 12, 9);
+        var cell = session.QueryPlacedItems().Single(item => item.Entity == newer).Cell;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.MoveGroundItem(session.Version, older, cell).Disposition);
+        CollectionAssert.AreEqual(new[] { newer, older }, map.ObjectsAt(new((uint)cell.X, (uint)cell.Y), Everything).Select(o => o.Id).ToArray());
+    }
 }

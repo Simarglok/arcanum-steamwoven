@@ -167,7 +167,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     public Func<string, AreaObjectKey?>? DrawnKeyOfEntity { get; set; }
 
     /// <summary>The key the view picks an object of <see cref="ObjectsAt"/> by; null when it draws no such body.</summary>
-    public AreaObjectKey? KeyOf(string id) => DrawnKeyOfEntity?.Invoke(id) ?? Row(id)?.Key;
+    public AreaObjectKey? KeyOf(string id) => DrawnKeyOfEntity?.Invoke(id) ?? Row(id)?.Key ?? _combat.RowKey(_map, id);
 
     // The rows of the created objects a damage reached: the host reads the row of a hit after the break took the object away.
     private readonly Dictionary<string, AreaObjectRecord> _laidRows = new(StringComparer.Ordinal);
@@ -419,7 +419,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             foreach (var id in ids)
                 if ((moved.Count == 0 || !moved.TryGetValue(id, out var live) || live.X == x && live.Y == y) && !SessionPlaces(_rows[id])) yield return id;
         foreach (var (id, live) in moved)
-            // A carried row (flag 0x1000: an NPC's dropped item, a broken container's) has no map cell, so it joins the area queries as little after a push as before it.
+            // A carried row (flag 0x1000: an NPC's dropped item, a broken container's) has no map cell, so without the session's ground it joins the area queries as little after a push as before it.
             if (live.X == x && live.Y == y && _rows.TryGetValue(id, out var row) && (row.WorldX != x || row.WorldY != y)
                 && (Flags(row, ObjectFlagsSlot) & SpellTargetObject.Inventory) == 0 && !SessionPlaces(row)) yield return id;
     }
