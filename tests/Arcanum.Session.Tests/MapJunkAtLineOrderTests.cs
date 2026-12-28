@@ -51,7 +51,7 @@ public sealed class MapJunkAtLineOrderTests
         public bool IsPc(ScrObjectRef critter) => _inner.IsPc(critter);
     }
 
-    private static GameSessionOwner Owner()
+    private static GameSessionOwner Owner(bool stone = false)
     {
         var owner = GameSessionOwner.Create(Descriptor() with { Hero = HeroStateTests.HalfElf() }).Owner!;
         Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, new(
@@ -59,6 +59,7 @@ public sealed class MapJunkAtLineOrderTests
             [
                 new SessionSeedItem("rag", Facts(SessionItemType.Generic, 5651, scripts: SessionScriptPoint.RemoveItem), null),
                 new SessionSeedItem("bone", Facts(SessionItemType.Generic, 5652), null),
+                .. stone ? [new SessionSeedItem("stone", Facts(SessionItemType.Generic, 5653), PileCell)] : Array.Empty<SessionSeedItem>(),
             ])).Failure);
         return owner;
     }
@@ -105,5 +106,26 @@ public sealed class MapJunkAtLineOrderTests
         Assert.AreEqual(GameSessionDisposition.Changed, picked.Disposition, picked.Failure.ToString());
         CollectionAssert.AreEqual(new[] { new Seen(SessionObjectCondition.Whole, 0, 0) }, seen, "at the line the pile stands and the item is not dropped yet");
         AssertAfter(owner);
+    }
+
+    [TestMethod]
+    public void A_line_that_takes_the_released_item_leaves_it_with_the_hero_and_out_of_a_new_pile()
+    {
+        using var owner = Owner(stone: true);
+        Assert.AreEqual(GameSessionFailure.None, owner.LootItem(owner.Version, "pile", "bone", Accept).Failure);
+        var taken = false;
+        LineHost? host = null;
+        host = new(owner, () =>
+        {
+            if (taken) return;
+            taken = true;
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.LootItem(owner.Version, "pile", "rag", Accept, host).Disposition);
+        }, "rag");
+        owner.StandingItemScripts = () => host;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.CloseMapJunkPile(owner.Version, MapPile()).Disposition);
+        Assert.IsTrue(taken);
+        Assert.IsTrue(owner.QueryPcInventory().Any(item => item.Entity == "rag"));
+        Assert.AreEqual(0, owner.QueryJunkPiles().Count, "the stone lies alone");
+        Assert.AreEqual(0, owner.QueryItemDecays().Count);
     }
 }
