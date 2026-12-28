@@ -1021,6 +1021,7 @@ Arcanum.World,HitObjectFocus,,exempt,reference
 Arcanum.World,HitReached,,pending,
 Arcanum.World,HitScripts,,exempt,host
 Arcanum.World,HolderImage,,pending,
+Arcanum.World,HolderItemWearTested,,exempt,host
 Arcanum.World,HolderPortrait,AreaInventoryHost,exempt,host
 Arcanum.World,HolderPortrait,AreaLootArtLayout,exempt,host
 Arcanum.World,HostileToHero,,pending,
@@ -1048,6 +1049,7 @@ Arcanum.World,IsDead,,exempt,host
 Arcanum.World,IsIdentified,AreaItemScriptHost,exempt,host
 Arcanum.World,IsIdentified,AreaUseScriptHost,exempt,host
 Arcanum.World,IsInDialog,,exempt,host
+Arcanum.World,IsLeftOut,,exempt,host
 Arcanum.World,IsMonsterOfType,,exempt,host
 Arcanum.World,IsProwling,,exempt,host
 Arcanum.World,IsSurrendered,,exempt,host

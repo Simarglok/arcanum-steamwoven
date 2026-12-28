@@ -173,6 +173,18 @@ public sealed class QuestScenarioAiCastPassRealDataTests
             // ARC-WORLD-5416: the two casts compared start from the same two cells: the NPC walks up to the hero or away between them, which changes the range and the tiles a spell's area finds.
             if (host.Tile(entity) != npcCell) host.PlaceTeleported(entity, npcCell);
             if (world.HeroCell != heroCell) world.Actions.Place(heroCell);
+            SendBystandersHome();
+        }
+        // The hero's summoned creatures are its companions and fight, which draws other NPCs beside the hero, where an area spell of one of the two casts strikes them too: the pass compares casts that differ by the caster only.
+        void SendBystandersHome()
+        {
+            foreach (var other in npcs.Where(c => !touched.Contains(c.Entity) && host.Tile(c.Entity) is { } at && Math.Max(Math.Abs(at.X - heroCell.X), Math.Abs(at.Y - heroCell.Y)) <= 8))
+            {
+                var home = new CellCoord(checked((int)other.Row.WorldX!.Value), checked((int)other.Row.WorldY!.Value));
+                if (Math.Max(Math.Abs(home.X - heroCell.X), Math.Abs(home.Y - heroCell.Y)) <= 8) continue;
+                if (session.QueryDanger(other.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = other.Entity, State = DangerState.None });
+                host.PlaceTeleported(other.Entity, home);
+            }
         }
         Side Observe(string parent, int spell, Action cast, Func<bool> goalPlaying, Func<string?> why)
         {
@@ -319,7 +331,7 @@ public sealed class QuestScenarioAiCastPassRealDataTests
                             if (session.QueryDanger(other.Entity).State != DangerState.None) session.SetDangerState(session.Version, new SessionDangerRequest { Entity = other.Entity, State = DangerState.None });
                             RestoreFlags(other.Entity);
                             var back = host.PlaceTeleported(other.Entity, home); world.Frames(1);
-                            Require(back.Contains("->"), $"the foe {other.Entity[^6..]} went home again after spell {spell} (a foe left in the crowd would change the later pairs): {back}");
+                            Require(back.Contains("->") || back.StartsWith("already on ", StringComparison.Ordinal), $"the foe {other.Entity[^6..]} went home again after spell {spell} (a foe left in the crowd would change the later pairs): {back}");
                             var nearRefusal = !near.Started && near.Why?.Contains("check NoValidTarget", StringComparison.Ordinal) == true ? ExplainBeginRefusal(near.Why) : null;
                             tried.Add(other.Entity[^6..] + (near.Started ? " started" : " " + (nearRefusal ?? near.Why)));
                             Require(!near.Stuck, $"the NPC's cast of spell {spell} at an NPC foe in range never settled: {Show(near)}");

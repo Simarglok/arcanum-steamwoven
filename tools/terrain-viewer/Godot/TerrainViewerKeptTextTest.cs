@@ -39,7 +39,7 @@ public static partial class TerrainViewerSelfTest
             foreach (var node in new Node[] { book, box, hint, reading, dialog }) root.AddChild(node);
             book.SetArt(new Dictionary<int, Texture2D[]>(), fonts);
             book.Render(new(AreaLogbookTab.Rumors, [new(1, 0, "January 1", null, text, AreaLogbookStyle.Plain)], false, null));
-            box.SetArt(new(pixel, new[] { 32, 33 }.ToDictionary(art => art, _ => (IReadOnlyList<Texture2D>)[pixel, pixel, pixel]), face, 15));
+            box.SetArt(new(pixel, new[] { AreaDialogBoxLayout.AcceptArt, AreaDialogBoxLayout.CancelArt }.ToDictionary(art => art, _ => (IReadOnlyList<Texture2D>)[pixel, pixel, pixel]), face, 15));
             box.Show(text, AreaDialogBoxKind.YesNo, (100, 100));
             hint.Set([new(face, 15, AreaTextFontLayout.Block(face.Font, 15, text + "\n" + text).Placement.Lines, 0, 0, (255, 255, 255))]);
             reading.SetArt(new Dictionary<int, Texture2D[]> { [1] = [pixel] }, new Dictionary<int, AreaArtFontFace> { [AreaReadingArtLayout.NoteFont] = face });

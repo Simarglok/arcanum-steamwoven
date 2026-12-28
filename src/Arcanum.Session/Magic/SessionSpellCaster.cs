@@ -1411,7 +1411,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         if (heal.Resurrect && _owner.QueryLife(who).View?.Status.IsDead == true && RaiseScript is { } asks) raises = asks(target.Id, run.Parent?.Id);
         // A script whose own effects already revived the target leaves the heal an ordinary one (the original tests "dead" once); a rare edge.
         var before = _owner.QueryLife(who).View?.Status.HitPoints ?? 0;
-        var healed = _owner.Heal(_owner.Version, who, heal, () => raises);
+        var healed = _owner.Heal(_owner.Version, who, heal, () => raises, healer: run.Parent?.Id);
         _itemEvents.AddRange(healed.ItemEvents);
         if (healed.Disposition == GameSessionDisposition.Changed)
             _log.Add(new(SpellCastEventKind.Healed, run.Id, (_owner.QueryLife(who).View?.Status.HitPoints ?? 0) - before, target.Id));

@@ -739,7 +739,7 @@ recalculation (0x437E50) with its block regions, corner offsets and edge table, 
 wall-flag updates (0x438570, 0x4386B0, 0x438720, 0x4387C0, 0x438830), the object
 draw's wall skip under a faded roof (0x43B390), the render alpha choice (0x442520),
 the tile object lists (0x4407C0) and the ART alpha lerp; a source reading (F0) except
-what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (`Arcanum.World`) restates it:
+what the ledger lists (BL2, RF8, RF9, R6486-1). `AreaWallCheck` (`Arcanum.World`) restates it:
 
 - Walls stand on a lattice of corners every four tiles. The player's committed tile
   is resolved to the 4×4 block with corner `(x - (x-2) mod 4, y - (y-2) mod 4)`; on
@@ -753,7 +753,8 @@ what the ledger lists (BL2, RF8, RF9). `AreaWallCheck` (`Arcanum.World`) restate
   while the player is in a given region. An edge that is not hidden makes the first
   wall of each of its tiles see-through (alpha 64) and marks its corners: a corner
   wall fades on the side towards the edge (alpha 128 there, 255 on the other side,
-  linear across the drawn width). Walls with `OWAF_TRANS_DISALLOW` stay opaque.
+  linear across the drawn width). Walls with `OWAF_TRANS_DISALLOW` stay opaque. Under a
+  faded roof some see-through walls are not drawn at all ([roofs](roofs.md#viewer-arc-render-022)).
 - While the player stays in the same block and shares a region with the position of
   the last calculation, the previous set is kept. A map change starts empty.
 

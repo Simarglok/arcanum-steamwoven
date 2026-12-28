@@ -21,7 +21,7 @@ public partial class TerrainViewerApp
     private AreaStepCell? _areaRoofDeparture;
     // ARC-RENDER-3063: the town-map render keeps every roof drawn whatever the hero cell is (no recalculation, no wall fade).
     private protected bool _areaRoofsClosed;
-    private HashSet<AreaObjectKey> _areaRoofWalls = new();
+    private protected AreaRoofWalls? _areaRoofWalls;
     private long _areaRoofRevision = -1;
     private string? _areaRoofCompanionCells;
     // ARC-WORLD-2792: the AI host's walked NPCs are covered where they stand now; their cover flags (not their cells) decide a new publish, so a step inside one room costs nothing.
@@ -31,7 +31,6 @@ public partial class TerrainViewerApp
     private Dictionary<(long, long), AreaDrawCommand[]> _areaRoofTileCommands = new();
     private Dictionary<(long, long), AreaObjectKey[]> _areaRoofBodies = new();
     private Dictionary<(long, long), uint> _areaRoofTileArt = new();
-    private Dictionary<AreaObjectKey, AreaObjectRecord> _areaRoofObjects = new();
 
     private void FollowAreaRoofs()
     {
@@ -53,14 +52,9 @@ public partial class TerrainViewerApp
             _areaRoofCell = cell;
         }
         if (_areaRoofsClosed) foreach (var roof in grid.Records) { grid.FillOff(roof.BlockX, roof.BlockY); grid.FadeOff(roof.BlockX, roof.BlockY); }
-        // Each wall the wall check holds (one whose flags forbid fading included) fades the roof block of its tile while it
-        // is there (RF9).
-        var walls = _areaWallCheck?.State.HeldWalls.Where(key => _areaRoofObjects.TryGetValue(key, out var row) && row.WorldX is not null && row.WorldY is not null)
-            .ToHashSet() ?? [];
-        if (_areaRoofsClosed) walls = [];
-        foreach (var key in walls.Except(_areaRoofWalls)) grid.AddWallFade(_areaRoofObjects[key].WorldX!.Value, _areaRoofObjects[key].WorldY!.Value);
-        foreach (var key in _areaRoofWalls.Except(walls)) grid.ReleaseWallFade(_areaRoofObjects[key].WorldX!.Value, _areaRoofObjects[key].WorldY!.Value);
-        _areaRoofWalls = walls;
+        // Each wall the wall check holds fades the roof block of its tile while it is there (RF9), and a faded wall under a faded roof is not drawn (R6486-1).
+        _areaRoofWalls!.Follow(_areaRoofsClosed || _areaWallCheck is null ? AreaWallCheckState.Empty : _areaWallCheck.State);
+        _canvas.SetAreaWallsLeftOut(_areaRoofWalls.LeftOut);
         // ARC-WORLD-037: a companion is covered where it stands now, not on its T0 tile.
         var companions = _areaCompanions?.Companions.Select(c => (c.Key, Cell: session.Chart.ToWorld(c.Grid.State.CommittedCell))).ToArray() ?? [];
         var signature = string.Join(";", companions.Select(c => $"{c.Key.SourceIndex}@{c.Cell.X},{c.Cell.Y}"));
@@ -89,12 +83,13 @@ public partial class TerrainViewerApp
 
     private void BindAreaRoofs(AreaLoadResult area)
     {
-        _areaRoofArea = area; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = new(); _areaRoofRevision = -1; _areaRoofCompanionCells = null; _areaRoofMoverCells = null; _areaRoofPublishedMoverCells = null; _areaRoofMoverStamp = null;
+        _areaRoofArea = area; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = null; _areaRoofRevision = -1; _areaRoofCompanionCells = null; _areaRoofMoverCells = null; _areaRoofPublishedMoverCells = null; _areaRoofMoverStamp = null;
         _areaRoofGrid = area.Plan.Roofs.Count == 0 ? null : new AreaRoofGrid(area.Plan.Roofs.Select(roof => roof.Roof));
+        _areaRoofWalls = _areaRoofGrid is { } grid ? new AreaRoofWalls(grid, area.Walls) : null;
         // ARC-RENDER-3458: a map load's lookups come built from the load worker; the other loads build them here.
         var index = area.RoofIndex ?? AreaRoofIndex.Build(area.Snapshot, area.Plan);
-        (_areaRoofDraws, _areaRoofTileCommands, _areaRoofBodies, _areaRoofTileArt, _areaRoofObjects) = (index.Draws, index.TileCommands, index.Bodies, index.TileArt, index.Objects);
-        _canvas?.SetAreaRoofs(null, null, null);
+        (_areaRoofDraws, _areaRoofTileCommands, _areaRoofBodies, _areaRoofTileArt) = (index.Draws, index.TileCommands, index.Bodies, index.TileArt);
+        _canvas?.SetAreaRoofs(null, null, null); _canvas?.SetAreaWallsLeftOut(null);
     }
 
     /// <summary>A reset scene stands the actor on its start as a load does: the roofs start again from the map's stored
@@ -103,8 +98,8 @@ public partial class TerrainViewerApp
 
     private void StopAreaRoofs()
     {
-        _areaRoofGrid = null; _areaRoofArea = null; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = new();
-        _areaRoofDraws = new(); _areaRoofTileCommands = new(); _areaRoofBodies = new(); _areaRoofTileArt = new(); _areaRoofObjects = new();
+        _areaRoofGrid = null; _areaRoofArea = null; _areaRoofCell = null; _areaRoofDeparture = null; _areaRoofWalls = null;
+        _areaRoofDraws = new(); _areaRoofTileCommands = new(); _areaRoofBodies = new(); _areaRoofTileArt = new();
     }
 
     /// <summary>Tile type 0 as the cover test reads it: tile art with bit 8 clear, facade art with bit 25 clear, any other

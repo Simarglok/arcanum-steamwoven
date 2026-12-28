@@ -58,7 +58,7 @@ public partial class ViewerToolsApp
         var capturing = !string.IsNullOrWhiteSpace(capture);
         var hero = HeroWorldCell();
         var sceneries = area.Snapshot.Objects.Where(row => row.Type == SceneryType && Number(row, CurrentArtSlot) is { } aid && aid >> 28 == 4 && overlay.Bodies.ContainsKey(row.Key)
-            && targets.EntityOfKey(row.Key) is not null).ToArray();
+            && !AreaHoverIndex.ClickThrough(row) && targets.EntityOfKey(row.Key) is not null).ToArray();
         var numbers = sceneries.Select(row => (Number(row, CurrentArtSlot)!.Value >> 19) & 511).Distinct().ToArray();
         // A graphics report (ARC_AREA_OBJECT_ART_CAPTURE=PREFIX: PREFIX-before.png and PREFIX-after.png save the window; never committed) takes the sceneries within 9 tiles of the hero, so the camera, which follows him, shows the change.
         if (capturing && hero is { } at)
@@ -110,6 +110,22 @@ public partial class ViewerToolsApp
             Require(drawn!.MapX == t0.MapX && drawn.MapY == t0.MapY, "at the object's cell");
             Require(HoverIndex() is { } index && index.Contains(key), "the hover index still holds the object");
             SaveFrame("after", newFrame.Frame);
+            // The pick reads the picture the scenery shows now (ledger AN6): each pixel of the new picture is hit, one of the old picture alone is not. The other objects are spared, so what stands before it hides nothing.
+            var transform = AreaDrawItem.RasterTransform(GetViewport()); var frames = AreaFrames();
+            var (a, b) = (drawn.Destination, t0.Destination);
+            var corner = transform * new Vector2(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y)); var end = transform * new Vector2(Math.Max(a.X + a.Width, b.X + b.Width), Math.Max(a.Y + a.Height, b.Y + b.Height));
+            int newOnly = 0, oldOnly = 0, missed = 0, stale = 0, stray = 0;
+            for (var y = (int)Math.Floor(corner.Y); y <= (int)Math.Ceiling(end.Y); y += 4)
+                for (var x = (int)Math.Floor(corner.X); x <= (int)Math.Ceiling(end.X); x += 4)
+                {
+                    var inNew = AreaAlphaAt(drawn, frames, transform, x, y) != 0; var inOld = AreaAlphaAt(t0, frames, transform, x, y) != 0;
+                    if (inNew && !inOld) newOnly++; else if (inOld && !inNew) oldOnly++;
+                    var hit = AreaObjectAtScreen(new(x + .5f, y + .5f), roofs: false, spared: other => other != key) == key;
+                    if (inNew && !hit) missed++; else if (hit && !inNew) { if (inOld) stale++; else stray++; }
+                }
+            GD.Print($"object-art pick newOnly={newOnly} oldOnly={oldOnly} missed={missed} stale={stale} stray={stray}");
+            Require(newOnly > 0 && oldOnly > 0, "the two pictures differ in both directions");
+            Require(missed + stale + stray == 0, $"the pick reads the shown picture: missed {missed}, in the old picture alone {stale}, outside both {stray}");
             var saved = GameSessionSnapshotCodec.Encode(session.Capture());
             Require(saved.Contains($"\"{SessionObjectArt.Property}\"", StringComparison.Ordinal) && saved.Contains($"\"{entity}\"", StringComparison.Ordinal), "the save holds the art field");
             GD.Print($"ARC-SCRIPT-1735 object-art entity={entity} art=0x{baseline:X8}->0x{next:X8} cell={t0.MapX},{t0.MapY}");

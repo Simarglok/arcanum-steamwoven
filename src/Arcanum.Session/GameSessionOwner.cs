@@ -73,6 +73,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly StaleGoldHandles _staleGold;
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
+    /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
+    public RaisedFollowers RaisedFollowers { get; }
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -90,6 +92,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
+        RaisedFollowers = new(_core, party, reactions, limits.MaxReactionRecords, this);
         _carry = new(_core, hero, inventory, life, this);
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
@@ -1418,14 +1421,17 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// <summary>One healing (<see cref="LifeRules.Heal"/>), resurrection included; amounts are 0..1,000,000. A raise asks
     /// <paramref name="raiseScript"/> (the target's raise script, ARC-MAGIC-012's veto port; none allows it). The port is asked while
     /// the step is computed, before the call's later refusals, so it must answer without side effects and without calling the
-    /// session.</summary>
-    public SessionLifeResult Heal(GameSessionVersion expected, SessionLifeTarget target, LifeHeal heal, Func<bool>? raiseScript = null)
+    /// session. A raised NPC then joins its leader again or loses it (<see cref="Arcanum.Session.RaisedFollowers"/>); the healing of the hero as <paramref name="healer"/> lifts its reaction first.</summary>
+    public SessionLifeResult Heal(GameSessionVersion expected, SessionLifeTarget target, LifeHeal heal, Func<bool>? raiseScript = null, string? healer = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(heal);
         var valid = heal.HitPoints is >= 0 and <= LifeLimits.MaxAmount && heal.Fatigue is >= 0 and <= LifeLimits.MaxAmount &&
             heal.Poison is >= 0 and <= LifeLimits.MaxAmount;
-        return Life(expected, target, valid, (state, facts, _) => LifeRules.Heal(state, facts, heal, raiseScript));
+        var healed = Life(expected, target, valid, (state, facts, _) => LifeRules.Heal(state, facts, heal, raiseScript));
+        if (target.IsHero || healed.Outcome is not { } outcome || !outcome.Events.HasFlag(LifeEvents.Resurrected)) return healed;
+        RaisedFollowers.Return(target.Entity!, healer == SessionSpellCaster.Hero);
+        return healed with { Version = Version };
     }
 
     /// <summary>
@@ -1868,14 +1874,14 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     // With a hero the session owns the PC's side of the check (ARC-SKILLS-002, ARC-WORLD-067, HeroPartySide): its persuasion training,
     // effective charisma, level and alignment (dialog alignment changes write it, ChangeHeroAlignment), and the max followers they
     // give; the caller's values stand in only without a hero.
-    private FollowConsent Consent(PartyConsentFacts facts, bool forcedFollower, bool ignoreLimit)
+    private FollowConsent Consent(PartyConsentFacts facts, bool forcedFollower, bool ignoreLimit, string? except = null)
     {
         var (persuasion, charisma, alignment, level, maxFollowers) = HeroPartySide() is { } pc
             ? (pc.Persuasion, pc.Charisma, pc.Alignment, pc.Level, pc.MaxFollowers)
             : (facts.PcPersuasion, facts.PcCharisma, facts.PcAlignment, facts.PcLevel, facts.MaxFollowers);
         return FollowConsentRules.Evaluate(new(facts.MindControlledByPc, persuasion, charisma, alignment, level,
             facts.OtherLeaderCharisma, forcedFollower, facts.Reaction, facts.Thresholds, facts.NpcAlignment, facts.NpcLevel, maxFollowers,
-            _party.NonForcedFollowers, ignoreLimit));
+            QueryCountedFollowers(except), ignoreLimit));
     }
 
     private static bool ValidFacts(PartyConsentFacts facts) => Enum.IsDefined(facts.PcPersuasion);
@@ -1924,7 +1930,14 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (WaitsUnderNpcLeader(entity)) { RejoinNpcLeader(entity); return; }
         // ARC-SCRIPT-1136 (CF9): the forced unwait (0x4AA8C0) acts for any NPC with a leader and the WAIT bit, so a follower that carries the flag loses it and joins again too; a free one has no leader: unchanged.
         if (current.Standing != CompanionStanding.Waiting && !(current.Standing == CompanionStanding.Following && current.WaitFlag)) return;
-        _party.Put(current with { Standing = CompanionStanding.Following, Forced = true, Jilted = false, WaitFlag = false }, true);
+        JoinHeroAgain(current, forced: true);
+    }
+
+    private void JoinHeroAgain(SessionCompanion current, bool forced)
+    {
+        var entity = current.Entity;
+        if (current.WaitBit) CancelWaitTimers(entity);
+        _party.Put(current with { Standing = CompanionStanding.Following, Forced = forced, Jilted = false, WaitFlag = false }, true);
         // A waiting NPC lost the flag at the wait (0x4AA7A0), so the leave half of the join has nothing to clear; the clear keeps the join's order all the same.
         ClearTempusFugitOnLeave(entity);
         if (JoinCopiesTempusFugit(entity) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);

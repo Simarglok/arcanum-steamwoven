@@ -273,7 +273,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The change's decision and the record it writes; a new stored value beyond the bounds is InvalidReactionAmount.
-    private static GameSessionFailure PlanReaction(SessionReaction record, int stored, int delta, ReactionNpcFacts npc, ReactionPcFacts pc,
+    internal static GameSessionFailure PlanReaction(SessionReaction record, int stored, int delta, ReactionNpcFacts npc, ReactionPcFacts pc,
         bool ledByPc, bool pcLeads, out ReactionAdjustment adjustment, out SessionReaction updated)
     {
         adjustment = ReactionRules.Adjust(delta, npc, pc, ledByPc, pcLeads);

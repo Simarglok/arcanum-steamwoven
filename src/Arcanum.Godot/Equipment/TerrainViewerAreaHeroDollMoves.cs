@@ -22,16 +22,12 @@ public partial class TerrainViewerApp
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
         var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         string Back(string why) => $"{name} went back to its place ({why})";
-        var kind = InventoryItemKind(session, item);
-        if (kind is not { } itemKind || kind is { Type: SessionItemType.Gold or SessionItemType.Ammo })
-        { RenderHeroDollMove(holder, Back(kind is null ? "no facts" : "a stack is NOT READY here")); return; }
-        if (_inventoryHost.HolderItemWearable(session, item, itemKind) is not { } wearable)
-        { GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test"); RenderHeroDollMove(holder, Back("cannot be worn there")); return; }
-        // The wear rules (two-handed weapon against a shield, race and gender of an armour) refuse before anything moves, as the original's wear test does.
-        if (AreaHeroWear.Refusal(session, wearable, slot, HeroWearArt(session)) is var refusal and not EquipmentRefusal.None)
+        // The wear test (the slot, a two-handed weapon against a shield, race and gender of an armour) refuses before anything moves, coins and ammunition too, and the player reads its line.
+        var refusal = InventoryItemKind(session, item) is { } kind ? AreaLootMoves.RefusedOnHeroSlot(session, _inventoryHost, item, kind, slot, HeroWearArt(session)) : null;
+        if (refusal is not EquipmentRefusal.None)
         {
-            GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear rules: {refusal}");
-            RenderHeroDollMove(holder, Back($"cannot be worn: {refusal}"));
+            GD.Print($"ARC-UI-1925 take-wear item={item} slot={slot} refused by the wear test: {refusal?.ToString() ?? "no facts"}");
+            RenderHeroDollMove(holder, Back(refusal is null ? "no facts" : $"cannot be worn: {refusal}"));
             return;
         }
         var occupied = session.QueryEquipment().Worn.Any(entry => entry.Slot == slot);
