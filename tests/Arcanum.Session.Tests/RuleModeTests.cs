@@ -191,6 +191,8 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Interface.HeldListPressRepeats);
         Assert.IsTrue(GameRules.Original.Interface.QuantityAskedInHiddenBar);
         Assert.IsFalse(GameRules.Steamwoven.Interface.QuantityAskedInHiddenBar);
+        Assert.IsTrue(GameRules.Original.Interface.EscapeLeavesAskingShop);
+        Assert.IsFalse(GameRules.Steamwoven.Interface.EscapeLeavesAskingShop);
         // ARC-UI-2268: the dialog window's look (reply band, no diagnostic chrome, bars stay drawn) is one in both settings: no rule switch is left for it.
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => GameRules.For((RuleMode)7));
     }
