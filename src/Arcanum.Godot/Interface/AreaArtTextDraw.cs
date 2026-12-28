@@ -182,7 +182,7 @@ public sealed class AreaArtFontFace
     // The pack the HD glyphs come from now, false (and every HD cache dropped once) while Legacy draws or the pack changed.
     private bool HdPackNow(out HdPack pack)
     {
-        if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } active)
+        if (!InterfaceHd.Enabled || _hdTextTarget && AreaHdText.Original || InterfaceHd.Pack is not { } active)
         {
             if (_hdFor is not null) { _hdFor = null; _hdTextures.Clear(); _copies.Clear(); _copyScales.Clear(); }
             pack = null!;

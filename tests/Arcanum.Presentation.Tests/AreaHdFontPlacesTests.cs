@@ -44,6 +44,7 @@ public sealed class AreaHdFontPlacesTests
         Assert.AreEqual(variants, string.Join(' ', place.Variants.Select(variant => variant.Id)));
         Assert.AreEqual(place.Default, place.Variants[0].Id);
         Assert.IsTrue(place.Variants.Where(variant => variant.File is not null).All(variant => variant.OwnSteps));
+        Assert.IsTrue(place.Variants.All(variant => !variant.OwnSpace || variant.Id == place.Default), "only a default keeps a word space narrower than the original's");
     }
 
     [TestMethod]

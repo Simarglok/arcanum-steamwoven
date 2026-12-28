@@ -43,8 +43,8 @@ public partial class LauncherPanel : CanvasLayer
     internal HBoxContainer _hdZoom = null!;
     internal LauncherPages _pages = null!;
     internal readonly LauncherHdEffectsPage _effects = new();
-    internal OptionButton _hdTextFont = null!;
-    private Label _hdTextFontLabel = null!;
+    internal readonly LauncherHdFontsPage _fonts = new();
+    internal LauncherSettings _shown = LauncherSettings.Defaults;
     internal HBoxContainer _hdPack = null!;
     internal OptionButton _screen = null!;
     private HBoxContainer _screenPart = null!;
@@ -83,8 +83,6 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<int>? HdWorldZoomRequested;
     /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
     public event Action<HdScreen>? HdScreenRequested;
-    /// <summary>ARC-UI-4332: the HD text font line asked for a face (stored by Play, used from that start on).</summary>
-    public event Action<HdTextFontChoice>? HdTextFontRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
@@ -106,7 +104,6 @@ public partial class LauncherPanel : CanvasLayer
     public event Action? ResetRequested;
     public event Action? QuitRequested;
     public bool IsOpen => Visible;
-    internal void HdTextFontForSelfTest(HdTextFontChoice choice) => HdTextFontRequested?.Invoke(choice);
     internal void MonitorForSelfTest(int index) => MonitorRequested?.Invoke(_monitors.Lines[index].Choice);
     internal static string Chosen(HBoxContainer row) => row.GetChildren().OfType<Button>().FirstOrDefault(button => button is not CheckBox && button.ButtonPressed)?.Text ?? "none";
     internal void HdWorldZoomForSelfTest(int step) => HdWorldZoomRequested?.Invoke(step);
@@ -195,16 +192,6 @@ public partial class LauncherPanel : CanvasLayer
         _hd1 = MakeChoiceRow("Hd", "HD:", dark, ["Off", "On"], index => HdRequested?.Invoke(index == 1));
         _hdPack = MakeChoiceRow("HdPack", "HD pack:", dark, ["Auto", "Game", "Custom"], index => HdPackRequested?.Invoke((HdPackSourceMode)index));
         _hdZoom = MakeChoiceRow("HdWorldZoom", "World zoom:", dark, ["Auto", "1x", "2x", "3x", "4x"], index => HdWorldZoomRequested?.Invoke(index));
-        // ARC-UI-4332: the face of the HD interface's text of the original's Flare12 (art 229), a drop-down at the end of the HD pack row (a row of its own, or six buttons, did not fit 1280x800 with HD On);
-        // its items are the choices in HdTextFontChoice's order, and both children show only with HD On.
-        var fontChoices = Enum.GetValues<HdTextFontChoice>();
-        _hdTextFontLabel = new Label { Text = "HD text font:", Modulate = dark, CustomMinimumSize = new Vector2(110, 30), VerticalAlignment = VerticalAlignment.Center };
-        _hdTextFont = new OptionButton { Name = "HdTextFont", CustomMinimumSize = new Vector2(220, 30), TooltipText = "The face of the HD interface's text; applies from the next start." };
-        foreach (var choice in fontChoices) _hdTextFont.AddItem(HdTextFontChoices.Label(choice));
-        _hdTextFont.ItemSelected += index => { if (!_rendering) HdTextFontRequested?.Invoke(fontChoices[(int)index]); };
-        _hdPack.AddThemeConstantOverride("separation", 4);
-        _hdPack.AddChild(new Control { Name = "HdTextFontGap", CustomMinimumSize = new Vector2(32, 0) });
-        _hdPack.AddChild(_hdTextFontLabel); _hdPack.AddChild(_hdTextFont);
         // ARC-UI-5789: the monitor, a drop-down at the end of the HD row (a row of its own does not fit 1280x800 with HD On); hidden with one monitor.
         _monitorLabel = new Label { Text = "Monitor:", Modulate = dark, CustomMinimumSize = new Vector2(80, 30), VerticalAlignment = VerticalAlignment.Center };
         _monitor = new OptionButton
@@ -249,6 +236,7 @@ public partial class LauncherPanel : CanvasLayer
         foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
         _pages.Add("Settings", "Settings", settings, ofHd: false);
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
+        _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
         foreach (var control in new Control[] { _pages, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
         RenderUpdate();
         _dialog = new FileDialog
@@ -365,8 +353,6 @@ public partial class LauncherPanel : CanvasLayer
             foreach (var button in _hdZoom.GetChildren().OfType<Button>().Where(button => button is not CheckBox)) { button.Disabled |= zoomIndex > _hd.WorldZoomCap; zoomIndex++; }
             _effects.Set(_hd.Effects ?? HdEffects.Defaults, _busy);
             _pages.OfferHd(_hd.Hd);
-            // ARC-UI-4332: the text font is read only with HD On; the choice itself comes from the settings (Render).
-            _hdTextFont.Visible = _hdTextFontLabel.Visible = _hd.Hd;
             _screenPart.Visible = _hd.Hd;
             _screen.Select((int)_hd.Screen);
             _screen.Disabled = _busy;
@@ -416,7 +402,7 @@ public partial class LauncherPanel : CanvasLayer
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;
             _skipStartupMovies.ButtonPressed = screen.Settings.SkipStartupMovies;
             _lookForUpdates.ButtonPressed = screen.Settings.LookForUpdates;
-            _hdTextFont.Select((int)screen.Settings.HdTextFont); _hdTextFont.Disabled = _monitor.Disabled = screen.Busy;
+            _shown = screen.Settings; _monitor.Disabled = screen.Busy;
             _debugMode.ButtonPressed = screen.Settings.DebugMode;
             _busy = screen.Busy;
             _canPlay = screen.CanPlay;

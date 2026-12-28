@@ -125,10 +125,10 @@ public sealed class LauncherScreen
     /// <summary>The newer build to remember; stored by the host at once, and kept here so that Play does not write an older memory. (ARC-DEV-6423)</summary>
     public void SetFoundUpdate(LauncherFoundUpdate? found) => Settings = Settings with { FoundUpdate = found };
 
-    /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by Play and used from that start on.</summary>
+    /// <summary>ARC-UI-4332: the font of the HD interface's text (Alegreya SemiBold by default), stored by the host at once.</summary>
     public void SetHdTextFont(HdTextFontChoice choice) { Settings = Settings with { HdTextFont = choice }; Notice = null; }
 
-    /// <summary>The HD font of one place of the interface (<see cref="AreaHdFontPlaces"/>); its default is stored as no choice. (ARC-UI-6554)</summary>
+    /// <summary>The HD font of one place of the interface (<see cref="AreaHdFontPlaces"/>); its default is stored as no choice. Stored by the host at once. (ARC-UI-6554)</summary>
     public void SetHdPlaceFont(int art, string variant)
     {
         var place = AreaHdFontPlaces.Standard.FirstOrDefault(place => place.Art == art) ?? throw new ArgumentOutOfRangeException(nameof(art));
@@ -136,6 +136,9 @@ public sealed class LauncherScreen
         Settings = Settings with { HdPlaceFonts = Settings.HdPlaceFonts.With(art, variant == place.Default ? null : variant) };
         Notice = null;
     }
+
+    /// <summary>Every font of the HD interface back to its default; nothing else changes. (ARC-UI-6532)</summary>
+    public void ResetHdFonts() { Settings = Settings with { HdTextFont = HdTextFontChoices.Default, HdPlaceFonts = LauncherPlaceFonts.Standard }; Notice = null; }
 
     /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
     public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
@@ -159,9 +162,9 @@ public sealed class LauncherScreen
         return Settings.WithGameFolder(Folder!);
     }
 
-    /// <summary>Every setting but the monitor (ARC-UI-5789) back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
+    /// <summary>Every setting but the monitor (ARC-UI-5789) and the HD fonts (ARC-UI-6532) back to its default; the host writes the defaults over the file (<see cref="LauncherSettingsFile.Reset"/>)
     /// and reports with <see cref="ResetDone"/>. The shown folder stays, to be stored again by Play.</summary>
-    public LauncherSettings Reset() => Settings = LauncherSettings.DefaultsKeeping(Settings.Display.Monitor);
+    public LauncherSettings Reset() => Settings = LauncherSettings.DefaultsKeeping(Settings);
 
     /// <summary>ARC-DEV-074: no <c>innoextract</c> on this machine; the install option cannot start (nothing was picked yet).</summary>
     public void InstallToolMissing()
