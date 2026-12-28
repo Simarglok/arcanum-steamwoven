@@ -58,4 +58,21 @@ public sealed class InterfaceResampleTests
         Assert.IsNull(InterfaceResample.WholePixels(100, 29, 0, 29, 29, 52), "drawn at another size than the copy");
         Assert.IsNull(InterfaceResample.WholePixels(100, .1, 0, .05, 29, 52), "nothing of it is left");
     }
+
+    [TestMethod]
+    public void A_part_of_a_frame_is_taken_from_the_copy_by_each_axis()
+    {
+        // The left pane of the inventory: 442 x 400, its copy rounded across only.
+        foreach (var scale in new[] { 1.28, 1.8, 2.4 })
+        {
+            var (width, height) = InterfaceResample.PixelSize(442, 400, scale);
+            Assert.AreNotEqual((double)width, 442 * scale);
+            var (across, whole) = InterfaceResample.CopyPart(0, 442, 442, width);
+            Assert.AreEqual((0, width), (across, whole));
+            // The row of the original at the pane's bottom is the copy's own row there; by the width's ratio it was up to 0.19 units off.
+            var (row, one) = InterfaceResample.CopyPart(372, 1, 400, height);
+            Assert.AreEqual(372 * scale, row, 1e-6, $"scale {scale}");
+            Assert.AreEqual(scale, one, 1e-6);
+        }
+    }
 }

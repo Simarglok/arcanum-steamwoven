@@ -296,11 +296,11 @@ public static class InterfaceHd
     /// <summary>Raised on the main thread when a worker has finished with a frame.</summary>
     internal static event Action<AreaInterfaceFrame>? CopyMade;
 
-    /// <summary>The biggest finished copy of a frame, at whatever scale; null when there is none.</summary>
+    /// <summary>The biggest finished copy of a frame in its own colours, at whatever scale; null when there is none.</summary>
     internal static DirectFrameEntry? ReadyCopy(AreaInterfaceFrame frame, HdPack pack)
     {
         lock (DirectFrames)
-            return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && e.Pixels is not null).MaxBy(e => e.Scale) : null;
+            return DirectFrames.TryGetValue(frame, out var entries) ? entries.Where(e => ReferenceEquals(e.Pack, pack) && !e.Failed && !e.Grey && e.Pixels is not null).MaxBy(e => e.Scale) : null;
     }
 
     /// <summary>The bytes of a frame's finished copies.</summary>
@@ -501,7 +501,7 @@ public static class InterfaceHd
 /// texture, the tile case and the bitmap fonts keep the parent's Nearest. The mip chain costs about a third more memory per decoded HD frame, and
 /// a magnification above 4× would now be soft rather than nearest.</para>
 /// <para>At a whole scale that is a level of the chain (1 and 2 of a 4× pack) a worker makes that one level the same way and it draws alone, byte for byte what the chain
-/// showed; a texture drawn at another size than its own keeps the chain (<see cref="KeepsChain"/>). (ARC-RENDER-5636)</para>
+/// showed; a texture drawn at half its size has a copy for that (<see cref="HalfSize"/>). (ARC-RENDER-5636, ARC-RENDER-3085)</para>
 /// <para>ARC-RENDER-3002: at a fractional device scale below the pack's (a view's claimed scale source) a plain frame is resampled once per
 /// scale with the area filter on a worker (<see cref="InterfaceHd.DirectFor"/>) and drawn 1:1 from that copy; the mip chain it replaces is freed. Other whole scales, scales
 /// from the pack's up, art-font canvases and textures with no claimed scale keep the trilinear draw.</para>
@@ -550,9 +550,9 @@ public partial class HdInterfaceTexture : Texture2D
     /// <summary>An item's picture: the way from the drawing control's units to device pixels, null when it is on no screen. Its copy is drawn on whole device pixels, so it is not filtered a second time.</summary>
     internal Func<Transform2D?>? DeviceSource { get; set; }
 
-    /// <summary>Set on a texture that needs the whole mip chain where one level of it would do for a draw at its own size (scales 1 and 2 of a 4× pack): it is also drawn at another
-    /// size. (ARC-RENDER-5636)</summary>
-    internal bool KeepsChain { get; set; }
+    /// <summary>Set for a draw at half the size its window claims: where that scale has a level of the mip chain of its own (1 and 2 of a 4× pack) the copy is made for the half of it, the picture the whole chain
+    /// showed there; elsewhere the claimed scale's copy draws as before. (ARC-RENDER-3085)</summary>
+    internal bool HalfSize { get; set; }
 
     /// <summary>True while a worker makes the copy the last draw asked for and nothing in HD draws yet.</summary>
     internal bool CopyPending => _areaPending;
@@ -695,9 +695,9 @@ public partial class HdInterfaceTexture : Texture2D
     {
         _areaPending = false;
         // Only a view that claims its device scale: a texture with no claim may be drawn at any scale, and a copy for the wrong one is blurrier than the mip chain.
-        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale
-            || KeepsChain && !AreaFirst && InterfaceHd.MipLevel(scale, pack.Scale) > 0) { DropArea(); return null; }
+        if (ScaleSource is not { } source || (AreaFirst ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : InterfaceHd.DirectScale(source(), pack.Scale)) is not { } scale) { DropArea(); return null; }
         var real = (double)source();
+        if (HalfSize && !AreaFirst && InterfaceHd.MipLevel(scale, pack.Scale) > 0) (scale, real) = (scale / 2, real / 2);
         // Settled: the copy of this pack and scale is uploaded, so the draw takes no lock and no lookup.
         if (_areaCanvas is not null && _areaFrom is { } held && ReferenceEquals(held.Pack, pack) && held.Scale == scale && !held.Failed)
         {
@@ -713,7 +713,7 @@ public partial class HdInterfaceTexture : Texture2D
             // Still resampling: an earlier scale's copy keeps drawing, stretched into the same Legacy rectangle, until the new one is ready.
             if (_areaCanvas is null)
             {
-                if (!ItemPicture || InterfaceHd.ReadyCopy(_frame, pack) is not { } other) { _areaPending = true; return null; }
+                if (!(ItemPicture || HalfSize) || InterfaceHd.ReadyCopy(_frame, pack) is not { } other) { _areaPending = true; return null; }
                 Take(other, exact: false);
             }
         }
@@ -779,9 +779,13 @@ public partial class HdInterfaceTexture : Texture2D
     {
         var hd = Active();
         NoteDraw();
-        // An item's copy is rounded to whole pixels on each side by itself.
-        var ratio = hd is not null && ItemPicture && _area is { } copy ? new Vector2(_activeRatio, (float)copy.GetHeight() / Math.Max(1, _frame.Height)) : new Vector2(_activeRatio, _activeRatio);
-        var source = hd is null ? srcRect : new Rect2(srcRect.Position * ratio, srcRect.Size * ratio);
+        var source = hd is null ? srcRect : new Rect2(srcRect.Position * _activeRatio, srcRect.Size * _activeRatio);
+        if (hd is not null && _area is { } copy && ReferenceEquals(hd, _areaCanvas))
+        {
+            var (x, width) = InterfaceResample.CopyPart(srcRect.Position.X, srcRect.Size.X, _frame.Width, copy.GetWidth());
+            var (y, height) = InterfaceResample.CopyPart(srcRect.Position.Y, srcRect.Size.Y, _frame.Height, copy.GetHeight());
+            source = new((float)x, (float)y, (float)width, (float)height);
+        }
         var drawn = rect;
         // The clip ends half a texel inside the part. In the 4× chain that is an eighth of a pixel and bound nothing; in one level it is the middle of the last pixel, which its rounding moves.
         var level = _areaFrom is { Level: > 0 } && ReferenceEquals(hd, _areaCanvas);

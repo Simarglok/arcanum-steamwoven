@@ -307,7 +307,7 @@ public partial class AreaInventoryGridArea : Control
         foreach (var texture in look.Textures)
         {
             if (texture is not HdInterfaceTexture hd) continue;
-            hd.ScaleSource = _deviceScale;
+            (hd.ScaleSource, hd.HalfSize) = (_deviceScale, false);
             if (_watched.Add(hd)) hd.Changed += _onTextureChanged;
         }
     }
@@ -1152,7 +1152,7 @@ public partial class AreaInventoryGridArea : Control
             else if (service.Image is { } image && look.Art.GetValueOrDefault(image) is { } picture)
             {
                 var (ix, iy, iw, ih) = AreaServiceArtLayout.ImageRect(picture.GetWidth(), picture.GetHeight());
-                if (picture is HdInterfaceTexture halved) halved.KeepsChain = true; // drawn at half its size
+                if (picture is HdInterfaceTexture halved) halved.HalfSize = true;
                 DrawTextureRect(picture, Scaled(ix, iy, iw, ih), false);
             }
             // ARC-UI-2795 (exe 0x576520): the quote line is font 0x682C74 (art 229, white).
