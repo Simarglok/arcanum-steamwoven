@@ -301,6 +301,13 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     FollowConsent IRaisedFollowerPort.Asks(string entity, string leader, NpcLeaderUnwaitFacts facts) => NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted, entity);
     void IRaisedFollowerPort.JoinHeroAgain(string entity) => JoinHeroAgain(_party.Get(entity), forced: false);
     void IRaisedFollowerPort.JoinNpcLeaderAgain(string entity) => RejoinNpcLeader(entity, forced: false);
-    void IRaisedFollowerPort.LoseHero(string entity) => DisbandHeroFollower(entity);
-    void IRaisedFollowerPort.LoseNpcLeader(string entity) => LeaveNpcLeader(entity);
+    void IRaisedFollowerPort.LoseLeader(string entity)
+    {
+        var current = _party.Get(entity);
+        if (current.WaitBit) CancelWaitTimers(entity);
+        _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
+        _party.RemoveNpcLed(entity);
+        DropConcealmentOfSubtree(entity); ClearNoAttackOnLeave(entity); ClearTempusFugitOnLeave(entity); // What the leave at its death took.
+        NoteLeaderCleared(entity);
+    }
 }

@@ -60,9 +60,9 @@ public sealed class SessionSpellCasterRaiseTests
     }
 
     // The component on its target as a run's BEGIN applies it: the hero the source and parent.
-    private static void Heal(SessionSpellCaster caster)
+    private static void Heal(SessionSpellCaster caster, string healer = Hero)
     {
-        var hero = caster.RunObject(Hero)!;
+        var hero = caster.RunObject(healer)!;
         var to = caster.RunObject(Npc)!;
         var run = new SpellRun(0, 3, SpellRunAction.Begin, hero, hero, HeroTile, to, NpcTile, null, SpellRunFlags.Active);
         caster.Apply(run, 0, new(to, NpcTile));
@@ -92,6 +92,20 @@ public sealed class SessionSpellCasterRaiseTests
         Heal(caster);
         Assert.AreEqual(1, asked);
         Assert.IsFalse(Dead(owner, target));
+    }
+
+    [TestMethod]
+    [DataRow(Hero, 70)]
+    [DataRow(Npc, 40)]
+    public void The_raise_names_its_healer_so_only_the_heros_lifts_the_reaction(string healer, int reaction)
+    {
+        var (owner, caster, _) = Session(Spell(SpellDamageFlags.Raise | SpellDamageFlags.Full), dead: true);
+        using var _2 = owner;
+        var npc = new Arcanum.Simulation.Reaction.ReactionNpcFacts(40, Arcanum.Data.Characters.CharacterRace.Human, false, false);
+        var pc = new Arcanum.Simulation.Reaction.ReactionPcFacts(Arcanum.Data.Characters.CharacterRace.Human, 0, 0, [], [], [], false);
+        owner.RaisedFollowers.Bind(_ => new((npc, pc), null, null), null);
+        Heal(caster, healer);
+        Assert.AreEqual(reaction, owner.QueryReaction(Npc, npc, pc).View!.Effective);
     }
 
     [TestMethod]

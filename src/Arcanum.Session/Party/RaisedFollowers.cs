@@ -19,11 +19,11 @@ internal interface IRaisedFollowerPort
     /// <summary>The unforced follow check with the follower limit, the NPC itself and the dead not counted: under the hero, and under its NPC leader.</summary>
     FollowConsent Asks(string entity, PartyConsentFacts hero);
     FollowConsent Asks(string entity, string leader, NpcLeaderUnwaitFacts facts);
-    /// <summary>The unforced join under the leader it has, and the loss of that leader. The caller counts the change.</summary>
+    /// <summary>The unforced join under the leader it has. The caller counts the change.</summary>
     void JoinHeroAgain(string entity);
     void JoinNpcLeaderAgain(string entity);
-    void LoseHero(string entity);
-    void LoseNpcLeader(string entity);
+    /// <summary>The leader's handle is cleared without a leave (0x45DE50): the host hears of no interrupt, so what the NPC does goes on. The caller counts the change.</summary>
+    void LoseLeader(string entity);
 }
 
 /// <summary>
@@ -72,13 +72,9 @@ public sealed class RaisedFollowers
             if (facts.Hero is { } hero && Enum.IsDefined(hero.PcPersuasion)) asked = _session.Asks(entity, hero with { Reaction = reaction ?? hero.Reaction, OtherLeaderCharisma = null });
         }
         else if (_party.NpcLed.TryGetValue(entity, out var link) && facts.NpcLeader is { } side && Enum.IsDefined(side.LeaderPersuasion)) asked = _session.Asks(entity, link.Leader, side);
-        switch (asked == FollowConsent.Accepted, ledByHero)
-        {
-            case (true, true): _session.JoinHeroAgain(entity); break;
-            case (true, false): _session.JoinNpcLeaderAgain(entity); break;
-            case (false, true) when asked is not null: _session.LoseHero(entity); break;
-            case (false, false) when asked is not null: _session.LoseNpcLeader(entity); break;
-        }
+        if (asked is not (null or FollowConsent.Accepted)) _session.LoseLeader(entity);
+        else if (asked is not null && ledByHero) _session.JoinHeroAgain(entity);
+        else if (asked is not null) _session.JoinNpcLeaderAgain(entity);
         if (changed || asked is not null) _core.Revise();
         if (!ledByHero || asked is not { } reason || reason == FollowConsent.Accepted) return;
         try { _refused?.Invoke(entity, reason); }

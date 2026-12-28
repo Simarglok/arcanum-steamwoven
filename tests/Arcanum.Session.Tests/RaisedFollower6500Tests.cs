@@ -180,6 +180,24 @@ public sealed class RaisedFollower6500Tests
         CollectionAssert.AreEqual(new[] { Virgil, Sogg }, Order(owner));
     }
 
+    // The original clears the leader's handle alone (0x45DE50): no leave, so no interrupt of what the NPC does.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_refusal_tells_the_host_of_no_leave(bool underNpc)
+    {
+        using var owner = Hero();
+        Bind(owner, () => Facts(npcLevel: 6, leader: new(PersuasionTraining.None, 0, 5, 0, new(-1000, 2001, 2001, 30), 0, 1, false, false, 5)));
+        if (underNpc) Changed(owner.ForceJoinLeader(owner.Version, Virgil, Boss).Disposition);
+        else Join(owner, Virgil);
+        Kill(owner, Virgil);
+        var told = new List<SessionConcealmentCall>();
+        owner.ConcealmentNotice = told.AddRange;
+        Raise(owner, Virgil);
+        Assert.IsNull(owner.QueryLeader(Virgil));
+        CollectionAssert.AreEqual(new[] { new SessionConcealmentCall(Virgil, null, LeaderCleared: true) }, told);
+    }
+
     [TestMethod]
     public void A_heal_of_a_living_companion_asks_nothing()
     {

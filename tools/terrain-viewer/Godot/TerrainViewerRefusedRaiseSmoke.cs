@@ -8,8 +8,8 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // Native observation of a refused raise (ledger R6500-1, R6500-2; stage follow-town, last): the companion dies, others of the town fill the party, and the hero raises it. It stands there free, outside the group, run by the AI
-    // host; under the Original rules it says nothing, under Steamwoven the line of the follower limit. ARC_REFUSED_RAISE_CAPTURE (a path prefix) saves both views; they stay local.
+    // Native observation of a refused raise (ledger R6500-1, R6500-2; stage follow-town, last): the companion dies, others of the town fill the party, and the hero raises it. It stands there free: the group, which
+    // moves the free ones that stand off their map data's cell too, holds it as one that does not follow; under the Original rules it says nothing, under Steamwoven the line of the follower limit. ARC_REFUSED_RAISE_CAPTURE (a path prefix) saves both views; they stay local.
     private async Task CheckRefusedRaiseSmokeAsync(string entity)
     {
         static void Require(bool value, string why)
@@ -44,8 +44,8 @@ public partial class ViewerToolsApp
                 Require(session.QueryCompanion(entity).Standing == CompanionStanding.Free, $"{mode}: the full party refuses it");
                 Require(mode == RuleMode.Original ? said.Count == 0 : said.SequenceEqual([new LoyaltyLines(2700, 2799)]), $"{mode}: what it said: {string.Join(",", said)}");
                 SyncAreaCombatBodies();
-                Require(_areaCompanions?.Companions.All(c => c.Entity != entity) == true, $"{mode}: it is no companion of the group");
-                Require(AreaAiHostNow() is { } now && now.Tile(entity) is not null && !now.RunCompanions.Contains(entity), $"{mode}: the AI host runs it as a free NPC");
+                Require(session.QueryParty().Followers.All(f => f.Entity != entity), $"{mode}: the party order does not hold it");
+                Require(AreaAiHostNow() is { } now && now.Tile(entity) is not null && now.Leader(entity) is null, $"{mode}: the AI host has it, without a leader");
                 if (capture is not { Length: > 0 }) continue;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
