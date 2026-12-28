@@ -85,6 +85,7 @@ public sealed class SoleOwnerReleaseTests
         Assert.AreEqual("_image,_lightImage", string.Join(',', KeptUpdates("_texture.Update(_image); _texture!.Update(_lightImage!); texture.Update(image);")));
     }
 
+    // Sees only a field given by its own name (_name); a local alias, this._name or _name.Value is not seen.
     private static IEnumerable<string> KeptUpdates(string source) => Regex.Matches(source, @"\.Update\((_\w+)!?\)").Select(match => match.Groups[1].Value);
 
     // One member at a time: a name is a fault when the member both gives it to a texture (or to the transition panel, which makes one)
