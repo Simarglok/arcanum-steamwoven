@@ -70,6 +70,19 @@ public sealed class HeroGiveSpellTests
         CollectionAssert.AreEqual(WornSteps, steps.Calls, string.Join(", ", steps.Calls));
     }
 
+    // The lift of a throw is the same removal (0x466E00); its steps come after the move here.
+    [TestMethod]
+    public void A_worn_item_thrown_leaves_with_its_unwear_and_its_removal()
+    {
+        using var owner = Wearing(out var steps);
+        var throwing = new SessionHeroThrow(Coat, new(Kit[1].Kind, false, []), owner.QueryActor().Cell);
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, owner.ThrowHeroItem(owner.Version, throwing).Failure, "without executors it stays worn");
+        var thrown = owner.ThrowHeroItem(owner.Version, throwing with { ItemTriggers = steps });
+        Assert.AreEqual(GameSessionDisposition.Changed, thrown.Disposition, $"{thrown.Failure}");
+        CollectionAssert.AreEqual(new[] { $"unwear {Coat} {SessionSpellCaster.Hero} worn=False", $"remove {Coat} {SessionSpellCaster.Hero} worn=False" }, steps.Calls, string.Join(", ", steps.Calls));
+        Assert.AreEqual(0, owner.QueryEquipment().Worn.Count);
+    }
+
     [TestMethod]
     public void A_refused_sale_runs_no_step()
     {

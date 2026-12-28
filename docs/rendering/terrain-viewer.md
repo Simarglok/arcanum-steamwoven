@@ -775,8 +775,8 @@ NOT VERIFIED: original pixel parity (per-pixel alpha rounding, the `>>8` blend, 
 lerp of a mirrored wall, stippled blending when the original's translucency setting
 is not constant alpha), the original's head-of-list order for a tile holding two
 walls (the area's same-tile order is used; it does not occur in the cave), walls of
-the exterior (there are none in the admitted core), roofs (the original also hides a
-faded wall under a faded roof; the cave has no roofs), click-through of faded walls,
+the exterior (there are none in the admitted core), roofs (the original leaves out a
+faded wall under a faded roof, [R5784-2](../research/ledger/ARC-RES-5784.md), #6486), click-through of faded walls,
 and whether the original recalculates on the committed tile or at another point of a
 step.
 

@@ -615,7 +615,7 @@ and for a true result), slot 15 the goal's finish function.
 Anomalies: none. Implemented by ARC-RENDER-040 in both rule modes (`DyingAnimationRules`, Simulation): DA2's fall test
 (`LiesFallen`), DA3 (`Start`, `Delay`), DA4 and DA5 (`Frame`, `EndMs`), so the AREA viewer plays an NPC's dying animation and its
 knockdown fall and leaves the pool of blood when the dying goal ends. A body lying when the map and session are first shown holds
-its last frame (the kill's own last-frame path for a loaded game, BP1). R5781-1 is built for NPCs by ARC-COMBAT-5781 and for the hero by ARC-COMBAT-6322, in both rule modes. Not modelled: the dying sounds (DA3), the action-frame flag,
+its last frame (the kill's own last-frame path for a loaded game, BP1). R5781-1 is built for NPCs by ARC-COMBAT-5781 and for the hero by ARC-COMBAT-6322, in both rule modes. The dying sounds (DA3) are built by ARC-DEV-296 and, for the hero, [R5784-3](ARC-RES-5784.md). Not modelled: the action-frame flag,
 the missing-art choice of slot 5 (the viewer's pose read keeps the fall for a missing bloody death, MA1), the finish's tile test
 (DA6), a kill between a push's start and its first step (refused in the original, R5781-1's 5 ms), and the delay's queue unit (0x423C80, not read; the delay is taken in milliseconds, as BP5). The hero plays the kill's dying
 animation too (ARC-COMBAT-1793).
