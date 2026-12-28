@@ -520,7 +520,7 @@ public partial class AreaCharacterSheetArtView : Control
                 var over = HitAt(motion.Position);
                 int? region = over is { } hit ? MessageOf(hit) : AreaCharacterSheetArtLayout.RegionAt(motion.Position.X, motion.Position.Y);
                 // The message window shows a hover entry only when nothing was stored in the last 3 s (ML2), so the text is written again on each
-                // move over a region, as the bars' hover is (GameBarHover); leaving it takes the text away.
+                // move over a region; leaving it takes the text away.
                 if (region is not null || region != _region) HoverChanged?.Invoke(region);
                 if (over == _hovered && region == _region) break;
                 (_hovered, _region) = (over, region);

@@ -3292,14 +3292,14 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   pointer shows art 498 (`Cursor_UP`), over the lower art 499 (`Cursor_DWN`), at every history position, in place of the gauntlet or
   battle cursor and not while an item is held. No wheel or key scrolls it. The history is emptied by a load (open: #4870) and survives
   a map change. Owner look check: the arrows in a play session (separate, not a gate).
-- **Button names.** The pointer entering a bar button and every move while it is there write the button's name
+- **Button names.** Each rest of the pointer over a bar button (36 ms without a move, [R6452](../research/ledger/ARC-UI-6452.md)) writes the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
-  no entry was stored in the last 3 s (real time). Leaving the button takes the name away. The original writes it only when the pointer has rested 36 ms ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
+  no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
 - **Panes.** While Spells (the spell pane, `M`) or Skills is down the window belongs to that pane and draws nothing of the log
   (since ARC-UI-053 the spell pane is drawn there as the original's bar mode 1, with its art, college buttons and spell icons:
   [spell pane](../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053), and since ARC-UI-1113 the skill pane as bar mode 2: [skill pane](../world/spell-cast-host.md#the-skill-pane-in-the-bottom-strip-arc-ui-1113)). A new stored entry puts the
-  window back in the message mode, and the next pointer move over the bottom strip (x 10–790, y 441–590) gives it back to the
-  pane whose button is still down; a pointer move above the strip gives the spells or skills pane's window to the log (not the
+  window back in the message mode, and the pointer's next rest over the bottom strip (x 10–790, y 441–590) gives it back to the
+  pane whose button is still down; a rest above the strip gives the spells or skills pane's window to the log (not the
   weapon's spells), as the original's panes own the window only while the pointer is over the strip; the button going up
   returns the window to the log. The viewer shows the weapon button and the weapon's spells in the diagnostic pane above the strip
   with Spells down, and treats them as the original's separate weapon mode while they are open (no return above the strip).

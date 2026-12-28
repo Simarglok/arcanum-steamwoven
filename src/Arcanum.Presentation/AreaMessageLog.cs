@@ -168,11 +168,11 @@ public sealed class AreaMessageLog
         Shown = Viewed;
     }
 
-    /// <summary>A pointer move at (<paramref name="x"/>, <paramref name="y"/>) on the 800×600 screen: inside the bottom strip's area a
+    /// <summary>The pointer rested (<see cref="Hud.PointerRest"/>) at (<paramref name="x"/>, <paramref name="y"/>) on the 800×600 screen: inside the bottom strip's area a
     /// pane whose button is still down takes the window back from the message mode (0x54B70B); above the strip the spells or skills
     /// pane gives the window to the message mode (0x54B7C0; not the weapon's spells, <paramref name="weaponPane"/>). True when the
     /// window changed.</summary>
-    public bool PointerMoved(int x, int y, bool paneButtonDown, bool weaponPane = false)
+    public bool PointerRested(int x, int y, bool paneButtonDown, bool weaponPane = false)
     {
         if (Refuses?.Invoke() == true) return false;
         if (y < PaneReturnTop)

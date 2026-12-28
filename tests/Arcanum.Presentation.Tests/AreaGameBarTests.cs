@@ -46,7 +46,7 @@ public sealed class AreaGameBarTests
     {
         var bar = new AreaGameBar();
         var enter = bar.Enter(AreaBarButton.Character);
-        Assert.IsTrue(enter.HoverChanged); Assert.AreEqual(1005, enter.HoverMessage); Assert.AreEqual(0, enter.Sounds.Count, "no hover sound (GB6)");
+        Assert.AreSame(AreaBarEffect.None, enter, "the entering writes nothing (R6445-5) and has no sound (GB6)"); Assert.AreEqual(1005, bar.HoverMessage, "the name a rest writes");
         Assert.AreEqual(AreaBarButtonLook.Hovered, bar.Look(AreaBarButton.Character));
         var press = bar.Press(AreaBarButton.Character);
         CollectionAssert.AreEqual(new[] { 3000 }, press.Sounds.ToArray()); Assert.IsNull(press.Act);
@@ -55,7 +55,7 @@ public sealed class AreaGameBarTests
         CollectionAssert.AreEqual(new[] { 3001 }, release.Sounds.ToArray()); Assert.AreEqual(AreaBarButton.Character, release.Act);
         Assert.AreEqual(AreaBarButtonLook.Hovered, bar.Look(AreaBarButton.Character));
         var exit = bar.Exit(AreaBarButton.Character);
-        Assert.IsTrue(exit.HoverChanged); Assert.IsNull(exit.HoverMessage); Assert.IsNull(bar.HoverMessage);
+        Assert.IsTrue(exit.HoverCleared); Assert.IsNull(bar.HoverMessage);
     }
 
     [TestMethod]
@@ -65,13 +65,13 @@ public sealed class AreaGameBarTests
         var bar = new AreaGameBar { Refuses = () => refused };
         foreach (var spec in AreaGameBarLayout.Buttons.Append(AreaGameBarLayout.ClockSpec))
         {
-            Assert.IsNull(bar.Enter(spec.Button).HoverMessage, $"{spec.Button}: no hover name");
+            bar.Enter(spec.Button); Assert.IsNull(bar.HoverMessage, $"{spec.Button}: no hover name");
             var press = bar.Press(spec.Button);
             var release = bar.Release(spec.Button);
             Assert.IsNull(press.Act, $"{spec.Button} press"); Assert.IsNull(release.Act, $"{spec.Button} release");
             CollectionAssert.AreEqual(spec.Silent ? [] : spec.Kind == AreaBarButtonKind.Push ? new[] { 3000, 3001 } : [3000], press.Sounds.Concat(release.Sounds).ToArray(), $"{spec.Button} sounds");
             Assert.IsNull(bar.Held);
-            Assert.IsTrue(bar.Exit(spec.Button).HoverChanged, $"{spec.Button}: the leave still clears");
+            Assert.IsTrue(bar.Exit(spec.Button).HoverCleared, $"{spec.Button}: the leave still clears");
         }
         // The Spells and Skills pair stays as it was, either way.
         bar.SetOn(AreaBarButton.Skills, true);
@@ -102,6 +102,28 @@ public sealed class AreaGameBarTests
         Assert.AreSame(AreaBarEffect.None, bar.Release(null));
         Assert.IsNull(bar.Held);
         Assert.AreSame(AreaBarEffect.None, bar.Release(AreaBarButton.Inventory), "nothing held");
+    }
+
+    [TestMethod]
+    public void A_button_come_onto_during_a_hold_takes_the_pointer_with_the_first_move_after_the_release()
+    {
+        var bar = new AreaGameBar();
+        void DragTo(AreaBarButton to) { bar.Enter(AreaBarButton.Inventory); bar.Press(AreaBarButton.Inventory); bar.Exit(AreaBarButton.Inventory); bar.Enter(to); }
+        DragTo(AreaBarButton.Logbook);
+        Assert.AreSame(AreaBarEffect.None, bar.Moved()); Assert.IsNull(bar.Hovered, "still held");
+        bar.Release(null);
+        Assert.IsNull(bar.Hovered, "the release posts no enter (0x538220)");
+        bar.Moved();
+        Assert.AreEqual(AreaBarButton.Logbook, bar.Hovered); Assert.AreEqual(1004, bar.HoverMessage);
+        bar.Exit(AreaBarButton.Logbook);
+        DragTo(AreaBarButton.Clock); bar.Release(null);
+        Assert.IsTrue(bar.Moved().WritesClock); Assert.IsFalse(bar.Moved().WritesClock, "once");
+        bar.Exit(AreaBarButton.Clock);
+        // Left again before the release, or forgotten with the bars: nothing is made up for.
+        DragTo(AreaBarButton.Logbook); bar.Exit(AreaBarButton.Logbook); bar.Release(null); bar.Moved();
+        Assert.IsNull(bar.Hovered);
+        DragTo(AreaBarButton.Logbook); bar.Reset(); bar.Moved();
+        Assert.IsNull(bar.Hovered);
     }
 
     [TestMethod]
@@ -138,7 +160,7 @@ public sealed class AreaGameBarTests
         Assert.IsNull(bar.Held); Assert.IsNull(bar.Hovered); Assert.IsNull(bar.HoverMessage);
         Assert.IsTrue(bar.IsOn(AreaBarButton.Spells));
         Assert.AreEqual(AreaBarButtonLook.Idle, bar.Look(AreaBarButton.Character));
-        Assert.AreEqual(1004, bar.Enter(AreaBarButton.Logbook).HoverMessage, "nothing held any more");
+        bar.Enter(AreaBarButton.Logbook); Assert.AreEqual(1004, bar.HoverMessage, "nothing held any more");
     }
 
     [TestMethod]
