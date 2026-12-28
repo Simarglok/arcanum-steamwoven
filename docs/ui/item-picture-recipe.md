@@ -191,8 +191,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Leather armour, part 1 ([#6189](https://github.com/Simarglok/arcanum-steamwoven/issues/6189)) | 16: 9 drawn, 7 by rule | none |
 | Leather armour, part 2 ([#6190](https://github.com/Simarglok/arcanum-steamwoven/issues/6190)) | 16 and a second colour of 12: 10 drawn, the rest by rule | none |
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
-| Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the pistol chassis 9045 and the broken flintlock 9117 refused, not drawn | none |
-| Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn | none |
+| Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 
 Common to the first three groups:
 
@@ -256,8 +256,8 @@ Helmets, hats, glasses, boots, shields and gloves:
 
 Machine and gun parts, gems and ores:
 
-- **Requests**: 45, one of them cut off by the limit; 9030 and seven stones were drawn more than once.
-- **Moderation** refused two gun parts, 9045 and 9117, though nothing in them can be fired; the magazine, barrels and springs passed. They wait for another service.
+- **Requests**: 45, one of them cut off by the limit; four parts and ten stones were asked for more than once.
+- **Moderation** refused two gun parts, 9045 and 9117, though nothing in them can be fired; the magazine, barrels and springs passed. They wait for another service in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367).
 - **Count the parts in the words**: teeth, pipes, turns, studs and spokes with their number. The words of the engine 9007 said eight pipes where the original has six, and the painter followed the words.
 - **A cut gem is a body, not a painted surface.** Flat facets, each with an even tone, came out as cloudy glass, then as coloured planes, and the owner refused both. The words that passed (surface `cut-gem`): one looks into the stone, the facets of the far side show through the front ones as sharp splinters, nearly black beside nearly white, deepest in the depth, and no brush stroke is visible.
 - **Raw gems** (surface `rough-gem`) have big break faces with hard edges, a matt crust beside clear glass and cracks inside. The arrow of light on the originals is named as a lit facet and the ridge that leaves it; "a gleam" gave a drawn arrow. Without "no hatching, not brushed metal" the diamond came as brushed steel.

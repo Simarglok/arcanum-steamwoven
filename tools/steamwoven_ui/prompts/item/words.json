@@ -1890,7 +1890,7 @@
   "inventory:i_chrystal_ball.art": {
    "subject": "a crystal ball of dark smoked crystal with a violet and blue glow and small sparks inside",
    "details": "the whole ball dark grey at its edge, clear and deep; in its upper middle a cloud of violet that is sky blue at its left; two round white sparks side by side above the blue patch; one large white spark in the middle and a softer grey-white one at the left of it; a group of five or six small white and pale blue sparks just below the middle; two soft grey lights at the upper right; a loose row of tiny pale dots below; one soft teal reflection near the lower right edge; the sparks are lights in the depth, not holes and not stars with rays.",
-   "surface": "facets"
+   "surface": "glass"
   },
   "inventory:gem_rough_saphire.art": {
    "subject": "a raw uncut sapphire crystal, a broken water-worn piece of deep blue transparent corundum",
