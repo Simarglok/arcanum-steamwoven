@@ -319,6 +319,12 @@ public sealed record CombatAnomalyProfile
     /// </summary>
     public bool WindowJumpPassesTraps { get; init; }
 
+    /// <summary>
+    /// A paralysed or stoned NPC whose walk meets a closed door on its next step still opens it, and waits at a critter that stands on that step, before the refused step ends its walk (ledger R5882-4, 0x4270B0, 0x4272E0,
+    /// 0x4284F0). Original keeps it; in Steamwoven the walk ends at once with the door closed, for who cannot move opens no door. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool HeldWalkerOpensDoor { get; init; }
+
     /// <summary>Doubtful behaviour (ledger R6356-4): a projectile gets the wading flag of each tile it flies over (0x43E770, 0x444270), so an arrow, a thrown item or a spell missile
     /// drops 15 pixels with see-through lowest rows where its line crosses water and rises again behind it. Steamwoven: what flies does not wade.</summary>
     public bool ProjectileWades { get; init; }
@@ -377,6 +383,7 @@ public sealed record CombatAnomalyProfile
         WindowJumpEndsOrder = true,
         WindowJumpIsFree = true,
         WindowJumpPassesTraps = true,
+        HeldWalkerOpensDoor = true,
         ProjectileWades = true,
     };
 

@@ -34,18 +34,7 @@ public sealed class QuestScenarioNpcDoorRealDataTests
         var portals = world.Portals;
         var doors = world.Doors;
 
-        var candidates = new List<(AreaPortal Door, CellCoord From, CellCoord To)>();
-        foreach (var door in portals.All.Where(p => p.OpenFrame != 0 && !p.UnlockScript && portals.Frame(session, p) == 0 && portals.Decide(session, p) == AreaPortalUse.Opened && doors.GoalOf(p) is null))
-            for (var dx = -2; dx <= 2; dx++)
-                for (var dy = -2; dy <= 2; dy++)
-                {
-                    var from = new CellCoord(checked((int)door.Cell.X) + dx, checked((int)door.Cell.Y) + dy);
-                    foreach (var direction in Enum.GetValues<NeighborDirection>())
-                    {
-                        var to = RoutePlanner.Neighbor(from, direction);
-                        if (host.ClosedDoorBetween(from, to) == door.Entity) candidates.Add((door, from, to));
-                    }
-                }
+        var candidates = Crossings(world);
         Assert.IsTrue(candidates.Count > 0, $"a closed openable door with an open step across it among {portals.All.Count} portals");
         var heroCell = world.HeroCell;
         // The NPCs the map data stores off beside the first doors are switched on, as a script's toggle does (ARC-BUG-1503).
@@ -53,16 +42,6 @@ public sealed class QuestScenarioNpcDoorRealDataTests
         if (SwitchOnStoredOffNpcs(world, n => host.Tile(n) is { } at && nearCells.Any(c => AiExecutorRules.Distance(at, c) <= 8)) > 0) { world.Frames(5); host = world.Ai; }
         var npcs = host.Scene.Npcs.Where(n => !host.RunCompanions.Contains(n.Entity) && !host.Gone(n.Entity) && host.Tile(n.Entity) is not null).Select(n => n.Entity).ToArray();
 
-        bool Settle(string npc, CellCoord to)
-        {
-            if (host.OrderWalk(npc, to) is not ("started" or "retargeted")) return false;
-            for (var frame = 0; frame < 1500; frame++)
-            {
-                world.Frames(1);
-                if (host.Tile(npc) == to && host.RunOf(npc) is null) return true;
-            }
-            return false;
-        }
         // One walk of npc across the door; false when the planner went round it or did not start (try the next pair).
         bool Walks(string npc, AreaPortal door, CellCoord to)
         {
@@ -94,7 +73,7 @@ public sealed class QuestScenarioNpcDoorRealDataTests
         {
             foreach (var npc in npcs.OrderBy(n => AiExecutorRules.Distance(host.Tile(n)!.Value, from)).Take(4))
             {
-                if (!Settle(npc, from)) continue;
+                if (!Settle(world, npc, from)) continue;
                 if (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null) break;
                 if (open = Walks(npc, door, to)) break;
             }
@@ -120,13 +99,83 @@ public sealed class QuestScenarioNpcDoorRealDataTests
                              select (Near: near, Far: far)).ToArray();
                 foreach (var (near, far) in pairs.Take(3))
                 {
-                    if (!Settle(npc, near)) continue;
+                    if (!Settle(world, npc, near)) continue;
                     if (portals.Frame(session, door) != 0 || doors.GoalOf(door) is not null) break;
                     if (Walks(npc, door, far)) return;
                 }
             }
         }
         Assert.Fail($"no free NPC crossed any of {locked.Length} locked doors");
+    }
+
+    /// <summary>Ledger R5882-4: an NPC turned to stone with its walk's first step across a closed door: the door stays closed in Steamwoven and opens in Original; the NPC stands still and its walk ends in both.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_stoned_npc_at_a_closed_door_opens_it_in_Original_only()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, Map, default, sector: Town);
+        world.StartAi();
+        world.Frames(40);
+        var session = world.Session;
+        var heroCell = world.HeroCell;
+        var candidates = Crossings(world).OrderBy(c => AiExecutorRules.Distance(c.From, heroCell)).Take(6).ToArray();
+        if (SwitchOnStoredOffNpcs(world, n => world.Ai.Tile(n) is { } at && candidates.Any(c => AiExecutorRules.Distance(at, c.From) <= 8)) > 0) world.Frames(5);
+        var host = world.Ai;
+        var npcs = host.Scene.Npcs.Where(n => !host.RunCompanions.Contains(n.Entity) && !host.Gone(n.Entity) && host.Tile(n.Entity) is not null).Select(n => n.Entity).ToArray();
+        void Stone(string npc, bool on) => Assert.AreEqual(GameSessionDisposition.Changed,
+            session.WriteObjectFlag(session.Version, npc, SessionObjectFlagField.Spell, SessionSpellCaster.StonedSpellFlag, on).Disposition);
+        bool Closed(AreaPortal door) => world.Portals.Frame(session, door) == 0 && world.Doors.GoalOf(door) is null;
+
+        foreach (var (door, from, to) in candidates)
+            foreach (var npc in npcs.OrderBy(n => AiExecutorRules.Distance(host.Tile(n)!.Value, from)).Take(4).ToArray())
+            {
+                if (!Settle(world, npc, from) || !Closed(door)) continue;
+                foreach (var mode in new[] { RuleMode.Steamwoven, RuleMode.Original })
+                {
+                    world.UseRules(mode);
+                    Assert.IsTrue(host.OrderWalk(npc, to) is "started" or "retargeted", $"{mode}: the walk starts");
+                    Stone(npc, true);
+                    var opened = false;
+                    for (var frame = 0; frame < 200; frame++) { world.Frames(1); opened |= !Closed(door); }
+                    Console.WriteLine($"held-door mode={mode} npc={npc} door={door.Entity} opened={opened} at={host.Tile(npc)} trace={host.TraceOf(npc)?.Step}");
+                    Assert.AreEqual(mode == RuleMode.Original, opened, $"{mode}: {door.Entity}");
+                    Assert.AreEqual(from, host.Tile(npc), $"{mode}: no step was taken");
+                    Assert.IsNull(host.RunOf(npc), $"{mode}: the walk ended");
+                    Stone(npc, false);
+                }
+                return;
+            }
+        Assert.Fail("no free NPC reached one of the first 6 closed doors");
+    }
+
+    // The closed doors the hero may open, each with the steps that cross it.
+    private static List<(AreaPortal Door, CellCoord From, CellCoord To)> Crossings(QuestWorld world)
+    {
+        var (session, host, portals, doors) = (world.Session, world.Ai, world.Portals, world.Doors);
+        var candidates = new List<(AreaPortal Door, CellCoord From, CellCoord To)>();
+        foreach (var door in portals.All.Where(p => p.OpenFrame != 0 && !p.UnlockScript && portals.Frame(session, p) == 0 && portals.Decide(session, p) == AreaPortalUse.Opened && doors.GoalOf(p) is null))
+            for (var dx = -2; dx <= 2; dx++)
+                for (var dy = -2; dy <= 2; dy++)
+                {
+                    var from = new CellCoord(checked((int)door.Cell.X) + dx, checked((int)door.Cell.Y) + dy);
+                    foreach (var direction in Enum.GetValues<NeighborDirection>())
+                    {
+                        var to = RoutePlanner.Neighbor(from, direction);
+                        if (host.ClosedDoorBetween(from, to) == door.Entity) candidates.Add((door, from, to));
+                    }
+                }
+        return candidates;
+    }
+
+    private static bool Settle(QuestWorld world, string npc, CellCoord to)
+    {
+        if (world.Ai.OrderWalk(npc, to) is not ("started" or "retargeted")) return false;
+        for (var frame = 0; frame < 1500; frame++)
+        {
+            world.Frames(1);
+            if (world.Ai.Tile(npc) == to && world.Ai.RunOf(npc) is null) return true;
+        }
+        return false;
     }
 
     // The smokes' set-up: switches on the NPCs of the AI host the map data stores off (object flag 0x2), as a script's toggle state does.

@@ -84,8 +84,8 @@ internal sealed partial class InventoryDomain
         Hero.AddPlaced(placed);
     }
 
-    /// <summary>An item on the ground lies on another cell now.</summary>
-    internal void MoveOnGround(SessionPlacedItem placed, CellCoord cell) => Hero.ReplacePlaced(placed with { Cell = cell });
+    /// <summary>An item on the ground lies on another cell now, the last of the items there.</summary>
+    internal void MoveOnGround(SessionPlacedItem placed, CellCoord cell) => Hero.MovePlaced(placed with { Cell = cell });
 
     // ---- new and destroyed items ----
 

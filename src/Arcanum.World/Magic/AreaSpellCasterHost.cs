@@ -28,6 +28,8 @@ public sealed record AreaSpellCasterHooks
     public required Func<SessionTrapShotLaunch, bool>? LaunchTrapShot { get; init; }
     /// <summary>A native trap run begins (<see cref="SessionSpellCaster.TrapFires"/>).</summary>
     public required Action<SessionTrapFiring>? TrapFires { get; init; }
+    /// <summary>A victim of the run was handled (<see cref="SessionSpellCaster.TrapVictimHandled"/>).</summary>
+    public required Action<SessionTrapFiring, string>? TrapVictimHandled { get; init; }
     /// <summary>The teleport types of the Movement component.</summary>
     public required ISpellTeleportHost? Teleport { get; init; }
     /// <summary>The rule of an effect number (the Effect component).</summary>
@@ -78,6 +80,7 @@ public static class AreaSpellCasterHost
         caster.ManaStoreEmptied = (payer, item) => ai()?.ManaStoreEmptied(payer, item);
         caster.LaunchTrapShot = hooks.LaunchTrapShot; // ARC-TECHNOLOGY-1635 (TT15)
         caster.TrapFires = hooks.TrapFires;
+        caster.TrapVictimHandled = hooks.TrapVictimHandled;
         // ARC-MAGIC-035 (MA-4): the social and AI flags (charm and mind control's reactions and peace, fear's flight) run through the AI host.
         caster.Social = new AreaSpellSocial(ai);
         caster.Teleport = hooks.Teleport; // ARC-MAGIC-038

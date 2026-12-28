@@ -49,6 +49,7 @@ weapons hit silently; **Steamwoven** lets an empty record fall back to the mater
   ([SN41](../research/audio-evidence.md)); a
   kill plays the target's dying sound (type 1, the fall-down death the viewer draws; the original plays
   type 2 for other death animations).
+- **The hero's death**: its dying sound (type 1 for the plain fall, else 2) where its dying animation starts, once a death; none when it dies lying in its fall ([R5784-3](../research/ledger/ARC-RES-5784.md)).
 - **Scenery loops (ARC-RENDER-1126, ARC-UI-5771, 0x42DA50, ledger [R5771-1 to R5771-8](../research/ledger/ARC-UI-5771.md))**: every looping scenery with a sound base sounds, also one of a
   single frame (its loop runs for the sound and draws nothing) and one made in play (the fuse of a laid explosive): the misc sound of kind 2 (base + 2), looping and positional on its tile. `SceneryLoopSoundRules` decides on the range (the size
   class's maximum radius / 40 tiles, truncating) against the Chebyshev tile distance to the local PC; `SceneryLoopSounds` says when. In the **Original** setting the loop's begin decides once and a voice

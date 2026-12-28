@@ -37,6 +37,7 @@ public partial class TerrainViewerApp
     private protected void ProcessHeroKnockdown()
     {
         _heroKnockdown.Tick();
+        if (_worldActor.ObserveCrouch(_areaSession?.Version.Owner, HeroConcealed)) PublishWorldSelection();
         if (_worldActor.DownPose == _heroKnockdown.Pose && (_canvas?.HeroLiesFlat ?? false) == _heroKnockdown.LiesFlat) return;
         _worldActor.DownPose = _heroKnockdown.Pose;
         _canvas?.HeroLiesFlat = _heroKnockdown.LiesFlat;
@@ -71,6 +72,7 @@ public partial class TerrainViewerApp
         public void StopHeroForKnockdown() => app.StopHeroForKnockdown();
         public void ClearHeroArt() => app._aiHost?.ClearHeroArt();
         public void GotUp() => app._worldActor.Centre();
+        public void DyingStarts(int animation) => app._sound.PlayHeroDyingSound(animation);
         public void Log(string line) => GD.Print(line);
     }
 }
