@@ -187,11 +187,12 @@ public sealed partial class GameSessionOwner
     private SessionMapId NpcTimerMap(string npc, SessionMapId listed) => _party.Order.Contains(npc) ? _actor.Map : RecordedNpcMap(_maps, npc) ?? listed;
 
     // The map the records place an NPC on: its away record's (npc.map), else the one its companion cell is recorded on; null for one that stands where its map data puts it.
+    // A critter the session created has its walked place on the map it stands on, whether or not a companion cell is recorded beside it.
     internal static SessionMapId? RecordedNpcMap(SessionMapChanges maps, string npc)
     {
         foreach (var (_, away) in maps.RecordsOf(npc, AwayMapProperty))
             if (away is >= 1 and <= int.MaxValue) return new((int)away);
-        return maps.RecordMap(MapChangeKey.ForEntity(npc, CompanionCellProperty));
+        return maps.RecordMap(MapChangeKey.ForEntity(npc, CompanionCellProperty)) ?? (SessionCreatedObject.KindOf(npc) == SessionCreatedKind.Critter ? maps.RecordMap(SessionNpcPlacement.Key(npc)) : null);
     }
 
     // ARC-COMBAT-5710: before a pass: the timers of a waiting follower whose encumbrance timer is due on the hero's map although it waits on another go to the map it waits on, so nothing drains here.

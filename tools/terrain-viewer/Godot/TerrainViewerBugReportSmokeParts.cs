@@ -3,6 +3,7 @@ using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -10,6 +11,50 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-4425: the smoke and probe members that were in TerrainViewerBugReport.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
+    /// <summary>The pad's levels are polled each frame, past the events a report window owns: nothing behind the open window reads them, nor a button
+    /// held while it closes. Each press is first seen to act without the window. No engine frame runs between, so only these frames are read.</summary>
+    private void RequirePolledPadStopsAt(string window, Func<bool> isOpen, Action open, Action close, Action escape, Action<bool, string> require)
+    {
+        var neutral = new RawInputFrame(SimulatedPadId, default);
+        void PadFrame(RawInputFrame level) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { level }, "ARC-GPAD-6483 smoke: polled pad"));
+        void ArmPad() { for (var frame = 0; frame < 3; frame++) PadFrame(neutral); }
+        SelectSimulatedPadForSelfTest();
+        try
+        {
+            // Over the plain game the Menu button opens the palette.
+            ArmPad(); PadFrame(neutral with { Settings = true });
+            require(PaletteOpen, "a polled Menu button opens the palette over the plain game");
+            ToggleWorldSettings();
+            open(); ArmPad(); PadFrame(neutral with { Settings = true });
+            require(isOpen() && !PaletteOpen, "a polled Menu button opens nothing behind " + window);
+            close(); PadFrame(neutral with { Settings = true });
+            require(!isOpen() && !PaletteOpen, "a Menu button held since before " + window + " closed is no fresh press");
+            open(); ArmPad(); close(); PadFrame(neutral with { Settings = true });
+            require(!isOpen() && !PaletteOpen, "a Menu button first seen as " + window + " closed is no fresh press");
+            ArmPad(); PadFrame(neutral with { Settings = true });
+            require(PaletteOpen, "a new press after " + window + " is the game's again");
+            ToggleWorldSettings();
+
+            // Over the in-play menu the cross moves the focus and A confirms the row (a diagnostic mode has no such menu).
+            if (!QuickKeysActive) return;
+            escape();
+            require(MainMenuOpen, "Escape opened the in-play menu");
+            var root = _mainMenu!.Window;
+            ArmPad(); PadFrame(neutral with { MenuDown = true });
+            while (_mainMenu.Buttons[_mainMenu.Focus].Role != AreaMenuRole.Open) { var last = _mainMenu.Focus; ArmPad(); PadFrame(neutral with { MenuDown = true }); require(_mainMenu.Focus > last, "a polled cross moves the menu's focus down to Options"); }
+            var focus = _mainMenu.Focus;
+            open(); ArmPad(); PadFrame(neutral with { MenuDown = true }); ArmPad(); PadFrame(neutral with { Confirm = true }); ArmPad(); PadFrame(neutral with { Cancel = true });
+            require(isOpen() && MainMenuOpen && _mainMenu.Window == root && _mainMenu.Focus == focus, $"the cross, A and B change nothing in the menu behind {window}: {_mainMenu.Window} {_mainMenu.Focus}");
+            ArmPad(); close(); PadFrame(neutral with { Confirm = true });
+            require(!isOpen() && MainMenuOpen && _mainMenu!.Window == root, "an A held as " + window + " closed confirms no row of the menu");
+            ArmPad(); PadFrame(neutral with { Confirm = true });
+            require(_mainMenu.Window == AreaMenuWindow.Options, "a new A confirms the row: " + _mainMenu.Window);
+            _mainMenu.Back(); escape(); // the options window takes no Escape
+            require(!MainMenuOpen && !WorldModal, "Escape left the menu: " + BugReportWindows());
+        }
+        finally { ReleaseSimulatedPadForSelfTest(); }
+    }
+
     // Native observation (ARC-DEV-051, map battery and ARC_AREA_MAP_SMOKE_ONLY=report): Ctrl+B opens the report over the game and over
     // an open window, pauses the world (modal), keeps the key's moment, and Send writes the folder (the run's isolated reports folder)
     // with report.md naming the build, map, hero, rules and combat, log.txt, a screenshot when a frame is drawn and a save the
@@ -119,6 +164,7 @@ public partial class ViewerToolsApp
             Press(Key.L);
             await Frames(1);
             Require(!LogbookOpen && !WorldModal, "L then closed the logbook");
+            RequirePolledPadStopsAt("the bug report", () => BugReportOpen, Chord, Escape, Escape, Require);
             var after = System.IO.Directory.GetDirectories(reports).Length;
             Require(after == before + 1, $"one folder for the sent report, none for the cancelled one ({before} -> {after})");
             GD.Print("ARC-DEV-051 native-smoke bug report PASS " + System.Text.Json.JsonSerializer.Serialize(new

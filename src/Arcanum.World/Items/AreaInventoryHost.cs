@@ -647,10 +647,10 @@ public sealed class AreaInventoryHost
     public SessionDialogInventoryPort DialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
         new(session, AreaConversationState.PcParticipant, entityOf, InsertCheck, ItemScripts(session), entity => AttachHolderMap(session, entity), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 
-    /// <summary>ARC-DEV-199: the dialog's non-negative <c>IN</c> action through the session (<see cref="SessionDialogItemTakePort"/>): the hero's item goes to the speaker under the diagnostic NPC insert check
-    /// (every item fits, as the barter's sales do); a follower carried from another map has its home map's seed attached before its list is read.</summary>
+    /// <summary>ARC-DEV-199: the dialog's non-negative <c>IN</c> action through the session (<see cref="SessionDialogItemTakePort"/>): the hero's item goes to the speaker under its insert check
+    /// (<see cref="NpcGridInsertCheck"/>: weight and room; without one every item fits); a follower carried from another map has its home map's seed attached before its list is read.</summary>
     public SessionDialogItemTakePort TakeItemDialogPort(GameSessionOwner session, Func<DialogParticipantId, string?> entityOf) =>
-        new(session, AreaConversationState.PcParticipant, entityOf, DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
+        new(session, AreaConversationState.PcParticipant, entityOf, npc => NpcGridInsertCheck?.Invoke(npc) ?? DiagnosticInsertCheck, entity => AttachHolderMap(session, entity),
             // A refused item is laid where the NPC stands now, not on its map data's cell (ARC-WORLD-5887).
             entity => HolderCell(session, entity), ItemScripts(session), entity => NpcWearer?.Invoke(session.QueryActor().Map, entity));
 

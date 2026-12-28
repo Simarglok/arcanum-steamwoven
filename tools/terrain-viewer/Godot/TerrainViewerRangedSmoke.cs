@@ -349,16 +349,36 @@ public partial class ViewerToolsApp
                 if (CursorShownForSelfTest is not null && CursorHeldShownForSelfTest == wielded.Entity) cursorShown = true;
             }
             await Lift();
+            _itemSounds.Clear();
             OpenInventory();
             ProcessGameCursorItem();
             Require(GameCursorItemForSelfTest is null && session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity),
                 $"a window opened puts it back ({HeldThrowNoticeForSelfTest})");
+            RequireHeardItemSounds("a window opened over the held item", $"drop {wielded.Entity}");
             EndInventory();
             Heal();
             AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
             PublishWorldSelection();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // A right click, and another item lifted from the bar (here the same one, which goes back first; ARC-UI-6493).
+            await Lift();
+            _itemSounds.Clear();
+            // The world's input opens again a few neutral frames after the window closed.
+            for (var frames = 0; frames < 60 && !WorldClickInputOpen; frames++)
+            {
+                _areaSmokeTime++;
+                WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
+            }
+            Require(WorldClickInputOpen, $"the game view takes a right click (focused={_worldFocused} gameView={GameViewModeOpen} uiFocus={WorldUiFocus} plan={_readyActorPlan is not null} gate={_worldGate.IsOpen} lifecycle={_worldLifecycleSession is not null})");
+            GameCursorRightRelease();
+            Require(GameCursorItemForSelfTest is null, "a right click puts it back");
+            RequireHeardItemSounds("a right click", $"drop {wielded.Entity}");
+            Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null, "the weapon is lifted from the bar");
+            RequireHeardItemSounds("a lift from the bar");
+            Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null && GameCursorItemForSelfTest == wielded.Entity, "it is lifted again");
+            RequireHeardItemSounds("another lift", $"drop {wielded.Entity}");
+            PutBackGameCursorItem("smoke");
             await Lift();
             _thrownLandingsForSelfTest.Clear();
             _lastHeldThrowForSelfTest = null;

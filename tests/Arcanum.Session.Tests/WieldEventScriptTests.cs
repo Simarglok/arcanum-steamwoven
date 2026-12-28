@@ -483,18 +483,36 @@ public sealed class WieldEventScriptTests
         DialogParticipantId pc = new(1), npc = new(2);
         string? Entity(DialogParticipantId who) => who == npc ? "virgil" : null;
         var revision = owner.Version.Revision;
-        var bare = new SessionDialogItemTakePort(owner, pc, Entity, Accept);
+        var bare = new SessionDialogItemTakePort(owner, pc, Entity, _ => Accept);
         Assert.AreEqual(DialogCommandResult.Rejected, bare.Execute(new TakeItemCommand(npc, pc, 2851)));
         Assert.AreEqual((GameSessionFailure.ItemScriptUnsupported, revision), (bare.LastResult!.Value.Failure, owner.Version.Revision));
         Assert.AreEqual(10, Charms(owner));
 
-        var port = new SessionDialogItemTakePort(owner, pc, Entity, Accept, scripts: host);
+        var port = new SessionDialogItemTakePort(owner, pc, Entity, _ => Accept, scripts: host);
         Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new TakeItemCommand(npc, pc, 2851)));
         var given = port.LastResult!.Value;
         CollectionAssert.AreEqual(GiveRuns, given.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
         Assert.IsNotNull(given.InsertScript);
         Assert.AreEqual((0, 0), (Charms(owner), owner.QueryEquipment().Worn.Count), "wield off took the charms away and the ring left its slot");
         Assert.IsTrue(owner.QueryMapInventory(Exterior)!.Holders.Single(holder => holder.Entity == "virgil").Items.Any(listed => listed.Entity == "kit:3"));
+    }
+
+    // The refused hand-over of a worn scripted item (ledger TK2, 0x467860): wield off and remove item run, insert item does not, then it is destroyed or laid down; the player reads why (item.mes 101, 102).
+    [TestMethod]
+    [DataRow(false, SessionInsertVerdict.TooHeavy, 101)]
+    [DataRow(true, SessionInsertVerdict.NoRoom, 102)]
+    public void A_full_npc_leaves_the_hero_without_the_item_after_its_removal_scripts(bool led, SessionInsertVerdict verdict, int message)
+    {
+        var (owner, host) = WornScriptedRing();
+        using var _ = owner;
+        DialogParticipantId pc = new(1), npc = new(2);
+        if (led) Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var port = new SessionDialogItemTakePort(owner, pc, who => who == npc ? "virgil" : null, _ => _ => verdict, locationOf: _ => new(12, 34), scripts: host);
+        Assert.AreEqual(DialogCommandResult.Applied, port.Execute(new TakeItemCommand(npc, pc, 2851)));
+        CollectionAssert.AreEqual(GiveRuns[..2], port.LastResult!.Value.Scripts.Select(run => (run.Point, run.Attachee)).ToArray());
+        Assert.AreEqual((0, 0, !led, led ? 1 : 0), (Charms(owner), owner.QueryEquipment().Worn.Count, owner.IsItemDestroyed("kit:3"), owner.QueryPlacedItems().Count));
+        CollectionAssert.AreEqual(new[] { message }, owner.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray());
+        Assert.AreEqual(owner.Version, port.LastResult.Value.Version);
     }
 
     // ARC-SCRIPT-5456 (ledger TK5, IE2-IE4): the follower's worn scripted item goes to the talking NPC under the recipient's transfer script, then 25 and 28 with the follower as the triggerer and 21 with the NPC.
@@ -518,18 +536,16 @@ public sealed class WieldEventScriptTests
         host.Slots[("elder", SessionScriptPoint.Transfer)] = declines ? Decline : Told;
         DialogParticipantId pc = new(1), npc = new(2);
         string? Entity(DialogParticipantId who) => who == npc ? "elder" : null;
-        Assert.AreEqual(DialogCommandResult.Rejected, new SessionDialogItemTakePort(owner, pc, Entity, Accept).Execute(new(npc, pc, 2900)), "no script host");
-        var port = new SessionDialogItemTakePort(owner, pc, Entity, Accept, scripts: host);
+        Assert.AreEqual(DialogCommandResult.Rejected, new SessionDialogItemTakePort(owner, pc, Entity, _ => Accept).Execute(new(npc, pc, 2900)), "no script host");
+        var port = new SessionDialogItemTakePort(owner, pc, Entity, _ => Accept, scripts: host);
         var result = port.Execute(new TakeItemCommand(npc, pc, 2900));
         var runs = port.LastResult!.Value.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray();
         if (declines)
         {
-            // The declined worn item has a wield-off and a remove-item script, which the fallback does not run: refused, and the item stays worn.
-            Assert.AreEqual((DialogCommandResult.Rejected, GameSessionFailure.ItemScriptUnsupported), (result, port.LastResult.Value.Failure));
-            var move = owner.HandItemBetweenNpcs(owner.Version, "friend", "elder", "band", Accept, host);
-            Assert.AreEqual((int?)SessionScriptPoint.Transfer, move.DeclinedBy);
-            CollectionAssert.AreEqual(new[] { (32, "elder", "friend") }, move.Scripts.Select(run => (run.Point, run.Attachee, run.Run.Effects.EyeCandies.Single().Object.Code)).ToArray());
-            Assert.IsTrue(owner.QueryHolderItems("friend")!.Single().Facts.Worn);
+            // The declined item is destroyed (no leader): its removal runs 25 and 28 with the follower as the triggerer, and nothing receives it, so no 21.
+            Assert.AreEqual((DialogCommandResult.Applied, GameSessionFailure.None), (result, port.LastResult.Value.Failure));
+            CollectionAssert.AreEqual(new[] { (25, "band", "friend"), (28, "band", "friend") }, runs);
+            Assert.AreEqual((0, true), (owner.QueryHolderItems("friend")!.Count, owner.IsItemDestroyed("band")));
             return;
         }
         Assert.AreEqual((DialogCommandResult.Applied, GameSessionFailure.None), (result, port.LastResult.Value.Failure));

@@ -1,0 +1,91 @@
+{
+ "schema": 1,
+ "kind": "arcanum-steamwoven-hd-pack-fonts",
+ "fonts": [
+  {
+   "arts": [
+    27,
+    327
+   ],
+   "from": "morpheus/MORPHEUS.TTF",
+   "file": "fonts/morpheus/morpheus.ttf",
+   "sha256": "0081bb4271b791ae923afe397427742d85d502edea3636bafb5476511b9fd4f9",
+   "bytes": 68044,
+   "name": "Morpheus",
+   "version": "Altsys Fontographer 4.1 5/21/96",
+   "author": "Eric Oehler, Copyright 1996 Kiwi Media Inc.",
+   "source": "https://www.dafont.com/morpheus.font",
+   "terms": "NON-COMMERCIAL ONLY by the project's rule. Shareware: the author asks 5 dollars from who likes the font. The terms give no right to pass the file on or to change it.",
+   "termsFiles": [
+    {
+     "from": "morpheus/README.TXT",
+     "file": "fonts/morpheus/readme.txt",
+     "sha256": "65d0b455de4815c8e1f5a4e5c0900191029fa2b45d93f48399a6575c7e261898",
+     "bytes": 896
+    }
+   ]
+  },
+  {
+   "arts": [
+    171
+   ],
+   "from": "cloister-black/CloisterBlack.ttf",
+   "file": "fonts/cloister-black/cloisterblack.ttf",
+   "sha256": "c9e71c7ceee1a96c9b983b5f7442199ec261dfc4201415123afc1a65617dbccd",
+   "bytes": 71800,
+   "name": "Cloister Black",
+   "version": "2.50, 2001",
+   "author": "Dieter Steffmann, Copyright Typographer Mediengestaltung",
+   "source": "https://www.dafont.com/cloister-black.font",
+   "terms": "NON-COMMERCIAL ONLY. Free for non-professional use by the author's site of January 2013 (steffmann-site-2013.html). No written right to pass the file on; the font says All rights reserved. The 1001 Fonts text is about another copy.",
+   "termsFiles": [
+    {
+     "from": "cloister-black/st2.html",
+     "file": "fonts/cloister-black/steffmann-site-2013.html",
+     "sha256": "9f1d9fdcc6457a93101dda66103b08290bbef3813589ad528b423161d088f339",
+     "bytes": 33068
+    },
+    {
+     "from": "cloister-black/dv1.html",
+     "file": "fonts/cloister-black/steffmann-site-english.html",
+     "sha256": "ab36c95d75567bdf4fe7e5a764faef19d7fe782efe51f38facf564cc08d3b3d7",
+     "bytes": 6111
+    },
+    {
+     "from": "cloister-black/1001fonts-cloister-black-eula.txt",
+     "file": "fonts/cloister-black/1001fonts-eula.txt",
+     "sha256": "6519f978ba8c08dae601e6e8e6f8296f8703d48bbe4f07fa39ab3c1684f20520",
+     "bytes": 1963
+    }
+   ]
+  },
+  {
+   "arts": [
+    371
+   ],
+   "from": "caslon-antique/CaslonAntique.ttf",
+   "file": "fonts/caslon-antique/caslonantique.ttf",
+   "sha256": "392bfffbe85297b27b5aa6394bcc76cea5a4402e1f176121b10d3d6b6dbe2338",
+   "bytes": 86308,
+   "name": "Caslon Antique",
+   "version": "002.023, 2000",
+   "author": "Dieter Steffmann, Copyright Typographer Mediengestaltung",
+   "source": "https://www.1001fonts.com/caslon-antique-font.html",
+   "terms": "NON-COMMERCIAL ONLY. Free for non-professional use by the author's site of January 2013 (steffmann-site-2013.html). The archive's text allows passing it on only to other people for private use as the unchanged archive; publishing and changes need the author's written permission.",
+   "termsFiles": [
+    {
+     "from": "caslon-antique/st2.html",
+     "file": "fonts/caslon-antique/steffmann-site-2013.html",
+     "sha256": "9f1d9fdcc6457a93101dda66103b08290bbef3813589ad528b423161d088f339",
+     "bytes": 33068
+    },
+    {
+     "from": "caslon-antique/1001fonts-caslon-antique-eula.txt",
+     "file": "fonts/caslon-antique/1001fonts-eula.txt",
+     "sha256": "9bda8a1241603097ea75494977fdc8e68d3be3d31693120432866b338bb8cac3",
+     "bytes": 1963
+    }
+   ]
+  }
+ ]
+}

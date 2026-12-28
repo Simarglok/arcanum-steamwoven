@@ -43,4 +43,7 @@ public sealed partial class GameSessionOwner
     /// shows a refused PC: the remove check's 111 (the no-drop flag, <see cref="InventoryMutationResult.PcMessage"/>) or the insert check's 101, 102 or 115. A dry run or a move that changed nothing leaves none.
     /// </summary>
     public InventoryMutationResult NoteHeroTransferRefusal(InventoryMutationResult result) => _refusals.HeroTransfer(result);
+
+    /// <summary>The message of a hero's item an NPC did not take in a dialog (the original tells the end that is the PC): the NPC's insert check's 101 or 102, the remove check's 111; none for a transfer script that declined it.</summary>
+    internal void NoteHandoverRefused(InventoryMutationResult refused) => NoteHeroTransferRefusal(refused);
 }
