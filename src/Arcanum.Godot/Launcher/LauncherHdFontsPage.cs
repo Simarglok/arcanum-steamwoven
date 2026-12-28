@@ -15,17 +15,17 @@ public partial class LauncherHdFontsPage : VBoxContainer
     private static readonly Color Dark = new(.15f, .1f, .05f), Grey = new(.3f, .3f, .3f);
     private static readonly HdTextFontChoice[] TextFonts = Enum.GetValues<HdTextFontChoice>();
     // A sample has the colours its texts have in the game: the general text, then the places by art.
-    private static readonly Dictionary<int, (string Text, (byte R, byte G, byte B) Ink, Color Ground)> Samples = new()
+    private static readonly Dictionary<int, (string Text, (byte R, byte G, byte B) Ink, Color Ground, float Scale)> Samples = new()
     {
-        [AreaHdText.Art] = ("A quiet road leads north, 125 miles", (255, 255, 255), new(.07f, .06f, .06f)),
-        [27] = ("Strength  Level: 12", (255, 210, 0), new(.03f, .03f, .03f)),
-        [327] = ("Single Player", (236, 30, 18), new(.13f, .08f, .06f)),
-        [171] = ("0123456789", (255, 255, 255), new(.03f, .03f, .03f)),
-        [230] = ("95%  64%  100%", (255, 255, 255), new(.35f, .03f, .02f)),
-        [301] = ("Herbology  Healing Salve", (255, 255, 255), new(.2f, .2f, .21f)),
-        [371] = ("Healing Salve", (0, 0, 0), new(.86f, .76f, .56f)),
-        [28] = ("Minimum Level: 10", (255, 255, 0), new(.2f, .2f, .21f)),
-        [483] = ("Large sea creature seen at the landing", (0, 0, 0), new(.85f, .8f, .72f)),
+        [AreaHdText.Art] = ("A quiet road leads north, 125 miles", (255, 255, 255), new(.07f, .06f, .06f), 1.6f),
+        [27] = ("Strength  Level: 12", (255, 210, 0), new(.03f, .03f, .03f), 1.27f),
+        [327] = ("Single Player", (236, 30, 18), new(.13f, .08f, .06f), .76f),
+        [171] = ("0123456789", (255, 255, 255), new(.03f, .03f, .03f), 1.6f),
+        [230] = ("95%  64%  100%", (255, 255, 255), new(.35f, .03f, .02f), 1.6f),
+        [301] = ("Herbology  Healing Salve", (255, 255, 255), new(.2f, .2f, .21f), 1.27f),
+        [371] = ("Healing Salve", (0, 0, 0), new(.86f, .76f, .56f), .7f),
+        [28] = ("Minimum Level: 10", (255, 255, 0), new(.2f, .2f, .21f), 1.53f),
+        [483] = ("Large sea creature seen at the landing", (0, 0, 0), new(.85f, .8f, .72f), 1.6f),
     };
 
     private readonly List<(AreaHdFontPlace Place, OptionButton List, List<AreaHdFontVariant> Offered)> _places = [];
@@ -69,8 +69,8 @@ public partial class LauncherHdFontsPage : VBoxContainer
         var list = new OptionButton { Name = name, CustomMinimumSize = new Vector2(ListWidth, 30), FitToLongestItem = false, AllowReselect = true };
         list.ItemSelected += index => { if (!_filling) chosen((int)index); };
         row.AddChild(list);
-        var (text, ink, ground) = Samples[art];
-        row.AddChild(_samples[art] = new LauncherFontSample(text, ink, ground));
+        var (text, ink, ground, scale) = Samples[art];
+        row.AddChild(_samples[art] = new LauncherFontSample(text, ink, ground, scale));
         AddChild(row);
         return list;
     }
@@ -143,18 +143,18 @@ public partial class LauncherHdFontsPage : VBoxContainer
     internal IReadOnlyList<string> OfferedFor(int art) => [.. _places.Single(row => row.Place.Art == art).Offered.Select(variant => variant.Id)];
 }
 
-/// <summary>A short text in the font of one place, drawn as the game draws it, as large as the row allows. (ARC-UI-6532)</summary>
+/// <summary>A short text in the font of one place, drawn as the game draws it, in one size for all fonts of the place. (ARC-UI-6532)</summary>
 public partial class LauncherFontSample : Control
 {
     private const int Edge = 8, Margin = 4;
-    private const float Largest = 1.6f;
     private readonly string _text;
     private readonly (byte R, byte G, byte B) _ink;
+    private readonly float _scale;
     private AreaArtFontFace? _face;
 
-    public LauncherFontSample(string text, (byte R, byte G, byte B) ink, Color ground)
+    public LauncherFontSample(string text, (byte R, byte G, byte B) ink, Color ground, float scale)
     {
-        (_text, _ink) = (text, ink);
+        (_text, _ink, _scale) = (text, ink, scale);
         Name = "Sample";
         (ClipContents, MouseFilter, SizeFlagsHorizontal, CustomMinimumSize) = (true, MouseFilterEnum.Ignore, SizeFlags.ExpandFill, new Vector2(0, 30));
         // The letters are blended in their own way, the ground is not: it stands behind them as a child.
@@ -165,7 +165,7 @@ public partial class LauncherFontSample : Control
         Shown = false;
     }
 
-    public LauncherFontSample() : this("", (0, 0, 0), Colors.White) { }
+    public LauncherFontSample() : this("", (0, 0, 0), Colors.White, 1) { }
 
     /// <summary>Whether there are letters to draw; without them the place in the row stays empty.</summary>
     internal bool Shown { get => GetChild<ColorRect>(0).Visible; private set => GetChild<ColorRect>(0).Visible = value; }
@@ -182,7 +182,7 @@ public partial class LauncherFontSample : Control
         if (_face is not { } face) return;
         var (width, (top, bottom)) = (face.Font.Measure(_text).Width, Ink(face));
         if (width <= 0 || bottom <= top) return;
-        var scale = Math.Min(Largest, Math.Min((Size.Y - 2 * Margin) / (bottom - top), (Size.X - 2 * Edge) / width));
+        var scale = Math.Min(_scale, Math.Min((Size.Y - 2 * Margin) / (bottom - top), (Size.X - 2 * Edge) / width));
         AreaArtTextDraw.Text(this, face, _text, Edge, (int)Math.Round((Size.Y - (bottom + top) * scale) / 2), _ink, scale: scale);
     }
 
