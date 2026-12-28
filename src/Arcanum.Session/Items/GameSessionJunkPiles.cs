@@ -37,7 +37,7 @@ public sealed record SessionJunkPileInventory(string Entity, CellCoord Cell, IRe
 public sealed partial class GameSessionOwner : IDropPort
 {
     /// <inheritdoc cref="DropPlacement.Settle"/>
-    internal void SettleDrop(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped = null) => _drops.Settle(entity, map, cell, notYetDropped);
+    internal void SettleDrop(string entity, SessionMapId map, CellCoord cell, IReadOnlySet<string>? notYetDropped = null) => _drops.Settle(entity, map, cell, notYetDropped, _passWorld?.ItemScriptHost);
 
     // A move between the hero and the pile the loot window shows: what its scripts destroy there does not dissolve the pile (JP5). Null: no pile, the move alone.
     private T WithLootedPile<T>(string? pile, Func<T> move)
@@ -56,7 +56,25 @@ public sealed partial class GameSessionOwner : IDropPort
     bool IDropPort.CanMerge(int stacks) => Spare(_durability.Count, _limits.MaxDurabilityRecords) >= stacks && Spare(GoldRecordCount, _limits.MaxGoldRecords) >= stacks && Spare(AmmoRecordCount, _limits.MaxAmmoRecords) >= stacks;
     private static int Spare(int count, int limit) => limit - limit / 4 - count;
     SessionJunkPile? IDropPort.CreatePile(SessionMapId map, CellCoord cell, IReadOnlyList<SessionJunkPileItem> items) => CreateJunkPile(map, cell, items);
-    void IDropPort.Destroy(string entity) { CancelDecay(entity); DestroyObject(entity); }
+    void IDropPort.Destroy(string entity) { CancelDecay(entity); if (!_durability.Destroyed.Contains(entity)) DestroyObject(entity); }
+    void IDropPort.RunInsertItem(string entity, string pile, SessionMapId map, ISessionItemScriptHost? scripts) => RunInsertItem(entity, pile, map, scripts);
+    private void RunInsertItem(string entity, string pile, SessionMapId map, ISessionItemScriptHost? scripts)
+    {
+        // The hosts answer for the shown map only, so a pile elsewhere runs nothing. No host, no script: the item just lies in the pile.
+        if (map != _actor.Map || _revision >= long.MaxValue - TransferMoveRevisions || ResolveItemScripts(scripts, out _) is not { } host) return;
+        var row = AttachedItemRow(entity);
+        if (!WithMoveScripts(entity, InventoryDomain.MadeFacts(row?.Kind ?? default), host).HasScript(SessionScriptPoint.InsertItem)) return;
+        var before = _revision;
+        var runs = new ItemScriptRuns(this, host, map.RuntimeMap, new Dictionary<string, int>(StringComparer.Ordinal) { [entity] = _inventory.Weights.TryGetValue(entity, out var weight) ? weight.Complexity : row?.Complexity ?? 0 });
+        runs.Run(SessionScriptPoint.InsertItem, entity, pile, null);
+        var planned = runs.Changes;
+        runs.FinishAtLine(); // the result is ignored: the placement stays (R5774-1)
+        ThrowIfDisposed();
+        if (_revision != before || planned) Revise();
+        DeliverStanding(runs);
+    }
+    bool IDropPort.Lies(string entity) => Lies(entity);
+    private bool Lies(string entity) => !_durability.Destroyed.Contains(entity) && HeldKind(entity) is null && _inventory.NpcOf(entity) is null;
     long? IDropPort.DropDeadline(string entity) => NoDecay(entity) ? null : _clock.QueryClockSnapshot().GameTimestampMs + Arcanum.Simulation.Items.ItemDecayRules.DelayMs;
     long? IDropPort.DecayDeadline(string entity) => _events.QueryPending(SessionEventKinds.ItemDecay).Where(e => e.Payload.Entities[0].Code == entity).Select(e => (long?)e.DeadlineMs).FirstOrDefault();
     void IDropPort.DecayAt(string entity, SessionMapId map, long? deadlineMs)
@@ -191,7 +209,7 @@ public sealed partial class GameSessionOwner : IDropPort
             SettleDrop(item, target.Map, target.Baseline.Cell);
             ScheduleDecay(item, target.Map);
         }
-        return applied;
+        return applied with { Version = Version };
     }
 
     // ARC-SCRIPT-4530 (IAT41): the at-line dissolve of a pile of the map's data. The lines of 28 apply while the pile stands, so the revision they take is the one the destroy change then builds on; a line that destroyed the pile itself leaves it as it is.

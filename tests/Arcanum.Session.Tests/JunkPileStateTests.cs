@@ -149,15 +149,7 @@ public sealed class JunkPileStateTests
     [TestMethod]
     public void AnItemWithAScriptTheSessionDoesNotRunStaysLoose()
     {
-        // The apple's insert-item script would run on its insertion into a pile, its get script when a new pile sweeps it.
-        using var inserting = Owner();
-        // The seed attached again shows the taken apple's script (a seed is host data).
-        Assert.AreEqual(GameSessionFailure.None, inserting.AttachMapInventory(Exterior, Seed(AppleFacts with { ScriptPoints = [SessionScriptPoint.InsertItem] })).Failure);
-        inserting.PlaceHeroItem("kit:2", There);
-        inserting.PlaceHeroItem("apple", There);
-        Assert.AreEqual(0, inserting.QueryJunkPiles().Count);
-        Assert.AreEqual(2, inserting.QueryMapInventory(Exterior)!.Ground.Count);
-
+        // The apple's get script would run when a new pile sweeps it.
         var getting = GameSessionOwner.Create(Descriptor() with { Hero = HalfElf() }).Owner!;
         using (getting)
         {

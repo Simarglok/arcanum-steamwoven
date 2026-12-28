@@ -121,7 +121,7 @@ public partial class AreaItemServicePanel : CanvasLayer
     }
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
-    public void PutBackHeld() => _area.Hold(null);
+    public void PutBackHeld() => _area.PutBack();
 
     public void CloseView()
     {

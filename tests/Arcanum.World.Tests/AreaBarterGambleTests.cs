@@ -18,7 +18,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaBarterGambleTests
 {
-    private const int KitSword = 4030, Axe = 4040;
+    private const int KitSword = 4030, Axe = 4040, Bolts = 7059;
 
     private static CombatFields Weapon(int prototype, int worth, uint flags = 0) =>
         new(CombatFieldOrigin.Prototype, new CombatObjectFields((int)SessionItemType.Weapon, prototype, 0, 0, 0, 0, 0, 40, 0, 0, 4, [0, 0, 0, 0, 0], 0),
@@ -28,12 +28,16 @@ public sealed class AreaBarterGambleTests
         new(CombatFieldOrigin.Prototype, new CombatObjectFields((int)SessionItemType.Gold, AreaBarterData.GoldPrototype, 0, 0, 3200, 33200, 0, 1, 0, 0, 4, [0, 0, 0, 0, 0], 0),
             new CombatItemFields(0, 0, 1, 0, 0, 0, 0, [], 0, 0, 0, 0), null, null, null, null, null, null);
 
+    private static CombatFields Bolt() =>
+        new(CombatFieldOrigin.Prototype, new CombatObjectFields((int)SessionItemType.Ammo, Bolts, 0, 0, 0, 0, 0, 1, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(0, 1, 10, 0, 0, 0, 0, [], 0, 0, 0, 0), null, null, null, null, null, null);
+
     private static MesFile Mes(string text) => MesFile.Parse(Encoding.ASCII.GetBytes(text)).File!;
 
     private static AreaBarterData Data() => AreaBarterData.Create(Mes("{1}{Smith: 1,1}{2}{End: 1,1}"), Mes("{1}{4010 4020}"),
-        new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold() });
+        new Dictionary<int, CombatFields> { [KitSword] = Weapon(KitSword, 100), [Axe] = Weapon(Axe, 400), [AreaBarterData.GoldPrototype] = Gold(), [Bolts] = Bolt() });
 
-    private static GameSessionOwner Session(int points, int gold = 1000, ulong seed = 0, SkillTraining training = SkillTraining.None, bool masterHaggle = false)
+    private static GameSessionOwner Session(int points, int gold = 1000, ulong seed = 0, SkillTraining training = SkillTraining.None, bool masterHaggle = false, bool bolts = false)
     {
         int[] basic = new int[12];
         basic[(int)Skill.Gambling] = points | (int)training << 6;
@@ -47,9 +51,10 @@ public sealed class AreaBarterGambleTests
         SessionItemFacts Facts(SessionItemType type, int prototype, int location = 0, int? quantity = null) =>
             new(new(type, prototype, 4200, 34200), 10, 0, location, quantity, []) { };
         var seedInventory = new SessionMapInventorySeed(
-            [new("merchant", SessionHolderKind.Npc, false, false, [], ["axe", "vest", "coins"])],
+            [new("merchant", SessionHolderKind.Npc, false, false, [], bolts ? ["axe", "vest", "coins", "bolts"] : ["axe", "vest", "coins"])],
             [new("axe", Facts(SessionItemType.Weapon, Axe), null), new("vest", Facts(SessionItemType.Weapon, Axe, location: 1006), null),
-             new("coins", Facts(SessionItemType.Gold, AreaBarterData.GoldPrototype, quantity: 100), null)]);
+             new("coins", Facts(SessionItemType.Gold, AreaBarterData.GoldPrototype, quantity: 100), null),
+             .. bolts ? new SessionSeedItem[] { new("bolts", Facts(SessionItemType.Ammo, Bolts, quantity: 20) with { AmmoType = 1 }, null) } : []]);
         Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(session.QueryActor().Map, seedInventory).Failure);
         return session;
     }
@@ -275,6 +280,45 @@ public sealed class AreaBarterGambleTests
             return;
         }
         Assert.Fail("no losing seed found");
+    }
+
+    [TestMethod]
+    public void A_refused_stake_leaves_the_line_and_a_stack_the_hero_cannot_pay_draws_the_merchants()
+    {
+        var (won, lost) = (false, false);
+        for (ulong seed = 0; seed < 600 && !(won && lost); seed++)
+        {
+            using var session = Session(5, gold: 20, seed: seed, bolts: true);
+            var full = new AreaInventoryHost([], _ => SessionInsertVerdict.NoRoom);
+            var barter = new AreaBarter(session, full, Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity,
+                () => MerchantSkill(3, 0), Line);
+            barter.Open();
+            var roll = session.QueryGamblingRoll()!.Value;
+            if (roll is > 90 and < 96 || roll <= 90 && won || roll >= 96 && lost) continue;
+            var check = barter.CheckGamble("bolts");
+            Assert.IsTrue(check.Allowed, check.Text);
+            var text = new AreaBarterText();
+            text.Say(check.Text);
+            var result = barter.Gamble("bolts");
+            text.Take(result);
+            var told = session.TakeItemRefusalReceipts().Select(receipt => receipt.Message).ToArray();
+            if (roll <= 90)
+            {
+                won = true;
+                Assert.IsFalse(result.Settled);
+                Assert.AreEqual(check.Text, text.Quote, "the project's text of a refused stake is not the merchant's");
+                StringAssert.StartsWith(text.Message, "refused:");
+                CollectionAssert.AreEqual(new[] { 102 }, told);
+            }
+            else
+            {
+                lost = true;
+                Assert.IsFalse(result.Settled);
+                Assert.AreEqual($"line4 {check.Price * 20}", text.Quote, "one unit was within the coins, the stack is not");
+                Assert.AreEqual(0, told.Length);
+            }
+        }
+        Assert.IsTrue(won && lost);
     }
 
     [TestMethod]

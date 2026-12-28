@@ -112,6 +112,9 @@ public sealed record SessionSeedHolder(string Entity, SessionHolderKind Kind, bo
     /// <summary>ARC-DEV-4901 (ledger GH1..GH8): the gold stack the critter's gold handle names when it is not in the critter's own list (the stack of another
     /// holder of the same seed); null otherwise. Read only by the Original setting <c>ItemRuleProfile.StaleGoldHandleSharesStack</c>.</summary>
     public string? StaleGoldHandle { get; init; }
+
+    /// <summary>The container is a junk pile (description 3023, prototype 3043): an item given to it decays there.</summary>
+    public bool JunkPile { get; init; }
 }
 
 /// <summary>

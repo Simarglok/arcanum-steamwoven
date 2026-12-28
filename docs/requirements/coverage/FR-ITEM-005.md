@@ -8,7 +8,7 @@ Wield rules in the source order (checked against the exe, EQ1–EQ14), replaceme
 
 the player wields and unwields items with the paper doll buttons in the inventory window (ARC-UI-015) and by dragging with the mouse between the 10×12 grid and the doll slots; a displaced item goes to the first free cell and stays on the cursor, the room and weight checks on rearranging are as in the original (ARC-UI-019, IW10–IW15);
 
-any item of the hero can be dropped onto the hero's cell (drop script, the no-drop flag, junk pile, decay; ARC-UI-025, IW16); the quantity window asks how many units of an ammunition stack to drop or how much gold and ammunition to take from a dead NPC (ARC-UI-029, QW1–QW6); an NPC in the viewer fights and defends with what is worn on it in the session: the best-items record after restock, given and created items (by prototype), without taken-off, dropped, destroyed and broken ones;
+any item of the hero can be dropped onto the hero's cell (drop script, the no-drop flag, junk pile, decay; ARC-UI-025, IW16); the quantity window asks how many units of an ammunition stack to drop (ARC-UI-029, QW1–QW6); an NPC in the viewer fights and defends with what is worn on it in the session: the best-items record after restock, given and created items (by prototype), without taken-off, dropped, destroyed and broken ones;
 
 the NPC's firearm level is read from its tech skill, as in the exe (ARC-WORLD-106, NF1); the hero in the viewer is drawn in the worn body armor: its type and palette from the item's use art, without armor — underwear (ARC-WORLD-112, checked against the exe BA1–BA6).
 

@@ -275,14 +275,14 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public AreaInventoryHeld? Held => _area.Held;
 
     /// <summary>ARC-SCRIPT-3603 (0x575770): the item held on this window's cursor goes back; it never left its place.</summary>
-    public void PutBackHeld() => _area.Hold(null);
+    public void PutBackHeld() => _area.PutBack();
 
     public void CloseView()
     {
         // ARC-UI-029: a question still up goes with the window (nothing moves).
         EndQuantity();
         // An item held on the cursor goes back first (0x575770, IW1): it never left its place.
-        _area.Hold(null);
+        _area.PutBack();
         _view = null; Hide(); _roundView.Visible = false;
         GetViewport().GuiReleaseFocus();
     }
@@ -513,7 +513,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     public void AskQuantity(string name, int maximum, string? message = null)
     {
         // A held item goes back to its place first (0x575770, QW1).
-        _area.Hold(null);
+        _area.PutBack();
         _bar = QuantityBar.Open(maximum);
         _quantityName = name;
         // The strip's host shows with the row: the row takes the focus now, before the bars' next pass.
