@@ -109,6 +109,23 @@ public partial class ViewerToolsApp
                     }
                 report.Add($"held covered={covered} unchanged={same}");
                 require(covered > 100 && same >= covered * 3 / 4, $"the held item lies over the fill and the weapon: {report[^1]}");
+                // The cover of the empty gauntlets' slot, whose last row is the first of the weapon's slot, lies over the weapon's fill and picture; the cover is a unit narrower than the slot. (ARC-UI-6468)
+                area.Hold(null);
+                AreaInventoryView Bare(bool tooHeavy) => Weapon(tooHeavy) with { Doll = [.. view.Doll.Where(slot => slot.Slot != EquipmentSlot.Gauntlets)] };
+                using var under = await Shown(Bare(false), null);
+                using var over = await Shown(Bare(true), null);
+                var gloves = AreaInventoryDrag.SlotRects[EquipmentSlot.Gauntlets];
+                var top = area.GetGlobalTransformWithCanvas() * (new Vector2(gloves.X, weaponRect.Y) * area._scale) * scale;
+                var bottom = area.GetGlobalTransformWithCanvas() * (new Vector2(gloves.X + gloves.Width - 1, gloves.Y + gloves.Height) * area._scale) * scale;
+                var (shared, tinted) = (0, 0);
+                for (var y = Mathf.CeilToInt(top.Y); y < Mathf.FloorToInt(bottom.Y); y++)
+                    for (var x = Mathf.CeilToInt(top.X); x < Mathf.FloorToInt(bottom.X); x++)
+                    {
+                        shared++;
+                        if (under.GetPixel(x, y) != over.GetPixel(x, y)) tinted++;
+                    }
+                report.Add($"cover over the weapon's fill shared={shared} changed={tinted}");
+                require(shared > 50 && tinted == 0, $"the empty gauntlets' cover lies over the weapon's fill: {report[^1]}");
             }
         }
         finally { area.ResetStill(); area._pointer = pointer; area.Hold(held); area.SetService(service); area.Render(view); await frames(2); }

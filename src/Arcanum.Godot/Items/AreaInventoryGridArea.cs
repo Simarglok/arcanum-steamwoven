@@ -983,11 +983,19 @@ public partial class AreaInventoryGridArea : Control
         return true;
     }
 
-    /// <summary>ARC-UI-5480: true when the empty worn slot <paramref name="slot"/> took the kit's cover, its corner at (<paramref name="x"/>, <paramref name="y"/>) units, at its own size or stretched to <paramref name="size"/> as the original does in the other
-    /// party's doll. The cover holds no grid, so the doll's own lines show through it; false (no kit background, or a set without the part): the caller draws the art.</summary>
-    private bool SlotCover(Arcanum.Simulation.Equipment.EquipmentSlot slot, float x, float y, (float Width, float Height)? size = null) =>
-        (_barter is not null ? _kit is not null : LootLook ? KitBackgroundShown : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Inventory)
-        && AreaKitFixtures.Draw(this, _scale, SteamwovenKitTable.SlotCovers[AreaInventoryArtLayout.Covers[slot]], x, y, size);
+    /// <summary>The cover of the empty worn slot <paramref name="slot"/>, its corner at (<paramref name="x"/>, <paramref name="y"/>) units, at its own size or stretched to <paramref name="size"/> as the original does in the other party's doll:
+    /// the kit's, which holds no grid, so the doll's own lines show through it, or the art without a kit background or the part (ARC-UI-5480). The covers come after all worn pictures (0x5778BE), so over a fill and the weapon on it too.</summary>
+    private void SlotCover(AreaInventoryArtLook look, Arcanum.Simulation.Equipment.EquipmentSlot slot, float x, float y, (float Width, float Height)? size = null)
+    {
+        var art = AreaInventoryArtLayout.Covers[slot];
+        var part = SteamwovenKitTable.SlotCovers[art];
+        var kit = (_barter is not null ? _kit is not null : LootLook ? KitBackgroundShown : AreaGameBarPanel.KitBackgroundWindow == SteamwovenKitWindow.Inventory) && AreaKitFixtures.Has(part);
+        _onFill = _fills.Count > 0;
+        if (kit) Paint(canvas => AreaKitFixtures.Draw(canvas, _scale, part, x, y, size));
+        else if (look.Art.GetValueOrDefault(art) is { } cover)
+            Paint(canvas => canvas.DrawTextureRect(cover, new Rect2(x * _scale, y * _scale, (size?.Width ?? cover.GetWidth()) * _scale, (size?.Height ?? cover.GetHeight()) * _scale), false));
+        _onFill = false;
+    }
 
     /// <summary>ARC-UI-5253: true when the picture <paramref name="art"/> in <paramref name="place"/> takes its flat kit face (the stat buttons; ARC-UI-5368: the parchment Use, Drop and Gamble boxes).</summary>
     private bool Flat(int art, int frame, Rect2 place)
@@ -1235,9 +1243,8 @@ public partial class AreaInventoryGridArea : Control
             if (_onFill) MinimumStrengthLine(look, entry!.Entity!, _view.HeroRatings!, (width, height, line) => AreaTooHeavyLine.OwnSize(AreaInventoryArtLayout.Place(rect, width, height), line));
             _onFill = false;
         }
-        // The covers of the empty slots come after all worn pictures. (0x5778BE)
         foreach (var (slot, rect) in AreaInventoryDrag.SlotRects)
-            if (!Wears(_view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+            if (!Wears(_view.Doll, slot)) SlotCover(look, slot, rect.X, rect.Y);
         if (Held is { } held)
         {
             var placed = _view.Grid.FirstOrDefault(item => item.Entity == held.Entity);
@@ -1410,7 +1417,7 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaHeroDollToggle.SlotRects)
-                if (!Wears(view.Doll, slot) && !SlotCover(slot, rect.X, rect.Y)) Art(AreaInventoryArtLayout.Covers[slot], rect.X, rect.Y);
+                if (!Wears(view.Doll, slot)) SlotCover(look, slot, rect.X, rect.Y);
         }
         var (shownTop, shownBottom) = barter is not null
             ? (AreaBarterArtLayout.GridY, AreaBarterArtLayout.GridY + AreaBarterArtLayout.ShownRows * AreaBarterArtLayout.CellPixels)
@@ -1443,8 +1450,7 @@ public partial class AreaInventoryGridArea : Control
                 _onFill = false;
             }
             foreach (var (slot, rect) in AreaLootArtLayout.BodySlotRects)
-                if (!Wears(view.BodyDoll, slot) && !SlotCover(slot, rect.X, rect.Y, (rect.Width, rect.Height)) && look.Art.GetValueOrDefault(AreaInventoryArtLayout.Covers[slot]) is { } cover)
-                    DrawTextureRect(cover, Scaled(rect.X, rect.Y, rect.Width, rect.Height), false);
+                if (!Wears(view.BodyDoll, slot)) SlotCover(look, slot, rect.X, rect.Y, (rect.Width, rect.Height));
             if (view.BodyRatings is { } ratings)
             {
                 // The damage rating ends at the right edge of its box, the armour rating starts at the left edge of its box (0x576AF7..0x576C38); ARC-UI-2795: the other party's rating is font 0x682C74 (art 229, white).
