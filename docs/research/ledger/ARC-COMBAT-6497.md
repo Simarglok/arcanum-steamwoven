@@ -1,0 +1,9 @@
+# A companion raised on its home map (ARC-COMBAT-6497)
+
+Sources: the decompiled exports of the retail 1.0.7.4 executable, the join's arguments checked in the disassembly; one reader, no oracle (F1).
+
+| ID | Subject | Finding | Verdict |
+|---|---|---|---|
+| R6497-1 | the raise and the party (heal applier 0x4B58C0, join 0x45DE90, follow check 0x4AD950, leader 0x45DE00 / 0x45DE50) | A dead NPC keeps its leader but is out of the follower array ([CW12](scripts.md#dead-companion-body-of-another-window-arc-script-4924)). Every raise (spell, scroll, tech item, reanimation) joins it to that leader again at once, unforced: the follow check runs with the follower limit, after a PC healer's lift of the reaction to 70 and before the hit points are healed. Passed, it stands at the end of the array, neither waiting, jilted nor forced; refused, it loses the leader without a line and stays a free NPC. | In the original; the check itself is open here: [#6500](https://github.com/Simarglok/arcanum-steamwoven/issues/6500) |
+| R6497-2 | where it stands (0x4B58C0, 0x4AD6E0) | The raise writes no location and starts no get-up: it stands at once on the cell it lay on, and walks after the leader from its next AI pass (250 to 5000 ms). | In the original |
+| R6497-3 | what Steamwoven builds | The viewer built the companion group again at a raise only for a body of another map or window, so one raised on its home map was run by neither the group nor the AI host until something else rebuilt the group. The group now remembers whom it was built without because they were dead (`AreaCompanionBodies.Living`) and is built again when one of them lives on the shown map (`AreaCompanionBodies.Raised`). Test `RaisedHomeCompanion6497Tests`, native stage `follow-town` (`raised-home`: the spell, then the scroll). Both rule modes, no switch, no save schema change. | Reconstruction slip, fixed ([#6497](https://github.com/Simarglok/arcanum-steamwoven/issues/6497)) |

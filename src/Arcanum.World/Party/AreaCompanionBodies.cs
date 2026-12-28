@@ -73,6 +73,26 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     public static IReadOnlyList<AreaCompanionTemplate> Included(GameSessionOwner session, IEnumerable<AreaCompanionTemplate> templates, Func<AreaSpeaker, bool> speakerDead) =>
         templates.Where(t => AreaCompanionPlacement.Included(session, t) && !speakerDead(t.Speaker)).ToArray();
 
+    // The templates the last Living left out as dead: only one of these can come back to the group by a raise.
+    private AreaCompanionTemplate[] _leftOutDead = [];
+
+    /// <summary><see cref="Included"/>, and the dead ones it leaves out are remembered for <see cref="Raised"/>.</summary>
+    public IReadOnlyList<AreaCompanionTemplate> Living(GameSessionOwner session, IReadOnlyList<AreaCompanionTemplate> templates, Func<AreaSpeaker, bool> speakerDead)
+    {
+        ArgumentNullException.ThrowIfNull(templates); ArgumentNullException.ThrowIfNull(speakerDead);
+        var living = Included(session, templates, speakerDead);
+        var held = living.Select(t => t.Entity).ToHashSet(StringComparer.Ordinal);
+        _leftOutDead = [.. templates.Where(t => !held.Contains(t.Entity) && speakerDead(t.Speaker))];
+        return living;
+    }
+
+    /// <summary>
+    /// The companions the group was built without because they were dead, that live again and stand on <paramref name="map"/> (their home map or another): the group is to be built again with them (ARC-COMBAT-6497).
+    /// One the raise does not give back to the party stays with the AI host (<see cref="AreaCompanionPlacement.Included"/>).
+    /// </summary>
+    public IReadOnlyList<string> Raised(GameSessionOwner session, SessionMapId map, Func<AreaSpeaker, bool> speakerDead) => _leftOutDead.Length == 0 ? [] :
+        [.. Included(session, _leftOutDead, speakerDead).Where(t => AreaCompanionPlacement.Where(session, t.Home, t.Entity).Map == map).Select(t => t.Entity)];
+
     /// <summary>The stand body of <paramref name="template"/> on its home cell with the visual it draws; null for a template without a drawn body.</summary>
     public static (AreaDrawCommand Command, AreaVisualRecord Visual)? BodyOf(AreaCompanionTemplate template)
     {
@@ -170,7 +190,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
     }
 
     /// <summary>The group is gone (a map change, a quick load, a rebuild).</summary>
-    public void Unbind() => Group = null;
+    public void Unbind() { Group = null; _leftOutDead = []; }
 
     /// <summary>What one frame of the group did: the drive and the loyalty steps that changed the session or were refused.</summary>
     public sealed record Frame(AreaCompanionFrame.Driven Driven, IReadOnlyList<(AreaCompanion Companion, SessionLoyaltyResult Result)> Loyalty);
