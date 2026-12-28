@@ -76,6 +76,9 @@ public sealed class QuestScenarioTraitRulesRealDataTests
         End(poly);
         Until(() => session.QueryTraitArt(hero) is null, "the END of Polymorph took the body off");
         Sneaks(RuleMode.Original, true, false);
+        Assert.IsTrue(host.EnterCombatMode(animal) is { InCombatMode: true } && host.ShownWeapon(animal).Weapon == 1, "setup: the animal shows bare hands in combat mode");
+        Sneaks(RuleMode.Original, true, false);
+        host.LeaveCombatMode(animal);
         session.SelectRules(RuleMode.Steamwoven);
         Assert.AreEqual(GameSessionDisposition.Changed, session.LeaveParty(session.Version, animal, new PartyLeave(Force: true)).Disposition);
 

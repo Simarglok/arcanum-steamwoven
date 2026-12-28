@@ -39,14 +39,15 @@ public sealed partial class AreaAiHost
         return 1;
     }
 
-    /// <summary>Whether the body the critter has now, with the weapon and shield it shows, has a crouch ART (animation 5). Yes for one this host does not hold and for a file that does not read.</summary>
+    /// <summary>Whether the body the critter has now, with the weapon and shield it shows, has a crouch ART (animation 5) of exactly these: the bare one the drawing falls back to is none. Yes for one this host does not hold and for a file that does not read.</summary>
     [OriginalFunction(0x45EFA0, OriginalFunctionScope.Partial)]
     private bool HasCrouchArt(string id)
     {
         if (id == Pc) return _scene.HeroHasCrouchArt();
         if (!_npcs.TryGetValue(id, out var npc) && !_followers.TryGetValue(id, out npc)) return true;
         var (weapon, shield) = ShownWeapon(id);
-        return _scene.AttackArt(npc, new(AiExecutorRules.ConcealedAnimation, weapon, shield)) is not { Missing: true };
+        var wanted = new AreaAiAttackArtRequest(AiExecutorRules.ConcealedAnimation, weapon, shield);
+        return _scene.AttackArt(npc, wanted) is not { } art || art.IsCrouchOf(wanted);
     }
 
     // ARC-AI-1653 (0x45EE90): setting the flag shows the crouch art and clearing it the standing one, at the moment of the change. The session owns the flag, so the host sees the change here

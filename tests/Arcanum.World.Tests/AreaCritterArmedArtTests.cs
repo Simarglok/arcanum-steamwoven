@@ -67,6 +67,18 @@ public sealed class AreaCritterArmedArtTests
         Assert.AreEqual(4, files.Read.Count, "the files read once each, by whatever request");
     }
 
+    // Ledger R6478-3: the missing-art repair has no row for animation 5, so a body with the bare crouch alone has none for the sword or shield it shows; bare hands in combat mode are named as none.
+    [TestMethod]
+    public void A_bare_crouch_is_not_the_crouch_of_a_sword_or_a_shield()
+    {
+        var files = new Files(new() { ["art/monster/mon/monUWXAf.art"] = Header(5, 0, 10), ["art/unique_npc/uni/uniXAf.art"] = Header(5, 0, 10), ["art/unique_npc/uni/uniXDf.art"] = Header(5, 0, 10) });
+        bool Crouches(uint body, int weapon, int shield) { var wanted = new AreaAiAttackArtRequest(5, weapon, shield); return files.Arts.Armed(body, wanted)!.IsCrouchOf(wanted); }
+        Assert.IsTrue(Crouches(Monster, 0, 0) && Crouches(Monster, 1, 0), "none, bare hands");
+        Assert.IsFalse(Crouches(Monster, 3, 0) || Crouches(Monster, 0, 1), "a sword, a shield");
+        Assert.IsTrue(Crouches(Unique, 3, 0), "its own");
+        Assert.IsFalse(Crouches(Critter, 0, 0), "no file at all");
+    }
+
     // A walks in the first window, which then moves away from it: the host keeps A, and its next action asks the files by A's own art id.
     private static (AreaAiHostRebindTests.Fixture Fixture, AreaAiHost Host) LeftBehind(Dictionary<string, byte[]?> held)
     {
