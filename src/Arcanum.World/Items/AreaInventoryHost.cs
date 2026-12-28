@@ -1085,6 +1085,24 @@ public sealed class AreaInventoryHost
     }
 
     /// <summary>
+    /// What the wear test (0x464D20) reads of an item another holder shows: <see cref="HolderItemWearable"/>, and for coins, ammunition and every other type without a wear slot (0x4655D0) its complexity
+    /// and broken art alone, so that the test itself refuses it. Null when a weapon's, an armour's or a generic item's facts do not read, or the item is destroyed.
+    /// </summary>
+    public SessionWearableItem? HolderItemWearTested(GameSessionOwner session, string entity, SessionItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return HolderItemWearable(session, entity, kind);
+        if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
+        var fields = MadeFacts(session, entity) is { } made ? made.Fields : HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields : null;
+        return new(kind, [], false, new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Generic,
+            MagickTechComplexity = fields?.Item?.MagickTechComplexity ?? PrototypeComplexity(kind.Prototype) ?? 0,
+            Broken = fields is not null && CombatItemArt.Destroyed(fields.Object.CurrentArt),
+        });
+    }
+
+    /// <summary>
     /// ARC-UI-019: the facts of an item the PC holds for a move in its grid (<see cref="GameSessionOwner.MoveHeroItem"/>): a kit item's from
     /// <paramref name="kitMove"/> (the hero load's, by kit number), a taken item's from its object row's fields with the saved kind, a made
     /// item's from its prototype's fields when the host has a prototype reader (ARC-DEV-305), else its kind with no no-drop flag and no scripts. Null for an item the session no
