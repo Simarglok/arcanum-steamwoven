@@ -1,0 +1,98 @@
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Magic;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Session.Tests.HeroStateTests;
+using static Arcanum.Session.Tests.SessionFixtures;
+
+namespace Arcanum.Session.Tests;
+
+// The item spells of a worn item the hero sells or hands away (ledger R6414-1: the transfer 0x461CA0 tests neither side) over the synthetic seed of InventoryStateTests.
+[TestClass]
+public sealed class HeroGiveSpellTests
+{
+    private const string Coat = "kit:2", Merchant = "merchant";
+    private static readonly SessionInsertCheck Accept = _ => SessionInsertVerdict.Accepted;
+
+    private sealed class Steps(GameSessionOwner owner) : ISessionItemTriggers
+    {
+        public List<string> Calls { get; } = [];
+        public Action<string>? Ran { get; init; }
+        public bool Supports(string item) => true;
+        private SessionItemTriggerResult Note(string step, string item, string holder)
+        {
+            Calls.Add($"{step} {item} {holder} worn={owner.QueryEquipment().Worn.Any(worn => worn.Entity == item)}");
+            Ran?.Invoke(step);
+            return SessionItemTriggerResult.None;
+        }
+        public SessionItemTriggerResult Fire(uint eventMask, string item, string holder, string? other = null, SpellLocation tile = default, string? runOther = null) => Note("fire", item, holder);
+        public SessionItemTriggerResult Withdraw(uint eventMask, string item, string holder) => Note(eventMask == ItemSpellTriggerRules.Unwear ? "unwear" : "drop", item, holder);
+        public SessionItemTriggerResult Remove(string item, string holder) => Note("remove", item, holder);
+        public SessionItemTriggerResult EndRuns(string item, string holder) => Note("end", item, holder);
+    }
+
+    private static readonly string[] WornSteps = [$"end {Coat} {SessionSpellCaster.Hero} worn=True", $"unwear {Coat} {SessionSpellCaster.Hero} worn=True", $"drop {Coat} {SessionSpellCaster.Hero} worn=False"];
+
+    private static GameSessionOwner Wearing(out Steps steps, Action<GameSessionOwner, string>? ran = null)
+    {
+        var owner = CreateWith(HalfElf());
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, InventoryStateTests.Seed()).Failure);
+        steps = new Steps(owner) { Ran = step => ran?.Invoke(owner, step) };
+        var armor = new EquipmentItem { Kind = EquipmentItemKind.Armor, Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium } };
+        var worn = owner.Equip(owner.Version, Coat, EquipmentSlot.Armor, new(Kit[1].Kind, [], true, armor), (_, _) => true, Accept, null, steps);
+        Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"{worn.Failure}");
+        steps.Calls.Clear();
+        return owner;
+    }
+
+    private static InventoryMutationResult Sell(GameSessionOwner owner, SessionInsertCheck? check = null) => owner.BarterSell(owner.Version, Merchant, Coat, 1, 5, default, check ?? Accept);
+
+    [TestMethod]
+    public void A_worn_item_sold_out_of_the_barter_window_ends_its_runs_and_fires_its_unwear()
+    {
+        using var owner = Wearing(out var steps);
+        Assert.AreEqual(GameSessionFailure.ItemEffectUnsupported, Sell(owner).Failure, "without executors it stays worn");
+        Assert.AreEqual(0, steps.Calls.Count);
+        owner.StandingItemTriggers = () => steps;
+        var gold = owner.QueryGold();
+        var sold = Sell(owner);
+        Assert.AreEqual(GameSessionDisposition.Changed, sold.Disposition, $"{sold.Failure}");
+        CollectionAssert.AreEqual(WornSteps, steps.Calls, string.Join(", ", steps.Calls));
+        Assert.AreEqual((3, gold + 5, 0), (sold.ItemSpells.Count, owner.QueryGold(), owner.QueryEquipment().Worn.Count));
+        Assert.AreEqual(owner.Version, sold.Version);
+        Assert.IsTrue(owner.QueryHolderItems(Merchant)!.Any(held => held.Entity == Coat));
+    }
+
+    [TestMethod]
+    public void A_hand_over_makes_the_same_steps_through_the_callers_executors()
+    {
+        using var owner = Wearing(out var steps);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.GiveItemToNpc(owner.Version, Merchant, Coat, Accept, steps).Disposition);
+        CollectionAssert.AreEqual(WornSteps, steps.Calls, string.Join(", ", steps.Calls));
+    }
+
+    [TestMethod]
+    public void A_refused_sale_runs_no_step()
+    {
+        using var owner = Wearing(out var steps);
+        owner.StandingItemTriggers = () => steps;
+        var revision = owner.Version.Revision;
+        Assert.AreEqual(GameSessionFailure.InsertRefused, Sell(owner, _ => SessionInsertVerdict.TooHeavy).Failure);
+        Assert.AreEqual((0, revision), (steps.Calls.Count, owner.Version.Revision));
+    }
+
+    [TestMethod]
+    public void An_unwear_that_puts_the_item_away_ends_the_sale_unpaid()
+    {
+        Steps? quiet = null;
+        using var owner = Wearing(out var steps, (session, step) =>
+        {
+            if (step == "unwear" && session.QueryEquipment().Worn.Count > 0 && quiet is { } host) Assert.AreEqual(GameSessionDisposition.Changed, session.Unequip(session.Version, EquipmentSlot.Armor, Accept, null, host).Disposition);
+        });
+        quiet = new Steps(owner);
+        owner.StandingItemTriggers = () => steps;
+        var gold = owner.QueryGold();
+        Assert.AreEqual(GameSessionFailure.StaleVersion, Sell(owner).Failure);
+        Assert.AreEqual(gold, owner.QueryGold());
+        Assert.IsFalse(owner.QueryHolderItems(Merchant)!.Any(held => held.Entity == Coat));
+    }
+}

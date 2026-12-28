@@ -71,6 +71,7 @@ public partial class TerrainViewerApp
         public void StopHeroForKnockdown() => app.StopHeroForKnockdown();
         public void ClearHeroArt() => app._aiHost?.ClearHeroArt();
         public void GotUp() => app._worldActor.Centre();
+        public void DyingStarts(int animation) => app._sound.PlayHeroDyingSound(animation);
         public void Log(string line) => GD.Print(line);
     }
 }
