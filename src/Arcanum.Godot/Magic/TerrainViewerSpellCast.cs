@@ -109,7 +109,8 @@ public partial class TerrainViewerApp
     {
         if (!SpellMapActive || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession grid || _readyArea is not { } area) return null;
         if (_castMaps.Of(owner, area, grid, _areaPortals, _combatHost!) is { } known) return known;
-        var map = new AreaSpellCastMap(owner, area.Snapshot.RuntimeMap, grid.Snapshot, area.Snapshot.Objects, _combatHost!, HeroWorldCell, AreaLineOfFireNow,
+        var number = area.Snapshot.RuntimeMap; // The hooks below outlive the shown map with the session: none may capture area, or the old load result stays.
+        var map = new AreaSpellCastMap(owner, number, grid.Snapshot, area.Snapshot.Objects, _combatHost!, HeroWorldCell, AreaLineOfFireNow,
             AreaIsRemoved, SpellPlacedCompanions, HeroHolds, SpellVisitingCompanions,
             // ARC-DEV-255: damage to a door, window, container, scenery or trap goes through the object-attack host's baselines.
             row => ObjectTargets()?.Target(owner, row.Key, AreaTrapped),
@@ -121,10 +122,10 @@ public partial class TerrainViewerApp
         map.ObjectHitMade = LogObjectHits;
         // ARC-TECHNOLOGY-5471 (ledger LT6): a trap marker the hero laid takes damage and is picked as the map's own trap objects are.
         // ARC-MAGIC-5489: so does a scenery the session created (a piece of Wall of Stone).
-        var sceneries = new AreaCreatedSceneryTargets(owner, area.Snapshot.RuntimeMap, () => _createdPrototypeRead);
+        var sceneries = new AreaCreatedSceneryTargets(owner, number, () => _createdPrototypeRead);
         map.CreatedTarget = entity => AreaTrapsNow()?.LaidTarget(entity) ?? sceneries.Target(entity);
         map.DrawnEntityOfKey = key => _groundOnly.TryGetValue(key, out var drawn) ? drawn.Entity : null;
-        map.DrawnKeyOfEntity = entity => PlacedKey(area.Snapshot.RuntimeMap, entity) is var key && _groundOnly.ContainsKey(key) ? key : null;
+        map.DrawnKeyOfEntity = entity => PlacedKey(number, entity) is var key && _groundOnly.ContainsKey(key) ? key : null;
         // ARC-COMBAT-1934 (0x4ADE00): an NPC caster's line of fire starts at its pixel offset, as the AI host reads it for sight.
         map.ParentOffset = id => _aiHost?.ShooterOffset(id) ?? (0, 0);
         return _castMaps.Set(owner, area, grid, _areaPortals, _combatHost!, map);
