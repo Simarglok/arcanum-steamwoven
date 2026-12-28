@@ -21,7 +21,7 @@ public sealed class AreaGameClockTests
         chain.Refresh(0);
         Assert.AreEqual(Hour, chain.NextRefreshMs, "the Clock event re-arms an hour later (TL22)");
         var spec = AreaGameBarLayout.Spec(AreaBarButton.Clock);
-        Assert.AreEqual((AreaBarStrip.Top, 648, 5, -1, AreaBarButtonKind.Push, true), (spec.Strip, spec.X, spec.Y, spec.Art, spec.Kind, spec.Silent), "GB9 hit area");
+        Assert.AreEqual((AreaBarStrip.Top, 648, 5, -1, AreaBarButtonKind.Push, true), (spec.Strip, spec.X, spec.Y, spec.Art, spec.Kind, spec.Silent), "GB11 hit area");
         Assert.IsFalse(AreaGameBarLayout.Buttons.Any(button => button.Button == AreaBarButton.Clock), "not one of the ten art buttons");
     }
 
@@ -128,19 +128,21 @@ public sealed class AreaGameClockTests
     }
 
     [TestMethod]
-    public void The_clock_button_is_a_silent_push_button_without_a_hover_name()
+    public void The_pointer_entering_the_clock_writes_the_time_and_a_click_does_nothing()
     {
         var bar = new AreaGameBar();
         var enter = bar.Enter(AreaBarButton.Clock);
-        Assert.IsFalse(enter.HoverChanged, "the filter has no enter case for the clock: nothing is written or cleared");
+        Assert.IsTrue(enter.WritesClock, "the filter's enter block writes the time and the date (0x54B5D0)");
+        Assert.IsFalse(enter.HoverChanged, "the clock has no hover name");
+        Assert.IsFalse(bar.Enter(AreaBarButton.Character).WritesClock);
+        bar.Exit(AreaBarButton.Character); bar.Enter(AreaBarButton.Clock);
         Assert.IsNull(bar.HoverMessage);
         var press = bar.Press(AreaBarButton.Clock);
         Assert.AreEqual(0, press.Sounds.Count, "the button is made with all sounds -1");
         Assert.IsNull(press.Act);
         Assert.AreEqual(AreaBarButton.Clock, bar.Held);
         var release = bar.Release(AreaBarButton.Clock);
-        Assert.AreEqual(0, release.Sounds.Count);
-        Assert.AreEqual(AreaBarButton.Clock, release.Act, "the release over it acts");
+        Assert.AreSame(AreaBarEffect.None, release, "a click writes nothing more");
         var exit = bar.Exit(AreaBarButton.Clock);
         Assert.IsTrue(exit.HoverChanged, "leaving it clears the hover entry (0x54DC80)");
         Assert.IsNull(exit.HoverMessage);
@@ -148,6 +150,14 @@ public sealed class AreaGameClockTests
         bar.Press(AreaBarButton.Clock);
         Assert.IsNull(bar.Release(null).Act);
         Assert.IsNull(bar.Held);
+        // On another's turn the entry is dropped and not made up for when the turn comes back.
+        var refused = true;
+        bar.Refuses = () => refused;
+        Assert.IsFalse(bar.Enter(AreaBarButton.Clock).WritesClock);
+        refused = false;
+        bar.Press(AreaBarButton.Clock); Assert.IsFalse(bar.Release(AreaBarButton.Clock).WritesClock);
+        bar.Exit(AreaBarButton.Clock);
+        Assert.IsTrue(bar.Enter(AreaBarButton.Clock).WritesClock);
     }
 
     [TestMethod]

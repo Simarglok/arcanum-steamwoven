@@ -142,7 +142,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>The message window's scroll area under the pointer on the game bar (none without the bar).</summary>
-    internal AreaMessageScroll GameBarScrollUnderPointer() => GameBarActive && _gameBarPanel?.MessageLog is { } log ? log.ScrollUnderPointer() : AreaMessageScroll.None;
+    internal AreaMessageScroll GameBarScrollUnderPointer() => GameBarActive && !AnotherHasTheTurn && _gameBarPanel?.MessageLog is { } log ? log.ScrollUnderPointer() : AreaMessageScroll.None;
 
     /// <summary>The cursor art of this module, read once a run (the self-test gets none unless it injects its own).</summary>
     private protected AreaCursorContent? CursorContent()

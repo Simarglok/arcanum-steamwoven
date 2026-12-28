@@ -113,6 +113,7 @@ src/Arcanum.World/Items/AreaRestock.cs	WornUseArt	seed-holder	1	right	the caller
 src/Arcanum.World/Combat/AreaRoundScan.cs	Critters	row	1	right	the walk over the map rows; the group and the created critters are added beside it
 src/Arcanum.World/Combat/AreaRoundScan.cs	Critters	seed-holder	1	right	the walk over the map rows; the group and the created critters are added beside it
 src/Arcanum.World/Combat/AreaRoundScan.cs	Facts	row	1	right	a critter without a map row is asked of the session by identity
+src/Arcanum.World/Dialog/AreaConversation.cs	ScriptedTalker	snapshot-by-entity	1	right	a carried companion is a listed speaker, found first; a critter the session created is asked of IAreaKnownObjects.Critter next
 src/Arcanum.World/Items/AreaShopMerchant.cs	FirstNpc	row	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	FirstNpc	seed-holder	1	never	a shop merchant of the map without a leader
 src/Arcanum.World/Items/AreaShopMerchant.cs	MerchantRow	row	1	never	a shop merchant of the map without a leader

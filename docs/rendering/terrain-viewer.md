@@ -3175,20 +3175,21 @@ The top strip's clock window, as the 1.0.7.4 executable draws and answers it (le
   period, counted from the last refresh and not on the hour; a late refresh happens once and a jump of many hours refreshes once). A
   new session (a new game, a load, a quick load) starts the chain with a refresh (for a load this follows the interface being made again, an inference, GB10). The chain runs under the session also while the bars
   are hidden. The face is not saved.
-- **The click.** The window is an invisible silent push button (no press or release sound). Its release over it writes a hover entry of
+- **The pointer over it.** The window is an invisible silent push button (no press or release sound). The pointer entering it writes, once, a hover entry of
   the [message log](#message-log-arc-ui-023) (never stored, shown only in the message mode and when no entry was stored in the last
   3 s): `<message 22>: hh:mm:ss   <message 23>: d/m/y` (the installed texts read "Current Time" and "Current Date"; the project's "Time"
   and "Date" stand in without the game's file), the date with no padding, in the order of the system's short date pattern (the
-  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does); entering it
-  writes nothing, and the clock has no name of its own. It opens no menu.
-- **Not modelled.** The original ignores every mouse event on another combatant's turn of a turn-based round, the clock's press
-  too (GB12); the viewer gates none of the bar buttons so. A window made again with the offset it last drew stays blank in the
+  original asks the system's date order; month/day/year when it is unknown). Leaving the window takes the entry away (the original clears it only in the bottom strip's modes 0, 1, 2 and 8, GB11; the viewer always does). The line
+  keeps the second of the entering; a click writes nothing more and opens no menu (ARC-UI-6445, [R6445](../research/ledger/ARC-UI-6445.md)).
+- **Another combatant's turn.** In a turn-based round the buttons of the bars only sound then and the clock writes nothing, as in the original
+  ([R6368](../research/ledger/ARC-UI-6368.md)); the hotkey slots, the recent actions and the followers' portraits still answer. The bars' keys do nothing then either ([R6444](../research/ledger/ARC-UI-6444.md)).
+- **Not modelled.** A window made again with the offset it last drew stays blank in the
   original (GB8); the viewer redraws. The viewer's compact panel (shown while the bars are not drawn) has no clock; whether the original's compact interface keeps one was not read.
 
 Tests `AreaGameClockTests` (layout, moon phases, offsets over a day, slices, the refresh chain, the silent button, the text and date
 orders; with `DAT_ROOT` the arts' sizes in `AreaGameBarTests`). Native smoke, part of `ARC_AREA_MAP_SMOKE_ONLY=bar` (prints
-`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer over
-it writes no name, a press writes nothing and the release writes the line with the game's two labels and the day/month/year order,
+`ARC-UI-1111 clock smoke`): the window draws its slices and the needle at the right place and size and is not dark, the pointer
+entering it writes the line with the game's two labels and the day/month/year order, a click and a move on it write nothing more,
 no sound plays, leaving it clears the entry, and an hour of game time later the window refreshes once. `ARC_AREA_BAR_CAPTURE=PREFIX`
 also saves the strip with and without the window and at three later hours for a graphics report (local files, never committed).
 
@@ -3293,7 +3294,7 @@ session, the window only while the [interface bars](#interface-bars-arc-ui-018) 
   a map change. Owner look check: the arrows in a play session (separate, not a gate).
 - **Button names.** The pointer entering a bar button and every move while it is there write the button's name
   (`mes\intgame.mes` 1000–1009) as a hover entry with icon 444, which is never stored and shows only in the message mode and when
-  no entry was stored in the last 3 s (real time). Leaving the button takes the name away.
+  no entry was stored in the last 3 s (real time). Leaving the button takes the name away. The original writes it only when the pointer has rested 36 ms ([#6452](https://github.com/Simarglok/arcanum-steamwoven/issues/6452)).
 - **Panes.** While Spells (the spell pane, `M`) or Skills is down the window belongs to that pane and draws nothing of the log
   (since ARC-UI-053 the spell pane is drawn there as the original's bar mode 1, with its art, college buttons and spell icons:
   [spell pane](../world/spell-cast-host.md#the-spell-pane-in-the-bottom-strip-arc-ui-053), and since ARC-UI-1113 the skill pane as bar mode 2: [skill pane](../world/spell-cast-host.md#the-skill-pane-in-the-bottom-strip-arc-ui-1113)). A new stored entry puts the

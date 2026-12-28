@@ -168,4 +168,17 @@ public sealed class DiagnosticPaletteRoutingTests
         foreach (var key in Enum.GetValues<WorldKey>().Except(letters))
             Assert.IsFalse(OriginalWorldKeyboard.CharacterKeySilenced(key, all), key.ToString());
     }
+
+    /// <summary>R6444: the bar filter's keys stand behind its turn test; Space, Escape, A, O and the F keys do not.</summary>
+    [TestMethod]
+    public void TheBarFilterTakesItsOwnKeysOnly()
+    {
+        var typed = new[] { WorldKey.C, WorldKey.F, WorldKey.I, WorldKey.L, WorldKey.R, WorldKey.S, WorldKey.T, WorldKey.W, WorldKey.Enter };
+        var scanned = new[] { WorldKey.K, WorldKey.M };
+        foreach (var key in Enum.GetValues<WorldKey>())
+        {
+            Assert.AreEqual(typed.Contains(key) || scanned.Contains(key), OriginalWorldKeyboard.BarFilterTakes(key, true), $"{key} pressed");
+            Assert.AreEqual(scanned.Contains(key), OriginalWorldKeyboard.BarFilterTakes(key, false), $"{key} released");
+        }
+    }
 }

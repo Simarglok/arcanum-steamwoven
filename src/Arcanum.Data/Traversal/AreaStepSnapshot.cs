@@ -212,7 +212,7 @@ public sealed class AreaStepSnapshot
         void Edge(AreaStepWallEdge wall, AreaStepCell cell, bool diagonal)
         {
             // The edge's runtime rule and reason (ARC-WORLD-051); ARC-AI-4687: read in place, no edge record made per step.
-            var (rule, reason) = Runtime(wall);
+            var (rule, reason) = Runtime(wall, portals);
             // A whole map's portal keeps its raw rotation (a wall never does); each is named once, in leg order.
             if (wall.RawRotation >= 0 && !(crossed ??= scratch?.Portals ?? []).Contains(wall.Key)) crossed.Add(wall.Key);
             switch (rule)
@@ -259,13 +259,65 @@ public sealed class AreaStepSnapshot
         return windowJump is not null
             ? Result(scratch, request, from, to, stepDirection, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, "WINDOW_JUMP", terrain, objects, gaps, windowJump: windowJump, portals: crossed)
             : Result(scratch, request, from, to, stepDirection, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, "COMPLETE_NONBLOCKING_EVIDENCE", terrain, objects, gaps, portals: crossed);
-        (AreaStepEdgeRule Rule, string? Reason) Runtime(AreaStepWallEdge wall) => portals is null || wall.RawRotation < 0 || !portals.TryGetValue(wall.Key, out var passage)
+    }
+
+    private static (AreaStepEdgeRule Rule, string? Reason) Runtime(AreaStepWallEdge wall, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? portals) =>
+        portals is null || wall.RawRotation < 0 || !portals.TryGetValue(wall.Key, out var passage)
             ? (wall.Rule, wall.Reason) : passage switch
         {
             AreaPortalPassage.Open => (AreaStepEdgeRule.Pass, "PORTAL_RUNTIME_OPEN"),
             AreaPortalPassage.LeavingOnly => (AreaStepEdgeRule.Leaving, AreaStepInspector.LockedLeavingOnlyReason),
             AreaPortalPassage.Blocked => (AreaStepEdgeRule.Block, "PORTAL_RUNTIME_BLOCKED"),
             _ => (wall.Rule, wall.Reason),
+        };
+
+    /// <summary>What the original's step traversal meets first on the step (ledger R6350-2): a diagonal step has four legs, counter-clockwise first, and each leg asks the edges it crosses, then the objects of the tile it enters. A later
+    /// blocker is never seen. No terrain is asked. Inside one tile the edges come first here; the original takes that tile's own order. A wall or portal without evidence, whichever edge of its tile it stands on, counts as blocking.</summary>
+    /// <param name="windowsBlock">The walker jumps no window.</param>
+    /// <param name="stands">Whether a map object that blocks by its record stands there now.</param>
+    /// <param name="held">Whether something the map data does not list there blocks the cell.</param>
+    public AreaStepBlocker FirstBlocker(AreaStepCell from, CardinalTraversalDirection direction, bool windowsBlock,
+        IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? portals, Func<AreaStepObjectEvidence, bool> stands, Func<AreaStepCell, bool> held)
+    {
+        ArgumentNullException.ThrowIfNull(stands);
+        ArgumentNullException.ThrowIfNull(held);
+        var d = (int)direction;
+        if (d is < 0 or > 7) throw new ArgumentOutOfRangeException(nameof(direction));
+        if ((d & 1) == 1) return Leg(from, d);
+        int ccw = (d + 7) % 8, cw = d + 1;
+        var met = Leg(from, ccw);
+        if (met == AreaStepBlocker.None) met = Leg(Neighbor(from, ccw), cw);
+        if (met == AreaStepBlocker.None) met = Leg(from, cw);
+        return met == AreaStepBlocker.None ? Leg(Neighbor(from, cw), ccw) : met;
+
+        AreaStepBlocker Leg(AreaStepCell cell, int edge)
+        {
+            var next = Neighbor(cell, edge);
+            var found = Edges(cell, edge, cell);
+            if (found == AreaStepBlocker.None) found = Edges(next, (edge + 4) % 8, cell);
+            if (found != AreaStepBlocker.None) return found;
+            if (_objects.TryGetValue(next, out var evaluations))
+                foreach (var evaluation in evaluations)
+                    if (evaluation.Disposition == CardinalTraversalDisposition.Blocked && stands(AreaStepObjectEvidence.Shared(evaluation, AreaStepObjectRole.Destination))) return AreaStepBlocker.Object;
+            return held(next) ? AreaStepBlocker.Object : AreaStepBlocker.None;
+        }
+        AreaStepBlocker Edges(AreaStepCell cell, int edge, AreaStepCell legStart)
+        {
+            if (_walls.TryGetValue(cell, out var walls))
+                foreach (var wall in walls)
+                    if (wall.Edge == edge && Stops(wall, legStart)) return wall.RawRotation >= 0 ? AreaStepBlocker.Portal : AreaStepBlocker.Wall;
+            // One whose record cannot be read has no edge in the evidence.
+            if (_objects.TryGetValue(cell, out var evaluations))
+                foreach (var evaluation in evaluations)
+                    if (evaluation.ObjectType is 0 or 1 && evaluation.Coverage != CardinalTraversalCoverage.Supported) return evaluation.ObjectType == 1 ? AreaStepBlocker.Portal : AreaStepBlocker.Wall;
+            return AreaStepBlocker.None;
+        }
+        bool Stops(AreaStepWallEdge wall, AreaStepCell legStart) => Runtime(wall, portals).Rule switch
+        {
+            AreaStepEdgeRule.Pass => false,
+            AreaStepEdgeRule.WindowJump => windowsBlock || (d & 1) == 0,
+            AreaStepEdgeRule.Leaving => LeavingStepOpens(wall, wall.Cell == legStart, from) != true,
+            _ => true,
         };
     }
 

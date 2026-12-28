@@ -41,6 +41,11 @@ public interface IRouteStepSource
     /// <summary>ARC-WORLD-073 (ledger LR5, 0x427110): whether the cell this step enters holds a living PC or NPC (the dead skipped),
     /// asked before a segment's last step. Default no.</summary>
     bool StepEntersCritter(CellCoord from, NeighborDirection direction) => false;
+
+    /// <summary>The step half of the original's range test (ledger R6350-1): whether the first step toward <paramref name="target"/> lets a walker within its range stop here. Only a wall counts, and a door the walker cannot open
+    /// unless <paramref name="passesDoors"/>. Default: the whole step, for a source that tells no wall from an object.</summary>
+    bool RangeStepClear(CellCoord from, CellCoord target, bool passesDoors) =>
+        from == target || Assess(from, RoutePlanner.Toward(from, target)) == RouteStepVerdict.Open;
 }
 
 public enum RouteOutcome { Found, AlreadyAtTarget, Refused, NoRoute }

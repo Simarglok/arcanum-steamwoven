@@ -250,7 +250,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-DEV-073 (FM6, another map only): the followers that travel with the PC leave combat mode, as the source's move does
-    /// (0x4B3F20); the one rule of the toggle applies (a stunned, stoned or paralysed follower stays in it). Run on the map being left.</summary>
+    /// (0x4B3F20); the one rule of the toggle applies (a stunned, stoned, paralysed or crouching follower stays in it). Run on the map being left.</summary>
     private void LeaveFollowersCombatMode(SessionMoveList? moveList)
     {
         if (moveList is null || _aiHost is not { } host || _areaSession is not { } session) return;
