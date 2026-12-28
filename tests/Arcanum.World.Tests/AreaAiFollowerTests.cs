@@ -1413,7 +1413,7 @@ public sealed class AreaAiFollowerTests
     [DataRow(null, false)]
     public void A_stop_leaves_a_concealed_follower_crouched_in_combat_mode_and_takes_another_out_of_it(CompanionOrderType? order, bool concealed)
     {
-        var scene = Open();
+        var scene = Open(companionAt: new(EnemyCell.X + 1, EnemyCell.Y));
         var (session, host, _, enemy, companion) = scene;
         Fights(scene, concealed);
 
@@ -1430,7 +1430,7 @@ public sealed class AreaAiFollowerTests
     [DataRow(false)]
     public void A_change_of_map_keeps_a_concealed_fighting_follower_in_combat_mode_and_takes_another_out_of_it(bool concealed)
     {
-        var scene = Open();
+        var scene = Open(companionAt: new(EnemyCell.X + 1, EnemyCell.Y));
         var (session, host, _, _, companion) = scene;
         Fights(scene, concealed);
         host.LeaveCombatModeForAnotherMap([companion]);
@@ -1446,7 +1446,7 @@ public sealed class AreaAiFollowerTests
         Order(scene, CompanionOrderType.Attack, SessionCombatant.Critter(enemy));
         for (var i = 0; i < 20 && (host.ShownAnimation(companion) == AiExecutorRules.ConcealedAnimation || !session.QueryCombatMode(SessionCombatant.Critter(companion))); i++) host.Frames().AdvanceGame(48);
         Assert.IsNotNull(host.RunOf(companion), "setup: the attack runs");
-        Assert.IsTrue(session.QueryCombatMode(SessionCombatant.Critter(companion)), "setup: in combat mode");
+        Assert.IsTrue(session.QueryCombatMode(SessionCombatant.Critter(companion)), $"setup: in combat mode ({host.TraceOf(companion)?.Perform} {host.TraceOf(companion)?.Step})");
         Assert.AreNotEqual(AiExecutorRules.ConcealedAnimation, host.ShownAnimation(companion), "setup: it stands or steps");
         Assert.AreEqual(concealed, session.IsConcealed(SessionCombatant.Critter(companion)));
     }
