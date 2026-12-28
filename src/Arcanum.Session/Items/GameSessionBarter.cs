@@ -332,15 +332,15 @@ public sealed partial class GameSessionOwner
     /// holder; units of ammunition join its first stack of the prototype, R5773-2); the coins still come
     /// from the NPC. ARC-SCRIPT-4649 (IAD4): a payment script run that fails after the item moved does not stop the payment: the coins are paid and the changed result names the failure. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
     /// in the move's revision; a full identified budget refuses before any effect. ARC-MAGIC-1743: with <paramref name="scripts"/> a sold item with item event scripts runs them as the move does
-    /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>).
+    /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). A whole item lies on the released <paramref name="cell"/> when it is free there, else on the first free place (R6522-1); units of ammunition know none.
     /// </summary>
     public InventoryMutationResult BarterSell(GameSessionVersion expected, string npc, string item, int count, int unitPrice, SessionItemKind newStackKind,
-        SessionInsertCheck npcInsert, string? container = null, bool identify = false, ISessionItemScriptHost? scripts = null) =>
-        SellCore(expected, npc, item, count, unitPrice, newStackKind, npcInsert, container, identify, scripts, null, null);
+        SessionInsertCheck npcInsert, string? container = null, bool identify = false, ISessionItemScriptHost? scripts = null, int? cell = null) =>
+        SellCore(expected, npc, item, count, unitPrice, newStackKind, npcInsert, container, identify, scripts, null, null, cell: cell);
 
     // BarterSell's body; ARC-UI-2159: slotWearer (with the item's listed points) is the merchant as the wearer of a sale onto a slot of its doll.
     private InventoryMutationResult SellCore(GameSessionVersion expected, string npc, string item, int count, int unitPrice, SessionItemKind newStackKind,
-        SessionInsertCheck npcInsert, string? container, bool identify, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, ISessionItemTriggers? triggers = null)
+        SessionInsertCheck npcInsert, string? container, bool identify, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, ISessionItemTriggers? triggers = null, int? cell = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(npcInsert);
@@ -366,7 +366,7 @@ public sealed partial class GameSessionOwner
         }
         var into = container ?? npc;
         var kind = container is null ? SessionHolderKind.Npc : SessionHolderKind.Container;
-        var moved = stack ? GiveAmmoTo(into, kind, item, count, newStackKind, npcInsert, scripts) : GiveItemTo(into, kind, item, npcInsert, identify, triggers, scripts, slotWearer, slotPoints);
+        var moved = stack ? GiveAmmoTo(into, kind, item, count, newStackKind, npcInsert, scripts) : GiveItemTo(into, kind, item, npcInsert, identify, triggers, scripts, slotWearer, slotPoints, cell);
         // ARC-SCRIPT-2827: the merchant's transfer script declined the item (DeclinedBy): it stays with the hero and nothing is paid. ARC-SCRIPT-2911: a new stack whose get script skipped the default (DeclinedBy = Get, Changed) lies on the
         // ground and the original's call reports success, so the units are paid for.
         if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is { } declined && declined != SessionScriptPoint.Get || total == 0) return moved;

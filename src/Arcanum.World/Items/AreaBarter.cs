@@ -473,8 +473,9 @@ public sealed class AreaBarter
         return Settle(TradeDirection.PcBuys, line, result, quote);
     }
 
-    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins.</summary>
-    public AreaBarterTrade Sell(string entity, int? units = null)
+    /// <summary>The hero sells one of its items (all units of a stack, or <paramref name="units"/> of it, ARC-UI-3343) at its quote, at most the merchant's coins. A whole item
+    /// lies on the released <paramref name="cell"/> of the shown grid when it fits there (0x575360, ledger R6522-1), else, and without a cell (a right release), on the first free place; a stack knows no cell.</summary>
+    public AreaBarterTrade Sell(string entity, int? units = null, int? cell = null)
     {
         var view = View();
         var quote = DropQuote(view, entity);
@@ -490,7 +491,7 @@ public sealed class AreaBarter
             // ARC-UI-2571: a sale into the merchant itself takes the weight and grid room test of 0x466510 (code 1, code 2); a shown substitute container and a merchant the AI host cannot describe take the diagnostic check.
             Merchant.Container is null ? _inventory.NpcGridInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck : AreaInventoryHost.DiagnosticInsertCheck,
             // The sale's identify step is not read separately from the window's follower flag here: it keeps the follower test (the open's chain read, 0x572640, is the only one read).
-            Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session));
+            Merchant.Container, identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), cell: cell);
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result, quote);
     }
 
