@@ -161,7 +161,7 @@ original's step and at the place of its ink. *Likeness* is the correlation with 
 | 171 | Cloister Black, 17 | 96 | 98 | 97 | 98 | 88 % | 95 % |
 | 371 | Caslon Antique, 32.5 | 95 | 93 | 96 | 90 | 86 % | 92 % |
 
-- **27, 327: Morpheus is the original's typeface.** Codex differs from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in `$` and x. At the 15 pixels of 27 the original was fitted to the pixel
+- **27, 327: Morpheus is the original's typeface.** Before the [repair](#the-repaired-fallback-drawings) Codex differed from it in the double bar of A and H (one bar), in the diamond dots of `. , : ; ! ? i j` (round), in `@`, and in 27 in `$` and x. At the 15 pixels of 27 the original was fitted to the pixel
   grid, so its small letters are 9 % taller and its strokes stronger than Morpheus drawn plainly: there CODEX is nearer in weight and height.
 - **171: Cloister Black is the original's typeface;** all ten digits agree. `/` and `+` differ, and `<`, `>` and `\` are other characters in this copy. It lacks the soft hyphen and µ.
 - **371: Caslon Antique is the same design in another drawing.** Its g hangs lower, the dot of i is lower, capitals are 5 % taller, and brackets, quotes and most signs differ. It lacks € and µ.
