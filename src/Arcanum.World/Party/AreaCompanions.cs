@@ -56,6 +56,24 @@ public static class AreaCompanionPlacement
     // A companion's own record replaces the place the AI host left it on, so neither a later join nor the host (once the NPC is its own again) goes back to that older place (ARC-WORLD-5873).
     private static MapChangeEdit NoNpcPlace(SessionMapId home, string entity) => new(home, SessionNpcPlacement.Key(entity), null);
 
+    /// <summary>
+    /// Where the session recorded the NPCs that stand on <paramref name="map"/>, for the AI host: the place the host left each on, else the companion cell of one that has no such place: the body of a companion that
+    /// died on its home map is the host's again and lies where it died (ledger CW11). The two never disagree but in an older save, where the host's place is the later one.
+    /// </summary>
+    internal static IReadOnlyList<SessionNpcPlace> StandingPlaces(GameSessionOwner session, SessionMapId map)
+    {
+        var places = session.QueryNpcPlaces(map);
+        var walked = places.Select(place => place.Entity).ToHashSet(StringComparer.Ordinal);
+        return
+        [
+            .. places,
+            .. session.QueryMapChanges(map)
+                .Where(change => change.Key.Scope == MapChangeScope.Entity && change.Key.Property == Property && change.Key.Entity is { } entity && !walked.Contains(entity) && Decode(change.Value) is not null)
+                .OrderBy(change => change.Key.Entity, StringComparer.Ordinal)
+                .Select(change => new SessionNpcPlace(change.Key.Entity!, map, Decode(change.Value)!.Value.World, Decode(change.Value)!.Value.Facing, session.QueryNpcOffset(change.Key.Entity!))),
+        ];
+    }
+
     /// <summary>ARC-WORLD-017: on the NPC's home map, the runtime map it stands on while it is elsewhere (absent = home).</summary>
     public const string MapProperty = Arcanum.World.EntityHomes.AwayProperty;
 

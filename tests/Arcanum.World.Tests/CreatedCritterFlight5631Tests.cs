@@ -73,6 +73,8 @@ public sealed class CreatedCritterFlight5631Tests
         public readonly AreaProjectileFlights Flights;
         public readonly FlightLive Live;
         public readonly Dictionary<string, CellCoord> Cells;
+        /// <summary>Where an NPC <see cref="Cells"/> does not name stands, as the host program asks it; null answers no cell.</summary>
+        public Func<AreaObjectRecord, CellCoord?>? Standing { get; set; }
         /// <summary>The companions the group of the shown map holds.</summary>
         public HashSet<string> Party { get; init; } = [];
         public readonly AreaLineOfFire Line;
@@ -115,7 +117,7 @@ public sealed class CreatedCritterFlight5631Tests
             return made;
         }
         public void Sync() => Fixture.Inventory.Resolver.SetCreated(_created.Maps(new(Map)));
-        public CellCoord? CellOf(AreaObjectRecord row) => row.Key == AreaProjectileFlights.HeroRow.Key ? To : Cells.TryGetValue(AreaUseScriptHost.EntityId(row), out var cell) ? cell : null;
+        public CellCoord? CellOf(AreaObjectRecord row) => row.Key == AreaProjectileFlights.HeroRow.Key ? To : Cells.TryGetValue(AreaUseScriptHost.EntityId(row), out var cell) ? cell : Standing?.Invoke(row);
         public World Reload() => new(Fixture.Reload(), Cells) { Party = Party };
         public void Fly() { for (var i = 0; i < 400 && Host.Count > 0; i++) _step.AdvanceHost(20); }
         public void Dispose() => Session.Dispose();

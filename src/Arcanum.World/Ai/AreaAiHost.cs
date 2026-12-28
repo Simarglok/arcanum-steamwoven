@@ -189,7 +189,7 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     // ARC-DEV-119: only = the NPCs a window move added to a standing host (their places are restored as a built host would); null: every NPC.
     private void RestorePlaces(ISet<string>? only)
     {
-        foreach (var place in _session.QueryNpcPlaces(new SessionMapId(_scene.RuntimeMap)))
+        foreach (var place in AreaCompanionPlacement.StandingPlaces(_session, new SessionMapId(_scene.RuntimeMap)))
         {
             // ARC-WORLD-1474: a switched-off NPC keeps its place too (the object keeps its location), so switched on again it stands there; while it is off
             // the overlays hold no cell for its mover.
