@@ -221,12 +221,12 @@ public partial class TerrainViewerApp
 
     private protected void BuyFromMerchant(string entity) => Trade(entity, sell: false);
 
-    private bool Trade(string entity, bool sell, int? units = null)
+    private bool Trade(string entity, bool sell, int? units = null, bool rightRelease = false)
     {
         if (!BarterOpen || _barter is null || !BarterActive) return false;
         // ARC-UI-3343 (QW1): an ammunition stack, or a companion's window's coins, of more than one unit asks how many move, in both directions of the barter.
         if (units is null && AskBarterQuantity(entity, sell)) return false;
-        var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units);
+        var trade = sell ? _barter.Sell(entity, units) : _barter.Buy(entity, units, rightRelease);
         GD.Print($"ARC-UI-050 barter {(sell ? "sell" : "buy")} item={entity} moved={trade.Moved} count={trade.Count} total={trade.Total} reaction={trade.ReactionChange} failure={trade.Result.Failure} text={trade.Text}");
         _sound.MoveAnswered(entity, trade.Result);
         return ShowTrade(trade);
@@ -246,7 +246,7 @@ public partial class TerrainViewerApp
     private void PostBarterLines(IReadOnlyList<SessionScriptMessage> lines)
     {
         if (!_barterInShop) PostScriptLines(lines);
-        else foreach (var entry in AreaScriptMessages.MessageEntries(lines)) MenuPost(entry, "script line");
+        else foreach (var entry in AreaScriptMessages.ShopEntries(_barterSession!, lines, () => LevelTexts(TimeSpan.FromSeconds(1)))) MenuPost(entry, "trade line");
     }
 
     /// <summary>
@@ -428,7 +428,7 @@ public partial class TerrainViewerApp
     private void BarterArrange()
     {
         if (!BarterOpen || _barter is null || !BarterActive || _barterSession is null) return;
-        _barterText.Say(ArrangeHero(_barterSession, _barter.Merchant.Follower && !_barterInShop ? _barter.Merchant.Entity : null));
+        _barterText.Note(ArrangeHero(_barterSession, _barter.Merchant.Follower && !_barterInShop ? _barter.Merchant.Entity : null));
         SyncAreaBarter(force: true);
     }
 
@@ -438,7 +438,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-064 barter drag kind={drop.Kind} item={drop.Held.Entity} cell={drop.GridSlot?.ToString() ?? "-"}");
-        if (drop.Kind == AreaInventoryDropKind.Buy) Trade(drop.Held.Entity, sell: false);
+        if (drop.Kind == AreaInventoryDropKind.Buy) Trade(drop.Held.Entity, sell: false, rightRelease: drop.GridSlot is null);
         else if (drop.Kind == AreaInventoryDropKind.Sell) Trade(drop.Held.Entity, sell: true);
         else if (drop.Kind == AreaInventoryDropKind.Gamble) Gamble(drop.Held.Entity);
         // ARC-UI-1925: the wear moves on the hero's doll (a ring to the other slot, the merchant's item bought and worn).

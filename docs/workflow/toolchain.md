@@ -3191,7 +3191,7 @@ the exact semantics.
 | `WORLD003_GRID_VALIDATE` | `1`, set by `world_validate.py --kind grid-original` for task `ARC-WORLD-003` | the world original-grid validation smoke parts | the original-grid validation run (ARC-WORLD-003, still used) |
 | `ARC_IMAGE_ARCHIVE_QUIET` | `1` | `tools/steamwoven_ui/image_archive.py` | silences the temp-folder warning of the image archive (tests that compare stderr) |
 
-The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BARTER_TRADE,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
+The capture switches named `ARC_AI_5088_CAPTURE` (in `TerrainViewerInventoryItemsSmoke.cs`), `ARC_AREA_FOLLOW_CAPTURE_WORN`, `ARC_AREA_{BARTER_BET,BARTER_REFUSED,BARTER_TRADE,BODY_STYLES,DEADVISITOR,DIALOG,FIDGET,HD_TEXT,HERO_DOLL,HOVER,LOGBOOK_HD,LOOT,MAP_TRANSFER,OBJECT_ART,OPENABLE_ART,READING,SCHEMATIC,SCRIPT_EYE_CANDY,SLEEP,TRAIT,WEAPON,WEAPON_PANE,WORN_ART}_CAPTURE`,
 `ARC_CRITTER_FALL_BLOOD_CAPTURE`, `ARC_EYE_LIGHT_CAPTURE`, `ARC_HD_GATE_CAPTURE` (read with `OS.GetEnvironment`), `ARC_SAVE_QUESTION_CAPTURE`,
 `ARC_SUMMON_UNDEAD_CAPTURE`, `ARC_UI_MSGLOG_CAPTURE` and `ARC_WEAPON_HIT_CAPTURE` are each read by one smoke or test file (usually
 named after them; grep the name) (`tools/terrain-viewer/Godot/TerrainViewer*Smoke*.cs`, `*Test.cs`); a new one is added to this table in the

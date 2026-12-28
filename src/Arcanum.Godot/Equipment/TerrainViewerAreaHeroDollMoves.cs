@@ -133,14 +133,14 @@ public partial class TerrainViewerApp
         {
             // ARC-UI-2138 (IW35, BW5): the hero's item sold onto a slot of the merchant's doll, which the merchant wears. The wear test and a filled slot put it back silently.
             var sellable = _inventoryHost.Wearable(session, item, _areaKitWear);
-            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Say(""); SyncAreaBarter(force: true); return; }
+            if (sellable is null) { GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} put back (no wear facts)"); _barterText.Note(""); SyncAreaBarter(force: true); return; }
             var trade = _barter.SellOnSlot(item, slot, sellable, ItemTriggersNow());
             GD.Print($"ARC-UI-2138 barter sell-wear item={item} slot={slot} moved={trade.Moved} total={trade.Total} failure={trade.Result.Failure} text={trade.Text}");
             ShowTrade(trade);
             return;
         }
         var (result, message) = WearHeroItem(session, item, slot, name);
-        _barterText.Say(message);
+        _barterText.Note(message);
         _sound.PlayReleasedItemSounds(item, drop.Kind, result);
         SyncAreaBarter(force: true);
         if (result is { Disposition: GameSessionDisposition.Changed, Displaced: { } occupant }) _barterPanel!.Hold(new(occupant, null, 0));

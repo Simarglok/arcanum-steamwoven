@@ -56,13 +56,18 @@ public static class AreaHeroWear
         ISessionItemScriptHost? scripts, ISessionItemTriggers? triggers, HeroWearMessages messages)
     {
         ArgumentNullException.ThrowIfNull(session);
+        var occupied = session.QueryEquipment().Worn.Any(worn => worn.Slot == slot && worn.Entity != item);
         var result = session.Equip(session.Version, item, slot, wearable, art, insertCheck, scripts, triggers);
         if (result.Failure == GameSessionFailure.WearRefused && (messages == HeroWearMessages.Window || messages == HeroWearMessages.Hotkey && result.Refusal != EquipmentRefusal.NotDroppable))
             session.NoteWearRefused(result.Refusal);
+        // The occupant the pack cannot take back is named to the player (0x574DD9); an item alone that its own pack no longer takes goes back silently (0x5788C0; ledger R6261-3).
+        if (messages == HeroWearMessages.Window && occupied && (result.RolledBack || result.Failure == GameSessionFailure.InsertRefused) && result.Verdict is { } verdict)
+            session.NoteHeroTransferRefusal(new(GameSessionDisposition.Rejected, GameSessionFailure.InsertRefused, null, verdict, session.Version));
         return result;
     }
 
-    /// <summary>The wear check of another holder's item released on the hero's doll, before anything moves (IW35): the refusal, noted for the message window.</summary>
+    /// <summary>The wear check of another holder's item released on the hero's doll, before anything moves (IW35): the refusal, noted for the message window. An
+    /// occupant is the caller's, and silent (0x574CB0; ledger R6261-3).</summary>
     public static EquipmentRefusal Refusal(GameSessionOwner session, SessionWearableItem wearable, EquipmentSlot slot, SessionWearArtCheck art)
     {
         ArgumentNullException.ThrowIfNull(session);
