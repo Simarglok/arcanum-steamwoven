@@ -120,7 +120,7 @@ public sealed record SessionRegenerateResult(GameSessionDisposition Disposition,
 
 /// <summary>A restock event that came due (ARC-WORLD-094, ledger RK3): the object, its map, the rules' decision and the regenerations it
 /// made (the merchant's first, then the container's). <see cref="Postponed"/>: the session could not run it yet (no restock host, the
-/// map's seed not attached, a full deleted-item budget) and scheduled it again a minute on.</summary>
+/// map's seed not attached, a full deleted-item budget; or a window of the main map that does not list the holder) and scheduled it again about a minute on.</summary>
 public sealed record SessionRestockFiring(GameEvent Event, SessionMapId Map, string Holder, RestockDecision Decision,
     IReadOnlyList<SessionRestockRegeneration> Regenerations)
 {

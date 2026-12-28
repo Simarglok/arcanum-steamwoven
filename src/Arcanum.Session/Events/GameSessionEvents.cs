@@ -322,7 +322,7 @@ public static class SessionEventKinds
     /// window showed an object with an inventory source, the object's inventory is cleared and generated again
     /// (<see cref="Arcanum.Simulation.Items.RestockRules"/>). Scoped to the object's map, one per object (a new one replaces the pending
     /// one). Entity: the NPC or container; values: the game time it was scheduled at and its delay (the rules' 43,200,000..86,400,000 ms,
-    /// or the session's <see cref="RestockRetryDelayMs"/>).
+    /// or the session's <see cref="RestockRetryDelayMs"/> or <see cref="RestockWindowDelayMs"/>).
     /// </summary>
     public const string Restock = "inventory.restock";
 
