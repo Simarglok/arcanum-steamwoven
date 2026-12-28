@@ -141,11 +141,14 @@ public partial class TerrainViewerApp
         PutOnGameCursor(new(move.Item, move.Name, session, CurrentAreaMap, count, move.Kind), "round-view", false);
     }
 
-    /// <summary>The held item goes back (0x575770): the cursor is empty and the item stays in the hero's pack or slot.</summary>
+    /// <summary>The held item goes back (0x575770): the cursor is empty, the item stays in the hero's pack or slot, and its drop sound plays once (<see cref="AreaItemMoveSounds.CursorPutBack"/>).</summary>
     private protected void PutBackGameCursorItem(string why)
     {
         if (_gameCursorItem is not { } held) return;
         _gameCursorItem = null;
+        var sameGame = ReferenceEquals(held.Owner, _areaSession); // a replaced game's session is disposed and answers nothing
+        if (AreaItemMoveSounds.CursorPutBack(sameGame, sameGame && held.Owner.QueryHeroThrowRange(held.Item, held.Count) is not null, _defaultThrow.Item == held.Item))
+            _sound.PlayItemSound(held.Item, _sound.DropSoundFacts(held.Item), Arcanum.Simulation.Sound.ItemSoundAction.Drop);
         SetHeldThrowNotice($"{held.Name} went back ({why})");
         GD.Print($"ARC-UI-063 put-back item={held.Item} why={why}");
         RefreshReadyStatus();
@@ -162,7 +165,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>ARC-UI-063 (TT7): a right release in the game view puts a held item back (0x54E228, after the release's own action).</summary>
-    private void GameCursorRightRelease()
+    private protected void GameCursorRightRelease()
     {
         if (WorldClickInputOpen) PutBackGameCursorItem("a right click");
     }

@@ -349,11 +349,25 @@ public partial class ViewerToolsApp
                 if (CursorShownForSelfTest is not null && CursorHeldShownForSelfTest == wielded.Entity) cursorShown = true;
             }
             await Lift();
+            _itemSounds.Clear();
             OpenInventory();
             ProcessGameCursorItem();
             Require(GameCursorItemForSelfTest is null && session.QueryEquipment().Worn.Any(w => w.Slot == EquipmentSlot.Weapon && w.Entity == wielded.Entity),
                 $"a window opened puts it back ({HeldThrowNoticeForSelfTest})");
+            RequireHeardItemSounds("a window opened over the held item", $"drop {wielded.Entity}");
             EndInventory();
+            // ARC-UI-6493: a right click, and another item lifted from the bar (here the same one, which goes back first).
+            await Lift();
+            _itemSounds.Clear();
+            Require(WorldClickInputOpen, "the game view takes a right click");
+            GameCursorRightRelease();
+            Require(GameCursorItemForSelfTest is null, "a right click puts it back");
+            RequireHeardItemSounds("a right click", $"drop {wielded.Entity}");
+            Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null, "the weapon is lifted from the bar");
+            RequireHeardItemSounds("a lift from the bar");
+            Require(HoldItemOnGameCursor(wielded.Entity, "smoke") is null && GameCursorItemForSelfTest == wielded.Entity, "it is lifted again");
+            RequireHeardItemSounds("another lift", $"drop {wielded.Entity}");
+            PutBackGameCursorItem("smoke");
             Heal();
             AreaSmokePlace(map, map.Chart.ToChart(new(pick.Hero.X, pick.Hero.Y)));
             _areaSmokeTime *= 20; _worldTestTime = SimulationTime.At(_areaSmokeTime, 20);
