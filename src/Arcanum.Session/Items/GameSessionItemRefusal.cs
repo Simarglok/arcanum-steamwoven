@@ -15,8 +15,7 @@ public sealed partial class GameSessionOwner
     /// <summary>ARC-SCRIPT-3957: the most refusal messages that wait for the host; the oldest goes when a further one comes (the message log holds ten entries).</summary>
     public const int MaxPendingItemRefusalReceipts = 10;
 
-    // ARC-SCRIPT-3957: the refused created items since the host last took them. Not state: never saved, as the original's message window is not.
-    private readonly List<SessionItemRefusalReceipt> _itemRefusals = [];
+    private readonly ItemRefusalMessages _refusals = new();
 
     /// <summary>
     /// ARC-SCRIPT-3957 (ledger CIM1-CIM4; 0x461810 → 0x4673F0): the refusals of new items the hero was to receive (<see cref="CreateItemForHero"/>, a new gold pile of
@@ -26,22 +25,7 @@ public sealed partial class GameSessionOwner
     public IReadOnlyList<SessionItemRefusalReceipt> TakeItemRefusalReceipts()
     {
         ThrowIfDisposed();
-        var receipts = _itemRefusals.ToArray();
-        _itemRefusals.Clear();
-        return Array.AsReadOnly(receipts);
-    }
-
-    [Arcanum.Simulation.OriginalFunction(0x4673F0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    private void NoteItemRefused(SessionInsertVerdict verdict)
-    {
-        int? message = verdict switch
-        {
-            SessionInsertVerdict.TooHeavy => TooHeavyMessage,
-            SessionInsertVerdict.NoRoom => NoRoomMessage,
-            SessionInsertVerdict.TechnologyRefused => TechnophobiaMessage,
-            _ => null,
-        };
-        if (message is { } number) NoteItemMessage(number);
+        return _refusals.Take();
     }
 
     /// <summary>
@@ -51,37 +35,12 @@ public sealed partial class GameSessionOwner
     public void NoteWearRefused(EquipmentRefusal refusal)
     {
         ThrowIfDisposed();
-        int? code = refusal switch
-        {
-            EquipmentRefusal.WrongType => 3,
-            EquipmentRefusal.NoFreeHand => 4,
-            EquipmentRefusal.Crippled => 5,
-            EquipmentRefusal.Broken => 7,
-            EquipmentRefusal.WrongSize => 8,
-            EquipmentRefusal.NotWieldable => 9,
-            EquipmentRefusal.WrongGender => 10,
-            EquipmentRefusal.NotDroppable => 11,
-            EquipmentRefusal.WieldMagicItems => 18,
-            _ => null,
-        };
-        if (code is { } number) NoteItemMessage(100 + number);
-    }
-
-    private void NoteItemMessage(int number)
-    {
-        if (_itemRefusals.Count == MaxPendingItemRefusalReceipts) _itemRefusals.RemoveAt(0);
-        _itemRefusals.Add(new(number));
+        _refusals.WearRefused(refusal);
     }
 
     /// <summary>
     /// ARC-SCRIPT-3995 (ledger CIM6): a move of an item that has a parent into the hero's list that was refused or laid at the hero's feet, or one of the hero's items that a looted holder refused, leaves the message of its code, as the original
     /// shows a refused PC: the remove check's 111 (the no-drop flag, <see cref="InventoryMutationResult.PcMessage"/>) or the insert check's 101, 102 or 115. A dry run or a move that changed nothing leaves none.
     /// </summary>
-    public InventoryMutationResult NoteHeroTransferRefusal(InventoryMutationResult result)
-    {
-        if (result.Disposition == GameSessionDisposition.NoChange) return result;
-        if (result.PcMessage is { } message) NoteItemMessage(message);
-        else if (result.Verdict is { } verdict) NoteItemRefused(verdict);
-        return result;
-    }
+    public InventoryMutationResult NoteHeroTransferRefusal(InventoryMutationResult result) => _refusals.HeroTransfer(result);
 }
