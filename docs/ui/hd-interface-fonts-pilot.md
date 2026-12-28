@@ -14,7 +14,7 @@ The measure is the original: the owner wants strokes thinner than the older HD f
 | ---: | --- | --- | --- |
 | 27 `morph15font` | titles, labels, names | CODEX as today, or Morpheus with CODEX as its fallback | **Morpheus, stronger** (gain 1.5) in every window, fallback **CODEX with repaired characters** (2026-12-28) |
 | 28 `pork12font` | "Minimum Level: n" on the spells page | EB Garamond (Linden Hill is as near) | **EB Garamond** (2026-12-28) |
-| 171 `cloister18font` | numbers of the bottom strip and the sheet | Cloister Black with S as its fallback, or S | open |
+| 171 `cloister18font` | numbers of the bottom strip and the sheet | Cloister Black with S as its fallback, or S | **Cloister Black** with `+` and `/` from S, fallback **S** (2026-12-28) |
 | 230 `flare14font` | hit chance of the combat panel | S | **S** (2026-12-28) |
 | 301 `nick16font` | technology page | S | **S** (2026-12-28) |
 | 327 `morph30font` | main menu | Morpheus with S as its fallback, or S | **Morpheus**, fallback **S with repaired letters** (2026-12-28) |
@@ -33,6 +33,7 @@ a fully free font or the Codex drawing stays as the fallback; without HD the ori
 For the wiring task: the files enter the pack only through `tools/hd_pack/hd_pack.py`; if the [pack format](../formats/hd-pack.md) cannot hold a font file, that is part of the task, with checks of its size and type and untrusted
 paths and names. The repairs of the fallbacks belong there too, as local corrections after the original's frames, never by copying outlines from the Morpheus file: for 327 the double bar of `A a H h`, the shape of `@` and the
 diamond dots of ``i j ! ? . , : ; ' "``; for 27 the colon, the diamond dots and `X x`.
+For 171 the wiring task should also take from S what Cloister Black lacks or has as another character (`<`, `>`, `\`, µ, the soft hyphen); this is the pilot's proposal, not part of the owner's choice.
 
 *Drawn stronger* is not a new font: the viewer draws ART 27 and 327 as an area-averaged copy with the cover multiplied by 1.5 and capped
 ([font note](steamwoven-interface-fonts.md#rules-for-drawing-the-fonts-at-the-four-steps)); the sheets show the same for the other Codex fonts,
