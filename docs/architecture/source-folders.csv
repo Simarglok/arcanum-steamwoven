@@ -458,6 +458,7 @@ Session,Prototype*.cs,Launcher
 Session,SessionCore.cs,.
 Session,SessionDialog*.cs,Dialog
 Session,SessionExperienceRules.cs,Character
+Session,SessionGamble.cs,Skills
 Session,SessionHostErrors.cs,Diagnostics
 Session,SessionItemTileUse.cs,Items
 Session,SessionItemWeight.cs,Items
@@ -520,6 +521,7 @@ Godot,AreaOverviewLayer.cs,Rendering
 Godot,AreaOwnerQaPanel.cs,Diagnostics
 Godot,AreaPointerLayer.cs,Interface
 Godot,AreaPremadeBrowserArtView.cs,Character
+Godot,AreaQuantityMove.cs,Interface
 Godot,AreaQuantityPaneView.cs,Interface
 Godot,AreaQuantityRowHost.cs,Interface
 Godot,AreaQuantityRowRest.cs,Interface

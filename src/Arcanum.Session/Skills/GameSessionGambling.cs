@@ -89,7 +89,7 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// The original's order (0x579B60, ledger R6496-1): the check of a bet is thrown at the release, before the quantity question and the coins are asked, in one revision of its own. The saved roll and an
+    /// The original's order (ledger R6496-1): the check of a bet is thrown at the release, before the quantity question and the coins are asked, in one revision of its own. The saved roll and an
     /// armed gambling fate point are used up whatever becomes of the bet; <see cref="Gamble"/> settles it with the result.
     /// </summary>
     public SessionGambleThrow ThrowGamblingBet(GameSessionVersion expected, int merchantLevel)

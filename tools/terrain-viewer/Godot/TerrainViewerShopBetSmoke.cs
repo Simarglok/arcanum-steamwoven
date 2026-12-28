@@ -55,6 +55,7 @@ public partial class ViewerToolsApp
                 area.TrackGambleAt(box);
                 Require(area.GambleArtNow == AreaBarterArtLayout.GambleOnArt, "the gate passes: " + area.BarterFrame!.Quote);
                 area.ReleaseAt(box);
+                // frames: a release reaches the app by a deferred call, within a few frames
                 for (var frame = 0; frame < 8 && !panel.Asking; frame++) await Frames(1);
                 Require(panel.Asking && _quantityMove is { Bet: not null } move && move.Units == pair.Line.Count, "the released stack asks how many are staked");
                 Require(QuantityPaneForSelfTest is { } pane && pane.IsVisibleInTree(), "the original's pane asks");
