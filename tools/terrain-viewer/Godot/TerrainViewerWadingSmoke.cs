@@ -135,6 +135,8 @@ public partial class ViewerToolsApp
             GD.Print("ARC-WORLD-6356 native-smoke wading items " + items);
             var created = await WithAreaSmokeCameraHeld(() => CreatedWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, Require, Picture));
             GD.Print("ARC-WORLD-6434 native-smoke wading created " + created);
+            var effects = await WithAreaSmokeCameraHeld(() => EffectWadingStepAsync(session, AreaHeroGround.WorldCell(map.Chart, shore)!.Value, AreaHeroGround.WorldCell(map.Chart, water)!.Value, entry, () => Frame(default), Require, Picture));
+            GD.Print("ARC-RENDER-6441 native-smoke wading effects " + effects);
 
             // An NPC the AI host holds, stood on the shore and in the water by its mover. The host runs only from here: the creatures of the sewers kill a hero who walks.
             _aiForSmoke = true;
