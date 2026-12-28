@@ -52,6 +52,7 @@ public partial class TerrainViewerApp : IFateWindowPort
     bool IFateWindowPort.QuitAsking => QuitAsking;
     bool IFateWindowPort.HeroDeathCovering => HeroDeathCovering;
     bool IFateWindowPort.OptionsOpen => _mainMenu is { Window: AreaMenuWindow.Options };
+    ObjectMark? IFateWindowPort.CarriedGame => ObjectMark.Of(_mapHandoff?.Adopted);
     bool IFateWindowPort.OtherWindowOpen => AnyWindowOpen || MainMenuOpen || ConversationOpen || BarterOpen || ItemServiceOpen || ReadingOpen || WorldMapOpen;
     void IFateWindowPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IFateWindowPort.PlayBarSound(int id, string what) => PlayBarSound(id, what);
