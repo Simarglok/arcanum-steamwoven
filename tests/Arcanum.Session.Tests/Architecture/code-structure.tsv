@@ -1,5 +1,5 @@
 # What the rules of docs/architecture/code-structure.md still let stand: rule, name, number, and a reason where a number was raised. Written by the update that page names.
-lines	GameSessionOwner	38894
+lines	GameSessionOwner	38783
 lines	TerrainViewerApp	31876
 files	GameSessionOwner	181
 files	TerrainViewerApp	174
@@ -47,7 +47,6 @@ field-written-elsewhere	GameSessionOwner._difficulty	1
 field-written-elsewhere	GameSessionOwner._durability	1
 field-written-elsewhere	GameSessionOwner._foundSchematics	1
 field-written-elsewhere	GameSessionOwner._frame	1
-field-written-elsewhere	GameSessionOwner._gamblingRoll	2
 field-written-elsewhere	GameSessionOwner._generators	1
 field-written-elsewhere	GameSessionOwner._goals	1
 field-written-elsewhere	GameSessionOwner._heroOffset	1

@@ -6,8 +6,8 @@ gates of task S13 (haggle) of the skills plan. A dialog reply `b:` ends the talk
 with the speaker as merchant; the hero sells its items and buys the merchant's for the original's prices, and a generous trade moves a
 loving merchant's reaction. Rules: `TradeRules` in [`Arcanum.Simulation.Items`](../../src/Arcanum.Simulation/Items/TradeRules.cs); buy
 lists: `InventorySourceBuyRules` in [`Arcanum.Data.Characters`](../../src/Arcanum.Data/Characters/InventorySourceBuyRules.cs) and the
-merchant's price multiplier (NPC field 0x125, `CombatNpcFields.RetailPriceMultiplier`); session: `BarterBuy`, `BarterSell` and
-`QueryHeroHaggle` in [`GameSessionBarter.cs`](../../src/Arcanum.Session/Items/GameSessionBarter.cs); dialog: the `b:` reply through
+merchant's price multiplier (NPC field 0x125, `CombatNpcFields.RetailPriceMultiplier`); session: `BarterBuy` and `BarterSell` in
+[`BarterTrades.cs`](../../src/Arcanum.Session/Items/BarterTrades.cs), `QueryHeroHaggle` in [`GameSessionBarter.cs`](../../src/Arcanum.Session/Items/GameSessionBarter.cs); dialog: the `b:` reply through
 `IDialogBarterPort` ([dialog runtime](../scripting/dialog-conversation-runtime.md)); viewer: [barter window](../rendering/terrain-viewer.md#barter-window-arc-ui-050).
 ARC-WORLD-090 (merchant stock, first slice) adds the merchant's **substitute container** (NPC field 0x126): the window shows and fills the
 container, its coins move onto the merchant at the open, the dealer test tries the container's buy list second, and the open identifies the
