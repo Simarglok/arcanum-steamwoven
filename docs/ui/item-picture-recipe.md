@@ -26,7 +26,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
-- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this once, for the seven pictures of #6367 only ([the wording that passed](#the-wording-that-passed)).
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this twice: for seven pictures of #6367 ([the wording that passed](#the-wording-that-passed)), and on 2026-12-29 for one more request for each refused rifle and heavy gun of #6214 and #6215 ([firearms](#firearms-beside-an-accepted-item)).
 
 ## Steps of a group
 
@@ -52,7 +52,7 @@ Every picture also gets `soft.png`, its original enlarged smoothly: the hard one
 
 ## Several items in one picture
 
-Allowed for an item whose both sides are **at most 56 units: up to six in one picture** (3 x 2 on 1448 x 1086, at least 6 source px a unit, a fifth of the cell stays empty). Everything larger has a picture of its own. So has every weapon, ammunition, explosive, trap and broken item of any size: moderation refuses a whole picture, and one refusal would take five other items with it. The exception is a firearm, which goes [beside one accepted item](#firearms-beside-an-accepted-item).
+Allowed for an item whose both sides are **at most 56 units: up to six in one picture** (3 x 2 on 1448 x 1086, at least 6 source px a unit, a fifth of the cell stays empty). Everything larger has a picture of its own. So has every weapon, ammunition, explosive, trap and broken item of any size: moderation refuses a whole picture, and one refusal would take five other items with it. The exception is a firearm, which goes [beside one accepted item](#firearms-beside-an-accepted-item); two grenades (9141, 9143) were also asked for with an ore in a second cell, and both passed.
 
 `item_batch.py study` measured the layout on items drawn by rule (four shapes, each checked for shape, outline, colour, dark line and fine detail):
 
@@ -134,7 +134,7 @@ In the game, chosen by the owner on 2026-12-28: 53 and 153 from the twin; 21, 26
 
 ### The wording that passed
 
-The owner asked on 2026-12-28 for a few more tries with the painter, with a prompt that says it is an asset for a fantasy game. This is an exception for the seven pictures of #6367; the rule for every other refusal stands. All seven were drawn at the first request with the new wording, **0 refusals in 8 requests**; the eighth was for the shape of the stiletto 53, whose blade tapered too much. One run of seven does not show whether the words or chance did it: the old prompt also named a fantasy video game, and each picture had been refused only once.
+The owner asked on 2026-12-28 for a few more tries with the painter, with a prompt that says it is an asset for a fantasy game. This is an exception for the seven pictures of #6367; the only other exception is one more request for a refused [gun](#firearms-beside-an-accepted-item). All seven were drawn at the first request with the new wording, **0 refusals in 8 requests**; the eighth was for the shape of the stiletto 53, whose blade tapered too much. One run of seven does not show whether the words or chance did it: the old prompt also named a fantasy video game, and each picture had been refused only once.
 
 The first paragraph of the prompt became:
 
@@ -150,7 +150,7 @@ This is an art asset for a fantasy role-playing computer game: a small 2D invent
 
 ### Firearms: beside an accepted item
 
-Three ways were tried on 2026-12-29, one request a picture, the first paragraph above in all of them. A gun was always called by its name in the game and a fantasy game prop.
+Three ways were tried on 2026-12-29, one request a picture, the first paragraph above in all of them. A gun was always called by its name in the game and, except the Flame Thrower 213, a fantasy game prop in its own words; 213 has no entry in `words.json` and was drawn with the general words of its kind.
 
 | Way | Passed |
 | --- | --- |
