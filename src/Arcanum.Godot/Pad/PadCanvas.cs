@@ -63,7 +63,8 @@ internal sealed partial class PadCanvas : CanvasLayer
         var marks = PadPicture.Draw(layers, family, holds, Measure, lineFrom);
         Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
-        _view.Modulate = new(1, 1, 1, opacity);
+        // A page that covers the world goes to black itself: through a clear one the original's window under it would be seen.
+        _view.Modulate = marks.Any(mark => mark.Kind == PadMarkKind.Cover && mark.Colour.A == 255) ? new(opacity, opacity, opacity) : new(1, 1, 1, opacity);
         Layer = layers.Question is null ? LayersNumber : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));

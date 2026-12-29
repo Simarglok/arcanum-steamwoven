@@ -44,6 +44,8 @@ public partial class ViewerToolsApp
                 }
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadAmountAsync(look, require, frames, press, drawn);
+                await PadRestAsync(look, require, frames, press, mouse, drawn);
+                await PadFateAsync(look, require, press, mouse, drawn);
             }
             await PadRefusalAsync(require, press);
             await PadScriptWindowAsync(require, frames, press);
@@ -57,10 +59,11 @@ public partial class ViewerToolsApp
         }
     }
 
+    private static bool PadDraws(PadTab tab) => tab is PadTab.Logbook or PadTab.Rest or PadTab.Fate;
     private PadTab? PadPageShown() => PadPageFrame.TabOf(_pad.Layers.Top.Layer.Id);
     private bool PadWorldShown() => _pad.Layers.Top.Layer.Id == PadLayer.World && !AnyWindowOpen && !FateOpen && _spellPane is not { Shown: true };
 
-    // The game's own window of the page is the one that is open, and only the logbook has a picture of the pad.
+    // The game's own window of the page is the one that is open, and those that are built have a picture of the pad.
     private void RequirePadPage(string look, Action<bool, string> require, Func<bool> drawn)
     {
         var tab = PadPageShown()!.Value;
@@ -70,7 +73,7 @@ public partial class ViewerToolsApp
             [PadTab.Logbook] = LogbookOpen, [PadTab.Map] = WorldMapOpen, [PadTab.Rest] = SleepOpen, [PadTab.Fate] = FateOpen,
         };
         require(open.Where(entry => entry.Value).Select(entry => entry.Key).SequenceEqual([tab]), $"{look}: the window of {tab} alone is open: {StackText()}");
-        require(drawn() == (tab == PadTab.Logbook), $"{look}: {tab} is {(tab == PadTab.Logbook ? "drawn by the pad" : "the original's window")}");
+        require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
@@ -159,7 +162,8 @@ public partial class ViewerToolsApp
             await press(JoyButton.RightShoulder);
             var (told, message) = (_pad.Layers.Notice!(), _messageLog.LastPosted?.Title);
             require(PadPageShown() == PadTab.Rest && message is { Length: > 0 } && told == "Map: " + message, $"the map refuses and the rest opens: {PadPageShown()} '{told}'");
-            require(PromptStripForSelfTest.StartsWith(told!, StringComparison.Ordinal), $"the reason stands before the prompts: '{PromptStripForSelfTest}'");
+            var written = string.Join(' ', _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
+            require(written.Contains(told!, StringComparison.Ordinal), $"the reason stands beside the prompts: '{told}'");
         }
         finally { session.SetSectorBlocked(session.Version, map, x, y, false); }
         await press(JoyButton.Back);
@@ -216,6 +220,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);
         await save("amount");
         await press(JoyButton.B); await press(JoyButton.Back);
+        await PadRestFateCapturesAsync(require, frames, press, mouse, save);
         await press(JoyButton.LeftStick);
     }
 }

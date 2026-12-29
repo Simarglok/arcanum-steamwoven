@@ -120,10 +120,15 @@ public partial class AreaSleepView : Control
     public bool Confirm()
     {
         if (_labels.Count == 0) return false;
-        var row = Math.Min(_buttons.Focus ?? 0, _labels.Count - 1);
+        Press(Math.Min(_buttons.Focus ?? 0, _labels.Count - 1));
+        return true;
+    }
+
+    /// <summary>A press on a row as a click on it (sounds 3000 then 3001).</summary>
+    internal void Press(int row)
+    {
         foreach (var sound in new[] { AreaGameBarLayout.PressSound, AreaGameBarLayout.ReleaseSound }) Sound(sound);
         RowPressed?.Invoke(row);
-        return true;
     }
 
     internal int ButtonFrames() => _art.TryGetValue(AreaSleepLayout.ButtonArt, out var frames) ? Math.Max(1, frames.Length) : 1;
