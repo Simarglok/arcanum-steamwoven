@@ -95,14 +95,17 @@ public sealed class AreaHoverIndex
             if (command.Identity is not { } key || !_rows.TryGetValue(key, out var row) || ClickThrough(row)) continue;
             // After the last body drawn before it.
             var at = _drawn.Count;
-            while (at > 0 && !(_drawn[at - 1].Phase < command.Phase
-                || (_drawn[at - 1].Phase == command.Phase && AreaScenePlan.CompareUpright(_drawn[at - 1], command) <= 0))) at--;
+            while (at > 0 && !DrawnBefore(_drawn[at - 1], command)) at--;
             _drawn.Insert(at, command);
         }
         for (var index = _drawn.Count - 1; index >= 0; index--)
             if (opaqueAt(_drawn[index])) return _drawn[index].Identity;
         return null;
     }
+
+    /// <summary>Whether <paramref name="body"/> is drawn before a moving <paramref name="other"/>, or at the same place of the order.</summary>
+    internal static bool DrawnBefore(AreaDrawCommand body, AreaDrawCommand other) =>
+        body.Phase < other.Phase || body.Phase == other.Phase && AreaScenePlan.CompareUpright(body, other) <= 0;
 
     /// <summary>The text shown for a hovered object, or null when the original shows none (walls, projectiles, an
     /// empty description). Without a catalog the object type is named instead. An NPC the hero has not met is shown by its

@@ -60,7 +60,7 @@ src/Arcanum.Session/GameSessionOwner.cs	QueryItemLooseCell	actor-seed	1	never	an
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapHolder	actor-seed	1	right	the query of one map; its callers are in this census or pass the home map
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapInventory	actor-seed	1	right	the list of one map; its callers are in this census
 src/Arcanum.Session/Items/GameSessionPassRemoveScript.cs	PassItemPoints	actor-seed	1	right	an item of another map gives its points by its row (AttachedItemRow)
-src/Arcanum.Session/Skills/GameSessionPickPocket.cs	PickPocket	record-of-map	1	right	asked under the home map NpcHolderSeed found
+src/Arcanum.Session/Skills/GameSessionPickPocket.cs	FindPocketItem	record-of-map	1	right	asked under the home map NpcHolderSeed found
 src/Arcanum.Session/Items/GameSessionPileInsertScript.cs	RunPileInserts	actor-seed	1	never	a scripted stack on the ground of the map
 src/Arcanum.Session/Items/RestockDomain.cs	Listing	record-of-map	1	right	the away record is asked of the home map NpcHolderSeed names
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	AttachedItemRow	actor-seed	1	right	the shown map first, then every attached seed

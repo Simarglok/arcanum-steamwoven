@@ -383,6 +383,36 @@ class TaskAndScratchTests(unittest.TestCase):
         self.assertEqual(self.task(apply=True, strict=True)[0], 0)
         self.assertTrue((self.archive / "T1/final/b-inventory-2701-p1.png").exists())
 
+    def test_an_accepted_item_master_with_a_free_name_goes(self):  # ARC-DEV-6644
+        names = ("paper-161-bands.png", "inventory-120-dark-ring.png", "codex-paper-142.png")
+        for name in names:
+            with self.subTest(name):
+                registry = self.archive / "registry.jsonl"
+                registry.unlink(missing_ok=True)
+                self.candidate({"paper-161.png": "A"})
+                self.refused("masters/paper-161.png is not in")  # in no archive
+                self.row("A", "intermediate", f"master/{name}", kind="master")
+                self.refused("masters/paper-161.png is not in")
+                self.row("other", "final", f"final/{name}", kind="master")  # the name alone proves nothing
+                self.refused("masters/paper-161.png is not in")
+                self.row("A", "final", f"final/{name}", kind="master")
+                put(self.archive / "T1/final" / name, "changed")
+                self.refused("no file of its archive holds it as final")
+                put(self.archive / "T1/final" / name, "A")
+                code, lines = self.task(apply=True, strict=True)
+                self.assertEqual(code, 0, lines)
+                self.assertIn(f"under the free name {name}", "\n".join(lines))
+                self.assertFalse((self.work / "T1").exists())
+                self.assertEqual((self.archive / "T1/final" / name).read_text(), "A")
+
+    def test_a_kit_part_is_not_taken_for_an_item_picture(self):  # ARC-DEV-6644: its place is the shared masters/
+        self.candidate({"plate.a.png": "A"})
+        self.row("A", "final", "final/plate.paper-3-a.png", kind="master")
+        self.refused("and not in the shared masters/")
+        ids = json.loads((Path(tidy.__file__).parents[1] / "steamwoven_ui/kit.json").read_text())["parts"]
+        self.assertTrue(ids)
+        self.assertEqual([part["id"] for part in ids if tidy.ITEM_FREE_NAME.match(part["id"] + ".png")], [])
+
     def test_copy_of_another_tasks_picture_goes(self):  # ARC-UI-6090: an old copy of a shared master in the task's sets
         self.candidate({"plate.a.png": "A", "plate.b.png": "B"})
         self.row("A", "final", "final/plate.a.png", task="T3")

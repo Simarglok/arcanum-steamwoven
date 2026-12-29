@@ -104,11 +104,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool QuickSlotPackTargetUnseen { get; init; }
 
+    /// <summary>
+    /// The original tells the chance of an action before it is made only on its combat panel (0x554830). Steamwoven tells it for each action the rules give a number for, on the
+    /// screens of the pad (<see cref="ActionChances"/>, a Steamwoven addition, owner decision 2026-12-29); Original keeps to the panel.
+    /// </summary>
+    public bool ActionChancesHidden { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };

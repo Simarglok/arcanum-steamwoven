@@ -33,6 +33,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     private protected readonly ViewerHeroThrow _heroThrow;
     /// <summary>The press on an object by its key.</summary>
     private protected readonly AreaObjectPress _objectPress;
+    /// <summary>The pad and its layers; its old names are in TerrainViewerPadPort.cs.</summary>
+    private protected readonly ViewerPad _pad;
 
     /// <summary>The windows in the common shape (<see cref="IViewerWindow"/>), in their written order. The others are still closed by name.</summary>
     private readonly ViewerWindows _windows;
@@ -49,6 +51,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _cursorItem = new(_scene, this, _sound);
         _heroThrow = new(_scene, this, _sound, _cursorItem);
         _objectPress = new(this);
+        _pad = new(_scene, this);
         _fate = new(_scene, this);
         _windows = new(_fate);
     }

@@ -1,6 +1,6 @@
 # The gamepad interface in the game: what is there, what is missing, what is built
 
-Part of the [gamepad interface concept](README.md), [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577), 2026-12-29, read in the code of `origin/main` at `607e21b56`. **Nothing here is built.** The owner on 2026-12-28, after playing the
+Part of the [gamepad interface concept](README.md), [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577), 2026-12-29, read in the code of `origin/main` at `607e21b56`. **Built so far: the frame of [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) ([how](../../input/controller-schemes.md#the-gamepad-interface-behind-a-direct-arc-gpad-6592)) and its canvas, [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) ([how](../../input/controller-schemes.md#the-canvas-arc-gpad-6639)).** The owner on 2026-12-28, after playing the
 [prototype](prototype.md): «Давай делать в игре по этому прототипу, только не забывай перепроверять что реально есть в игре».
 
 How to read it: every row names the function that does the thing **today**, read in the code. The prototype gives the look and the way of the hand; **where it says something else than the game, the game's rule wins**, and the row says so.
@@ -53,17 +53,19 @@ Issue [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602). In a
 Owner decision 2026-12-29: «Если проценты есть в коде игры то добавляем их, это полезное оказуаливание». What the rules work out as a number before the roll is shown, from the same function that then rolls. **Steamwoven shows all of the table; Original only what the original shows, the chance of a
 blow on its combat panel**, by a named switch of its own in [rule modes](../../world/rule-modes.md) (the split is the coordinator's decision). [#6601](https://github.com/Simarglok/arcanum-steamwoven/issues/6601) is the one place that answers; the screens only ask it.
 
-The common check is `SkillCheckRules.Run` (R `Skills/SkillCheckRules.cs`): a roll of 1 to 100 plus the difficulty must not go over the effectiveness, so the chance is the effectiveness less the difficulty, from 0 to 100. A fate point armed for the skill makes it sure.
+The common check is `SkillCheckRules.Run` (R `Skills/SkillCheckRules.cs`): a roll of 1 to 100 plus the difficulty must not go over the effectiveness, so the chance is the effectiveness less the difficulty, from 0 to 100. A fate point armed for the skill makes it sure. The place to ask is `GameSessionOwner.Chances` (S `Skills/ActionChances.cs`), for a spell
+`SessionSpellCaster.ResistChance` (S `Magic/SessionSpellCasterChances.cs`); both answer nothing under the Original rules but the panel's number for a blow. The fate point "spell at maximum" makes no spell sure: the target can still
+resist, so the answer stays a percentage that counts what the point changes.
 
 | Action | Is there a number before the roll | What the pad shows |
 | --- | --- | --- |
 | Pick a lock | **Yes, and it can be asked:** `QueryPickLockScore` (S `Skills/GameSessionFollowerSkills.cs`), hero and companion. A companion picks with his own lockpicks, so he is asked with them and not with the hero's, as the choice of the best does | The percentage |
 | Disarm a known trap | **Yes, and it can be asked:** `QueryDisarmScore` (same file). A master who fails without a critical failure rolls once more (`TrapRules.DisarmCase`), which the score leaves out | The percentage with the second roll |
-| Pick a pocket, plant | **Yes, but not to be asked yet:** the request is built inside `PickPocketStep` (S `Skills/GameSessionPickPocket.cs`) against the victim's perception, with the size of the thing | The percentage for each thing |
+| Pick a pocket, plant | **Yes, asked by `Chances.PickPocket`:** the request is `PocketRequest` (S `Skills/GameSessionPickPocket.cs`) against the victim's perception, with the size of the thing | The percentage for each thing |
 | To be noticed at it | **Yes:** `PickPocketRules.Detection`: a critical failure always, any other only for the untrained, against the victim's perception out of 20; a master who plants never | A second percentage |
-| Stake coins | **Yes, not to be asked yet:** `ThrowBet` (S `Skills/GambleDomain.cs`) against the merchant's level. The roll itself is **saved**, so the pad shows the chance and never whether this stake would win | The percentage |
-| Heal with a healing thing | **Yes, not to be asked yet:** `HealStep` (S `Skills/GameSessionHeal.cs`) | The percentage |
-| Throw | **Yes, not to be asked yet:** the check of the throwing skill in `ThrowHeroItem` (S `Combat/GameSessionHeroThrow.cs`) | The percentage; none for a throw at a thing, which always hits |
+| Stake coins | **Yes, asked by `Chances.Stake`:** `GambleDomain.StakeRequest` (S `Skills/GambleDomain.cs`) against the merchant's level. The roll itself is **saved**, so the pad shows the chance and never whether this stake would win | The percentage |
+| Heal with a healing thing | **Yes, asked by `Chances.Heal`:** `HealStep` (S `Skills/GameSessionHeal.cs`) | The percentage |
+| Throw | **Yes, asked by `Chances.Throw`:** the check of the throwing skill in `ThrowHeroItem` (S `Combat/GameSessionHeroThrow.cs`) | The percentage; none for a throw at a thing, which always hits |
 | Blow or shot at a creature | **Yes, shown today:** `QueryHeroAttackChance`. It counts neither an aimed part nor the foe's dodge nor a machine that fails | The panel's number; in Steamwoven with the aimed part |
 | Blow or shot at a door, a chest, a thing | **No chance:** it always hits (`AttackResolver.Resolve`, R `Combat/`); only a machine that fails can spoil it | Nothing |
 | Spell on somebody who can resist | **Yes, in two rolls:** `SpellResistanceRules.Resist` (R `Magic/`), 100 against the resistance, then 20 against a save. The forecast of the AI, `FailChance`, rolls itself and cannot be asked | The percentage that it is resisted, counted over both rolls; for a spell that then still works, because it does damage or is kept up, the word is "resisted in part" (less damage, or a dearer upkeep). Like the chance of a blow it lets the player guess at the foe's defence, no more |
@@ -221,7 +223,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 | `src/Arcanum.Input` | As today: device in hand, signs of the pad, `PadActions` with its rows, sticks, holds. New: a row that acts when it is let go unless it was held |
 | `src/Arcanum.World/Pad` | What needs the running map: what is near, the target faced, the plan of a turn. No picture, no text of the interface |
 | `src/Arcanum.Presentation/Pad` | `PadLayer` and the stack of layers, the focus and its neighbours, prompts, lists, the page frame, and one small model for each page: what it shows, what each button does. No Godot, all tested |
-| `src/Arcanum.Godot/Pad` | `ViewerPad`, a class cut out of the client in the [usual shape](../../architecture/code-structure.md#a-class-cut-out-of-the-client): it reads the frame of the pad, asks the top layer, and draws rows, panels and signs. One canvas for all pages |
+| `src/Arcanum.Godot/Pad` | `ViewerPad`, a class cut out of the client in the [usual shape](../../architecture/code-structure.md#a-class-cut-out-of-the-client): it reads the frame of the pad and asks the top layer. `PadCanvas` draws the marks of `PadPicture` (P): one canvas for all pages |
 
 `Pad` is a new [topic folder](../../architecture/source-folders.md); [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) writes it into the list.
 
@@ -240,7 +242,7 @@ For a chance of success the word is "sure" at 100 and "too hard" at 0; for being
 - **Text and art.** Words come from the game's own files where it has them, otherwise from one table. Plain elements first: fills, frames, letters in circles, all drawn in code. Pictures are [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629).
 - **Sizes** are those of the [rules](rules.md), measured by a headless check over all layers: text size, touch size, every element reached, B leads back.
 
-**Checks with a simulated pad.** [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) brings a driver that presses buttons and sticks on the layer models without Godot, and a smoke stage `pad` that sends `InputEventJoypadButton` and `InputEventJoypadMotion` of a simulated device (as `TerrainViewerControllersSmokeParts.cs` does). Every issue adds its way to both.
+**Checks with a simulated pad.** [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) brings a driver that presses buttons and sticks on the layer models without Godot, [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) a smoke stage `pad` that sends `InputEventJoypadButton` and `InputEventJoypadMotion` of a simulated device (`TerrainViewerPadSmoke.cs`). Every issue adds its way to both.
 Every issue also shows that mouse and keyboard give the same picture and the same requests as before.
 
 ## The order of the work
@@ -252,23 +254,24 @@ S, M and L are rough sizes; [#6592](https://github.com/Simarglok/arcanum-steamwo
 
 | Issue | What | Size | After | |
 | --- | --- | --- | --- | --- |
-| [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | Gamepad interface: the frame in code (layers, focus, prompts, canvas, simulated pad) | L | nothing |  |
+| [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | Gamepad interface: the frame in code (layers, focus, prompts, simulated pad) | L | nothing |  |
+| [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) | Gamepad interface: the canvas of the frame, the change by the device in hand, the smoke stage `pad`; cut off #6592 for its size | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) |  |
 | [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593) | One press on a target by its identity, the same for mouse and gamepad | M | nothing | **alone** |
 | [#6594](https://github.com/Simarglok/arcanum-steamwoven/issues/6594) | What is near the hero: the list, its names and order, and the target he faces | M | nothing |  |
-| [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) | Gamepad: the target in the world, with its name, mark and A | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592), [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593), [#6594](https://github.com/Simarglok/arcanum-steamwoven/issues/6594) |  |
+| [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) | Gamepad: the target in the world, with its name, mark and A | M | [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639), [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593), [#6594](https://github.com/Simarglok/arcanum-steamwoven/issues/6594) |  |
 | [#6596](https://github.com/Simarglok/arcanum-steamwoven/issues/6596) | Gamepad: walk and run by the stick, prowl, camera steps | S | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | **alone** |
-| [#6597](https://github.com/Simarglok/arcanum-steamwoven/issues/6597) | Gamepad: the talk | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) |  |
-| [#6598](https://github.com/Simarglok/arcanum-steamwoven/issues/6598) | Gamepad: the Menu button, game menu, options, saves and questions | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | last in the group |
+| [#6597](https://github.com/Simarglok/arcanum-steamwoven/issues/6597) | Gamepad: the talk | M | [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) |  |
+| [#6598](https://github.com/Simarglok/arcanum-steamwoven/issues/6598) | Gamepad: the Menu button, game menu, options, saves and questions | M | [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) | last in the group |
 
 **Group 2: things and their menu**
 
 | Issue | What | Size | After | |
 | --- | --- | --- | --- | --- |
-| [#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599) | Gamepad: the HUD | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) |  |
+| [#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599) | Gamepad: the HUD | M | [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) |  |
 | [#6600](https://github.com/Simarglok/arcanum-steamwoven/issues/6600) | Gamepad: names or a list of everything near | S | [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) |  |
 | [#6601](https://github.com/Simarglok/arcanum-steamwoven/issues/6601) | The chance of an action, asked without a roll | M | nothing |  |
 | [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602) | Gamepad: the menu of a target | M | [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595), [#6601](https://github.com/Simarglok/arcanum-steamwoven/issues/6601) |  |
-| [#6603](https://github.com/Simarglok/arcanum-steamwoven/issues/6603) | Gamepad: the frame of the pages, the common list, the quantity box, the logbook | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) |  |
+| [#6603](https://github.com/Simarglok/arcanum-steamwoven/issues/6603) | Gamepad: the frame of the pages, the common list, the quantity box, the logbook | M | [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) |  |
 | [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604) | Gamepad: the bag with its list, grid, details, wearing and using | L | [#6603](https://github.com/Simarglok/arcanum-steamwoven/issues/6603), [#6601](https://github.com/Simarglok/arcanum-steamwoven/issues/6601), [#6576](https://github.com/Simarglok/arcanum-steamwoven/issues/6576) |  |
 | [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605) | Gamepad: move in the bag, drop and sort | M | [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604) |  |
 | [#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606) | Gamepad: the exchange screen for searching and a companion's belongings | M | [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604) |  |

@@ -243,6 +243,7 @@ World,MapResidentRows.cs,Maps
 World,ObjectMark.cs,Residency
 World,OriginalHomeKey.cs,Input
 World,OriginalScroll.cs,Input
+World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
@@ -484,6 +485,7 @@ Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
 Session,GambleDomain.cs,Skills
+Session,ActionChances.cs,Skills
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
 Session,Steam*.cs,Launcher
@@ -576,6 +578,7 @@ Godot,ItemPictures.cs,Hd
 Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
+Godot,PadCanvas.cs,Pad
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
@@ -650,7 +653,6 @@ Godot,TerrainViewerCaptureHiding.cs,Saves
 Godot,TerrainViewerChangeOfPlace.cs,ChangeOfPlace
 Godot,TerrainViewerCombatMode.cs,Combat
 Godot,TerrainViewerCompanion*.cs,Party
-Godot,TerrainViewerControllers.cs,Input
 Godot,TerrainViewerConversation.cs,Dialog
 Godot,TerrainViewerCreated*.cs,Objects
 Godot,TerrainViewerCursor.cs,Interface
@@ -702,6 +704,7 @@ Godot,TerrainViewerPacing.cs,Rendering
 Godot,TerrainViewerPacingProbe.cs,Diagnostics
 Godot,TerrainViewerPerfOverlay.cs,Diagnostics
 Godot,TerrainViewerPortraitHover.cs,Hud
+Godot,TerrainViewerPadPort.cs,Pad
 Godot,TerrainViewerPressTrace.cs,Input
 Godot,TerrainViewerProjectiles.cs,Combat
 Godot,TerrainViewerQuitRequest.cs,Menus
@@ -754,6 +757,7 @@ Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerHeroThrow.cs,Combat
+Godot,ViewerPad.cs,Pad
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
