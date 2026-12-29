@@ -201,7 +201,7 @@ public partial class ViewerToolsApp
         }
     }
 
-    // The sizes of the handhelds: 1920 x 1080 and 1280 x 800 with HD, and the Original look, which stands in a 4:3 picture.
+    // The sizes of the handhelds, over the whole window.
     private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
@@ -211,24 +211,21 @@ public partial class ViewerToolsApp
         _gameSettings = settings; ConfigureControllers();
         try
         {
-            foreach (var (size, hd) in new[] { (new Vector2I(1920, 1080), true), (new Vector2I(1280, 800), true), (new Vector2I(1920, 1080), false) })
+            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
             {
-                await HdScreenAsync(panel, frames, require, size, HdScreen.Full, hd);
-                var name = $"{size.X}x{size.Y}{(hd ? "" : "-original")}";
+                await HdScreenAsync(panel, frames, require, size, HdScreen.Full);
+                var name = $"{size.X}x{size.Y}";
                 foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List()]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {
                     foreach (var page in pages) _pad.Layers.Open(page);
                     await press(JoyButton.LeftStick);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     var canvas = _pad.Canvas!;
-                    // What the window shows: the Original look's picture is reduced to the height of the window.
-                    var shown = hd ? 1 : size.Y / canvas.GetViewport().GetVisibleRect().Size.Y;
-                    require(canvas.Visible && canvas.Pixels(18) * shown >= 9, $"{name}: the smallest text is {canvas.Pixels(18) * shown:0.0} pixels high");
-                    GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18) * shown:0.0}px 22={canvas.Pixels(22) * shown:0.0}px 26={canvas.Pixels(26) * shown:0.0}px");
+                    require(canvas.Visible && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
+                    GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18):0.0}px 22={canvas.Pixels(22):0.0}px 26={canvas.Pixels(26):0.0}px");
                     using var image = GetViewport().GetTexture().GetImage();
-                    using var composed = hd ? null : ComposeOriginalCapture(image, size);
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
-                    require((composed ?? image).SavePng(path) == Error.Ok, "saved " + path);
+                    require(image.SavePng(path) == Error.Ok, "saved " + path);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
             }

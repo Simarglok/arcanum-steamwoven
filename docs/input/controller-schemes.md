@@ -360,9 +360,8 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 | --- | ---: | ---: | ---: |
 | 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
-| 1920 × 1080 with the Original look, whose picture is 4:3 | 14.3 px | 17.0 px | 19.7 px |
 
-- **NOT READY:** in a 4:3 picture the layers are as wide as the picture, so their text is under the size of the rules ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)). The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
 
 ## 5. Test protocol (human test)
