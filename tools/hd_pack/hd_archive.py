@@ -37,6 +37,7 @@ KIND, LIST_KIND, SETTINGS_KIND = "arcanum-steamwoven-hd-archive", "arcanum-steam
 HEAD, LIST = "steamwoven-hd.json", "steamwoven-hd-files.json"  # the first two entries
 FILE_NAME = "steamwoven-hd.zip"  # the one name in every target
 PACKS, KIT = "hd-packs", "steamwoven-ui/baked"  # where the two folders lie in the game's user folder, and so in the archive
+PART_NAME = f".{FILE_NAME}.tmp"  # the copy in the making, in the target's own folder
 STEPS = ("x1", "x1-2", "x1-3", "x2-3")
 MAX_FILES, MAX_BYTES = 200_000, 16 * 1024 ** 3  # the reader's limits
 MAX_HEAD = 64 * 1024
@@ -279,7 +280,8 @@ def load_state(settings: Path) -> dict:
     """Target name -> what the last run put there; a lost or broken file only makes the next run copy again."""
     try:
         data = json.loads((settings.parent / "state.json").read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) and all(isinstance(row, dict) for row in data.values()) else {}
+        rows = data.items() if isinstance(data, dict) else ()
+        return {name: row for name, row in rows if isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ("created", "stamp", "content")) and isinstance(row.get("file"), list)}
     except (OSError, ValueError):
         return {}
 
@@ -295,7 +297,7 @@ def file_mark(path: Path) -> list[int] | None:
 
 def holds(folder: Path, row: dict | None) -> bool:
     """The target still has the file the row speaks of."""
-    return row is not None and row.get("file") is not None and file_mark(folder / FILE_NAME) == row["file"]
+    return row is not None and file_mark(folder / FILE_NAME) == row["file"]
 
 
 def refusal(folder: Path, size: int) -> str | None:
@@ -308,7 +310,8 @@ def refusal(folder: Path, size: int) -> str | None:
         old = folder / FILE_NAME
         if os.path.lexists(old) and not stat.S_ISREG(old.lstat().st_mode):
             return f"{FILE_NAME} there is not a plain file"
-        free = shutil.disk_usage(folder if folder.is_dir() else folder.parent).free
+        left = file_mark(folder / PART_NAME)  # what an interrupted run left here goes before the copy
+        free = shutil.disk_usage(folder if folder.is_dir() else folder.parent).free + (left[0] if left else 0)
         return f"not enough free space ({free / 1e9:.1f} GB, {(size + SPARE) / 1e9:.1f} GB needed)" if free < size + SPARE else None
     except OSError as error:
         return why(error)
@@ -317,7 +320,7 @@ def refusal(folder: Path, size: int) -> str | None:
 def put(archive: Path, digest: str, folder: Path) -> list[int]:
     """Copies the archive beside the old one, reads the copy again and only then puts it in its place."""
     folder.mkdir(exist_ok=True)
-    fresh = folder / f".{FILE_NAME}.tmp"  # this command's own name: what an interrupted run left is replaced
+    fresh = folder / PART_NAME  # this command's own name: what an interrupted run left is replaced
     try:
         fresh.unlink(missing_ok=True)
         shutil.copyfile(archive, fresh)
@@ -410,9 +413,9 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                 print(f"DRY-RUN: {describe(sources)}; nothing changed")
                 return 1 if failed else 0
             if todo:
+                built.unlink(missing_ok=True)  # an interrupted run's
                 if refused := refusal(built.parent, sources.bytes):
                     raise PackError(f"no archive was made: {refused}")
-                built.unlink(missing_ok=True)
                 head = write_archive(sources, built)
         if todo:
             digest, content = hd_pack.sha256(built), head["files"]["listSha256"]
@@ -432,11 +435,15 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                     continue
                 state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
                 print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")
-            hd_pack.atomic_write(a.settings.parent / "state.json", json.dumps(state, indent=1).encode())
+            try:
+                hd_pack.atomic_write(a.settings.parent / "state.json", json.dumps(state, indent=1).encode())
+            except OSError as error:  # the target has its archive; only the next run does not know it
+                failed += 1
+                print(f"FAIL {name}: its state could not be noted ({why(error)}), the next run copies again")
     finally:
         if not a.dry_run:
             built.unlink(missing_ok=True)
-    print(f"{'FAIL' if failed else 'PASS'} hd-archive publish: {len(targets) - failed} of {len(targets)} targets have the installed HD, {time.monotonic() - started:.0f} s")
+    print(f"{'FAIL' if failed else 'PASS'} hd-archive publish: {len(targets) - failed} of {len(targets)} targets done, {time.monotonic() - started:.0f} s")
     return 1 if failed else 0
 
 

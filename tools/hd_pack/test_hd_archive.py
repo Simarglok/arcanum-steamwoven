@@ -188,6 +188,34 @@ class HdArchiveTests(unittest.TestCase):
             self.assertNotIn(str(self.tmp), said)
         self.assertEqual(self.publish()[0], 0)
 
+    def test_what_a_killed_run_left_does_not_count_as_used_space(self):
+        size = 50_000
+        (self.one / ha.PART_NAME).write_bytes(bytes(size))
+        (self.settings.parent / f"{ha.FILE_NAME}.part").write_bytes(bytes(size))
+        def usage(path):
+            left = sum(p.stat().st_size for p in Path(path).iterdir() if p.is_file() and p.name.endswith((".tmp", ".part")))
+            return mock.Mock(free=ha.SPARE + size - left)
+        with mock.patch.object(ha.shutil, "disk_usage", usage):
+            code, said = self.publish()
+        self.assertEqual((code, os.listdir(self.one)), (0, [ha.FILE_NAME]), said)
+
+    def test_notes_that_cannot_be_kept_or_read_stop_no_target(self):
+        real = hp.atomic_write
+        def full(path, data):
+            raise OSError(28, "No space left on device", str(path))
+        with mock.patch.object(hp, "atomic_write", full):
+            code, said = self.publish()
+        self.assertEqual((code, said.count("could not be noted"), (self.two / ha.FILE_NAME).is_file()), (1, 2, True), said)
+        self.assertNotIn(str(self.tmp), said)
+        self.assertIs(hp.atomic_write, real)
+        self.assertEqual(self.publish()[0], 0)
+        state = self.settings.parent / "state.json"
+        rows = json.loads(state.read_text())
+        del rows["One"]["created"]
+        state.write_text(json.dumps(rows))
+        self.assertEqual(self.run_it("--status")[0], 0)
+        self.assertEqual(self.publish()[0], 0)
+
     def test_no_run_beside_another_or_during_an_install(self):
         with open(self.settings.parent / "publish.lock", "a") as handle:
             fcntl.flock(handle, fcntl.LOCK_EX)
