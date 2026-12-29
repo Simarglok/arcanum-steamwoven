@@ -421,6 +421,23 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
+#### The choice of a target (ARC-GPAD-6610)
+
+- **One layer for all** (`PadChoicePage`): a spell, a thing used on something, lockpicks, the skills Pick Pocket and Disarm Traps, a throw, a follower's orders Attack and Walk. The game's own mode opens it and closes it, whichever way that mode was entered, so nothing has to open the page. The world, its HUD and the camera of the right stick stay.
+- **Buttons:** the D-pad goes to the previous and the next thing; the left stick moves a mark over the ground cell by cell, on while it is held (where the act takes no ground it goes through the things). A acts, B leaves, as the right button does. LB spares the party or strikes it too, only at a spell that harms.
+  Where nothing but ground fits, the D-pad moves the mark as well.
+- **What may be meant** is what the mouse's press there would take: `ViewerPadChoiceAsks.Fits` asks the spell's and the item's own pick (`PickTarget` with the mask, `PickAt`), the throw's, the lock's, the trap's, the pocket's and the order's own test. "Myself" is an entry where the spell or thing takes the hero.
+- **Which is first** (`PadChoice.Order`): a foe for what harms, a throw and an attack; a friend for what helps, himself after the others; else the nearest. Whoever goes away or dies gives his place to another of the wanted side, never to somebody else, and A presses only the one that was meant.
+- **The mark** starts at the nearest foe that is in view and allowed, else at the hero or beside him. The ground the act reaches is drawn from the record of the spell (`SpellTargetRules.Form`): a radius, the line of a wall, or one cell; a thrown thing that casts where it lands shows that spell's.
+- **The plate** has the name, the word of A, the [chance](../world/rule-modes.md) and what would refuse the act: "Too far", "No clear line", "Not enough strength for it". A spell asks `SessionSpellCaster.ForecastCast`, the checks of the cast itself without its costs; a throw its own range. They are told and never keep A back. The Original rules tell none of it (`ActionChancesHidden`).
+- **The press** goes the mouse's own way: `WorldRouteClick` with an aim (`ViewerPressAim`) where the pointer's pick would be asked, so every guard, message and cancel is the mouse's. After a spell the choice stays open, as the game's cursor does; an item, a skill, a throw and an order close it.
+- **Shift and Alt** are parameters of `ActivateSpell`; the keys still set them for the mouse. All 564 activations of the spells with each of their four states are compared in the stage.
+- **The pause** of the scheme does not hold the world while the last cast plays or its missile flies; a thing in hand for a throw counts as a choice (`AreaPadPause`).
+- **Code:** a new kind of choice gets its value in `PadChoiceFor` and its line in each method of `ViewerPadChoiceAsks`; the page and the drawing need nothing.
+- **Cost** in a debug build in the town: 0.06 ms a frame, 4.9 ms for a new list of 13 things, every 0.25 s.
+- **NOT READY:** over an open inventory or loot window the choice is still the original's ([#6612](https://github.com/Simarglok/arcanum-steamwoven/issues/6612)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
+- **Check:** `./arcanum smoke pr --stages pad-choice`; `--env ARC_PAD_CHOICE_CAPTURE=PREFIX` saves pictures, `ARC_PAD_CHOICE_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_CHOICE_HD=1` draws its interface in HD. Without Godot: `PadChoicePageTests`, `PadChoiceTests`.
+
 #### The sticks in the world (ARC-GPAD-6596)
 
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
