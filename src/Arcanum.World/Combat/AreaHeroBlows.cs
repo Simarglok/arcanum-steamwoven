@@ -383,11 +383,15 @@ public static class AreaHeroAttackSteps
     /// blocking in and out of combat mode (the approach never sets the request's flag 0x10); null when it has no route (the attack ends).
     /// The cell is reachable by construction; the weapon's reach is tested when the walk ends (the ranged walk goes to the same cell).
     /// </summary>
-    public static CellCoord? ApproachCell(AreaGridSession session, long worldX, long worldY)
+    public static CellCoord? ApproachCell(AreaGridSession session, long worldX, long worldY) => ApproachCell(session, session.State.CommittedCell, worldX, worldY);
+
+    /// <inheritdoc cref="ApproachCell(AreaGridSession, long, long)"/>
+    /// <param name="from">The chart cell the walk would begin on.</param>
+    internal static CellCoord? ApproachCell(AreaGridSession session, CellCoord from, long worldX, long worldY)
     {
         var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke(), knownTraps: session.KnownTraps, fires: session.Fires);
         var target = session.Chart.ToChart(new(worldX, worldY));
-        return RoutePlanner.PlanApproach(routes, session.State.CommittedCell, target) is { Outcome: RouteOutcome.Found } plan ? plan.Target : null;
+        return RoutePlanner.PlanApproach(routes, from, target) is { Outcome: RouteOutcome.Found } plan ? plan.Target : null;
     }
 
     /// <summary>The approach of the attack goal: the chart cell to walk to, or why there is none. <see cref="Shift"/> says the click had Shift (no walk at all, ARC-DEV-270).</summary>
