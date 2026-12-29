@@ -142,6 +142,7 @@ This is an art asset for a fantasy role-playing computer game: a small 2D invent
 
 - **The item's words stay true**: a dagger is called a fantasy dagger, a sword a fantasy sword, the star is said to be made for throwing. Nothing is passed off as another thing, misspelled or hidden.
 - **Left out** are the words of harm in the refused texts: "stiletto", "cruel", "claw", "needle-like", "needle-thin", "throwing star", "barb", "sharp tip". The parts are named plainly: handle, crosspiece, knob, end. The surface sentence was softened too ("nicks in the edge" became "small dents of age"), for 21 also shortened. The refused prompts never held the proper names of the items, apart from the word "stiletto". Those of 21, 46 and 54 held none of these words of harm and were refused all the same.
+- **It does not carry firearms**: on 2026-12-29 the first five pistols (inventory 121, 128, 131, 133 and worn 129, #6201) were asked for with this wording and all five were refused as `illicit`, though each was called an old piece as in a museum case. The pilot's inventory revolver 126 had passed with the old prompt.
 - **The rest** of the prompt (the roles of the references, geometry, light, look, edge, ground) and the references themselves were the same.
 - **Local repairs after it**, colour and light only: green taken off the crown of 54, the glow of 21 made to fall off softly, with the original's lower ray instead of a thin mark.
 
@@ -199,6 +200,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 | Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
 | Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
+| Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
 
 Common to the first three groups:
 
@@ -284,3 +286,10 @@ Chemicals, materials and traps:
 - **Two states of one thing share their pixels**: the full trap 9070 is the empty 9069 outside the rabbit and its shadow, taken over by a script of the task.
 - **The black edge pixels are left out, not painted as metal**: look at every master on a light ground as well. On the trap springer 9019 the painter kept the edge as a dark band. Recolouring it made the parts fat and cut its rings at the frame; making it transparent was right.
 - **Lines finer than two master pixels turn into a chequer** on a slanting edge: the five plates of 9028 became two. Windings and layers set by a script are drawn several times finer and averaged.
+
+Pistols:
+
+- **Moderation refused all of the first five requests** (reason `illicit`, one request each), so the group stopped there by the coordinator's decision. Nothing could be made from another view, because none of these items has a drawn one. The 24 pictures wait in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367) for the last round.
+- **Ready for that round**: the part lists of all 23 drawings are in `words.json` (surfaces `pistol-*`), prompts and references in `archive/ARC-UI-6201/last-try/`, refused and never sent apart.
+- **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others.
+- **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
