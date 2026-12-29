@@ -61,7 +61,7 @@ public sealed class PadSpellsPageTests
             PadStack stack = null!;
             Page = new(Mage, _frame, () => stack.Held(PadPages.Spells), id => stack.SetFocus(id));
             Stack = stack = new(PadOriginalPage.Pages(() => { }, _frame, Page)) { OpenPages = _frame.Open, Notice = () => _frame.Notice };
-            Pad = new(stack);
+            Pad = new PadDriver(stack).Wait(.05); // the pad at rest first, as in the client
             Mage.Game.Pane = false;
             Open();
         }
@@ -69,13 +69,13 @@ public sealed class PadSpellsPageTests
         public void Open()
         {
             // The frame opens what was open last; the first time it goes there from the bag.
-            Pad.Press(View); Follow();
-            for (var i = 0; i < 8 && Stack.Top != Page; i++) { Pad.Press(RB); Follow(); }
+            Press(View);
+            for (var i = 0; i < 8 && Stack.Top != Page; i++) Press(RB);
             Assert.AreSame(Page, Stack.Top);
             Pad.Wait(.05);
         }
         public void Follow() => Stack.Follow(_frame.Screen(Mage.Game.Window));
-        public Play Press(params Arcanum.Input.ControllerButtons[] buttons) { foreach (var button in buttons) { Pad.Press(button); Follow(); } return this; }
+        public Play Press(params Arcanum.Input.ControllerButtons[] buttons) { foreach (var button in buttons) { Pad.Press(button); Follow(); Pad.Wait(.02); } return this; }
         public PadElement The(string id) => Page.Elements().Single(element => element.Id == id);
         public PadElement Focused => The(Stack.Focus!);
         public string[] List(string name) => [.. Page.Elements().Where(element => element.List == name).Select(row => $"{row.Text}/{row.Detail}{(row.Grey ? " grey" : "")}")];
@@ -193,9 +193,23 @@ public sealed class PadSpellsPageTests
         Assert.AreEqual(("held 2", "B Back"), (play.Stack.Focus, play.Pad.Prompts));
         play.Press(DpadUp, A);
         CollectionAssert.AreEqual(new[] { "cast held 0, page closed" }, play.Mage.Asked);
-        play.Mage.Held = null; play.Open();
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void When_the_thing_leaves_the_hand_the_focus_goes_to_the_list_above_and_no_college_is_chosen(bool whileOpen)
+    {
+        var play = new Play(mage => mage.Held = new("Old staff", "12 charges", [new(0, 33, "Harm", true, "icon 33")]));
+        for (var i = 0; i < 6; i++) play.Press(DpadDown);
+        Assert.AreEqual("held 0", play.Stack.Focus);
+        if (!whileOpen) play.Press(B);
+        play.Mage.Held = null;
+        if (!whileOpen) play.Open();
+        play.Pad.Wait(.05);
         Assert.IsEmpty(play.List("held"));
-        Assert.IsNotNull(play.Stack.Focus);
+        Assert.AreEqual("kept nothing", play.Stack.Focus);
+        Assert.IsEmpty(play.Mage.Asked);
     }
 
     [TestMethod]

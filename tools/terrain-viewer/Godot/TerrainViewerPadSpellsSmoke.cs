@@ -54,7 +54,7 @@ public partial class ViewerToolsApp
                     var number = int.Parse(row.Id["spell ".Length..], System.Globalization.CultureInfo.InvariantCulture);
                     var one = spells.FirstOrDefault(spell => spell.Spell == number);
                     require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it");
-                    require(_pad.Canvas!.Picture(row.Picture!) == First(Art(HotkeyBarRules.SpellIcon(number)!.Value)) && _pad.Canvas.Picture(row.Picture!) is not null, $"{look}: its icon is the pane's");
+                    require(_pad.Canvas!.Picture(row.Picture!) == Art(HotkeyBarRules.SpellIcon(number)!.Value)?[0] && _pad.Canvas.Picture(row.Picture!) is not null, $"{look}: its icon is the pane's");
                 }
                 await press(JoyButton.DpadLeft);
                 // frames: one press for each college at most, not a wait
@@ -62,7 +62,7 @@ public partial class ViewerToolsApp
                 require(_spellCollege == (home + 1) % SpellBookRules.Colleges && session.QuerySpellCollege() == _spellCollege, $"{look}: the college under the focus is the pane's and the save's: {_spellCollege} {session.QuerySpellCollege()}");
                 await shift();
                 require(!drawn() && _spellPane is { Shown: true }, $"{look}: with a key the original's pane stands there: {State()}");
-                SpellBarCollegePressed(home);
+                ((IViewerPadSpellsHost)this).SpellCollege = home;
                 await press(JoyButton.LeftStick);
                 require(drawn() && _spellCollege == home && _pad.Layers.Focus == $"college {home}", $"{look}: what the mouse chose stays: {_spellCollege} {State()}");
 
@@ -118,7 +118,9 @@ public partial class ViewerToolsApp
                 await press(JoyButton.A);
                 require(_spellTargeting?.Item == weapon.Entity && _spellPane is { Shown: false } && _itemPaneItem is null, $"{look}: A casts from the weapon: {state()}");
                 require(InventoryOpen == bag && StackText() == (bag ? "Game>Inventory>SpellTarget" : "Game>SpellTarget"), $"{look}: {(bag ? "the bag opens for a spell on a thing" : "the choice of a target")}: {state()}");
-                CancelTargetModes("pad smoke"); CloseOtherInterfaceWindows();
+                // frames: B once for the choice and once for the bag, not a wait
+                for (var i = 0; i < 2 && !PadWorldShown(); i++) await press(JoyButton.B);
+                require(PadWorldShown(), $"{look}: B leads to the world from the {(bag ? "bag" : "choice")}: {state()}");
             }
         }
         finally { (_lentItemSpellsForSelfTest, _weaponPaneCache) = (null, null); }
