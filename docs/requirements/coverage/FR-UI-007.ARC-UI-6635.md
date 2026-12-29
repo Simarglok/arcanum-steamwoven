@@ -4,4 +4,4 @@ The HD pack import refuses an item picture whose edge it would cut to a visible 
 
 ## Left
 
-The two known exceptions, the idol 9095 and the goddess 9124, each with its reason in [`item-pictures-missing.tsv`](../../ui/item-pictures-missing.tsv).
+The two exceptions known then were the idol 9095, in the pack since [ARC-UI-6651](FR-UI-007.ARC-UI-6651.md), and the goddess 9124, which the owner installed from a picture of their own. The list of exceptions ([`item-pictures-missing.tsv`](../../ui/item-pictures-missing.tsv)) is empty since then.
