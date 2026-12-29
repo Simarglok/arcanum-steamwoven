@@ -57,7 +57,7 @@ public static class PadPicture
         {
             var page = layers[i];
             if (page.Layer.CoversWorld) marks.Add(new(PadMarkKind.Cover, default, Page));
-            else if (i > 0 && page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, Shade));
+            else if (page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, Shade));
             var elements = page.Elements();
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.

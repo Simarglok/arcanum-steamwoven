@@ -61,6 +61,17 @@ public sealed class PadPictureTests
     }
 
     [TestMethod]
+    public void The_page_of_a_screen_shades_the_world_too_when_it_stops_it()
+    {
+        foreach (var stops in new[] { true, false })
+        {
+            var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), new TestPage(new("talk") { StopsWorld = stops }, Entry("a", 100))));
+            stack.Follow("talk");
+            Assert.AreEqual(stops ? 1 : 0, Draw(stack).Count(mark => mark.Kind == PadMarkKind.Cover && mark.Colour == PadPicture.Shade));
+        }
+    }
+
+    [TestMethod]
     public void The_focus_has_a_light_fill_with_heavy_dark_text_and_a_frame_on_a_dark_ground()
     {
         var marks = Draw(Open(List("bag", covers: true)));

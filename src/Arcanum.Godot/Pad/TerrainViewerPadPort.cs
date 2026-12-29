@@ -30,6 +30,10 @@ public partial class TerrainViewerApp : IViewerPadPort
     float IViewerPadPort.RestCover => RestCover;
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+    void IViewerPadPort.SyncPointer() => SyncPointer();
+
+    /// <summary>The only place that hides the system's pointer: under the black cover of a rest and over the pad's canvas.</summary>
+    private protected void SyncPointer() => Godot.Input.MouseMode = _restHidesCursor || _pad.HidesPointer ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;
 
     private protected ControllerFoundation? _controllers { get => _pad._controllers; set => _pad._controllers = value; }
     private protected CanvasLayer? _promptLayer => _pad._promptLayer;

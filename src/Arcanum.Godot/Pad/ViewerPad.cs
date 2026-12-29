@@ -36,6 +36,8 @@ internal interface IViewerPadPort
     float RestCover { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
+    /// <summary>The canvas came or went: the pointer goes with it.</summary>
+    void SyncPointer();
 }
 
 /// <summary>
@@ -205,7 +207,8 @@ internal sealed class ViewerPad
         _stepped = now;
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
-        if (!plays) { _frames.Clear(); return; }
+        // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
+        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
         _frames.Clear();
         Layers.Follow(Screen);
@@ -218,11 +221,19 @@ internal sealed class ViewerPad
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
-        if (!Plays || Layers.LeavesInputToOriginal) { Canvas?.Clear(); return false; }
-        if (Canvas is null) _client.AddLayer(Canvas = new());
-        Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
-        return true;
+        var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
+        if (shows)
+        {
+            if (Canvas is null) _client.AddLayer(Canvas = new());
+            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+        }
+        else Canvas?.Clear();
+        if (shown != shows) _client.SyncPointer();
+        return shows;
     }
+
+    /// <summary>The pointer belongs to the mouse: over the canvas there is none.</summary>
+    internal bool HidesPointer => Canvas is { Visible: true };
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty
