@@ -17,8 +17,8 @@ public enum AreaSchematicTab { Learned, Found }
 public enum AreaSchematicRefusal { None, NoHero, Dead, NoCrafter }
 
 /// <summary>One component or product slot: the prototype shown, its description number (the viewer names it), whether it was
-/// found and whether the crafter's expertise reaches it (components only), and its complexity and discipline.</summary>
-public sealed record AreaSchematicSlot(int Prototype, int Description, bool Found, bool ExpertiseOk, int Complexity, int Discipline);
+/// found and whether the crafter's expertise reaches it (components only), its complexity and discipline, and how many the crafter has.</summary>
+public sealed record AreaSchematicSlot(int Prototype, int Description, bool Found, bool ExpertiseOk, int Complexity, int Discipline, int Held = 0);
 
 /// <summary>
 /// One page of the schematic window: the tab, the discipline (0..7), the page and the pages of that tab and discipline, the
@@ -29,6 +29,10 @@ public sealed record AreaSchematicSlot(int Prototype, int Description, bool Foun
 public sealed record AreaSchematicsView(AreaSchematicTab Tab, int Discipline, string DisciplineName, int Page, int Pages, int Record,
     bool Placeholder, string Name, string Description, AreaSchematicSlot? Component1, AreaSchematicSlot? Component2, AreaSchematicSlot? Product,
     int Quantity, AssemblyButton Button, string? ButtonText, string HoverText, int Expertise, string? Note, string? Crafter = null, int RecordArt = 0);
+
+/// <summary>Every sheet the crafter has, by discipline, in each the learned before the found, as the window's tabs hold them; with the names of the
+/// disciplines and the crafter's expertise in each. A record that does not read has no sheet here.</summary>
+public sealed record AreaSchematicsBook(IReadOnlyList<string> Disciplines, IReadOnlyList<int> Expertise, IReadOnlyList<AreaSchematicsView> Sheets);
 
 public sealed record AreaSchematicsBuild(AreaSchematicRefusal Refusal, AreaSchematicsView? View);
 
@@ -129,13 +133,41 @@ public static class AreaSchematics
         var pages = records.Count;
         var shown = pages == 0 ? 0 : ((page % pages) + pages) % pages;
         var number = pages == 0 ? SchematicCatalog.PlaceholderNumber(discipline) : records[shown];
+        return Sheet(session, data, tab, discipline, shown, pages, number, technology[discipline].Expertise, items, profile, crafter);
+    }
+
+    /// <summary>All the sheets of the crafter at once; null when the window does not open for that crafter or the data are not there.</summary>
+    public static AreaSchematicsBook? Book(GameSessionOwner session, AreaSchematicData? data, SessionCraftLookup items, MesTextProfile profile, SessionNpcCrafter? crafter = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(items);
+        if (data is null || Refusal(session, crafter) != AreaSchematicRefusal.None) return null;
+        var technology = crafter is null ? session.QueryHeroTechnology()!.Value : session.QueryNpcTechnology(crafter)!.Value;
+        var sheets = new List<AreaSchematicsView>();
+        for (var discipline = 0; discipline < Disciplines; discipline++)
+            foreach (var tab in Enum.GetValues<AreaSchematicTab>())
+            {
+                var records = Records(session, data, tab, discipline, crafter);
+                for (var page = 0; page < records.Count; page++)
+                    if (Sheet(session, data, tab, discipline, page, records.Count, records[page], technology[discipline].Expertise, items, profile, crafter).View is { Placeholder: false } view) sheets.Add(view);
+            }
+        return new([.. Enumerable.Range(0, Disciplines).Select(discipline => DisciplineName(data, discipline, profile))], [.. technology.Select(known => known.Expertise)], sheets);
+    }
+
+    private static string DisciplineName(AreaSchematicData data, int discipline, MesTextProfile profile) =>
+        Text(data.Texts.DisciplineNames[discipline], profile) is { Length: > 0 } name ? name : $"Discipline {discipline}";
+
+    private static AreaSchematicsBuild Sheet(GameSessionOwner session, AreaSchematicData data, AreaSchematicTab tab, int discipline, int shown, int pages, int number, int expertise,
+        SessionCraftLookup items, MesTextProfile profile, SessionNpcCrafter? crafter)
+    {
+        var who = crafter?.Npc;
         var record = data.Catalog.Read(number).Record;
         var name = Text(data.Catalog.Text(record?.NameText ?? -1), profile);
         var description = Text(data.Catalog.Text(record?.DescriptionText ?? -1), profile);
-        var disciplineName = Text(data.Texts.DisciplineNames[discipline], profile) is { Length: > 0 } n ? n : $"Discipline {discipline}";
+        var disciplineName = DisciplineName(data, discipline, profile);
         if (record is null || pages == 0)
             return new(AreaSchematicRefusal.None, new(tab, discipline, disciplineName, shown, pages, number, true, name, description, null, null, null, 0,
-                AssemblyButton.ItemMissing, null, Hover(data), technology[discipline].Expertise, pages == 0 ? "no schematic in this tab" : "record unreadable", who, record?.Art ?? 0));
+                AssemblyButton.ItemMissing, null, Hover(data), expertise, pages == 0 ? "no schematic in this tab" : "record unreadable", who, record?.Art ?? 0));
         // An NPC the session does not know (no attached seed, party record or added items) has no list to search.
         if ((crafter is null ? session.QueryHeroAssembly(record, items, data.Facts) : session.QueryNpcAssembly(crafter, record, items, data.Facts)) is not { } plan)
             return new(AreaSchematicRefusal.NoCrafter, null);
@@ -144,7 +176,7 @@ public static class AreaSchematics
         return new(AreaSchematicRefusal.None, new(tab, discipline, disciplineName, shown, pages, number, false, name, description,
             Slot(plan.First, data), Slot(plan.Second, data), Slot(new(true, product, 0, null, true), data), record.Quantity, plan.Button,
             SchematicAssemblyRules.RefusalMessage(plan.Button) is { } message ? Text(data.Catalog.Text(message), profile) : null, Hover(data),
-            technology[discipline].Expertise, null, who, record.Art));
+            expertise, null, who, record.Art));
 
         string Hover(AreaSchematicData d) => Text(d.Catalog.Text(SchematicAssemblyRules.AssembleHoverMessage), profile);
     }
@@ -202,7 +234,7 @@ public static class AreaSchematics
     private static AreaSchematicSlot Slot(ComponentGate gate, AreaSchematicData data)
     {
         var facts = data.Facts(gate.Prototype);
-        return new(gate.Prototype, data.Kind(gate.Prototype)?.Description ?? 0, gate.Found, gate.ExpertiseOk, facts?.Complexity ?? 0, facts?.Discipline ?? -1);
+        return new(gate.Prototype, data.Kind(gate.Prototype)?.Description ?? 0, gate.Found, gate.ExpertiseOk, facts?.Complexity ?? 0, facts?.Discipline ?? -1, gate.Held);
     }
 
     private static string Text(string? latin1, MesTextProfile profile)

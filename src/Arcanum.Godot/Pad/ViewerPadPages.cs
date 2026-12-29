@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost : IViewerPadLandMapHost
+internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchematicsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -57,6 +57,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
     private readonly PadFatePage _fate;
+    private readonly ViewerPadSchematics _schematics;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
@@ -64,6 +65,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog, Measure));
         _bag = new(client, Frame) { Seconds = () => Seconds };
         _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
+        _schematics = new(client, Measure);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -76,13 +78,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public ViewerPadLandMap LandMap { get; }
 
     /// <summary>The picture of a thing for the canvas.</summary>
-    public Texture2D? Picture(string item) => _client.ItemPicture(item);
+    public Texture2D? Picture(string item) => PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
         get
         {
-            var (logbook, rest, map) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Map));
+            var (logbook, rest, map, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Map), PadPageFrame.ScreenOf(PadTab.Schematics));
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
@@ -92,6 +94,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
                 _fate,
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); }),
+                new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
             ];
         }
     }

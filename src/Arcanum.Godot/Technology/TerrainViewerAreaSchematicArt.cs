@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
     private protected (Dictionary<int, Texture2D[]> Frames, AreaSchematicWindowFonts Fonts)? _schematicArtLook;
     private AreaSchematicsPanel? _schematicArtPanel;
     private AreaSchematicData? _schematicTextsFor;
-    private readonly Dictionary<int, Texture2D?> _schematicPictures = [];
+    private readonly Dictionary<(int Prototype, bool PremultipliedAlpha), Texture2D?> _schematicPictures = [];
 
     /// <summary>Starts reading the window's art for this module (once; a reload, the cave or a map transfer reuses it).</summary>
     private void BindAreaSchematicArt(TerrainViewerArguments arguments)
@@ -85,13 +85,16 @@ public partial class TerrainViewerApp
     private const int SchematicListTabMessage = 4;
 
     /// <summary>A component slot's item picture: its prototype's inventory art (field 0x5D), at any size, read once per prototype; null when it does not read.</summary>
-    private Texture2D? SchematicSlotPicture(AreaSchematicSlot slot)
+    private Texture2D? SchematicSlotPicture(AreaSchematicSlot slot) => SchematicPicture(slot.Prototype, premultipliedAlpha: true);
+
+    // The window's canvas draws premultiplied colours, the pad's plain ones; each has its own texture, made for the size it draws.
+    private Texture2D? SchematicPicture(int prototype, bool premultipliedAlpha)
     {
-        if (_schematicPictures.TryGetValue(slot.Prototype, out var known)) return known;
+        if (_schematicPictures.TryGetValue((prototype, premultipliedAlpha), out var known)) return known;
         Texture2D? texture = null;
-        if (_schematicData?.Data?.Kind(slot.Prototype) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
-            texture = ItemPictures.Texture(frame, premultipliedAlpha: true);
-        _schematicPictures[slot.Prototype] = texture;
+        if (_schematicData?.Data?.Kind(prototype) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
+            texture = ItemPictures.Texture(frame, premultipliedAlpha);
+        _schematicPictures[(prototype, premultipliedAlpha)] = texture;
         return texture;
     }
 

@@ -42,6 +42,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
     FateWindow IViewerPadPagesHost.Fate => _fate;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+    (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
+    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
+    string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
+    string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
+    Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype, premultipliedAlpha: false);
+    string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
     void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);
