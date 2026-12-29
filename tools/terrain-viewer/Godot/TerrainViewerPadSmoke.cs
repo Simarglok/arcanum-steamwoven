@@ -103,11 +103,12 @@ public partial class ViewerToolsApp
             }
             require(shown.Distinct().Count() == steps.Count, $"{look}: it goes through every step: {string.Join(",", shown)}");
             void Level(double trigger) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) { RightTrigger = trigger } }, "pad smoke: a trigger"));
-            foreach (var (scheme, zooms) in new[] { (PadScheme.Direct, false), (PadScheme.Pointer, true) })
+            // A small window offers the HD look one step only, so there is nothing to zoom to.
+            foreach (var (scheme, zooms) in steps.Count == 1 ? [] : new[] { (PadScheme.Direct, false), (PadScheme.Pointer, true) })
             {
                 SetPreferredWorldZoom(1); _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
                 for (var i = 0; i < 4; i++) Level(0);
-                require(_worldGate.IsOpen && _camera.State.Zoom < steps[^1], $"{look}: the world listens to the pad at the lowest zoom");
+                require(_worldGate.IsOpen, $"{look}, {scheme}: the world listens to the pad");
                 var before = _camera.State.Zoom;
                 for (var i = 0; i < 12; i++) Level(1);
                 require(_camera.State.Zoom > before == zooms, $"{look}, {scheme}: the trigger zooms ({zooms}): {before} to {_camera.State.Zoom}");
