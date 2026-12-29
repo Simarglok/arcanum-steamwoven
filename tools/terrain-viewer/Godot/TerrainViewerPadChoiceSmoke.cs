@@ -215,6 +215,12 @@ public partial class ViewerToolsApp
             for (var i = 0; i < 120 && choice.AimForSelfTest.Mark == from; i++) { _camera!.Pan(new(24, 0)); await Frames(1); }
             await Frames(2);
             PadChoiceRequire(choice.AimForSelfTest.Mark is { } seen && seen != from && _pad._world.InView(seen), $"the mark goes with the view from {from}: " + State());
+            // Another window of the map: the list is made anew at once, and what is meant stays.
+            from = choice.AimForSelfTest.Mark!.Value;
+            _pad.LeaveMap(windowMove: true);
+            PadChoiceRequire(choice.ListsAnewForSelfTest, "the old window is held no longer: " + State());
+            await Frames(1);
+            PadChoiceRequire(!choice.ListsAnewForSelfTest && choice.AimForSelfTest.Mark == from, $"a window move keeps the mark {from}: " + State());
             // The map goes and another comes: nothing of the choice is held, and it begins anew.
             _pad.LeaveMap(windowMove: false);
             PadChoiceRequire(choice.View is null && choice.OpenForSelfTest is null && choice.AimForSelfTest.None && choice.ThingsForSelfTest.Count == 0, "a map that is left takes the choice along: " + State());
@@ -306,13 +312,16 @@ public partial class ViewerToolsApp
             Settle(); done.Add("pocket");
 
             // ---- an order: no follower stands here, so the press only ends the choice ----
+            var orderer = KnownObjects()!.CritterOf(victim.Key)!;
             foreach (var (type, word, acts) in new[] { (CompanionOrderType.WalkHere, "Go there", true), (CompanionOrderType.Attack, "Attack", false), (CompanionOrderType.Attack, "Attack", true) })
             {
                 PadChoiceRequire(OpenOverlayMode(InterfaceMode.FollowerOrder, _ => _pendingOrder = null), "the order's mode");
-                _pendingOrder = ("smoke:nobody", type);
+                _pendingOrder = (acts ? "smoke:nobody" : orderer, type);
                 await Frames(3);
                 PadChoiceRequire(_pad.Layers.Top is PadChoicePage && choice.OpenForSelfTest?.For == (type == CompanionOrderType.Attack ? PadChoiceFor.Attack : PadChoiceFor.Walk), "the order asks for its target: " + State());
                 PadChoiceRequire(type == CompanionOrderType.Attack ? choice.AimForSelfTest.Mark is null : choice.ThingsForSelfTest.Count == 0 && choice.AimForSelfTest.Mark is not null, "a walk to a place, an attack on somebody: " + State());
+                var called = ((IFollowerSkillsPort)this).NameOf(orderer);
+                PadChoiceRequire(acts || !called.StartsWith("NPC ", StringComparison.Ordinal) && Texts().Any(text => text.StartsWith(called + ": ", StringComparison.Ordinal)), $"the order names its follower {called}: {string.Join(" | ", Texts())}");
                 await Picture(type == CompanionOrderType.Attack ? "order-attack" : "order-walk");
                 if (acts)
                 {

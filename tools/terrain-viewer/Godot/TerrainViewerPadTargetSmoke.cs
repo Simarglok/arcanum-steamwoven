@@ -159,9 +159,12 @@ public partial class ViewerToolsApp
             Require(world.Target is null && _pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Ring), "B dropped the target");
             // The mouse: nothing of the pad stands there and its pointer works.
             Require(_pad.HidesPointer, "no pointer with the pad");
+            await Press(JoyButton.DpadUp);
+            Require(_pad.Names is not null, "the names lie over the world when the mouse comes");
             clock += 2.5; await Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) });
             Require(!_pad.HidesPointer && _pad.Canvas is { Visible: false } && world.Target is null, $"with the mouse nothing of the pad is drawn: device {_pad.Controllers.Device}, pointer hidden {_pad.HidesPointer}, canvas {_pad.Canvas?.Visible}, target {world.Target?.Name}");
             await Press(JoyButton.Misc1);
+            Require(_pad.Names is null && _pad.Layers.Top is PadWorldPage && world.Target is null, "the names went with the pad and do not come back with it: " + _pad.Layers.Top.Layer.Id);
 
             // The stick: he walks toward the talker, faces him and keeps him when it is let go.
             Require(await Choose(talker.Key), "the D-pad brings the talker back");

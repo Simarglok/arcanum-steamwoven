@@ -21,6 +21,8 @@ public interface IPadNamesPort
     PadWorldTarget? Target { get; }
     /// <summary>What the pad's HUD shows now.</summary>
     IReadOnlyList<PadBox> Hud { get; }
+    /// <summary>The texts over heads.</summary>
+    IReadOnlyList<PadBox> Speech { get; }
     /// <summary>The part of the screen where the world shows.</summary>
     PadBox Free { get; }
 
@@ -123,7 +125,10 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
         // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge.
         var line = new PadBox(750, port.Free.Bottom - 60, 700, 60);
         double Wide(string name) => Math.Min(MostWide, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
-        if (PadNamePlaces.Of([.. near.Select(thing => (Wide(thing.Name), thing.Body))], [.. PadWorldPage.HudPlaces, .. port.Hud, line], port.Free) is not { } places) return null;
+        (double, PadBox)[] things = [.. near.Select(thing => (Wide(thing.Name), thing.Body))];
+        PadBox[] keep = [.. PadWorldPage.HudPlaces, .. port.Hud, line];
+        // A text that somebody speaks stays free where that can be, but it comes and goes: for it the names become no list.
+        if ((PadNamePlaces.Of(things, [.. keep, .. port.Speech], port.Free) ?? PadNamePlaces.Of(things, keep, port.Free)) is not { } places) return null;
         var elements = new List<PadElement>();
         if (near.Count == 0) elements.Add(new("nothing", PadElementKind.Entry, line, "Nothing is near", NameSize) { Centred = true, Grey = true });
         for (var i = 0; i < near.Count; i++) elements.Add(new(IdOf(near[i].Key), PadElementKind.Entry, places[i], near[i].Name, NameSize, Id) { Centred = true });

@@ -149,7 +149,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaCombatHost? IViewerPadChoicePort.Combat => _combatHost;
     string? IViewerPadChoicePort.CritterOf(AreaObjectKey key) => KnownObjects()?.CritterOf(key);
     bool IViewerPadChoicePort.OrderTakes(AreaObjectKey key) => OrderTarget(key) is not null;
-    string IViewerPadChoicePort.NameOf(string follower) => AiName(follower);
+    string IViewerPadChoicePort.NameOf(string follower) => ((IFollowerSkillsPort)this).NameOf(follower);
 
     AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
     TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;

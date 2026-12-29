@@ -5,7 +5,7 @@ Options, Controls, Controls: A Direct. Load a game in a town and press a pad but
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
 | 1 | Stand at a person and hold A. | "More" fills; the menu opens beside him; the hero does not talk. | open |
-| 2 | Press B, then X; then D-pad up, and X at a name. | The menu closes, and X alone opens nothing. At the names it opens the menu of the one in focus. | open |
+| 2 | Press B, then X; then D-pad up, and X at a name. | The menu closes, and X alone opens nothing. At the names it opens the menu of the one in focus. With Pad Holds on Toggle this is the only way to the menu. | open |
 | 3 | Choose "Look closely", then B. | The lines the mouse shows there; B leads back to the entries. | open |
 | 4 | Choose "Pick the pocket". | The window of the theft opens. | open |
 | 5 | At a locked chest choose "Pick the lock". | The entry shows a chance; the hero walks up and picks. | open |

@@ -36,6 +36,7 @@ public sealed class PadNamesPageTests
         public IReadOnlyList<PadNamed>? Near { get; set; }
         public PadWorldTarget? Target => World.Target;
         public IReadOnlyList<PadBox> Hud { get; set; } = [];
+        public IReadOnlyList<PadBox> Speech { get; set; } = [];
         public PadBox Free => World.Free;
         public double Measure(string text, double size, bool heavy) => World.Measure(text, size, heavy);
         public void Choose() => Chosen = Target!.Key;
@@ -121,6 +122,18 @@ public sealed class PadNamesPageTests
             game = new Game(thing).Press(ControllerButtons.DpadUp);
             Assert.IsFalse(game.Page.Elements().Any(element => !element.Hidden && PadWorldPage.HudPlaces.Any(place => Meet(place, element.Box))), thing.Body.ToString());
         }
+    }
+
+    [TestMethod]
+    public void A_name_leaves_a_spoken_text_free_and_becomes_no_list_for_it()
+    {
+        var game = new Game(Thing(1, 900, 500)).Press(ControllerButtons.DpadUp);
+        var speech = game.Box("Thing 1") with { Width = 400 };
+        game.Speech = [speech]; game.Frame();
+        Assert.IsTrue(game.Page.ListBox is null && game.Box("Thing 1").Bottom <= speech.Y, game.Box("Thing 1").ToString());
+        // No room beside so much text: the name stands where it stood.
+        game.Speech = [speech with { Y = 60, Height = 460 }]; game.Frame();
+        Assert.AreEqual((true, speech.Y), (game.Page.ListBox is null, game.Box("Thing 1").Y));
     }
 
     [TestMethod]

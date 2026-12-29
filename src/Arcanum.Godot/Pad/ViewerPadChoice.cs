@@ -63,6 +63,15 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         return true;
     }
 
+    /// <summary>The scene goes for another window of the same map: its bodies are held no longer and the next frame lists anew, but who is meant stays.</summary>
+    public void WindowMoved()
+    {
+        _near.Clear();
+        (_listedAt, _toldFor) = (double.NegativeInfinity, null);
+    }
+
+    internal bool ListsAnewForSelfTest => double.IsNegativeInfinity(_listedAt);
+
     /// <summary>Nothing of the choice or the map is held.</summary>
     public void Close()
     {

@@ -298,6 +298,8 @@ internal sealed class ViewerPad
         _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
+        // With the mouse or a key in hand the player goes on without them.
+        if (!Plays) Layers.Close(PadNamesPage.Id);
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
         if (world || choice) ShowCanvas();
@@ -306,7 +308,7 @@ internal sealed class ViewerPad
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {
-        if (windowMove) { _world.WindowMoved(); return; }
+        if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); return; }
         _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); _world.Clear(); _choice.Close();
     }
 

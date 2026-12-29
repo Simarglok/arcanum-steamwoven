@@ -306,7 +306,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     }
 
     // Nearly every use in the game asks for a target. Food and what heals go to the hero at once, as by the right button; a scroll or a device could harm him, so it asks.
-    // A thing whose use is a throw waits for the choice of a target.
+    // A thing whose use is a throw has no entry yet (#6684).
     private (string Word, Action Do)? UseOf(string item) => bag.UseFacts(item) is not { CanUseBox: true, UseIsThrow: false } facts ? null
         : ("Use", () => bag.Order(Asks(facts) ? PadBagOrder.Aim : PadBagOrder.Use, item));
 
