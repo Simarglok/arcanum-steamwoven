@@ -1,0 +1,511 @@
+"""The owner's HD as one file for other devices: makes the archive and puts it into the cloud folders (docs/workflow/hd-pack.md, "The HD archive").
+
+    ./arcanum hd-archive --out FILE [--dry-run]     write the archive of the installed HD pack, its fonts and the baked kit
+    ./arcanum hd-archive --publish [--dry-run]      make it once and put it into every target of the local settings file
+    ./arcanum hd-archive --status                   the date of each target's archive, whether it is the installed HD, and its upload
+
+The pack and the kit are only read, under the locks their installs take, and every file is read and hashed once. The format is described in
+docs/formats/hd-pack.md, "Archive of the installed HD". The settings file and what the last run put where lie in the ignored `local/hd-archive/` of the
+main checkout; the output names a target by its name only, never by its path, because the path may hold an account. (ARC-DEV-6660)
+"""
+from __future__ import annotations
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import time
+import zipfile
+import zlib
+
+from tools.hd_pack import hd_pack, pack_fonts
+from tools.hd_pack.hd_pack import PackError
+from tools.steamwoven_ui import kit_install, prompt_library
+from tools.steamwoven_ui.kit_copies import InstallError
+
+KIND, LIST_KIND, SETTINGS_KIND = "arcanum-steamwoven-hd-archive", "arcanum-steamwoven-hd-archive-files", "arcanum-steamwoven-hd-archive-targets"
+HEAD, LIST = "steamwoven-hd.json", "steamwoven-hd-files.json"  # the first two entries
+FILE_NAME = "steamwoven-hd.zip"  # the one name in every target
+PACKS, KIT = "hd-packs", "steamwoven-ui/baked"  # where the two folders lie in the game's user folder, and so in the archive
+STEPS = ("x1", "x1-2", "x1-3", "x2-3")
+MAX_FILES, MAX_BYTES = 200_000, 16 * 1024 ** 3  # the reader's limits
+MAX_HEAD = 64 * 1024
+SEGMENT = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
+DEVICE = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])")
+EMPTY = "0" * 64
+BATCH = 256
+SPARE = 256 * 1024 ** 2  # free space kept beside a copy
+LOCK_WAIT_S = 900.0
+DATALESS = 0x40000000  # SF_DATALESS: the file provider keeps the content in the cloud only
+
+
+def default_settings() -> Path:
+    return prompt_library.main_checkout() / "local" / "hd-archive" / "targets.json"
+
+
+def default_kit() -> Path:
+    return prompt_library.default_local_root() / "baked"
+
+
+def why(error: OSError) -> str:
+    """The reason without the path: the path of a cloud folder names the account."""
+    return error.strerror or type(error).__name__
+
+
+# ---- what goes in ------------------------------------------------------------------------------
+
+def portable(rel: str) -> bool:
+    """A path that means the same file on macOS and Windows: the pack's own rule, with capitals allowed (`INDEX.md`)."""
+    parts = rel.lower().split("/")
+    return rel.isascii() and len(rel) <= 200 and len(parts) <= 8 and all(
+        len(part) <= 64 and SEGMENT.fullmatch(part) and not DEVICE.fullmatch(part.split(".")[0]) for part in parts)
+
+
+class Sources:
+    """The installed pack and the baked kit: their files, and what their own manifests say of them."""
+
+    def __init__(self, pack: Path, kit: Path):
+        self.pack, self.kit = pack, kit
+        hd_pack.guard_installed(pack, allow_symlink=False)
+        problems, info = hd_pack.verify(pack, deep=False)
+        if problems:
+            raise PackError(f"the installed pack is damaged ({problems[0]}; {len(problems)} problems); no archive was made")
+        self.pack_id, self.manifest_sha = info["id"], info["manifestSha256"]
+        if pack.name != self.pack_id:
+            raise PackError(f"the pack folder is named {pack.name}, not {self.pack_id} as its manifest says")
+        manifest, _ = hd_pack.load_manifest(pack)
+        self.expected = {f"{PACKS}/{self.pack_id}/{e['file']}": e["sha256"] for e in manifest["entries"]}
+        self.expected[f"{PACKS}/{self.pack_id}/manifest.json"] = self.manifest_sha
+        fonts = pack / pack_fonts.LIST
+        self.fonts_sha = hd_pack.sha256(fonts) if fonts.is_file() else None
+        self.steps = {step: self._kit_step(step) for step in STEPS}
+        self.stats = self.snapshot()
+        seen: dict[str, str] = {}
+        for name in self.stats:
+            rel = name.split("/", 2)[2]
+            if not portable(rel):
+                raise PackError(f"{name}: a name another device cannot hold; no archive was made")
+            if other := seen.get(name.lower()):
+                raise PackError(f"{name} and {other} differ only in capitals; no archive was made")
+            seen[name.lower()] = name
+        self.bytes = sum(size for size, _ in self.stats.values())
+        if len(self.stats) > MAX_FILES or self.bytes > MAX_BYTES:
+            raise PackError(f"{len(self.stats)} files of {self.bytes} bytes are more than the launcher takes ({MAX_FILES}, {MAX_BYTES})")
+
+    def _kit_step(self, step: str) -> str:
+        folder = self.kit / step
+        try:
+            raw = (folder / "manifest.json").read_bytes()
+            parts = {part["id"]: part["sha256"] for part in json.loads(raw)["parts"]}
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise PackError(f"the baked kit has no readable set {step} ({type(error).__name__}); no archive was made") from error
+        if links := hd_pack.symlinks_in(folder):
+            raise PackError(f"the baked kit's {step} holds a symbolic link ({links[0]}); no archive was made")
+        if missing := [part for part in parts if not (folder / f"{part}.png").is_file()]:
+            raise PackError(f"the baked kit's {step} lacks {missing[0]} ({len(missing)} parts); no archive was made")
+        self.expected.update({f"{KIT}/{step}/{part}.png": digest for part, digest in parts.items()})
+        self.expected[f"{KIT}/{step}/manifest.json"] = digest = hashlib.sha256(raw).hexdigest()
+        return digest
+
+    def snapshot(self) -> dict[str, tuple[int, int]]:
+        """Archive name -> size and time of every file, in the order of the archive."""
+        found = {f"{PACKS}/{self.pack_id}/{rel}": row for rel, row in hd_pack.snapshot(self.pack).items() if rel != ".hd-pack.lock"}
+        for step in STEPS:
+            found.update({f"{KIT}/{step}/{rel}": row for rel, row in hd_pack.snapshot(self.kit / step).items()})
+        return dict(sorted(found.items()))
+
+    def path(self, name: str) -> Path:
+        pack = f"{PACKS}/{self.pack_id}/"
+        return self.pack / name[len(pack):] if name.startswith(pack) else self.kit / name[len(KIT) + 1:]
+
+    def stamp(self) -> str:
+        """Changes with any file's name, size or time; a run that finds the same one has nothing to read."""
+        return hashlib.sha256(json.dumps(self.stats).encode()).hexdigest()
+
+    def read(self, name: str) -> tuple[str, bytes, str]:
+        data = self.path(name).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if len(data) != self.stats[name][0]:
+            raise PackError(f"{name} changed while it was read; no archive was made")
+        if self.expected.get(name, digest) != digest:
+            raise PackError(f"{name} is not the file its manifest names; no archive was made")
+        return name, data, digest
+
+    def contents(self):
+        """Every file once, in order, read and hashed by several threads."""
+        names = list(self.stats)
+        with ThreadPoolExecutor(8) as pool:
+            for start in range(0, len(names), BATCH):
+                yield from pool.map(self.read, names[start:start + BATCH])
+
+    def unchanged(self) -> None:
+        if self.snapshot() != self.stats:
+            raise PackError("the pack or the kit changed meanwhile; no archive was made, run the command again")
+
+    def listing(self, digests: dict[str, str]) -> bytes:
+        """The list of files; without digests of the same length, so its place can be kept at the head of the archive."""
+        rows = [{"file": name, "bytes": size, "sha256": digests.get(name, EMPTY)} for name, (size, _) in self.stats.items()]
+        return json.dumps({"schema": 1, "kind": LIST_KIND, "files": rows}, separators=(",", ":")).encode()
+
+    def head(self, created: str, listing: bytes, digest: str) -> bytes:
+        kit = hashlib.sha256("".join(f"{step} {sha}\n" for step, sha in self.steps.items()).encode()).hexdigest()
+        return json.dumps({
+            "schema": 1, "kind": KIND, "createdUtc": created,
+            "pack": {"id": self.pack_id, "manifestSha256": self.manifest_sha, "fontsSha256": self.fonts_sha},
+            "kit": {"sha256": kit, "steps": [{"step": step, "manifestSha256": sha} for step, sha in self.steps.items()]},
+            "files": {"list": LIST, "listBytes": len(listing), "listSha256": digest, "count": len(self.stats), "bytes": self.bytes},
+        }, indent=1).encode()
+
+
+@contextlib.contextmanager
+def source_locks(pack: Path, kit: Path):
+    """Holds the locks of the pack's and the kit's installs, so neither is changed meanwhile; waits for an install that is running."""
+    limit = time.monotonic() + LOCK_WAIT_S
+    lock = hd_pack.Lock(pack.parent)
+    while True:
+        try:
+            lock.__enter__()
+            break
+        except PackError:
+            if time.monotonic() >= limit:
+                raise
+            time.sleep(1.0)
+    try:
+        with kit_install.kit_lock(kit.parent, LOCK_WAIT_S):
+            yield
+    finally:
+        lock.__exit__()
+
+
+# ---- the archive -------------------------------------------------------------------------------
+
+def _entry(name: str, when: time.struct_time) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name, when[:6])
+    info.external_attr = (stat.S_IFREG | 0o644) << 16
+    return info
+
+
+def _patch(archive: zipfile.ZipFile, info: zipfile.ZipInfo, data: bytes) -> None:
+    """Writes the final content over an entry of the same length; the central directory, written at the end, takes the new check sum."""
+    if len(data) != info.file_size:
+        raise PackError(f"{info.filename} changed its length; no archive was made")
+    info.CRC = zlib.crc32(data)
+    archive.fp.seek(info.header_offset)
+    archive.fp.write(info.FileHeader())
+    archive.fp.write(data)
+
+
+def write_archive(sources: Sources, target: Path) -> dict:
+    """Writes the archive to `target` (a new file) and returns its description. The two descriptions stand first: their place is kept with empty hashes,
+    which are filled in when every file has been read."""
+    now = time.gmtime()
+    created = time.strftime("%Y-%m-%dT%H:%M:%SZ", now)
+    empty = sources.listing({})
+    digests: dict[str, str] = {}
+    try:
+        with zipfile.ZipFile(target, "x", zipfile.ZIP_STORED) as archive:
+            head, listing = _entry(HEAD, now), _entry(LIST, now)
+            archive.writestr(head, sources.head(created, empty, EMPTY))
+            archive.writestr(listing, empty)
+            for name, data, digest in sources.contents():
+                digests[name] = digest
+                archive.writestr(_entry(name, now), data)
+            sources.unchanged()
+            final = sources.listing(digests)
+            described = sources.head(created, final, hashlib.sha256(final).hexdigest())
+            _patch(archive, head, described)
+            _patch(archive, listing, final)
+        with open(target, "rb") as file:
+            os.fsync(file.fileno())
+    except FileExistsError:
+        raise
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return json.loads(described)
+
+
+def read_head(path: Path) -> dict | None:
+    """The description of an archive, from its first kilobytes; None for a file this command did not write."""
+    with open(path, "rb") as file:
+        raw = file.read(MAX_HEAD)
+    if len(raw) < 30 or raw[:4] != b"PK\x03\x04":
+        return None
+    method, size, name, extra = *struct.unpack("<8xH", raw[:10]), *struct.unpack("<IHH", raw[22:30])
+    start = 30 + name + extra
+    if method != 0 or raw[30:30 + name] != HEAD.encode() or start + size > len(raw):
+        return None
+    try:
+        head = json.loads(raw[start:start + size])
+        if head["kind"] != KIND or head["schema"] != 1:
+            return None
+        str(head["createdUtc"]), str(head["files"]["listSha256"])
+        return head
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+# ---- the targets -------------------------------------------------------------------------------
+
+def load_targets(settings: Path) -> list[tuple[str, Path]]:
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise PackError(f"no settings file {settings.name} in local/hd-archive of the main checkout (docs/workflow/hd-pack.md says what it holds)") from None
+    except (OSError, ValueError) as error:
+        raise PackError(f"the settings file {settings.name} does not read ({type(error).__name__})") from None
+    try:
+        if data["kind"] != SETTINGS_KIND or data["schema"] != 1:
+            raise ValueError
+        targets = [(row["name"], Path(row["folder"]).expanduser()) for row in data["targets"]]
+        if not targets or len({name for name, _ in targets}) != len(targets) or any(not isinstance(name, str) or not name or not folder.is_absolute() for name, folder in targets):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise PackError(f"the settings file {settings.name} is not a list of targets with a name and an absolute folder") from None
+    return targets
+
+
+def load_state(settings: Path) -> dict:
+    """Target name -> what the last run put there; a lost or broken file only makes the next run copy again."""
+    try:
+        data = json.loads((settings.parent / "state.json").read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) and all(isinstance(row, dict) for row in data.values()) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def file_mark(path: Path) -> list[int] | None:
+    """Size and second of the archive in a target; a cloud folder may round the time below a second."""
+    try:
+        found = path.lstat()
+    except OSError:
+        return None
+    return [found.st_size, int(found.st_mtime)] if stat.S_ISREG(found.st_mode) else None
+
+
+def holds(folder: Path, row: dict | None) -> bool:
+    """The target still has the file the row speaks of."""
+    return row is not None and row.get("file") is not None and file_mark(folder / FILE_NAME) == row["file"]
+
+
+def refusal(folder: Path, size: int) -> str | None:
+    """Why a target cannot take an archive of this size, or None. Its folder may be missing, the one that holds it may not."""
+    try:
+        if not folder.parent.is_dir():
+            return "the cloud folder is not on this Mac"
+        if folder.exists() and not folder.is_dir():
+            return "the target is not a folder"
+        old = folder / FILE_NAME
+        if os.path.lexists(old) and not stat.S_ISREG(old.lstat().st_mode):
+            return f"{FILE_NAME} there is not a plain file"
+        free = shutil.disk_usage(folder if folder.is_dir() else folder.parent).free
+        return f"not enough free space ({free / 1e9:.1f} GB, {(size + SPARE) / 1e9:.1f} GB needed)" if free < size + SPARE else None
+    except OSError as error:
+        return why(error)
+
+
+def put(archive: Path, digest: str, folder: Path) -> list[int]:
+    """Copies the archive beside the old one, reads the copy again and only then puts it in its place."""
+    folder.mkdir(exist_ok=True)
+    fresh = folder / f".{FILE_NAME}.tmp"  # this command's own name: what an interrupted run left is replaced
+    try:
+        fresh.unlink(missing_ok=True)
+        shutil.copyfile(archive, fresh)
+        with open(fresh, "rb") as file:
+            os.fsync(file.fileno())
+        if hd_pack.sha256(fresh) != digest:
+            raise PackError("the copy differs from the archive")
+        os.replace(fresh, folder / FILE_NAME)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            fresh.unlink(missing_ok=True)
+        raise
+    mark = file_mark(folder / FILE_NAME)
+    if mark is None:
+        raise PackError("the copy is gone")
+    return mark
+
+
+@contextlib.contextmanager
+def one_run(settings: Path):
+    with open(settings.parent / "publish.lock", "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise PackError("another run is publishing the archive; wait for it") from None
+        yield
+
+
+# ---- the commands ------------------------------------------------------------------------------
+
+def describe(sources: Sources) -> str:
+    return f"{len(sources.stats)} files, {sources.bytes / 1e9:.2f} GB, pack {sources.manifest_sha[:12]}, fonts {(sources.fonts_sha or 'none')[:12]}"
+
+
+def cmd_out(a) -> int:
+    out = a.out.expanduser().resolve()
+    if os.path.lexists(out):
+        raise PackError(f"{out} exists; name a new file")
+    if not out.parent.is_dir():
+        raise PackError(f"{out.parent} is no folder")
+    if any(guarded.resolve() in out.parents for guarded in (a.installed.parent, a.kit)):
+        raise PackError("the archive may not lie in the pack's or the kit's folder")
+    if a.dry_run:
+        sources = Sources(a.installed, a.kit)
+        print(f"DRY-RUN: would write {out} from {describe(sources)}; nothing changed")
+        return 0
+    started = time.monotonic()
+    fresh = out.with_name(f".{out.name}.{os.getpid()}.part")
+    try:
+        with source_locks(a.installed, a.kit):
+            sources = Sources(a.installed, a.kit)
+            if refused := refusal(out.parent, sources.bytes):
+                raise PackError(refused)
+            write_archive(sources, fresh)
+        if os.path.lexists(out):
+            raise PackError(f"{out} appeared meanwhile; nothing was replaced")
+        os.replace(fresh, out)
+    finally:
+        fresh.unlink(missing_ok=True)
+    print(f"PASS hd-archive: {out}, {describe(sources)}, {out.stat().st_size} bytes, {time.monotonic() - started:.0f} s")
+    return 0
+
+
+def cmd_publish(a) -> int:
+    targets, started = load_targets(a.settings), time.monotonic()
+    if a.dry_run:
+        return publish(a, targets, load_state(a.settings), started)
+    with one_run(a.settings):
+        return publish(a, targets, load_state(a.settings), started)
+
+
+def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> int:
+    built = a.settings.parent / f"{FILE_NAME}.part"
+    failed = 0
+    try:
+        with contextlib.nullcontext() if a.dry_run else source_locks(a.installed, a.kit):
+            sources = Sources(a.installed, a.kit)
+            stamp, todo = sources.stamp(), []
+            for name, folder in targets:
+                if holds(folder, state.get(name)) and state[name].get("stamp") == stamp:
+                    print(f"{name}: up to date, the archive of {state[name]['created']} is the installed HD")
+                elif refused := refusal(folder, sources.bytes):
+                    failed += 1
+                    print(f"FAIL {name}: {refused}")
+                else:
+                    todo.append((name, folder))
+            if a.dry_run:
+                for name, folder in todo:
+                    print(f"{name}: would {'replace' if (folder / FILE_NAME).exists() else 'get'} {FILE_NAME}")
+                print(f"DRY-RUN: {describe(sources)}; nothing changed")
+                return 1 if failed else 0
+            if todo:
+                if refused := refusal(built.parent, sources.bytes):
+                    raise PackError(f"no archive was made: {refused}")
+                built.unlink(missing_ok=True)
+                head = write_archive(sources, built)
+        if todo:
+            digest, content = hd_pack.sha256(built), head["files"]["listSha256"]
+            print(f"archive: {describe(sources)}, {built.stat().st_size} bytes, sha256 {digest[:12]}, {time.monotonic() - started:.0f} s")
+        for name, folder in todo:
+            begun = time.monotonic()
+            row = state.get(name)
+            if holds(folder, row) and row.get("content") == content:
+                row["stamp"] = stamp
+                print(f"{name}: up to date, the archive of {row['created']} holds the same files")
+            else:
+                try:
+                    mark = put(built, digest, folder)
+                except (OSError, PackError) as error:
+                    failed += 1
+                    print(f"FAIL {name}: {why(error) if isinstance(error, OSError) else error}; the old archive stays")
+                    continue
+                state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
+                print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")
+            hd_pack.atomic_write(a.settings.parent / "state.json", json.dumps(state, indent=1).encode())
+    finally:
+        if not a.dry_run:
+            built.unlink(missing_ok=True)
+    print(f"{'FAIL' if failed else 'PASS'} hd-archive publish: {len(targets) - failed} of {len(targets)} targets have the installed HD, {time.monotonic() - started:.0f} s")
+    return 1 if failed else 0
+
+
+UPLOAD = """function run(a){ObjC.import('Foundation');var u=$.NSURL.fileURLWithPath(a[0]);function get(k){var r=Ref();
+return u.getResourceValueForKeyError(r,$(k),null)?ObjC.deepUnwrap(r[0]):null}
+return JSON.stringify(['NSURLIsUbiquitousItemKey','NSURLUbiquitousItemIsUploadedKey','NSURLUbiquitousItemIsUploadingKey'].map(get))}"""
+
+
+def upload_state(path: Path) -> str:
+    """What macOS says of the upload of a file in a cloud folder."""
+    try:
+        done = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", UPLOAD, str(path)], capture_output=True, text=True, timeout=30)
+        cloud, uploaded, uploading = json.loads(done.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "upload unknown"
+    if not cloud:
+        return "upload unknown (not a cloud file for macOS)"
+    return "uploaded" if uploaded else "uploading" if uploading else "not uploaded yet"
+
+
+def cmd_status(a) -> int:
+    targets, state = load_targets(a.settings), load_state(a.settings)
+    sources = Sources(a.installed, a.kit)
+    stamp, content = sources.stamp(), None
+    print(f"installed HD: {describe(sources)}")
+    for name, folder in targets:
+        path, row = folder / FILE_NAME, state.get(name)
+        try:
+            if file_mark(path) is None:
+                print(f"{name}: no archive" if folder.parent.is_dir() else f"{name}: the cloud folder is not on this Mac")
+                continue
+            known = row if holds(folder, row) else None
+            if known is None:
+                if getattr(path.stat(), "st_flags", 0) & DATALESS:
+                    print(f"{name}: an archive that this Mac holds only in the cloud and this command did not put there; not read")
+                    continue
+                if (head := read_head(path)) is None:
+                    print(f"{name}: a file that this command did not make, {upload_state(path)}")
+                    continue
+                known = {"created": head["createdUtc"], "content": head["files"]["listSha256"]}
+            if same := known.get("stamp") == stamp:
+                pass
+            else:  # the times differ, or the archive came from elsewhere: only the content tells
+                if content is None:
+                    content = hashlib.sha256(sources.listing({file: digest for file, _, digest in sources.contents()})).hexdigest()
+                same = known.get("content") == content
+            print(f"{name}: archive of {known['created']}, {'the installed HD' if same else 'NOT the installed HD, run --publish'}, {upload_state(path)}")
+        except OSError as error:
+            print(f"{name}: {why(error)}")
+    return 0
+
+
+def configure(command: argparse.ArgumentParser) -> None:
+    what = command.add_mutually_exclusive_group(required=True)
+    what.add_argument("--out", type=Path, metavar="FILE", help="write the archive to this new file")
+    what.add_argument("--publish", action="store_true", help="make the archive once and put it into every target of the settings file that has not the installed HD yet")
+    what.add_argument("--status", action="store_true", help="the date of each target's archive, whether it is the installed HD, and its upload")
+    command.add_argument("--dry-run", action="store_true", help="with --out or --publish: say what would be written and change nothing")
+    command.add_argument("--installed", type=Path, default=hd_pack.DEFAULT_INSTALLED, help="the pack folder (default: the installed pack)")
+    command.add_argument("--kit", type=Path, help="the folder of the baked sets (default: local/steamwoven-ui/baked of the main checkout)")
+    command.add_argument("--settings", type=Path, help="the targets (default: local/hd-archive/targets.json of the main checkout); the state lies beside it")
+
+
+def run(a) -> int:
+    try:
+        a.kit, a.settings = a.kit or default_kit(), a.settings or default_settings()
+        return (cmd_out if a.out else cmd_publish if a.publish else cmd_status)(a)
+    except (PackError, InstallError, pack_fonts.FontRefused) as error:
+        print(f"FAIL hd-archive: {error}", file=sys.stderr)
+    except OSError as error:
+        print(f"FAIL hd-archive: {why(error)}", file=sys.stderr)
+    return 1

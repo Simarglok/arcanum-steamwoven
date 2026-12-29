@@ -321,6 +321,9 @@ steps, minus the card) that runs `steamwoven-hd`
     last line, `KIT install PASS` or `KIT install FAIL` with every missing part named (exit 1), goes into `worker_done`. A
     missing part of the task's own group is repaired by that worker; a part of another group is only reported to the
     coordinator. `--dry-run` only compares. A PNG in `masters/` that is not a `kit.json` part gives a `WARN` line and is not baked.
+  - *The HD archive, once at the end of the task* (ARC-DEV-6660): a task that installed into the kit or the pack runs `./arcanum hd-archive --publish` after its last
+    install (the kit run above and the pack's `mirror` included), then `--status`; both results go into `worker_done`
+    ([rule and permission](../workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)).
   - *The candidate set after the merge* (`work/<TASK>/masters*` and `baked*`, ARC-DEV-5388): leave it where it is and
     delete nothing by hand; `./arcanum tidy --task <TASK> --apply --strict` deletes it with the folder when every
     picture in it is, by content, in the shared `masters/` (a baked picture counts by its master). First run it without
