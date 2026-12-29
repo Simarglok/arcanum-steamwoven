@@ -34,6 +34,8 @@ internal interface IViewerPadPagesHost
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
     AreaInventoryPanel? Bag { get; }
     ViewerHeroItems HeroItems { get; }
+    /// <summary>What came of the last time the bag was put in order.</summary>
+    SessionGridArrangement? Arranged { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }

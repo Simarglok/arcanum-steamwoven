@@ -135,6 +135,13 @@ public sealed class PadBagPageTests
     }
 
     [TestMethod]
+    [DataRow(GameSessionDisposition.Changed, false, 6, "The bag is in order.")]
+    [DataRow(GameSessionDisposition.NoChange, false, 0, "The bag is in order already.")]
+    [DataRow(GameSessionDisposition.NoChange, true, 0, "There is no room to put the bag in order.")]
+    public void After_the_bag_was_put_in_order_plain_words_say_so(GameSessionDisposition disposition, bool noRoom, int moved, string words)
+        => Assert.AreEqual(words, PadBagPage.WordsOf(new(disposition, GameSessionFailure.None, noRoom, moved, default)));
+
+    [TestMethod]
     public void Two_quick_presses_on_a_scroll_give_it_no_thing()
     {
         var (bag, stack, pad, follow) = OpenBoth();

@@ -92,6 +92,8 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
         var chooses = order == PadBagOrder.Choose;
         if (chooses) client.HeroItems.ForgetChoiceNotice();
         var told = window.Order(order, item, slot, cell);
+        // The window's line names the layout and counts the things.
+        if (order == PadBagOrder.Arrange && told.Length > 0 && client.Arranged is { } arranged) told = PadBagPage.WordsOf(arranged);
         // The question stands there itself.
         if (_asked = window.IsOpen && window.Asking) told = string.Empty;
         // A choice that still waits was refused; its cursor notes why.

@@ -200,6 +200,7 @@ public partial class ViewerToolsApp
         // The mouse left a thing on its cursor: it goes back, and the bag is put in order all the same.
         _inventoryPanel.Hold(new(item, null, 0));
         layers.SetFocus(PadBagPage.Sort); await frames(2); await press(JoyButton.A);
+        require(layers.Notice!() is "The bag is in order." or "The bag is in order already.", $"{look}: plain words tell of it: '{layers.Notice!()}'");
         var rows = PadBagState();
         require(_inventoryPanel.Held is null && _arrangeLayout == InventoryArrangeLayout.Vertical, $"{look}: the cursor is empty and the other layout is next: {_inventoryPanel.Held} {_arrangeLayout}");
         layers.SetFocus("bag " + item); await frames(2);
