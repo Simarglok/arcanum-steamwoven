@@ -85,9 +85,9 @@ public partial class ViewerToolsApp
                 require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && SaveListOpen, $"{look}: the Menu button does nothing in a question");
                 await press(JoyButton.B);
                 require(SaveListOpen && _saveList.Prompt == AreaSavePrompt.None, $"{look}: B keeps the save");
-                await Presses(JoyButton.X, JoyButton.DpadRight, JoyButton.A);
-                require(SaveListOpen && saves.List().Entries.Any(entry => entry.Name == chosen.Name), $"{look}: the second answer keeps it too");
                 await Presses(JoyButton.X, JoyButton.A);
+                require(SaveListOpen && saves.List().Entries.Any(entry => entry.Name == chosen.Name), $"{look}: X and then A by habit keeps it too");
+                await Presses(JoyButton.X, JoyButton.DpadLeft, JoyButton.A);
                 require(SaveListOpen && saves.List().Entries.All(entry => entry.Name != chosen.Name), $"{look}: the first answer deletes it");
                 await press(JoyButton.B);
                 require(!SaveListOpen && MainMenuOpen, $"{look}: B leads back to the menu");
@@ -106,7 +106,10 @@ public partial class ViewerToolsApp
                 require(!QuitAsking && ends.Count == 0, $"{look}: B goes on");
                 HandleCloseRequest(); await frames(2);
                 await press(JoyButton.A);
-                require(!QuitAsking && ends.SequenceEqual(["yes"]), $"{look}: A quits: {string.Join(",", ends)}");
+                require(!QuitAsking && ends.Count == 0, $"{look}: A by habit goes on");
+                HandleCloseRequest(); await frames(2);
+                await Presses(JoyButton.DpadLeft, JoyButton.A);
+                require(!QuitAsking && ends.SequenceEqual(["yes"]), $"{look}: the first answer quits: {string.Join(",", ends)}");
                 ends.Clear(); _quitGate.Answered(); // the program would have ended here
                 _hdPackProblemQuitForSelfTest = () => ends.Add("closed");
                 ShowHdPackProblem("The pack cannot be used."); await frames(2);

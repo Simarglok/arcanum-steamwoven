@@ -26,7 +26,7 @@ public sealed class PadMenuPagesTests
 
         public Game()
         {
-            _questions = [PadMenuQuestions.Save(this), PadMenuQuestions.Quit(this)];
+            _questions = PadMenuQuestions.All(this, (() => null, _ => { }), (() => null, _ => { }));
             Pad = new(new PadStack(PadOriginalPage.Pages(() => true, () => { }, new PadMenuPage(this), new PadSavesPage(this)))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
@@ -232,15 +232,17 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual(PadPages.Saves, game.Pad.Top);
         Assert.AreEqual(0, game.Done.Count, "B keeps the save");
         game.Press(A, A);
+        Assert.AreEqual(0, game.Done.Count, "a second A by habit keeps it too");
+        game.Press(A, DpadLeft, A);
         CollectionAssert.AreEqual(new[] { "Overwrite save2:Before the bridge" }, game.Done);
         game.Done.Clear();
 
         game.Press(X);
         Assert.AreEqual("Delete \"Before the bridge\"?", game.Pad.Stack.Top.Elements().Single(element => element.Id == "text").Text);
-        game.Press(DpadRight, A);
-        Assert.AreEqual(0, game.Done.Count, "the second answer in focus is no");
-        game.Press(X, A);
-        CollectionAssert.AreEqual(new[] { "Delete save2:" }, game.Done, "a question opens on its first answer again");
+        game.Press(DpadLeft, B, X, A);
+        Assert.AreEqual(0, game.Done.Count, "the question opens on the answer that keeps the save, each time anew");
+        game.Press(X, DpadLeft, A);
+        CollectionAssert.AreEqual(new[] { "Delete save2:" }, game.Done, "the first answer is one step away");
         game.Done.Clear();
 
         game.Press(B);
@@ -272,6 +274,8 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual("Quit", Focused(menu));
         Assert.AreEqual(0, game.Done.Count);
         game.Press(A, A);
+        Assert.AreEqual(0, game.Done.Count, "a second A by habit goes on");
+        game.Press(A, DpadLeft, A);
         CollectionAssert.AreEqual(new[] { "QuitToMenu" }, game.Done);
     }
 
@@ -279,7 +283,7 @@ public sealed class PadMenuPagesTests
     public void A_question_lies_over_the_pads_own_layers_and_leaves_them()
     {
         PadQuestion? asked = null; var answers = new List<bool>();
-        var question = new PadQuestionPage("test", () => asked, answer => { answers.Add(answer); asked = null; });
+        var question = new PadQuestionPage("test", false, () => asked, answer => { answers.Add(answer); asked = null; });
         var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen)));
         var list = new TestPage(new("list"), new PadElement("a", PadElementKind.Entry, new(100, 100, 300, 72), "a", 24));
         stack.Follow("bag"); stack.Open(list);
@@ -300,11 +304,47 @@ public sealed class PadMenuPagesTests
     }
 
     [TestMethod]
+    public void Every_question_opens_on_an_answer_that_loses_nothing()
+    {
+        // What a press of A gives in each question as it opens. A new question fails here until it is judged too.
+        var safe = new Dictionary<string, string>
+        {
+            ["question close the program"] = "Go on", ["question HD pack"] = "Continue", ["question a save"] = "Keep it", ["question leave the game"] = "Go on",
+        };
+        var game = new Game();
+        var given = new List<bool>();
+        string? close = null, pack = null;
+        var questions = PadMenuQuestions.All(game, (() => close, given.Add), (() => pack, given.Add));
+        CollectionAssert.AreEquivalent(safe.Keys, questions.Select(question => question.Layer.Id).ToArray());
+        void Holds(string id, bool answer)
+        {
+            var question = questions.First(page => page.Asked);
+            Assert.AreEqual(id, question.Layer.Id);
+            Assert.AreEqual(safe[id], question.Elements().Single(element => element.Id == question.Layer.FirstFocus).Text, id);
+            var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen)));
+            stack.Follow("bag", question);
+            stack.Play("bag", [default], default, PadHoldMode.Hold, .02, question); // a press counts only after the box has stood once
+            given.Clear();
+            stack.Play("bag", [new PadFrame(A), default], default, PadHoldMode.Hold, .02, question);
+            if (given.Count > 0) Assert.AreEqual(answer, given.Single(), id);
+            else Assert.IsFalse(question.Asked, id + " is answered");
+            Assert.AreEqual(0, game.Done.Count, id);
+        }
+        close = "Quit?"; Holds("question close the program", false); close = null;
+        pack = "The pack cannot be used."; Holds("question HD pack", true); pack = null;
+        game.Open(AreaMenuWindow.InPlay);
+        game.Press(DpadUp, DpadUp, A); Holds("question leave the game", false);
+        game.Press(DpadDown, DpadDown, A, DpadDown);
+        game.Press(A); Holds("question a save", false);
+        game.Press(X); Holds("question a save", false);
+    }
+
+    [TestMethod]
     public void The_question_box_keeps_the_rules_of_the_layers()
     {
         foreach (var text in new[] { "Quit?", string.Join(' ', Enumerable.Repeat("word", 60)), "one\ntwo\nthree", new string('x', 2000) })
         {
-            var faults = PadLayerCheck.Faults(new PadQuestionPage("test", () => new("HD pack problem", text, "Continue", "Close game"), _ => { }));
+            var faults = PadLayerCheck.Faults(new PadQuestionPage("test", false, () => new("HD pack problem", text, "Continue", "Close game"), _ => { }));
             Assert.AreEqual(0, faults.Count, string.Join("; ", faults));
         }
         var game = new Game();

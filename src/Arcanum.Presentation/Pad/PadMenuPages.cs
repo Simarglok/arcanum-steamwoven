@@ -95,13 +95,24 @@ public sealed class PadSavesPage(IPadMenuPort game) : IPadPage
 /// <summary>The questions the menu and the list of saves ask, for their boxes on the pad.</summary>
 public static class PadMenuQuestions
 {
+    /// <summary>Every question the pad answers, the boxes that stand over everything first.</summary>
+    /// <param name="game">The game whose menu and saves ask.</param>
+    /// <param name="close">The text of the question of the closed window while it asks, and its answer.</param>
+    /// <param name="pack">The text of the box of an unusable HD pack while it is open, and its answer.</param>
+    public static PadQuestionPage[] All(IPadMenuPort game, (Func<string?> Text, Action<bool> Answer) close, (Func<string?> Text, Action<bool> Answer) pack) =>
+    [
+        new("close the program", firstLoses: true, () => close.Text() is { } text ? new("Quit", text, "Quit", "Go on") : null, close.Answer),
+        new("HD pack", firstLoses: false, () => pack.Text() is { } text ? new("HD pack problem", text, "Continue", "Close game") : null, pack.Answer),
+        Save(game), Quit(game),
+    ];
+
     /// <summary>Whether to leave the running game for the main menu.</summary>
-    public static PadQuestionPage Quit(IPadMenuPort game) => new("leave the game",
+    public static PadQuestionPage Quit(IPadMenuPort game) => new("leave the game", firstLoses: true,
         () => game.Menu is { QuitPending: true } menu ? new("Quit", menu.Texts.Text(AreaMainMenuTexts.QuitQuestion), "Quit", "Go on") : null,
         yes => { if (game.Menu is { } menu) game.Run(() => menu.Answer(yes)); });
 
     /// <summary>Whether to write over a save or to delete it.</summary>
-    public static PadQuestionPage Save(IPadMenuPort game) => new("a save",
+    public static PadQuestionPage Save(IPadMenuPort game) => new("a save", firstLoses: true,
         () => game.Saves is { Question: { } text } saves ? saves.Prompt == AreaSavePrompt.ConfirmDelete ? new("Delete", text, "Delete", "Keep it") : new("Save", text, "Overwrite", "Keep it") : null,
         yes => { if (game.Saves is { } saves) game.Run(() => saves.Answer(yes)); });
 }

@@ -35,9 +35,7 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client) : IPadMenuPort
 
     /// <summary>The question the game asks now. The boxes that stand over everything come first.</summary>
     public PadQuestionPage? Question => (_questions ??=
-    [
-        new("close the program", () => client.QuitBox is { Asking: true } box ? new("Quit", box.Text, "Quit", "Go on") : null, yes => client.QuitBox?.Answer(yes)),
-        new("HD pack", () => client.HdPackBox is { IsOpen: true } box ? new("HD pack problem", box.Text, "Continue", "Close game") : null, goOn => client.HdPackBox?.Answer(goOn)),
-        PadMenuQuestions.Save(this), PadMenuQuestions.Quit(this),
-    ]).FirstOrDefault(question => question.Asked);
+        PadMenuQuestions.All(this,
+            (() => client.QuitBox is { Asking: true } box ? box.Text : null, yes => client.QuitBox?.Answer(yes)),
+            (() => client.HdPackBox is { IsOpen: true } box ? box.Text : null, goOn => client.HdPackBox?.Answer(goOn)))).FirstOrDefault(question => question.Asked);
 }

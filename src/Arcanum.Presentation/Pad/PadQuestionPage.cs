@@ -2,7 +2,7 @@ using Arcanum.Input;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>A question or a notice of the game with its two answers. The first stands in focus, and B gives the second.</summary>
+/// <summary>A question or a notice of the game with its two answers. B gives the second.</summary>
 public sealed record PadQuestion(string Title, string Text, string First, string Second);
 
 /// <summary>
@@ -10,9 +10,10 @@ public sealed record PadQuestion(string Title, string Text, string First, string
 /// cannot leave the box, and the Menu button does nothing.
 /// </summary>
 /// <param name="name">Tells this question from the others.</param>
+/// <param name="firstLoses">The first answer loses something of the player's (a save, play that is not saved): the box then opens with the focus on the second, so no press by habit gives it.</param>
 /// <param name="asked">What the game asks now; null when it asks nothing.</param>
 /// <param name="answer">Gives the game the first answer (true) or the second.</param>
-public sealed class PadQuestionPage(string name, Func<PadQuestion?> asked, Action<bool> answer) : IPadPage
+public sealed class PadQuestionPage(string name, bool firstLoses, Func<PadQuestion?> asked, Action<bool> answer) : IPadPage
 {
     public const string Choose = "choose", First = "first", Second = "second";
 
@@ -23,7 +24,7 @@ public sealed class PadQuestionPage(string name, Func<PadQuestion?> asked, Actio
 
     public PadLayer Layer { get; } = new("question " + name, PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B))
     {
-        FirstFocus = First, StopsWorld = true, MenuActs = false,
+        FirstFocus = firstLoses ? Second : First, StopsWorld = true, MenuActs = false,
     };
 
     /// <summary>The game asks this question now.</summary>

@@ -372,8 +372,8 @@ is built, and its first pages with it. All of it but `ViewerPad` and the [canvas
 - **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
 - **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
 - **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; typing one is [#6623](https://github.com/Simarglok/arcanum-steamwoven/issues/6623).
-- **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. It opens on its first answer, A chooses, B gives the second. The original's box stays open
-  but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself. Behind the bug report and the owner checks nothing is asked. **A new question is one entry there.**
+- **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
+  but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
 - **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
 
