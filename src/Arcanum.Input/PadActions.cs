@@ -14,7 +14,7 @@ public readonly record struct PadFrame(ControllerButtons Buttons, double LeftTri
 /// moves both. A row has one button or one trigger, never a chord. A row marked as held is on while its input is down or, with
 /// <see cref="PadHoldMode.Toggle"/>, from one press to the next; any other row starts once at the press. A row with a held action starts when its button is let
 /// go, unless the held action started first, and so does a row that asks for it (<see cref="PromptEntry.AtRelease"/>); with <see cref="PadHoldMode.Toggle"/> nothing has to be held, so it starts at the press and its held action needs
-/// another row.
+/// another row, unless the row is marked as <see cref="PromptEntry.HeldToggles"/>.
 /// </summary>
 public sealed class PadActions
 {
@@ -72,6 +72,11 @@ public sealed class PadActions
                 PromptTrigger.Right => (right, rightPressed),
                 _ => ((frame.Buttons & row.Button) != 0, (pressed & row.Button) != 0),
             };
+            if (row.HeldToggles && holds == PadHoldMode.Toggle)
+            {
+                if (Run(row, press, seconds)) waiting.Add(row.Id);
+                continue;
+            }
             if (_pressed.ContainsKey(row.Id) || (press && (row.HeldId is not null || row.AtRelease) && holds == PadHoldMode.Hold))
             {
                 if (Wait(row, down, press, seconds)) waiting.Add(row.Id);
@@ -101,6 +106,17 @@ public sealed class PadActions
         if (held >= 0 && !press && row.HeldId is not null) held += seconds;
         if (held >= row.HeldAfter - 1e-9 && row.HeldId is { } other) { _started.Add(other); held = -1; }
         _pressed[row.Id] = (held, row.HeldAfter);
+        return true;
+    }
+
+    // A held action whose time runs from one press to the next: true while it runs.
+    private bool Run(PromptEntry row, bool press, double seconds)
+    {
+        var runs = _pressed.TryGetValue(row.Id, out var held) && held.Seconds >= 0;
+        if (press == runs) return false;
+        var now = press ? 0 : held.Seconds + seconds;
+        if (now >= row.HeldAfter - 1e-9 && row.HeldId is { } other) { _started.Add(other); return false; }
+        _pressed[row.Id] = (now, row.HeldAfter);
         return true;
     }
 

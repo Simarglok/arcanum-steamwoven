@@ -25,6 +25,8 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     // What the script of the thing in focus printed, until it is told: the answer to an act comes first. And whether what is told now came so: that goes when the focus goes to another thing.
     private string? _words;
     private bool _toldOfLook;
+    // The act asked how many; what came of it is told when the question is gone.
+    private bool _asked;
 
     /// <summary>A running clock.</summary>
     public required Func<double> Seconds { get; init; }
@@ -33,7 +35,8 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     {
         get
         {
-            if (client.Bag?.CurrentView is not { Holder: null } view) { (_looked, _words) = (default, null); return null; }
+            if (client.Bag?.CurrentView is not { Holder: null } view) { (_looked, _words, _asked) = (default, null, false); return null; }
+            if (_asked && client.Bag is { Asking: false } answered) { _asked = false; frame.Tell(answered.Told); }
             if (Seconds() < _until && client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, false); frame.Tell(posted.Title); }
             if (_words is { } words && Seconds() >= _until && frame.Notice is null) { (_words, _toldOfLook) = (null, true); frame.Tell(words); }
             return view;
@@ -82,13 +85,15 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 
     public bool Fits(string item) => client.HeroItems.Fits(item);
 
-    public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null)
+    public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null)
     {
         if (client.Bag is not { } window) return;
         (_before, _until, _toldOfLook, _words) = (client.MessageLog.LastPosted, Seconds() + Answers, false, null);
         var chooses = order == PadBagOrder.Choose;
         if (chooses) client.HeroItems.ForgetChoiceNotice();
-        var told = window.Order(order, item, slot);
+        var told = window.Order(order, item, slot, cell);
+        // The question stands there itself.
+        if (_asked = window.IsOpen && window.Asking) told = string.Empty;
         // A choice that still waits was refused; its cursor notes why.
         if (window.IsOpen) frame.Tell(told.Length == 0 && chooses && client.HeroItems.Choosing ? client.HeroItems.ChoiceNotice : told);
     }

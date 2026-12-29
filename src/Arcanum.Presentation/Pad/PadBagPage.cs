@@ -18,6 +18,33 @@ public enum PadBagOrder
     Read, PickLock, Repair,
     /// <summary>Gives the thing to the spell or the item that waits for one.</summary>
     Choose,
+    /// <summary>The thing is taken up to be moved. Nothing changes yet.</summary>
+    Lift,
+    /// <summary>The thing in hand goes to a cell of the bag.</summary>
+    Move,
+    /// <summary>The thing in hand stays where it was.</summary>
+    PutBack,
+    Drop,
+    /// <summary>The bag is put in order; it names no thing.</summary>
+    Arrange,
+}
+
+/// <summary>The orders that are a release of the mouse in the bag's own window.</summary>
+public static class PadBagReleases
+{
+    /// <summary>The release the mouse would make; null for an order that is none.</summary>
+    /// <param name="slot">The place on the body: where the thing goes for <see cref="PadBagOrder.Wear"/>, else where it is worn.</param>
+    /// <param name="cell">The upper left cell a moved thing goes to.</param>
+    public static AreaInventoryDrop? Of(PadBagOrder order, string item, EquipmentSlot? slot, int? cell) => order switch
+    {
+        PadBagOrder.Wear => new(AreaInventoryDropKind.Wear, new(item, null, 0), Slot: slot),
+        PadBagOrder.TakeOff => new(AreaInventoryDropKind.TakeOffTo, new(item, slot, 0)),
+        PadBagOrder.Aim => new(AreaInventoryDropKind.UseIcon, new(item, slot, 0)),
+        PadBagOrder.Move => new(AreaInventoryDropKind.GridMove, new(item, null, 0), GridSlot: cell),
+        PadBagOrder.PutBack => new(AreaInventoryDropKind.PutBack, new(item, slot, 0)),
+        PadBagOrder.Drop => new(AreaInventoryDropKind.DropToGround, new(item, slot, 0)),
+        _ => null,
+    };
 }
 
 /// <summary>What the page of the bag asks of the game and orders it.</summary>
@@ -39,7 +66,7 @@ public interface IPadBagPort
     SessionRepairForecast? RepairForecast(string item);
     /// <summary>The spell or the item that waits for a thing takes this one.</summary>
     bool Fits(string item);
-    void Order(PadBagOrder order, string item, EquipmentSlot? slot = null);
+    void Order(PadBagOrder order, string item, EquipmentSlot? slot = null, int? cell = null);
     /// <summary>Drops the choice of a thing.</summary>
     void CancelChoice();
 }
@@ -47,17 +74,20 @@ public interface IPadBagPort
 /// <summary>
 /// The bag: at the left the body with its nine places, in the middle the cells of the original's window with the same things in the same places, at the right what the game says of the thing in focus
 /// and of what is worn where it would go. The focus goes from thing to thing by where they lie (<see cref="PadWalk"/>). LT and RT choose a filter: what does not fit is dim and passed over, nothing
-/// leaves its place. No place, name, refusal or use is decided here. The strip under the body from <see cref="FreeRow"/> on is left for the button that puts the bag in order.
+/// leaves its place. No place, name, refusal or use is decided here. The button under the body puts the bag in order at one press, the left stick pushed in does so after <see cref="SortAfter"/>.
 /// </summary>
 /// <param name="choice">The page while a spell or an item waits for a thing: only what fits is lit, A gives it, B drops the choice.</param>
 /// <param name="layers">The layers the page is one of.</param>
 public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice, Func<IPadLayers> layers) : IPadPage
 {
-    public const string Main = "main", More = "more", Menu = "bag menu";
-    /// <summary>The row under the body that is free for a button.</summary>
-    public static readonly PadBox FreeRow = new(Left, 888, 3 * PlacePitchX - PlaceGap, 58);
+    public const string Main = "main", More = "more", Take = "take up", Sort = "sort", SortRow = "sort row", Menu = "bag menu", SortWord = "Put in order";
+    /// <summary>The seconds the left stick is held until the bag is put in order (the owner, 2026-12-29).</summary>
+    public const double SortAfter = 1.5;
+    /// <summary>The row under the body, beside the lowest cells.</summary>
+    public static readonly PadBox ButtonRow = new(Left, 888, 3 * PlacePitchX - PlaceGap, 58);
 
-    private const double Left = 96, PlaceGap = 8, PlacePitchX = 158, PlacePitchY = 128, Cell = 61, GridLeft = 596, PanelLeft = 1240, Side = 24, Small = 22, Text = 24;
+    private const double Left = 96, PlaceGap = 8, PlacePitchX = 158, PlacePitchY = 128, Cell = 61, GridLeft = 596, PanelLeft = 1240, Side = 24, Text = 24;
+    internal const double Small = 22;
     private const string InBag = "bag ", OnBody = "worn ";
 
     private static readonly PadBox Grid = new(GridLeft, PadPageFrame.Top, Cell * SessionHeroGrid.Columns, Cell * SessionHeroGrid.Rows), Panel = new(PanelLeft, PadPageFrame.Top, 1824 - PanelLeft, Cell * SessionHeroGrid.Rows);
@@ -81,24 +111,34 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     private PadBox _last = Grid with { Width = Cell, Height = Cell };
     private bool _inBag = true;
     private string? _given;
+    // The thing in hand: its own cells are shown empty.
+    private string? _lifted;
 
     public PadLayer Layer { get; } = choice
         ? new(PadPages.BagChoice, PadLayer.Row(Main, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Cancel", ControllerButtons.B)) { CoversWorld = true, StopsWorld = true }
-        : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
+        : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
+            PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = SortAfter, HeldToggles = true }, PadLayer.Row(Take, "Move", ControllerButtons.R3));
 
     private string? Held => layers().Held(Layer.Id);
 
-    public bool Can(string action, string? focus) => bag.View is { } view && action switch { Main => MainOf(view, focus) is not null, More => Entries(focus).Count > 0, _ => true };
+    public bool Can(string action, string? focus) => bag.View is { } view && action switch { Main => MainOf(view, focus) is not null, More => Entries(focus).Count > 0, Take => InGrid(view, focus) is not null, SortRow => false, _ => true };
+
+    public void OnTop() => _lifted = null;
 
     public string Word(PromptEntry row, string? focus) => row.Id == Main && bag.View is { } view && MainOf(view, focus) is { } main ? main.Word : row.Text;
 
     public void Do(string action, string? focus)
     {
-        if (bag.View is not { } view || !choice && frame.Do(action)) return;
+        if (bag.View is not { } view) return;
+        // The words of the thing go before the page does; what the frame tells of the next page comes after.
+        if (action is PadPageFrame.Before or PadPageFrame.After or PadPageFrame.Close) bag.LookAway();
+        if (!choice && frame.Do(action)) return;
         switch (action)
         {
             case Main: MainOf(view, focus)?.Do(); break;
-            case More: layers().Open(new PadChoicePage(Menu, NameOf(view, ThingAt(view, focus)!), () => Entries(focus), layers())); break;
+            case More: Ask(NameOf(view, ThingAt(view, focus)!), () => Entries(focus)); break;
+            case Take: TakeUp(InGrid(view, focus)!); break;
+            case Sort: bag.Order(PadBagOrder.Arrange, string.Empty); break;
             case PadPageFrame.PartBefore or PadPageFrame.PartAfter: _filter = (_filter + (action == PadPageFrame.PartAfter ? 1 : Filters.Length - 1)) % Filters.Length; break;
         }
     }
@@ -108,6 +148,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     public bool GoBack()
     {
+        bag.LookAway();
         if (choice) bag.CancelChoice(); else frame.Leave();
         return true;
     }
@@ -119,7 +160,8 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         var places = Body.Select(place => (place.Name, Id: OnBody + place.Slot, Box: new PadBox(Left + place.Column * PlacePitchX, PadPageFrame.Top + place.Row * PlacePitchY, PlacePitchX - PlaceGap, PlacePitchY - 6),
             Worn: view.Doll.FirstOrDefault(slot => slot.Slot == place.Slot)?.Entity)).ToArray();
         bool Takes(string? worn) => !choice || worn is not null && bag.Fits(worn);
-        var ways = things.Where(thing => thing.Lit).Select(thing => (thing.Id, thing.Box, Field: 0)).Concat(places.Where(place => Takes(place.Worn)).Select(place => (place.Id, place.Box, Field: 1))).ToArray();
+        var ways = things.Where(thing => thing.Lit).Select(thing => (thing.Id, thing.Box, Field: 0)).Concat(places.Where(place => Takes(place.Worn)).Select(place => (place.Id, place.Box, Field: 1)))
+            .Concat(choice ? [] : [(Sort, ButtonRow, 1)]).ToArray();
         _walk.Lay(ways);
         Settle(ways);
         // A direction in which nothing lies names the element itself, so the focus stays.
@@ -128,23 +170,24 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
         var elements = new List<PadElement>(Head(view)) { new("grid", PadElementKind.Grid, Grid) { Cells = (SessionHeroGrid.Columns, SessionHeroGrid.Rows) } };
         foreach (var (thing, id, lit, box) in things)
-            elements.Add(Walked(new(id, PadElementKind.Thing, box, CountOf(view, thing.Entity), Small) { TakesFocus = lit, Grey = !lit, Picture = thing.Entity, Ink = thing.Broken ? PadPicture.Red : null }));
+            elements.Add(Walked(new(id, PadElementKind.Thing, box, thing.Entity == _lifted ? string.Empty : CountOf(view, thing.Entity), Small) { TakesFocus = lit, Grey = !lit, Picture = thing.Entity == _lifted ? null : thing.Entity, Ink = thing.Broken ? PadPicture.Red : null }));
         foreach (var (name, id, box, worn) in places)
             elements.Add(Walked(new(id, PadElementKind.Thing, box) { Detail = name, Picture = worn, TakesFocus = Takes(worn), Grey = !Takes(worn) }));
-        if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, FreeRow, "Nothing here will do", Text) { Grey = true });
+        if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, ButtonRow, "Nothing here will do", Text) { Grey = true });
+        if (!choice) elements.Add(Walked(new(Sort, PadElementKind.Entry, ButtonRow, SortWord, Text) { Centred = true, Part = layers().Filled(SortRow) }));
         elements.AddRange(Carried(view));
         elements.Add(new("panel", PadElementKind.Panel, Panel));
         if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open)); else bag.LookAway();
         return elements;
     }
 
-    private static PadBox BoxOf(AreaGridItem thing) =>
+    internal static PadBox BoxOf(AreaGridItem thing) =>
         new(GridLeft + thing.Slot % SessionHeroGrid.Columns * Cell + 1, PadPageFrame.Top + thing.Slot / SessionHeroGrid.Columns * Cell + 1, thing.Width * Cell - 2, thing.Height * Cell - 2);
 
     private bool Lit(string item, int filter) => choice ? bag.Fits(item)
         : filter == 0 || Filters[filter].Types.Contains(item == SessionHeroGrid.GoldEntity ? SessionItemType.Gold : bag.TypeOf(item) ?? SessionItemType.Generic);
 
-    private static string CountOf(AreaInventoryView view, string item)
+    internal static string CountOf(AreaInventoryView view, string item)
     {
         var count = item == SessionHeroGrid.GoldEntity ? view.Gold : view.Pc.FirstOrDefault(line => line.Entity == item)?.Units ?? 0;
         return count > 0 ? count.ToString(CultureInfo.InvariantCulture) : string.Empty;
@@ -152,6 +195,15 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     private static string? ThingAt(AreaInventoryView view, string? id) => id is null ? null
         : id.StartsWith(InBag, StringComparison.Ordinal) ? view.Grid.FirstOrDefault(thing => thing.Entity == id[InBag.Length..])?.Entity : WornAt(view, id)?.Entity;
+
+    private static AreaGridItem? InGrid(AreaInventoryView view, string? id) => id is not null && id.StartsWith(InBag, StringComparison.Ordinal) ? view.Grid.FirstOrDefault(thing => thing.Entity == id[InBag.Length..]) : null;
+
+    private void TakeUp(AreaGridItem thing)
+    {
+        _lifted = thing.Entity;
+        bag.Order(PadBagOrder.Lift, thing.Entity);
+        layers().Open(new PadBagMovePage(bag, thing, layers()));
+    }
 
     private static AreaDollSlot? WornAt(AreaInventoryView view, string? id) => id is not null && id.StartsWith(OnBody, StringComparison.Ordinal) ? view.Doll.FirstOrDefault(slot => OnBody + slot.Slot == id && slot.Entity is not null) : null;
 
@@ -186,7 +238,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             .. lines, view.HeroRatings is { } ratings ? string.Create(CultureInfo.InvariantCulture, $"Damage {ratings.Damage}, armour {ratings.Armour}") : string.Empty,
             .. view.Unplaced.Count > 0 ? ["No room in the bag: " + string.Join(", ", view.Unplaced)] : Array.Empty<string>(),
         ];
-        return rows.Where(row => row.Length > 0).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, FreeRow.Width, 26), row, Small));
+        return rows.Where(row => row.Length > 0).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, ButtonRow.Width, 26), row, Small));
     }
 
     private IEnumerable<PadElement> Details(AreaInventoryView view, string item)
@@ -242,6 +294,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     // What A does with the thing at an element, and its word; null when the game has no one act for it.
     private (string Word, Action Do)? MainOf(AreaInventoryView view, string? id)
     {
+        if (id == Sort) return (SortWord, () => bag.Order(PadBagOrder.Arrange, string.Empty));
         if (ThingAt(view, id) is not { } item) return null;
         if (choice) return ("Choose", () => bag.Order(PadBagOrder.Choose, item));
         if (WornAt(view, id) is { } worn) return ("Take off", () => bag.Order(PadBagOrder.TakeOff, item, worn.Slot));
@@ -259,11 +312,18 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
 
     private static bool Asks(AreaItemUseFacts facts) => facts.Wearable || facts.NeedsTarget && facts is not ({ Type: AreaItemUseFacts.FoodType } or { HealingKit: true });
 
-    private void AskHand(string item) => layers().Open(new PadChoicePage(Menu, "On which hand?", () => bag.View is not { } view || view.Pc.FirstOrDefault(line => line.Entity == item) is not { } ring ? []
+    // The list begins at its first entry each time, not where it was left: that could be Drop.
+    private void Ask(string title, Func<IReadOnlyList<PadChoice>> choices)
+    {
+        layers().Open(new PadChoicePage(Menu, title, choices, layers()));
+        if (choices() is [var first, ..]) layers().SetFocus(Menu, first.Row.Id);
+    }
+
+    private void AskHand(string item) => Ask("On which hand?", () => bag.View is not { } view || view.Pc.FirstOrDefault(line => line.Entity == item) is not { } ring ? []
         : [.. ring.WearSlots.Select(slot => new PadChoice(new("hand " + slot, Body.First(place => place.Slot == slot).Name)
         {
             Detail = view.Doll.FirstOrDefault(worn => worn.Slot == slot)?.Entity is { } there ? NameOf(view, there) : "nothing there",
-        }, () => bag.Order(PadBagOrder.Wear, item, slot)))], layers()));
+        }, () => bag.Order(PadBagOrder.Wear, item, slot)))]);
 
     // The menu of a thing: what A does and the rest the game can do with it here.
     private IReadOnlyList<PadChoice> Entries(string? id)
@@ -285,6 +345,9 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
             var forecast = bag.RepairForecast(item);
             Add("Repair", forecast is null ? string.Empty : RepairWords(forecast), forecast is { Cannot: not GameSessionFailure.None }, () => bag.Order(PadBagOrder.Repair, item));
         }
+        if (InGrid(view, id) is { } placed) Add("Move in the bag", string.Empty, false, () => TakeUp(placed));
+        // How many of a pile, and whether the thing can be dropped at all, the game asks and tells itself.
+        Add("Drop", string.Empty, false, () => bag.Order(PadBagOrder.Drop, item, WornAt(view, id)?.Slot));
         return entries;
     }
 

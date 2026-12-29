@@ -113,7 +113,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
     public double? Tail { get; init; }
 
-    /// <summary>How full a gauge is, 0 to 1, and in which colour.</summary>
+    /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
     public double Part { get; init; }
     public PadColour Colour { get; init; }
 

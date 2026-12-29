@@ -37,7 +37,7 @@ public partial class TerrainViewerApp
     private protected IReadOnlyList<SessionWearItem?>? _areaKitDurability => _scene.Kit.Durability;
     private IReadOnlyList<SessionItemSpells?>? _areaKitItemSpells => _scene.Kit.ItemSpells;
     private protected IReadOnlyList<SessionWearableItem?>? _areaKitWear { get => _scene.Kit.Wear; set => _scene.Kit.Wear = value; }
-    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove => _scene.Kit.GridMove;
+    private protected IReadOnlyList<SessionGridMoveItem?>? _areaKitGridMove { get => _scene.Kit.GridMove; set => _scene.Kit.GridMove = value; }
     private protected IReadOnlyList<AreaItemUseFacts?>? _areaKitUse => _scene.Kit.Use;
     private protected (ObjectMark Session, long Revision, int Map, SessionObjectStandingStamp Standing)? _inventoryHiddenStamp;
     private protected IReadOnlySet<AreaObjectKey>? _inventoryHidden;

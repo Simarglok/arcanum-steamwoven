@@ -99,8 +99,8 @@ public partial class ViewerToolsApp
         var answer = layers.Notice!();
         await Go("bag " + things["weapon"]); await Go(said!.Value.Id);
         require(answer is { Length: > 0 } && answer != said.Value.Words && layers.Notice!() == answer, $"{look}: the answer to an act stays: '{answer}' '{layers.Notice!()}'");
-        // frames: the clock of this smoke steps with each press, so the presses count its seconds; the right stick does nothing here
-        for (var i = 0; i < 20 && layers.Notice!() == answer; i++) await press(JoyButton.RightStick);
+        // frames: the clock of this smoke steps with each press, so the presses count its seconds; the left stick let go early does nothing here
+        for (var i = 0; i < 20 && layers.Notice!() == answer; i++) await press(JoyButton.LeftStick);
         await frames(2);
         require(layers.Focus == said.Value.Id && layers.Notice!() == said.Value.Words, $"{look}: then the thing has its words: {layers.Focus} '{layers.Notice!()}'");
         Shown();
@@ -125,6 +125,9 @@ public partial class ViewerToolsApp
         require(_itemAiming is null && PadPageShown() == PadTab.Inventory, $"{look}: B leads back to the bag: {StackText()}");
         await Go("bag " + things["food"]); await press(JoyButton.A);
         require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A uses the food: {_lastItemUse}");
+
+        await PadBagPlacesAsync(look, things, require, frames, press);
+        await PadBagDropAsync(look, things["ring"], require, frames, press);
 
         // Damaged: the menu mends it, and only the Steamwoven rules tell how much. Broken: the wear is refused in the game's own words.
         var baseline = _inventoryHost!.RepairBaseline(session, things["boots"], _areaKitDurability)!.Value;
@@ -156,6 +159,93 @@ public partial class ViewerToolsApp
         CancelTargetModes("pad smoke"); await frames(2);
         foreach (var item in things.Values) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         await PadBagChoiceAsync(look, require, frames, press);
+    }
+
+    // A thing moved by the pad and by the mouse, and the bag put in order by the button, by the left stick and by the mouse: the same places.
+    private async Task PadBagPlacesAsync(string look, Dictionary<string, string> things, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        var (layers, area, item) = (_pad.Layers, _inventoryPanel!._area, things["weapon"]);
+        AreaGridItem Thing() => _inventoryPanel.CurrentView!.Grid.Single(placed => placed.Entity == item);
+        async Task Drag(int from, int to) { area.PressAt(AreaInventoryGridArea.CellCentre(from)); area.ReleaseAt(AreaInventoryGridArea.CellCentre(to)); await frames(2); }
+        var (start, thing, grid) = (PadBagState(), Thing(), _inventoryPanel.CurrentView!.Grid);
+        var cells = Enumerable.Range(0, SessionHeroGrid.Slots).Where(cell => cell % 10 + thing.Width <= 10 && cell / 10 + thing.Height <= 12 && cell != thing.Slot).ToLookup(cell => AreaInventoryDrag.InTheWay(grid, thing, cell) is null);
+        async Task Carry(int to)
+        {
+            // frames: one press for each cell of the way, not a wait
+            for (var row = Thing().Slot / 10; row != to / 10; row += Math.Sign(to / 10 - row)) await press(to / 10 > row ? JoyButton.DpadDown : JoyButton.DpadUp);
+            for (var column = Thing().Slot % 10; column != to % 10; column += Math.Sign(to % 10 - column)) await press(to % 10 > column ? JoyButton.DpadRight : JoyButton.DpadLeft);
+        }
+        layers.SetFocus("bag " + item); await frames(2);
+        await press(JoyButton.RightStick); await Carry(cells[false].First()); await press(JoyButton.A);
+        require(layers.Top is PadBagMovePage && layers.Top.Elements().Single(element => element.Id == PadBagMovePage.InHand).Grey && PadBagState() == start, $"{look}: over other things A lays nothing down: {PadBagState()}");
+        await press(JoyButton.B);
+        require(layers.Top is PadBagPage && layers.Focus == "bag " + item && PadBagState() == start, $"{look}: B leaves the thing where it was: {PadBagState()}");
+        var to = cells[true].Last();
+        await press(JoyButton.RightStick); await Carry(to); await press(JoyButton.A);
+        var moved = PadBagState();
+        require(Thing().Slot == to && layers.Focus == "bag " + item && layers.Notice!() == _inventoryStatus, $"{look}: A lays it down at {to}: {_inventoryStatus} '{layers.Notice!()}'");
+        await Drag(to, thing.Slot);
+        require(PadBagState() == start, $"{look}: the mouse takes it back: {PadBagState()} / {start}");
+        await Drag(thing.Slot, to);
+        require(PadBagState() == moved, $"{look}: the mouse makes the same places: {PadBagState()} / {moved}");
+
+        await press(JoyButton.LeftStick);
+        require(PadBagState() == moved, $"{look}: the left stick let go early does nothing");
+        _arrangeLayout = InventoryArrangeLayout.Horizontal;
+        layers.SetFocus(PadBagPage.Sort); await frames(2); await press(JoyButton.A);
+        var rows = PadBagState();
+        layers.SetFocus("bag " + item); await frames(2);
+        await PadStickHeldAsync(PadBagPage.SortAfter + .2, frames);
+        var columns = PadBagState();
+        require(rows != moved && columns != rows && layers.Focus == "bag " + item, $"{look}: the button and the held stick put the bag in order, each in its way: {rows} / {columns} / {layers.Focus}");
+        async Task Arrange() { Vector2 at = new(AreaInventoryArtLayout.ArrangeButton.X + 4, AreaInventoryArtLayout.ArrangeButton.Y + 4); area.PressAt(at); area.ReleaseAt(at); await frames(2); }
+        _arrangeLayout = InventoryArrangeLayout.Horizontal;
+        await Arrange();
+        require(PadBagState() == rows, $"{look}: the window's button makes the same rows: {PadBagState()} / {rows}");
+        await Arrange();
+        require(PadBagState() == columns, $"{look}: and the same columns: {PadBagState()} / {columns}");
+    }
+
+    // The left stick pushed in for some seconds.
+    private async Task PadStickHeldAsync(double seconds, Func<int, Task> frames, Func<Task>? before = null)
+    {
+        var (clock, more) = (_pad._controllerClockForSelfTest!, 0.0);
+        _pad._controllerClockForSelfTest = () => clock() + more;
+        void Send(bool pressed) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftStick, Pressed = pressed, Device = SimulatedPadId });
+        Send(true); await frames(2);
+        // frames: a tenth of a second of the smoke's own clock for each
+        for (; more < seconds; more += .1) await frames(1);
+        await frames(1);
+        if (before is not null) await before();
+        Send(false); await frames(2);
+    }
+
+    // Gold asks how many, a ring goes at once, and what cannot be dropped says so.
+    private async Task PadBagDropAsync(string look, string ring, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        var (session, layers) = (_areaSession!, _pad.Layers);
+        async Task Drop(string item)
+        {
+            layers.SetFocus("bag " + item); await frames(2); await press(JoyButton.X);
+            layers.SetFocus("do Drop"); await frames(2); await press(JoyButton.A);
+        }
+        if (session.QueryGold() < 25) { session.GiveGoldToHero(session.Version, 25); _inventoryPanel!.Render(InventoryView(null), ""); }
+        var gold = session.QueryGold();
+        await Drop(SessionHeroGrid.GoldEntity);
+        require(layers.Top is PadAmountPage && session.QueryGold() == gold, $"{look}: the gold asks how many: {StackText()}");
+        await press(JoyButton.DpadRight); await press(JoyButton.A);
+        require(session.QueryGold() == gold - 1 && layers.Top is PadBagPage && layers.Notice!() is { Length: > 0 } told && told == _inventoryStatus, $"{look}: one coin is dropped and told: {session.QueryGold()} of {gold} '{layers.Notice!()}' '{_inventoryStatus}'");
+        await Drop(ring);
+        require(layers.Top is PadBagPage && session.QueryHeroGrid().Items.All(placed => placed.Entity != ring) && layers.Notice!() == _inventoryStatus, $"{look}: the ring is dropped at once: '{_inventoryStatus}'");
+        // A thing of the kit that may not be dropped, by its facts.
+        var (facts, kit) = (_areaKitGridMove, session.QueryHeroGrid().Items.First(placed => placed.Entity.StartsWith("kit:", StringComparison.Ordinal)).Entity);
+        _areaKitGridMove = [.. facts!.Select((fact, i) => "kit:" + (i + 1) == kit ? fact! with { NoDrop = true } : fact)];
+        try
+        {
+            await Drop(kit);
+            require(session.QueryHeroGrid().Items.Any(placed => placed.Entity == kit) && layers.Notice!() is { } why && why.EndsWith("it cannot be dropped", StringComparison.Ordinal), $"{look}: what cannot be dropped says so: '{layers.Notice!()}'");
+        }
+        finally { _areaKitGridMove = facts; }
     }
 
     // What the hero wore at the start goes back on, by the open window's own function.
@@ -220,6 +310,19 @@ public partial class ViewerToolsApp
         session.DamageItem(session.Version, things["weapon"], baseline, 1); _inventoryPanel.Render(InventoryView(null), "");
         await Go("bag " + things["weapon"]); await press(JoyButton.X); await save("bag-menu"); await press(JoyButton.B);
         await Go("worn Armor"); await save("bag-body");
+        await Go("bag " + things["weapon"]);
+        await press(JoyButton.RightStick);
+        bool Free() => !layers.Top.Elements().Single(element => element.Id == PadBagMovePage.InHand).Grey;
+        // frames: one press for each row at most, not a wait
+        for (var i = 0; i < 12 && (i == 0 || !Free()); i++) await press(JoyButton.DpadDown);
+        await save("bag-move");
+        for (var i = 0; i < 12 && Free(); i++) await press(JoyButton.DpadUp);
+        for (var i = 0; i < 10 && Free(); i++) await press(JoyButton.DpadRight);
+        require(!Free(), "the picture shows a thing in the way");
+        await save("bag-move-taken");
+        await press(JoyButton.B);
+        await PadStickHeldAsync(.9, frames, () => save("bag-sort-filling"));
+        await Go(PadBagPage.Sort); await press(JoyButton.A); await save("bag-sorted");
         await mouse(); await frames(2); await save("bag-mouse");
         PadWearAgain(atStart, require);
         await press(JoyButton.LeftStick); await press(JoyButton.B);
