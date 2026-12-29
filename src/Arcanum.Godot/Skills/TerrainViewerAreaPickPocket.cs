@@ -219,10 +219,11 @@ public partial class TerrainViewerApp
         var stack = item == SessionHeroGrid.GoldEntity ? GoldPileKind() : line?.StackKind is { Type: SessionItemType.Ammo } kind ? kind : default;
         ResumeLoadedRound();
         var world = session.QueryCombatRound() is not null ? AreaCombatWorldNow() : null;
+        // Asked before the move: a stack that moves whole into another is gone after it.
+        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         var result = AreaPickPocket.Attempt(session, _inventoryHost!, victim, direction, item, stack, world, ItemTriggersNow());
         // ARC-COMBAT-020: the charge's round events (a refused charge's next subturn) go to the round log.
         if (result.Charge is { } charge) LogRound(charge.Events);
-        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         AreaPickPocketCaught? caught = null;
         string message;
         if (result.Disposition == GameSessionDisposition.Rejected) message = $"pick pocket refused: {result.Failure}";

@@ -679,9 +679,10 @@ public partial class TerrainViewerApp
         // A right release asks the hero's weight and room before it lifts anything (R6490-2). A gold pile or an ammunition stack then goes the stack path, whole and without a question (R5773-1).
         var refused = rightRelease ? AreaLootMoves.TakeRefusedBeforeLift(_areaSession!, _inventoryHost!, holder, item) : null;
         if (refused is null && TakeStackFromBody(holder, item)) return;
-        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
+        var name = _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog);
+        var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost, holder, item);
         _sound.MoveAnswered(item, result);
-        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog));
+        var message = AreaLootMoves.TakenText(result, name);
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);
