@@ -138,6 +138,7 @@ This is an art asset for a fantasy role-playing computer game: a small 2D invent
 
 - **The item's words stay true**: a dagger is called a fantasy dagger, a sword a fantasy sword, the star is said to be made for throwing. Nothing is passed off as another thing, misspelled or hidden.
 - **Left out** are the words of harm in the refused texts: "stiletto", "cruel", "claw", "needle-like", "needle-thin", "throwing star", "barb", "sharp tip". The parts are named plainly: handle, crosspiece, knob, end. The surface sentence was softened too ("nicks in the edge" became "small dents of age"), for 21 also shortened. The refused prompts never held the proper names of the items, apart from the word "stiletto". Those of 21, 46 and 54 held none of these words of harm and were refused all the same.
+- **It does not carry firearms**: on 2026-12-29 the first five pistols (inventory 121, 128, 131, 133 and worn 129, #6201) were asked for with this wording and all five were refused as `illicit`, though each was called an old piece as in a museum case. The pilot's inventory revolver 126 had passed with the old prompt.
 - **The rest** of the prompt (the roles of the references, geometry, light, look, edge, ground) and the references themselves were the same.
 - **Local repairs after it**, colour and light only: green taken off the crown of 54, the glow of 21 made to fall off softly, with the original's lower ray instead of a thin mark.
 
@@ -193,6 +194,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 | Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
+| Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
 
 Common to the first three groups:
 
@@ -265,3 +267,10 @@ Machine and gun parts, gems and ores:
 - **Do not smooth facets by script**: medians and tone pulls made for hair strokes also blurred the edges. A script of the task reduces the painter's result once (Lanczos, a light sharpening) and moves the tone only in fields of more than a unit; an edge is then one or two master pixels wide.
 - **Show a small picture as it is**: a master stretched four or five times on the sheet looks soft though it is not. The sheet shows the original, the master at a whole 3x without smoothing and the painter's result at full size.
 - **Steps of the original on top of a stone** (9149, 9178, 9180) are pixels: the painter makes a small slab of them; cut it to an even curve.
+
+Pistols:
+
+- **Moderation refused all of the first five requests** (reason `illicit`, one request each), so the group stopped there by the coordinator's decision. Nothing could be made from another view, because none of these items has a drawn one. The 24 pictures wait in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367) for the last round.
+- **Ready for that round**: the part lists of all 23 drawings are in `words.json` (surfaces `pistol-*`), prompts and references in `archive/ARC-UI-6201/last-try/`, refused and never sent apart.
+- **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others.
+- **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
