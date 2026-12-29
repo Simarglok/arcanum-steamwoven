@@ -151,6 +151,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.B);
             var origin = ActorCell();
             var before = _pad.Layers.Top.Elements().Count;
+            // frames: each round is one try of another of the eight ways, on the stage's own clock
             for (var round = 0; round < 8 && world.Target is null; round++)
             {
                 var (hero, there) = (_readyActor!.Destination, _hoverIndex!.Bodies.First(body => body.Identity == talker.Key).Destination);
