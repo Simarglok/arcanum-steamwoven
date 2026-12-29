@@ -31,7 +31,10 @@
   "apparatus": "glass is clear and a little uneven, with crisp narrow reflections; steel and brass fittings are turned metal with fine scratches, dark grime in the joints and small hard lights; the liquid is one deep colour.",
   "quiver": "leather and hide are creased, scuffed and cracked; feathers show their fine barbs and small splits; gilded metal is dented with crisp lights; shafts show the grain of the wood.",
   "forged": "forged iron and steel, heavy and solid: a cloudy, slightly uneven hammered surface with small pits and dents, worn edges, grey and brown tarnish in short broken marks and fine mottling; no long hair-like polishing strokes, no mirror, no chrome, no added rivets, seams or ornament. Wood shows its grain along the handle, leather and cord show their turns. The handle runs up INTO the head: the lower edge of the head and of its eye overlaps the handle, a short soft contact shadow lies on the handle right under it; no dark gap between them, and the end of the handle is never seen as an oval in front of the head.",
-  "worn-steel": "thick old polished steel that is worn by use: crisp lights only where the ORIGINAL has them, cloudy grey between them, tiny dents and pits, dark tarnish in the recesses, short broken marks; no long hair-like polishing strokes, no chrome, no plastic, no added ornament. Wood shows its grain along the handle, leather and cord show their turns. The handle runs up INTO the head: the lower edge of the head and of its eye overlaps the handle, a short soft contact shadow lies on the handle right under it; no dark gap between them, and the end of the handle is never seen as an oval in front of the head."
+  "worn-steel": "thick old polished steel that is worn by use: crisp lights only where the ORIGINAL has them, cloudy grey between them, tiny dents and pits, dark tarnish in the recesses, short broken marks; no long hair-like polishing strokes, no chrome, no plastic, no added ornament. Wood shows its grain along the handle, leather and cord show their turns. The handle runs up INTO the head: the lower edge of the head and of its eye overlaps the handle, a short soft contact shadow lies on the handle right under it; no dark gap between them, and the end of the handle is never seen as an oval in front of the head.",
+  "bow-wood": "old bow wood is matt and dense: fine grain lines that run along the limb and follow its curve, small knots, pores and darker worn places; cord bindings are separate round turns with a dark gap between them; horn has fine fibres; metal is cold and dented; the string is a thin twisted cord. No varnish shine, no plastic, no added ornament.",
+  "bow-metal": "old worked metal with its own colour: mottled patina, small pits and dents, worn edges, dark grime in the joints, short broken marks; no long hair-like polishing strokes, no plastic, no enamel, no added rivets or ornament; the string is thin.",
+  "bow-horn": "natural horn and bone: raised growth rings, fine lengthwise fibres, pores and dark grime in every groove, a dull worn light on the ridges; matt, not metal, not plastic."
  },
  "kinds": {
   "sword": {
@@ -1892,6 +1895,144 @@
    "subject": "a magic fantasy mace lying at a slant: its head is a skull cast in dark steel that looks to the left, with steel horns, the thin steel rod and the red grip down to the lower right",
    "details": "the skull is dead metal, not bone: a big smooth round dark steel cranium with one round white light at its upper left and a warm light along its right, a deep round black eye socket with a bright white rim, a small white light on the cheek, the teeth as a row of small dark notches, the jaw at the bottom left; one long slim straight horn points level to the left from the brow; a short one comes out of the eye socket to the upper left; one curved tapering horn hangs from the back of the skull at the right, a small pointed piece below it; the steel rod; two bronze-brown rings close together; the rod with a broken pale light; a bronze collar; the straight round grip of red stone or lacquer, mottled with nearly black specks, one pale rosy light near its lower end; a bronze cup with a rounded end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "worn-steel"
+  },
+  "inventory:i_bow02.art": {
+   "subject": "a simple fantasy hunting bow of green-yellow wood, standing upright, its belly to the left, its string at the right",
+   "details": "the limbs are slender round wood, olive-yellow with fine darker fibres, thin at the tips; above the grip the limb is dark and scorched, red-brown with black flecks and a few cream lines; the grip: ten thick level turns of red-brown cord with black gaps, their ends stand out a little at both sides; below the grip the limb is pale green-yellow with a light along its left and it bends; at each tip a small oblong red-brown binding, and beyond it a tiny dark hooked twig curled to the left. The string is one thin, perfectly straight, taut black line of even width from the foot of the upper binding to the foot of the lower binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood"
+  },
+  "paper:p_bow02.art": {
+   "subject": "a simple fantasy hunting bow of green-yellow wood, lying at a slant, its string from the upper right to the lower middle",
+   "details": "the limbs are slender round wood, olive-yellow with fine darker fibres; the upper limb runs from the top right in a long shallow curve to the left, bends round and goes down, palest green-yellow just above the grip; the grip: about ten close turns of red-brown cord; below it the limb is dark and scorched, red-brown with black flecks and a few cream lines, then olive again and thin; at each tip a small red-brown binding, and beyond it a tiny dark hooked twig curled to the left. The string is one thin, perfectly straight, taut black line of even width from the lower side of the upper binding to the lower tip just above its binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood"
+  },
+  "inventory:i_bow01.art": {
+   "subject": "a mechanical fantasy compound bow of wood and dark iron with a pulley wheel at each end, standing upright, its strings at the right",
+   "details": "the limbs: flat olive-tan wood, widest near the middle, with long grain lines and one paler tan strip along the inner edge, tapering to thin round ends wound with bands of black-grey tape, two bands on each; at the top end a round pulley wheel from the rigging of a boat, thin grey steel: one rim, spokes that leave three open holes, the ground shows through them; at the bottom end a smaller pulley of pale steel seen from its side with two round holes; above the grip a dark iron plate with ONE large round hole and ONE small round hole beside it, both open, and one small pointed corner at its lower left; the iron bends down into the grip: seven slanting turns of dark red-brown leather over black; below it a small iron clamp, and from it one thin straight black iron rod that runs level to the right edge; below that a pale steel joint, from which one curved steel hook goes to the left and up like a horn. Two thin straight black strings run from the upper pulley to the lower one, crossing the rod, a narrow gap of free ground between them. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "green"
+  },
+  "paper:p_bow01.art": {
+   "subject": "a mechanical fantasy compound bow of dark wood and blue-grey steel with a pulley at each end, lying at a slant, its strings at the right",
+   "details": "the limbs: dark brown wood with grain lines and a thin pale steel strip along the inner edge, tapering to round ends; at the top end a pulley of pale blue steel: an open round ring at the left and a bright white-blue rounded cam with one black round hole at the right, a small steel foot below; at the bottom end a pale blue steel pulley seen from its side; from the upper limb one curved steel hook goes to the left like a horn, white light on it; a dark iron joint; a small white steel clamp and from it one thin steel rod that runs slanting to the right, across the strings, with white lights; the short grip wound with orange-brown leather, about six turns, bright copper lights; below it an iron bracket that stands out to the left with a white upper edge and a small hole. Two thin straight black strings run close beside each other from the upper pulley to the lower one. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "green"
+  },
+  "inventory:i_elvenbow.art": {
+   "subject": "an elven fantasy bow of dark grey-brown wood with a thin red cord wound round it and one green gem, standing upright, its string at the right",
+   "details": "the limbs: smooth thick dark grey-brown wood with a fine even grain, black in the shade at the right; at the middle both limbs bend to the right and meet in a pointed wedge; on the wedge one round polished green gem with a white light, in a red cord loop; the thin dark red cord starts at the gem and winds up and down each limb in long even waves, about four turns on each limb; near each tip a binding of bright red cord, two or three thick turns; each tip ends in a small dark curled knob, the upper one with a tiny open eye. One thin perfectly straight taut dark red string of even width from the upper tip to the lower tip; the ground is free at its left. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
+  },
+  "paper:p_elvenbow.art": {
+   "subject": "an elven fantasy bow of dark grey-brown wood with a thin red cord wound round it and one green gem, lying at a slant, its string from the top to the lower right",
+   "details": "the limbs: smooth thick dark grey-brown wood with a fine even grain, black in the shade at the right; at the middle both limbs bend to the right and meet in a blunt wedge; on the wedge one round polished green gem with a white light, in a red cord loop; the thin dark red cord starts at the gem and winds along each limb in long even waves; near the upper tip a binding of three thick turns of bright red cord, near the lower tip one of three turns; the upper tip is a small dark curled knob, the lower one a small grey knob. One thin perfectly straight taut dark red string of even width from the upper tip to the lower tip. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
+  },
+  "inventory:i_longbow.art": {
+   "subject": "a long fantasy bow of very dark brown-grey wood, standing upright, its string at the right",
+   "details": "the limbs: thick round dark brown-grey wood, matt, with fine grain and pores, a dull light along the left side, black at the right; in the middle the wood widens to a flat grip like an egg, with a rounded bulge to the right and one small pointed corner to the left, its grain fine and close; near each tip a binding of three thick turns of dark red cord; each tip ends in a small dark hooked nock that curls to the left with a tiny gap. The string is one thin, perfectly straight, taut dark red line of even width from the upper binding to the lower tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood"
+  },
+  "paper:p_longbow.art": {
+   "subject": "a long fantasy bow of very dark brown-grey wood, lying at a slant, its string from the upper left to the lower right",
+   "details": "the limbs: thick round dark brown-grey wood, matt, with fine grain and pores, a dull light along the left and lower side, black at the upper right; in the middle the wood widens to a flat squarish grip with rounded corners, its grain fine and close; near the upper tip a binding of three thick turns of dark red cord, near the lower tip one of four thinner turns; the upper tip is a small dark hooked nock that curls to the left, the lower one a small pale grey knob. The string is one thin, perfectly straight, taut dark red line of even width from the upper binding to the lower binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood"
+  },
+  "inventory:i_shortbow.art": {
+   "subject": "a short fantasy bow of grey-brown wood with green-grey metal ends, standing upright, its string at the right",
+   "details": "the limbs: slender round grey-brown wood, matt with fine grain, a dull light along the left, black at the right, with one soft double bend; in the middle the wood swells a little to the right as the grip; at each end a small oblong cap of dull green-grey bronze, the upper one with two dark grooves round it and a short stub of wood above it, the lower one with a pale spot. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper metal cap to the lower metal cap; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
+  },
+  "paper:p_shortbow.art": {
+   "subject": "a short fantasy bow of grey-brown wood with green-grey metal ends, lying at a slant, its string from the upper left to the lower right",
+   "details": "the limbs: slender round grey-brown wood, matt with fine grain, the upper limb with a pale light, black in the shade at the upper right, with one soft double bend; in the middle the wood swells a little as the grip; at each end a small round cap of dull green-grey bronze with small pale lights and a tiny stub beyond it. The string is one thin, perfectly straight, taut golden-brown line of even width from the upper metal cap to the end of the lower limb; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
+  },
+  "inventory:i_terrorbow.art": {
+   "subject": "a dark fantasy bow made of a carved backbone, standing upright, its string at the right",
+   "details": "the limbs are a natural row of dark grey-green bones like the backbone of a big reptile: each bone a short ring with a pale worn ridge and a dark joint, and at the left of nearly every bone one short blunt spur, about twelve on the upper limb and twelve on the lower one, the spurs of the lower limb broader and lying down like scales; in the middle, as the grip, two black narrow places and one wider bony ring between them; dark grey-green with pale grey-green worn ridges, no other colour; near each tip a binding of two turns of brown cord; each tip ends in a small open ring of dark bone with a jagged outer edge, open at its left above, closed below, the ground shows through it. The string is one thin, perfectly straight, taut dark brown line of even width from the upper binding to the lower binding, close along the bones near both tips; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-horn",
+   "ground": "magenta"
+  },
+  "paper:p_terrorbow.art": {
+   "subject": "a dark fantasy bow made of a carved backbone, lying at a slant, its string from the upper left to the lower right",
+   "details": "the limbs are a natural row of dark grey-green bones like the backbone of a big reptile: each bone a short ring with a pale worn ridge and a dark joint, and at the left of nearly every bone one short blunt spur, about twelve on the upper limb and twelve on the lower one, the lower bones ribbed and lying close like scales; in the middle, as the grip, a narrow black place with one bony ring; dark grey-green with pale grey-green worn ridges, no other colour; near each tip a binding of two turns of brown cord; each tip ends in a small open ring of dark bone with a jagged outer edge, the ground shows through it. The string is one thin, perfectly straight, taut dark brown line of even width from the upper binding to the lower limb near its binding; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-horn",
+   "ground": "magenta"
+  },
+  "inventory:i_pyrotechnic_bow.art": {
+   "subject": "a mechanical fantasy fire bow standing upright: the upper limb a ladder of two copper rods, a small brass lock box in the middle, the lower limb of pale green patinated bronze, its string at the right",
+   "details": "the upper limb: two thin round copper-red rods that run side by side in one big curve like a question mark, joined by seven thin dark cross wires with the ground free between them, and joined into one at the top, where a small pointed copper tip stands up; the rods come down straight into the box; the box is the housing of a small oil burner: an upright oblong brown copper frame round a dull gold plate that is covered with small worn dark relief, no letters, one round steel knob with a white light on its lower half; at its right side a small steel thumbscrew; from its lower left a jointed copper arm: down to the left to a small round hinge, then up to the left with a small steel end; the lower limb: flat pale green-grey bronze, split above into two bars with a narrow open slot between them, one square corner at the left, then one long curve that sweeps to the right and ends in a pale, nearly white blade and a small round steel ball. The string is one thin, perfectly straight, taut dark grey line of even width from the top to the steel ball; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "paper:p_pyrotechnic_bow.art": {
+   "subject": "a mechanical fantasy fire bow lying at a slant: the upper limb a ladder of two copper rods, a small brass lock box in the middle, the lower limb of pale green patinated bronze, its string at the right",
+   "details": "the upper limb: two thin round salmon-copper rods that run side by side in one big curve like a question mark, joined by seven thin dark cross wires with the ground free between them, a white light on the outer rod at the left, joined into one at the top, where a small pointed copper tip stands up; the rods come down straight into the box; the box is the housing of a small oil burner: a small slanting brown copper frame round a dull gold plate with worn dark relief, no letters, one round dark steel knob with a white light on its lower half; at its right two small bright steel screws; from its lower left a jointed thin copper arm that goes to the left with a small end; the lower limb: flat pale green-grey bronze, split above into two bars with a narrow open slot between them, one pointed corner at the lower left, then a curve that sweeps to the right and ends in a small round white steel ball. The string is one thin, perfectly straight, taut dark grey line of even width from the top to the steel ball; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "inventory:i_envenomed_bow.art": {
+   "subject": "a mechanical fantasy bow of green bronze and rusty copper standing upright, with an open square sight frame in the middle and a small dark glass ball at the left, its string at the right",
+   "details": "the limbs: pale green-grey patinated bronze: from each tip a thin curved arm with a darker line along it runs to a flat broader plate at the left with one round dark steel rivet, then a short straight bar to the middle; the middle part: speckled rusty copper, salmon, brown and white grains, a worn white patch at its upper left and one at its lower end; in the middle two thick steel-lit bars lie across it, one above and one below, and make with a thin right bar a square frame; inside the frame the speckled copper plate with one large round bite at its right, through which the ground shows; at the left two thin brown metal arms go to the left edge, the upper one with an upright pin that carries one round stoppered flask of nearly black green bottle glass, a ball with a small yellow light, the lower one with small pointed hooks; both have jagged grey joints at the copper; small pointed tips at both ends of the bow. The string is one thin, perfectly straight, taut dark grey line of even width from the upper tip to the lower tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "paper:p_envenomed_bow.art": {
+   "subject": "a mechanical fantasy bow of green bronze and rusty copper lying at a slant, with an open square sight frame in the middle and a small dark glass ball at the left, its string from the top to the lower right",
+   "details": "the limbs: pale green-grey patinated bronze: from each tip a thin curved arm runs to a flat broader plate with one round dark steel rivet, the upper plate pointed to the left, the lower one with cut corners, then a short bar to the middle; the middle part: speckled rusty copper, salmon, brown and white grains, white worn places at its upper left and lower end; two brown steel bars lie across it and make with a thin right bar a slanting square frame, the ground shows through one round opening in it; at the left a brown metal arm with a small pin that carries one round stoppered flask of nearly black green bottle glass, a ball with a small yellow light, and below it a thin broken grey arm that ends in a small hook; small curved pointed tips at both ends. The string is one thin, perfectly straight, taut dark grey line of even width from the upper tip to the lower tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "inventory:i_magic_bow.art": {
+   "subject": "a magic fantasy bow standing upright: a carved ivory-coloured stone grip with small green gems, limbs of polished blue steel strips and pale bone ends, its string at the right",
+   "details": "the grip: a flat leaf-shaped plate of cream-grey stone, matt and speckled, with one step at its upper right, one level dark crack line across it, FOUR small round dark green gems in a row along its left edge, one small round black hole near its upper right; from its top two separate slender curved strips of deep blue steel go up, the left one thin and dark, the right one wider with a bright sky-blue light, a long open gap between them through which the ground shows; they join in a point; above it a slim pale cream bone arm goes to the upper right and ends in a round ring-shaped knob with one round amber-brown stud; below the grip two thin dark blue strips with a narrow gap between them join, then a slim brown-cream bone arm goes down and ends in a small rounded knob with one amber-brown stud. The string is one thin, perfectly straight, taut black line of even width from the neck of the upper knob to the lower arm; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "paper:p_magic_bow.art": {
+   "subject": "a magic fantasy bow lying at a slant: a carved white stone grip with small green gems, limbs of polished blue steel strips and pale bone ends, its string from the upper left to the lower right",
+   "details": "the grip: a flat leaf-shaped plate of bright white stone with thin tan crack lines, creamy at its edges, FOUR small round dark green gems in a row along its lower left edge, one small round black hole near its upper side; from its upper left two separate slender strips of blue steel go up, the left one thin and dark, the right one wider with a bright sky-blue light, a long open gap between them; they join in a point; above it a slim pale cream bone arm goes up and ends in a round ring-shaped knob with one round amber-brown stud; from its lower right two thin dark blue strips with a narrow gap run to the right and join, then a slim cream bone arm curves down and ends in a small knob with one amber-brown stud and a white rim. The string is one thin, perfectly straight, taut dark grey line of even width from the neck of the upper knob to the lower arm where the blue ends; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal",
+   "ground": "magenta"
+  },
+  "paper:p_charmed_bow.art": {
+   "subject": "a fantasy bow made of two ringed animal horns, lying at a slant, its string from the upper left to the lower right",
+   "details": "the upper limb is a big ram-like horn, thick below and thinner above, dark brown with a tan light: raised rings lie close one above the other all along it, about thirty; it ends above in a ringed hook curled to the left and down; behind it at the left a second thinner ringed horn lies along it and ends in a small hook curled to the left; the grip in the middle: smooth twisted brown horn that forms two openings one above the other, the ground shows through both, with a thin bridge between them, and one thick rounded smooth knob at the left below them; the lower limb: a ringed horn, about fifteen rings, that turns smooth and thin and sweeps to the right to a tiny loop, one small curled hook under it. No metal. The string is one thin, perfectly straight, taut black line of even width from the foot of the upper hook to the tiny loop of the lower tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-horn",
+   "ground": "green"
+  },
+  "inventory:i_charmed_bow.art": {
+   "subject": "a fantasy bow made of two ringed animal horns, standing upright, its string at the right",
+   "details": "the upper limb is a brown horn with a tan light, thick below and thin above: raised rings lie close one above the other along it; its thin tip ends in a small twig-like hook curled to the left; a thinner horn lies along its left side and ends in a tiny hook; the grip in the middle: smooth twisted brown horn that forms two openings one above the other, the ground shows through both, a thin bridge between them, one rounded smooth knob at the left below them; the lower limb: a ringed horn that turns smooth and thin and sweeps to the right, one tiny curled hook under it. No metal. The string is one thin, perfectly straight, taut dark grey line of even width from the upper tip to the lower right tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-horn",
+   "ground": "green"
+  },
+  "inventory:i_magick_bow.art": {
+   "subject": "an arcane fantasy bow of old dark bronze standing upright, twisted like a living root round an open grip, its string at the right",
+   "details": "old dark bronze, deep brown-black in the shade with many small crisp yellow-gold lights on the ridges; from the top: a small knob; a thin stem; a slender limb that thickens to the lower left into a pointed leaf shape; there it splits: at the left one thin rod runs down in a curve to a smooth spindle-shaped swelling, at the right a thick smooth bulge, below it a cluster of small knobbly rings; from it a slim arm goes to the right, bends back at a knobbly elbow and returns to the left; between the rod and the arm the ground shows through two long openings; both meet below the spindle in thin twisted roots; a raised ring; a smooth thick swelling; a slender limb that narrows and curves to the right and down; a thin stem and a small knob. The string is one thin, perfectly straight, taut dark grey line of even width from the upper stem to the lower stem; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal"
+  },
+  "paper:p_magick_bow.art": {
+   "subject": "an arcane fantasy bow of old dark bronze lying at a slant, twisted like a living root round an open grip, its string from the upper left to the lower right",
+   "details": "old dark bronze, deep brown-black in the shade with small crisp yellow-gold lights on the ridges; from the top left: a small knob; a thin stem; a slender limb with one long pale light that thickens into a pointed leaf shape; there it splits: at the left one thin rod runs down in a curve to a smooth spindle-shaped swelling, at the right a thick smooth bulge, below it a cluster of small knobbly rings; from it a slim arm goes level to the right, bends at a knobbly elbow and returns to the lower left; between them the ground shows through one long opening; both meet in thin twisted roots; a raised ring with a gold light; a smooth thick swelling; a slender limb that narrows and runs to the right with small lights, a tiny forked tip. The string is one thin, perfectly straight, taut dark grey line of even width from the upper limb to the lower right tip; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-metal"
+  },
+  "inventory:i_mystic_bow.art": {
+   "subject": "a mystic fantasy bow standing upright, of blue-violet polished wood grown into curls like a vine, its string at the right edge",
+   "details": "the bow is one smooth thick stem: teal blue at both ends and in the middle, blue-violet with a pale lilac light along the bends, nearly black in the shade; each end is a spiral curl that rolls to the left and inwards; at the middle ONE short straight round teal peg crosses the stem level, a short thick piece at the left, a longer tapering one at the right; inside the bow above the peg one thick lilac branch hooks to the right and goes over into a thin teal tendril that curls round upwards into a small spiral, a tiny curl under the branch; below the peg the same branch mirrored; the ground shows between all curls. The surface is living wood with fine fibres along the bends, a mother-of-pearl change of colour, not glass, not plastic. The string is one thin perfectly straight taut black line down the right edge between the outer bends of the two limbs. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
+  },
+  "paper:p_mystic_bow.art": {
+   "subject": "a mystic fantasy bow lying at a slant, of blue-violet polished wood grown into curls like a vine, its string from the upper middle to the lower right",
+   "details": "the bow is one smooth thick stem: teal blue at both ends and in the middle, blue-violet with a pale lilac light along the bends, grey and nearly black in the shade at the left; the upper end is a big spiral curl that rolls to the left and down and inwards, the lower end a smaller curl at the lower right; at the middle ONE straight round teal peg crosses the stem at a slant from the lower left to the upper right, a short thick piece at the lower left, a longer tapering one at the upper right; inside the bow above the peg one thick lilac branch hooks to the right and goes over into a thin teal tendril that curls back into a small spiral, a tiny curl under the branch; below the peg a second such branch that stands up, with thin tendrils at both sides; the ground shows between all curls. The surface is living wood with fine fibres along the bends, a mother-of-pearl change of colour, not glass, not plastic. The string is one thin, perfectly straight, taut black line of even width from the bend of the upper limb to the bend of the lower limb; the ground is free on both sides of it. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "bow-wood",
+   "ground": "magenta"
   }
  },
  "workshop_pictures_of_other_items": [
@@ -1903,6 +2044,8 @@
   72,
   73,
   79,
-  140
+  140,
+  160,
+  161
  ]
 }
