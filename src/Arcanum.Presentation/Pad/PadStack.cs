@@ -19,6 +19,8 @@ public interface IPadLayers
     /// <summary>Puts the focus of a layer on an element, at the latest when it is shown next.</summary>
     void SetFocus(string layer, string id);
     void Open(IPadPage page);
+    /// <summary>How far the held action of a row is, 0 to 1.</summary>
+    double Filled(string row);
     /// <summary>Takes a layer of the pad away, with those over it.</summary>
     void Close(string id);
 }
@@ -203,6 +205,8 @@ public sealed class PadStack : IPadLayers
         Shown(page);
     }
 
+    public double Filled(string row) => _actions.HeldProgress(row);
+
     /// <summary>A row that lasts while its button is held is on.</summary>
     public bool Active(string action) => _actions.Active(action);
 
@@ -238,7 +242,8 @@ public sealed class PadStack : IPadLayers
         var page = Top;
         var focus = Shown(page).Current;
         return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
-            .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
+            .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
+                : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }
 
@@ -255,7 +260,7 @@ public sealed class PadStack : IPadLayers
         var acting = new List<(PromptEntry Row, bool Taps)>();
         foreach (var row in page.Layer.Rows.Entries)
         {
-            var held = holds == PadHoldMode.Hold && row.HeldId is { } id && page.Can(id, focus);
+            var held = (holds == PadHoldMode.Hold || row.HeldToggles) && row.HeldId is { } id && page.Can(id, focus);
             var taps = page.Can(row.Id, focus);
             if (!taps && !held) continue;
             var at = acting.FindIndex(entry => entry.Row.SameInput(row));

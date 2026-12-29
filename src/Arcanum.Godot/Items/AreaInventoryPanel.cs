@@ -183,27 +183,35 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 
     /// <summary>An order of the pad: the request the same act makes with the mouse, or with its button of the diagnostic window.</summary>
     /// <returns>What the act wrote into the status line; empty when it wrote nothing.</returns>
-    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot)
+    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot, int? cell = null)
     {
         if (!IsOpen) return string.Empty;
+        // What the mouse left on its cursor goes back first; the window would refuse to put the bag in order over it.
+        PutBackHeld();
         var before = _message.Text;
         _message.Text = string.Empty;
         switch (order)
         {
-            // An occupant comes onto the cursor of the window; the pad has none, so it is put back at once.
-            case PadBagOrder.Wear: DropRequested?.Invoke(new(AreaInventoryDropKind.Wear, new(item, null, 0), Slot: slot)); PutBackHeld(); break;
-            case PadBagOrder.TakeOff: DropRequested?.Invoke(new(AreaInventoryDropKind.TakeOffTo, new(item, slot, 0))); break;
             case PadBagOrder.Use: UseRequested?.Invoke(item); break;
-            case PadBagOrder.Aim: DropRequested?.Invoke(new(AreaInventoryDropKind.UseIcon, new(item, slot, 0))); break;
             case PadBagOrder.Read: ReadRequested?.Invoke(item); break;
             case PadBagOrder.PickLock: PickRequested?.Invoke(item); break;
             case PadBagOrder.Repair: RepairRequested?.Invoke(item); break;
             case PadBagOrder.Choose: ItemPicked?.Invoke(item); break;
+            case PadBagOrder.Lift: _area.TellLifted(item); break;
+            case PadBagOrder.Arrange: SoundRequested?.Invoke(AreaGameBarLayout.ReleaseSound); ArrangeRequested?.Invoke(); break;
+            default:
+                if (PadBagReleases.Of(order, item, slot, cell) is { } release) DropRequested?.Invoke(release);
+                // The occupant of a place comes onto the cursor of the window; the pad has none, so it is put back at once.
+                if (order == PadBagOrder.Wear) PutBackHeld();
+                break;
         }
         var told = _message.Text;
         if (told.Length == 0) _message.Text = before;
         return told;
     }
+
+    /// <summary>What stands in the status line.</summary>
+    internal string Told => _message.Text;
 
     /// <summary>B while a spell or an item waits for a thing: the right press on no thing.</summary>
     internal void CancelPick() => PickCancelled?.Invoke();

@@ -142,6 +142,7 @@ public static class PadPicture
         if (plated || element.Kind == PadElementKind.Panel)
         {
             marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
+            if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, on ? Off : OffDark));
             // What cannot act now is told by its dashes as well as by its grey.
             marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus || element.Marked ? Light : Border, 2));
         }
@@ -186,7 +187,7 @@ public static class PadPicture
         }
     }
 
-    // A thing in its cells or in its place on the body. Out of focus its count stands on a dark ground, so it is read over any picture.
+    // A thing in its cells or in its place on the body. In focus and grey it is in hand over cells that are taken: its outline is red and of dashes. Out of focus its count stands on a dark ground, so it is read over any picture.
     private static void Thing(List<PadMark> marks, PadElement element, bool focus, bool on, PadMeasure measure)
     {
         var box = element.Box;
@@ -194,7 +195,7 @@ public static class PadPicture
         if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
         marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
         marks.Add(new(PadMarkKind.Frame, box, on || focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
-        if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
+        if (on) marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, Around(box, outside), element.Grey ? Red : Light, FocusLine));
         var inside = Around(box, -Margin);
         if (element.Detail.Length > 0)
         {
@@ -203,7 +204,7 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Text, new(box.CentreX - width / 2, inside.Y, width, ThingText), on ? Dark : element.Grey ? Off : Dim, ThingText, name, on));
             inside = inside with { Y = inside.Y + ThingText + 4, Height = inside.Height - ThingText - 4 };
         }
-        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Grey ? Faint : element.Ink ?? White, Text: picture));
+        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Grey && !on ? Faint : element.Ink ?? White, Text: picture));
         if (element.Text.Length == 0) return;
         var wide = measure(element.Text, element.TextSize, true);
         var count = new PadBox(inside.Right - wide - 4, inside.Bottom - element.TextSize - 4, wide + 4, element.TextSize + 4);

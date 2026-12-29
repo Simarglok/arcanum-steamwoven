@@ -469,6 +469,25 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
 - **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
 
+#### The bag (ARC-GPAD-6604)
+
+- **The page** (`PadBagPage`) has no list (the owner, 2026-12-29, [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604)): the body with its nine places, the 10 × 12 cells with the same things in the same places as the original's window (`AreaInventoryView.Grid`), and what the game says of the thing in focus. Under the body stand gold, ammunition, load and speed in the
+  window's own words; the button that puts the bag in order stands below them.
+- **The walk** (`PadWalk`): a step goes to the nearest thing that lies wholly on the pressed side, what lies aside counts three times; where that would leave a thing out of reach one step is turned to it. Left and right cross between bag and body, only where nothing more lies on that side; a held direction stops there. A thing that goes hands
+  the focus to the nearest one.
+- **LT and RT** choose a filter by the type of the item. What does not fit is dim and passed over; nothing leaves its place.
+- **The details** are the lines of the item window (`AreaItemWindowLines`), beside them those of what is worn where the thing would go. The focus counts as the pointer at rest: the examine script of a thing runs once when the focus comes to it, anew after each opening of the bag, and may decline the lines; the name and the weight stay.
+- **Orders** go through `AreaInventoryPanel.Order`, which raises the requests of the window itself, so wearing, sounds, scripts and refusals are the mouse's. An occupant that the mouse would get on its pointer is put back at once. A wears (a ring asks which hand), takes off, reads, uses or takes the lockpicks; X opens the menu with the rest.
+  Nearly every use of the game asks for a target: food and what heals go to the hero at once, as by the right button, and "Use on another" asks; a scroll or a device asks first, as by the window's sign of use, and "Use on yourself" is the right button. Repair tells what it mends and what is lost for good, under the Original rules nothing ahead (`ActionChancesHidden`). What the game answers stands beside the prompts: its own message where it posts one, else what the act wrote into the window's status; what the script of a thing prints comes after such an answer and goes with the focus.
+- **The choice of a thing** (`PadPages.BagChoice`): while a spell or an item waits for a thing of the bag, the same page lights only what the press would take (`ViewerHeroItems.Fits`). A gives it, B drops the choice.
+- **Moving** ([#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)): the right stick pressed, or "Move in the bag" in the menu, takes a thing of the bag in hand (`PadBagMovePage`, a layer over the page). The D-pad or the left stick moves it cell by cell inside the grid, its own cells stand empty meanwhile. Where it fits its outline is light; where
+  it does not, the outline is of red dashes, a line names what is in the way (`AreaInventoryDrag.InTheWay`) and A does nothing. A sends the release the mouse would make there (`PadBagReleases`), so the game's own checks, scripts and sounds follow; B sends the release that puts it back. A worn thing is taken off first.
+- **Drop** in the menu is the window's sign of dropping: the game asks how many of gold and ammunition, and what came of it, or why a thing cannot be dropped, stands beside the prompts. The menu opens at its first entry each time, never at the last one used.
+- **In order:** the button under the body, beside the lowest cells, asks what the release of the window's own button asks, with its sound (`ArrangeHeroGrid`, its two layouts in turn), at one press of A; what the mouse still held goes back first; the left stick pushed in does so after 1.5 seconds (`PadBagPage.SortAfter`), while its prompt and the button fill. Let go early, both empty and nothing happens. With Pad Holds on Toggle one press
+  starts the filling and a second one stops it (`PromptEntry.HeldToggles`). The focus stays on its thing. A stick that is pushed in moves no focus, nor afterwards until it is back in the middle (`PadSteps`). The game keeps no old order and splits no pile, so neither is here.
+- **NOT READY:** throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)); the bag beside a body, a chest or a companion ([#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
+- **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`, `PadBagPlacesTests` (pad and mouse save the same places).
+
 #### The HUD (ARC-GPAD-6599)
 
 With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the
@@ -498,21 +517,6 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
-
-#### The bag (ARC-GPAD-6604)
-
-- **The page** (`PadBagPage`) has no list (the owner, 2026-12-29, [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604)): the body with its nine places, the 10 × 12 cells with the same things in the same places as the original's window (`AreaInventoryView.Grid`), and what the game says of the thing in focus. Under the body stand gold, ammunition, load and speed in the
-  window's own words; the row `PadBagPage.FreeRow` below them is left for the button that sorts ([#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)).
-- **The walk** (`PadWalk`): a step goes to the nearest thing that lies wholly on the pressed side, what lies aside counts three times; where that would leave a thing out of reach one step is turned to it. Left and right cross between bag and body, only where nothing more lies on that side; a held direction stops there. A thing that goes hands
-  the focus to the nearest one.
-- **LT and RT** choose a filter by the type of the item. What does not fit is dim and passed over; nothing leaves its place.
-- **The details** are the lines of the item window (`AreaItemWindowLines`), beside them those of what is worn where the thing would go. The focus counts as the pointer at rest: the examine script of a thing runs once when the focus comes to it, anew after each opening of the bag, and may decline the lines; the name and the weight stay.
-- **Orders** go through `AreaInventoryPanel.Order`, which raises the requests of the window itself, so wearing, sounds, scripts and refusals are the mouse's. An occupant that the mouse would get on its pointer is put back at once. A wears (a ring asks which hand), takes off, reads, uses or takes the lockpicks; X opens the menu with the rest.
-  Nearly every use of the game asks for a target: food and what heals go to the hero at once, as by the right button, and "Use on another" asks; a scroll or a device asks first, as by the window's sign of use, and "Use on yourself" is the right button. Repair tells what it mends and what is lost for good, under the Original rules nothing ahead (`ActionChancesHidden`). What the game answers stands beside the prompts: its own message where it posts one, else what the act wrote into the window's status; what the script of a thing prints comes after such an answer and goes with the focus.
-- **The choice of a thing** (`PadPages.BagChoice`): while a spell or an item waits for a thing of the bag, the same page lights only what the press would take (`ViewerHeroItems.Fits`). A gives it, B drops the choice.
-- **NOT READY:** moving, dropping and sorting ([#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)); throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)); the bag beside a body, a chest or a companion ([#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
-- **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`.
-
 #### Reading (ARC-GPAD-6607)
 
 `PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.
