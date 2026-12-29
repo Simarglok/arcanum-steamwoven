@@ -53,13 +53,12 @@ public sealed class QuestScenarioLedCompanionRealDataTests
         if (spell) return; // the spell ends before a longer walk does
 
         var start = world.HeroCell;
-        var walked = (from d in new[] { 14, 11, 8 } from s in new (int X, int Y)[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) } select new CellCoord(start.X + s.X * d, start.Y + s.Y * d))
-            .Any(to => world.WalkTo(to, 600));
-        Assert.IsTrue(walked && Distance(start, world.HeroCell) >= 8, $"the hero walked away: {start} to {world.HeroCell}");
-        world.Frames(400);
+        // West: the way east ends beside a taken tile, where a creature attacks the waiting hero.
+        Assert.IsTrue(world.WalkTo(new(start.X - 14, start.Y), 600), $"the hero walked away: {start} to {world.HeroCell}");
+        Assert.IsTrue(world.WaitUntil(() => Distance(world.CellOf(npc)!.Value, world.HeroCell) <= 6, 400), $"it followed the hero: {world.CellOf(npc)} hero {world.HeroCell}");
         var stands = world.CellOf(npc)!.Value;
         Assert.AreNotEqual(stood, stands, "it left its place");
-        Assert.IsTrue(Distance(stands, world.HeroCell) <= 6, $"it followed the hero: {stands} hero {world.HeroCell}");
+        Assert.IsTrue(Distance(stood, world.HeroCell) > 6, $"where it stood is far from the hero: {stood}");
         Console.WriteLine($"ARC-AI-6528 apart={Distance(stood, start)} {stood} -> {stands} hero {world.HeroCell}");
     }
 
