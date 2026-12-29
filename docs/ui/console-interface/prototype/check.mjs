@@ -3,6 +3,7 @@
 //   measure  every screen: text sizes, contrast, safe area, touch sizes against docs/ui/console-interface/rules.md
 //   focus    every screen: the D-pad reaches each element, B leads back to the world, nothing is without a focus
 //   faults   three planted faults, which the focus test has to find
+//   bag      the bag's grid, the own bag and full ones made up: each thing is reached, each step goes to the pressed side
 //   monkey   some thousand presses by chance: never an error, never a state without a focus, B always leads back
 //   play     a walk through all tasks with a simulated pad
 //   touch    keys and touch at 1280 x 800
@@ -62,6 +63,11 @@ const SCREENS = [
   ['picking a pocket, the question', `openExchange('steal', 'pocket:captain', 'Captain Odo Brask', 48); render(); tap('A')`],
   ['inventory, all', `openPage('Inventory')`],
   ['inventory, worn', `openPage('Inventory'); render(); tap('LT')`],
+  ['inventory, in the grid', `openPage('Inventory'); render(); tap('DR'); tap('DR')`],
+  ['inventory, worn, in the grid', `openPage('Inventory'); render(); tap('LT'); tap('DR'); tap('DR'); tap('DR')`],
+  ['inventory, tonics, in the grid', part('Inventory', 3) + ` tap('DR')`],
+  ['inventory, taken up from the grid', `openPage('Inventory'); render(); tap('DR'); tap('DR'); tap('R3')`],
+  ['inventory, empty', `proto.S.bag = []; openPage('Inventory')`],
   ['inventory, tonics', part('Inventory', 3)],
   ['inventory, more', `${item('red')} render(); tap('X')`],
   ['inventory, moving by hand', `${item('lamp')} render(); tap('X'); tap('DD'); tap('A')`],
@@ -151,6 +157,26 @@ window.test = {
   // B again and again has to end in the world, with a focus after every press. Only a talk is ended by its last answer: B leads there, A gives it.
   back() { for (let i = 0; i < 14; i++) { proto.onTop().guard = 0; const f = test.focusFault(); if (f) return f; if (proto.onTop() === proto.layers[0] && !proto.LtState.on) return ''; const at = proto.focusName(); if (proto.LtState.on) proto.tap('LT'); else proto.tap('B'); if (proto.onTop().name === 'talk' && proto.focusName() === at) proto.tap('A'); } return 'B does not lead back from ' + proto.onTop().name; },
 
+  // A bag without a free cell, with a thing of one cell between two large ones, either side by side or one above the other.
+  fullBag(seed) {
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, bag = [], size = b => [ITEMS[b.k].w, ITEMS[b.k].h];
+    const at = (i, j) => bag.find(b => b.i <= i && i < b.i + size(b)[0] && b.j <= j && j < b.j + size(b)[1]), large = b => b && size(b)[0] * size(b)[1] >= 4;
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 10; i++) { if (at(i, j)) continue; const fit = Object.keys(ITEMS).filter(k => { const { w, h } = ITEMS[k]; if (i + w > 10 || j + h > 12) return false; for (let y = j; y < j + h; y++) for (let x = i; x < i + w; x++) if (at(x, y)) return false; return true; }); bag.push({ id: 'g' + bag.length, k: fit[Math.floor(rnd() * fit.length)], n: 1, i, j }); }
+    const between = bag.some(b => size(b).join() === '1,1' && ((large(at(b.i - 1, b.j)) && large(at(b.i + 1, b.j))) || (large(at(b.i, b.j - 1)) && large(at(b.i, b.j + 1)))));
+    return between ? bag : null;
+  },
+  // Every thing that is lit, from every other one, with the D-pad alone; a step goes wholly to the pressed side or stays; left at the edge leads to the same thing in the list and right back.
+  walkBag(part) {
+    const m = (proto.MEMORY['Inventory:part'] ??= { at: 1, focus: {} }), l = proto.onTop(), bad = []; m.at = part; m.grid = false; l.focus = part ? null : 'w:Weapon'; proto.render();
+    const lit = [...document.querySelectorAll('[data-f^="g:"]')].map(e => e.dataset.f), of = key => { const b = proto.S.bag.find(b => 'g:' + b.id === key), { w, h } = ITEMS[b.k]; return { l: b.i, r: b.i + w, u: b.j, d: b.j + h }; }, to = {}; let edges = 0;
+    const lies = (a, b, d) => ({ DL: b.r <= a.l, DR: b.l >= a.r, DU: b.d <= a.u, DD: b.u >= a.d })[d];
+    for (const from of lit) { to[from] = new Set(); for (const d of ['DU', 'DD', 'DL', 'DR']) { l.focus = from; proto.render(); proto.tap(d); const f = test.focusFault(); if (f) bad.push(f); const now = l.focus, some = lit.some(k => k !== from && lies(of(from), of(k), d));
+      if (now === from) { if (some) bad.push(d + ' does nothing on ' + from); } else if (now[0] === 'g') { to[from].add(now); if (!lies(of(from), of(now), d)) bad.push(d + ' leads from ' + from + ' to ' + now); }
+      else { edges++; if (some || d !== 'DL' || (part && now !== 'b:' + from.slice(2)) || (!part && now[0] !== 'w')) bad.push(d + ' leaves the grid from ' + from + ' to ' + now); if (part) { proto.tap('DR'); if (l.focus !== from) bad.push('right leads back to ' + l.focus + ', not to ' + from); } } } }
+    for (const from of lit) { const seen = new Set([from]); for (const a of seen) for (const b of to[a]) seen.add(b); if (seen.size < lit.length) bad.push('from ' + from + ' only ' + seen.size + ' of ' + lit.length + ' things'); }
+    if (lit.length && !edges) bad.push('no way out of the grid'); return { things: lit.length, bad: [...new Set(bad)] };
+  },
+
   monkey(seed, n) {
     const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, keys = ['A', 'A', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'DU', 'DD', 'DL', 'DR', 'DU', 'DD', 'DL', 'DR'], log = [], seen = new Set();
     for (let i = 0; i < n; i++) { const k = keys[Math.floor(rnd() * keys.length)]; log.push(k); if (log.length > 12) log.shift(); proto.onTop().guard = 0; proto.Input.LS = [0, 0]; try { proto.tap(k); for (let s = Math.floor(rnd() * 12); s > 0; s--) proto.step(0.05); proto.render(); proto.drawWorld(); proto.drawTags(); } catch (e) { return { bad: e.stack.slice(0, 500) + ' after ' + log.join(' '), seen: [...seen] }; }
@@ -200,6 +226,26 @@ async function faults(page) {
     `const l = proto.onTop(); l.focus = 'R:gone'; proto.render = () => {}; document.querySelector('#hud .fo').classList.remove('fo')`,
     `test.focusFault()`,
   );
+}
+
+const inBag = (bag, part) => `(() => { proto.startAgain(); ${bag}; proto.openPage('Inventory'); proto.render(); return test.walkBag(${part}); })()`;
+async function grid(page) {
+  const bags = [['the own bag', '']];
+  for (let seed = 1; bags.length < 5; seed++) if (await page.run(`!!test.fullBag(${seed})`)) bags.push([`full bag ${seed}`, `proto.S.bag = test.fullBag(${seed})`]);
+  bags.push(['one thing', `proto.S.bag = proto.S.bag.filter(b => b.k === 'lamp')`]);
+  for (const [name, code] of bags) {
+    const found = [];
+    // Worn, All, and the five filters, where the rest is dim.
+    for (let part = 0; part < 7; part++) found.push(await page.run(inBag(code, part)));
+    const bad = found.flatMap((r, part) => r.bad.map(b => `part ${part}: ${b}`));
+    report(`the grid, ${name}`, !bad.length && found[1].things > 0, bad.length ? '\n       ' + bad.slice(0, 8).join('\n       ') : `${found.map(r => r.things).join(', ')} things reached in the seven parts`);
+  }
+  const plant = async (name, code) => {
+    const bad = (await page.run(`(() => { const L = proto.LAYERS.Inventory, nav = L.nav; L.nav = ${code}; try { return ${inBag('', 1)}; } finally { L.nav = nav; } })()`)).bad;
+    report(`planted fault, ${name}`, !!bad.length, bad[0] ? `found: ${bad[0]}` : 'not found');
+  };
+  await plant('up does nothing in the grid', `(d, l, again) => (d === 'u' && l.focus[0] === 'g') || nav(d, l, again)`);
+  await plant('left and right are changed in the grid', `(d, l, again) => nav(l.focus[0] === 'g' ? ({ l: 'r', r: 'l' })[d] ?? d : d, l, again)`);
 }
 
 async function monkey(page, seed) {
@@ -447,6 +493,60 @@ async function play(page, half) {
     await h.hit('RT');
     want('filter', await is(`proto.MEMORY['Inventory:part'].at`), 2);
   });
+  await step('the grid: from the list and back, taken up, put down, laid back, the body, the filter, a held stick', async () => {
+    const id = async k => await is(`proto.S.bag.find(b => b.k === '${k}').id`),
+      focus = () => is('proto.focusName()'),
+      lies = k => is(`(({ i, j }) => [i, j])(proto.S.bag.find(b => b.k === '${k}'))`);
+    await is(`proto.goScene('square'); proto.startAgain(); proto.render()`);
+    await h.hit('View');
+    const ring = await id('ring'),
+      mirror = await id('mirror'),
+      gears = await id('gears');
+    await h.to('b:' + ring, 'DD');
+    await h.hit('DR');
+    want('the same thing in the grid', await focus(), 'g:' + ring);
+    await h.hit('DD');
+    want('below the ring', await focus(), 'g:' + mirror);
+    await h.hit('DU', 'DL');
+    want('left of the ring', await focus(), 'g:' + gears);
+    // Taken up by one press and put down elsewhere; then taken up and laid back.
+    await h.hit('R3');
+    want('taken up', await focus(), 'lift');
+    await h.hit('DD', 'DD', 'DD', 'DD', 'DD', 'DD', 'DD', 'A');
+    want('put down', [await lies('gears'), await focus()], [[7, 10], 'g:' + gears]);
+    await h.hit('R3', 'DL', 'B');
+    want('laid back', [await lies('gears'), await focus(), await top()], [[7, 10], 'g:' + gears, 'Inventory']);
+    // The menu and Y as in the list.
+    await h.hit('X');
+    want('the menu', await top(), 'list');
+    await h.hit('B');
+    want('back from the menu', await focus(), 'g:' + gears);
+    // The page is left and opened again: still in the grid.
+    await h.hit('B', 'View');
+    want('remembered', await focus(), 'g:' + gears);
+    // A held stick stops at the edge, a new push leads to the list.
+    await h.push(-1, 0, 1300);
+    want('held to the edge', (await focus())[0], 'g');
+    await h.push(-1, 0, 60);
+    want('a new push', (await focus())[0], 'b');
+    // The filter keeps the place; the coat is worn from the grid, and the vest lies where the focus is.
+    await h.hit('DR', 'RT', 'RT');
+    want('clothes only', await is(`document.querySelector('#hud .fo').dataset.f[0] + [...document.querySelectorAll('[data-f^="g:"]')].length`), 'g4');
+    await h.hit('LT', 'LT', 'LT');
+    want('worn', [await is(`proto.MEMORY['Inventory:part'].at`), (await focus())[0]], [0, 'g']);
+    await is(`proto.onTop().focus = 'g:' + proto.S.bag.find(b => b.k === 'coat').id; proto.render()`);
+    await h.hit('A');
+    want('coat on, the vest in its place', [await is('proto.S.worn.Armour'), await focus()], ['coat', 'g:' + (await id('vest'))]);
+    for (let i = 0; i < 12 && (await focus())[0] === 'g'; i++) await h.hit('DL');
+    want('on the body', (await focus())[0], 'w');
+    await h.to('w:Weapon', 'DL');
+    await h.hit('DR', 'DR', 'DR');
+    want('from the body into the grid', (await focus())[0], 'g');
+    await h.hit('B');
+    want('world', await top(), 'world');
+    await h.hit('View');
+    await is(`proto.MEMORY['Inventory:part'].at = 1; proto.onTop().focus = proto.focusName().replace('g:', 'b:'); proto.render()`);
+  });
   await step('a point spent, taken back, spent and kept', async () => {
     await h.hit('RB');
     want('layer', await top(), 'Character');
@@ -643,6 +743,7 @@ const SECOND = /^(a round|game menu|signs)/;
 const PARTS = [
   ...Array.from({ length: SHARES }, (_, i) => ['measure', p => screens(p, i)]),
   ['faults', faults],
+  ['bag', grid],
   ...[11, 22, 33].map(seed => ['monkey', p => monkey(p, seed)]),
   ['play', p => play(p, name => !SECOND.test(name))],
   ['play', p => play(p, name => SECOND.test(name))],
