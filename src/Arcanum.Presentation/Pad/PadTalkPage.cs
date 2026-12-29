@@ -38,8 +38,10 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
     // The widths of the line and of the answers. The next pair is taken when the talk does not fit in height.
     private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, 1728)];
 
-    // A line that was not shown before: when it came, and its number, by which its answers are other elements than those of the last line.
+    // What is said and answered now: when it came, and its number, by which its answers are other elements than those before. The talk also offers new answers
+    // to the same line, when a condition changed while it was open.
     private object? _line;
+    private IReadOnlyList<DialogOption>? _answers;
     private int _lines;
     private double _since;
     private (object? Line, IReadOnlyList<DialogOption> Answers, (double, double)? Speaker, bool CanLeave, double Width) _laidOutFor;
@@ -96,8 +98,9 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
     private void Follow()
     {
         var line = (object?)talk.Line ?? talk.Notice;
-        if (ReferenceEquals(line, _line)) return;
-        (_line, _since) = (line, talk.Seconds);
+        var answers = talk.Answers;
+        if (ReferenceEquals(line, _line) && ReferenceEquals(answers, _answers)) return;
+        (_line, _answers, _since) = (line, answers, talk.Seconds);
         _lines++;
     }
 

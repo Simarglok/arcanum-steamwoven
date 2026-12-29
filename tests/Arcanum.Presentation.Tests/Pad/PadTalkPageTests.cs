@@ -36,8 +36,10 @@ public sealed class PadTalkPageTests
         public void Say(string line, params (string Text, DialogOptionTransition Leads)[] answers)
         {
             Line = new(new(1), line);
-            Answers = [.. answers.Select((answer, i) => new DialogOption(i + 1, new(i), i, DialogOptionTextKind.Record, answer.Text, null, answer.Leads, null, null, default, null))];
+            Offer(answers);
         }
+
+        public void Offer(params (string Text, DialogOptionTransition Leads)[] answers) => Answers = [.. answers.Select((answer, i) => new DialogOption(i + 1, new(i), i, DialogOptionTextKind.Record, answer.Text, null, answer.Leads, null, null, default, null))];
 
         public void Block(int number) => Answers = [.. Answers.Select(answer => answer.Number == number ? answer with { Block = new(DialogOptionBlockKind.UnsupportedOperation) } : answer)];
         public string? Focused => Driver.Stack.Top.Elements().FirstOrDefault(element => element.Id == Driver.Stack.Focus)?.Text;
@@ -100,6 +102,17 @@ public sealed class PadTalkPageTests
         talk.Say("Three.", Three);
         talk.Driver.Up(A).Wait(.1).Down(A).Wait(1).Up(A);
         Assert.HasCount(wait > 0 ? 1 : 2, talk.Chosen, "a press in the wait does not count when it is over");
+    }
+
+    [TestMethod]
+    public void Other_answers_to_the_same_line_wait_and_begin_at_the_first_one_too()
+    {
+        var talk = Open("One.", Three);
+        talk.Driver.Wait(1).Press(DpadDown);
+        talk.OnChoose = _ => talk.Offer(Three[1..]);
+        talk.Driver.Press(A, A);
+        CollectionAssert.AreEqual(new[] { 2 }, talk.Chosen);
+        Assert.AreEqual("Good evening.", talk.Focused);
     }
 
     [TestMethod]

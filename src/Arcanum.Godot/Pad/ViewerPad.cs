@@ -166,8 +166,8 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         controllers.Update(ControllerNow);
         PlayLayers();
-        // A talk that opens while the pad is in hand is never seen in the original's window first.
-        if (_client.Talk is { } talk) talk.StandsBack = Plays;
+        // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.
+        if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;

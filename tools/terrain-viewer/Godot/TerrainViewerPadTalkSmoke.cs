@@ -1,5 +1,6 @@
 using Arcanum.Data;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
@@ -44,7 +45,13 @@ public partial class ViewerToolsApp
                 require(!drawn() && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: with the mouse the original's band and bubble stand there");
                 await shift(); await press(JoyButton.LeftStick);
                 RequirePadTalk(look + ", again with the pad", require);
+                OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
+                require(MainMenuOpen && !drawn() && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");
+                await press(JoyButton.B);
+                require(!MainMenuOpen, $"{look}: B closed the menu: {StackText()}");
+                RequirePadTalk(look + ", after the menu", require);
                 var given = new HashSet<(DialogNodeId, DialogResponseId)>();
+                // frames: a bound on the answers given, one press each, not a wait
                 for (var turn = 0; turn < MostPadTurns && ConversationOpen && ReferenceEquals(_conversationPanel.Conversation, conversation) && conversation!.Phase == DialogConversationPhase.AwaitingSelection; turn++)
                 {
                     var before = conversation.Turn;
@@ -55,6 +62,7 @@ public partial class ViewerToolsApp
                     // An answer that was not given yet, the last ones first, so the talk does not go in a ring.
                     var pick = options.Reverse().FirstOrDefault(option => option.Block is null && !given.Contains((conversation.CurrentNode, option.ResponseId))) ?? last;
                     given.Add((conversation.CurrentNode, pick.ResponseId));
+                    // frames: one press for each answer of the list, not a wait
                     for (var step = 0; step < options.Count && PadFocusText() != AreaConversationText.OptionText(pick, false); step++) await press(JoyButton.DpadUp);
                     await press(JoyButton.A); turns++;
                     require(conversation.Turn > before || conversation.Phase != DialogConversationPhase.AwaitingSelection, $"{look}: A gave the answer {pick.Number}");
