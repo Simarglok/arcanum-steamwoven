@@ -211,7 +211,8 @@ public partial class ViewerToolsApp
             await Picture("wall");
             // The right stick moves the view away from the mark: it stays where the player sees it, and there the act goes.
             from = choice.AimForSelfTest.Mark!.Value;
-            for (var i = 0; i < 120 && choice.AimForSelfTest.Mark == from; i++) { _camera!.Pan(new(24, 0)); await Frames(1); } // frames: the view moves a step a frame, as the stick moves it
+            // frames: the view moves a step a frame on the stage's own clock, as the stick moves it, and a mark that does not follow must end the search
+            for (var i = 0; i < 120 && choice.AimForSelfTest.Mark == from; i++) { _camera!.Pan(new(24, 0)); await Frames(1); }
             await Frames(2);
             PadChoiceRequire(choice.AimForSelfTest.Mark is { } seen && seen != from && _pad._world.InView(seen), $"the mark goes with the view from {from}: " + State());
             // The map goes and another comes: nothing of the choice is held, and it begins anew.
