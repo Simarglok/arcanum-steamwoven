@@ -23,7 +23,7 @@ public readonly record struct SessionBarterOpenResult(GameSessionDisposition Dis
 /// host finds) is the shown side: <see cref="OpenBarter"/> moves its coins onto the merchant and identifies both lists, and the trades
 /// move items out of and into it while the coins stay the merchant's. Contract: docs/world/barter-runtime.md.
 /// </summary>
-public sealed partial class GameSessionOwner
+public sealed partial class GameSessionOwner : IBarterPort
 {
     /// <summary>
     /// The hero's haggle as the barter price reads it (0x461F80 through 0x4C62E0 and 0x4C60C0): its effectiveness (4L + 10, +10 for
@@ -231,149 +231,16 @@ public sealed partial class GameSessionOwner
         return _inventory.Identified.Contains(item);
     }
 
-    /// <summary>
-    /// The hero buys <paramref name="count"/> of an NPC's item for <paramref name="unitPrice"/> each: a whole item (count 1) through
-    /// <see cref="TakeItemFromNpc"/>, or units of an ammunition stack through <see cref="TakeAmmoFromNpc"/> (a new hero stack of
-    /// <paramref name="newStackKind"/>); then the hero pays <c>count × unitPrice</c> to the NPC through <see cref="GiveGoldToNpc"/> (a new
-    /// pile of <paramref name="pileKind"/> after <paramref name="npcInsert"/>). Refused before any effect, beyond those calls' refusals: a
-    /// negative price or a count below 1 or above 1 for an item (<see cref="GameSessionFailure.InvalidItem"/>), a total past 32 bits
-    /// (<see cref="GameSessionFailure.BudgetExceeded"/>), a hero with fewer coins than the total (<see cref="GameSessionFailure.GoldShort"/>,
-    /// the original's "not enough money": its unit test before the move, its rolled-back stack payment after), and the payment's own
-    /// refusals that do not depend on the move (an NPC pile past 32 bits, a full pile budget, and for an NPC without a pile a transfer
-    /// script or a full NPC item budget or list, checked before the move). A payment refused after the move (the host's insert check for a
-    /// new pile, an exhausted made number, coins an insert-item script spent) leaves the item with the hero and reports the payment's
-    /// failure with <see cref="InventoryMutationResult.Item"/> set, as the original leaves a moved item that its payment failed.
-    /// ARC-WORLD-090: with a <paramref name="container"/> (the merchant's substitute container on the actor's map, not spilled) the item
-    /// comes out of the container's current list (a seed item or one a sale put there: <see cref="TakeItemFromNpc"/>'s rules with the
-    /// container as holder, or units of one of its stacks); the coins still go to the NPC (0x578EA0 pays the NPC object, never the
-    /// container); a container its seed does not list is <see cref="GameSessionFailure.UnknownHolder"/>.
-    /// ARC-UI-1926: with <paramref name="wornItem"/> the item is one the NPC wears (the barter window's doll view): the move takes it off its slot as a loot does
-    /// (<see cref="TakeItemFromNpc"/> with <c>unwield</c>, over <paramref name="npcWearer"/>), no container.
-    /// </summary>
+    /// <inheritdoc cref="BarterTrades.BarterBuy"/>
     public InventoryMutationResult BarterBuy(GameSessionVersion expected, string npc, string item, int count, int unitPrice, SessionItemKind newStackKind,
         SessionItemKind pileKind, SessionInsertCheck heroInsert, SessionInsertCheck npcInsert, ISessionItemScriptHost? scripts = null, string? container = null,
-        bool wornItem = false, SessionNpcWieldScripts? npcWearer = null)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(heroInsert);
-        ArgumentNullException.ThrowIfNull(npcInsert);
-        if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item) ||
-            unitPrice < 0 || count < 1 || pileKind.Type != SessionItemType.Gold || !ValidContainer(container, npc) ||
-            (wornItem && container is not null)) return RejectItem(GameSessionFailure.InvalidItem);
-        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
-        var stack = (container is null ? NpcStacks(npc) : ContainerStacks(container)).Any(pair => pair.Stack.Entity == item);
-        if (!stack && count != 1) return RejectItem(GameSessionFailure.InvalidItem);
-        var total = (long)unitPrice * count;
-        if (total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (total > 0)
-        {
-            if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
-            if (_inventory.Gold < total) return RejectItem(GameSessionFailure.GoldShort);
-            if (NpcPile(npc) is { } pile)
-            {
-                if (pile.Quantity + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-                if (!_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-            }
-            else
-            {
-                if (GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-                if (_inventory.AddedTo(npc).Count + SeedItemCount(npc) >= SessionMapInventorySeed.MaxListLength || _inventory.NpcHeld >= _limits.MaxNpcItems)
-                    return RejectItem(GameSessionFailure.BudgetExceeded);
-            }
-        }
-        var moved = container is not null ? TakeFromContainer(container, item, stack, count, newStackKind, heroInsert, scripts)
-            : stack ? TakeAmmoFromNpc(Version, npc, item, count, newStackKind, heroInsert, scripts)
-                : TakeItemFromNpc(Version, npc, item, heroInsert, scripts, unwield: wornItem, npcWearer: npcWearer);
-        // A recipient's transfer script that declined the item (DeclinedBy, ARC-SCRIPT-2827) leaves it with the hero: no payment.
-        // ARC-SCRIPT-3232: a new stack refused by the hero's get script or insert check and left on the tile is a success of the move (0x4658E0 reports it), so it is paid for.
-        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is not null && !moved.OnTile || total == 0) return moved;
-        var paid = GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert, scripts);
-        return paid.Disposition == GameSessionDisposition.Changed ? moved with { Version = Version, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
-            : paid with { Item = moved.Item, ItemSpells = moved.ItemSpells, Version = Version };
-    }
+        bool wornItem = false, SessionNpcWieldScripts? npcWearer = null) =>
+        _trades.BarterBuy(expected, npc, item, count, unitPrice, newStackKind, pileKind, heroInsert, npcInsert, scripts, container, wornItem, npcWearer);
 
-    /// <summary>
-    /// ARC-UI-2215 (a lost bet, flags 0x11 of 0x579B60 → 0x578EA0, ledger GB3, GB6): the hero pays <c>count × unitPrice</c> to the NPC for a staked item
-    /// and the item stays where it is. The move block of 0x578EA0 is skipped under bit 0x10; the payment through 0x464830 (<see cref="GiveGoldToNpc"/>)
-    /// still runs. <see cref="BarterBuy"/>'s input checks apply, plus a stake the holder (the NPC, or the shown container) really lists
-    /// (<see cref="GameSessionFailure.ItemNotAvailable"/>) and, for an ammunition stack, units enough (<see cref="GameSessionFailure.AmmoShort"/>), or for the NPC's own coins, coins enough (<see cref="GameSessionFailure.GoldShort"/>); no room test for the hero, no item scripts. A total of 0 pays nothing and still counts
-    /// as one change (the caller's roll, draws and fate stand in this revision); a payment's refusals leave everything as it was.
-    /// </summary>
-    private InventoryMutationResult PayForStakedItem(string npc, string item, int count, int unitPrice, SessionItemKind pileKind, SessionInsertCheck npcInsert, string? container)
-    {
-        if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item) ||
-            unitPrice < 0 || count < 1 || pileKind.Type != SessionItemType.Gold || !ValidContainer(container, npc)) return RejectItem(GameSessionFailure.InvalidItem);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
-        var source = (container is null ? NpcStacks(npc) : ContainerStacks(container)).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(pair => pair!.Value.Entity == item);
-        var coins = container is null ? HolderPiles(npc, SessionHolderKind.Npc, ownList: true).Where(pile => pile.Entity == item).Select(pile => (int?)pile.Quantity).FirstOrDefault() : null;
-        if (SessionGambleBet.UnitsRefusal(source?.Units, coins, count) is { } refused) return RejectItem(refused);
-        if (source is null && coins is null && QueryHolderItems(container ?? npc)?.Any(listed => listed.Entity == item) != true) return RejectItem(GameSessionFailure.ItemNotAvailable);
-        var total = (long)unitPrice * count;
-        if (total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (total > 0) return GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert);
-        if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, null, null, Version);
-    }
-
-    /// <summary>
-    /// The hero sells <paramref name="count"/> of its item to an NPC for <paramref name="unitPrice"/> each (the caller's quote, already
-    /// limited to the NPC's coins, 0x575360): a whole item (count 1) through <see cref="GiveItemToNpc"/>, or units of an ammunition stack
-    /// through <see cref="GiveAmmoToNpc"/> (a new NPC stack of <paramref name="newStackKind"/>); then the NPC pays <c>count × unitPrice</c>
-    /// through <see cref="TakeGoldFromNpc"/>. Refused before any effect, beyond those calls' refusals: <see cref="BarterBuy"/>'s input
-    /// checks, an NPC with fewer coins than the total (<see cref="GameSessionFailure.GoldShort"/>, the original's rolled-back stack sale),
-    /// a payment pile whose scripts cannot be run at all (no <paramref name="scripts"/> host, a row the host does not read; ARC-SCRIPT-2855, <see cref="GameSessionFailure.ItemScriptUnsupported"/>), a hero sum past 32 bits or a full record
-    /// budget (<see cref="GameSessionFailure.BudgetExceeded"/>). ARC-WORLD-090: with a <paramref name="container"/> the item goes into the
-    /// container's list (0x578EA0 moves a sold item into the shown object: <see cref="GiveItemToNpc"/>'s rules with the container as
-    /// holder; units of ammunition join its first stack of the prototype, R5773-2); the coins still come
-    /// from the NPC. ARC-SCRIPT-4649 (IAD4): a payment script run that fails after the item moved does not stop the payment: the coins are paid and the changed result names the failure. With <paramref name="identify"/> (a merchant that is not a follower, BT5) a whole item that moved is marked identified
-    /// in the move's revision; a full identified budget refuses before any effect. ARC-MAGIC-1743: with <paramref name="scripts"/> a sold item with item event scripts runs them as the move does
-    /// (<see cref="GiveItemToNpc"/>); without a host it is refused (<see cref="GameSessionFailure.ItemScriptUnsupported"/>). A whole item lies on the released <paramref name="cell"/> when it is free there, else on the first free place (R6522-1); units of ammunition know none.
-    /// </summary>
+    /// <inheritdoc cref="BarterTrades.BarterSell"/>
     public InventoryMutationResult BarterSell(GameSessionVersion expected, string npc, string item, int count, int unitPrice, SessionItemKind newStackKind,
         SessionInsertCheck npcInsert, string? container = null, bool identify = false, ISessionItemScriptHost? scripts = null, int? cell = null) =>
-        SellCore(expected, npc, item, count, unitPrice, newStackKind, npcInsert, container, identify, scripts, null, null, cell: cell);
-
-    // BarterSell's body; ARC-UI-2159: slotWearer (with the item's listed points) is the merchant as the wearer of a sale onto a slot of its doll.
-    private InventoryMutationResult SellCore(GameSessionVersion expected, string npc, string item, int count, int unitPrice, SessionItemKind newStackKind,
-        SessionInsertCheck npcInsert, string? container, bool identify, ISessionItemScriptHost? scripts, NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, ISessionItemTriggers? triggers = null, int? cell = null)
-    {
-        ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(npcInsert);
-        if (!SessionValidation.Entity(npc) || npc.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) || !SessionValidation.Entity(item) ||
-            unitPrice < 0 || count < 1 || !ValidContainer(container, npc)) return RejectItem(GameSessionFailure.InvalidItem);
-        if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
-        var stack = HeroHeld().Any(held => held.Entity == item && held.Kind.Type == SessionItemType.Ammo);
-        if (!stack && count != 1) return RejectItem(GameSessionFailure.InvalidItem);
-        var total = (long)unitPrice * count;
-        if (total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-        if (total > 0)
-        {
-            if (_hero is null) return RejectItem(GameSessionFailure.GoldUnavailable);
-            if (NpcPile(npc) is not { } pile || pile.Quantity < total) return RejectItem(GameSessionFailure.GoldShort);
-            // ARC-SCRIPT-2855, ARC-SCRIPT-4649: what keeps the payment's scripts from running at all (no host, a row the host does not read) refuses the sale here, with nothing moved. A run that is made and then fails is found only after the item moved, and the coins are paid then.
-            if (RunPileInsert(scripts, pile.Entity, SessionEventKinds.PlayerEntity, npcTriggerer: false, pile.Quantity == total ? npc : null, probe: true) is { Failure: not GameSessionFailure.None } probe) return RejectItem(probe.Failure);
-            if (scripts is null && FreshHeroGoldScripted()) return RejectItem(GameSessionFailure.ItemScriptUnsupported);
-            if (_inventory.Gold + total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
-            if (pile.Quantity == total ? !_durability.Records.ContainsKey(pile.Entity) && _durability.Count >= _limits.MaxDurabilityRecords
-                : !_inventory.Piles.ContainsKey(pile.Entity) && GoldRecordCount >= _limits.MaxGoldRecords) return RejectItem(GameSessionFailure.BudgetExceeded);
-        }
-        var into = container ?? npc;
-        var kind = container is null ? SessionHolderKind.Npc : SessionHolderKind.Container;
-        var moved = stack ? GiveAmmoTo(into, kind, item, count, newStackKind, npcInsert, scripts) : GiveItemTo(into, kind, item, npcInsert, identify, triggers, scripts, slotWearer, slotPoints, cell);
-        // ARC-SCRIPT-2827: the merchant's transfer script declined the item (DeclinedBy): it stays with the hero and nothing is paid. ARC-SCRIPT-2911: a new stack whose get script skipped the default (DeclinedBy = Get, Changed) lies on the
-        // ground and the original's call reports success, so the units are paid for.
-        if (moved.Disposition != GameSessionDisposition.Changed || moved.DeclinedBy is { } declined && declined != SessionScriptPoint.Get || total == 0) return moved;
-        var paid = TakeGoldFrom(Version, npc, (int)total, null, scripts, salePayment: true);
-        return paid.Disposition == GameSessionDisposition.Changed
-            ? moved with { Failure = moved.Failure != GameSessionFailure.None ? moved.Failure : paid.Failure, Version = Version, InsertScript = paid.InsertScript ?? moved.InsertScript, Scripts = [.. moved.Scripts, .. paid.Scripts], Messages = [.. moved.Messages, .. paid.Messages] }
-            : paid with { Item = moved.Item, ItemSpells = moved.ItemSpells, Version = Version, Scripts = moved.Scripts, InsertScript = moved.InsertScript, Messages = moved.Messages };
-    }
+        _trades.BarterSell(expected, npc, item, count, unitPrice, newStackKind, npcInsert, container, identify, scripts, cell);
 
     /// <summary>
     /// ARC-UI-2138 (0x575360 → 0x5788C0 → 0x578EA0 with the location 1000 + slot, executor 0x461810 → 0x461CA0 → 0x466640, ledger IW35, BW5): the hero's item, worn or in its pack, is sold onto a slot of the merchant's doll and the merchant
@@ -418,7 +285,7 @@ public sealed partial class GameSessionOwner
         InventoryMutationResult result;
         try
         {
-            result = SellCore(expected, npc, item, 1, unitPrice, newStackKind, npcInsert, null, identify, scripts,
+            result = _trades.SellCore(expected, npc, item, 1, unitPrice, newStackKind, npcInsert, null, identify, scripts,
                 points.Count > 0 ? new NpcWearer(npc, npcWearer!.Target, NpcStatsOverSheet(npc, npcWearer.Stored)) : null, points, triggers);
         }
         catch
@@ -443,8 +310,24 @@ public sealed partial class GameSessionOwner
         return result;
     }
 
-    private static bool ValidContainer(string? container, string npc) => container is null ||
-        SessionValidation.Entity(container) && !container.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal) && container != npc;
+    // What the trades ask back.
+    DurabilityDomain IBarterPort.Durability => _durability;
+    int IBarterPort.GoldRecordCount => GoldRecordCount;
+    InventoryMutationResult IBarterPort.TakeItem(string npc, string item, SessionInsertCheck check, ISessionItemScriptHost? scripts, bool worn, SessionNpcWieldScripts? npcWearer) =>
+        TakeItemFromNpc(Version, npc, item, check, scripts, unwield: worn, npcWearer: npcWearer);
+    InventoryMutationResult IBarterPort.TakeUnits(string npc, string stack, int count, SessionItemKind newStackKind, SessionInsertCheck check, ISessionItemScriptHost? scripts) =>
+        TakeAmmoFromNpc(Version, npc, stack, count, newStackKind, check, scripts);
+    InventoryMutationResult IBarterPort.TakeFromContainer(string container, string item, bool stack, int count, SessionItemKind newStackKind, SessionInsertCheck check, ISessionItemScriptHost? scripts) =>
+        TakeFromContainer(container, item, stack, count, newStackKind, check, scripts);
+    InventoryMutationResult IBarterPort.GiveItemTo(string holder, SessionHolderKind kind, string item, SessionInsertCheck check, bool identify, ISessionItemTriggers? triggers, ISessionItemScriptHost? scripts,
+        NpcWearer? slotWearer, IReadOnlyList<int>? slotPoints, int? cell) => GiveItemTo(holder, kind, item, check, identify, triggers, scripts, slotWearer, slotPoints, cell);
+    InventoryMutationResult IBarterPort.GiveUnitsTo(string holder, SessionHolderKind kind, string stack, int count, SessionItemKind newStackKind, SessionInsertCheck check, ISessionItemScriptHost? scripts) =>
+        GiveAmmoTo(holder, kind, stack, count, newStackKind, check, scripts);
+    InventoryMutationResult IBarterPort.PayNpc(string npc, int coins, SessionItemKind pileKind, SessionInsertCheck check, ISessionItemScriptHost? scripts) => GiveGoldToNpc(Version, npc, coins, pileKind, check, scripts);
+    InventoryMutationResult IBarterPort.PayHero(string npc, int coins, ISessionItemScriptHost? scripts) => TakeGoldFrom(Version, npc, coins, null, scripts, salePayment: true);
+    GameSessionFailure IBarterPort.PaymentScriptRefusal(ISessionItemScriptHost? scripts, string pile, string? emptied) =>
+        RunPileInsert(scripts, pile, SessionEventKinds.PlayerEntity, npcTriggerer: false, emptied, probe: true) is { Failure: not GameSessionFailure.None } probe ? probe.Failure
+            : scripts is null && FreshHeroGoldScripted() ? GameSessionFailure.ItemScriptUnsupported : GameSessionFailure.None;
 
     // ARC-WORLD-090: an item or units of a stack out of the container's current list to the hero (TakeItemFromNpc's and TakeAmmoFromNpc's
     // rules with the container as holder).

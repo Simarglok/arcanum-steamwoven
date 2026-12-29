@@ -77,7 +77,7 @@ public sealed partial class GameSessionOwner
             move = won && bet.NewStackKind.Type == SessionItemType.Gold ? TakeGoldFromNpc(Version, bet.Npc, bet.Count, bet.Item, scripts)
                 : won ? BarterBuy(Version, bet.Npc, bet.Item, bet.Count, 0, bet.NewStackKind, bet.PileKind, heroInsert, npcInsert, scripts, bet.Container,
                 wornItem: bet.WornItem, npcWearer: bet.NpcWearer)
-                : PayForStakedItem(bet.Npc, bet.Item, bet.Count, bet.UnitPrice, bet.PileKind, npcInsert, bet.Container);
+                : _trades.PayForStakedItem(bet.Npc, bet.Item, bet.Count, bet.UnitPrice, bet.PileKind, npcInsert, bet.Container);
         }
         catch { PutBack(); throw; }
         if (move.Disposition != GameSessionDisposition.Changed)

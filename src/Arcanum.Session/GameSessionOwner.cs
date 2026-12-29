@@ -72,6 +72,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly MapPileDecay _mapPiles;
     private readonly StaleGoldHandles _staleGold;
     private readonly HolderStocks _stocks;
+    private readonly BarterTrades _trades;
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
@@ -101,6 +102,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _mapPiles = new(_core, inventory, this);
         _staleGold = new(_core, inventory, Dropped);
         _stocks = new(_core, inventory, party, _staleGold, this);
+        _trades = new(_core, hero, inventory, _stocks, limits, this);
         _restockPlans = new(inventory, hero, limits, this);
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
