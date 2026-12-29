@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
@@ -186,7 +187,8 @@ public sealed class PadHudTests
     [TestMethod]
     public void The_hud_stands_with_the_world_and_a_choice_of_a_target_and_not_behind_a_window()
     {
-        var stack = new PadStack(PadOriginalPage.Pages(() => { }, new PadPageFrame(new NoPages())));
+        var port = new PadWorldPageTests.Port();
+        var stack = new PadStack(PadOriginalPage.Pages(() => { }, new PadPageFrame(new NoPages()), new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt)));
         Assert.IsTrue(stack.ShowsHud);
         stack.Open(new TestPage(new PadLayer("menu")));
         Assert.IsTrue(stack.ShowsHud, "under a layer that leaves the world in view");

@@ -1,70 +1,325 @@
+using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Goals;
+using Arcanum.World;
 
 namespace Arcanum.Presentation.Tests.Pad;
 
+/// <summary>The world with the pad, played by a simulated one: the plate of the target, its word, A, the D-pad and B.</summary>
 [TestClass]
 public sealed class PadWorldPageTests
 {
-    private sealed class World : IPadWorldHost
+    private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string('b', 64), 100);
+
+    internal sealed class Port : IPadWorldPort, IPadWorldHost
     {
-        public List<string> Done { get; } = [];
-        public PadGait Gait { get; } = new();
-        public PadGaitChoice Choice { get; set; }
+        public readonly List<string> Done = [];
+        public PadStack? Stack;
+        public PadWorldPage? Page;
+        public PadWorldTarget? Target { get; set; } = Shown("Virgil");
+        public PadTargetWord Word { get; set; } = new("Talk", true);
+        public bool HasOthers { get; set; }
+        public bool HeroWalks { get; set; }
+        public bool AttacksNoFoe { get; set; }
+        public IReadOnlyList<PadBox> KeepInView { get; set; } = [];
+        public PadBox Free { get; set; } = new(96, 54, 1728, 912);
+        public GlyphFamily Family => GlyphFamily.Xbox;
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public void Prowl() => Done.Add("prowl");
         public void NextZoom() => Done.Add("zoom");
         public void CentreView() => Done.Add("centre");
-        public PadStack Stack() => new(PadOriginalPage.Pages(() => Done.Add("leave"), null, new PadWorldPage(this, Gait, () => Choice)));
+        public void Press() => Done.Add("press");
+        public void Step(int by) => Done.Add(by > 0 ? "next" : "previous");
+        public void Drop() { Done.Add("drop"); Target = null; }
+        public void StopHero() { Done.Add("stop"); HeroWalks = false; }
+        public void Ask(bool open)
+        {
+            if (!open) { Stack!.Close(Page!.Question.Layer.Id); return; }
+            Stack!.Open(Page!.Question); Stack.SetFocus(PadQuestionPage.Second);
+        }
+    }
+
+    private static PadWorldTarget Shown(string name, params (string, string)[] lines) => new(Key(1), name, lines, new(930, 460, 60, 130), new(910, 560, 100, 50));
+
+    private static (Port Port, PadDriver Pad) World(PadHoldMode holds = PadHoldMode.Hold)
+    {
+        var port = new Port();
+        port.Page = new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt);
+        port.Stack = new PadStack(PadOriginalPage.Pages(() => { }, null, port.Page));
+        // A pad that is just taken in hand presses nothing until it was seen at rest.
+        return (port, new PadDriver(port.Stack, holds).Wait(.1));
+    }
+
+    // A acts when it is let go, so a page may open under the finger; and what was pressed on the page does nothing in the world.
+    [TestMethod]
+    public void A_held_while_a_page_opens_or_closes_does_nothing_in_the_world()
+    {
+        var port = new Port();
+        port.Page = new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt);
+        port.Stack = new PadStack(PadOriginalPage.Pages(() => { }, null, port.Page, new TestPage(new PadLayer("page") { CoversWorld = true }))) { OpenPages = () => port.Stack!.Follow("page") };
+        var pad = new PadDriver(port.Stack).Wait(.1);
+        Assert.IsTrue(port.Stack.ShowsHud);
+        pad.Down(ControllerButtons.A).Wait(.05).Press(ControllerButtons.View);
+        Assert.AreEqual(("page", false), (pad.Top, port.Stack.ShowsHud), "View opens the pages while a target is marked");
+        pad.Up(ControllerButtons.A).Wait(.1);
+        pad.Down(ControllerButtons.A).Wait(.05);
+        port.Stack.Follow(PadLayer.World);
+        pad.Wait(.05).Up(ControllerButtons.A).Wait(.1);
+        Assert.AreEqual(0, port.Done.Count, string.Join(",", port.Done));
+        Assert.IsTrue(port.Stack.ShowsHud && port.Stack.Top == port.Page, "the target and the HUD are back");
+        pad.Press(ControllerButtons.A);
+        CollectionAssert.AreEqual(new[] { "press" }, port.Done);
+    }
+
+    private static PadElement? Part(Port port, string id) => port.Page!.Elements().FirstOrDefault(element => element.Id == id);
+
+    // A bed with somebody in it: the press strikes the sleeper, so the question names him.
+    [TestMethod]
+    public void An_attack_on_a_bed_asks_about_the_sleeper()
+    {
+        var (port, pad) = World();
+        (port.Target, port.Word, port.AttacksNoFoe) = (Shown("Bed") with { Person = false }, new("Attack", true), true);
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual(0, port.Done.Count);
+        Assert.IsTrue(port.Page!.Question.Elements().Any(element => element.Text == "The one who sleeps here is no foe of yours."));
+    }
+
+    // A press that does nothing and has no reason to tell: the click rules answer so at a plain thing.
+    [TestMethod]
+    public void A_target_without_a_word_still_has_its_name()
+    {
+        var (port, pad) = World();
+        port.Word = default;
+        Assert.AreEqual("Virgil", Part(port, "name")!.Text);
+        Assert.IsNull(Part(port, "word"));
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual(0, port.Done.Count);
     }
 
     [TestMethod]
-    public void The_sticks_pressed_prowl_zoom_and_centre()
+    public void The_target_has_its_name_the_word_of_A_the_lines_and_a_mark()
     {
-        var world = new World();
-        var pad = new PadDriver(world.Stack());
-        pad.Wait(.1).Press(ControllerButtons.L3, ControllerButtons.R3);
-        CollectionAssert.AreEqual(new[] { "prowl", "zoom" }, world.Done);
-        pad.Hold(ControllerButtons.R3, .6);
-        CollectionAssert.AreEqual(new[] { "prowl", "zoom", "centre" }, world.Done, "held it centres and does not zoom at the release");
+        var (port, pad) = World();
+        port.Target = Shown("Virgil", ("Reaction: 60 (Amiable)", "Level: 1"), ("Health", "100%"));
+        Assert.AreEqual("Virgil", Part(port, "name")!.Text);
+        Assert.AreEqual(("Talk", ControllerButtons.A, false), (Part(port, "word")!.Text, Part(port, "word")!.Button, Part(port, "word")!.Grey));
+        Assert.AreEqual(("Reaction: 60 (Amiable)", "Level: 1"), (Part(port, "line 1")!.Text, Part(port, "line 1")!.Detail));
+        Assert.IsTrue(Part(port, "look")!.Box.Y >= Part(port, "name")!.Box.Bottom, "the lines stand under the name");
+        Assert.AreEqual(port.Target.Ground, Part(port, "mark")!.Box);
+        Assert.AreEqual("A Talk, B Drop target", pad.Prompts);
+        Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(port.Page!)));
+        var marks = PadPicture.Draw(port.Stack!, GlyphFamily.Xbox, PadHoldMode.Hold, port.Measure);
+        Assert.AreEqual(2, marks.Count(mark => mark.Kind == PadMarkKind.Ring), "light on dark");
+        Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Cover), "the world stays in view");
+        Assert.IsFalse(marks.Any(mark => mark.Text.EndsWith('…')), "nothing is cut: " + string.Join("|", marks.Select(mark => mark.Text)));
     }
 
     [TestMethod]
-    public void With_the_switch_the_left_stick_changes_the_gait_and_does_not_prowl()
+    public void A_name_the_script_keeps_silent_is_not_shown_and_A_still_says_what_it_does()
     {
-        var world = new World { Choice = PadGaitChoice.Switch };
-        new PadDriver(world.Stack()).Wait(.1).Press(ControllerButtons.L3);
-        Assert.AreEqual(0, world.Done.Count);
-        Assert.IsTrue(world.Gait.Runs(.3, PadGaitChoice.Switch));
+        var (port, _) = World();
+        port.Target = Shown("");
+        Assert.IsNull(Part(port, "name"));
+        Assert.AreEqual("Talk", Part(port, "word")!.Text);
+        port.Target = null;
+        Assert.AreEqual(0, port.Page!.Elements().Count);
     }
 
     [TestMethod]
-    public void With_holds_on_toggle_a_press_of_the_right_stick_zooms_at_once()
+    public void A_acts_when_it_is_let_go_and_only_then()
     {
-        var world = new World();
-        new PadDriver(world.Stack(), PadHoldMode.Toggle).Wait(.1).Hold(ControllerButtons.R3, .6);
-        CollectionAssert.AreEqual(new[] { "zoom" }, world.Done);
+        var (port, pad) = World();
+        pad.Down(ControllerButtons.A).Wait(2);
+        Assert.AreEqual(0, port.Done.Count, "however long it is held");
+        Assert.IsTrue(port.Stack!.Prompts(GlyphFamily.Xbox).All(prompt => prompt.Held == 0), "nothing fills, as nothing is held for");
+        pad.Up(ControllerButtons.A);
+        CollectionAssert.AreEqual(new[] { "press" }, port.Done);
+        // The target goes while the button is down.
+        port.Done.Clear();
+        pad.Down(ControllerButtons.A);
+        port.Target = null;
+        pad.Wait(.1).Up(ControllerButtons.A).Wait(.1);
+        Assert.AreEqual(0, port.Done.Count, string.Join(",", port.Done));
+        var (at, toggled) = World(PadHoldMode.Toggle);
+        toggled.Down(ControllerButtons.A);
+        CollectionAssert.AreEqual(new[] { "press" }, at.Done, "with Pad Holds on Toggle at the press");
     }
 
     [TestMethod]
-    public void The_original_keeps_the_other_buttons_and_no_prompt_names_the_sticks()
+    public void What_A_cannot_do_is_said_in_grey_and_not_pressed()
     {
-        var world = new World();
-        var pad = new PadDriver(world.Stack());
-        pad.Wait(.1).Press(ControllerButtons.A, ControllerButtons.B, ControllerButtons.X, ControllerButtons.Y);
-        Assert.AreEqual(0, world.Done.Count);
-        Assert.IsTrue(pad.Stack.LeavesInputToOriginal);
-        Assert.IsFalse(pad.Stack.TakesBack);
-        Assert.AreEqual("", pad.Prompts);
+        var (port, pad) = World();
+        port.Word = PadTargetWords.Of(new(ObjectPressBranch.Attack, Refusal: ObjectPressRefusal.CompanionWithoutLeftAlt));
+        var word = Part(port, "word")!;
+        Assert.AreEqual(("a companion, no attack", true, ControllerButtons.None), (word.Text, word.Grey, word.Button));
+        Assert.AreEqual("B Drop target", pad.Prompts);
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual(0, port.Done.Count);
     }
 
     [TestMethod]
-    public void A_window_over_the_world_takes_the_sticks_away()
+    public void Left_and_right_go_through_the_targets_and_B_stops_the_hero_before_it_drops_one()
     {
-        var world = new World();
-        var pad = new PadDriver(world.Stack());
-        pad.Stack.Follow(PadPages.OutsidePanel);
-        pad.Wait(.1).Press(ControllerButtons.L3, ControllerButtons.R3);
-        Assert.AreEqual(0, world.Done.Count);
+        var (port, pad) = World();
+        pad.Press(ControllerButtons.DpadRight);
+        Assert.AreEqual(0, port.Done.Count, "nobody else is near");
+        (port.HasOthers, port.HeroWalks) = (true, true);
+        Assert.AreEqual("A Talk, B Stop, D-pad Left Previous, D-pad Right Next", pad.Prompts);
+        pad.Press(ControllerButtons.DpadRight, ControllerButtons.DpadLeft, ControllerButtons.B, ControllerButtons.B, ControllerButtons.B);
+        CollectionAssert.AreEqual(new[] { "next", "previous", "stop", "drop" }, port.Done, string.Join(",", port.Done));
+    }
+
+    [TestMethod]
+    public void An_attack_on_somebody_who_is_no_foe_is_asked_first_and_the_harmless_answer_has_the_focus()
+    {
+        var (port, pad) = World();
+        (port.Word, port.AttacksNoFoe) = (new("Attack", true), true);
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual((0, port.Page!.Question.Layer.Id, PadQuestionPage.Second), (port.Done.Count, pad.Top, port.Stack!.Focus!));
+        Assert.IsTrue(port.Stack!.StopsWorld);
+        Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(port.Page.Question)));
+        pad.Press(ControllerButtons.A);
+        Assert.AreEqual((0, PadLayer.World), (port.Done.Count, pad.Top), "let be");
+        pad.Press(ControllerButtons.A, ControllerButtons.B);
+        Assert.AreEqual((0, PadLayer.World), (port.Done.Count, pad.Top), "B lets be too, and drops no target");
+        pad.Press(ControllerButtons.A, ControllerButtons.DpadLeft, ControllerButtons.A);
+        CollectionAssert.AreEqual(new[] { "press" }, port.Done, string.Join(",", port.Done));
+        Assert.AreEqual(PadLayer.World, pad.Top);
+    }
+
+    [TestMethod]
+    public void The_lines_are_those_of_the_hover_window()
+    {
+        var critter = new AreaMessageEntry(AreaMessageKind.Object, "Virgil") { SecondLine = "Reaction: 60", SecondValue = "Level: 1", CombatPanel = new(45, 0, "To Hit:") };
+        CollectionAssert.AreEqual(new[] { ("To Hit:", "45%"), ("Reaction: 60", "Level: 1"), ("Health", "20/40"), ("Fatigue", "30/30") }, PadWorldPage.Lines(critter, (new(20, 40, 30, 30, 0), true)).ToArray());
+        CollectionAssert.AreEqual(new[] { ("Reaction: 60", "Level: 1"), ("Health", "50%"), ("Fatigue", "100%") },
+            PadWorldPage.Lines(critter with { CombatPanel = null }, (new(20, 40, 30, 30, 0), false)).ToArray(), "a stranger's in percent, as the game shows them");
+        CollectionAssert.AreEqual(new[] { ("Locked", "10/10") }, PadWorldPage.Lines(new(AreaMessageKind.Object, "Chest", "Locked") { Value = "10/10" }, null).ToArray());
+        Assert.AreEqual(0, PadWorldPage.Lines(new(AreaMessageKind.Object, "Tree"), null).Count);
+    }
+}
+
+/// <summary>The word of A against what the press then does, over every kind of target, in combat mode and out of it.</summary>
+[TestClass]
+public sealed class PadTargetWordsTests
+{
+    private static readonly AreaObjectKey Thing = new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, 1, 100L, new string('b', 64), 100);
+    private static AreaObjectRecord Row => new(Thing, 0, 16, 1, "p", "p", "r", "s", AreaScope.Core, null, 5, 5, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [], [], true, true, true);
+
+    // One target of the world as the press sees it. Each branch builds the goal the click rules give for its facts and writes down its name.
+    private sealed class World : IObjectPressPort
+    {
+        public string? Speaker, Trigger, Door, Item, Did;
+        public HeroClickTarget Kind;
+        public bool Dead, Companion, Attacks, Closed, Combat, Throwing;
+        public bool Creature => Kind == HeroClickTarget.Critter;
+
+        public bool Stands(AreaObjectKey key) => true;
+        public bool HeroActing => true;
+        public (bool BodyOfAir, bool Polymorphed) HeroForm => default;
+        public bool CombatMap => true;
+        public bool HeroInCombatMode => Combat;
+        public AreaCombatTarget? Foe(AreaObjectKey key) => Creature ? new("npc:1", Row, Dead, Companion, new(default, (SessionCritterCombat)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(SessionCritterCombat)))) : null;
+        public bool EntersCombatMode(AreaObjectKey key, ObjectPressKeys keys) => Attacks && !Combat && !Dead;
+        public AreaHeroObjectClick ThingAttack(AreaObjectKey key) => new(Kind is HeroClickTarget.Portal or HeroClickTarget.Container or HeroClickTarget.Scenery ? AreaHeroObjectClickKind.Attack : AreaHeroObjectClickKind.NotAttack);
+        public bool ThrowsByDefault => Throwing;
+        public string? TalkTarget(AreaObjectKey key) => Speaker;
+        public string? UseTarget(AreaObjectKey key) => Trigger;
+        public bool ExitClosed(AreaObjectKey key) => Closed;
+        public string? DoorTarget(AreaObjectKey key) => Door;
+        public string? InventoryTarget(AreaObjectKey key) => Item;
+        public HeroClickFacts ClickFacts(string target, bool alt, bool shift) => new(true, false, false, false, Combat, Kind, TargetDead: Dead, Alt: alt, Shift: shift);
+        public bool WorldHoldsPress() => false;
+        public bool ChoiceHoldsPress() => false;
+        public void EndDoorWalk() { }
+        public bool EnterCombatMode(AreaObjectKey key, ObjectPressKeys keys) => EntersCombatMode(key, keys) && (Combat = true);
+        public bool AnotherHasTheTurn => false;
+        public void WaitForTurn() { }
+        // As the client's own: a corpse with Alt goes on, a companion is refused without the left Alt, a thing is attacked with Alt.
+        public bool Attack(AreaObjectKey key, ObjectPressKeys keys)
+        {
+            if (!Combat) return false;
+            if (!Creature) { if (!keys.Alt || ThingAttack(key).Kind == AreaHeroObjectClickKind.NotAttack) return false; Did = "Attack"; return true; }
+            if (Dead) return !keys.Alt;
+            if (!Companion || keys.LeftAlt) Did = Throwing ? "Throw" : "Attack";
+            return true;
+        }
+        public void EndAttack() { }
+        private bool Goal(string? name, bool alt, string did)
+        {
+            if (name is null) return false;
+            if (HeroClickRules.Decide(ClickFacts(name, alt, false)).Goal is var goal and not HeroClickGoal.None) Did = goal == HeroClickGoal.Pickup ? "Take" : did;
+            return Did is not null || did != "Talk";
+        }
+        public bool Talk(AreaObjectKey key, ObjectPressKeys keys) => Goal(Speaker, false, "Talk");
+        public bool Use(AreaObjectKey key, ObjectPressKeys keys) => Closed && Trigger is not null || Goal(Trigger, false, "Use");
+        public bool UseDoor(AreaObjectKey key, ObjectPressKeys keys) => Goal(Door, keys.Alt && Combat, "Open");
+        public bool TakeOrSearch(AreaObjectKey key, ObjectPressKeys keys, out bool atOnce) { atOnce = false; return Goal(Item, keys.Alt, Dead ? "Search" : "Open"); }
+        public void SetApproachGait() { }
+    }
+
+    private static World Of(string kind) => kind switch
+    {
+        "talker" => new() { Speaker = "npc:1", Kind = HeroClickTarget.Critter },
+        "attacker" => new() { Speaker = "npc:1", Kind = HeroClickTarget.Critter, Attacks = true },
+        "thrown at" => new() { Speaker = "npc:1", Kind = HeroClickTarget.Critter, Attacks = true, Throwing = true },
+        "companion" => new() { Speaker = "npc:1", Kind = HeroClickTarget.Critter, Companion = true },
+        "body" => new() { Item = "inv:1", Kind = HeroClickTarget.Critter, Dead = true },
+        "door" => new() { Door = "door:1", Kind = HeroClickTarget.Portal },
+        "chest" => new() { Item = "inv:1", Kind = HeroClickTarget.Container },
+        "thing" => new() { Item = "inv:1", Kind = HeroClickTarget.Item },
+        "exit" => new() { Trigger = "obj:1", Kind = HeroClickTarget.Scenery },
+        "closed exit" => new() { Trigger = "obj:1", Kind = HeroClickTarget.Scenery, Closed = true },
+        _ => new() { Kind = HeroClickTarget.Other },
+    };
+
+    [TestMethod]
+    [DataRow("talker", "Talk", "Attack")]
+    [DataRow("attacker", "Attack", "Attack")]
+    [DataRow("thrown at", "Throw", "Throw")]
+    [DataRow("companion", "Talk", "-a companion, no attack")]
+    [DataRow("body", "Search", "Search")]
+    [DataRow("door", "Open", "Open")]
+    [DataRow("chest", "Open", "Open")]
+    [DataRow("thing", "Take", "Take")]
+    [DataRow("exit", "Use", "Use")]
+    [DataRow("closed exit", "-no way through", "-no way through")]
+    [DataRow("tree", "", "")]
+    public void The_word_is_what_the_press_then_does(string kind, string calm, string combat)
+    {
+        foreach (var (mode, expected) in new[] { (false, calm), (true, combat) })
+        {
+            var world = Of(kind);
+            world.Combat = mode;
+            var press = new AreaObjectPress(world);
+            var keys = PadTargetWords.Keys(mode, world.Dead);
+            Assert.AreEqual(new ObjectPressKeys(Alt: mode && kind == "body"), keys, $"{kind}: Alt goes only with the press on the dead in combat mode");
+            var word = PadTargetWords.Of(press.WouldDo(Thing, keys), world.Dead ? PadTargetThing.Body : PadTargetThing.Other);
+            Assert.AreEqual(expected.StartsWith('-') ? new PadTargetWord(expected[1..], false) : expected.Length == 0 ? default : new PadTargetWord(expected, true), word, $"{kind}, combat mode {mode}");
+            press.PressByKey(Thing, keys);
+            Assert.AreEqual(word.Acts ? word.Text : null, world.Did, $"{kind}, combat mode {mode}: the press does what the word says");
+        }
+    }
+
+    [TestMethod]
+    public void What_holds_every_press_back_comes_before_what_the_press_would_do()
+    {
+        ObjectPressAnswer talk = new(ObjectPressBranch.Talk, HeroClickGoal.Talk);
+        Assert.AreEqual(new("Talk", true), PadTargetWords.Now(false, false, talk));
+        Assert.AreEqual(new("not your turn", false), PadTargetWords.Now(false, true, talk));
+        Assert.AreEqual(new("not now", false), PadTargetWords.Now(true, true, talk));
+    }
+
+    [TestMethod]
+    public void Every_goal_and_every_refusal_has_a_word_and_an_open_door_closes()
+    {
+        Assert.AreEqual(new("Close", true), PadTargetWords.Of(new(ObjectPressBranch.Door, HeroClickGoal.UseObject), PadTargetThing.OpenDoor));
+        foreach (var goal in Enum.GetValues<HeroClickGoal>().Where(goal => goal != HeroClickGoal.None))
+            Assert.IsTrue(PadTargetWords.Of(new(ObjectPressBranch.Use, goal)) is { Acts: true, Text.Length: > 0 }, goal.ToString());
+        foreach (var refusal in Enum.GetValues<ObjectPressRefusal>().Where(refusal => refusal != ObjectPressRefusal.None))
+            Assert.IsTrue(PadTargetWords.Of(new(ObjectPressBranch.Use, Refusal: refusal)) is { Acts: false, Text: not "not now" and { Length: > 0 } }, refusal.ToString());
     }
 }

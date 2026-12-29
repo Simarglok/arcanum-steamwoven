@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
             SelectSimulatedPadForSelfTest();
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
-            Require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal) && !Drawn(), $"the world has no layer yet: '{PromptStripForSelfTest}'");
+            Require(PromptStripForSelfTest.Length == 0 && Drawn() && _pad.Layers.Top is PadWorldPage, $"the world has its layer: '{PromptStripForSelfTest}'");
             await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
@@ -223,7 +223,7 @@ public partial class ViewerToolsApp
 
             // Without the window's focus nothing is pressed, and a screen that changes takes the layer away.
             _worldFocused = false; EndInventory(); await frames(2);
-            require(!drawn() && _pad.Hud.Stands, $"{look}: the layer went with its screen while the window had no focus");
+            require(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the layer went with its screen while the window had no focus");
             _worldFocused = true; OpenInventory(); await frames(2);
             _pad.Layers.Open(page); await press(JoyButton.LeftStick);
 

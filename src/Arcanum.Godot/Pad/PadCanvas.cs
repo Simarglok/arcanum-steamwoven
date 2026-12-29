@@ -56,10 +56,11 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     /// <summary>Shows the layers as they are now.</summary>
     /// <param name="opacity">Less than 1 while a rest darkens the screen.</param>
-    public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
+    /// <param name="lineFrom">Where the line of prompts is free from: the HUD stands at its left end.</param>
+    public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity, double lineFrom)
     {
         var resized = Fit();
-        var marks = PadPicture.Draw(layers, family, holds, Measure);
+        var marks = PadPicture.Draw(layers, family, holds, Measure, lineFrom);
         Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
@@ -174,6 +175,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Sign: Sign(mark, colour); break;
                 case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Ring: Ring(mark, colour); break;
             }
         }
     }
@@ -192,6 +194,21 @@ internal sealed partial class PadCanvas : CanvasLayer
         style.SetBorderWidthAll(width);
         style.SetCornerRadiusAll((int)Math.Round(Length(radius)));
         _view.DrawStyleBox(style, box);
+    }
+
+    // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.
+    private void Ring(PadMark mark, Color colour)
+    {
+        const int parts = 48;
+        const double open = 1.0;
+        var (x, y, a, b) = (_place.X + mark.Box.CentreX * _place.Scale, _place.Y + mark.Box.CentreY * _place.Scale, Length(mark.Box.Width / 2), Length(mark.Box.Height / 2));
+        var points = new Vector2[parts + 1];
+        for (var i = 0; i <= parts; i++)
+        {
+            var angle = -Math.PI / 2 + open + (2 * Math.PI - 2 * open) * i / parts;
+            points[i] = new((float)(x + a * Math.Cos(angle)), (float)(y + b * Math.Sin(angle)));
+        }
+        _view.DrawPolyline(points, colour, Math.Max(1.5f, Length(mark.Size)), true);
     }
 
     private void Dashes(Rect2 box, Color colour, int width)

@@ -45,25 +45,24 @@ public sealed class PadPages
 }
 
 /// <summary>
-/// The page of a screen that is not built yet, the world among them: the original's picture stands there and takes the presses as it always did, B too. A choice
+/// The page of a screen that is not built yet: the original's picture stands there and takes the presses as it always did, B too. A choice
 /// of a target is no window and knew no way back on the pad, so its page is given one.
 /// </summary>
 /// <param name="canLeave">Whether the window lets B out now; null when it always does.</param>
 /// <param name="leave">Goes back where the original's window does not do it itself.</param>
-/// <param name="rows">What the pad does here beside the original's window; the pages of the frame have its rows.</param>
 /// <param name="frame">The frame of the pages when the screen is one of them: LB, RB and View act over the original's window too.</param>
-public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, PadPageFrame? frame = null, params IReadOnlyList<PromptEntry> rows) : IPadPage
+public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, PadPageFrame? frame = null) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen, frame is null ? rows : PadPageFrame.Rows)
+    public PadLayer Layer { get; } = new(screen, frame is null ? [] : PadPageFrame.Rows)
     {
         OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel, StopsWorld = screen == PadPages.Spells,
         // The choice of a target lies in the world; the pages of the frame need the original's strips or cover the world.
-        ShowsHud = screen == PadLayer.World || leave is not null && frame is null,
+        ShowsHud = leave is not null && frame is null,
     };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
-    public virtual bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
-    public virtual void Do(string action, string? focus) => frame?.Do(action);
+    public bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
+    public void Do(string action, string? focus) => frame?.Do(action);
     public bool GoBack() { leave?.Invoke(); return true; }
 
     /// <summary>The registry with the original's picture for every screen that is not in <paramref name="pages"/>.</summary>
