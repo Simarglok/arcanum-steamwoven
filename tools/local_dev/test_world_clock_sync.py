@@ -42,7 +42,6 @@ HOST_READS = {
     "TerrainViewerAreaPremadeBrowserArt.cs": (2, "load time in the log"),
     "TerrainViewerAreaSaveList.cs": (2, "load time in the log"),
     "TerrainViewerAreaSheetArt.cs": (2, "load time in the log"),
-    "TerrainViewerControllers.cs": (1, "controller input: holds and repeats"),
     "TerrainViewerCursor.cs": (1, "the cursor's animation"),
     "TerrainViewerEvidence.cs": (1, "stamps of the evidence log"),
     "TerrainViewerGameFolder.cs": (5, "bounds of the waits for the launcher window and the monitor move"),
@@ -57,6 +56,7 @@ HOST_READS = {
     "TerrainViewerWorld.cs": (1, "the world clock's fallback where no frame runs"),
     "ViewerAudioBackend.cs": (2, "how long a voice has played and faded"),
     "ViewerCursorItem.cs": (2, "how long a notice stays in the status line"),
+    "ViewerPad.cs": (1, "controller input: holds and repeats"),
     "ViewerSoundMenuMusic.cs": (1, "the menu music's scheduler"),
     "ViewerSoundAreaMusic.cs": (1, "the music's scheduler, which follows playing sound"),
 }

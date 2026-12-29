@@ -246,7 +246,7 @@ The Godot-free parts of §0 live in `src/Arcanum.Input` and are tested in `tests
 
 ## Foundation in the viewer (ARC-GPAD-1374, merged parts)
 
-The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`, the Godot-free `ControllerFoundation` and
+The viewer hosts the core (`src/Arcanum.Godot/Pad/ViewerPad.cs`, the Godot-free `ControllerFoundation` and
 `PromptStrip` in `src/Arcanum.Input`):
 
 - **Scheme selector.** One **Controls** line, the first line of the Options window's page Controls, before the Prompt style ([the page](#pause-holds-and-sticks-arc-gpad-1375)); owner request
@@ -263,7 +263,7 @@ The viewer hosts the core (`src/Arcanum.Godot/Input/TerrainViewerControllers.cs`
   signal (`Input.GetJoyName/GetJoyGuid`), the `SteamDeck` environment variable and the Prompt style line.
 - **Prompt strip.** One line at the bottom of the screen (layer 90, ignores the mouse), empty while the mouse or keyboard is the active
   device, so the original is unchanged (KM-01; no keyboard or mouse glyph is ever in a pad or touch line). With a pad in hand it names the
-  pad family and the scheme ("PlayStation pad - A Direct", "Xbox pad - original controls (Options > Controls)"); with touch the same
+  pad family and the scheme ("PlayStation pad - A Direct, unfinished", "Xbox pad - original controls (Options > Controls)"); with touch the same
   ("Touch - C Touch+pad"). Once a scheme has prompts (`PromptBindings.ForPad/ForTouch`, none built yet: a prompt must never name an input
   that does nothing) the line lists them per context (`Modal` is the bottom line of every window, `Target` the near-target prompt) with the
   glyphs of the pad's family, rebound by the user's remaps (`PromptBindings.Remapped`, by prompt id; no remap setting is wired yet, and
@@ -327,6 +327,21 @@ a pad for A, B and C, the touch screen for C. With the mouse or keyboard in hand
 What a scheme's slice does with it: it gives `PromptBindings.ForPad` its rows; each frame it calls `Controllers.Actions.Update(Controllers.PadBindings, frame,
 Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `Ended` by action id; it moves its cursor by
 `Settings.Preferences.LeftStick.Apply(raw)`; a radial sets `Controllers.RadialOpen`. No scheme has rows yet, so there is nothing to remap and no remap setting.
+
+### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
+
+"A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
+is built and shows no picture of its own yet ([#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639)). All of it but `ViewerPad` is free of Godot, in
+`src/Arcanum.Presentation/Pad`:
+
+- **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
+- **A page is behaviour** (`IPadPage`): what the layer shows (`PadElement`, in units of 1920 × 1080) and what its actions do, through a port of its own. The canvas, the focus and the size check use the same list of elements.
+- **The registry** (`PadPages`) has one page for each screen, by the interface mode. A screen without one shows the original's window with the focus the pad has there today. **A new page or another layout is one entry there.**
+- **The stack** (`PadStack`) follows the interface's mode stack and opens no window itself. Over the screen lie the pad's own layers (a question, a menu). Only the top one takes presses; a press or direction from before
+  it opened does nothing until it is let go. B goes one layer back; in a choice of a target, which knew no way back on the pad, it drops the choice.
+- **The focus** (`PadFocus`) is never lost: when its element goes, the next of the same list takes it. A list in one line goes round at a press, a grid and a held direction do not. Held, it repeats after 400 ms every 100 ms (`PadSteps`).
+- **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
+- **Tests** play the layers with `PadDriver` and measure them by the [rules](../ui/console-interface/rules.md) with `PadLayerCheck` (`tests/Arcanum.Presentation.Tests/Pad`). A new page adds its way and its measuring there.
 
 ## 5. Test protocol (human test)
 

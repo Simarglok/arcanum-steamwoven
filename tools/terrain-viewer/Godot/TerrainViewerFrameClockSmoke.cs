@@ -148,6 +148,7 @@ public partial class ViewerToolsApp
             InventoryKey(Key.I);
             Require(!InventoryOpen, "I closed the inventory again");
             RunPadPauseSmoke(Production, () => tap.Flags.Paused, Require);
+            RunPadLayersSmoke(Require);
             OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay);
             Require(MainMenuOpen && WorldMenuPause, "the Esc menu is open and is the pause source");
             Production(16);

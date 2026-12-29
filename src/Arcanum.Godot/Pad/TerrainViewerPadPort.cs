@@ -1,0 +1,52 @@
+using Arcanum.Input;
+using Arcanum.Presentation.Pad;
+using Arcanum.World;
+using GamepadLab.Core;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+// The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
+public partial class TerrainViewerApp : IViewerPadPort
+{
+    ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
+    bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
+    bool IViewerPadPort.WindowFocused => _worldFocused;
+    void IViewerPadPort.ConnectionChanged(long id, bool connected) => WorldConnectionChanged(id, connected);
+    void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
+    // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
+    string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
+    bool IViewerPadPort.DialogLetsOut => _conversationPanel is { LeaveOffered: true };
+    void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");
+    PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering);
+    bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
+    bool IViewerPadPort.WorldMenuPause => WorldMenuPause;
+    void IViewerPadPort.RecordPadPause(bool on) => RecordPadPause(on);
+    bool IViewerPadPort.WindowOverWorld => !IsWorld || WorldModal;
+    AreaTextFonts? IViewerPadPort.TextFonts() => TextFonts();
+    AreaGameBarPanel? IViewerPadPort.GameBar => _gameBarPanel;
+    bool IViewerPadPort.QuantityAskedInStrip => (_gameBarPanel is { Visible: true } || _barterInShop) && AskingQuantityHost is { Quantity: not null };
+    float IViewerPadPort.RestCover => RestCover;
+    Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
+    void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+
+    private protected ControllerFoundation? _controllers { get => _pad._controllers; set => _pad._controllers = value; }
+    private protected CanvasLayer? _promptLayer => _pad._promptLayer;
+    private protected PanelContainer? _promptPanel => _pad._promptPanel;
+    private protected AreaArtTextBlock? _promptArt => _pad._promptArt;
+    private protected string _promptShown { get => _pad._promptShown; set => _pad._promptShown = value; }
+    private protected AreaTextFonts? _promptFonts { set => _pad._promptFonts = value; }
+    private protected Func<double>? _controllerClockForSelfTest { set => _pad._controllerClockForSelfTest = value; }
+    private protected Func<int, PadIdentity>? _padIdentityForSelfTest { set => _pad._padIdentityForSelfTest = value; }
+    private protected int[]? _hostPadsForSelfTest { get => _pad._hostPadsForSelfTest; set => _pad._hostPadsForSelfTest = value; }
+    private protected ControllerFoundation Controllers => _pad.Controllers;
+    private protected void ConfigureControllers() => _pad.ConfigureControllers();
+    private protected bool PadPauseHeld => _pad.PadPauseHeld;
+    private IEnumerable<int> LivePads() => _pad.LivePads();
+    private protected bool IgnoredHostPadEvent(InputEvent input) => _pad.IgnoredHostPadEvent(input);
+    private void MachinePadConnectionChanged(long id, bool connected) => _pad.MachinePadConnectionChanged(id, connected);
+    private protected void ObserveControllerInput(InputEvent input) => _pad.ObserveControllerInput(input);
+    private protected void SyncControllerPrompts() => _pad.SyncControllerPrompts();
+    private protected void EnsurePromptStrip() => _pad.EnsurePromptStrip();
+}

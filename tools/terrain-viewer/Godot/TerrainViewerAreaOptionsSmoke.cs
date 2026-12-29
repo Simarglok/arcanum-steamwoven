@@ -245,7 +245,7 @@ public partial class ViewerToolsApp
             _padIdentityForSelfTest = _ => new Arcanum.Input.PadIdentity("DualSense Wireless Controller", "030000004c050000e60c000000000000");
             ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = JoyButton.A, Pressed = true });
             clock += .3; await Frames(2);
-            Require(PromptStripForSelfTest == "PlayStation pad - A Direct" && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
+            Require(PromptStripForSelfTest == "PlayStation pad - A Direct, unfinished" && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Options,
                 "a pad in hand shows its family over the open window: " + PromptStripForSelfTest);
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } padCapture)
             {

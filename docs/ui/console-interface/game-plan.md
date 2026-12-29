@@ -1,6 +1,6 @@
 # The gamepad interface in the game: what is there, what is missing, what is built
 
-Part of the [gamepad interface concept](README.md), [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577), 2026-12-29, read in the code of `origin/main` at `607e21b56`. **Nothing here is built.** The owner on 2026-12-28, after playing the
+Part of the [gamepad interface concept](README.md), [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577), 2026-12-29, read in the code of `origin/main` at `607e21b56`. **Built so far: the frame of [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) ([how](../../input/controller-schemes.md#the-gamepad-interface-behind-a-direct-arc-gpad-6592)).** The owner on 2026-12-28, after playing the
 [prototype](prototype.md): «Давай делать в игре по этому прототипу, только не забывай перепроверять что реально есть в игре».
 
 How to read it: every row names the function that does the thing **today**, read in the code. The prototype gives the look and the way of the hand; **where it says something else than the game, the game's rule wins**, and the row says so.
@@ -254,7 +254,8 @@ S, M and L are rough sizes; [#6592](https://github.com/Simarglok/arcanum-steamwo
 
 | Issue | What | Size | After | |
 | --- | --- | --- | --- | --- |
-| [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | Gamepad interface: the frame in code (layers, focus, prompts, canvas, simulated pad) | L | nothing |  |
+| [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) | Gamepad interface: the frame in code (layers, focus, prompts, simulated pad) | L | nothing |  |
+| [#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639) | Gamepad interface: the canvas of the frame, the change by the device in hand, the smoke stage `pad`; cut off #6592 for its size | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592) |  |
 | [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593) | One press on a target by its identity, the same for mouse and gamepad | M | nothing | **alone** |
 | [#6594](https://github.com/Simarglok/arcanum-steamwoven/issues/6594) | What is near the hero: the list, its names and order, and the target he faces | M | nothing |  |
 | [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) | Gamepad: the target in the world, with its name, mark and A | M | [#6592](https://github.com/Simarglok/arcanum-steamwoven/issues/6592), [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593), [#6594](https://github.com/Simarglok/arcanum-steamwoven/issues/6594) |  |

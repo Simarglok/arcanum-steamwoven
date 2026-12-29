@@ -1,0 +1,175 @@
+using Arcanum.Input;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>One prompt: the sign of its button, its word, and for a row with a held action that word and how far the hold is, 0 to 1.</summary>
+/// <param name="Text">Empty when only the held action can act now.</param>
+/// <param name="Lasts">The action lasts while the button is held.</param>
+public sealed record PadPrompt(string Id, string Sign, string Text, string? HeldText = null, double Held = 0, bool Lasts = false)
+{
+    /// <summary>The prompt as plain text.</summary>
+    public string Line => Text.Length == 0 ? $"Hold {Sign} {HeldText}" : $"{(Lasts ? "Hold " : "")}{Sign} {Text}";
+}
+
+/// <summary>
+/// The layers of the pad. The lowest is the page of the screen the game shows now (<see cref="Follow"/>), and over it lie the pad's own layers, such as a
+/// question or a menu of a target. Only the top one takes presses and moves its focus. Which window is open is known to the interface's mode stack alone:
+/// this class follows it and opens or closes none. No Godot, no clock.
+/// </summary>
+public sealed class PadStack
+{
+    /// <summary>The most prompts a layer shows (docs/ui/console-interface/rules.md).</summary>
+    public const int MostPrompts = 5;
+    private const ControllerButtons Directions = ControllerButtons.DpadUp | ControllerButtons.DpadDown | ControllerButtons.DpadLeft | ControllerButtons.DpadRight;
+
+    private readonly PadPages _pages;
+    private readonly List<IPadPage> _own = [];
+    private readonly Dictionary<string, PadFocus> _focus = new(StringComparer.Ordinal);
+    private readonly PadActions _actions = new();
+    private readonly PadSteps _steps = new();
+    private IPadPage _screen;
+    // What the pad held at the end of the last frame; null when that is not known.
+    private PadFrame? _last;
+
+    public PadStack(PadPages pages)
+    {
+        _pages = pages ?? throw new ArgumentNullException(nameof(pages));
+        _screen = pages[PadLayer.World];
+    }
+
+    public IPadPage Top => _own.Count > 0 ? _own[^1] : _screen;
+
+    /// <summary>The layers from the lowest up, as they are drawn.</summary>
+    public IReadOnlyList<IPadPage> Layers => [_screen, .. _own];
+
+    /// <summary>The element that has the focus on the top layer. Every layer keeps its own while others lie over it and after it closed.</summary>
+    public string? Focus => FocusOf(Top).Current;
+
+    /// <summary>A layer of the pad stops the world. A window of the game counts by itself.</summary>
+    public bool StopsWorld => _screen.Layer.StopsWorld || _own.Any(page => page.Layer.StopsWorld);
+
+    /// <summary>The screen on top is the original's and takes the presses itself.</summary>
+    public bool LeavesInputToOriginal => Top.Layer.OriginalWindow;
+
+    /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
+    public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
+
+    /// <summary>The screen the game shows now. Another one takes the pad's own layers of the last one away.</summary>
+    public void Follow(string screen)
+    {
+        if (_screen.Layer.Id == screen) return;
+        _own.Clear();
+        _screen = _pages[screen];
+        Drop();
+    }
+
+    /// <summary>Lays a layer of the pad over the others; the same one twice is one.</summary>
+    public void Open(IPadPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (Layers.Any(open => open.Layer.Id == page.Layer.Id)) return;
+        _own.Add(page);
+        Drop();
+    }
+
+    /// <summary>Takes a layer of the pad away, with those over it.</summary>
+    public void Close(string id)
+    {
+        var at = _own.FindIndex(page => page.Layer.Id == id);
+        if (at < 0) return;
+        _own.RemoveRange(at, _own.Count - at);
+        Drop();
+    }
+
+    /// <summary>B: the top layer goes back by itself or is taken away.</summary>
+    public void GoBack()
+    {
+        if (!Top.GoBack() && _own.Count > 0) Close(_own[^1].Layer.Id);
+    }
+
+    public void SetFocus(string id) => FocusOf(Top).Set(id);
+
+    /// <summary>
+    /// One frame of the client, <paramref name="seconds"/> after the last. When the game shows another screen than before, the presses of the frame belong to the
+    /// old one, whose window has had them: they start nothing on the new one.
+    /// </summary>
+    /// <param name="changes">The pad after each change of its buttons since the last frame.</param>
+    /// <param name="now">The pad now.</param>
+    public void Play(string screen, IReadOnlyList<PadFrame> changes, PadFrame now, PadHoldMode holds, double seconds)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        if (_screen.Layer.Id != screen) { Follow(screen); Changed(); }
+        else
+        {
+            // The time ran before the buttons changed, so a press is not older than its frame.
+            if (_last is { } last) Step(last, holds, seconds);
+            foreach (var frame in changes) Step(frame, holds, 0);
+        }
+        Step(now, holds, 0);
+        _last = now;
+    }
+
+    /// <summary>One state of the pad in hand, <paramref name="seconds"/> after the last. A press acts once, on the layer that was on top when it began.</summary>
+    public void Step(PadFrame frame, PadHoldMode holds, double seconds)
+    {
+        var page = Top;
+        var focus = Shown(page);
+        var rows = Acting(page, focus.Current, holds);
+        _actions.Update(rows.Select(entry => entry.Row), frame, holds, seconds);
+        foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
+        {
+            if (action == PadLayer.Back) GoBack();
+            else page.Do(action, focus.Current);
+            if (!ReferenceEquals(page, Top)) return;
+        }
+        var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
+        if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None) focus.Move(step, again);
+        Shown(page);
+    }
+
+    /// <summary>A row that lasts while its button is held is on.</summary>
+    public bool Active(string action) => _actions.Active(action);
+
+    /// <summary>What was pressed until now starts nothing any more; the layers and their focus stay. For another device in hand.</summary>
+    public void Changed() { _actions.Reset(); _steps.Reset(); _last = null; }
+
+    // The same for another layer, where the next press counts at once.
+    private void Drop() { _actions.Drop(); _steps.Drop(); }
+
+    /// <summary>The prompts of the top layer, from the rows its buttons act by.</summary>
+    public IReadOnlyList<PadPrompt> Prompts(GlyphFamily family, PadHoldMode holds = PadHoldMode.Hold)
+    {
+        var page = Top;
+        var focus = Shown(page).Current;
+        return Acting(page, focus, holds).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+            .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
+                entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
+    }
+
+    // Always the same order: A, X, Y, B, then the others as the layer names them.
+    private static int Order(PromptEntry row) => row.Button switch
+    {
+        ControllerButtons.A => 0, ControllerButtons.X => 1, ControllerButtons.Y => 2, ControllerButtons.B => 3, _ => 4
+    };
+
+    // The rows that can act now, one for each button. Taps is false when only the held action can. A row whose held action cannot act, or need not be held
+    // (Toggle), is a plain one, which acts at the press; one with nothing but its held action lends that to the next plain row on the button.
+    internal static List<(PromptEntry Row, bool Taps)> Acting(IPadPage page, string? focus, PadHoldMode holds)
+    {
+        var acting = new List<(PromptEntry Row, bool Taps)>();
+        foreach (var row in page.Layer.Rows.Entries)
+        {
+            var held = holds == PadHoldMode.Hold && row.HeldId is { } id && page.Can(id, focus);
+            var taps = page.Can(row.Id, focus);
+            if (!taps && !held) continue;
+            var at = acting.FindIndex(entry => entry.Row.SameInput(row));
+            if (at < 0) acting.Add((held ? row : row with { HeldId = null, HeldText = null }, taps));
+            else if (!acting[at].Taps && taps && !row.Hold) acting[at] = (row with { HeldId = acting[at].Row.HeldId, HeldText = acting[at].Row.HeldText }, true);
+        }
+        return acting;
+    }
+
+    private PadFocus Shown(IPadPage page) { var focus = FocusOf(page); focus.Show(page.Elements()); return focus; }
+
+    private PadFocus FocusOf(IPadPage page) => _focus.TryGetValue(page.Layer.Id, out var focus) ? focus : _focus[page.Layer.Id] = new(page.Layer.FirstFocus);
+}

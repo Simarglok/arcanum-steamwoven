@@ -1,0 +1,106 @@
+using Arcanum.Input;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>
+/// One layer of the pad's interface, as data: its rows (button, word, action), its first focus and what it does to the world. Of two rows on one button the
+/// first that can act now takes the press, so a row for a special case stands before the usual one. The behaviour of the actions is in its
+/// <see cref="IPadPage"/>.
+/// </summary>
+public sealed class PadLayer
+{
+    /// <summary>The action of B on every layer but the lowest: one step back. A layer without such a row gets the usual one.</summary>
+    public const string Back = "back";
+    /// <summary>The id of the lowest layer: the world and what the hero can do in it.</summary>
+    public const string World = "world";
+
+    public PadLayer(string id, params IReadOnlyList<PromptEntry> rows)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        ArgumentNullException.ThrowIfNull(rows);
+        Id = id;
+        Rows = new PromptBindings(id == World || rows.Any(row => row.Id == Back) ? rows : [.. rows, Row(Back, "Back", ControllerButtons.B)]);
+        if (Rows.Entries.FirstOrDefault(row => !row.HasPadInput) is { } none) throw new ArgumentException($"the row '{none.Id}' of the layer '{id}' has no button", nameof(rows));
+        if (Rows.Entries.GroupBy(row => row.Id, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice)
+            throw new ArgumentException($"the layer '{id}' has two rows '{twice.Key}'", nameof(rows));
+    }
+
+    public string Id { get; }
+    public PromptBindings Rows { get; }
+
+    /// <summary>The element that has the focus when the layer opens for the first time; null: the first one that takes it.</summary>
+    public string? FirstFocus { get; init; }
+    /// <summary>The layer hides the world and the original's strips behind it.</summary>
+    public bool CoversWorld { get; init; }
+    /// <summary>Real time stands still while the layer is open, as the option Pad Pause allows.</summary>
+    public bool StopsWorld { get; init; }
+    /// <summary>The left stick moves the focus as the D-pad does. Off where the stick walks or moves a mark.</summary>
+    public bool StickMovesFocus { get; init; } = true;
+    /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
+    public bool OriginalWindow { get; init; }
+
+    /// <summary>A row of a layer.</summary>
+    public static PromptEntry Row(string id, string text, ControllerButtons button, string? heldId = null, string? heldText = null) =>
+        new(id, PromptContext.Modal, text, button, HeldId: heldId, HeldText: heldText);
+
+    /// <summary>A row of a layer on a trigger.</summary>
+    public static PromptEntry Row(string id, string text, PromptTrigger trigger, bool hold = false) => new(id, PromptContext.Modal, text, Trigger: trigger, Hold: hold);
+}
+
+/// <summary>A place on the screen, in units of 1920 × 1080.</summary>
+public readonly record struct PadBox(double X, double Y, double Width, double Height)
+{
+    public double Right => X + Width;
+    public double Bottom => Y + Height;
+    public double CentreX => X + Width / 2;
+    public double CentreY => Y + Height / 2;
+}
+
+/// <summary>What an element is; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+public enum PadElementKind { Panel, Label, Entry, Reading, Title }
+
+/// <summary>
+/// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
+/// <paramref name="List"/> hand the focus to each other when one goes.
+/// </summary>
+/// <param name="TextSize">The height of the text in units of 1920 × 1080; 0 without text.</param>
+public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, string Text = "", double TextSize = 0, string? List = null)
+{
+    public bool TakesFocus { get; init; } = Kind == PadElementKind.Entry;
+    /// <summary>The element cannot act now. It still takes the focus, so the player can read why.</summary>
+    public bool Grey { get; init; }
+
+    /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
+    public string? Up { get; init; }
+    public string? Down { get; init; }
+    public string? Left { get; init; }
+    public string? Right { get; init; }
+
+    public string? Neighbour(PadDirection direction) => direction switch
+    {
+        PadDirection.Up => Up, PadDirection.Down => Down, PadDirection.Left => Left, PadDirection.Right => Right, _ => null
+    };
+}
+
+/// <summary>
+/// What one screen shows and what its buttons do. A page asks and orders the game through a port of its own; it never opens or closes a layer of another
+/// page. Everything is asked anew in each frame, so a page keeps no copy of the game.
+/// </summary>
+public interface IPadPage
+{
+    PadLayer Layer { get; }
+
+    IReadOnlyList<PadElement> Elements();
+
+    /// <summary>Whether the action does something now. A row that cannot act is neither shown nor pressed.</summary>
+    /// <param name="action">The id of a row, or its held action.</param>
+    bool Can(string action, string? focus);
+
+    void Do(string action, string? focus);
+
+    /// <summary>The word of a row now; the layer's own unless the action changes with the focus.</summary>
+    string Word(PromptEntry row, string? focus) => row.Text;
+
+    /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
+    bool GoBack() => false;
+}
