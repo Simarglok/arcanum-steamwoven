@@ -61,13 +61,13 @@ public partial class ViewerToolsApp
         }
         Shown();
         // What the script of a thing prints is told while the focus is on it.
-        string? said = null;
-        foreach (var id in layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => element.Id).Append("bag " + things["weapon"]).ToArray())
+        (string Id, string Words)? said = null;
+        foreach (var id in layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => element.Id).ToArray())
         {
-            var last = layers.Notice!();
+            var (last, posted) = (layers.Notice!(), _messageLog.LastPosted);
             await Go(id);
-            require(last is not { Length: > 0 } || layers.Notice!() != last, $"{look}: the words of a thing go with the focus: {id} '{last}'");
-            said = layers.Notice!() is { Length: > 0 } words ? words : said;
+            require(last is not { Length: > 0 } || layers.Notice!() != last || !ReferenceEquals(posted, _messageLog.LastPosted), $"{look}: the words of a thing go with the focus: {id} '{last}'");
+            if (!ReferenceEquals(posted, _messageLog.LastPosted) && layers.Notice!() is { Length: > 0 } words) said ??= (id, words);
         }
         require(said is not null, $"{look}: one of the things has words");
         require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture");
@@ -89,6 +89,14 @@ public partial class ViewerToolsApp
         await Go("worn Weapon"); await press(JoyButton.A);
         states.Add(PadBagState());
         require(session.QueryEquipment().Worn.All(worn => worn.Slot != EquipmentSlot.Weapon), $"{look}: A takes it off: {_inventoryStatus}");
+        // An act, then the focus on a thing with words: the answer stays, the words come after it.
+        var answer = layers.Notice!();
+        await Go("bag " + things["weapon"]); await Go(said!.Value.Id);
+        require(answer is { Length: > 0 } && answer != said.Value.Words && layers.Notice!() == answer, $"{look}: the answer to an act stays: '{answer}' '{layers.Notice!()}'");
+        // The clock of this smoke runs with the presses; the right stick does nothing here.
+        for (var i = 0; i < 20 && layers.Notice!() == answer; i++) await press(JoyButton.RightStick);
+        await frames(2);
+        require(layers.Focus == said.Value.Id && layers.Notice!() == said.Value.Words, $"{look}: then the thing has its words: {layers.Focus} '{layers.Notice!()}'");
         Shown();
         var old = before.Split('|')[1].Split(' ').FirstOrDefault(worn => worn.EndsWith("@Weapon", StringComparison.Ordinal))?.Split('@')[0];
         if (old is not null) WearItem(old, EquipmentSlot.Weapon);
