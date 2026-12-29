@@ -24,6 +24,8 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
     internal const string PresentVariable = "ARC_SELF_TEST_PRESENT";
 
     private bool _unpresented;
+    // The engine's own draws so far, as this frame's process callbacks saw them (a forced draw is not counted there).
+    private int _engineDraws;
 
     internal const string NodeName = "HiddenWindowDrawKeeper";
 
@@ -76,6 +78,7 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
     public override void _Process(double delta)
     {
         if (EngineDraws) return;
+        _engineDraws = Engine.GetFramesDrawn();
         // The engine draws after the frame's process callbacks, deferred calls, timers and tweens, right before the
         // frame's posted C# continuations run; a draw from here would miss the deferred redraws of this frame. The
         // continuations posted earlier in the frame run before this draw, so their changes show one frame early.
@@ -87,6 +90,9 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
     {
         // The engine drew this frame itself if the window could draw again by the time it reached its draw.
         if (EngineDraws) return;
+        // With graphics resources left to release the engine draws the frame, without presenting it, although no window can draw or its render loop is
+        // off. A second draw here would end a FramePostDraw wait begun in the first one before any node had its next update (ARC-DEV-6652).
+        if (Engine.GetFramesDrawn() != _engineDraws) return;
         // No buffer swap: nothing is shown, but the viewports render and frame_post_draw fires.
         RenderingServer.ForceDraw(swapBuffers: false, frameStep: delta);
         ForcedDraws++;

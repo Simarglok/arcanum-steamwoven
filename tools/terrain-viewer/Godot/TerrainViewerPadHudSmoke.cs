@@ -51,7 +51,7 @@ public partial class ViewerToolsApp
         Shows($"Fatigue {life.Fatigue} of {life.MaxFatigue}", "the fatigue of the game");
         Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
         Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
-        Shows($" {((IViewerPadPort)this).HeroCounter(session).Value}", "the counter of the strip");
+        Shows($" {((IViewerPadHudPort)this).HeroCounter(session).Value}", "the counter of the strip");
         require(_floaters is null || _pad.Hud.Canvas!.Layer < _floaters.Layer, $"the texts of the world lie over the HUD: {_pad.Hud.Canvas!.Layer} under {_floaters?.Layer}");
 
         require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 35).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");

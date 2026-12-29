@@ -225,6 +225,11 @@ public partial class ViewerToolsApp
             }
             ToggleCombatMode(); Settle();
 
+            // The world as a whole: the target, the HUD and the pages.
+            talker = await Find("talker", o => o.Key == talker.Key);
+            await PadWorldTogetherAsync(talker.Key, Choose, Send, Frames, Press, Picture, Require);
+            done.Add("world and pages"); Settle();
+
             // A door: opened, it says so.
             var door = await Find("door", o => portals.TryGet(o.Key, out var portal) && portals.Frame(session, portal) == 0 && portals.Decide(session, portal) == AreaPortalUse.Opened);
             await Named("door", door.Key, "Open");

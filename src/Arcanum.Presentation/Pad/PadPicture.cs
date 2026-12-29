@@ -29,6 +29,8 @@ public static class PadPicture
     public static PadBox PromptLine { get; } = new(96, 978, 1728, 48);
     /// <summary>The distance from one line of a text to the next, as a part of its height.</summary>
     public const double LinePitch = 1.45;
+    /// <summary>How high what the pad tells beside the prompts reaches with its two lines.</summary>
+    public static double NoticeTop => PromptLine.Y - PromptText * LinePitch;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
     /// <summary>How far the tail of a plate reaches down.</summary>

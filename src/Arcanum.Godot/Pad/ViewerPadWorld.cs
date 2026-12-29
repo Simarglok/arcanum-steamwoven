@@ -208,10 +208,11 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (client.HeroBody is { } hero) keep.Add(Units(OnView(hero)));
         if (_pad.Hud.Stands) keep.AddRange(_pad.Hud.Elements.Select(element => element.Box));
         KeepInView = keep;
-        // Not over the edge a television hides, nor over the line of prompts.
+        // Not over the edge a television hides, nor over the line of prompts and what is told beside it.
         var free = Units(_view);
         var (left, top) = (Math.Max(free.X, PadPicture.PromptLine.X), Math.Max(free.Y, 54));
-        Free = new(left, top, Math.Min(free.Right, PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, PadPicture.PromptLine.Y) - 12 - top);
+        var bottom = _pad.Layers.Notice?.Invoke() is { Length: > 0 } ? PadPicture.NoticeTop : PadPicture.PromptLine.Y;
+        Free = new(left, top, Math.Min(free.Right, PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, bottom) - 12 - top);
     }
 
     // The body as it is drawn: a moved one before the one of the map's plan.
