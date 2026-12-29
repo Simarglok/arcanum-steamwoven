@@ -1,3 +1,4 @@
+using Arcanum.Data.Objects;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
@@ -5,7 +6,6 @@ using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Travel;
-using Arcanum.Data.Objects;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -33,7 +33,8 @@ public partial class ViewerToolsApp
         { GD.Print($"native-smoke pad-map NONE map={_readyMapName} (needs the open land of the start map)"); return; }
 
         var (settings, focused, simulated, bars, ai, encounters, rules) = (_gameSettings, _worldFocused, _worldFocusSimulationForSelfTest, _gameBarForSelfTest, _aiForSmoke, _encounterHost, session.Rules.Mode);
-        var (clock, skew) = (7000.0, 0L);
+        // A stage before this one may have left the map locked after its encounter, on an area clock that ran ahead.
+        var (clock, skew) = (7000.0, Math.Max(0, WorldMapLockedUntilForSelfTest + 1 - (long)Time.GetTicksMsec()));
         const int pad = SimulatedPadId;
         async Task Frames(int count) { for (var i = 0; i < count; i++) { clock += .02; await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); } }
         async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += .3; await Frames(2); }
@@ -77,6 +78,7 @@ public partial class ViewerToolsApp
             SelectSimulatedPadForSelfTest();
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
+            await Pass();
 
             // Two places a way leads to from here, both far enough for a journey; a third stays unknown.
             var probe = new AreaWorldMap(data, session, new(PcCell().X, PcCell().Y));
@@ -91,6 +93,11 @@ public partial class ViewerToolsApp
             Require(near.Count == 2, "two places can be reached from here");
             foreach (var area in near) session.DiscoverArea(session.Version, area);
             session.ClearLastDiscoveredArea(session.Version);
+
+            // Every place of the installed land fits its row, beside its word and as a point.
+            var room = 540 - 2 * PadPicture.Padding;
+            foreach (var area in data.Areas.Areas.Skip(1))
+                Require(_pad.EnsureCanvas().Measure(area.Name, PadList.TextSize, true) + 14 + _pad.EnsureCanvas().Measure("on the way", PadList.TextSize, true) <= room && _pad.EnsureCanvas().Measure("Point 30: " + area.Name, PadList.TextSize, true) <= room, $"a name of {area.Name.Length} letters fits its row");
 
             // The files of the map are still read: the press waits, says so, and the map opens by itself.
             var reading = new TaskCompletionSource<AreaWorldMapDataLoad>();
@@ -226,7 +233,9 @@ public partial class ViewerToolsApp
             foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 foreach (var hd in new[] { true, false })
                 {
-                    await HdScreenAsync(panel, frames, require, size, HdScreen.Full, hd);
+                    // With HD off the pad has the whole window too, not the 4:3 picture that call would ask for.
+                    await HdScreenAsync(panel, frames, require, size, HdScreen.Full);
+                    if (!hd) { _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd(); await frames(3); }
                     async Task Save(string part)
                     {
                         await frames(4);
