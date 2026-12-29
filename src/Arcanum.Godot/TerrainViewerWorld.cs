@@ -536,7 +536,7 @@ public partial class TerrainViewerApp
         // connected device plus the keyboard.
         var keyboardIntent = WithOriginalScroll(_worldReducer.Reduce(keyboard, context with { AdvanceTime = priorActive is null }, provenance), keyboard, context);
         var intents = new List<IntentFrame> { keyboardIntent };
-        foreach (var raw in controllers) intents.Add(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance));
+        foreach (var raw in controllers) intents.Add(_pad.Sticks(_worldReducer.Reduce(raw, context with { AdvanceTime = raw.DeviceId == priorActive }, provenance)));
         _worldReducer.EndFrame();
         if (priorActive != _worldReducer.ActiveDevice) QuarantineWorld();
         for (var i = 0; i < intents.Count; i++)
@@ -563,8 +563,8 @@ public partial class TerrainViewerApp
         if (!double.IsFinite(pan.X) || !double.IsFinite(pan.Y)) { QuarantineWorld(); return; }
         try
         {
-            AdvanceWorldGrid(actor);
-            var triggerHeld = controllers.Where(raw => raw.DeviceId == active)
+            AdvanceWorldGrid(actor, _pad.StickRuns(intents.Max(intent => intent.StickTilt)));
+            var triggerHeld = context.TriggersZoom && controllers.Where(raw => raw.DeviceId == active)
                 .Any(raw => InputStateReducer.EffectiveTrigger(raw.LeftTrigger) > 0 || InputStateReducer.EffectiveTrigger(raw.RightTrigger) > 0);
             // Zoom-only is neither pan nor a neutral opportunity to arm Manual
             // return. Actor/pan behavior otherwise keeps the existing contract.
@@ -641,7 +641,7 @@ public partial class TerrainViewerApp
         _readyActorInput = input; _readyActorPlan = actor; _readyActor = actor.Current; _readyDiagnosticPlan = plan;
         _canvas!.Publish(plan, _cache);
     }
-    private void AdvanceWorldGrid(Vec2 actor)
+    private void AdvanceWorldGrid(Vec2 actor, bool? stickRuns = null)
     {
         if (_worldActor.Session is not { } session || _readyActorPlan is null || _readyMode is null) return;
         if (ProcessAreaTransition()) return;
@@ -687,7 +687,7 @@ public partial class TerrainViewerApp
         var direction = _worldResetPending || _worldReloadPending || AreaTransferPending || WorldModal || _spellGoal is not null || HeroLyingDown ? null
             : DiagnosticGridActor.Resolve(actor, _worldSettings.InvertActorX, _worldSettings.InvertActorY);
         // ARC-DEV-147: the hero's stick is a held walk of the goal table (ApplyStickWalk), whose steps the route follower takes; the grid actor takes no stick intent, only the route's.
-        if (StickWalksOnTable && session is AreaGridSession stickGrid) { ApplyStickWalk(stickGrid, direction, time); direction = null; }
+        if (StickWalksOnTable && session is AreaGridSession stickGrid) { ApplyStickWalk(stickGrid, direction, stickRuns, time); direction = null; }
         else
         {
             // The stick takes over at once; the click route never fights it.

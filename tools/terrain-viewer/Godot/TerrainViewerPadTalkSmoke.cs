@@ -75,7 +75,7 @@ public partial class ViewerToolsApp
                 }
                 if (!ConversationOpen) ended++;
                 EndConversation(); await frames(2);
-                require(!AnyWindowOpen && !drawn(), $"{look}: the world is back: {StackText()}");
+                require(!AnyWindowOpen && _pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the world is back: {StackText()}");
                 _floaters?.Bubbles.Remove(bubbles);
             }
             require(ended > 0, "an answer of the pad ended a talk");

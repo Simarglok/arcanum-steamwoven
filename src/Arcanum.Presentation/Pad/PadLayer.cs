@@ -36,6 +36,8 @@ public sealed class PadLayer
     public bool CoversWorld { get; init; }
     /// <summary>Real time stands still while the layer is open, as the option Pad Pause allows. What lies behind it is shaded.</summary>
     public bool StopsWorld { get; init; }
+    /// <summary>The values of the hero stand at the edges of the world behind this screen (<see cref="PadHud"/>) and the original's strips do not.</summary>
+    public bool ShowsHud { get; init; }
     /// <summary>The left stick moves the focus as the D-pad does. Off where the stick walks or moves a mark.</summary>
     public bool StickMovesFocus { get; init; } = true;
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
@@ -64,10 +66,10 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double CentreY => Y + Height / 2;
 }
 
-/// <summary>What an element is; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
 public enum PadElementKind
 {
-    Panel, Label, Entry, Reading, Title, Scroll,
+    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring,
     /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
     /// <see cref="PadElement.Ink"/> tints the picture; grey: dim.</summary>
     Thing,
@@ -110,6 +112,10 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public PadBox Thumb { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
     public double? Tail { get; init; }
+
+    /// <summary>How full a gauge is, 0 to 1, and in which colour.</summary>
+    public double Part { get; init; }
+    public PadColour Colour { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }

@@ -17,7 +17,7 @@ public sealed class HeroRequestsTests
         public readonly List<string> Calls = [];
         public HeroFacts Facts() => State;
         public HeroInputOptions Options() => Input;
-        public bool SetWalkTarget(CellCoord tile, bool run, bool held) { Calls.Add($"walk {tile.X},{tile.Y} run={run}{(held ? " held" : "")}"); return !Retargets; }
+        public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows) { Calls.Add($"walk {tile.X},{tile.Y} run={run}{(held ? " held" : "")}{(slows ? " slows" : "")}"); return !Retargets; }
         public void InterruptOrdinary(string why) { Calls.Add("interrupt " + why); if (AfterInterrupt is not null) State = AfterInterrupt(State); }
         public void StartTurn(int rotation) => Calls.Add("turn " + rotation);
         public Func<HeroFacts, HeroFacts>? Restart;
@@ -252,6 +252,18 @@ public sealed class HeroRequestsTests
         hero.Calls.Clear();
         new HeroRequestHost(hero).Apply(new WalkRequest(new(18, 10), false));
         CollectionAssert.AreEqual(new[] { "walk 18,10 run=True" }, hero.Calls, "a plain click is not held");
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public void TheGaitOfTheStickStandsInPlaceOfTheAlwaysRunRule(bool option, bool runs)
+    {
+        var hero = new Hero { Input = new(AlwaysRunOption: option, NumLockRun: option) };
+        Assert.AreEqual(runs, new HeroRequestHost(hero).Apply(new WalkRequest(new(18, 10), Ctrl: false, Held: true, Runs: runs)).Run);
+        CollectionAssert.AreEqual(new[] { runs ? "walk 18,10 run=True held" : "walk 18,10 run=False held slows" }, hero.Calls);
     }
 
     [TestMethod]

@@ -226,7 +226,7 @@ public partial class TerrainViewerApp
     private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _canvas?.AreaHidden?.Contains(key) == true;
 
     /// <summary>The pickup or loot target the pressed object is, if any.</summary>
-    private AreaInventoryTarget? PressedInventoryTarget(AreaObjectKey key) => InventoryActive ? AreaInventoryTargetOf(key) : null;
+    private protected AreaInventoryTarget? PressedInventoryTarget(AreaObjectKey key) => InventoryActive ? AreaInventoryTargetOf(key) : null;
 
     private protected long Chebyshev(AreaObjectRecord row, (long X, long Y) cell)
     {

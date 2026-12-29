@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
     /// away. A refusal is a message (type 4).</summary>
     private void SheetHoverEntry(AreaMessageEntry? entry)
     {
-        if (entry is not null) PostMessage(entry, "sheet hover");
+        if (entry is not null) PostMessage(entry, "sheet hover", ofPointer: true);
         else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
     }
 
@@ -103,7 +103,7 @@ public partial class TerrainViewerApp
 
     private void SheetHover(string? text)
     {
-        if (text is not null) PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "sheet hover");
+        if (text is not null) PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, text), "sheet hover", ofPointer: true);
         else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
     }
 }

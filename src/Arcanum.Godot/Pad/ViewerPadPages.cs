@@ -39,19 +39,25 @@ internal interface IViewerPadPagesHost
 /// <summary>The frame of the pages, the logbook and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
 internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmountPort
 {
-    private readonly ViewerPad _pad;
+    // Set by the pad when it takes the pages as a part of it, before anything is asked.
+    private ViewerPad _pad = null!;
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
 
-    public ViewerPadPages(ViewerPad pad, IViewerPadPagesHost client)
+    public ViewerPadPages(IViewerPadPagesHost client)
     {
-        (_pad, _client) = (pad, client);
+        _client = client;
         (Frame, _amount) = (new(this), new(this));
         _bag = new(client, Frame) { Seconds = () => Seconds };
     }
 
+    internal void PartOf(ViewerPad pad) => _pad = pad;
+
     public PadPageFrame Frame { get; }
+
+    /// <summary>The picture of a thing for the canvas.</summary>
+    public Texture2D? Picture(string item) => _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {

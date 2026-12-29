@@ -48,7 +48,7 @@ public sealed class PadPages
 }
 
 /// <summary>
-/// The page of a screen that is not built yet, the world among them: the original's picture stands there and takes the presses as it always did, B too. A choice
+/// The page of a screen that is not built yet: the original's picture stands there and takes the presses as it always did, B too. A choice
 /// of a target is no window and knew no way back on the pad, so its page is given one.
 /// </summary>
 /// <param name="canLeave">Whether the window lets B out now; null when it always does.</param>
@@ -59,6 +59,8 @@ public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, 
     public PadLayer Layer { get; } = new(screen, frame is null ? [] : PadPageFrame.Rows)
     {
         OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel, StopsWorld = screen == PadPages.Spells,
+        // The choice of a target lies in the world; the pages of the frame need the original's strips or cover the world.
+        ShowsHud = leave is not null && frame is null,
     };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];

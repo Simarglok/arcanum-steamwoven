@@ -81,6 +81,9 @@ public sealed class PadStack : IPadLayers
     /// <summary>The screen on top is the original's and takes the presses itself.</summary>
     public bool LeavesInputToOriginal => Top.Layer.OriginalWindow;
 
+    /// <summary>The values of the hero stand over the world now, also under a layer of the pad that leaves the world in view.</summary>
+    public bool ShowsHud => _screen.Layer.ShowsHud && !_own.Any(page => page.Layer.CoversWorld);
+
     /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
     public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
 
@@ -193,7 +196,7 @@ public sealed class PadStack : IPadLayers
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).Where(entry => !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
             .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }

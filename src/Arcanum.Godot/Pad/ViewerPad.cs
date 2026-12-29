@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IViewerPadPagesHost
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -57,20 +57,32 @@ internal sealed class ViewerPad
     private readonly IViewerPadPort _client;
     private readonly ViewerPadMenu _menu;
     private readonly ViewerPadPages _pages;
+    internal readonly ViewerPadWorld _world;
+    private readonly PadWorldPage _worldPage;
 
-    public ViewerPad(ViewerScene scene, IViewerPadPort client)
+    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadHud hud, ViewerPadPages pages)
     {
-        (_scene, _client) = (scene, client);
+        (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
         _menu = new(client);
-        _pages = new(this, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        _pages.PartOf(this);
+        _world.PartOf(this);
+        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
     }
 
+    private readonly PadGait _gait = new();
+
+    /// <inheritdoc cref="PadGait.Chosen"/>
+    internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
+
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
+
+    /// <summary>The values of the hero over the world.</summary>
+    public ViewerPadHud Hud { get; }
 
     // The pad's frames since the last step, one for each change of its buttons, so a press shorter than a frame is not lost.
     private const int MostFrames = 32;
@@ -116,23 +128,36 @@ internal sealed class ViewerPad
     internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
 
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
-    public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
+    public bool Plays => Controllers.PadInterfacePlays;
 
     private readonly PadWindow _window = new();
 
     /// <summary>The game takes the whole window, never a 4:3 picture: the layers play, and have for as long as <see cref="PadWindow.Settles"/>.</summary>
     public bool WholeWindow => _window.Whole;
 
-    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
-    /// every screen. Null when nothing is left.</summary>
+    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, in the world all but the layer's own buttons, never its Menu
+    /// button, which the layers have on every screen. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
+        : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
     private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
+
+    // A stick pushed while a layer lay over the world does nothing there until it was let go.
+    private bool _stickWaits;
+
+    /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move.</summary>
+    public IntentFrame Sticks(IntentFrame intent)
+    {
+        if (intent.SourceDeviceId < 0) return intent;
+        if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
+        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
+        return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+    }
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
@@ -253,12 +278,39 @@ internal sealed class ViewerPad
         Layers.Follow(Screen, Question);
     }
 
+    /// <summary>The world has moved in this frame: the target in it is read, and its name stands where the target is drawn now.</summary>
+    internal void FollowWorld(double seconds)
+    {
+        var world = Plays && Layers.Layers[0] == _worldPage;
+        _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
+        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(false);
+        if (world) ShowCanvas();
+    }
+
+    /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
+    internal void LeaveMap(bool windowMove)
+    {
+        if (windowMove) { _world.WindowMoved(); return; }
+        _world.Ask(false); _world.Clear();
+    }
+
+    /// <summary>The question before an attack is open.</summary>
+    internal bool AsksAttack => Layers.Layers.Contains(_worldPage.Question);
+
+    /// <summary>The question before an attack on somebody who is no foe comes or goes. The harmless answer has the focus.</summary>
+    internal void AskAttack(bool open)
+    {
+        if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
+        Layers.Open(_worldPage.Question);
+        Layers.SetFocus(PadQuestionPage.Second);
+    }
+
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
     internal PadCanvas? Canvas { get; private set; }
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _client.ItemPicture });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture });
         return Canvas;
     }
 
@@ -266,15 +318,17 @@ internal sealed class ViewerPad
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
-        var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
-        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1);
+        var shows = Plays && !Layers.LeavesInputToOriginal;
+        Hud.Sync(Plays, Layers.ShowsHud, ControllerNow, 1 - _client.RestCover);
+        if (shows) EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1, Hud.LineEnd);
         else Canvas?.Clear();
-        if (shown != shows) _client.SyncPointer();
+        var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
+        if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
         return shows;
     }
 
-    /// <summary>The pointer belongs to the mouse: over the canvas there is none.</summary>
-    internal bool HidesPointer => Canvas is { Visible: true };
+    /// <summary>The pointer belongs to the mouse: over a layer there is none, and in the world and beside the HUD only while a trackpad or the gyro moves it. By the last frame.</summary>
+    internal bool HidesPointer { get; private set; }
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty

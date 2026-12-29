@@ -325,14 +325,20 @@ public sealed partial class GameSessionOwner
     /// <see cref="SessionGoalFailure.InvalidRequest"/>), the spell-run rules holding the queue.
     /// </summary>
     [OriginalFunction(0x436D50, OriginalFunctionScope.Partial)]
-    public SessionGoalFailure TurnOnRunFlags(GoalHandle handle, GoalRunFlags flags)
+    public SessionGoalFailure TurnOnRunFlags(GoalHandle handle, GoalRunFlags flags) => ChangeRun(handle, run => (run.Flags & flags) == flags ? run : run with { Flags = run.Flags | flags });
+
+    /// <summary>Makes a run to a tile that goes on a walk (<see cref="GoalRun.Slowed"/>): the gait of a gamepad's stick. Refused as <see cref="TurnOnRunFlags"/> is.</summary>
+    public SessionGoalFailure SlowRun(GoalHandle handle) => ChangeRun(handle, run => run.Slowed());
+
+    private SessionGoalFailure ChangeRun(GoalHandle handle, Func<GoalRun, GoalRun> change)
     {
         ThrowIfDisposed();
         if (TableBusy()) return SessionGoalFailure.PassInProgress;
         if (!_goals.TryGet(handle, out var run) || run.Done) return SessionGoalFailure.NoRun;
         if (_goals.SteppingSlot == handle.Slot) return SessionGoalFailure.InvalidRequest;
-        if ((run.Flags & flags) == flags) return SessionGoalFailure.None;
-        if (!_goals.TryReplace(run with { Flags = run.Flags | flags }, out var table)) return SessionGoalFailure.NoRun;
+        var changed = change(run);
+        if (ReferenceEquals(changed, run)) return SessionGoalFailure.None;
+        if (!_goals.TryReplace(changed, out var table)) return SessionGoalFailure.NoRun;
         _goals = table;
         return SessionGoalFailure.None;
     }

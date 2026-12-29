@@ -1,0 +1,252 @@
+using Arcanum.Presentation.Hud;
+using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Travel;
+using Arcanum.World;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>A companion as the HUD of the pad shows them.</summary>
+public sealed record PadHudCompanion(string Name, AreaLife Life);
+
+/// <summary>What the HUD of the pad tells: the values of the original two strips, read from the running game.</summary>
+/// <param name="Counter">The counter beside the weapon: its ammunition, its store of magick, else the gold.</param>
+/// <param name="GameMs">The game time.</param>
+public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Counter, long GameMs)
+{
+    public bool Prowls { get; init; }
+    /// <summary>The hero is in combat mode or a round runs.</summary>
+    public bool Fights { get; init; }
+    /// <summary>The points the hero has left on their own turn; null at any other time.</summary>
+    public int? Points { get; init; }
+    /// <summary>Who has the turn when it is not the hero; null at any other time.</summary>
+    public string? Acting { get; init; }
+    /// <summary>The names of the spells that are kept up, in the order of their places.</summary>
+    public IReadOnlyList<string> Spells { get; init; } = [];
+    /// <summary>What the lit buttons of the original top strip say is new.</summary>
+    public IReadOnlyList<string> News { get; init; } = [];
+    public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
+
+    /// <summary>Reads the running game; null without a hero.</summary>
+    /// <param name="name">The name of somebody in the round.</param>
+    /// <param name="spell">The name of a spell by its number.</param>
+    public static PadHudFacts? Read(GameSessionOwner session, BarCounter3 counter, AreaBarLights lights, IReadOnlyList<PadHudCompanion> companions,
+        Func<SessionCombatant, string> name, Func<int, string> spell)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(lights);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(spell);
+        if (session.QueryHeroLife() is not { } life) return null;
+        var round = session.QueryCombatRound();
+        var runs = session.QuerySpellRuns();
+        return new(AreaLife.From(life), session.QueryHeroFate() ?? FateState.None, counter, session.QueryClockSnapshot().GameTimestampMs)
+        {
+            Prowls = session.IsConcealed(SessionCombatant.Hero),
+            Fights = round is not null || session.QueryCombatMode(SessionCombatant.Hero),
+            Points = round is { Actor.IsHero: true } ? round.ActionPoints : null,
+            Acting = round is { Actor.IsHero: false } ? name(round.Actor) : null,
+            Spells = [.. AreaMaintainBarLayout.Looks(session.QueryMaintainBar(), session.QueryMaintainBarOpenSlots(), run => runs[run]?.Spell)
+                .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
+            News = NewsOf(lights),
+            Companions = companions,
+        };
+    }
+
+    /// <summary>The lights of the four buttons as words.</summary>
+    public static IReadOnlyList<string> NewsOf(AreaBarLights lights)
+    {
+        ArgumentNullException.ThrowIfNull(lights);
+        var news = new List<string>();
+        if (lights.IsLit(AreaLightSlot.Character)) news.Add("level up");
+        if (lights.IsLit(AreaLightSlot.Logbook)) news.Add("logbook");
+        if (lights.IsLit(AreaLightSlot.Inventory)) news.Add("bag");
+        if (lights.IsLit(AreaLightSlot.WorldMap) || lights.IsLit(AreaLightSlot.TownMap)) news.Add("map");
+        return news;
+    }
+}
+
+/// <summary>
+/// The messages of the log that stand over the world for some seconds. Only what the log stores is shown, never the explanation of a thing under the pointer; the
+/// log keeps every message, also those that came while no room was left.
+/// </summary>
+public sealed class PadHudMessages
+{
+    /// <summary>The most messages that stand at once.</summary>
+    public const int Most = 3;
+    private const double LeastSeconds = 4, LettersASecond = 18;
+
+    private readonly List<(string Text, double Until)> _shown = [];
+    private readonly List<AreaMessageEntry> _told = [];
+    private AreaMessageEntry? _newest;
+    private int _posts;
+
+    public IReadOnlyList<string> Shown { get; private set; } = [];
+
+    /// <summary>How long a message stands: time to look up and to read it.</summary>
+    public static double SecondsFor(string text) { ArgumentNullException.ThrowIfNull(text); return LeastSeconds + text.Length / LettersASecond; }
+
+    /// <summary>A message the log shows for a moment and does not keep, such as a line of a script or the note of a save; it is taken at the next <see cref="Step"/>. One that is kept comes from the log.</summary>
+    public void Tell(AreaMessageEntry entry) { ArgumentNullException.ThrowIfNull(entry); if (!entry.Stored) _told.Add(entry); }
+
+    /// <summary>One frame: takes the new messages of the log and drops those whose time is over.</summary>
+    /// <param name="seconds">A clock in real time.</param>
+    public void Step(AreaMessageLog log, double seconds)
+    {
+        ArgumentNullException.ThrowIfNull(log);
+        var changed = _shown.RemoveAll(message => message.Until <= seconds) > 0;
+        if (log.Count == 0)
+        {
+            // Only a log that was emptied takes its messages along; what was told stays beside a log that is empty still.
+            if (_newest is not null) { changed |= _shown.Count > 0; _shown.Clear(); }
+            (_newest, _posts) = (null, log.Posts);
+        }
+        else if (log.Posts != _posts)
+        {
+            var (history, posts) = (log.History, log.Posts - _posts);
+            _posts = log.Posts;
+            var known = history.Count - 1;
+            while (known >= 0 && !ReferenceEquals(history[known], _newest)) known--;
+            // The newest again is not stored a second time; it stands anew.
+            var from = known == history.Count - 1 ? known : Math.Max(known + 1, history.Count - posts);
+            foreach (var entry in history.Skip(from)) Add(entry, seconds);
+            (_newest, changed) = (history[^1], true);
+        }
+        foreach (var entry in _told) { Add(entry, seconds); changed = true; }
+        _told.Clear();
+        if (_shown.Count > Most) _shown.RemoveRange(0, _shown.Count - Most);
+        if (changed) Shown = [.. _shown.Select(message => message.Text)];
+    }
+
+    private void Add(AreaMessageEntry entry, double seconds)
+    {
+        var text = TextOf(entry);
+        _shown.RemoveAll(message => message.Text == text);
+        if (text.Length > 0) _shown.Add((text, seconds + SecondsFor(text)));
+    }
+
+    private static string TextOf(AreaMessageEntry entry) => string.Join(" ", new[] { entry.Title, entry.Line, entry.Detail }.Where(part => part.Length > 0));
+}
+
+/// <summary>
+/// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
+/// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
+/// Free for later: the ten slots at the right below, the points of a turn in the middle below, the order of the turns in the middle above.
+/// </summary>
+public static class PadHud
+{
+    private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
+    private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
+    private const int InARow = 9;
+
+    public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52);
+
+    /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
+    private static string Stock(BarCounter3 counter) => counter.Icon switch
+    {
+        BarCounterRules.GoldIcon => "Gold", BarCounterRules.ManaStoreIcon => "Mana", 250 => "Arrows", 251 => "Bullets", 252 => "Charges", 253 => "Fuel", _ => "Ammunition"
+    };
+
+    /// <summary>The time as the HUD tells it: hours and minutes, and day or night, which the original clock shows as sun and moon.</summary>
+    public static string TimeOf(long gameMs)
+    {
+        var time = AreaClockText.Time(gameMs);
+        return $"{(EncounterRules.IsNight(int.Parse(time.AsSpan(0, 2), System.Globalization.CultureInfo.InvariantCulture)) ? "Night" : "Day")}, {time[..5]}";
+    }
+
+    /// <summary>The companions stand there while one of them is hurt, poisoned or down, or a fight goes on.</summary>
+    public static bool ShowsCompanions(PadHudFacts facts)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return facts.Companions.Count > 0 && (facts.Fights || facts.Companions.Any(companion => companion.Life.Health < companion.Life.MaxHealth || companion.Life.Poisoned || Down(companion.Life)));
+    }
+
+    private static bool Down(AreaLife life) => life.Health <= 0 || life.Fatigue <= 0;
+
+    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(measure);
+        var elements = new List<PadElement>();
+        double Wide(string text, double size) => Math.Ceiling(measure(text, size, false)) + Padding + 2;
+        PadElement Label(string id, string text, double x, double y, double size = Text, double height = Plate) => new(id, PadElementKind.Label, new(x, y, Wide(text, size), height), text, size);
+
+        var life = facts.Life;
+        Vital("fatigue", "Fatigue", 986, life.Fatigue, life.MaxFatigue, Fatigue, false);
+        Vital("health", "Health", 938, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
+        var low = 938d;
+        var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - Plate);
+        elements.Add(counter);
+        if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
+        if (ShowsCompanions(facts)) Companions(counter.Box.Y - Gap);
+
+        var clock = TimeOf(facts.GameMs);
+        var width = Wide(clock, Head);
+        elements.Add(Label("clock", clock, Right - width, Top, Head, Clock));
+        var armed = System.Numerics.BitOperations.PopCount((uint)facts.Fate.Armed);
+        var fate = $"Fate {facts.Fate.Points}" + (armed > 0 ? $", {armed} armed" : "");
+        elements.Add(Label("fate", fate, Right - width - Gap - Wide(fate, Head), Top, Head, Clock));
+        var y = Top + Clock + Gap;
+        RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
+        if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
+        for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
+
+        if (facts.Points is { } points) elements.Add(Label("turn", $"Your turn: {points} {(points == 1 ? "point" : "points")}", 388, 978, Head, Clock));
+        else if (facts.Acting is { } acting) elements.Add(Label("turn", acting + " acts", 388, 978, Head, Clock));
+
+        var top = Top;
+        for (var i = 0; i < messages.Count; i++)
+        {
+            var lines = PadPicture.Lines(messages[i], MessageWidth - Padding, Head, false, int.MaxValue, measure).Count;
+            var box = new PadBox(Left, top, MessageWidth, (lines - 1) * Head * PadPicture.LinePitch + Clock);
+            elements.Add(new("message " + i, PadElementKind.Label, box, messages[i], Head));
+            top = box.Bottom + Gap;
+        }
+        return elements;
+
+        // The number stands over its column, so the column is only its picture.
+        void Vital(string id, string word, double at, int now, int most, PadColour colour, bool warns)
+        {
+            elements.Add(new(id, PadElementKind.Panel, new(Left, at, VitalWidth, Plate)));
+            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + 3, VitalWidth - 24, 24), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
+            elements.Add(Gauge(id + " column", new(Left + 12, at + 29, VitalWidth - 24, 7), now, most, colour));
+        }
+
+        void Companions(double bottom)
+        {
+            for (var i = 0; i < facts.Companions.Count; i++)
+            {
+                var (name, state) = (facts.Companions[i].Name, facts.Companions[i].Life);
+                var height = state.Poisoned ? 114 : 88;
+                var (x, at) = (Left + i % InARow * CompanionStep, bottom - i / InARow * (114 + Gap) - height);
+                elements.Add(new("companion " + i, PadElementKind.Panel, new(x, at, CompanionWidth, height)));
+                elements.Add(new($"companion {i} name", PadElementKind.Label, new(x + 6, at + 5, CompanionWidth - 12, 24), name, Text) { Centred = true });
+                var number = $"{state.Health}/{state.MaxHealth}";
+                elements.Add(new($"companion {i} number", PadElementKind.Label, new(x + 6, at + 33, CompanionWidth - 12, 24), Down(state) ? "down" : Low(state) ? "! " + number : number, Text) { Centred = true });
+                elements.Add(Gauge($"companion {i} health", new(x + 6, at + 62, CompanionWidth - 12, 10), state.Health, state.MaxHealth, state.Poisoned ? Poison : Health));
+                elements.Add(Gauge($"companion {i} fatigue", new(x + 6, at + 76, CompanionWidth - 12, 6), state.Fatigue, state.MaxFatigue, Fatigue));
+                if (state.Poisoned) elements.Add(new($"companion {i} poison", PadElementKind.Label, new(x + 6, at + 86, CompanionWidth - 12, 24), "poison", Text) { Centred = true });
+            }
+        }
+
+        // One line of plates at the right edge, from the right.
+        void RightLine(IReadOnlyList<string> texts, string id)
+        {
+            var x = Right;
+            for (var i = texts.Count - 1; i >= 0; i--)
+            {
+                x -= Wide(texts[i], Text);
+                elements.Add(Label(texts.Count == 1 && id != "sign" ? id : id + " " + texts[i], texts[i], x, y));
+                x -= Gap;
+            }
+            if (texts.Count > 0) y += Plate + Gap;
+        }
+    }
+
+    private static bool Low(AreaLife life) => LifeBarRules.PortraitTinted(life.Health, life.MaxHealth);
+
+    private static PadElement Gauge(string id, PadBox box, int now, int most, PadColour colour) =>
+        new(id, PadElementKind.Gauge, box) { Part = most <= 0 ? 0 : Math.Clamp((double)now / most, 0, 1), Colour = colour };
+}

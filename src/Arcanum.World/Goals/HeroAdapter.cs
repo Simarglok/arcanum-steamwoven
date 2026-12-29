@@ -405,11 +405,11 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool StartInterruptRefused => Runs?.LastStartInterruptRefused ?? false;
 
-    public bool SetWalkTarget(CellCoord tile, bool run, bool held)
+    public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
         // The walk starter on the table first (GT14: the movement gate, then retarget in place or a new run after the level-3 interrupt); a refusal is no walk.
-        HeroWalkRunResult? result = Runs is { } runs ? runs.Walk(WorldTile(grid, tile), run, held) : null;
+        HeroWalkRunResult? result = Runs is { } runs ? runs.Walk(WorldTile(grid, tile), run, held, slows) : null;
         if (result == HeroWalkRunResult.Refused) return false;
         _live.CancelApproaches("a ground click replaced it");
         _live.FarGoal = null; // a click replaces a far goal handed on across window moves (ARC-WORLD-042)
@@ -423,7 +423,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // ARC-DEV-149 (S10b-2b): the table plans the walk and gives the route one step at a time; what the route followed before (an approach, a far goal) does not go on.
         // (A given step of the walk itself stays: a retarget replans at the next table step, and the step under way is never cancelled.)
         if (result != HeroWalkRunResult.Unchanged && route is { Status: RouteFollowStatus.Following, Given: false }) _live.StopRouteOnly("a ground click replaced it");
-        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80).
+        // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80); only the gamepad's stick slows a run.
         _live.NoteGait(Runs!.WalkRunning, held);
         return result != HeroWalkRunResult.Unchanged;
     }

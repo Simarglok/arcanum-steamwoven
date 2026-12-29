@@ -52,6 +52,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.hd_pack.res095.test_hd_paths",
         "tools.hd_pack.res095.test_lens_ring",
         "tools.hd_pack.test_gap_census",
+        "tools.hd_pack.test_hd_archive",
         "tools.hd_pack.test_hd_pack",
         "tools.hd_pack.test_pack_fonts",
         "tools.hd_pack.test_town_render",
