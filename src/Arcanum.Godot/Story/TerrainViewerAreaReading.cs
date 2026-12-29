@@ -79,8 +79,9 @@ public partial class TerrainViewerApp
             else
             {
                 // The reading mode replaces the inventory's (the original pops the current mode).
+                var fromBag = InventoryOpen && _inventoryPanel!.Holder is null; // a quick slot reads with no window
                 EndInventory();
-                OpenReading(document, _inventoryHost.Name(item, _hoverNames?.Catalog));
+                OpenReading(document, _inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog), fromBag: fromBag);
                 return;
             }
         }
@@ -119,7 +120,7 @@ public partial class TerrainViewerApp
     /// <param name="replaceWindows">ARC-UI-1125: a script's request (the opener pops whatever mode is on top, SA40): an open window other than the
     /// dialog leaves first, once the document has a view to show (the original's start refuses before the open pops, so a refused reading leaves the
     /// window as it is).</param>
-    private protected void OpenReading(WrittenDocument document, string title, bool replaceWindows = false)
+    private protected void OpenReading(WrittenDocument document, string title, bool replaceWindows = false, bool fromBag = false)
     {
         if (!ReadingActive || _readingData?.Data is not { } data) return;
         // The original's open toggles: a second open closes the window (WR2). The hero's callers never reach it: the inventory closes first;
@@ -135,7 +136,7 @@ public partial class TerrainViewerApp
         if (replaceWindows && !ClearWindowsForProgrammaticOpen(InterfaceMode.Book, "script reading")) return;
         if (_readingPanel is null)
         {
-            _readingPanel = new AreaReadingPanel(); AddChild(_readingPanel);
+            _readingPanel = new AreaReadingPanel(); AddChild(_readingPanel); _readingPanel.StandsBack = _pad.Plays;
             _readingPanel.CloseRequested += CloseReadingByPlayer;
             _readingPanel.PageRequested += TurnReadingPage;
             _readingPanel.HolderView = InventoryHolderView;
@@ -145,7 +146,7 @@ public partial class TerrainViewerApp
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
         _reading = (document, title, 0, ObjectMark.Of(_areaSession!));
-        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title), () => _readingPanel!.CloseView()))
+        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title, byScript: replaceWindows, fromBag), () => _readingPanel!.CloseView()))
         {
             _reading = null;
             return;

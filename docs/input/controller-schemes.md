@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built; [the world](#the-target-in-the-world-arc-gpad-6595) with the [HUD](#the-hud-arc-gpad-6599) over it, the [talk](#the-talk-arc-gpad-6597), the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598), [reading](#reading-arc-gpad-6607) and the [frame of the pages](#the-pages-the-list-the-quantity-box-the-logbook-arc-gpad-6603) have layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -490,6 +490,18 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **The choice of a thing** (`PadPages.BagChoice`): while a spell or an item waits for a thing of the bag, the same page lights only what the press would take (`ViewerHeroItems.Fits`). A gives it, B drops the choice.
 - **NOT READY:** moving, dropping and sorting ([#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)); throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)); the bag beside a body, a chest or a companion ([#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
 - **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`.
+
+#### Reading (ARC-GPAD-6607)
+
+`PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.
+
+- **The sheet:** the whole text at 28 units, with the name of the thing or, for a newspaper and a telegram, the name the document gives itself. Up and down scroll, held line by line; LT, RT, left and right turn a sheet; the title line counts the sheets. Each opening begins with the text at its start.
+- **The text** (`PadReadingText`) is every word of the document in its order. A book's own headings stay heavy and centred. A telegram's message comes before the print of its form. A newspaper has as many of its fillers as the original's columns have room for
+  (`AreaReadingFlow.NewspaperFillers`), but whole. A drawing, which the original writes as a letter of an art font (744 in books, 488 in the newspaper), is "(a drawing)"; the picture shows it. Empty lines in a row and the lines around a newspaper's headings are layout and go.
+- **X** changes to the original's picture and back. There the layer draws its prompts alone, and LT, RT, left and right turn the picture's own pages with their sound. A document without text is its picture alone, without X.
+- **The original's window** is open but not drawn while the sheet stands there (`AreaReadingPanel.StandsBack`); with the mouse or a key, and behind the game menu, it stands there as before.
+- **A and B** close it with the game's sound. After a thing read in the hero's own bag the page Inventory opens again (`PadPageFrame.Return`; the game itself closed the bag for the window). After one read from a quick slot or beside an open chest comes the world, which is where the game leaves the hero. What a script opens ends in the world: its opener ends the window or the talk it came over, as in the original (ledger SA40), so there is no talk to go back to.
+- **Check:** the stage `pad` reads a book, a note, a newspaper and a picture in both rule modes, with HD on and off; `PadReadingPageTests`, with every installed document opt-in (`DAT_ROOT`); `--env ARC_PAD_CAPTURE=PREFIX` saves pictures.
 
 ## 5. Test protocol (human test)
 

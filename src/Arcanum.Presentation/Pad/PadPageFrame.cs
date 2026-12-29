@@ -95,6 +95,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>View in the world: the last page.</summary>
     public void Open() { if (!Refused()) Go(_last, 1, Tabs); }
 
+    /// <summary>Back to a page that the game closed for a window of its own, such as the bag for a letter. When it refuses, the world stays with the reason.</summary>
+    public void Return(PadTab tab) { if (!Refused()) Go(tab, 1, 1); }
+
     /// <summary>View and B on a page: back to the world.</summary>
     public void Leave() => Shut(_last);
 

@@ -29,6 +29,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
     bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
+    AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     AreaMessageLog IViewerPadPagesHost.MessageLog => _messageLog;
