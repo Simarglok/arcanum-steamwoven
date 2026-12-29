@@ -54,7 +54,7 @@ public sealed record PadTurnPlan(PadTurnEnd End)
     /// <summary>The points left after all he gets to do.</summary>
     public int Left { get; init; }
 
-    /// <summary>The payment he makes with fatigue instead of points, as a place in <see cref="Way"/>; null for none. Its length is the blow, or a cell that stops the way there: <see cref="End"/> and <see cref="BlowCost"/> tell which.</summary>
+    /// <summary>The payment he makes with fatigue instead of points, as a place in <see cref="Way"/>; null for none. Its length is the blow, or a cell that stops the way there; for an attack that ends <see cref="PadTurnEnd.OutOfPoints"/> the two are not told apart.</summary>
     public int? ExertsAt { get; init; }
 
     /// <summary>The fatigue that payment takes.</summary>
