@@ -1,0 +1,214 @@
+using System.Text;
+using Arcanum.Data.Area;
+using Arcanum.Data.Messages;
+using Arcanum.Data.Terrain;
+using Arcanum.Session;
+using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Magic;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.World.Tests;
+
+/// <summary>The pad's list of what is near the hero: what a pointer could name now and nothing else. Invented bodies whose pictures are plain boxes, no original data.</summary>
+[TestClass]
+public sealed class PadNearTests
+{
+    private const int Wall = 0, Portal = 1, Container = 2, Scenery = 3, Food = 9, Npc = 16, Trap = 17;
+    private static readonly (long X, long Y) Hero = (50, 50);
+
+    private static readonly ObjectDescriptionCatalog Catalog = ObjectDescriptionCatalog.Create(
+        MesFile.Parse(Encoding.Latin1.GetBytes("{100}{Synthetic Thing}{101}{Synthetic Stranger}{103}{}")).File!);
+
+    private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, index.ToString("x64"), 100);
+
+    private static AreaObjectRecord Row(int index, int type, int x, int y, uint flags = 0, int description = 100) =>
+        new(Key(index), 0, type, 0, "p", "p", "r", "s", AreaScope.Core, null, x, y, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
+            [Field(AreaHoverIndex.FlagsSlot, flags), .. type == Npc ? new[] { Field(ObjectDisplayName.DescriptionSlot, description), Field(ObjectDisplayName.CritterUnknownDescriptionSlot, 101) } : [Field(ObjectDisplayName.DescriptionSlot, description)]], true, true, true);
+
+    private static AreaFieldValue Field(int slot, long value) => new(slot, AreaPresence.Value, AreaValueOrigin.Instance, value, [], null);
+
+    // One cell is 100 pixels wide and high, so bodies of different cells never meet unless a test places them so.
+    private static AreaDrawCommand Body(AreaObjectRecord row, TerrainRect? at = null) => BodyAt(row, (int)row.WorldX!.Value, (int)row.WorldY!.Value, at);
+
+    private static AreaDrawCommand BodyAt(AreaObjectRecord row, int x, int y, TerrainRect? at = null) =>
+        new(default, null!, row.Key, default, at ?? new(x * 100, y * 100, 40, 60), false, false, 4, x, y, 0, 0, 255, false);
+
+    private sealed class Live(IReadOnlyList<AreaObjectRecord> rows, IReadOnlyList<AreaDrawCommand> bodies) : IPadNearLive, IAreaPickLive
+    {
+        public AreaHoverIndex Index { get; } = new(rows, bodies, Catalog);
+        public List<AreaDrawCommand> Moved { get; } = [];
+        public IReadOnlyList<AreaDrawCommand>? Moving => Moved;
+        public IAreaPickLive Pick => this;
+        public GameSessionOwner? Session { get; init; }
+        public AreaSpellCastMap? CastMap { get; init; }
+        public (long X, long Y) HeroCell { get; set; } = Hero;
+        public readonly HashSet<AreaObjectKey> NotDrawn = [], Faded = [], Dead = [], Companions = [];
+        public readonly HashSet<string> Tree = [];
+        public readonly Dictionary<AreaObjectKey, (long X, long Y)> Walked = [];
+        public PadScreenBox View { get; set; } = new(0, 0, 100_000, 100_000);
+        public Func<int, int, bool> Roof { get; set; } = (_, _) => false;
+        public Func<AreaDrawCommand, int, int, bool> Picture { get; set; } = (_, _, _) => true;
+        public bool Drawn(AreaDrawCommand body) => !NotDrawn.Contains(body.Identity!.Value);
+        public bool FadedWall(AreaDrawCommand body) => Faded.Contains(body.Identity!.Value);
+        public PadScreenBox OnScreen(AreaDrawCommand body) => new(Math.Max(View.Left, body.Destination.X), Math.Max(View.Top, body.Destination.Y),
+            Math.Min(View.Right, body.Destination.X + body.Destination.Width), Math.Min(View.Bottom, body.Destination.Y + body.Destination.Height));
+        public bool Opaque(AreaDrawCommand body, int x, int y) => x >= body.Destination.X && x < body.Destination.X + body.Destination.Width
+            && y >= body.Destination.Y && y < body.Destination.Y + body.Destination.Height && Picture(body, x, y);
+        public bool RoofAt(int x, int y) => Roof(x, y);
+
+        public bool AttackMapActive => true;
+        public bool HeroInCombatMode { get; set; }
+        public bool OtherCursorArmed => false;
+        public IReadOnlySet<string> FollowerTree() => Tree;
+        public PickHideRules.Box? DeadBox() => new(0, 1000, 0, 1000);
+        public (long X, long Y) LiveCell(AreaObjectRecord row) => Walked.TryGetValue(row.Key, out var cell) ? cell : (row.WorldX!.Value, row.WorldY!.Value);
+        public bool IsCompanion(AreaObjectKey key) => Companions.Contains(key);
+        public AreaPickTarget? Target(AreaObjectKey key) => Index.Row(key) is { Type: Npc } row ? new(Entity(key.SourceIndex), Dead.Contains(key), row) : null;
+    }
+
+    private static string Entity(int index) => "npc-" + index;
+
+    private static Live World(params AreaObjectRecord[] rows) => new(rows, [.. rows.Select(row => Body(row))]);
+
+    private static int[] Listed(Live live) => [.. new PadNear().Read(live).Select(thing => thing.Key.SourceIndex)];
+
+    private static void AreListed(Live live, string why, params int[] expected) => CollectionAssert.AreEqual(expected, Listed(live), why + ": " + string.Join(",", Listed(live)));
+
+    [TestMethod]
+    public void The_things_within_five_steps_are_listed_nearest_first_with_name_and_kind()
+    {
+        var live = World(Row(1, Npc, 53, 50), Row(2, Container, 50, 51), Row(3, Food, 48, 48), Row(4, Portal, 55, 55), Row(5, Scenery, 50, 54), Row(6, Food, 56, 50), Row(7, Food, 50, 44), Row(8, Food, 52, 50));
+        var near = new PadNear().Read(live);
+        CollectionAssert.AreEqual(new[] { 2, 8, 3, 1, 5, 4 }, near.Select(t => t.Key.SourceIndex).ToArray(), "equal steps: the straight one first; six steps are out");
+        CollectionAssert.AreEqual(new[] { PadNearKind.DoorOrChest, PadNearKind.Thing, PadNearKind.Thing, PadNearKind.Person, PadNearKind.Other, PadNearKind.DoorOrChest }, near.Select(t => t.Kind).ToArray());
+        CollectionAssert.AreEqual(new[] { 1, 2, 2, 3, 4, 5 }, near.Select(t => t.Steps).ToArray());
+        Assert.AreEqual("Synthetic Stranger", near[3].Name, "one the hero has not met");
+        Assert.AreEqual("Synthetic Thing", near[0].Name);
+        Assert.IsTrue(near.All(t => t.Name == live.Index.Name(t.Key)), "the names are the hover's");
+        Assert.AreEqual(PadNearKind.Other, PadNear.KindOf(Trap));
+    }
+
+    [TestMethod]
+    public void What_is_clicked_through_not_drawn_nameless_or_off_the_screen_is_never_listed()
+    {
+        // 1 scenery the pointer goes through; 2 a trap nobody knows, which the view does not draw; 3 without a text; 4 a wall, which has no name; 5 right of the view; 6 is listed.
+        var live = World(Row(1, Scenery, 51, 50, AreaHoverIndex.ClickThroughFlag), Row(2, Trap, 50, 51), Row(3, Container, 49, 50, description: 103), Row(4, Wall, 50, 49), Row(5, Food, 54, 50), Row(6, Food, 52, 50));
+        live.NotDrawn.Add(Key(2));
+        live.View = new(0, 0, 5400, 100_000);
+        AreListed(live, "only the plain thing", 6);
+        live.NotDrawn.Clear();
+        live.View = new(0, 0, 5401, 100_000);
+        AreListed(live, "the trap once it is spotted and drawn, the thing with one column on the screen", 2, 6, 5);
+    }
+
+    [TestMethod]
+    public void A_hidden_creature_is_never_listed_and_a_sleeper_is()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var map = new AreaSpellCastMap(f.Session, AreaAiHostRebindTests.Map, AreaAiHostRebindTests.Sector(0, 0), [f.RowA, f.RowB], f.Combat, () => AreaAiHostRebindTests.HeroCell, () => null);
+        var live = new Live([f.RowA], [Body(f.RowA)]) { Session = f.Session, CastMap = map, HeroCell = (f.RowA.WorldX!.Value - 1, f.RowA.WorldY!.Value) };
+        void Write(SessionObjectFlagField field, int mask, bool on) => Assert.AreEqual(GameSessionFailure.None, f.Session.WriteObjectFlag(f.Session.Version, f.A, field, mask, on, dataHas: false).Failure);
+        Assert.AreEqual(1, new PadNear().Read(live).Count);
+        Write(SessionObjectFlagField.Object, SpellTargetObject.DontDraw, true);
+        Assert.AreEqual(0, new PadNear().Read(live).Count, "hidden, though the view still offers its picture");
+        Write(SessionObjectFlagField.Critter, SpellTargetObject.Sleeping, true);
+        Assert.AreEqual(1, new PadNear().Read(live).Count, "the pointer names a hidden sleeper");
+    }
+
+    [TestMethod]
+    public void What_a_roof_hides_is_never_listed_and_what_looks_out_from_under_it_is()
+    {
+        var live = World(Row(1, Npc, 51, 50), Row(2, Food, 50, 52));
+        live.Roof = (_, y) => y < 5060;
+        AreListed(live, "the person stands wholly behind the roof", 2);
+        live.Roof = (_, y) => y < 5055;
+        AreListed(live, "the feet are seen", 1, 2);
+    }
+
+    [TestMethod]
+    public void What_a_wall_hides_is_never_listed_until_the_wall_fades()
+    {
+        var wall = Row(1, Wall, 52, 52); var person = Row(2, Npc, 51, 51);
+        var live = new Live([wall, person], [Body(person), Body(wall, new(5000, 5000, 400, 400))]);
+        AreListed(live, "behind the wall");
+        live.Faded.Add(Key(1));
+        AreListed(live, "the pointer goes through a faded wall, which itself is nothing", 2);
+        live.Faded.Clear();
+        live.Picture = (body, x, _) => body.Identity != Key(1) || x > 5105;
+        AreListed(live, "an arm beside the wall's edge", 2);
+    }
+
+    [TestMethod]
+    public void Bodies_hide_each_other_in_the_order_they_are_drawn_wherever_they_come_from()
+    {
+        // A small thing and a big chest in one place of the picture, each as a body of the plan or a moved one.
+        var small = Row(1, Food, 51, 50); var chest = Row(2, Container, 51, 51);
+        AreaDrawCommand Small(int y) => BodyAt(small, 51, y, new(5110, 5010, 10, 10));
+        AreaDrawCommand Chest() => Body(chest, new(5100, 5000, 40, 60));
+        for (var moves = 0; moves < 4; moves++)
+        {
+            bool smallMoves = (moves & 1) != 0, chestMoves = (moves & 2) != 0;
+            Live Placed(int y)
+            {
+                AreaDrawCommand[] plan = y < 51 ? [Small(y), Chest()] : [Chest(), Small(y)];
+                var live = new Live([small, chest], plan);
+                if (smallMoves) live.Moved.Add(Small(y));
+                if (chestMoves) live.Moved.Add(Chest());
+                return live;
+            }
+            AreListed(Placed(50), $"behind the chest, moved: {smallMoves}, {chestMoves}", 2);
+            AreListed(Placed(52), $"before the chest, moved: {smallMoves}, {chestMoves}", 2, 1);
+        }
+    }
+
+    [TestMethod]
+    public void A_moved_body_counts_where_it_is_now_and_not_in_the_maps_data()
+    {
+        // 1 walked to the hero from afar, 2 walked away from beside him, 3 is a thing that lies elsewhere than its row says; 4 is a creature drawn a step behind the cell it stands on.
+        var rows = new[] { Row(1, Npc, 90, 90), Row(2, Npc, 51, 50), Row(3, Food, 10, 10), Row(4, Npc, 80, 50) };
+        var live = new Live(rows, [.. rows.Select(row => Body(row))]);
+        live.Moved.AddRange([BodyAt(rows[0], 50, 52), BodyAt(rows[1], 70, 70), BodyAt(rows[2], 49, 50), BodyAt(rows[3], 56, 50)]);
+        live.Walked[Key(1)] = (50, 52); live.Walked[Key(2)] = (70, 70); live.Walked[Key(4)] = (55, 50);
+        AreListed(live, "where they stand now", 3, 1, 4);
+        Assert.AreEqual((55L, 50L), new PadNear().Read(live)[2].Cell);
+        live.Walked[Key(4)] = (57, 50);
+        AreListed(live, "the cell it stands on decides", 3, 1);
+    }
+
+    [TestMethod]
+    public void In_combat_mode_the_dead_and_the_companions_stay_in_the_list_after_the_living()
+    {
+        var live = World(Row(1, Npc, 51, 50), Row(2, Npc, 50, 52), Row(3, Npc, 50, 53), Row(4, Npc, 54, 50), Row(5, Npc, 50, 45));
+        live.Dead.Add(Key(1)); live.Companions.Add(Key(2)); live.Tree.Add(Entity(3));
+        AreListed(live, "out of combat by distance alone", 1, 2, 3, 4, 5);
+        live.HeroInCombatMode = true;
+        Assert.IsNotNull(AreaPickSparing.Spared(live, altHeld: false), "without Alt the pointer goes through them");
+        AreListed(live, "the living foes first", 4, 5, 1, 2, 3);
+        var near = new PadNear().Read(live);
+        CollectionAssert.AreEqual(new[] { false, false, true, true, true }, near.Select(t => t.After).ToArray());
+        CollectionAssert.AreEqual(new[] { false, false, false, true, true }, near.Select(t => t.Follower).ToArray());
+        CollectionAssert.AreEqual(new[] { false, false, true, false, false }, near.Select(t => t.Dead).ToArray());
+    }
+
+    [TestMethod]
+    public void A_thin_or_half_covered_picture_is_still_found()
+    {
+        var live = World(Row(1, Food, 51, 50));
+        live.Picture = (_, x, y) => Math.Abs((x - 5100) * 60 - (y - 5000) * 40) < 80;
+        AreListed(live, "a line across the picture", 1);
+        live.Picture = (_, x, _) => x >= 5136;
+        AreListed(live, "the last tenth of the picture", 1);
+        live.Picture = (_, _, _) => false;
+        AreListed(live, "an empty picture");
+    }
+
+    [TestMethod]
+    public void The_list_of_another_map_forgets_the_places_of_the_one_before()
+    {
+        var near = new PadNear();
+        Assert.AreEqual(1, near.Read(World(Row(1, Food, 51, 50))).Count);
+        Assert.AreEqual(2, near.Read(World(Row(2, Food, 51, 50), Row(3, Food, 52, 50))).Count);
+        Assert.AreEqual(0, near.Read(World()).Count);
+    }
+}

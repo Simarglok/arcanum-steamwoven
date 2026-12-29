@@ -242,6 +242,7 @@ World,MapResidentRows.cs,Maps
 World,ObjectMark.cs,Residency
 World,OriginalHomeKey.cs,Input
 World,OriginalScroll.cs,Input
+World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
