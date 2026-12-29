@@ -60,6 +60,16 @@ public partial class ViewerToolsApp
             foreach (var worn in session.QueryEquipment().Worn) require(The("worn " + worn.Slot).Picture == worn.Entity, $"{look}: {worn.Slot} shows {worn.Entity}");
         }
         Shown();
+        // What the script of a thing prints is told while the focus is on it.
+        string? said = null;
+        foreach (var id in layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => element.Id).Append("bag " + things["weapon"]).ToArray())
+        {
+            var last = layers.Notice!();
+            await Go(id);
+            require(last is not { Length: > 0 } || layers.Notice!() != last, $"{look}: the words of a thing go with the focus: {id} '{last}'");
+            said = layers.Notice!() is { Length: > 0 } words ? words : said;
+        }
+        require(said is not null, $"{look}: one of the things has words");
         require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture");
         require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);

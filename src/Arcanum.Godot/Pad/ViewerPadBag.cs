@@ -22,6 +22,8 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     private (string? Item, int Opening, bool Told) _looked;
     private AreaMessageEntry? _before;
     private double _until;
+    // Whether a look (not an act) waits for its words, and whether what is told came from one: that goes when the focus goes to another thing.
+    private bool _looks, _toldOfLook;
 
     /// <summary>A running clock.</summary>
     public required Func<double> Seconds { get; init; }
@@ -31,7 +33,7 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
         get
         {
             if (client.Bag?.CurrentView is not { Holder: null } view) { _looked = default; return null; }
-            if (Seconds() < _until && client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { _until = 0; frame.Tell(posted.Title); }
+            if (Seconds() < _until && client.MessageLog.LastPosted is { } posted && !ReferenceEquals(posted, _before)) { (_until, _toldOfLook) = (0, _looks); frame.Tell(posted.Title); }
             return view;
         }
     }
@@ -50,7 +52,8 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
         if (focused && client.Bag is { Openings: var opening } && (_looked.Item, _looked.Opening) != (item, opening))
         {
             // The examine script of a thing runs once when the focus comes to it, anew after each opening of the bag, and what it prints is told.
-            Await();
+            if (_toldOfLook) { _toldOfLook = false; frame.Tell(string.Empty); }
+            Await(look: _looks || Seconds() >= _until);
             _looked = (item, opening, client.HeroItems.Describe(item, examine: true) is not null);
         }
         return focused && !_looked.Told ? null : Facts(item).Told;
@@ -70,9 +73,10 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null)
     {
         if (client.Bag is not { } window) return;
-        Await();
+        Await(look: false);
+        _toldOfLook = false;
         var chooses = order == PadBagOrder.Choose;
-        if (chooses) client.HeroItems.ChoiceNotice = string.Empty;
+        if (chooses) client.HeroItems.ForgetChoiceNotice();
         var told = window.Order(order, item, slot);
         // A choice that still waits was refused; its cursor notes why.
         if (window.IsOpen) frame.Tell(told.Length == 0 && chooses && client.HeroItems.Choosing ? client.HeroItems.ChoiceNotice : told);
@@ -80,7 +84,7 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 
     public void CancelChoice() => client.Bag?.CancelPick();
 
-    private void Await() => (_before, _until) = (client.MessageLog.LastPosted, Seconds() + Answers);
+    private void Await(bool look) => (_before, _until, _looks) = (client.MessageLog.LastPosted, Seconds() + Answers, look);
 
     private (AreaItemDescription? Told, AreaItemUseFacts? Use) Facts(string item)
     {
