@@ -35,7 +35,7 @@ public sealed partial class AreaAiHost
             choice = chosen.Choice;
             Trace(npc).Spell = $"{chosen.Stop} chance={chosen.Chance} spell={choice?.Spell.ToString() ?? "-"} item={choice?.Item ?? chosen.ItemUse?.Entry?.Item ?? "-"} target={choice?.Target ?? "-"}";
             // ARC-WORLD-108: an AI-action item entry is used at once (0x462CC0); the setter then runs without a choice.
-            if (chosen.ItemUse is { } atOnce)
+            if (chosen.ItemUse is { } atOnce && !WouldBeginFight(npc, found))
             {
                 Trace(npc).Item = "fight item";
                 UseItemAtOnce(npc, atOnce);
@@ -79,6 +79,7 @@ public sealed partial class AreaAiHost
         };
         var result = _session.SetDangerState(_session.Version, request);
         Trace(npc).Setter = $"{state} {target ?? "-"} {result.Disposition} {result.Failure} {result.Transition?.Rule}";
+        if (result.Transition is { Applied: DangerState.CombatFocus }) NoteFoe(npc);
         // ARC-UI-2079 (ledger TB28): the setter's fleeing line (0x413EA0) when the NPC takes a fleeing or surrendered state it was not in; the listener is the requested target (null: none).
         if (result.Transition is { FleeLine: true }) Bark(npc, FleeBarkLines, target);
         return result;

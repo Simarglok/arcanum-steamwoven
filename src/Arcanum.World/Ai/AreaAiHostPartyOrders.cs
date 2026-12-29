@@ -217,17 +217,20 @@ public sealed partial class AreaAiHost
     public IReadOnlyList<SessionCombatThreat> CombatThreats()
     {
         var threats = new List<SessionCombatThreat>();
-        if (Tile(Pc) is not { } pc) return threats;
         // ARC-SCRIPT-4225: the vicinity holds a companion body too (a disbanded one may fight the hero).
         foreach (var id in Bodies.ToArray())
         {
-            if (Tile(id) is not { } at || Math.Abs((at.X - pc.X) - (at.Y - pc.Y)) > ViewHalfTiles || Math.Abs((at.X - pc.X) + (at.Y - pc.Y)) > ViewHalfTiles) continue;
+            if (!NearHero(id)) continue;
             var danger = _session.QueryDanger(id);
             if (danger.State != DangerState.CombatFocus || danger.Focus is not { } focus) continue;
             threats.Add(new(focus, Status(id)?.IsActive ?? false, Fighting: true));
         }
         return threats;
     }
+
+    // The near area of the hero's exit gate (the source's screen-sized vicinity).
+    private bool NearHero(string id) => Tile(Pc) is { } pc && Tile(id) is { } at
+        && Math.Abs((at.X - pc.X) - (at.Y - pc.Y)) <= ViewHalfTiles && Math.Abs((at.X - pc.X) + (at.Y - pc.Y)) <= ViewHalfTiles;
 
     private const int ViewHalfTiles = 10;
 
