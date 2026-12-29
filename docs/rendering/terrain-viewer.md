@@ -262,7 +262,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   at once, as F11 does. Escape outside a game only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
   build stored "windowed" at that Escape too; such a file cannot be told from a wish, so the player chooses "Fullscreen" here once.
   The log names the window's mode, position, size, screen, scale and DPI at the start, at Play, at each switch, after a move to another
-  monitor (`ARC-UI-2771 window mode …`, `ARC-UI-5789 fullscreen again …`) and after a return from another program (`ARC-UI-6650 window back …`).
+  monitor (`ARC-UI-2771 window mode …`, `ARC-UI-6650 window mode …`, `ARC-UI-5789 fullscreen again …`) and after a return from another program (`ARC-UI-6650 window back …`).
 - **Monitor** (ARC-UI-5789): with two or more monitors attached the HD row ends in a list of "The system's choice" (the
   default) and the monitors by name; with one it is hidden, there is nothing to choose. The number of a monitor is not
   stable, so the `display` object stores `monitor` (the number, -1 for the system's choice), `monitorName` and

@@ -325,7 +325,8 @@ public partial class TerrainViewerApp
     /// An automated run stores nothing, and its launcher line leaves the window alone.</summary>
     private void SwitchWindowMode(bool? fullscreen)
     {
-        if (_monitorMove is not null) return; // ARC-UI-5789: the window is between two modes for a moment
+        // ARC-UI-5789: the window is between two modes for a moment; the pressed button goes back to the choice that stands.
+        if (_monitorMove is not null) { LauncherChange(_ => { }); return; }
         var window = GetWindow();
         var now = fullscreen ?? !ViewerWindowMode.IsFullscreen(window);
         var mode = now ? LauncherWindowMode.Fullscreen : LauncherWindowMode.Windowed;
@@ -336,7 +337,16 @@ public partial class TerrainViewerApp
         // The file is read again, so another run's stored folder, rules and flags are kept (one field changes).
         var saved = LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { Display = display });
         GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved} {ViewerWindowMode.Describe(window)}");
-        if (saved == LauncherSettingsSaveStatus.Saved) _launcherSettings = _launcherSettings with { Display = display };
+        _launcherSettings = _launcherSettings with { Display = display }; // the choice of this run, also when the file refused it
+    }
+
+    /// <summary>The game opens in fullscreen when that is the choice, also after an Escape. It never leaves fullscreen: a window the player made
+    /// fullscreen with the system's own button stays so. (ARC-UI-6650)</summary>
+    private void ReturnToFullscreen()
+    {
+        if (ViewerAutomatedStorage.Automated || _monitorMove is not null || _launcherSettings.Display.WindowMode != LauncherWindowMode.Fullscreen) return;
+        ViewerWindowMode.Set(GetWindow(), true);
+        GD.Print($"ARC-UI-6650 window mode for the game {ViewerWindowMode.Describe(GetWindow())}");
     }
 
     /// <summary>Escape outside a game shows the desktop until Play or the next start; the player's choice stays as it is. (ARC-UI-6650)</summary>
@@ -357,7 +367,8 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-014 launcher play folder={settings.GameRoot} rules={RuleModeNames.Name(settings.Rules)} showAtStart={settings.ShowAtStart} "
                  + $"debugMode={settings.DebugMode} skipStartupMovies={settings.SkipStartupMovies} hdTextFont={HdTextFontChoices.Name(settings.HdTextFont)} hdPlaceFonts={settings.HdPlaceFonts} save={saved?.ToString() ?? "skipped (automated run)"}");
         _launcherSettings = settings;
-        ApplyStoredWindowMode(settings.Display); // the game opens as chosen, also after an Escape on this screen (ARC-UI-6650)
+        ApplyMonitor(settings.Display.Monitor);
+        ReturnToFullscreen();
         // ARC-RENDER-3420: the restarted game reads the setting from the file, so a start that could not save it goes on in this process.
         _renderThreadWanted = settings.SeparateRenderThread && saved == LauncherSettingsSaveStatus.Saved;
         // ARC-DEV-069: the screen stays open (busy) while the game data is checked and, on a first start, prepared; it closes when the game starts.
@@ -446,6 +457,7 @@ public partial class TerrainViewerApp
             if (launcher is not null && _launcher != launcher) return; // the screen closed (a quit)
             if (result.Succeeded)
             {
+                ReturnToFullscreen(); // Escape works while the game data is prepared too
                 if (_monitorMove is { } move) await move; // ARC-UI-5789: the game opens (or restarts) once the window is on its monitor
                 if (_exiting || launcher is not null && _launcher != launcher) return; // a quit during the move
                 PrototypeCacheMount.Use(result.MountFolder);
