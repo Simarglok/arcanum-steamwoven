@@ -299,8 +299,7 @@ The source is never modified (the copy reads each file once more and refuses one
 changed size or hash since the check). The installation is not consulted at import: frames are
 checked against it when bound, so a pack imported onto a device with a modded or other
 game version still works for every frame whose Legacy bytes match, and the rest draw
-Legacy with a reason. Archives (`.zip`) are not read; ARC-DEV-003's `hd-import` may
-unpack one into a folder first.
+Legacy with a reason. It reads folders; the archive of a whole HD has [an installer of its own](#installing-the-archive-arc-dev-6658).
 
 ## recipe.json
 
@@ -615,7 +614,31 @@ name. It holds no date, so the same HD gives the same `listSha256` whenever the 
 
 Names below the pack folder and the kit folder follow the pack's portable paths (ASCII letters, digits, `_`, `-` and inner dots, at most 8 segments of 64 and 200
 characters, no Windows device name), but capitals are allowed (`INDEX.md`); no two differ only in capitals. At most 200,000 files and 16 GiB.
-Not ready: nothing installs the archive yet ([#6658](https://github.com/Simarglok/arcanum-steamwoven/issues/6658)).
+
+### Installing the archive (ARC-DEV-6658)
+
+`HdArchive` reads the format, `HdArchiveInstaller` installs it into the game's user folder; both are Godot-free
+([`src/Arcanum.Data/Hd`](../../src/Arcanum.Data/Hd)). `HdArchive.ReadDescription` needs only the first 64 KB. The archive is untrusted:
+
+1. The description must be that of schema 1 (`OtherVersion` otherwise) with the four steps and a pack id that is a folder name; the list must have its size and SHA-256, its count and its
+   sum of bytes. Every name must lie below `hd-packs/<id>/` or one of the four sets and be portable (above); two names that are one on Windows, or a name that is a file and a folder, refuse the archive.
+2. Before the first file is written every entry of the zip is compared with the list: a foreign, repeated or renamed entry or a link is `Refused`, a missing one or another size is `Damaged`.
+3. There must be room for all files (each with a cluster of 4 KB) and 256 MB more. The files go into `.hd-install/new/` in the user folder, each hashed once while it is written.
+4. The unpacked pack must open, and its manifest and its font list must name exactly the files of the list; the four sets must read whole (`SteamwovenKitCheck`). Whole but not readable by this build is `DoesNotFit`.
+5. Only now the installed HD is touched: a mark `.hd-install/exchange` is written to the disk, the old pack, the old kit and the old note `hd-installed.json` are renamed into `.hd-install/old/`,
+   the new ones take their places, and the mark goes. A rename that fails for five seconds puts everything back (`InUse`).
+
+A cancel is heard until step 5. An archive that is refused, cancelled or cut off in steps 1 to 4 leaves the installed HD byte for byte; the work folder goes at once, or, after a killed game, with the
+next start of the launcher or the next install. A start that finds the mark first puts the old folders back (`Repair`); while it cannot, the game reads neither the installed pack nor the installed
+kit, so it never draws a mix. `.hd-install.lock` keeps two installs, and a start beside an install, apart.
+
+`hd-installed.json` is the archive's description: the launcher shows its date as long as the installed pack still has its manifest, and says when this build no longer reads the pack or the kit.
+
+An installed pack beside a folder `hd-pack-backups` is maintained by [`tools/hd_pack`](../workflow/hd-pack.md) entry by entry, and a whole new folder would drop that work: the
+installer refuses it (`KeptByTools`). So the button does nothing to the pack on the owner's Mac.
+
+Limits: a folder that is a link is refused, not followed. The files are not forced to the disk one by one, so a power cut within seconds after an install may leave damaged files; the pack's own
+checks then draw the original for them, and a new install repairs them.
 
 ## Device budget file
 

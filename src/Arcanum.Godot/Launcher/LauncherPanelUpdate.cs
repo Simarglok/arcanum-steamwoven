@@ -56,8 +56,7 @@ public partial class LauncherPanel
             VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(0, 30), ClipText = true,
         };
         _updateLine.AddThemeStyleboxOverride("normal", new StyleBoxEmpty { ContentMarginRight = UpdateLineGap });
-        _updateProgress = new ProgressBar { Name = "UpdateProgress", MaxValue = 1, Step = .001, ShowPercentage = false, CustomMinimumSize = new Vector2(120, 12), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        _updateProgress.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(.3f, .26f, .18f), CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3 });
+        _updateProgress = MakeProgress("UpdateProgress", 120);
         _updatePage = MakeButton("UpdatePage", "Open its page", () => UpdatePageRequested?.Invoke());
         _updateAction = MakeButton("UpdateAction", "", () => UpdateActionRequested?.Invoke());
         foreach (var control in new Control[] { _updateLine, _updateProgress, _updatePage, _updateAction }) actions.AddChild(control);
@@ -104,10 +103,10 @@ public partial class LauncherPanel
         _updatePage.Visible = _update is { OffersPage: true };
         _updateAction.Visible = _update?.Action is not null;
         _updateAction.Text = _update?.Action ?? "";
-        // A game started now would be closed, or its files exchanged under it.
-        _play.Disabled = !_canPlay || _update is { State: LauncherUpdateState.Restarting };
+        // A game started now would be closed, or its files or its HD exchanged under it.
+        _play.Disabled = !_canPlay || HdArchiveWorks || _update is { State: LauncherUpdateState.Restarting };
         // An installation under way would be cut off by the restart.
-        _updateAction.Disabled = _busy && _update is { State: LauncherUpdateState.Ready };
+        _updateAction.Disabled = (_busy || HdArchiveWorks) && _update is { State: LauncherUpdateState.Ready };
         _updateMessage.Text = _update?.Message ?? "";
         _updateMessage.Visible = _updateMessage.Text.Length > 0;
         _updateMessage.Modulate = _update is { MessageIsProblem: true } ? SteamRefused : SteamMarked;

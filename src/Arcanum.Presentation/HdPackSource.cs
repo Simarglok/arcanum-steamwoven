@@ -118,6 +118,21 @@ public sealed class HdFileProbe : IHdFileProbe
     public static bool IsCloudPath(string path) =>
         path.Contains("/Mobile Documents/", StringComparison.Ordinal) || path.Contains("/Library/CloudStorage/", StringComparison.Ordinal);
 
+    /// <summary>Whether a file the player chose lies only in the cloud: reading it would wait for a download. Windows marks such a file, macOS says so in its listing;
+    /// a cloud program that does neither is not seen here.</summary>
+    public static bool IsOnlineOnly(string file)
+    {
+        const FileAttributes recallOnOpen = (FileAttributes)0x40000, recallOnRead = (FileAttributes)0x400000;
+        try
+        {
+            if (OperatingSystem.IsWindows()) return (File.GetAttributes(file) & (FileAttributes.Offline | recallOnOpen | recallOnRead)) != 0;
+            // The flags are the fifth column of the file's own line, before any name.
+            return OperatingSystem.IsMacOS() && ListDirectory(file) is { } line && line.Split(' ', 6, StringSplitOptions.RemoveEmptyEntries) is { Length: > 4 } columns
+                && columns[4].Split(',').Contains("dataless");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     // null: the listing could not run (the caller decides: a cloud folder fails closed, a local one is taken as here).
     private HashSet<string>? OnlineNames(string directory)
     {
