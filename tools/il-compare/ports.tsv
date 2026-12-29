@@ -32,7 +32,6 @@ class	Arcanum.TerrainViewer.ViewerPadHud	40
 class	Arcanum.TerrainViewer.ViewerPadTargetMenu	40
 class	Arcanum.TerrainViewer.ViewerFollowerSkills	40
 class	Arcanum.TerrainViewer.ViewerPadPages	40
-class	Arcanum.TerrainViewer.ViewerPadWorld	40
 class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene
