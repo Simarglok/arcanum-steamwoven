@@ -5,8 +5,9 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>A colour of the pad's interface.</summary>
 public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 
-/// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign }
+/// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
+/// points down.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame the width of its line.</param>
@@ -29,6 +30,8 @@ public static class PadPicture
     public const double LinePitch = 1.45;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
+    /// <summary>How far the tail of a plate reaches down.</summary>
+    public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115);
@@ -93,6 +96,8 @@ public static class PadPicture
             // What cannot act now is told by its dashes as well as by its grey.
             marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus ? Light : Border, 2));
         }
+        // It begins inside the lower border, so the plate and its tail are one shape.
+        if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
         if (!HasText(element) && element.Button == ControllerButtons.None) return;
         var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : Light;
@@ -154,15 +159,27 @@ public static class PadPicture
         return (new(PadMarkKind.Sign, new(x, middle - SignHeight / 2, width, SignHeight), ink, PromptText, label, true, round ? SignHeight / 2 : 9), width);
     }
 
-    /// <summary>The lines of a text in a box, broken between words. What does not fit ends in three dots.</summary>
+    /// <summary>The height of a text that is broken between words at a width.</summary>
+    public static double TextHeight(string text, double width, double size, bool heavy, PadMeasure measure) => (Lines(text, width, size, heavy, int.MaxValue, measure).Count - 1) * size * LinePitch + size;
+
+    /// <summary>The lines of a text in a box, broken between words, a word that is wider than the box inside it. What does not fit ends in three dots.</summary>
     internal static IReadOnlyList<string> Lines(string text, double width, double size, bool heavy, int most, PadMeasure measure)
     {
         var lines = new List<string>();
         foreach (var paragraph in text.ReplaceLineEndings("\n").Split('\n'))
         {
             var line = string.Empty;
-            foreach (var word in paragraph.Split(' '))
+            foreach (var whole in paragraph.Split(' '))
             {
+                var word = whole;
+                // A word that is wider than the box goes on in the next line.
+                while (word.Length > 1 && measure(word, size, heavy) > width)
+                {
+                    if (line.Length > 0) { lines.Add(line); line = string.Empty; }
+                    var part = Fitting(word, width, size, heavy, measure, string.Empty);
+                    lines.Add(word[..part]);
+                    word = word[part..];
+                }
                 var longer = line.Length == 0 ? word : line + " " + word;
                 if (line.Length > 0 && measure(longer, size, heavy) > width) { lines.Add(line); line = word; }
                 else line = longer;
@@ -178,13 +195,19 @@ public static class PadPicture
     {
         if (measure(text, size, heavy) <= width) return text;
         var stem = text.EndsWith(Cut, StringComparison.Ordinal) ? text[..^Cut.Length] : text;
-        var (low, high) = (0, stem.Length);
+        return stem[..Fitting(stem, width, size, heavy, measure, Cut)].TrimEnd() + Cut;
+    }
+
+    // How many letters fit with the end behind them, at least one.
+    private static int Fitting(string text, double width, double size, bool heavy, PadMeasure measure, string end)
+    {
+        var (low, high) = (Math.Min(1, text.Length), text.Length);
         while (low < high)
         {
             var middle = (low + high + 1) / 2;
-            if (measure(stem[..middle].TrimEnd() + Cut, size, heavy) <= width) low = middle; else high = middle - 1;
+            if (measure(text[..middle].TrimEnd() + end, size, heavy) <= width) low = middle; else high = middle - 1;
         }
-        return stem[..low].TrimEnd() + Cut;
+        return low;
     }
 }
 

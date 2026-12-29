@@ -1,0 +1,223 @@
+using System.Text;
+using Arcanum.Data;
+using Arcanum.Data.Content;
+using Arcanum.Input;
+using Arcanum.Presentation.Pad;
+using Arcanum.Scripting.Dialog;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Input.ControllerButtons;
+using static Arcanum.Scripting.Dialog.DialogOptionTransition;
+
+namespace Arcanum.Presentation.Tests.Pad;
+
+/// <summary>The talk, played by the simulated pad: the answers in their order, the wait after a new line, the way of B, the place of the line, and room for every text of the game.</summary>
+[TestClass]
+public sealed class PadTalkPageTests
+{
+    private sealed class Talk : IPadTalkPort
+    {
+        public PadDriver Driver = null!;
+        public List<int> Chosen { get; } = [];
+        public int Left { get; private set; }
+        public Action<int>? OnChoose { get; set; }
+
+        public DialogNpcLine? Line { get; private set; }
+        public string Notice { get; set; } = string.Empty;
+        public IReadOnlyList<DialogOption> Answers { get; private set; } = [];
+        public bool CanLeave => Answers.All(answer => answer.Block is not null);
+        public (double X, double Y)? Speaker { get; set; }
+        public double Seconds => Driver?.Seconds ?? 0;
+        public double AnswersWait { get; set; } = .25;
+        // Wider than the font of the game is, so what fits here fits there.
+        public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .53 : .5);
+        public void Choose(int number) { Chosen.Add(number); OnChoose?.Invoke(number); }
+        public void Leave() => Left++;
+
+        public void Say(string line, params (string Text, DialogOptionTransition Leads)[] answers)
+        {
+            Line = new(new(1), line);
+            Answers = [.. answers.Select((answer, i) => new DialogOption(i + 1, new(i), i, DialogOptionTextKind.Record, answer.Text, null, answer.Leads, null, null, default, null))];
+        }
+
+        public void Block(int number) => Answers = [.. Answers.Select(answer => answer.Number == number ? answer with { Block = new(DialogOptionBlockKind.UnsupportedOperation) } : answer)];
+        public string? Focused => Driver.Stack.Top.Elements().FirstOrDefault(element => element.Id == Driver.Stack.Focus)?.Text;
+    }
+
+    private static Talk Open(string line, params (string Text, DialogOptionTransition Leads)[] answers)
+    {
+        var talk = new Talk();
+        talk.Say(line, answers);
+        PadStack stack = null!;
+        stack = new PadStack(PadOriginalPage.Pages(() => { }, new PadTalkPage(talk, id => stack.SetFocus(id))));
+        talk.Driver = new PadDriver(stack);
+        stack.Follow(PadPages.Of(Arcanum.World.InterfaceMode.Dialog));
+        talk.Driver.Wait(0);
+        return talk;
+    }
+
+    private static readonly (string, DialogOptionTransition)[] Three = [("Who are you?", Direct), ("Good evening.", Exit), ("Show me your goods.", Barter)];
+
+    [TestMethod]
+    public void The_answers_stand_in_the_order_of_the_talk_without_a_number_and_A_gives_the_one_in_focus()
+    {
+        var talk = Open("You are standing on my rope.", Three);
+        CollectionAssert.AreEqual(new[] { "You are standing on my rope.", "Who are you?", "Good evening.", "Show me your goods." }, talk.Driver.Stack.Top.Elements().Select(element => element.Text).ToArray());
+        Assert.IsTrue(talk.Driver.Stack.Top.Elements().All(element => element.Detail.Length == 0));
+        talk.Driver.Wait(.3).Press(DpadDown, DpadDown, A);
+        CollectionAssert.AreEqual(new[] { 3 }, talk.Chosen);
+        Assert.AreEqual("A Answer, B To the last answer", talk.Driver.Prompts);
+    }
+
+    [TestMethod]
+    [DataRow(0, 0, 1)]
+    [DataRow(.25, .2, 0)]
+    [DataRow(.25, .27, 1)]
+    [DataRow(.5, .45, 0)]
+    [DataRow(.5, .52, 1)]
+    public void A_new_line_takes_no_answer_for_its_time(double wait, double after, int given)
+    {
+        var talk = Open("One.", Three);
+        talk.AnswersWait = wait;
+        talk.Driver.Wait(1);
+        talk.OnChoose = _ => { talk.OnChoose = null; talk.Say("Two.", Three); };
+        talk.Driver.Down(A).Up(A);
+        if (after > 0) talk.Driver.Wait(after);
+        talk.Driver.Press(A);
+        Assert.HasCount(1 + given, talk.Chosen);
+    }
+
+    [TestMethod]
+    [DataRow(.25)]
+    [DataRow(0)]
+    public void A_press_from_before_the_line_gives_nothing_however_long_it_lasts(double wait)
+    {
+        var talk = Open("One.", Three);
+        talk.AnswersWait = wait;
+        talk.Driver.Wait(1);
+        talk.OnChoose = _ => talk.Say("Two.", Three);
+        talk.Driver.Down(A).Wait(1);
+        Assert.HasCount(1, talk.Chosen);
+        talk.Say("Three.", Three);
+        talk.Driver.Up(A).Wait(.1).Down(A).Wait(1).Up(A);
+        Assert.HasCount(wait > 0 ? 1 : 2, talk.Chosen, "a press in the wait does not count when it is over");
+    }
+
+    [TestMethod]
+    public void The_prompt_of_A_goes_while_nothing_is_taken_and_a_new_line_begins_at_its_first_answer()
+    {
+        var talk = Open("One.", Three);
+        Assert.AreEqual("B To the last answer", talk.Driver.Prompts);
+        talk.Driver.Wait(.3).Press(DpadDown);
+        talk.Say("Two.", Three);
+        talk.Driver.Wait(0);
+        Assert.AreEqual("Who are you?", talk.Focused);
+        Assert.AreEqual("B To the last answer", talk.Driver.Prompts);
+    }
+
+    [TestMethod]
+    [DataRow(1, Exit, Direct, Direct)]
+    [DataRow(2, Exit, ScriptLine, Direct)]
+    [DataRow(2, Direct, FinalLine, Barter)]
+    [DataRow(3, Exit, Direct, Exit)]
+    [DataRow(3, Direct, Direct, Direct)]
+    [DataRow(3, Direct, WorldMap, Barter)]
+    public void B_goes_to_the_last_answer_that_ends_the_talk_and_gives_none(int expected, params DialogOptionTransition[] leads)
+    {
+        var talk = Open("One.", [.. leads.Select((lead, i) => ($"answer {i + 1}", lead))]);
+        talk.Driver.Wait(1).Press(B);
+        Assert.AreEqual("answer " + expected, talk.Focused);
+        Assert.AreEqual("A Answer", talk.Driver.Prompts, "at the answer it leads nowhere further");
+        talk.Driver.Press(B, B);
+        Assert.IsEmpty(talk.Chosen);
+        Assert.AreEqual(0, talk.Left);
+        talk.Driver.Press(A);
+        CollectionAssert.AreEqual(new[] { expected }, talk.Chosen);
+    }
+
+    [TestMethod]
+    public void An_answer_that_cannot_run_is_grey_and_neither_A_nor_B_takes_it()
+    {
+        var talk = Open("One.", Three);
+        talk.Block(2);
+        talk.Driver.Wait(1).Press(DpadDown, A);
+        Assert.IsTrue(talk.Driver.Stack.Top.Elements().Single(element => element.Text == "Good evening.").Grey);
+        Assert.IsEmpty(talk.Chosen);
+        talk.Driver.Press(B);
+        Assert.AreEqual("Show me your goods.", talk.Focused);
+    }
+
+    [TestMethod]
+    public void A_talk_without_an_answer_can_be_closed()
+    {
+        foreach (var button in new[] { A, B })
+        {
+            var talk = Open("Nothing more.");
+            talk.Driver.Wait(1);
+            Assert.AreEqual("A Close, B Close", talk.Driver.Prompts);
+            talk.Driver.Press(button);
+            Assert.AreEqual(1, talk.Left);
+        }
+    }
+
+    [TestMethod]
+    public void The_line_stands_over_the_speaker_inside_the_edges_and_over_the_answers()
+    {
+        var talk = Open("You are standing on my rope.", Three);
+        PadElement Line((double, double)? at) { talk.Speaker = at; return talk.Driver.Stack.Top.Elements()[0]; }
+        var over = Line((900, 500));
+        Assert.AreEqual((900d, 500d, 900d), (over.Box.CentreX, over.Box.Bottom + PadPicture.Tail, over.Tail));
+        Assert.AreEqual(40, Line((10, 500)).Box.X);
+        Assert.AreEqual(1880, Line((1900, 500)).Box.Right);
+        var low = Line((900, 1000));
+        Assert.IsTrue(low.Box.Bottom < talk.Driver.Stack.Top.Elements()[1].Box.Y && low.Tail == 900);
+        Assert.IsNull(Line((900, 20)).Tail, "the head is behind the line or over it");
+        Assert.IsNull(Line(null).Tail);
+        Assert.AreEqual(90, Line(null).Box.Y, .01);
+    }
+
+    [TestMethod]
+    public void The_talk_keeps_the_sizes_of_the_rules()
+    {
+        var talk = Open("You are standing on my rope.", Three);
+        talk.Speaker = (900, 500);
+        talk.Driver.Wait(1);
+        Assert.IsEmpty(PadLayerCheck.Faults(talk.Driver.Stack.Top));
+        Assert.AreEqual(1, PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure).Count(mark => mark.Kind == PadMarkKind.Tail), "the plate points at the speaker");
+    }
+
+    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each line of the installed talks with the five longest of the answers that follow it, more than any talk can offer at once. Only counts and sizes are compared.</summary>
+    [TestMethod, TestCategory("RealData"), TestCategory("DlgRealData")]
+    public void Every_installed_line_and_its_answers_fit_whole()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in check of the talks; this is not a synthetic pass.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var (talk, lines, longest, answer, faults) = (Open("One.", Three), 0, 0, 0, new List<string>());
+        void Check(string where, string line, List<string> answers)
+        {
+            talk.Say(line, [.. answers.OrderByDescending(text => text.Length).Take(5).Select(text => (text, Direct))]);
+            (lines, longest, answer) = (lines + 1, Math.Max(longest, line.Length), Math.Max(answer, answers.Select(text => text.Length).DefaultIfEmpty().Max()));
+            var elements = talk.Driver.Stack.Top.Elements();
+            var marks = PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure);
+            if (marks.Any(mark => mark.Text.EndsWith('…') && !line.EndsWith('…') && !answers.Any(text => text.EndsWith('…')))) faults.Add(where + " is cut: " + marks.First(mark => mark.Text.EndsWith('…')).Text.Length + " of " + line.Length + ", longest word " + line.Split(' ').Max(word => word.Length));
+            if (elements.Any(element => element.Box.Y < 40 || element.Box.Bottom > 962) || elements.Count > 1 && elements[0].Id == "line" && elements[0].Box.Bottom > elements[1].Box.Y) faults.Add(where + " overlaps");
+        }
+        foreach (var key in stack.Keys().Where(key => key.EndsWith(".dlg", StringComparison.Ordinal)))
+        {
+            var (line, where, answers) = ((string?)null, "", new List<string>());
+            foreach (var record in DlgReader.Read(stack.Read(stack.Resolve(key).Winner!).Bytes!, new DlgReaderOptions { Mode = DlgReadMode.Original }).Records.OrderBy(record => record.Id))
+            {
+                var text = Encoding.Latin1.GetString(record.Text.Bytes.ToArray());
+                if (record.Role == DlgRecordRole.Player) { answers.Add(text); continue; }
+                if (line is not null) Check(where, line, answers);
+                // The other text of a line is the one said to a woman.
+                var other = Encoding.Latin1.GetString(record.AlternateText.Bytes.ToArray());
+                (line, where, answers) = (other.Length > text.Length ? other : text, $"{key} {record.Id}", []);
+            }
+            if (line is not null) Check(where, line, answers);
+        }
+        Console.WriteLine($"lines={lines} longest line={longest} longest answer={answer} faults={faults.Count}");
+        Assert.IsGreaterThan(10_000, lines);
+        Assert.IsEmpty(faults, string.Join("; ", faults.Take(8)));
+    }
+}

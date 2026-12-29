@@ -18,8 +18,10 @@ internal interface IViewerPadPort
 
     /// <summary>The screen the game shows now, as <see cref="PadPages"/> names it.</summary>
     string Screen { get; }
-    /// <summary>The open talk can be left without an answer.</summary>
-    bool DialogLetsOut { get; }
+    /// <summary>The window of the open talk.</summary>
+    AreaConversationPanel? Talk { get; }
+    /// <summary>The place over the head of the one who speaks in the open talk, in pixels of the view.</summary>
+    Vector2? TalkSpeaker { get; }
     /// <summary>Drops the choice of a target or of an order.</summary>
     void LeaveChoice();
 
@@ -53,7 +55,7 @@ internal sealed class ViewerPad
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id))));
     }
 
     /// <summary>The layers of the pad's interface.</summary>
@@ -83,7 +85,7 @@ internal sealed class ViewerPad
     /// <summary>The Deck runs the Windows package under Proton with its own Steam Input pad, so a host flag decides its glyphs (concept §0.3).</summary>
     private static bool HostIsSteamDeck => OS.GetEnvironment("SteamDeck") == "1";
 
-    private double ControllerNow => _controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0;
+    internal double ControllerNow => _controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0;
 
     /// <summary>The foundation, made at first use (a start, a launcher test or a self-test with no start all reach it) from the settings the host holds.</summary>
     internal ControllerFoundation Controllers
@@ -162,6 +164,8 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         controllers.Update(ControllerNow);
         PlayLayers();
+        // A talk that opens while the pad is in hand is never seen in the original's window first.
+        if (_client.Talk is { } talk) talk.StandsBack = Plays;
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
@@ -214,13 +218,18 @@ internal sealed class ViewerPad
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
     internal PadCanvas? Canvas { get; private set; }
 
+    internal PadCanvas EnsureCanvas()
+    {
+        if (Canvas is null) _client.AddLayer(Canvas = new());
+        return Canvas;
+    }
+
     // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
     // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
     private bool ShowCanvas()
     {
         if (!Plays || Layers.LeavesInputToOriginal) { Canvas?.Clear(); return false; }
-        if (Canvas is null) _client.AddLayer(Canvas = new());
-        Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+        EnsureCanvas().Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
         return true;
     }
 

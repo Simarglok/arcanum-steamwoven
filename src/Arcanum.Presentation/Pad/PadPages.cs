@@ -54,11 +54,10 @@ public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, 
     public bool GoBack() { leave?.Invoke(); return true; }
 
     /// <summary>The registry with the original's picture for every screen that is not in <paramref name="pages"/>.</summary>
-    /// <param name="dialogLetsOut">The talk can be left without an answer now.</param>
     /// <param name="leaveChoice">Drops the choice of a target.</param>
-    public static PadPages Pages(Func<bool> dialogLetsOut, Action leaveChoice, params IEnumerable<IPadPage> pages)
+    public static PadPages Pages(Action leaveChoice, params IEnumerable<IPadPage> pages)
     {
         string[] choices = [.. new[] { InterfaceMode.SpellTarget, InterfaceMode.SkillTarget, InterfaceMode.ItemTarget, InterfaceMode.FollowerOrder }.Select(PadPages.Of)];
-        return new(screen => new PadOriginalPage(screen, screen == PadPages.Of(InterfaceMode.Dialog) ? dialogLetsOut : screen == PadPages.OutsidePanel ? () => false : null, choices.Contains(screen) ? leaveChoice : null), pages);
+        return new(screen => new PadOriginalPage(screen, screen == PadPages.OutsidePanel ? () => false : null, choices.Contains(screen) ? leaveChoice : null), pages);
     }
 }
