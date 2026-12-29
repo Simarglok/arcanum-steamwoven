@@ -55,9 +55,12 @@ public static class PadTargetMenu
     {
         ArgumentNullException.ThrowIfNull(facts);
         var entries = new List<PadTargetEntry>();
+        // A hero who is down can do nothing with it; the skills have no word of their own for that.
+        var held = facts.Held ?? (facts.Answer.Refusal == ObjectPressRefusal.HeroCannotAct || facts.Attack.Refusal == ObjectPressRefusal.HeroCannotAct
+            ? PadTargetWords.Of(new(ObjectPressBranch.None, Refusal: ObjectPressRefusal.HeroCannotAct)) : null);
         void Add(PadTargetOrder order, string text, string cannot, params IEnumerable<string> details)
         {
-            var why = facts.Held?.Text ?? cannot;
+            var why = held?.Text ?? cannot;
             entries.Add(new(order, text, why.Length > 0 ? why : string.Join(", ", details.Where(detail => detail.Length > 0)), why.Length > 0));
         }
         void Skill(PadTargetOrder order, string text, PadTargetSkill? skill)
@@ -92,6 +95,10 @@ public static class PadTargetMenu
             Add(PadTargetOrder.FromHere, "Without walking up", facts.FromHere ? string.Empty : "out of reach", Points(facts.FromHerePoints));
         return entries;
     }
+
+    /// <summary>The order still is what the player read: its entry stands, is not grey and has the text it had. Else the world changed under his finger.</summary>
+    public static bool Holds(IReadOnlyList<PadTargetEntry> read, IReadOnlyList<PadTargetEntry> now, PadTargetOrder order) =>
+        now.FirstOrDefault(entry => entry.Order == order) is { Grey: false } entry && read.FirstOrDefault(old => old.Order == order)?.Text == entry.Text;
 
     private static string Points(int? points) => points switch { null => string.Empty, 1 => "1 point", { } many => string.Create(CultureInfo.InvariantCulture, $"{many} points") };
 }

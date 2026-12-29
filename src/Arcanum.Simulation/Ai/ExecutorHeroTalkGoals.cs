@@ -78,7 +78,6 @@ public static partial class AiExecutorRules
         }
     }
 
-    // The range test (0x425130, ledger R6350) of goal 8 and of the use goals: the distance, then the clear first step toward the target; null when the target or the hero is gone.
     /// <summary>The range test of the talk goal (node 4): the hero talks from the cell <paramref name="at"/>.</summary>
     private static bool HeroTalksFrom(CellCoord at, AiHeroTarget there) => Distance(at, there.Tile) < HeroTalkRange;
 
@@ -99,6 +98,7 @@ public static partial class AiExecutorRules
         };
     }
 
+    // The range test (0x425130, ledger R6350) of goal 8 and of the use goals: the distance, then the clear first step toward the target; null when the target or the hero is gone.
     private static bool? NearReached(GoalFrame goal, IAiHeroWalkWorld world) =>
         goal.Target is { } target && world.ObjectTarget(target) is { } there && world.Tile() is { } at ? Distance(at, there.Tile) <= goal.Range && world.StepTowardClear(target) : null;
 }

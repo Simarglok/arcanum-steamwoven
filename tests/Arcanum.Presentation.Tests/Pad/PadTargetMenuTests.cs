@@ -77,6 +77,25 @@ public sealed class PadTargetMenuTests
     }
 
     [TestMethod]
+    public void A_hero_who_is_down_can_order_nothing()
+    {
+        var down = new ObjectPressAnswer(ObjectPressBranch.None, Refusal: ObjectPressRefusal.HeroCannotAct);
+        Assert.AreEqual("-What A does: you cannot act|Look closely|-Pick the pocket: you cannot act|-Pick the lock: you cannot act|-Disarm the trap: you cannot act",
+            Shown(new(down) { Tells = true, Pocket = new(), Lock = new(), Trap = new() }));
+    }
+
+    [TestMethod]
+    public void An_order_holds_only_while_its_entry_says_what_the_player_read()
+    {
+        PadTargetEntry talk = new(PadTargetOrder.Act, "Talk"), attack = new(PadTargetOrder.Act, "Attack"), pocket = new(PadTargetOrder.PickPocket, "Pick the pocket");
+        Assert.IsTrue(PadTargetMenu.Holds([talk, pocket], [attack, pocket with { Detail = "4 points" }], PadTargetOrder.PickPocket));
+        Assert.IsFalse(PadTargetMenu.Holds([talk], [attack], PadTargetOrder.Act), "another act");
+        Assert.IsFalse(PadTargetMenu.Holds([pocket], [pocket with { Grey = true }], PadTargetOrder.PickPocket), "grey since");
+        Assert.IsFalse(PadTargetMenu.Holds([pocket], [talk], PadTargetOrder.PickPocket), "gone");
+        Assert.IsFalse(PadTargetMenu.Holds([], [pocket], PadTargetOrder.PickPocket), "never read");
+    }
+
+    [TestMethod]
     public void Every_word_of_a_chance_has_its_text()
     {
         Assert.AreEqual(string.Empty, PadChance.Text(null));

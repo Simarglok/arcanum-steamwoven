@@ -141,7 +141,10 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (_wordFor != about || Math.Abs(now - _wordAt) >= AskAgain)
         {
             var answer = AnswerOf(faced);
-            (Word, _attacks, _wordFor, _wordAt) = (WordOf(faced, answer), answer.Branch == ObjectPressBranch.Attack, about, now);
+            var word = WordOf(faced, answer);
+            // The entries tell the same as the word, so they are read again with it.
+            if (word != Word) _menuAt = double.NegativeInfinity;
+            (Word, _attacks, _wordFor, _wordAt) = (word, answer.Branch == ObjectPressBranch.Attack, about, now);
         }
         if (MenuOpen && Math.Abs(now - _menuAt) >= ReadAgain) (Entries, _menuAt) = (EntriesOf(faced), now);
         var drawn = Picked(body);
@@ -214,7 +217,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         }
         else
         {
-            if (!EntriesOf(thing).Any(entry => entry.Order == order && !entry.Grey)) return;
+            if (!PadTargetMenu.Holds(Entries, EntriesOf(thing), order) || order == PadTargetOrder.FromHere && WordOf(thing, AnswerOf(thing)) != Word) return;
             if (attacks) _agreed.Add(thing.Key);
             outcome = menu.Carry(order, thing.Key, Keys(thing));
         }
