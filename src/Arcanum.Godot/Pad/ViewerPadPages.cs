@@ -1,6 +1,7 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.World;
 using Godot;
 
