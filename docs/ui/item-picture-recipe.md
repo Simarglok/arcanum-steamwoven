@@ -167,6 +167,21 @@ Three ways were tried on 2026-12-29, one request a picture, the first paragraph 
 - **Ask for one view, make the other**: most guns are one rendering in both views, so [the twin](#a-refused-picture-from-its-twin) gave the other picture, refused ones included, from a drawn one. Not one rendering: 213, 214, 216, 219 and 222; there each view took a request of its own.
 - **A magenta ground leaves red and blue on dark metal.** Take the cast off before the twin is made, or it is copied.
 
+## An edge outside the outline
+
+The HD pack keeps ink up to one original pixel outside the original's outline, block by block of 4 x 4 picture pixels. What lies further out is cleared at the import, so a slanted edge gets a stair and a thin tip a blunt end. The import refuses a picture where that shows
+([rule](../formats/hd-pack.md#item-pictures-arc-ui-6180), [#6635](https://github.com/Simarglok/arcanum-steamwoven/issues/6635)). Measure an accepted master, and bring its edge inside:
+
+```sh
+python3 -B tools/steamwoven_ui/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR
+python3 -B tools/steamwoven_ui/item_batch.py edge --list docs/ui/item-pictures.tsv --only inventory:9096 --masters DIR --out OTHER_DIR [--reach 34]
+```
+
+- **What it says**: `cleared` pixels, the longest `step` in picture pixels (4 or more is refused) and `seen`, the largest patch of screen pixels that changes at 2560x1440 on a dark cell.
+- **What it does**: each patch outside pulls the surface round it inwards by a smooth shift, one resampling of the master, nothing cut off and nothing painted. The result goes through the usual checks; a surface squeezed to under half its width fails.
+- **Look at it.** The pull is as narrow as it can be, which bends a long even edge: the collars of the jackets 2026 and 2029 became wavy and needed `--reach 34`, the sleeve 2171 and the worn mail 2074 took 14.
+- A fitted edge is a new picture: the owner sees it (accepted, installed, new) before it replaces an installed one.
+
 ## Files
 
 All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
