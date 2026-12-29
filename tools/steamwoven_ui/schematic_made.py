@@ -194,6 +194,80 @@ def calm(cutout, parts: list[dict], seed: int):
     return out
 
 
+def finish_vials(cutout, vials: list[dict], seed: int):
+    """Glass vials whose item picture is cut off by its own border and too dark to show the glass: each neck gets a closed rounded lip, the glass its light from the upper left,
+    in pen strokes: a pale upright reflection at the left, a darker right side, a thin bright line at the level of the liquid. All places are master px: `neck` and `glass`
+    and `liquid` are [left, right], `top` the cut of the neck, `level` and `floor` the liquid's height."""
+    import numpy as np
+    import schematic_core as core
+    from PIL import Image, ImageDraw
+    zoom, random = 3, np.random.default_rng(seed)
+    size = (core.MW * zoom, core.MH * zoom)
+    cutout = cutout.copy()
+    for vial in vials:                                           # under the strokes: the liquid nearly as dark as in the item, the side away from the light darker still
+        (l0, l1), g1 = vial["liquid"], vial["glass"][1]
+        cutout[vial["level"]:vial["floor"], l0:l1, :3] *= 0.78
+        across = np.clip((np.arange(l0, g1) - l0) / (g1 - l0), 0, 1)
+        cutout[vial["level"] - 12:vial["floor"] + 20, l0:g1, :3] *= (1 - 0.5 * np.clip(across - 0.35, 0, 1) / 0.65)[None, :, None]
+    body = Image.fromarray(np.clip(np.rint(cutout), 0, 255).astype(np.uint8), "RGBA").resize(size, Image.LANCZOS)
+    solid, layer = (Image.new("RGBA", size, (0, 0, 0, 0)) for _ in range(2))      # the lips; the strokes, which never thin what lies under them
+    shapes, draw = ImageDraw.Draw(solid), ImageDraw.Draw(layer)
+    dark, brown, pale, tan = (58, 40, 22), (96, 68, 38), (244, 222, 178), (190, 150, 98)
+
+    def stroke(x0, y0, x1, y1, colour, width, strength=255, bend=0.0):
+        """One pen line that swells and thins; `bend` px sideways in its middle."""
+        steps = np.linspace(0, 1, max(int(np.hypot(x1 - x0, y1 - y0)), 2))
+        for t in steps:
+            x, y = x0 + (x1 - x0) * t + bend * 4 * t * (1 - t), y0 + (y1 - y0) * t
+            r = zoom * width * (0.35 + 0.65 * np.sin(np.pi * min(max(t, 0.04), 0.96))) / 2
+            draw.ellipse([x * zoom - r, y * zoom - r, x * zoom + r, y * zoom + r], fill=(*colour, strength))
+
+    for vial in vials:
+        (n0, n1), (g0, g1), (l0, l1), top, level, floor = (vial[k] for k in ("neck", "glass", "liquid", "top", "level", "floor"))
+        # the lip: a low ring a little wider than the neck, its closed top seen a little from above
+        a, b, rise, ry = n0 - 3.5, n1 + 3.5, top - 6, 5.5
+        box = lambda x0, y0, x1, y1: [v * zoom for v in (x0, y0, x1, y1)]
+        shapes.ellipse(box(a, top + 9 - ry, b, top + 9 + ry), fill=(*dark, 255))
+        shapes.rectangle(box(a, rise, b, top + 9), fill=(*dark, 255))
+        shapes.ellipse(box(a, rise - ry, b, rise + ry), fill=(*brown, 255), outline=(*dark, 255), width=4)
+        for k in range(34):                                      # the ring's side: short upright strokes, light at the left third
+            x = a + 2 + (b - a - 4) * k / 33
+            near = np.exp(-(((x - a) / (b - a) - 0.3) / 0.14) ** 2)
+            if random.random() < 0.35 + near:
+                sag = ry * np.sqrt(max(1 - ((2 * x - a - b) / (b - a)) ** 2, 0))
+                stroke(x, rise + sag + 2, x + random.uniform(-1, 1), top + 7 + sag * 0.8, pale if near > 0.6 else tan, 1.3, round(60 + 150 * near))
+        for k in range(9):                                       # the closed top: a few flat strokes
+            y = rise + random.uniform(-0.6, 0.6) * ry
+            half = 0.8 * (b - a) / 2 * np.sqrt(max(1 - ((y - rise) / ry) ** 2, 0))
+            middle = (a + b) / 2
+            stroke(middle - half, y, middle + half * random.uniform(-0.3, 1), y, tan if k % 3 else dark, 0.9, 130)
+        draw.arc(box(a + 1, rise - ry + 1, b - 1, rise + ry - 0.5), 150, 260, fill=(*pale, 230), width=5)
+        # the darker right side of glass and liquid: cross-hatching that gets denser to the right
+        for _ in range(420):
+            share = 1 - 0.42 * random.random() ** 1.6
+            x, y = l0 + (g1 - 2 - l0) * share, random.uniform(level + 6, floor + 6)
+            reach = random.uniform(4, 9)
+            lean = 1 if random.random() < 0.5 else -0.45
+            x1 = min(x + reach, g1 - 2)
+            stroke(x, y, x1, y - lean * reach * 1.2, dark, 1.3, round(70 + 110 * share ** 4))
+        # the pale upright reflection: broken strokes side by side, a second narrow one beside it
+        wide = l1 - l0
+        for offset, share, count in ((0.13, 0.10, 46), (0.29, 0.025, 9)):
+            for _ in range(count):
+                x = l0 + wide * (offset + share * random.uniform(-0.5, 0.5))
+                y = random.uniform(level + 16, floor - 70)
+                stroke(x, y, x + random.uniform(-0.6, 0.6), min(y + random.uniform(18, 60), floor - 22), pale if random.random() < 0.7 else tan, random.uniform(1.0, 2.1), random.integers(130, 230))
+        for x in (g0 + 7, g0 + 10):                              # the lit outer wall at the left
+            stroke(x, level + 4, x, floor - 30 * random.random(), pale, 1.7, 200)
+        # the level: a thin bright line, dark under it
+        for shift, colour, width in ((3.4, dark, 2.2), (0.0, pale, 1.9)):
+            for t0, t1 in ((0.0, 0.62), (0.55, 1.0)):
+                stroke(l0 - 4 + (wide + 6) * t0, level + shift + 3 * np.sin(np.pi * t0), l0 - 4 + (wide + 6) * t1, level + shift + 3 * np.sin(np.pi * t1), colour, width, 235)
+    body.alpha_composite(solid)
+    body.alpha_composite(layer)
+    return np.asarray(body.resize((core.MW, core.MH), Image.LANCZOS)).astype(float)
+
+
 def shape_of(cell) -> tuple:
     """(ink, silhouette) of a layout at 295 x 225, as `schematic_core.register` and the checks take them."""
     import numpy as np
@@ -224,6 +298,8 @@ def build(records: list[tuple[int, Path]], local_root: Path, out: Path) -> int:
         cutout, report = core.cut(pngio.read(folder / "drawing.png"), "border")
         fitted = core.register(cutout, ink, mask)
         cutout = core.warp(cutout, (fitted["sx"], fitted["sy"], fitted["tx"], fitted["ty"]))
+        if record_of(data, art).get("vials"):
+            cutout = finish_vials(cutout, record_of(data, art)["vials"], art)
         cutout = calm(cutout, record_of(data, art).get("calm", []), art)
         tone = int(record_of(data, art).get("tone_art", art))        # whose ink: the original record's own, unless its tones cannot carry the new thing
         picture = schematic_run.load_rgb(schematic_run.frame_path(local_root, tone, arts[tone]))

@@ -81,6 +81,15 @@ class Layout(unittest.TestCase):
         self.assertTrue((out[500:] == cutout[500:]).all())
         self.assertTrue((out[..., 3] == 255).all())
 
+    def test_a_vial_gets_a_lip_and_light_from_the_left(self):
+        cutout = np.zeros((core.MH, core.MW, 4))
+        cutout[139:440, 253:305] = cutout[440:740, 221:340] = (110, 80, 50, 255)
+        out = made.finish_vials(cutout, [{"neck": [253, 305], "glass": [221, 340], "liquid": [245, 327], "top": 139, "level": 455, "floor": 716}], 1)
+        self.assertGreater(out[133, 279, 3], 200)
+        self.assertEqual(out[120, 279, 3], 0)
+        light = out[480:640, :, 0].mean(0)
+        self.assertGreater(light[252:260].mean(), 1.3 * light[300:335].mean())
+
     def test_the_upper_cell_is_four_to_three(self):
         page = Image.new("RGB", (1086, 1448))
         page.paste((9, 9, 9), (0, 820, 1086, 1448))

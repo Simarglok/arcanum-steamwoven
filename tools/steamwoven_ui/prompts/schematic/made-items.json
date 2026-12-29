@@ -1,5 +1,5 @@
 {
- "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. 'item' and 'layout.picture' are accepted pictures below local/steamwoven-ui; 'places' puts a piece of the layout picture ('from', its pixels; default: all of it) with its centre and height in units of the 295 x 225 record; 'cord' is a line drawn over them (points in units, width); 'shade' darkens parts of the returned drawing (boxes in units); 'calm' takes the grain of metal parts back (strips in units); 'tone_art' takes the ink tones of another record.",
+ "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. 'item' and 'layout.picture' are accepted pictures below local/steamwoven-ui; 'places' puts a piece of the layout picture ('from', its pixels; default: all of it) with its centre and height in units of the 295 x 225 record; 'cord' is a line drawn over them (points in units, width); 'shade' darkens parts of the returned drawing (boxes in units); 'vials' finishes the glass and the necks of returned vials (master px, `finish_vials`); 'calm' takes the grain of metal parts back (strips in units); 'tone_art' takes the ink tones of another record.",
  "companion": "outbox/ARC-UI-4240-r1a/art-536.png",
  "style": ["picture.inv_mag_hat_scheme", "picture.magic_detector_scheme", "picture.s_vivifier", "picture.perception_booster_scheme", "picture.s_goggled_helmet", "picture.s_electro_armor"],
  "strokes": "refs-extra/4240/style-pen-wash.png",
@@ -7,6 +7,10 @@
   "530": {
    "item": "archive/ARC-UI-6181/final/inventory-4026.png",
    "places": [{"from": [0, 0, 28, 120], "center": [78, 122], "height": 168}, {"from": [32, 0, 60, 120], "center": [148, 122], "height": 168}, {"from": [66, 0, 96, 120], "center": [218, 122], "height": 168}],
+   "vials": [
+    {"neck": [253, 305], "glass": [221, 340], "liquid": [245, 327], "top": 139, "level": 455, "floor": 716},
+    {"neck": [519, 567], "glass": [472, 600], "liquid": [496, 584], "top": 139, "level": 455, "floor": 716},
+    {"neck": [770, 817], "glass": [722, 849], "liquid": [742, 831], "top": 139, "level": 455, "floor": 716}],
    "shade": [{"name": "stoppers", "box": [40, 30, 260, 117], "gain": 0.6}],
    "subject": "Hallucinite, a medicine of the game: THREE loose glass vials of the same make, standing upright side by side, not touching, with empty ground between them.",
    "details": "Each vial from bottom to top: a tall square-shouldered body of dark thick glass, about two thirds of the height, filled with a dark liquid; one narrow upright light runs along its left edge and a weaker one along its right edge; a short round shoulder; a round neck in two steps, the upper one thinner; a flat cut top. The body is glass: a few quick upright strokes and sharp reflections, through which the darker liquid with its level line is seen; the neck is a dark round stopper of rubber and metal with fine rings of hatching. No holder, no strap, no label, no cork sticking out, no fourth vial."
