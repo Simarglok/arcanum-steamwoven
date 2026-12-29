@@ -48,7 +48,8 @@ public interface IPadExchangePort : IPadThingsPort
     AreaExchangeForecast? Forecast(string item, bool take);
     /// <summary>The places on the hero's body their thing can be worn on.</summary>
     IReadOnlyList<EquipmentSlot> WearSlots(string item);
-    void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null);
+    /// <param name="words">What the player is told of it, from what the window shows afterwards, when a question how many is answered. A message of the game about it comes first.</param>
+    void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null);
     /// <summary>Goes to the next companion who opens, or the one before.</summary>
     void Turn(bool next);
     void Leave();
@@ -106,7 +107,7 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         if (exchange.View is not { } view) return;
         switch (action)
         {
-            case Main: Move(ThingAt(view, focus)!, IsMine(focus)); break;
+            case Main: Move(view, ThingAt(view, focus)!, IsMine(focus)); break;
             case More: Ask(_panel.NameOf(view, ThingAt(view, focus)!), focus); break;
             case TakeAll: TakeThemAll(view); break;
             case Theirs when IsMine(focus): layers().SetFocus(Layer.Id, ToTheirs(view)); break;
@@ -227,13 +228,16 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         SessionInsertVerdict.Accepted => null, SessionInsertVerdict.TooHeavy => "too heavy", SessionInsertVerdict.NoRoom => "no room", _ => "refused",
     };
 
+    // Every cell of the bag is taken. Else the free ones do not lie together as the thing needs them.
+    private bool Full => exchange.View is not { } view || view.Grid.Sum(thing => thing.Width * thing.Height) >= SessionHeroGrid.Columns * SessionHeroGrid.Rows;
+
     private string AnswerOf(AreaExchangeForecast? forecast, bool mine) => forecast switch
     {
         null => "It cannot change hands",
         { Joins: true } => "It joins what you have",
         { Goes: true } => mine ? $"{exchange.Partner} can take it" : "There is room in your bag",
         { Verdict: SessionInsertVerdict.TooHeavy } => mine ? $"Too heavy for {exchange.Partner}" : "Too heavy: you cannot carry that much more",
-        { Verdict: SessionInsertVerdict.NoRoom } => mine ? "No room there for it" : "No room in your bag",
+        { Verdict: SessionInsertVerdict.NoRoom } => mine ? "No room there for it" : Full ? "No room in your bag" : "No free place in your bag is large enough",
         _ => mine ? "It is refused" : "You take nothing technological",
     };
 
@@ -258,18 +262,20 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         yield return new("my side", PadElementKind.Label, new(Grid.X, PadPageFrame.PartsTop, Grid.Width, HeadHeight), "What you carry", Text);
     }
 
-    private void Move(string item, bool mine) => exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item);
-
-    private void TakeThemAll(AreaInventoryView before)
+    private void Move(AreaInventoryView before, string item, bool mine)
     {
-        exchange.Order(PadExchangeOrder.TakeAll, string.Empty);
-        if (exchange.View is not { } after) return;
+        var name = _panel.NameOf(before, item);
+        exchange.Order(mine ? PadExchangeOrder.Give : PadExchangeOrder.Take, item, after => PadExchangeWords.Moved(before, after, item, name, mine, companions ? exchange.Partner : null));
+    }
+
+    private void TakeThemAll(AreaInventoryView before) => exchange.Order(PadExchangeOrder.TakeAll, string.Empty, after =>
+    {
         string[] left = [.. after.Loot.Select(line => _panel.NameOf(after, line.Entity))];
         var taken = before.Loot.Count - left.Length;
         const int named = 3;
-        frame.Tell(left.Length == 0 ? "You took everything"
-            : $"{(taken == 0 ? "You took nothing" : string.Create(CultureInfo.InvariantCulture, $"You took {taken}"))}. Left there: {string.Join(", ", left.Take(named))}{(left.Length > named ? string.Create(CultureInfo.InvariantCulture, $" and {left.Length - named} more") : string.Empty)}");
-    }
+        return left.Length == 0 ? "You took everything"
+            : $"{(taken == 0 ? "You took nothing" : string.Create(CultureInfo.InvariantCulture, $"You took {taken}"))}. Left there: {string.Join(", ", left.Take(named))}{(left.Length > named ? string.Create(CultureInfo.InvariantCulture, $" and {left.Length - named} more") : string.Empty)}";
+    });
 
     private void Ask(string title, string? focus)
     {
@@ -284,8 +290,8 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
         var (entries, mine, forecast) = (new List<PadChoice>(), IsMine(id), ForecastOf(view, id));
         var why = forecast is { Goes: true } ? string.Empty : forecast is null ? "cannot go" : ShortWhy(forecast.Verdict)!;
         void Add(string name, string detail, bool grey, Action act) => entries.Add(new(new("do " + name, name) { Detail = detail, Grey = grey }, act));
-        Add(MoveWord(mine), why, why.Length > 0, () => Move(item, mine));
-        if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty)); return entries; }
+        Add(MoveWord(mine), why, why.Length > 0, () => Move(view, item, mine));
+        if (mine) { Add("Put your bag in order", string.Empty, false, () => exchange.Order(PadExchangeOrder.Arrange, string.Empty, _ => PadExchangeWords.Arranged)); return entries; }
         var slots = exchange.WearSlots(item);
         foreach (var slot in slots)
         {
@@ -293,7 +299,7 @@ public sealed class PadExchangePage(IPadExchangePort exchange, PadPageFrame fram
             // The window of a companion wears a thing on an empty place alone.
             var taken = companions && there is not null;
             Add(slots.Count == 1 ? "Wear at once" : "Wear at once: " + PadBagPage.PlaceName(slot), why.Length > 0 ? why : there is null ? string.Empty : (taken ? "taken by " : "for ") + _panel.NameOf(view, there), why.Length > 0 || taken,
-                () => exchange.Order(PadExchangeOrder.Wear, item, slot));
+                () => exchange.Order(PadExchangeOrder.Wear, item, after => PadExchangeWords.Worn(after, item, _panel.NameOf(view, item)), slot));
         }
         return entries;
     }

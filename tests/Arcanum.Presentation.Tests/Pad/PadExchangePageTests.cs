@@ -16,6 +16,7 @@ public sealed class PadExchangePageTests
     // Two sides that change hands as the open window does it.
     private sealed class Exchange : IPadExchangePort
     {
+        public PadPageFrame Frame { get; set; } = null!;
         public PadPageFrameTests.Game Game { get; } = new() { Window = PadPages.Of(InterfaceMode.Loot) };
         public List<(string Entity, int Units)> Theirs { get; } = [("axe", 0), ("coins", 40), ("helmet", 0), ("anvil", 0)];
         public List<AreaGridItem> Mine { get; } = [new("sword", 0, 1, 4, "sword"), new("arrows", 3, 1, 2, "arrows"), new("ring", 45, 1, 1, "ring")];
@@ -40,13 +41,14 @@ public sealed class PadExchangePageTests
         public AreaExchangeForecast? Forecast(string item, bool take) => Refused.TryGetValue((item, take), out var why) ? new(why) : !take ? new(SessionInsertVerdict.Accepted)
             : item == "coins" ? new(SessionInsertVerdict.Accepted, Joins: true) : new(SessionInsertVerdict.Accepted, new InventoryGridItem(57, 2, 3));
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "helmet" ? [EquipmentSlot.Helmet] : item == "axe" ? [EquipmentSlot.Weapon] : [];
-        public void Order(PadExchangeOrder order, string item, EquipmentSlot? slot = null)
+        public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, string> words, EquipmentSlot? slot = null)
         {
             Orders.Add($"{order} {item} {slot}".Trim());
             if (order is PadExchangeOrder.Take or PadExchangeOrder.Wear) Theirs.RemoveAll(thing => thing.Entity == item);
             if (order == PadExchangeOrder.Take) Mine.Add(new(item, 57, 2, 3, item));
             if (order == PadExchangeOrder.Give) { Mine.RemoveAll(thing => thing.Entity == item); Theirs.Add((item, 0)); }
             if (order == PadExchangeOrder.TakeAll) Theirs.RemoveAll(thing => !Refused.ContainsKey((thing.Entity, true)));
+            Frame.Tell(words(View!));
         }
         public void Turn(bool next) => Orders.Add(next ? "next" : "before");
         public void Leave() { Orders.Add("leave"); Open = false; }
@@ -57,7 +59,7 @@ public sealed class PadExchangePageTests
         var game = new Exchange();
         if (companions) game.Companions = [new("chest", "Ada", true), new("b", "Ben", false), new("c", "Cy", true)];
         set?.Invoke(game);
-        var frame = new PadPageFrame(game.Game);
+        var frame = game.Frame = new PadPageFrame(game.Game);
         PadStack stack = null!;
         var page = new PadExchangePage(game, frame, companions, () => stack);
         stack = new(PadOriginalPage.Pages(() => { }, frame, page));
@@ -156,7 +158,10 @@ public sealed class PadExchangePageTests
         Assert.IsEmpty(game.Orders, "what cannot go gets no press");
         Assert.AreEqual("X More, Y Take all, B Back", pad.Prompts);
         game.Refused[("anvil", true)] = SessionInsertVerdict.NoRoom;
+        Assert.AreEqual("No free place in your bag is large enough", The(page, PadExchangePage.Answer).Text, "free cells that do not do are no full bag");
+        game.Mine.Add(new("crate", 60, 10, 12, "crate"));
         Assert.AreEqual(("No room in your bag", "no room"), (The(page, PadExchangePage.Answer).Text, The(page, "theirs anvil").Detail));
+        game.Mine.RemoveAt(game.Mine.Count - 1);
         game.Refused[("sword", false)] = SessionInsertVerdict.TooHeavy;
         Go(stack, pad, "mine sword");
         Assert.AreEqual((true, "Too heavy for Chest"), (The(page, "mine sword").Grey, The(page, PadExchangePage.Answer).Text));
@@ -174,6 +179,38 @@ public sealed class PadExchangePageTests
         pad.Press(Y);
         Assert.AreEqual(("You took everything", "X More, B Back"), (frame.Notice, stack.Focus == "theirs nothing" ? "X More, B Back" : stack.Focus));
         Assert.AreEqual("B Back", pad.Prompts);
+    }
+
+    [TestMethod]
+    public void The_player_reads_what_happened_to_the_thing()
+    {
+        static SessionItemKind Pile(SessionItemType type, int prototype) => new(type, prototype, 0, 0);
+        static AreaInventoryLine Coins(int count) => new("pile", "coins") { Units = count, StackKind = Pile(SessionItemType.Gold, 9) };
+        static AreaInventoryLine Bullets(string entity, int count) => new(entity, "Bullet") { Units = count, StackKind = Pile(SessionItemType.Ammo, 7) };
+        static AreaInventoryView At(int gold, AreaInventoryLine[] mine, AreaInventoryLine[] theirs, string? worn = null) => new(mine, "chest", "Chest", theirs) { Gold = gold, Doll = [new(EquipmentSlot.Weapon, worn, worn)] };
+        AreaInventoryLine[] ring = [new("ring", "Ring")], none = [];
+        string Gold(AreaInventoryView before, AreaInventoryView after, string? who = null) => PadExchangeWords.Moved(before, after, SessionHeroGrid.GoldEntity, "Gold", given: true, who);
+        Assert.AreEqual("You put Ring in", PadExchangeWords.Moved(At(0, ring, none), At(0, none, ring), "ring", "Ring", given: true, null));
+        Assert.AreEqual("You gave Ring to Ada", PadExchangeWords.Moved(At(0, ring, none), At(0, none, ring), "ring", "Ring", given: true, "Ada"));
+        Assert.AreEqual("You took Ring", PadExchangeWords.Moved(At(0, none, ring), At(0, ring, none), "ring", "Ring", given: false, null));
+        Assert.AreEqual("Ring stays there", PadExchangeWords.Moved(At(0, none, ring), At(0, none, ring), "ring", "Ring", given: false, null));
+        Assert.AreEqual("You put 10 gold in", Gold(At(29, none, none), At(19, none, [Coins(10)])));
+        Assert.AreEqual("You gave 10 gold to Ada", Gold(At(29, none, [Coins(5)]), At(19, none, [Coins(15)]), "Ada"));
+        Assert.AreEqual("The gold stays with you", Gold(At(29, none, none), At(29, none, none)));
+        Assert.AreEqual("10 gold went to the ground: Ada cannot take more", Gold(At(29, none, none), At(19, none, none), "Ada"));
+        Assert.AreEqual("You took 15 gold", PadExchangeWords.Moved(At(4, none, [Coins(15)]), At(19, none, none), "pile", "Gold", given: false, null));
+        Assert.AreEqual("You took Bullet (20)", PadExchangeWords.Moved(At(0, [Bullets("own", 5)], [Bullets("theirs", 20)]), At(0, [Bullets("own", 25)], none), "theirs", "Bullet", given: false, null));
+        Assert.AreEqual("Bullet (20) went to the ground: you cannot take more", PadExchangeWords.Moved(At(0, none, [Bullets("theirs", 20)]), At(0, none, none), "theirs", "Bullet", given: false, null));
+        Assert.AreEqual("You now wear Ring", PadExchangeWords.Worn(At(0, none, none, "ring"), "ring", "Ring"));
+        Assert.AreEqual("Ring stays there: you cannot wear it", PadExchangeWords.Worn(At(0, none, ring), "ring", "Ring"));
+        Assert.AreEqual("You took Ring, but did not put it on", PadExchangeWords.Worn(At(0, ring, none), "ring", "Ring"));
+
+        var (_, _, stack, pad, frame) = Open(companions: true);
+        pad.Press(A);
+        Assert.AreEqual("You took The axe", frame.Notice);
+        Go(stack, pad, "mine sword");
+        pad.Press(X, DpadDown, A);
+        Assert.AreEqual(PadExchangeWords.Arranged, frame.Notice);
     }
 
     [TestMethod]
