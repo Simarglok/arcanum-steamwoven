@@ -48,7 +48,7 @@ from typing import Callable, Sequence
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder, temp_folders
+    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder, temp_folders, text_fonts
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
@@ -56,6 +56,7 @@ except ImportError:
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
     import temp_folders  # type: ignore[no-redef]
+    import text_fonts  # type: ignore[no-redef]
 try:
     from tools.hd_pack import pack_fonts
 except ImportError:
@@ -78,39 +79,8 @@ INSTRUCTION = Path("docs/player/alpha-build.md")
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
 PROJECT_ICON = "app-icon.png"
-# ARC-UI-4283, ARC-UI-4332: the HD text fonts of the launcher's choice and their licences, copied into the extracted project's hd-text/
-# (res:// cannot reach assets/); a font keeps a non-font extension so Godot does not import it, its licence goes beside it as ID-OFL.txt, and
-# the preset's include_filter exports the folder. Each row: the folder under assets/fonts, the font's file and its packaged name (the viewer's
-# AreaHdTextFontSpec names the same three; a unit test compares them).
-TEXT_FONTS = (
-    ("alegreya", "Alegreya[wght].ttf", "alegreya-wght.bin"),
-    ("cantora", "CantoraOne-Regular.ttf", "cantora-regular.bin"),
-    ("yrsa", "Yrsa[wght].ttf", "yrsa-wght.bin"),
-    ("gentium", "GentiumBookPlus-Bold.ttf", "gentium-bold.bin"),
-    ("grenze", "Grenze[wght].ttf", "grenze-wght.bin"),
-    ("ebgaramond", "EBGaramond[wght].ttf", "ebgaramond-wght.bin"),  # ARC-UI-6533: two places of the interface (AreaHdFontPlaces.ProjectFiles)
-    # ARC-UI-6554: the other variants of the places; Halant has two files under one licence.
-    ("almendrasc", "AlmendraSC-Regular.ttf", "almendrasc-regular.bin"),
-    ("bellefair", "Bellefair-Regular.ttf", "bellefair-regular.bin"),
-    ("librecasloncondensed", "LibreCaslonCondensed[wght].ttf", "librecasloncondensed-wght.bin"),
-    ("crimsontext", "CrimsonText-SemiBold.ttf", "crimsontext-semibold.bin"),
-    ("fanwoodtext", "FanwoodText-Regular.ttf", "fanwoodtext-regular.bin"),
-    ("farro", "Farro-Bold.ttf", "farro-bold.bin"),
-    ("imfelldoublepica", "IMFELLDoublePica-Regular.ttf", "imfelldoublepica-regular.bin"),
-    ("goudybookletter1911", "GoudyBookletter1911.ttf", "goudybookletter1911-regular.bin"),
-    ("halant", "Halant-Bold.ttf", "halant-bold.bin"),
-    ("halant", "Halant-SemiBold.ttf", "halant-semibold.bin"),
-    ("libertinusserif", "LibertinusSerif-SemiBold.ttf", "libertinusserif-semibold.bin"),
-    ("lindenhill", "LindenHill-Regular.ttf", "lindenhill-regular.bin"),
-    ("macondoswashcaps", "MacondoSwashCaps-Regular.ttf", "macondoswashcaps-regular.bin"),
-    ("medievalsharp", "MedievalSharp.ttf", "medievalsharp-regular.bin"),
-    ("metamorphous", "Metamorphous-Regular.ttf", "metamorphous-regular.bin"),
-    ("milonga", "Milonga-Regular.ttf", "milonga-regular.bin"),
-    ("modernantiqua", "ModernAntiqua-Regular.ttf", "modernantiqua-regular.bin"),
-    ("unifrakturcook", "UnifrakturCook-Bold.ttf", "unifrakturcook-bold.bin"),
-)
-TEXT_FONT_ROOT = Path("assets/fonts")
-TEXT_FONT_TARGET = "hd-text"
+# The HD text fonts of the package: text_fonts.py, which the export gates use too (ARC-DEV-6587).
+TEXT_FONTS, TEXT_FONT_ROOT, TEXT_FONT_TARGET, text_font_files = text_fonts.TEXT_FONTS, text_fonts.ROOT, text_fonts.TARGET, text_fonts.files
 ICON_SETTING = f'config/icon.{FEATURE}="res://{PROJECT_ICON}"'
 # ARC-DEV-3379: the profiling package's own app name and user folder (the same words) and the page installed beside it.
 PROFILING_NAME = "Arcanum Steamwoven Profiling"
@@ -328,26 +298,12 @@ def place_app_icon(source: Path) -> None:
     shutil.copyfile(icon, source / PROJECT / PROJECT_ICON)
 
 
-def text_font_files() -> tuple[tuple[Path, str], ...]:
-    """Every file the HD text fonts ship as: (path under the commit, name in the project), the licence of each beside it."""
-    return tuple(dict.fromkeys(item for font, name, packaged in TEXT_FONTS
-                               for item in ((TEXT_FONT_ROOT / font / name, packaged), (TEXT_FONT_ROOT / font / "OFL.txt", f"{font}-OFL.txt"))))
-
-
 def place_text_font(source: Path) -> None:
-    """The commit's HD text fonts and their OFL licences, copied into the extracted viewer project. A font whose folder
-    the commit lacks is older than it and is not offered (the viewer falls back to the bitmap font); a folder that has the
-    font without its licence, or the licence without the font, fails."""
-    for font, name, packaged in TEXT_FONTS:
-        folder = source / TEXT_FONT_ROOT / font
-        if not folder.is_dir():
-            continue
-        target = source / PROJECT / TEXT_FONT_TARGET
-        target.mkdir(parents=True, exist_ok=True)
-        for file, shipped in ((name, packaged), ("OFL.txt", f"{font}-OFL.txt")):
-            if not (folder / file).is_file():
-                raise PackageError(f"the commit has {TEXT_FONT_ROOT / font} but no {TEXT_FONT_ROOT / font / file}: the licence and the font ship together")
-            shutil.copyfile(folder / file, target / shipped)
+    """The commit's HD text fonts and their OFL licences, copied into the extracted viewer project (text_fonts.place)."""
+    try:
+        text_fonts.place(source, PROJECT)
+    except text_fonts.TextFontError as error:
+        raise PackageError(str(error)) from error
 
 
 def refuse_restricted_fonts(folder: Path) -> None:
