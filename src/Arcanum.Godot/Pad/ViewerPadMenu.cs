@@ -29,7 +29,12 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client) : IPadMenuPort
     public void Run(Func<AreaSaveCommand> step) => client.RunSaves(step);
     public void LeaveSaves() => client.LeaveSaves();
 
-    public IReadOnlyList<IPadPage> Pages => [new PadMenuPage(this), new PadSavesPage(this)];
+    /// <summary>The fields the menu and the list of saves type into.</summary>
+    public IPadTextField[] Fields => [SaveName, new PadHeroName(this)];
+    private PadSaveName SaveName => _saveName ??= new(this);
+    private PadSaveName? _saveName;
+
+    public IReadOnlyList<IPadPage> Pages => [new PadMenuPage(this), new PadSavesPage(this, SaveName)];
 
     private PadQuestionPage[]? _questions;
 

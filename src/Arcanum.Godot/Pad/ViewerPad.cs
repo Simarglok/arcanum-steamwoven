@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNotePort
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -56,11 +56,13 @@ internal sealed class ViewerPad
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
     private readonly ViewerPadMenu _menu;
+    private readonly PadTypingPage _typing;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
         _menu = new(client);
+        _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), [new PadWorldPage(client, _gait, () => Controllers.Settings.Preferences.Gait), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages])) { Menu = client.PressMenu };
     }
 
@@ -129,9 +131,9 @@ internal sealed class ViewerPad
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
-    // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
+    // The mouse or a key is in hand and the box on screen asks for something that would be lost, a text is typed, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
-    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
+    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : _typing.Asked || TalkWaits);
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -224,6 +226,9 @@ internal sealed class ViewerPad
     // Without a running game there is no world to play in, only the menus.
     private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
 
+    /// <summary>What the game waits for now: the answer to a question, else a text.</summary>
+    private IPadPage? Question => (IPadPage?)_menu.Question ?? (_typing.Asked ? _typing : null);
+
     /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself, but for an A that would lose something.</summary>
     internal bool TakesPress(InputEvent input)
     {
@@ -244,10 +249,10 @@ internal sealed class ViewerPad
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
         // question never meets the focus of the last one.
-        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, _menu.Question); return; }
-        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, _menu.Question);
+        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, Question); return; }
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, Question);
         _frames.Clear();
-        Layers.Follow(Screen, _menu.Question);
+        Layers.Follow(Screen, Question);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>

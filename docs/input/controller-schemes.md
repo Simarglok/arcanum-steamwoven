@@ -400,11 +400,32 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
 - **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
 - **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
-- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; typing one is [#6623](https://github.com/Simarglok/arcanum-steamwoven/issues/6623).
+- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; on its row Y [types one](#typing-arc-gpad-6623).
 - **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
   but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
 - **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
 - **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
+
+#### Typing (ARC-GPAD-6623)
+
+`PadTypingPage` (`src/Arcanum.Presentation/Pad`) lays letters over whatever waits for a text: twelve keys in a row, digits first, then the capitals, the alphabet, space, delete and done. A types, X deletes (held: all of it), Y is the space, the right trigger is done, B goes back.
+The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", which stays, and to "abc".
+
+- **It keeps no text.** A field (`IPadTextField`, `PadTextFields.cs`) reads and changes the game's own. So a keyboard types into the same field at any time: the key takes the keyboard in hand, the letters go and the original's window stands there; with the pad they are back with the text as it is now.
+  The A that takes the pad in hand types nothing and ends nothing. **A new field is one entry in `ViewerPad`.**
+- **Length and letters are the field's own rule:** a key it does not take is grey, and Cyrillic is offered only where all of it is taken.
+
+| Field | Opens | Length | Letters | Done | B |
+| --- | --- | ---: | --- | --- | --- |
+| Name of a save (`AreaSaveList.Description`) | Y on the row of the new save; A there saves without a name | 80 | Latin, Cyrillic | saves, as Enter | back to the list, the text stays |
+| Name of a hero (`AreaNewCharacter`) | the game types the name | 22 | code page 1252: no Cyrillic | as Enter | as a click beside the field |
+| Note of a map (`MapNoteEntry`) | the map waits for the note | 49 | one byte a letter: no Cyrillic | keeps the note, as Enter | as Escape |
+
+- **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
+  Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
+- **Orders typed to companions** stay with the keyboard.
+- **NOT READY:** the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
+- **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The sticks in the world (ARC-GPAD-6596)
 

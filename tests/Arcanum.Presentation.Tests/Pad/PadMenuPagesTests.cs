@@ -27,7 +27,7 @@ public sealed class PadMenuPagesTests
         public Game()
         {
             _questions = PadMenuQuestions.All(this, (() => null, _ => { }), (() => null, _ => { }));
-            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, new PadMenuPage(this), new PadSavesPage(this)))
+            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, new PadMenuPage(this), new PadSavesPage(this, new PadSaveName(this))))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
             });
@@ -219,7 +219,7 @@ public sealed class PadMenuPagesTests
 
         // The row of the new save: no name is needed, and there is nothing to delete.
         game.Pad.Hold(DpadUp, 2);
-        Assert.AreEqual("A Save, B Back", game.Pad.Prompts);
+        Assert.AreEqual("A Save, Y Type a name, B Back", game.Pad.Prompts);
         game.Press(X, A);
         CollectionAssert.AreEqual(new[] { "SaveNew :" }, game.Done);
         game.Done.Clear();
@@ -350,7 +350,7 @@ public sealed class PadMenuPagesTests
         }
         var game = new Game();
         game.Open(AreaMenuWindow.InPlay);
-        foreach (var page in new IPadPage[] { new PadMenuPage(game), new PadSavesPage(game) }) Assert.AreEqual(0, PadLayerCheck.Faults(page).Count);
+        foreach (var page in new IPadPage[] { new PadMenuPage(game), new PadSavesPage(game, new PadSaveName(game)) }) Assert.AreEqual(0, PadLayerCheck.Faults(page).Count);
         game.Menu!.OpenOptionsWindow();
         Assert.AreEqual(0, PadLayerCheck.Faults(new PadMenuPage(game)).Count);
     }

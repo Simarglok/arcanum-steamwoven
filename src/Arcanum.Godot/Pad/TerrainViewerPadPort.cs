@@ -27,6 +27,8 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step) => MainMenuCommand(step);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
+    MapNoteEntry? IPadNotePort.Note => WorldMapOpen && _mapNote.IsOpen && _worldMapPanel is { EditingNote: true } && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen ? _mapNote : null;
+    void IPadNotePort.EndNote(bool accept) => EndMapNote(accept);
     AreaQuitPanel? IViewerPadMenuHost.QuitBox => _quitPanel;
     HdPackProblemPanel? IViewerPadMenuHost.HdPackBox => _hdPackProblemPanel;
 
