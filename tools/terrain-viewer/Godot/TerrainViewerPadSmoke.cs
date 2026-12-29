@@ -220,7 +220,7 @@ public partial class ViewerToolsApp
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     var canvas = _pad.Canvas!;
-                    require(canvas.Visible == (part != MouseTalk) && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
+                    require(canvas.Visible != part.EndsWith("-mouse", StringComparison.Ordinal) && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
                     GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18):0.0}px 22={canvas.Pixels(22):0.0}px 26={canvas.Pixels(26):0.0}px");
                     using var image = GetViewport().GetTexture().GetImage();
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
@@ -233,7 +233,7 @@ public partial class ViewerToolsApp
                     await Save(part);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
-                await PadPageCapturesAsync(require, frames, press, Save);
+                await PadPageCapturesAsync(require, frames, press, mouse, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
                 await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }

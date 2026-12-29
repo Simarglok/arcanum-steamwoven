@@ -45,6 +45,7 @@ public partial class ViewerToolsApp
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadAmountAsync(look, require, frames, press, drawn);
             }
+            await PadRefusalAsync(require, press);
             await PadScriptWindowAsync(require, frames, press);
             GD.Print($"ARC-GPAD-6603 pad pages {string.Join(",", PadTabs)}");
         }
@@ -146,6 +147,23 @@ public partial class ViewerToolsApp
         require(PadWorldShown(), $"{look}: B leaves the bag: {StackText()}");
     }
 
+    // A script blocked the hero's sector: the map refuses with the game's own message, and the frame goes on to the next page.
+    private async Task PadRefusalAsync(Action<bool, string> require, Func<JoyButton, Task> press)
+    {
+        var (session, map, at) = (_areaSession!, new SessionMapId(CurrentAreaMap), PcCell());
+        await PadGoToAsync(PadTab.Logbook, require, press);
+        require(!session.QuerySectorBlocked(map, at.X / 64, at.Y / 64) && session.SetSectorBlocked(session.Version, map, at.X / 64, at.Y / 64, true).Disposition == GameSessionDisposition.Changed, "the sector is blocked");
+        try
+        {
+            await press(JoyButton.RightShoulder);
+            var (told, message) = (_pad.Layers.Notice!(), _messageLog.History[^1].Title);
+            require(PadPageShown() == PadTab.Rest && message.Length > 0 && told == "Map: " + message, $"the map refuses and the rest opens: {PadPageShown()} '{told}'");
+            require(PromptStripForSelfTest.StartsWith(told!, StringComparison.Ordinal), $"the reason stands before the prompts: '{PromptStripForSelfTest}'");
+        }
+        finally { session.SetSectorBlocked(session.Version, map, at.X / 64, at.Y / 64, false); }
+        await press(JoyButton.Back);
+    }
+
     // A script opens a book over a page: it takes the page's place, and after it comes the world.
     private async Task PadScriptWindowAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
@@ -164,7 +182,7 @@ public partial class ViewerToolsApp
     }
 
     // The logbook, the quantity box, and a page that is not built yet with a refusal, for the image archive.
-    private async Task PadPageCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task> save)
+    private async Task PadPageCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
     {
         var session = _areaSession!;
         if (session.QueryGold() < 25) session.GiveGoldToHero(session.Version, 25);
@@ -177,13 +195,16 @@ public partial class ViewerToolsApp
         await Part((int)AreaLogbookTab.Quests);
         // Invented words: a picture carries no text of the game.
         AreaLogbookEntry Entry(int number, string? state, AreaLogbookStyle style, string text) => new(number, number, $"March {number + 3}, 1885  {number % 11 + 1}:{number * 7 % 60:00}pm    ", state, text, style);
-        _logbookPanel!._view = new(AreaLogbookTab.Quests,
+        _logbookPanel!.Render(new(AreaLogbookTab.Quests,
         [
             Entry(1, "mentioned", AreaLogbookStyle.Plain, "The harbour master has lost a crate and will not say what was in it."), Entry(2, "accepted", AreaLogbookStyle.Active, "Find the clerk who signed for the crate. He was last seen with a red umbrella near the rope works, and he owes money to three people there."),
             Entry(3, "achieved", AreaLogbookStyle.Active, "Tell the widow that her boat was found."), Entry(4, "completed", AreaLogbookStyle.Completed, "Carry the lamp up to the lighthouse before the fog comes in."),
             Entry(5, "completed by someone else", AreaLogbookStyle.Failed, "Mend the pump in the lower yard."), Entry(6, "botched", AreaLogbookStyle.Failed, "Keep the letter dry."),
             .. Enumerable.Range(7, 9).Select(i => Entry(i, "accepted", AreaLogbookStyle.Active, $"Errand number {i} for the harbour, with a name that is a little too long for one row")),
-        ], false, null, TabHints: _logbookPanel._view!.TabHints);
+        ], false, null, Title: _logbookPanel._view!.Title, TabHints: _logbookPanel._view.TabHints));
+        await mouse(); await frames(2);
+        await save("logbook-mouse");
+        await press(JoyButton.LeftStick);
         await press(JoyButton.DpadDown);
         await save("logbook");
         await Part(PadLogbookPage.Messages);

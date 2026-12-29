@@ -23,6 +23,8 @@ public interface IPadPagesPort
     (PadOpening Opening, string Why) Open(PadTab tab);
     /// <summary>Closes the page's window as its key does.</summary>
     void Close(PadTab tab);
+    /// <summary>Why no page can be opened now, whichever it is, such as the turn of another; null when one can.</summary>
+    string? Refusal { get; }
     /// <summary>The pane of spells is shown. It is no mode of the interface, so the frame asks.</summary>
     bool SpellsShown { get; }
     /// <summary>A running clock.</summary>
@@ -91,7 +93,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     }
 
     /// <summary>View in the world: the last page.</summary>
-    public void Open() => Go(_last, 1, Tabs);
+    public void Open() { if (!Refused()) Go(_last, 1, Tabs); }
 
     /// <summary>View and B on a page: back to the world.</summary>
     public void Leave() => Shut(_last);
@@ -110,6 +112,8 @@ public sealed class PadPageFrame(IPadPagesPort game)
 
     private void Turn(int step)
     {
+        // Asked before the page is closed: it could not be opened again either.
+        if (Refused()) return;
         Shut(_last);
         // When every other page refuses, the last try is the page that was open.
         Go(Next(_last, step), step, Tabs);
@@ -135,8 +139,17 @@ public sealed class PadPageFrame(IPadPagesPort game)
             break;
         }
         // No more than the line can hold; with eight refusals the first two tell enough.
-        (_notice, _until) = (string.Join(" · ", refusals.Take(2)), game.Seconds + NoticeSeconds);
+        Tell(string.Join(" · ", refusals.Take(2)));
     }
+
+    private bool Refused()
+    {
+        if (game.Refusal is not { } why) return false;
+        Tell(why);
+        return true;
+    }
+
+    private void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
 
     /// <summary>The line of the tabs with LB and RB at its ends and, for a page with parts, their line with LT and RT.</summary>
     /// <param name="parts">The names of the parts; empty for a page without.</param>

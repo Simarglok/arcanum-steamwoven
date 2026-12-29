@@ -162,6 +162,7 @@ public sealed class PadListTests
     {
         public QuantityBar? Count = QuantityBar.Open(57);
         public string Done = "";
+        public bool Locked { get; set; }
         public PadAmount? Amount => Count is { } count ? new("Arrows", count) : null;
         public void Press(QuantityAction action) => Count = Count!.Value.Apply(action);
         public void Accept() { Done = "took " + Count!.Value.Count; Count = null; }
@@ -194,6 +195,20 @@ public sealed class PadListTests
         pad.Press(A);
         Assert.AreEqual("took 57", pile.Done);
         Assert.IsFalse(page.Asked);
+    }
+
+    [TestMethod]
+    public void In_the_turn_of_another_the_box_takes_no_press()
+    {
+        var (pile, _, pad, _) = Ask();
+        pad.Press(DpadUp);
+        pile.Locked = true;
+        pad.Press(DpadUp, DpadLeft, Y, A, B);
+        Assert.AreEqual((10, ""), (pile.Count?.Count, pile.Done));
+        Assert.AreEqual("", pad.Prompts);
+        pile.Locked = false;
+        pad.Press(A);
+        Assert.AreEqual("took 10", pile.Done);
     }
 
     [TestMethod]

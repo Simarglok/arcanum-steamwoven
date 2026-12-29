@@ -34,7 +34,7 @@ public sealed class PadLogbookPageTests
         public AreaLogbookView? View { get => Game.Window == PadPageFrame.ScreenOf(PadTab.Logbook) ? _view : null; set => _view = value; }
         public void Choose(AreaLogbookTab tab) { Chosen.Add(tab); View = Of(tab); }
         public IReadOnlyList<AreaMessageEntry> Messages => Log.History;
-        public int MessagesPosted => Log.Posts;
+        public int MessagesKept => Log.Kept;
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
         public AreaLogbookView Of(AreaLogbookTab tab) => new(tab, Entries.GetValueOrDefault(tab) ?? [], false, null);
         private static AreaLogbookEntry Quest(int number, string state, AreaLogbookStyle style) => new(number, number, Date, state, $"Errand {number}", style);
@@ -151,6 +151,9 @@ public sealed class PadLogbookPageTests
         pad.Press(DpadDown);
         book.Log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "One more"), 99000); pad.Wait(.05);
         Assert.AreEqual("Message 12", The(page, stack.Focus!).Text, "the focus stays with its message");
+        pad.Press(DpadUp, DpadUp);
+        book.Log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, "One more"), 99500); pad.Wait(.05);
+        Assert.AreEqual(("One more", Rows(page)[0].Id), (The(page, stack.Focus!).Text, stack.Focus), "a repeat is no new message");
         Assert.IsEmpty(PadLayerCheck.Faults(page));
     }
 

@@ -44,6 +44,9 @@ public sealed class AreaMessageLog
     /// <summary>How many stored entries were posted since the start, a repeat of the newest one too: whether an action told its result here.</summary>
     public int Posts { get; private set; }
 
+    /// <summary>How many entries went into the ring since the start; a repeat of the newest one does not.</summary>
+    public int Kept { get; private set; }
+
     /// <summary>The entry the scroll position is at (null with an empty log).</summary>
     public AreaMessageEntry? Viewed => _count == 0 ? null : _ring[_view];
 
@@ -90,6 +93,7 @@ public sealed class AreaMessageLog
         _head = _count < Capacity ? _count : (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
         _ring[_head] = Cut(entry);
+        Kept++;
         _view = _head;
         return Redraw(sound: true);
     }

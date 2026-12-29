@@ -19,6 +19,7 @@ public sealed class PadPageFrameTests
         public HashSet<PadTab> Waits { get; } = [];
         public List<string> Asked { get; } = [];
         public double Seconds { get; set; }
+        public string? Refusal { get; set; }
         public bool SpellsShown => Pane;
 
         public (PadOpening Opening, string Why) Open(PadTab tab)
@@ -170,6 +171,24 @@ public sealed class PadPageFrameTests
         play.Press(View);
         Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id);
         Assert.IsNotNull(play.Stack.Notice!());
+    }
+
+    [TestMethod]
+    public void In_the_turn_of_another_the_page_stays_and_none_opens()
+    {
+        foreach (var tab in Tabs)
+        {
+            var play = new Play(Tabs);
+            play.GoTo(tab);
+            play.Game.Refusal = "not now";
+            var asked = play.Game.Asked.Count;
+            play.Press(RB); play.Press(LB);
+            Assert.AreEqual((tab, asked, "not now"), (play.Page!.Value, play.Game.Asked.Count, play.Stack.Notice!()), "nothing was closed");
+            play.Press(View);
+            Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id, "it can still be left");
+            play.Press(View);
+            Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id);
+        }
     }
 
     [TestMethod]

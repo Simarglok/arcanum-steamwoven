@@ -10,9 +10,9 @@ public interface IPadLogbookPort
     AreaLogbookView? View { get; }
     /// <summary>Opens a part, as a press on its tab does.</summary>
     void Choose(AreaLogbookTab tab);
-    /// <summary>The messages the game keeps, the oldest first, and how many it was given since its start.</summary>
+    /// <summary>The messages the game keeps, the oldest first, and how many it has kept since its start, those that are gone too.</summary>
     IReadOnlyList<AreaMessageEntry> Messages { get; }
-    int MessagesPosted { get; }
+    int MessagesKept { get; }
     double Measure(string text, double size, bool heavy);
 }
 
@@ -111,7 +111,7 @@ public sealed class PadLogbookPage(IPadLogbookPort logbook, PadPageFrame frame, 
         {
             var message = kept[kept.Count - 1 - age];
             string[] lines = [.. new[] { message.Title, message.Line, message.Detail, message.SecondLine, message.Value }.Where(line => line.Trim().Length > 0)];
-            return new Entry(new($"{ListName(Messages)} {logbook.MessagesPosted - age}", OneLine(string.Join(" ", lines)))
+            return new Entry(new($"{ListName(Messages)} {logbook.MessagesKept - age}", OneLine(string.Join(" ", lines)))
             {
                 Detail = message.Kind switch { AreaMessageKind.Curse => "curse", AreaMessageKind.Blessing => "blessing", _ => string.Empty },
                 Ink = message.Kind switch { AreaMessageKind.Curse => PadPicture.Red, AreaMessageKind.Blessing => PadPicture.Blue, _ => null },

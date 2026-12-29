@@ -66,7 +66,6 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public (PadOpening Opening, string Why) Open(PadTab tab)
     {
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
-        if (_client.AnotherHasTheTurn) return (PadOpening.Refused, "not in the turn of another");
         var (log, notice) = (_client.MessageLog, (string?)null);
         var posts = log.Posts;
         if (ButtonOf(tab) is { } button) { _client.PressButton(button); notice = _client.BarNotice; }
@@ -97,14 +96,17 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         PadTab.Spells => _client.SpellsShown, _ => _client.FateOpen,
     };
 
+    public string? Refusal => _client.AnotherHasTheTurn ? "No page opens in the turn of another" : null;
     public bool SpellsShown => _client.SpellsShown;
 
     public AreaLogbookView? View => _client.Logbook;
     public void Choose(AreaLogbookTab tab) => _client.ChooseLogbookTab(tab);
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
-    public int MessagesPosted => _client.MessageLog.Posts;
+    public int MessagesKept => _client.MessageLog.Kept;
 
     PadAmount? IPadAmountPort.Amount => _client.AskingPile is { } asking && asking.Host.Quantity is { } count ? new(asking.Name, count) : null;
+    // As the original's buttons and keys of the question (GB12).
+    public bool Locked => _client.AnotherHasTheTurn;
     public void Press(QuantityAction action) => _client.AskingPile?.Host.PressQuantity(action);
     public void Accept() => _client.AskingPile?.Host.AcceptQuantity();
     public void Cancel() => _client.AskingPile?.Host.CancelQuantity();

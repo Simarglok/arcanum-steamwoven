@@ -12,6 +12,8 @@ public interface IPadAmountPort
 {
     /// <summary>What the game asks the count of now; null when it asks nothing.</summary>
     PadAmount? Amount { get; }
+    /// <summary>The question takes no press now: another has the turn.</summary>
+    bool Locked { get; }
     void Press(QuantityAction action);
     void Accept();
     void Cancel();
@@ -46,7 +48,7 @@ public sealed class PadAmountPage(IPadAmountPort game) : IPadPage
             new("box", PadElementKind.Panel, new(X, Y, Width, Height)),
             new("title", PadElementKind.Title, new(X + 30, Y + 22, Width - 60, 50), asked.Name, 34) { Centred = true },
             Step("one less", X + 40, row, StepWidth, 90, ControllerButtons.DpadLeft, "−1"),
-            new(Count, PadElementKind.Entry, new(middle - CountWidth / 2, row, CountWidth, 90), asked.Count.Count.ToString(CultureInfo.InvariantCulture), 34) { Centred = true },
+            new(Count, PadElementKind.Entry, new(middle - CountWidth / 2, row, CountWidth, 90), asked.Count.Count.ToString(CultureInfo.InvariantCulture), 34) { Centred = true, Grey = game.Locked },
             Step("one more", X + Width - 40 - StepWidth, row, StepWidth, 90, ControllerButtons.DpadRight, "+1"),
             new("of", PadElementKind.Label, new(X + 30, row + 104, Width - 60, 40), string.Create(CultureInfo.InvariantCulture, $"of {asked.Count.Maximum}"), 26) { Centred = true },
             Step("ten less", middle - 40 - StepWidth, row + 158, StepWidth, 56, ControllerButtons.DpadDown, "−10"),
@@ -54,7 +56,7 @@ public sealed class PadAmountPage(IPadAmountPort game) : IPadPage
         ];
     }
 
-    public bool Can(string action, string? focus) => game.Amount is { } asked && (action != All || asked.Count.Count < asked.Count.Maximum);
+    public bool Can(string action, string? focus) => game.Amount is { } asked && !game.Locked && (action != All || asked.Count.Count < asked.Count.Maximum);
 
     public void Do(string action, string? focus)
     {
@@ -63,11 +65,12 @@ public sealed class PadAmountPage(IPadAmountPort game) : IPadPage
 
     public bool Move(PadDirection direction, bool again)
     {
+        if (game.Locked) return true;
         var by = direction is PadDirection.Up or PadDirection.Down ? Ten : 1;
         var step = direction is PadDirection.Up or PadDirection.Right ? QuantityAction.Up : QuantityAction.Down;
         for (; by > 0; by--) game.Press(step);
         return true;
     }
 
-    public bool GoBack() { game.Cancel(); return true; }
+    public bool GoBack() { if (!game.Locked) game.Cancel(); return true; }
 }
