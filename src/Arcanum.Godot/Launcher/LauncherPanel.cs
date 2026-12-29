@@ -251,6 +251,7 @@ public partial class LauncherPanel : CanvasLayer
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
         _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
         foreach (var control in new Control[] { _pages, actions, _updateMessage, _notice, new Control { Name = "HintGap", CustomMinimumSize = new Vector2(0, 8) }, hint }) contents.AddChild(control);
+        LinkRow([.. _rules.GetChildren().Concat(_window.GetChildren()).OfType<Button>()]); // the engine's own search leaves the row for a line above
         RenderUpdate();
         _dialog = new FileDialog
         {
