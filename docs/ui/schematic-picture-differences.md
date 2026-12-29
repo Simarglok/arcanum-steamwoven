@@ -41,7 +41,8 @@ No schematic of the installed game uses these pictures, so the player does not s
 | 551 | the Feather-Weight Axe upright, as `i_ultralite_axe`; the schematic of that axe uses art 552 |
 | 562 | nothing, it is blank |
 | 692, 699, 727 to 730, 732, 742 | the Eye Gear of picture 598, eight times (692 and 699 are equal to it pixel by pixel) |
-| 511, 526, 529 | not described here |
+| 526 | a flared pistol with a drum of round tubes on top, the same pistol as in 534 but without the silencer; the item of that name (`i_pistol02`) has brass hammers there |
+| 511, 529 | not described here |
 | 789 | the Charged Axe, as `p_charged_axe` and `i_charged_axe` |
 | 790 | the noise maker decoy, as `i_noise_maker_decoy`: a gear wheel above a ribbed dish |
 | 513 | the Revitalizer; the table names its twin 592 |

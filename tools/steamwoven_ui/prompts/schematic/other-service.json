@@ -31,12 +31,12 @@
    "slug": "fancy-pistol",
    "title": "Fancy Pistol",
    "what": "A richly decorated antique pistol with a flared muzzle, pointing to the right. The file of the picture calls it the Fine Pistol.",
-   "item": "The third picture on the sheet is the same pistol from the same side: blue steel barrel with a black flared mouth, a brass band round it, brass hammers on top, a curved grip with a wide brass foot.",
+   "item": "The game's pistol of the same name: dark steel, a flared mouth, a grip with a wide metal foot. It differs on top: LAYOUT has a drum of round tubes there and no brass hammers, and LAYOUT counts.",
    "parts": [
     "THE GRIP, from the lock at (0.27, 0.30) in a curve down to the lower left: dark wood at its inner side, x 0.10 to 0.20, y 0.53 to 0.72; pale metal strips run along its back edge.",
     "THE FOOT of the grip: a wide flared metal cap, x 0.02 to 0.21, y 0.70 to 0.81, pale in the middle, dark at both ends.",
     "THE REAR SPUR: a thin upright needle from (0.24, 0.19) to (0.225, 0.09) on a small engraved upright plate, x 0.22 to 0.29, y 0.19 to 0.30.",
-    "THE HAMMERS on top, x 0.34 to 0.58, y 0.10 to 0.33: a carved ornamental bracket with rounded lobes at (0.38, 0.14), (0.495, 0.14), (0.54, 0.15) and (0.47, 0.21) and a dark solid body at (0.38, 0.23); open paper between the lobes at (0.43, 0.17) and (0.52, 0.22).",
+    "THE DRUM on top, x 0.32 to 0.58, y 0.10 to 0.33: a short bundle of thick round tubes that lie along the barrel, dark, lit on top. Their open ends look to the right: two round nearly black mouths side by side at (0.495, 0.14) and (0.54, 0.145), a smaller third one below them at (0.47, 0.21). At the left the tubes end in rounded dark backs at (0.38, 0.14) and (0.37, 0.23). Between the upper and the lower tube runs a pale lit gap of metal.",
     "THE LOCK, x 0.24 to 0.50, y 0.28 to 0.46: nearly black metal with a few bright curved lines, a small S-shaped pale piece at (0.40, 0.37).",
     "THE TRIGGER GUARD: one open oval ring, x 0.235 to 0.345, y 0.46 to 0.64, with a thin trigger at (0.265, 0.53).",
     "THE BARREL, x 0.50 to 0.90, y 0.20 to 0.47: a thick round tube, dark; its upper edge is lost in light at x 0.60 to 0.85. A smooth band lies round it, x 0.53 to 0.815, y 0.30 to 0.45, edged with a thin bright line.",
@@ -85,7 +85,7 @@
     "IN THE FRONT: a round dark hole in a thin pale ring at (0.09, 0.30), and dark flat spokes from it to the rim; the openings between the spokes at the top (0.15, 0.14), the right (0.24, 0.26) and the lower right (0.21, 0.43) are pale metal inside the drum.",
     "ITS BODY: a nearly black smooth cylinder that gets a little narrower to its rounded rear end at x 0.58, y 0.17 to 0.57; one soft brown reflection at (0.47, 0.24).",
     "THE BARREL behind it, x 0.56 to 0.80, y 0.39 to 0.58, with two thin pale rings at x 0.67 and x 0.71.",
-    "THE LOCK on top: a dark lumpy block, x 0.62 to 0.82, y 0.23 to 0.42.",
+    "THE DRUM on top, x 0.62 to 0.82, y 0.23 to 0.42: a short bundle of thick round tubes that lie along the barrel, seen from behind and from the side, nearly black; three rounded humps make its upper outline, thin bright curved lines part the tubes.",
     "THE HAMMER: a thin upright pale piece at (0.885, 0.32), with a short dark bolt to the lock at (0.86, 0.35).",
     "THE TRIGGER GUARD: a small upright oval ring, x 0.78 to 0.85, y 0.58 to 0.74, clear ground inside.",
     "THE GRIP, from (0.88, 0.45) in a curve down to the wide ringed foot, x 0.84 to 0.995, y 0.78 to 0.90: dark at its inner edge, the rest pale metal with engraved scrolls."
