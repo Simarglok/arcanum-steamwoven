@@ -150,17 +150,18 @@ public partial class ViewerToolsApp
     // A script blocked the hero's sector: the map refuses with the game's own message, and the frame goes on to the next page.
     private async Task PadRefusalAsync(Action<bool, string> require, Func<JoyButton, Task> press)
     {
-        var (session, map, at) = (_areaSession!, new SessionMapId(CurrentAreaMap), PcCell());
+        var (session, map, cell) = (_areaSession!, new SessionMapId(CurrentAreaMap), PcCell());
+        var (x, y) = ((int)(cell.X / 64), (int)(cell.Y / 64));
         await PadGoToAsync(PadTab.Logbook, require, press);
-        require(!session.QuerySectorBlocked(map, at.X / 64, at.Y / 64) && session.SetSectorBlocked(session.Version, map, at.X / 64, at.Y / 64, true).Disposition == GameSessionDisposition.Changed, "the sector is blocked");
+        require(!session.QuerySectorBlocked(map, x, y) && session.SetSectorBlocked(session.Version, map, x, y, true).Disposition == GameSessionDisposition.Changed, "the sector is blocked");
         try
         {
             await press(JoyButton.RightShoulder);
-            var (told, message) = (_pad.Layers.Notice!(), _messageLog.History[^1].Title);
-            require(PadPageShown() == PadTab.Rest && message.Length > 0 && told == "Map: " + message, $"the map refuses and the rest opens: {PadPageShown()} '{told}'");
+            var (told, message) = (_pad.Layers.Notice!(), _messageLog.LastPosted?.Title);
+            require(PadPageShown() == PadTab.Rest && message is { Length: > 0 } && told == "Map: " + message, $"the map refuses and the rest opens: {PadPageShown()} '{told}'");
             require(PromptStripForSelfTest.StartsWith(told!, StringComparison.Ordinal), $"the reason stands before the prompts: '{PromptStripForSelfTest}'");
         }
-        finally { session.SetSectorBlocked(session.Version, map, at.X / 64, at.Y / 64, false); }
+        finally { session.SetSectorBlocked(session.Version, map, x, y, false); }
         await press(JoyButton.Back);
     }
 

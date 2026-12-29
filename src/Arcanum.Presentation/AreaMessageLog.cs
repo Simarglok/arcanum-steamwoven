@@ -44,6 +44,9 @@ public sealed class AreaMessageLog
     /// <summary>How many stored entries were posted since the start, a repeat of the newest one too: whether an action told its result here.</summary>
     public int Posts { get; private set; }
 
+    /// <summary>The entry posted last, whether it was stored and shown or not: what an action just told.</summary>
+    public AreaMessageEntry? LastPosted { get; private set; }
+
     /// <summary>How many entries went into the ring since the start; a repeat of the newest one does not.</summary>
     public int Kept { get; private set; }
 
@@ -75,6 +78,7 @@ public sealed class AreaMessageLog
     {
         ArgumentNullException.ThrowIfNull(entry);
         if (entry.Kind is AreaMessageKind.Item or AreaMessageKind.Object or AreaMessageKind.StatLines or AreaMessageKind.Name) throw new ArgumentException("an item, object or stat lines window and a written text are drawn with ShowItem", nameof(entry));
+        LastPosted = entry;
         if (!entry.Stored)
         {
             // 0x552770: shown only in the message mode and more than 3 s after the last stored entry; the scroll position stays.

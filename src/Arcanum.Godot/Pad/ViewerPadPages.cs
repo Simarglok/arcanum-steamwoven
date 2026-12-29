@@ -67,12 +67,12 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     {
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
         var (log, notice) = (_client.MessageLog, (string?)null);
-        var posts = log.Posts;
+        var before = log.LastPosted;
         if (ButtonOf(tab) is { } button) { _client.PressButton(button); notice = _client.BarNotice; }
         else if ((notice = _client.SpellsRefusal) is null) _client.PressSpells(open: true);
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
         if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, string.Empty);
-        return (PadOpening.Refused, log.Posts != posts ? log.History[^1].Title : _client.HeroDown is { Dead: true } ? "the hero is dead" : _client.HeroDown.Unconscious ? "the hero is unconscious"
+        return (PadOpening.Refused, log.LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : _client.HeroDown is { Dead: true } ? "the hero is dead" : _client.HeroDown.Unconscious ? "the hero is unconscious"
             : notice is null ? string.Empty : notice[(notice.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
     }
 

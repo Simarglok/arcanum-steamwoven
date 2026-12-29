@@ -31,7 +31,7 @@ public partial class TerrainViewerApp : IViewerPadPort
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
-    void IViewerPadPagesHost.PressSpells(bool open) { if (open) PaneKey(true, ShowSpellPane); else PaneKey(false, () => { _spellPane?.HidePane(); _spellNotice = null; }); }
+    void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);
     string? IViewerPadPagesHost.SpellsRefusal => AreaGameBarRules.SpellsRefusal(SpellMapActive && _areaSession?.QueryHero() is not null, BarSurfaces());
     string? IViewerPadPagesHost.BarNotice => _gameBarNotice;
     bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
