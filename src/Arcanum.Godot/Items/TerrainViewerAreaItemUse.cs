@@ -45,9 +45,16 @@ public partial class TerrainViewerApp
         const string why = "a quick slot's item is used";
         if (InterfaceModes.IsTarget(_interfaceWindows.Stack.Current) || _pendingOrder is not null) CancelTargetModes(why); else CloseOtherInterfaceWindows();
         PutBackGameCursorItem(why);
+        return UseItemFromSlot(item, onHero);
+    }
+
+    // The answer is the last word of the use: a cursor, a heal or lockpicks speak after it.
+    private string UseItemFromSlot(string item, bool onHero)
+    {
         var used = ItemAimHost.UseInHand(item, AreaItemUseSource.QuickSlot, onHero);
+        var said = _portalNotice;
         ShowItemUse(item, used);
-        return used.Message;
+        return ReferenceEquals(said, _portalNotice) ? used.Message : _portalNotice;
     }
 
     // A read, a heal, a target choice or armed lockpicks show their own answer.

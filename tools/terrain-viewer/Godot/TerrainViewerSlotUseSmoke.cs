@@ -151,14 +151,17 @@ public partial class ViewerToolsApp
             {
                 _lastItemUse = null; PressKey(shift: true);
                 Require(LastItemUseForSelfTest is null && Held(drinks[0]), "the key is refused on another's turn");
+                OpenInventory();
+                Require(InventoryOpen, "the bag opens on another's turn");
                 Click(shift: true);
-                Require(LastItemUseForSelfTest is { Gate: AreaItemUseGate.NotHeroTurn } && Held(drinks[0]), $"the click is refused on another's turn: {LastItemUseForSelfTest?.Message}");
+                Require(LastItemUseForSelfTest is { Gate: AreaItemUseGate.NotHeroTurn } && Held(drinks[0]) && InventoryOpen, $"the click is refused on another's turn and the bag stays: open={InventoryOpen} {LastItemUseForSelfTest?.Message}");
                 session.SelectRules(RuleMode.Original);
                 Click(shift: true);
                 Used(drinks[0], "the original's click");
+                Require(!InventoryOpen, "the original's click takes the bag away");
                 turn = "key and click refused, Original's click used";
             }
-            GD.Print($"{SlotUseCode} native-smoke slot-use PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Potion = number, Written = read, Points = points, Left = left, OthersTurn = turn }));
+            GD.Print("ARC-UI-6588 native-smoke slot-use PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Potion = number, Written = read, Points = points, Left = left, OthersTurn = turn }));
         }
         finally
         {

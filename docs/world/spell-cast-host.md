@@ -941,7 +941,7 @@ The session keeps the NPC flags (`obj_f_npc_flags`, field 0x118) a spell or the 
 ## Not ready
 
 - A worn item dropped on the hotkey bar (the original takes it off the doll into the location 2000 + entry; the session refuses it);
-  the sounds (sound 0, the drop's item sound, SN31), the item use and the cursor hold of an item entry, the pick-pocket and disarm-traps
+  the sounds (sound 0, the drop's item sound, SN31), the pick-pocket and disarm-traps
   buttons, the stunned or paralysed test (critter flags 0x20, 0x40) and the conditions 0x566EF0 and 0x541680 (ARC-UI-022).
 - The spell pane (ARC-UI-053): the selected college in the save, the weapon button at (161, 443) and the weapon's pane (bar mode 8:
   background 564, five slots at y 542) on the strip, the compact interface's pane, a spell's icon beyond

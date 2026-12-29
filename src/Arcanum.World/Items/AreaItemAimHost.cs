@@ -281,7 +281,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     /// <summary>
     /// The hero uses an item in hand (0x462CC0): the one way of the inventory window's right click and use icon and of a quick slot. The gate, the target and the refusal's words are the same for each; what the source changes is
     /// <see cref="AreaItemUse"/>'s. <paramref name="ownWindow"/> is false in the window on another's things, where a right click uses nothing and a throw is not ready. The caller lifts a <see cref="AreaItemUseGate.Throw"/>
-    /// of its own window onto the cursor, shows the message and then runs <see cref="HeroItemUse.After"/>.
+    /// of its own window onto the cursor, and runs <see cref="HeroItemUse.After"/> or, without one, shows the message.
     /// </summary>
     public HeroItemUse UseInHand(string item, AreaItemUseSource source, bool shift, bool ownWindow = true)
     {

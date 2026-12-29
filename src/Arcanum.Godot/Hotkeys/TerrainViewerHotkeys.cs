@@ -171,13 +171,12 @@ public partial class TerrainViewerApp
     // The type-1 branch: its plan, carried out where the viewer has the step.
     private string ActivateItemHotkey(GameSessionOwner session, string item)
     {
+        var planned = PlanItemHotkey(session, item);
+        // A use refused for another's turn changes nothing on the screen, as the key's refusal; the original's click asks for no turn (R6588-2).
+        if (planned is { Action: HotkeyItemAction.Use } waits && AnotherHasTheTurn && !session.Rules.Interface.QuickSlotClickIgnoresTurn) return UseItemFromSlot(waits.Item!, waits.TargetSelf);
         // 0x54FCF0: the item branch pops the dialog first, before it even tests that the hero still holds the item.
         EndDialogForHotkey();
-        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } facts) return "the item's facts do not read here";
-        int Wear(string entity) => _inventoryHost?.Wearable(session, entity, _areaKitWear) is { } wearable && EquipmentRules.WearSlot(wearable.Item) is { } at ? (int)at : -1;
-        HotkeyItemFacts Facts(string entity, SessionItemSpells spells) => new(entity, spells.Type, spells.Flags, Wear(entity));
-        var other = session.QueryHotkeySameKind(item) is { } same && caster.Item(same) is { } sameFacts ? Facts(same, sameFacts) : (HotkeyItemFacts?)null;
-        var plan = HotkeyRules.PlanItem(Facts(item, facts), other, true, HotkeyOnHeroHeld, _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
+        if (planned is not { } plan) return "the item's facts do not read here";
         return plan.Action switch
         {
             HotkeyItemAction.Wear => WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn",
@@ -185,6 +184,15 @@ public partial class TerrainViewerApp
             HotkeyItemAction.Hold => HoldItemOnGameCursor(plan.Item!, "hotkey") ?? $"{plan.Item} on the cursor: left-click a tile to throw it, right-click puts it back",
             _ => "nothing for this item",
         };
+    }
+
+    private HotkeyItemPlan? PlanItemHotkey(GameSessionOwner session, string item)
+    {
+        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } facts) return null;
+        int Wear(string entity) => _inventoryHost?.Wearable(session, entity, _areaKitWear) is { } wearable && EquipmentRules.WearSlot(wearable.Item) is { } at ? (int)at : -1;
+        HotkeyItemFacts Facts(string entity, SessionItemSpells spells) => new(entity, spells.Type, spells.Flags, Wear(entity));
+        var other = session.QueryHotkeySameKind(item) is { } same && caster.Item(same) is { } sameFacts ? Facts(same, sameFacts) : (HotkeyItemFacts?)null;
+        return HotkeyRules.PlanItem(Facts(item, facts), other, true, HotkeyOnHeroHeld, _gameCursorItem?.Item ?? _inventoryPanel?.Held?.Entity);
     }
 
     // The hotkey wear (0x550000): the slot's occupant goes back to the pack; a refusal leaves both where they were. Null when worn.
