@@ -1,6 +1,8 @@
 # Controller schemes experiment: A Direct, B Pointer, C Touch+pad (2026-11-12)
 
 > The interface parts of this concept are being reworked in [the gamepad interface pages](../ui/console-interface/README.md) under [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
+> One concept was chosen: the schemes themselves will not be built and their open issues (#1371, #1378 to #1385, #1389 to #1391) are closed. What replaces each is in the
+> [plan](../ui/console-interface/game-plan.md#the-old-issues-of-the-three-schemes). The foundation described here is built and stays in use.
 
 Status: **concept accepted for building as an experiment** (owner request 2026-11-12), epic
 [#1371](https://github.com/Simarglok/arcanum-steamwoven/issues/1371). It defines three schemes that sit

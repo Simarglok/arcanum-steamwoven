@@ -160,15 +160,13 @@ public partial class ViewerToolsApp
 
             // B41: the bar's Spells button opens the spell pane with the colleges the hero has a rank in, and shuts it again.
             // The clicks above left the pointer over the windows, and its rest there, told only 36 ms after the last move, gives the pane's window to the log as in play
-            // (0x54B7C0); after other stages that rest was told only 16 ms before the button. So the pointer comes to rest on the strip first, where a player's pointer is for this button.
+            // (0x54B7C0); after other stages that rest was told only 16 ms before the button. So the pointer comes to rest on the strip first (RestPointerOnStrip), where a player's pointer is for this button.
             var rests = new List<string>();
             void Rested(int x, int y) => rests.Add($"({x},{y})");
             _gameBarPanel!.PointerRested += Rested;
             try
             {
-                var strip = _gameBarPanel.StripRectForSelfTest(AreaBarStrip.Bottom).Position + new Vector2(400, 20) * _gameBarPanel.Factor;
-                GetViewport().PushInput(new InputEventMouseMotion { Position = strip, GlobalPosition = strip });
-                Require(_gameBarPanel.RestForSelfTest(), "the pointer rested on the bottom strip");
+                RestPointerOnStrip();
                 rests.Clear();
                 var posts = _messageLog.Posts;
                 _gameBar.SetOn(AreaBarButton.Spells, true);
