@@ -144,7 +144,7 @@ public sealed class PadStack
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
             .Select(entry => new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }

@@ -28,6 +28,16 @@ public static class WorldZoomPolicy
         var exact = Math.Max(viewportWidth / boundsWidth, viewportHeight / boundsHeight);
         return Math.Clamp(Math.Pow(2, Math.Ceiling(Math.Log2(Math.Max(exact, .125)))), .125, 8);
     }
+    /// <summary>The zooms a press of the pad's right stick goes through where the world has no whole steps of its own; each keeps the terrain in its exact chunks.</summary>
+    public static IReadOnlyList<int> PadSteps { get; } = [1, 2, 4];
+    /// <summary>The next of <paramref name="steps"/> (ascending) above the zoom shown, after the last the first again; steps below <paramref name="floor"/>
+    /// cannot be shown and are left out. Null when no other step is left.</summary>
+    public static double? NextStep(double shown, IEnumerable<int> steps, double floor)
+    {
+        const double same = 1e-6;
+        var able = steps.Select(step => (double)step).Where(step => step >= floor - same).ToArray();
+        return able.FirstOrDefault(step => step > shown + same, able.FirstOrDefault()) is var next && next > 0 && Math.Abs(next - shown) > same ? next : null;
+    }
     public static double Advance(double current, double drive, double delta)
     {
         if (!IsStoredZoom(current) || !double.IsFinite(drive) || Math.Abs(drive) > 1

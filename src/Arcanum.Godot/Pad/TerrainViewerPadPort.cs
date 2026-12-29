@@ -1,5 +1,7 @@
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -18,6 +20,14 @@ public partial class TerrainViewerApp : IViewerPadPort
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
     bool IViewerPadPort.DialogLetsOut => _conversationPanel is { LeaveOffered: true };
     void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");
+    void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
+    void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
+    void IPadWorldHost.NextZoom()
+    {
+        if (_camera is null) return;
+        var steps = SteamwovenWorldZoomActive ? SteamwovenWorldZoom.Steps(SteamwovenWorldScale()) : WorldZoomPolicy.PadSteps;
+        if (WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) is { } zoom) SetPreferredWorldZoom(zoom);
+    }
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
         worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
