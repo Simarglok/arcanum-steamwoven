@@ -109,6 +109,11 @@ internal sealed class ViewerPad
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
     public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
 
+    private readonly PadWindow _window = new();
+
+    /// <summary>The game takes the whole window, never a 4:3 picture: the layers play, and have for as long as <see cref="PadWindow.Settles"/>.</summary>
+    public bool WholeWindow => _window.Whole;
+
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
         : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
@@ -165,6 +170,7 @@ internal sealed class ViewerPad
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        _window.Update(Plays, ControllerNow);
         PlayLayers();
         // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
