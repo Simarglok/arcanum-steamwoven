@@ -237,8 +237,7 @@ public sealed class PadTurnTests
         Assert.AreEqual(plan.Exertion + plan.RunFatigue, fatigueBefore - fight.Fatigue, "the fatigue, " + what);
         Assert.AreEqual(plan.End == PadTurnEnd.Strikes, fight.Swings == 1, "the blow, " + what);
         if (plan is { Payment: ActionPointChargeKind.Paid, KnockedOut: false }) Assert.AreEqual(
-            // Original's fast row pays the cell that stops it as well.
-            plan.End == PadTurnEnd.Blocked ? plan.Points - plan.Left : plan.WayCost + (plan.End == PadTurnEnd.Strikes ? plan.BlowCost : 0), fight.Charges.Sum(c => c.Cost), "the cost, " + what);
+            plan.WayCost + (plan.End == PadTurnEnd.Strikes ? plan.BlowCost : 0), fight.Charges.Sum(c => c.Cost), "the cost, " + what);
         if (plan.RefusedAt is null && !plan.KnockedOut) Assert.AreEqual((true, plan.Left), (fight.HeroTurn, fight.Points), "the turn goes on, " + what);
         else Assert.IsFalse(fight.Session.QueryCombatSubturnStarts() == fight.TurnsBegun && fight.HeroTurn && fight.Points > 0 && fight.Session.QueryHeroLife()!.Status.IsActive, "the turn is over, " + what);
     }
@@ -519,6 +518,40 @@ public sealed class PadTurnTests
         Assert.AreEqual((PadTurnEnd.KnockedOut, 0), (paid.End, paid.Walked));
         Assert.AreEqual((4, 0), Walks(Row(run: true, spent: 4), Cells(6), true, "no points for the step that would tire") is var out4 ? (out4.Walked, out4.RunFatigue) : default);
         Assert.AreEqual((PadTurnEnd.Blocked, 6), Walks(Row(new(Blocked: [Cells(1)])), Cells(1), false, "the next cell is blocked, and paid") is var next ? (next.End, next.Left) : default);
+    }
+
+    // Rare grounds, found by a search over many seeds: the approach is found, but an ordinary plan of the walk to its cell runs out of budget, so he takes the far corridor or, in Original, the straight line, which meets a wall up to three times.
+    [TestMethod]
+    [DataRow(20952)]
+    [DataRow(6041)]
+    [DataRow(7302)]
+    [DataRow(23750)]
+    [DataRow(9923)]
+    [DataRow(21095)]
+    [DataRow(22899)]
+    public void An_approach_beyond_an_ordinary_plan(int seed)
+    {
+        var random = new Random(seed);
+        CellCoord Any(int far)
+        {
+            while (true) if (new CellCoord(Start.X + random.Next(-far, far + 1), Start.Y + random.Next(-far, far + 1)) is var cell && cell != Start) return cell;
+        }
+        var foe = Any(18);
+        var blocked = new HashSet<CellCoord>();
+        for (var walls = random.Next(2, 9); walls > 0; walls--)
+        {
+            var (cell, upright) = (Any(14), random.Next(2) == 0);
+            for (var length = random.Next(4, 26); length > 0; length--, cell = upright ? new(cell.X, cell.Y + 1) : new(cell.X + 1, cell.Y)) blocked.Add(cell);
+        }
+        blocked.ExceptWith([Start, foe]);
+        foreach (var rules in Modes)
+            foreach (var fast in new[] { false, true })
+                foreach (var bow in new[] { false, true })
+                {
+                    var plan = Strikes(new(rules, new([.. blocked]), foe, run: true, fast: fast, bow: bow, range: 6, quick: true), $"{rules} fast={fast} bow={bow} foe {foe}");
+                    if ((seed, rules, fast, bow) == (21095, RuleMode.Steamwoven, true, true)) Assert.AreEqual((PadTurnEnd.Strikes, 2), (plan.End, plan.Walked), "he shoots on the way");
+                    if ((seed, rules, fast, bow) == (20952, RuleMode.Original, true, false)) Assert.AreEqual((0, 3), (plan.Walked, plan.WayCost), "the wall is met and paid three times");
+                }
     }
 
     // Any ground, order and state, by seed: the plan is what the round then does.

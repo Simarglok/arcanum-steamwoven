@@ -68,10 +68,8 @@ public sealed class PadTurnRealDataTests
             what = $"{what}: {told}, from {start} by {string.Join(' ', told.Way.Select(c => HeroAdapter.WorldTile(grid, c)))}; charged {string.Join(' ', charges)}, at {world.HeroCell}, {world.TurnBasedNotice}";
             Assert.AreEqual(at, world.HeroCell, "the place, " + what);
             var paid = charges.Where(c => c.Charge != AreaHeroCharge.Refused).ToArray();
-            if (told.Payment == ActionPointChargeKind.Paid) Assert.AreEqual(told.Points - told.Left, paid.Sum(c => c.Cost), "the points, " + what);
-            // The row of Original's fast walk pays the cell that stops it too.
-            var stopped = told.End == PadTurnEnd.Blocked && told.Payment == ActionPointChargeKind.Paid && told.Points - told.Left > told.WayCost ? 1 : 0;
-            Assert.AreEqual(told.Walked + stopped + (told.End == PadTurnEnd.Strikes ? 1 : 0), paid.Length + Free(told, start), "the payments, " + what);
+            if (told.Payment == ActionPointChargeKind.Paid) Assert.AreEqual((told.Points - told.Left, told.Points - told.Left), (told.WayCost + (told.End == PadTurnEnd.Strikes ? told.BlowCost : 0), paid.Sum(c => c.Cost)), "the points, " + what);
+            else Assert.AreEqual(told.Walked + (told.End == PadTurnEnd.Strikes ? 1 : 0), paid.Length + Free(told, start), "the payments, " + what);
             Assert.AreEqual(told.ExertsAt is not null, paid.Any(c => c.Charge == AreaHeroCharge.Overexerted), "fatigue for points, " + what);
             if (told.Left > 0) Assert.AreEqual(starts, world.Session.QueryCombatSubturnStarts(), "his turn goes on, " + what);
             ends[told.End] = ends.GetValueOrDefault(told.End) + 1;
