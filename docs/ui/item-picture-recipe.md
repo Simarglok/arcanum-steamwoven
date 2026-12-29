@@ -196,6 +196,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 | Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
+| Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
 
 Common to the first three groups:
 
@@ -276,3 +277,6 @@ Rings and amulets:
 - **Fields and letters on a bent band lie on its surface.** Letters set by a flat quad look printed towards the viewer (2702, refused twice). A script of the task lays a grid on the band (its upper and lower edge, the angle round it), puts equal shields at equal angles and draws rims and letters as a relief on that grid, with the walls and shadows the turn shows. The painter then paints the empty shields after this layout, and the letters are set last on the same grid.
 - **A single pixel at the edge is not a part**: the painter made small blocks of them (2703, 2710, 2714); they are taken off at the full size.
 - **Say which part stays when a frame goes**: the plates of 2703 stand on the band as a raised block with its own thickness, bright upper left edge and shadow.
+- **The sixteen medallions 2805 to 2820 are one setting**: one painted frame, one painted enamel, and the accepted signs of the college tabs, laid over the original's dark pixels by a script of the task. Their chains are whole links where the original has loose pixels, so 3.9 % of the shape misses the outline check on purpose; the owner accepted it with the number on the sheet. The upright of the fire sign 2808 is one pixel thin in the original and stays so.
+- **Chains are built from whole links** along the line of the original; a painted chain comes back in fragments (2821, 2822). Check that a loop is closed at the frame.
+- **The glow of 2825** is light whose opacity is the brightness of the original's patch, as with the charged swords, so it misses the outline check on purpose.
