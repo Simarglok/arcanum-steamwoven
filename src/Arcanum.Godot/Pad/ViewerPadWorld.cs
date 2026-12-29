@@ -101,6 +101,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         Show(now);
     }
 
+    internal bool TargetByHandForSelfTest => _target.ByHand;
     internal void ReadNearForSelfTest() => _near.Read(this);
 
     /// <summary>For a failed test: what stands near the hero and how the asked thing stands with it.</summary>

@@ -137,6 +137,13 @@ public partial class ViewerToolsApp
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
 
+            // Another window of the same map takes the scene away and brings a new one: what the player dropped or chose stays so, while another map forgets it.
+            await Press(JoyButton.B); await Press(JoyButton.DpadRight);
+            Require(world.TargetByHandForSelfTest, "the D-pad chose a target");
+            _pad.LeaveMap(windowMove: true); await Frames(2);
+            Require(world.Target is not null && world.TargetByHandForSelfTest, "and a window move keeps it");
+            Require(await Choose(talker.Key), "the talker is the target again");
+
             // What holds every press back holds the word back too: here coins on the cursor.
             Require(HoldItemOnGameCursor(SessionHeroGrid.GoldEntity, "pad-target") is null && _gameCursorItem is not null, "coins are on the cursor");
             await Frames(2);
