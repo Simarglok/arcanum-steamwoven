@@ -44,13 +44,14 @@ public sealed class PadPages
 /// </summary>
 /// <param name="canLeave">Whether the window lets B out now; null when it always does.</param>
 /// <param name="leave">Goes back where the original's window does not do it itself.</param>
-public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null) : IPadPage
+/// <param name="rows">What the pad does here beside the original's window.</param>
+public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, params IReadOnlyList<PromptEntry> rows) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen) { OriginalWindow = true, StickMovesFocus = false };
+    public PadLayer Layer { get; } = new(screen, rows) { OriginalWindow = true, StickMovesFocus = false };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
-    public bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
-    public void Do(string action, string? focus) { }
+    public virtual bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
+    public virtual void Do(string action, string? focus) { }
     public bool GoBack() { leave?.Invoke(); return true; }
 
     /// <summary>The registry with the original's picture for every screen that is not in <paramref name="pages"/>.</summary>

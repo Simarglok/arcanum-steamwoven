@@ -163,6 +163,8 @@ public sealed class HeroInputRulesTests
         Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldStick(east, held: true, east, 251), "the repeat is due");
         Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldStick(north, held: true, east, 10), "a turn asks at once");
         Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldStick(east, held: true, east, -5), "a clock that went back asks at once");
+        Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldStick(east, held: true, east, 10, gaitChanged: true), "another gait asks at once");
+        Assert.AreEqual(HeroInputRules.HeldStickAction.Release, HeroInputRules.HeldStick(null, held: true, east, 10, gaitChanged: true), "a release has no gait");
         Assert.AreEqual(HeroInputRules.HeldStickAction.Ask, HeroInputRules.HeldStick(east, held: true, east, null), "no time since the last ask is known: ask");
     }
 }

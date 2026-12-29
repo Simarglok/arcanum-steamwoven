@@ -64,16 +64,22 @@ public partial class TerrainViewerApp
         if (!over || ConversationOpen || WorldMapOpen) return;
         PlayBarSound(AreaGameBarLayout.ReleaseSound, "skill pane button");
         _skillBarPressesForSelfTest++;
+        UseSkillPane((SkillBarButton)button);
+    }
+
+    /// <summary>What a press of a button of the pane does, for the mouse and the gamepad.</summary>
+    private void UseSkillPane(SkillBarButton button)
+    {
         // The in-game filter passes no button event while another combatant acts in a turn-based round (GB12, CT6).
         if (AnotherHasTheTurn) { _gameBarNotice = "skills: another critter's turn"; RefreshAreaStatus(); return; }
         if (!HotkeysActive || _areaSession is not { } session) { _gameBarNotice = "skills: needs a hero on a map"; return; }
-        RecordRecentAction(HotkeyEntry.ForSkill((SkillBarButton)button));
+        RecordRecentAction(HotkeyEntry.ForSkill(button));
         var life = session.QueryHeroLife()?.Status;
         _skillBarOutcome = !HotkeyRules.PcCanActivate(false, true, life?.IsDead == true, life?.IsUnconscious == true, false)
             ? "the hero cannot act"
-            : ActivateSkillButton(session, (SkillBarButton)button);
+            : ActivateSkillButton(session, button);
         _gameBarNotice = $"skills: {_skillBarOutcome}";
-        GD.Print($"ARC-UI-1113 skill-pane button={(SkillBarButton)button} outcome={_skillBarOutcome}");
+        GD.Print($"ARC-UI-1113 skill-pane button={button} outcome={_skillBarOutcome}");
         _hotkeyBarShown = null;
         RefreshAreaStatus();
     }
