@@ -544,6 +544,60 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(true, f.Feet.BodyRuns);
     }
 
+    // The stick of the gamepad changes the gait both ways within one run: the same handle, no end, and the steps after it have the new gait.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AStickThatWalksSlowsTheRunUnderWayWithoutAStop(bool sameTile)
+    {
+        using var f = new Fixture();
+        f.Host.Walk(Goal, true, held: true);
+        f.Run(150);
+        Assert.IsTrue(f.Host.WalkRunning);
+        var handle = f.Walk.Handle;
+        var tile = sameTile ? Goal : Other;
+        f.Host.Walk(tile, false, held: true, slows: true);
+        Assert.IsFalse(f.Host.WalkRunning);
+        f.Feet.Ran.Clear();
+        f.Run(300);
+        Assert.IsTrue(f.Feet.Ran.Count > 1 && f.Feet.Ran.All(r => !r), "every step after it walks: " + string.Join(",", f.Feet.Ran));
+        Assert.AreEqual(false, f.Feet.BodyRuns);
+        f.Host.Walk(tile, true, held: true);
+        f.Feet.Ran.Clear();
+        f.Run(200);
+        Assert.IsTrue(f.Feet.Ran.Count > 0 && f.Feet.Ran.All(r => r), "and runs again");
+        Assert.AreEqual(handle, f.Walk.Handle);
+        Assert.AreEqual(0, f.Feet.Stops.Count);
+    }
+
+    // Goal 4 has one node more than goal 3, its first.
+    [TestMethod]
+    [DataRow(GoalType.RunToTile, 1, 1)]
+    [DataRow(GoalType.RunToTile, 6, 5)]
+    [DataRow(GoalType.MoveToTile, 5, 5)]
+    public void ASlowedRunIsAWalkAtTheSameNode(GoalType goal, int node, int then)
+    {
+        var run = new GoalRun("pc", default, new GoalFrame(goal, tile: Goal) { Node = node }, GoalRunFlags.Running | GoalRunFlags.Flight);
+        var slowed = run.Slowed();
+        Assert.AreEqual((GoalType.MoveToTile, then, GoalRunFlags.Flight), (slowed.Bottom.Goal, slowed.Bottom.Node, slowed.Flags));
+        Assert.AreEqual(run.Bottom.Tile, slowed.Bottom.Tile);
+        Assert.AreSame(slowed, slowed.Slowed());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AStickThatRunsObeysTheLoadAndTheFatigue(bool tired)
+    {
+        using var f = new Fixture();
+        if (tired) f.Feet.Tired = true; else f.Feet.Encumbrance = 4;
+        f.Host.Walk(Goal, true, held: true);
+        f.Run(150);
+        f.Host.Walk(Other, true, held: true);
+        f.Run(300);
+        Assert.IsTrue(f.Feet.Ran.Count > 1 && f.Feet.Ran.All(r => !r));
+    }
+
     // ARC-WORLD-5393 (VG5, VG6, WM122): the three overloaded cases; the owner's rule for bugs of the original (2026-10-28) keeps them under Original and tests the load in Steamwoven.
     [TestMethod]
     [DataRow(RuleMode.Steamwoven, false)]

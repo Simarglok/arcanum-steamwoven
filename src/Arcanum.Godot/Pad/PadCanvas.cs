@@ -13,6 +13,8 @@ internal sealed partial class PadCanvas : CanvasLayer
 {
     // Over the bars, the windows and what goes with the pointer (9), under the panels that own the input (19 and up).
     private const int Number = 10;
+    // A question of the game lies over those too, as its own boxes do (22).
+    private const int OverAll = 23;
     private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
 
     private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
@@ -47,14 +49,23 @@ internal sealed partial class PadCanvas : CanvasLayer
     /// <param name="opacity">Less than 1 while a rest darkens the screen.</param>
     public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
     {
-        var size = GetViewport().GetVisibleRect().Size;
-        var resized = size != _size;
-        if (resized) { (_size, _place) = (size, PadPicture.Place(size.X, size.Y)); _widths.Clear(); }
+        var resized = Fit();
         var marks = PadPicture.Draw(layers, family, holds, Measure);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
+        Layer = layers.Question is null ? Number : OverAll;
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
+    }
+
+    // True when the view has another size than before.
+    private bool Fit()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        if (size == _size) return false;
+        (_size, _place) = (size, PadPicture.Place(size.X, size.Y));
+        _widths.Clear();
+        return true;
     }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
@@ -99,8 +110,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     // Rounded up, so a text is never smaller than its page asks for.
     private int FontSize(double size) => Math.Max(1, (int)Math.Ceiling(size * _place.Scale / _letters - .01));
 
-    private double Measure(string text, double size, bool heavy)
+    /// <summary>How wide a text is, in units.</summary>
+    public double Measure(string text, double size, bool heavy)
     {
+        if (_place.Scale == 0) Fit(); // a page may ask before anything was shown
         var key = (text, FontSize(size), heavy);
         if (!_widths.TryGetValue(key, out var width))
         {
@@ -137,6 +150,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
+                case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
             }
         }
     }

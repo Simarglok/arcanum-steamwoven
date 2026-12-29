@@ -12,8 +12,8 @@ namespace Arcanum.TerrainViewer;
 // nothing, GT112). A session with no hero host (the synthetic WORLD diagnostic) keeps the grid actor as the stick's mover.
 public partial class TerrainViewerApp
 {
-    // The direction and the world time of the stick's last request (null while no stick is held).
-    private (NeighborDirection Direction, SimulationTime At)? _stickAsked;
+    // The direction, the gait and the world time of the stick's last request (null while no stick is held).
+    private (NeighborDirection Direction, bool? Runs, SimulationTime At)? _stickAsked;
     private protected int _stickRequests;
     private ObjectMark? _stickHost;
 
@@ -39,14 +39,15 @@ public partial class TerrainViewerApp
     /// <summary>
     /// One frame of the stick on the table: <paramref name="direction"/> is the stick's resolved direction (null: neutral, or a gate of the frame holds the hero). A release ends the held walk; a stick held asks for the
     /// walk when it is pressed, when it turns, and once more than <see cref="HeroInputRules.HeldRepeatMs"/> ms have passed since its last request (GT106).
+    /// <paramref name="runs"/> is the gait the gamepad interface chose by the stick, which is asked for at once when it changes; null leaves it to the game's option.
     /// </summary>
-    private void ApplyStickWalk(AreaGridSession grid, NeighborDirection? direction, SimulationTime time)
+    private void ApplyStickWalk(AreaGridSession grid, NeighborDirection? direction, bool? runs, SimulationTime time)
     {
         // A new hero host (a quick load, a carried session) is a new hold: the stick asks at once.
         var host = HeroRunsHost();
         if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); _stickAsked = null; }
         double? elapsed = _stickAsked is { } last ? ElapsedMs(last.At, time) : null;
-        var action = HeroInputRules.HeldStick(direction, _stickHeld, _stickAsked?.Direction, elapsed);
+        var action = HeroInputRules.HeldStick(direction, _stickHeld, _stickAsked?.Direction, elapsed, gaitChanged: _stickAsked?.Runs != runs);
         if (direction is not { } d)
         {
             if (action != HeroInputRules.HeldStickAction.Release) return;
@@ -62,10 +63,10 @@ public partial class TerrainViewerApp
         if (turned) CancelPortalApproach("the stick took over", keepArmed: true);
         if (action == HeroInputRules.HeldStickAction.Ask)
         {
-            _stickAsked = (d, time);
+            _stickAsked = (d, runs, time);
             if (HeroInputRules.HeldWalkTarget(HeroStepCell(grid), d, RouteSourceFor(grid).Contains) is { } target)
             {
-                var result = HeroRequests.Apply(new WalkRequest(target, Ctrl: false, Held: true));
+                var result = HeroRequests.Apply(new WalkRequest(target, Ctrl: false, Held: true, Runs: runs));
                 _stickRequests++;
                 if (turned) GD.Print($"ARC-DEV-147 stick held walk direction={d} target={target} run={result.Run} outcome={result.Outcome}");
             }

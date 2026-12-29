@@ -13,8 +13,8 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The stage "pad" (--hero, the main map): "A Direct" with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
-    /// a talk that waits for an answer keeps its rule. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
-    /// Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
+    /// a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
+    /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
     /// </summary>
     private async Task RunPadStageAsync()
     {
@@ -54,15 +54,22 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal) && !Drawn(), $"the world has no layer yet: '{PromptStripForSelfTest}'");
+            await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
             var seen = await PadWindowsAsync(Require, Frames, Press);
+            await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
+            seen.Add(nameof(InterfaceMode.Dialog));
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
+            await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
+            var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
+            await PadWholeWindowAsync(hands);
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_WINDOW_CAPTURE") is { Length: > 0 } pictures) await PadWindowCapturesAsync(pictures, hands);
             _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
             _pad.Layers.Open(PadSamplePage.List());
             await Press(JoyButton.DpadDown);
             Require(!Drawn(), "another scheme draws no layer");
             _pad.Layers.Close("sample list");
-            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Require);
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } prefix) await PadCapturesAsync(prefix, Frames, Press, Mouse, Require);
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
         finally
@@ -73,6 +80,61 @@ public partial class ViewerToolsApp
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest();
             await Frames(1);
         }
+    }
+
+    // The sticks pressed in the world, and the triggers, which zoom only without the pad's interface.
+    private async Task PadSticksAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<double, Task> wait)
+    {
+        var settings = _gameSettings; var concealed = HeroConcealed;
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed != concealed, "the left stick pressed prowls: " + _skillBarOutcome);
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed == concealed, "and ends it: " + _skillBarOutcome);
+        _gameSettings = settings with { PadPreferences = settings.PadPreferences with { Gait = PadGaitChoice.Switch } }; ConfigureControllers();
+        require(_pad.StickRuns(1) == false, "by the switch a full push walks at first");
+        await press(JoyButton.LeftStick);
+        require(HeroConcealed == concealed && _pad.StickRuns(.1) == true, "the left stick is the switch then and does not prowl");
+        _gameSettings = settings; ConfigureControllers();
+        foreach (var hd in new[] { true, false })
+        {
+            _gameSettings = settings with { HdInterface = hd }; SyncInterfaceHd(); await frames(2);
+            var look = hd ? "HD" : "Original look"; var steps = SteamwovenWorldZoomActive ? SteamwovenWorldZoom.Steps(SteamwovenWorldScale()) : WorldZoomPolicy.PadSteps;
+            var start = _camera!.State.Zoom; var shown = new List<double>();
+            for (var i = 0; i < steps.Count; i++)
+            {
+                var next = WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) ?? _camera.State.Zoom;
+                await press(JoyButton.RightStick);
+                require(Math.Abs(_camera.State.Zoom - next) < 1e-6, $"{look}: the right stick pressed zooms to {next}: {_camera.State.Zoom}");
+                shown.Add(next);
+            }
+            require(shown.Distinct().Count() == steps.Count, $"{look}: it goes through every step: {string.Join(",", shown)}");
+            void Level(double trigger) => WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) { RightTrigger = trigger } }, "pad smoke: a trigger"));
+            // A small window offers the HD look one step only, so there is nothing to zoom to.
+            foreach (var (scheme, zooms) in steps.Count == 1 ? [] : new[] { (PadScheme.Direct, false), (PadScheme.Pointer, true) })
+            {
+                SetPreferredWorldZoom(1); _gameSettings = _gameSettings with { Pad = scheme }; ConfigureControllers();
+                for (var i = 0; i < 4; i++) Level(0);
+                require(_worldGate.IsOpen, $"{look}, {scheme}: the world listens to the pad");
+                var before = _camera.State.Zoom;
+                for (var i = 0; i < 12; i++) Level(1);
+                require(_camera.State.Zoom > before == zooms, $"{look}, {scheme}: the trigger zooms ({zooms}): {before} to {_camera.State.Zoom}");
+                Level(0);
+            }
+            SetPreferredWorldZoom(start);
+        }
+        _gameSettings = settings; ConfigureControllers(); SyncInterfaceHd(); await frames(2);
+        ((IPadWorldHost)this).CentreView();
+        var centre = (_camera!.State.X, _camera.State.Y);
+        _camera.UpdateWorld(WorldAnchor, new(120, 60), false, true, WorldViewport);
+        require((_camera.State.X, _camera.State.Y) != centre, "the view went away from the hero");
+        var zoom = _camera.State.Zoom;
+        for (var i = 0; i < 3; i++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) }, "pad smoke: at rest"));
+        GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.RightStick, Pressed = true, Device = SimulatedPadId });
+        await wait(.8);
+        require((_camera.State.X, _camera.State.Y) == centre, $"the right stick held centres the view: {_camera.State.X},{_camera.State.Y} for {centre}");
+        GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.RightStick, Pressed = false, Device = SimulatedPadId });
+        await wait(.2);
+        require(_camera.State.Zoom == zoom, "and does not zoom when it is let go");
     }
 
     // Every window mode this map can open. The pocket of a victim is the loot window in another mode.
@@ -96,24 +158,6 @@ public partial class ViewerToolsApp
             require(!AnyWindowOpen, $"B closed {mode}: {StackText()}");
             seen.Add(mode.ToString());
         }
-        if (_companionTemplates.FirstOrDefault(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker)) is { } talker)
-        {
-            _smokeTakesScriptedConversations = true;
-            AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, talker.HomeOrigin, 2));
-            await frames(2);
-            BeginConversation(talker.Speaker);
-            AreaSmokeFramesUntilConversation();
-            await frames(2);
-            require(ConversationOpen, "the talk opened: " + _conversationNotice);
-            var leaves = _conversationPanel!.LeaveOffered;
-            require(PromptStripForSelfTest.Contains("B Back", StringComparison.Ordinal) == leaves, $"the talk names a way back only when it has one ({leaves}): '{PromptStripForSelfTest}'");
-            await press(JoyButton.B);
-            require(ConversationOpen != leaves, $"B leaves the talk only then: {StackText()}");
-            if (ConversationOpen) EndConversation();
-            _floaters?.Bubbles.Remove(AreaConversationState.EntityId(talker.Speaker.Row));
-            seen.Add(nameof(InterfaceMode.Dialog));
-        }
-        require(seen.Count == windows.Length + 1, "the map has somebody to talk to");
         return seen;
     }
 
@@ -202,7 +246,7 @@ public partial class ViewerToolsApp
     }
 
     // The sizes of the handhelds, over the whole window.
-    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
         var (settings, suspended, window, hud) = (_gameSettings with { Pad = PadScheme.Direct }, SteamwovenHud.Suspended, GetWindow(), _hud?.Visible ?? false);
@@ -215,19 +259,25 @@ public partial class ViewerToolsApp
             {
                 await HdScreenAsync(panel, frames, require, size, HdScreen.Full);
                 var name = $"{size.X}x{size.Y}";
-                foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List()]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
+                async Task Save(string part)
                 {
-                    foreach (var page in pages) _pad.Layers.Open(page);
-                    await press(JoyButton.LeftStick);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     var canvas = _pad.Canvas!;
-                    require(canvas.Visible && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
+                    require(canvas.Visible == (part != MouseTalk) && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
                     GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18):0.0}px 22={canvas.Pixels(22):0.0}px 26={canvas.Pixels(26):0.0}px");
                     using var image = GetViewport().GetTexture().GetImage();
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
+                }
+                foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List()]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
+                {
+                    foreach (var page in pages) _pad.Layers.Open(page);
+                    await press(JoyButton.LeftStick);
+                    await Save(part);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
+                await PadTalkCaptureAsync(require, frames, press, mouse, Save);
+                await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }
         }
         finally

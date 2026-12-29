@@ -205,6 +205,9 @@ public partial class AreaSaveListPanel : CanvasLayer
         _storyTexts = storyTexts ?? throw new ArgumentNullException(nameof(storyTexts));
     }
 
+    /// <summary>The pad shows this question by a layer of its own: the box here is not seen.</summary>
+    internal bool QuestionStandsBack { set => _dialog.Modulate = value ? Colors.Transparent : Colors.White; }
+
     /// <summary>ARC-UI-2968: the original's dialog box art for the overwrite and delete questions; without it the question is a line of the box and the keys answer.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 

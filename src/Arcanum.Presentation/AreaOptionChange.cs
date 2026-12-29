@@ -72,8 +72,12 @@ public static class AreaOptionChange
             case AreaOption.PromptStyle:
                 return Enum.IsDefined((PromptStyle)value) ? Save(current with { Prompts = (PromptStyle)value }) : Refused("no such prompt style");
             case AreaOption.PadPause: return Switch(value, () => Pads(current, pads => pads with { PauseRealTime = value == 1 }));
+            case AreaOption.PadGait:
+                return Enum.IsDefined((PadGaitChoice)value) ? Save(Pads(current, pads => pads with { Gait = (PadGaitChoice)value })) : Refused("no such choice of the gait");
             case AreaOption.PadHolds:
                 return Enum.IsDefined((PadHoldMode)value) ? Save(Pads(current, pads => pads with { Holds = (PadHoldMode)value })) : Refused("no such way to hold");
+            case AreaOption.AnswersWait:
+                return Enum.IsDefined((PadAnswersWait)value) ? Save(Pads(current, pads => pads with { AnswersWait = (PadAnswersWait)value })) : Refused("no such wait");
             case AreaOption.LeftDeadzone or AreaOption.LeftSensitivity or AreaOption.RightDeadzone or AreaOption.RightSensitivity:
                 if (value < 0 || value > StickTuning.Max) return OutOfRange;
                 return Save(Pads(current, pads => option switch

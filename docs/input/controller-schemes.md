@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built, and the [talk](#the-talk-arc-gpad-6597) and the [menus, saves and questions](#menus-saves-and-questions-arc-gpad-6598) are the first screens with layers of their own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -356,13 +356,66 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 - **Sizes** are units of 1920 × 1080 and go with the view: `min(width / 1920, height / 1080)`, in the middle. The font is Alegreya ([file](../../assets/fonts/alegreya/README.md), Latin and Cyrillic); its size is the height from a tall to a hanging letter, as the
   [rules](../ui/console-interface/rules.md) count it, rounded up to a whole pixel.
 
+With HD Off the text is drawn in the virtual screen and reduced with it: 18 units are 18.8 px at 1920 × 1080 and 12.6 px at 1280 × 800.
+
 | View | 18 units | 22 units | 26 units |
 | --- | ---: | ---: | ---: |
 | 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
-- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
-- **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
+- **The window:** no 4:3 picture, see [the whole window](#the-whole-window-arc-gpad-6646).
+- **NOT READY:** the original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
+
+#### The talk (ARC-GPAD-6597)
+
+`PadTalkPage` (`src/Arcanum.Presentation/Pad`) shows the open conversation and orders the window of the talk through `IPadTalkPort` (`ViewerPadTalk` in the client), as a click or a digit does. So sounds, scripts and the windows an answer opens are the same.
+
+- **The picture:** the line stands on a plate over the head of the speaker, with a tail that points at them, inside the edges and over the answers. The answers are a list below, in the order of the talk, without numbers, skills or prices. All text is 26 units high. A talk that is too
+  high for the screen gets wider plates; every installed line fits with its five longest answers (`PadTalkPageTests`, opt-in `DAT_ROOT`).
+- **The original's band and bubble** are open but not drawn while the pad is in hand (`AreaConversationPanel.StandsBack`); with the mouse or a key, and behind a screen without a layer such as the game menu, they stand there as before. Other people's bubbles stay.
+- **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Video of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line, and after a menu or a question over the talk closed, in which no answer is taken, and a press that began before the line or in that time never
+  gives one. It stands on the page Video because the page Controls has no free place. Mouse and digits do not wait. With the mouse or a key in hand, A over a talk that waits for an answer only takes the pad in hand.
+- **B** moves the focus to the last answer with the transition `Exit`, `ScriptLine` or `FinalLine`, else to the last one, and gives none. An answer the runtime cannot run is grey and skipped. A talk that is over, never began or has no answer to give shows "Close".
+- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened.
+
+#### The whole window (ARC-GPAD-6646)
+
+Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)): with the pad's interface in force the game never stands in a 4:3 picture.
+
+- **When.** `PadWindow` follows "A Direct is chosen and a pad is in hand", but only after the device stayed for `PadWindow.Settles` (0.75 s, the one delay, after the tracker's 0.25 s). Two devices touched in turn change nothing. No setting is written.
+- **HD On.** The game stands as with the screen "Full width", whatever the launcher's Screen line says.
+- **HD Off.** The Original look keeps its scale and its place; its virtual screen runs on to the window's edges (`OriginalComposition.WholeWindow`: 2134 × 1200 for 1920 × 1080, 1920 × 1200 for 1280 × 800). So the hero, the strips and an open window
+  stay where they are on the screen and only the border is new; in a window narrower than 4:3 the strips move to its upper and lower edge. A zoom that only the wider view's limit raised goes back with the picture. The art stays the original's.
+- **With the mouse or a key** the picture of the settings is back. An open window, an item in the hand and the pointer's place on the screen are kept both ways.
+- **What depends on the wider view:** the out-of-sight tests of the monster generators, of the restock and of its merchant search take the shown view, as in a wide HD window; the Original look's fixed 800 × 400 holds only in its 4:3 picture. So nothing
+  appears before the player's eyes at the sides. What the hero notices, who acts and which sectors live do not read the view.
+- **Not the pad's:** the launcher keeps the window's own pixels.
+- **Check:** the stage `pad` at 1920 × 1080 and 1280 × 800, HD on and off; `--env ARC_PAD_WINDOW_CAPTURE=PREFIX` saves the world, a window, the map, the menu, a talk, the loading picture and a movie with both devices.
+
+#### Menus, saves and questions (ARC-GPAD-6598)
+
+- **The Menu button** is a row of the frame (`PadStack.Menu`), so every screen has it without a row of its own. It opens what Escape opens, by the same function and the same refusals (`InPlayMenuMayOpen`, `OpenInPlayMenuOverWindows`), and closes the menu from any window of it,
+  the list of saves included. It does nothing in a question, on the death screen, in a movie and in the main menu (`PadLayer.MenuActs`). With "A Direct" the diagnostic palette has no button of the pad any more, and a press that only takes the pad in hand opens nothing; the other schemes keep theirs.
+- **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
+- **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
+- **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
+- **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; typing one is [#6623](https://github.com/Simarglok/arcanum-steamwoven/issues/6623).
+- **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
+  but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
+- **NOT READY:** the main menu's other windows, the new character and the death screen take the pad as before ([#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624)).
+- **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
+
+#### The sticks in the world (ARC-GPAD-6596)
+
+- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
+  The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Video, because the page Controls is full. The choice goes into
+  the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
+- **Left stick pressed:** the skill bar's Prowling button, or the switch.
+- **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
+  nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
+- **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt. The other buttons of the world still go to the original; a new action of the world is a row there.
 
 ## 5. Test protocol (human test)
 
