@@ -113,7 +113,7 @@ public partial class ViewerToolsApp
             $"{look}: the window's own functions lead to the same: {string.Join(" // ", states)}");
 
         await Go("bag " + things["ring"]); await press(JoyButton.A);
-        require(layers.Top is PadChoicePage && layers.Top.Elements().Count(element => element.List is not null) == 2, $"{look}: a ring asks which hand");
+        require(layers.Top is PadShortListPage && layers.Top.Elements().Count(element => element.List is not null) == 2, $"{look}: a ring asks which hand");
         await press(JoyButton.DpadDown); await press(JoyButton.A);
         require(session.QueryEquipment().Worn.Any(worn => worn.Entity == things["ring"] && worn.Slot == EquipmentSlot.Ring2), $"{look}: the second hand wears the ring: {_inventoryStatus}");
         await Go("worn Ring2"); await press(JoyButton.A);

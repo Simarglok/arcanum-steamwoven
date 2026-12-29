@@ -6,6 +6,7 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -13,7 +14,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
-public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IViewerPadHudPort, IViewerPadPagesHost
+public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IViewerPadHudPort, IViewerPadPagesHost
 {
     ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
@@ -25,7 +26,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
         : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
-        : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
+        : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : _pad._choice.Opens ? PadPages.Choice : PadPages.Of(modes[^1]);
     (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
     bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
@@ -80,7 +81,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
     Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
-    void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");
+    void IViewerPadPort.LeaveChoice() => _pad._choice.Leave();
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
     void IPadWorldHost.NextZoom()
@@ -90,7 +91,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
         if (WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) is { } zoom) SetPreferredWorldZoom(zoom);
     }
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
-        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering);
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering || _spellTargeting is not null && CastPlays,
+        thingInHand: _pad._choice.Throws);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
     bool IViewerPadPort.WorldMenuPause => WorldMenuPause;
     void IViewerPadPort.RecordPadPause(bool on) => RecordPadPause(on);
@@ -116,6 +118,38 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
     string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
+
+    // Where the running press goes when no pointer makes it.
+    private ViewerPressAim? _pressAim;
+    private CellCoord? PressedCell(Vector2 screen) => _pressAim is { } aim ? aim.Cell
+        : _canvas is { } canvas && canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen is var chart ? AreaCellPicking.Pick(new(chart.X, chart.Y)) : null;
+    void IViewerPadChoicePort.PressAim(ViewerPressAim aim) { _pressAim = aim; try { WorldRouteClick(default); } finally { _pressAim = null; } }
+    string IViewerPadChoicePort.SpellName(int spell) => ((IViewerPadHudPort)this).SpellName(spell);
+    void IViewerPadChoicePort.CancelTargetModes(string why) => CancelTargetModes(why);
+    bool IViewerPadChoicePort.AnyWindowOpen => AnyWindowOpen;
+    bool IViewerPadChoicePort.CastPlays => CastPlays;
+    private bool CastPlays => _spellGoal is not null || _spellMissiles.Count > 0;
+    Func<AreaObjectKey, bool>? IViewerPadChoicePort.PressSpares() => PressPickSpared(false);
+    SpellTargeting? IViewerPadChoicePort.Spell => _spellTargeting;
+    AreaItemAimHost IViewerPadChoicePort.ItemAim => ItemAimHost;
+    string? IViewerPadChoicePort.ArmedLockpicks => _lockpickArmed;
+    (string, Arcanum.Simulation.Party.CompanionOrderType)? IViewerPadChoicePort.PendingOrder => _pendingOrder;
+    (bool, bool) IViewerPadChoicePort.ArmedSkill => (PickPocketArmed, DisarmArmed);
+    SessionSpellCaster? IViewerPadChoicePort.Caster => SpellCasterNow();
+    AreaSpellCastMap? IViewerPadChoicePort.CastMap => _spellCastMap;
+    SessionSpellRecord[]? IViewerPadChoicePort.SpellRecords => SpellRecordsNow();
+    string? IViewerPadChoicePort.LockOf(AreaObjectKey key) => ((IObjectPressPort)this).DoorTarget(key) ?? (PressedInventoryTarget(key) is { Kind: AreaInventoryTargetKind.Container } box ? InventoryTargetOf(box.Row.Key) : null);
+    SessionPickLockTarget? IViewerPadChoicePort.LockTarget(string target) => AiPickLockTarget(target);
+    SessionNpcSkillUser? IViewerPadChoicePort.LockpickFollower(string target) => LockpickFollower(target);
+    SessionLockpick? IViewerPadChoicePort.Lockpick(string item) => _inventoryHost?.Lockpick(_areaSession!, item, _areaKitLockpicks);
+    AreaTraps? IViewerPadChoicePort.Traps => AreaTrapsNow();
+    AreaObjectRecord? IViewerPadChoicePort.TrapOf(AreaObjectKey key) => _readyArea is { } area && AreaTrapsNow() is { } traps ? TrapTargetOf(key, area, traps) : null;
+    SessionNpcSkillUser? IViewerPadChoicePort.DisarmFollower(AreaObjectRecord trap) => AreaTrapsNow() is { } traps ? DisarmFollower(trap, traps) : null;
+    AreaAiHost? IViewerPadChoicePort.Ai => AreaAiHostNow();
+    AreaCombatHost? IViewerPadChoicePort.Combat => _combatHost;
+    string? IViewerPadChoicePort.CritterOf(AreaObjectKey key) => KnownObjects()?.CritterOf(key);
+    bool IViewerPadChoicePort.OrderTakes(AreaObjectKey key) => OrderTarget(key) is not null;
+    string IViewerPadChoicePort.NameOf(string follower) => AiName(follower);
 
     AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
     TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;

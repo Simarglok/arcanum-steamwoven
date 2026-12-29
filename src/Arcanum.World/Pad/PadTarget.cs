@@ -158,7 +158,8 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         return Math.Abs(Math.Atan2(fx * dy - fy * dx, fx * dx + fy * dy));
     }
 
-    internal static (int X, int Y) Vector(NeighborDirection direction) => direction switch
+    /// <summary>The cell a direction leads to from the cell (0, 0).</summary>
+    public static (int X, int Y) Vector(NeighborDirection direction) => direction switch
     {
         NeighborDirection.XMinusYMinus => (-1, -1), NeighborDirection.XMinus => (-1, 0), NeighborDirection.XMinusYPlus => (-1, 1), NeighborDirection.YPlus => (0, 1),
         NeighborDirection.XPlusYPlus => (1, 1), NeighborDirection.XPlus => (1, 0), NeighborDirection.XPlusYMinus => (1, -1), NeighborDirection.YMinus => (0, -1),

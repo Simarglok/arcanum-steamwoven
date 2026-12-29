@@ -13,7 +13,7 @@ public sealed class PadTwiceTests
     private static IEnumerable<Func<PadScene>> Scenes() =>
     [
         .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
-        .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(),
+        .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadChoicePageTests.Scenes(),
     ];
 
     private static readonly ControllerButtons[] Once = [A], Twice = [A, A];

@@ -89,17 +89,80 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <param name="holds">The button of A is down: what the player presses on is not changed under the finger.</param>
     public void Update(bool plays, bool chooses, bool holds, double now, double seconds)
     {
-        if (scene.Area is not { } area || scene.Mode != TerrainViewerMode.Area) { Clear(); return; }
-        if (!ReferenceEquals(area, _area)) { if (_area is not null) Clear(); _area = area; }
+        if (!SameArea()) return;
         if (!plays) { Target = null; return; }
-        if (client.HoverIndex() is not { } index || client.ActorCell() is not { } hero || client.WorldCanvas is not { } canvas) { Clear(); return; }
-        (_index, _transform, _view) = (index, AreaDrawItem.RasterTransform(canvas.GetViewport()), client.WorldView());
+        if (See() is not { } hero) return;
         _list = _near.Read(this);
         var motion = holds || !chooses ? PadHeroMotion.Sent : client.HeroMotion;
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
         if (!client.Pick.HeroInCombatMode) _agreed.Clear();
         Show(now);
     }
+
+    // False: no map is shown. Another map forgets what was held of the last.
+    private bool SameArea()
+    {
+        if (scene.Area is not { } area || scene.Mode != TerrainViewerMode.Area) { Clear(); return false; }
+        if (!ReferenceEquals(area, _area)) { if (_area is not null) Clear(); _area = area; }
+        return true;
+    }
+
+    // The picture of this frame, which everything below is measured on, and the hero's cell; null without one.
+    private (long X, long Y)? See()
+    {
+        if (client.HoverIndex() is not { } index || client.ActorCell() is not { } hero || client.WorldCanvas is not { } canvas) { Clear(); return null; }
+        (_index, _transform, _view) = (index, AreaDrawItem.RasterTransform(canvas.GetViewport()), client.WorldView());
+        KeepFree();
+        return hero;
+    }
+
+    /// <summary>The world of this frame for a choice that lies over it; null without a map.</summary>
+    internal (long X, long Y)? SeeForChoice() => SameArea() ? See() : null;
+
+    /// <summary>The target the player had before a choice opened.</summary>
+    internal AreaObjectKey? Faced => _target.Key;
+
+    /// <summary>A thing as the world shows its target: where it is drawn and what the window tells of it. Null when the map draws no body of it.</summary>
+    internal PadWorldTarget? Shown(AreaObjectKey key, string name, double now)
+    {
+        if (Body(key) is not { } body) return null;
+        Tell(key, now);
+        return Placed(key, name, true, body);
+    }
+
+    private PadWorldTarget Placed(AreaObjectKey key, string name, bool person, AreaDrawCommand body)
+    {
+        var drawn = Picked(body);
+        var at = drawn.Hot is { } hot ? new Vector2(drawn.Destination.X + hot.X, drawn.Destination.Y + hot.Y)
+            : new Vector2(drawn.Destination.X + drawn.Destination.Width / 2f, drawn.Destination.Y + drawn.Destination.Height);
+        return new(key, _examined ? name : string.Empty, _lines, Units(OnView(drawn.Destination)), Ring(at)) { Person = person };
+    }
+
+    private PadBox Ring(Vector2 at) => Units(_transform * new Rect2(at - new Vector2((float)RingRadius, (float)RingRadius / 2), new((float)RingRadius * 2, (float)RingRadius)));
+
+    /// <summary>The hero where he is drawn, else his cell.</summary>
+    internal PadBox HeroBox((long X, long Y) cell) => client.HeroBody is { } hero ? Units(OnView(hero)) : GroundBox(cell);
+
+    /// <summary>The ring around the middle of a cell.</summary>
+    internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));
+
+    /// <summary>The square of cells around one, as the box of its rhomb.</summary>
+    internal PadBox GroundBox((long X, long Y) cell, int radius = 0)
+    {
+        var half = new Vector2(AreaCellPicking.HalfWidth, AreaCellPicking.HalfHeight) * (2 * radius + 1);
+        return Units(_transform * new Rect2(Middle(cell) - half, half * 2));
+    }
+
+    /// <summary>The middle of the cell is in the part of the view where a mark is seen.</summary>
+    internal bool InView((long X, long Y) cell) => AwayFromView(cell) <= 0;
+
+    /// <summary>How far the middle of the cell is from that part; 0 inside it.</summary>
+    internal double AwayFromView((long X, long Y) cell) => GroundBox(cell) is var box ? Math.Max(0, Math.Max(Free.X - box.CentreX, box.CentreX - Free.Right)) + Math.Max(0, Math.Max(Free.Y - box.CentreY, box.CentreY - Free.Bottom)) : 0;
+
+    private Vector2 Middle((long X, long Y) cell) => AreaCellPicking.Center(ChartCell(cell)) is var at ? new((float)at.X, (float)at.Y) : default;
+
+    /// <summary>The cell of the drawn chart that a cell of the map is.</summary>
+    internal CellCoord ChartCell((long X, long Y) cell) => scene.Actor.Session is AreaGridSession grid ? grid.Chart.ToChart(new(cell.X, cell.Y)) : new(checked((int)cell.X), checked((int)cell.Y));
 
     internal bool TargetByHandForSelfTest => _target.ByHand;
     internal void ReadNearForSelfTest() => _near.Read(this);
@@ -139,11 +202,11 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
             var answer = Asked(faced);
             (Word, _attacks, _wordFor, _wordAt) = (WordOf(faced, answer), answer.Branch == ObjectPressBranch.Attack, about, now);
         }
-        var drawn = Picked(body);
-        var at = drawn.Hot is { } hot ? new Vector2(drawn.Destination.X + hot.X, drawn.Destination.Y + hot.Y)
-            : new Vector2(drawn.Destination.X + drawn.Destination.Width / 2f, drawn.Destination.Y + drawn.Destination.Height);
-        var ground = Units(_transform * new Rect2(at - new Vector2((float)RingRadius, (float)RingRadius / 2), new((float)RingRadius * 2, (float)RingRadius)));
-        Target = new(faced.Key, _examined ? faced.Name : string.Empty, _lines, Units(OnView(drawn.Destination)), ground) { Person = faced.Kind == PadNearKind.Person };
+        Target = Placed(faced.Key, faced.Name, faced.Kind == PadNearKind.Person, body);
+    }
+
+    private void KeepFree()
+    {
         var keep = client.SpeechBoxes().Select(Units).ToList();
         if (client.HeroBody is { } hero) keep.Add(Units(OnView(hero)));
         if (_pad.Hud.Stands) keep.AddRange(_pad.Hud.Elements.Select(element => element.Box));

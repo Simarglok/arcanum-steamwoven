@@ -477,6 +477,32 @@ public sealed partial class SessionSpellCasterTests
         }
     }
 
+    // The forecast at the pad's target asks what the cast asks: each case is first told, then cast, and the telling leaves nothing behind.
+    [TestMethod]
+    [DataRow("box", 7, 99, false, SpellCastAttemptOutcome.Started)]
+    [DataRow("box", 100000, 99, false, SpellCastAttemptOutcome.CannotAfford)]
+    [DataRow("box", 100000, 99, true, SpellCastAttemptOutcome.CannotAfford)]
+    [DataRow("box", 7, 99, true, SpellCastAttemptOutcome.NoLineOfFire)]
+    [DataRow("box", 7, 0, false, SpellCastAttemptOutcome.Refused)]
+    [DataRow("nobody", 7, 99, false, SpellCastAttemptOutcome.Nothing)]
+    [DataRow(SessionSpellCaster.Hero, 7, 99, true, SpellCastAttemptOutcome.Started)]
+    public void The_forecast_of_a_cast_is_what_the_cast_answers_and_spends_nothing(string target, int cost, int range, bool blocked, SpellCastAttemptOutcome expected)
+    {
+        var record = SelfBolt(beginTargets: 0x4, cost: cost, range: range);
+        var (owner, caster) = Session(RuleMode.Steamwoven, record, boxDestroyed: false, noLineOfFire: blocked);
+        using (owner)
+        {
+            var before = (owner.Version, Hero(owner), caster.Log.Count, owner.QuerySpellRuns().Count);
+            var told = caster.ForecastCast(record.Data.Number, target, SpellLocation.None);
+            Assert.AreEqual(before, (owner.Version, Hero(owner), caster.Log.Count, owner.QuerySpellRuns().Count), "nothing spent, logged or started");
+            Assert.AreEqual(expected, told?.Outcome);
+            Assert.AreEqual(expected == SpellCastAttemptOutcome.Refused ? SpellInvocationRefusal.OutOfRange : SpellInvocationRefusal.None, told!.Value.Refusal);
+            Assert.AreEqual(expected, caster.CastAt(SessionSpellCaster.Hero, record.Data.Number, target, SpellLocation.None).Outcome, "the cast itself");
+        }
+        var (old, oldCaster) = Session(RuleMode.Original, record, boxDestroyed: false, noLineOfFire: blocked);
+        using (old) Assert.IsNull(oldCaster.ForecastCast(record.Data.Number, target, SpellLocation.None), "the original tells nothing before the cast");
+    }
+
     [TestMethod]
     public void The_cursor_tests_a_candidate_against_its_mask()
     {

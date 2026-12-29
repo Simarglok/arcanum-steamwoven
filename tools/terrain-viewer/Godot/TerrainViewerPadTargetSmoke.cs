@@ -144,14 +144,12 @@ public partial class ViewerToolsApp
             Require(world.Target is not null && world.TargetByHandForSelfTest, "and a window move keeps it");
             Require(await Choose(talker.Key), "the talker is the target again");
 
-            // What holds every press back holds the word back too: here coins on the cursor.
+            // Coins on the cursor wait for the place they are thrown at: the choice of a target stands there instead of the world's target, and B puts them back.
             Require(HoldItemOnGameCursor(SessionHeroGrid.GoldEntity, "pad-target") is null && _gameCursorItem is not null, "coins are on the cursor");
             await Frames(2);
-            Require(world.Word == PadTargetWords.NotNow, "with coins on the cursor A says: " + world.Word);
-            await Press(JoyButton.A);
-            Require(ShownHeroRunsHost?.TalkRun is null && !ConversationOpen && _gameCursorItem is not null, "and does nothing");
-            PutBackGameCursorItem("pad-target"); await Frames(2);
-            Require(_gameCursorItem is null && world.Word.Text == "Talk", "the coins are back and the word too: " + world.Word);
+            Require(_pad._choice.OpenForSelfTest is { For: PadChoiceFor.Throw } && _pad.Layers.Top.Layer.Id == PadPages.Choice, "the coins ask for their place: " + _pad.Layers.Top.Layer.Id);
+            await Press(JoyButton.B); await Frames(2);
+            Require(_gameCursorItem is null && ShownHeroRunsHost?.TalkRun is null && !ConversationOpen && world.Word.Text == "Talk", "the coins are back and the word too: " + world.Word);
 
             // B drops the target; it stays dropped until the hero moves, and the D-pad brings one back.
             await Press(JoyButton.B); await Frames(4);

@@ -99,12 +99,40 @@ public sealed partial class AreaProjectileFlights
     {
         ArgumentNullException.ThrowIfNull(ask);
         var owner = live.Session!;
+        var (refusal, request, aimed, thing, wearable, locationLine) = AskThrow(owner, ask);
+        if (request is null) return new(refusal, null, null, null, null, 1);
+        var facts = request.Facts;
+        var range = owner.QueryHeroThrowRange(ask.Item, ask.Count) ?? 1;
+        var result = owner.ThrowHeroItem(owner.Version, request);
+        // A struck critter that died meanwhile refuses the attack: the original's press throws at the location anyway.
+        if (aimed is not null && result.Disposition == GameSessionDisposition.NoChange && owner.QueryHeroLife() is { Status.IsActive: true })
+        {
+            aimed = null;
+            result = owner.ThrowHeroItem(owner.Version, request with { Struck = null, StruckCell = null, StruckWorn = null, LineOfFire = locationLine });
+        }
+        // ARC-COMBAT-1955: the scripts ran, the session threw at the location itself because the struck critter refused: no struck critter is left.
+        if (aimed is not null && result.AtLocation) aimed = null;
+        return new(AreaHeroThrowRefusal.None, result, aimed, facts, wearable, range) { Thing = result.AtLocation ? null : thing };
+    }
+
+    /// <summary>
+    /// How likely that throw hits what it would be launched at now, or why it is not made (<see cref="ActionChances.Throw"/>); nothing is thrown, spent or drawn. Null when there is nothing to tell: a thing is always hit, and the
+    /// Original rules tell no chance.
+    /// </summary>
+    public SessionActionChance? ThrowChance(AreaHeroThrow ask)
+    {
+        ArgumentNullException.ThrowIfNull(ask);
+        return live.Session is { } owner && live.HeroCell is not null && AskThrow(owner, ask).Request is { } request ? owner.Chances.Throw(request) : null;
+    }
+
+    // What the session is asked for a throw, and what it would strike; without a request the throw is refused here.
+    private (AreaHeroThrowRefusal Refusal, SessionHeroThrow? Request, AreaCombatTarget? Aimed, AreaHeroBlocker? Thing, SessionWearableItem? Wearable, SessionLineOfFire LocationLine) AskThrow(GameSessionOwner owner, AreaHeroThrow ask)
+    {
         var from = live.HeroCell!.Value;
         var struck = HeroThrowStruck(owner, from, ask.Tile, ask.Pressed);
-        if (struck is { Companion: true }) return new(AreaHeroThrowRefusal.Companion, null, null, null, null, 1);
+        if (struck is { Companion: true }) return (AreaHeroThrowRefusal.Companion, null, null, null, null, default);
         var inventory = live.Inventory!;
-        if (inventory.GridMoveItem(owner, ask.Item, live.KitGridMove) is not { } facts) return new(AreaHeroThrowRefusal.NoFacts, null, null, null, null, 1);
-        var range = owner.QueryHeroThrowRange(ask.Item, ask.Count) ?? 1;
+        if (inventory.GridMoveItem(owner, ask.Item, live.KitGridMove) is not { } facts) return (AreaHeroThrowRefusal.NoFacts, null, null, null, null, default);
         var wearable = inventory.Wearable(owner, ask.Item, live.KitWear);
         var request = new SessionHeroThrow(ask.Item, facts, ask.Tile)
         {
@@ -134,16 +162,7 @@ public sealed partial class AreaProjectileFlights
         var locationLine = new SessionLineOfFire(from != ask.Tile && live.HeroLineOfFire() is { } lineMap ? Math.Min(LineOfFireRules.Trace(from, 0, 0, ask.Tile, lineMap, owner.Rules.Combat).Cost, AttackResolver.MaxMagnitude) : 0, false);
         request = request with { TargetLight = live.CellLight(ask.Tile.X, ask.Tile.Y) };
         if (aimed is null) request = request with { LineOfFire = locationLine };
-        var result = owner.ThrowHeroItem(owner.Version, request);
-        // A struck critter that died meanwhile refuses the attack: the original's press throws at the location anyway.
-        if (aimed is not null && result.Disposition == GameSessionDisposition.NoChange && owner.QueryHeroLife() is { Status.IsActive: true })
-        {
-            aimed = null;
-            result = owner.ThrowHeroItem(owner.Version, request with { Struck = null, StruckCell = null, StruckWorn = null, LineOfFire = locationLine });
-        }
-        // ARC-COMBAT-1955: the scripts ran, the session threw at the location itself because the struck critter refused: no struck critter is left.
-        if (aimed is not null && result.AtLocation) aimed = null;
-        return new(AreaHeroThrowRefusal.None, result, aimed, facts, wearable, range) { Thing = result.AtLocation ? null : thing };
+        return (AreaHeroThrowRefusal.None, request, aimed, thing, wearable, locationLine);
     }
 
     /// <summary>The line of fire from <paramref name="from"/> to <paramref name="target"/> as a shot reads it (its cost and whether another object blocks, ledger RA4); null without a line-of-fire map.</summary>

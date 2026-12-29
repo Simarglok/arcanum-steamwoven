@@ -64,13 +64,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 {
     public const string Act = "act", Previous = "previous target", Next = "next target", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
 
-    private const double NameSize = 24, LineSize = 22, Row = 48, Gap = 8, LineHeight = 34, Side = 14;
+    /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
+    public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
-    /// <summary>Where the values and companions, the clock and signs and the messages of the pad's HUD stand; the plate leaves them free.</summary>
-    public static readonly IReadOnlyList<PadBox> HudPlaces = [new(96, 886, 300, 140), new(96, 772, 640, 114), new(1474, 54, 350, 100), new(96, 54, 470, 150)];
-
-    private readonly PadPlate _plate = new();
-    private AreaObjectKey? _placed;
+    private readonly PadTargetPlate _plate = new();
 
     public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A) with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
@@ -88,30 +85,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 
     public IReadOnlyList<PadElement> Elements()
     {
-        if (port.Target is not { } target) { _placed = null; return []; }
-        if (_placed != target.Key) { _placed = target.Key; _plate.Forget(); }
+        if (port.Target is not { } target) { _plate.Forget(); return []; }
         var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
-        var word = port.Word;
-        var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
-        double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, port.Family, port.Measure);
-        var (name, act) = (Math.Min(Wide(target.Name, NameSize, ControllerButtons.None), 620), Wide(word.Text, LineSize, button));
-        var head = name + act + (name > 0 && act > 0 ? Gap : 0);
-        var lines = target.Lines.Count == 0 ? 0 : Math.Min(620, target.Lines.Max(line => 2 * Side + port.Measure(line.Text, LineSize, false) + port.Measure(line.Detail, LineSize, false)
-            + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
-        if (head == 0 && lines == 0) return elements;
-        var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
-        var box = _plate.Place(Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * LineHeight + 12 : 0), target.Body, [.. port.KeepInView, .. HudPlaces], port.Free);
-        var x = Math.Round(box.CentreX - head / 2);
-        var y = Math.Round(box.Y);
-        if (name > 0) elements.Add(new("name", PadElementKind.Label, new(x, y, name, Row), target.Name, NameSize) { Centred = true });
-        if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
-        if (lines > 0)
-        {
-            var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * LineHeight + 12);
-            elements.Add(new("look", PadElementKind.Panel, panel));
-            for (var i = 0; i < target.Lines.Count; i++)
-                elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * LineHeight, lines - 2 * Side, LineHeight), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
-        }
+        var button = port.Word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
+        elements.AddRange(_plate.Elements(target, port.Word, button, port.KeepInView, port.Free, port.Family, port.Measure));
         return elements;
     }
 

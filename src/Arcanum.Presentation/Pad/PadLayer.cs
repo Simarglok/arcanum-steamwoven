@@ -64,12 +64,21 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double Bottom => Y + Height;
     public double CentreX => X + Width / 2;
     public double CentreY => Y + Height / 2;
+
+    /// <summary>The box that holds all of these.</summary>
+    public static PadBox Around(IReadOnlyList<PadBox> boxes)
+    {
+        ArgumentNullException.ThrowIfNull(boxes);
+        if (boxes.Count == 0) return default;
+        var (x, y) = (boxes.Min(box => box.X), boxes.Min(box => box.Y));
+        return new(x, y, boxes.Max(box => box.Right) - x, boxes.Max(box => box.Bottom) - y);
+    }
 }
 
-/// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
+/// <summary>What an element is, a ring being the mark on the ground around a thing in the world and a ground a part of the ground itself, one cell or a square of them; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
 public enum PadElementKind
 {
-    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring,
+    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground,
     /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
     /// <see cref="PadElement.Ink"/> tints the picture; grey: dim.</summary>
     Thing,
@@ -158,6 +167,9 @@ public interface IPadPage
     /// focus of the layer moves.</summary>
     /// <param name="again">The direction is held and repeats.</param>
     bool Move(PadDirection direction, bool again) => false;
+
+    /// <summary>The left stick in this state of the pad, for a page that moves something finer than a focus with it.</summary>
+    void Stick(GamepadLab.Core.Vec2 stick, double seconds) { }
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;
