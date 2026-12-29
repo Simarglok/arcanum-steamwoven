@@ -43,9 +43,10 @@ public partial class AreaReadingPanel : CanvasLayer
     internal bool RoundViewShown => _roundView.Visible;
     public bool IsOpen => Visible;
     public AreaReadingView? View => _view;
-    /// <summary>The name of what is read, whether a script opened it, and another object each time the window opens.</summary>
+    /// <summary>The name of what is read, whether a script opened it, whether the hero's own bag was open and closed for it, and another object each time the window opens.</summary>
     internal string Title { get; private set; } = string.Empty;
     internal bool ByScript { get; private set; }
+    internal bool FromBag { get; private set; }
     internal object? Opened { get; private set; }
     /// <summary>The gamepad's plain sheet stands on the screen, so the window is open but not drawn.</summary>
     internal bool StandsBack
@@ -118,9 +119,9 @@ public partial class AreaReadingPanel : CanvasLayer
         return page;
     }
 
-    public void Open(AreaReadingView view, string title, bool byScript = false)
+    public void Open(AreaReadingView view, string title, bool byScript = false, bool fromBag = false)
     {
-        (Title, ByScript, Opened) = (title, byScript, new());
+        (Title, ByScript, FromBag, Opened) = (title, byScript, fromBag, new());
         Show(); Render(view, title);
         if (!ArtMode) _close.GrabFocus();
     }

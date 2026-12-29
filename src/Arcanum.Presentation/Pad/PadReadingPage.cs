@@ -12,7 +12,7 @@ public interface IPadReadingPort
     object? Opened { get; }
     /// <summary>The name of the thing that is read; empty when a script opened the window.</summary>
     string Title { get; }
-    /// <summary>The hero reads a thing of the bag, whose page the game closed for it.</summary>
+    /// <summary>The hero's own bag was open, and the game closed it for the document. A thing read from a quick slot or beside a chest leads back to the world.</summary>
     bool FromBag { get; }
     /// <summary>How many filler messages the original's picture of a newspaper has room for.</summary>
     int Fillers { get; }

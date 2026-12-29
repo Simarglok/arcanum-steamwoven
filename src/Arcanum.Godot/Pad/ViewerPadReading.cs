@@ -12,7 +12,7 @@ internal sealed class ViewerPadReading(ViewerPad pad, IViewerPadPagesHost client
     public object? Opened => Open?.Opened;
     // A thing without a name has a label of its type in brackets, which is no title.
     public string Title => Open is { ByScript: false } panel && !panel.Title.StartsWith('[') ? panel.Title : string.Empty;
-    public bool FromBag => Open is { ByScript: false };
+    public bool FromBag => Open is { FromBag: true };
     public int Fillers => Open is { ArtMode: true } panel ? panel.ArtView.Fillers : AreaReading.NewspaperFillerShown;
     public bool CanTurn(int by) => Open is { } panel && (panel.ArtMode ? by < 0 ? panel.ArtView.HasPrevious : panel.ArtView.HasNext : panel.View is { } view && (by < 0 ? view.HasPrevious : view.HasNext));
     public void Turn(int by) => Open?.PressPage(by);

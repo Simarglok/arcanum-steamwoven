@@ -2,6 +2,7 @@ using Arcanum.Data.Messages;
 using Arcanum.Data.Written;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using Godot;
 
@@ -51,6 +52,7 @@ public partial class ViewerToolsApp
                     await press(JoyButton.Back);
                     require(PadWorldShown(), $"{look}: View leaves the bag: {StackText()}");
                 }
+                await PadSlotReadingAsync(look, note, require, frames, press, drawn);
                 await PadScriptReadingAsync(look, require, frames, press, drawn);
             }
             GD.Print("ARC-GPAD-6607 pad reading book,note,newspaper,picture");
@@ -97,6 +99,25 @@ public partial class ViewerToolsApp
     }
 
     private string[] PadSheetLines() => [.. _pad.Layers.Top.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Text)];
+
+    // A quick slot reads with no window open, so the world comes after it and not the bag.
+    private async Task PadSlotReadingAsync(string look, string item, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<bool> drawn)
+    {
+        const int slot = 4;
+        var session = _areaSession!;
+        require(session.AssignHotkey(session.Version, slot, HotkeyEntry.ForItem(item)).Disposition != GameSessionDisposition.Rejected, $"{look}: the letter goes on the slot");
+        try
+        {
+            foreach (var down in new[] { true, false }) InputWorld(new InputEventKey { Keycode = Key.Key5, PhysicalKeycode = Key.Key5, Unicode = '5', Pressed = down });
+            await frames(2);
+            require(ReadingOpen, $"{look}: the slot reads the letter: {StackText()} {_readingStatus}");
+            await press(JoyButton.LeftStick); await frames(1);
+            RequirePadSheet(look, require, drawn);
+            await press(JoyButton.B);
+            require(PadWorldShown(), $"{look}: after a letter of a slot comes the world: {StackText()}");
+        }
+        finally { session.ClearHotkey(session.Version, slot); }
+    }
 
     // What a script opens: a newspaper with the fillers the picture has room for, and a picture without text. After it comes the world.
     private async Task PadScriptReadingAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<bool> drawn)

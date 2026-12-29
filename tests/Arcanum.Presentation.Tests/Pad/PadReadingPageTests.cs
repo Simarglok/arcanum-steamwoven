@@ -31,9 +31,9 @@ public sealed class PadReadingPageTests
         public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy) * Wider;
 
         // The game takes the open window away and puts the document in its place.
-        public void Read(AreaReadingArtDocument document, string? thing = null)
+        public void Read(AreaReadingArtDocument document, string? thing, bool bag)
         {
-            (_view, Opened, Title, FromBag) = (new(document.Subtype, document.BackgroundArt, [], "", "", 0, 1, null, null, Art: document), new(), thing ?? "", thing is not null);
+            (_view, Opened, Title, FromBag) = (new(document.Subtype, document.BackgroundArt, [], "", "", 0, 1, null, null, Art: document), new(), thing ?? "", bag);
             Game.Window = PadPages.Of(InterfaceMode.Book);
         }
     }
@@ -59,7 +59,7 @@ public sealed class PadReadingPageTests
         public Play Press(params ControllerButtons[] buttons) { foreach (var button in buttons) { Follow(); _pad.Press(button); } return Follow(); }
         public Play Hold(ControllerButtons button, double seconds) { Follow(); _pad.Hold(button, seconds); return Follow(); }
         public Play Trigger(bool right) { Follow(); _pad.Triggers(right ? 0 : 1, right ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05); return Follow(); }
-        public Play Read(AreaReadingArtDocument document, string? thing = null) { Follow(); Desk.Read(document, thing); return Follow(); }
+        public Play Read(AreaReadingArtDocument document, string? thing = null, bool bag = true) { Follow(); Desk.Read(document, thing, bag && thing is not null); return Follow(); }
 
         public string[] Lines => [.. Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Text)];
         public PadElement? Title => Page.Elements().SingleOrDefault(element => element.Id == "title");
@@ -97,6 +97,19 @@ public sealed class PadReadingPageTests
         Assert.IsNull(play.Title);
         play.Press(A);
         Assert.AreEqual(PadLayer.World, play.World, "the game ended the page the script came over");
+    }
+
+    [TestMethod]
+    public void A_thing_read_from_a_quick_slot_has_its_name_and_ends_in_the_world()
+    {
+        foreach (var button in new[] { A, B })
+        {
+            var play = new Play().Read(Note("One"), "A letter", bag: false);
+            Assert.AreEqual("A letter", play.Title!.Text);
+            play.Press(button);
+            Assert.AreEqual(PadLayer.World, play.World, button.ToString());
+            Assert.IsFalse(play.Desk.Game.Asked.Any(asked => asked.StartsWith("open", StringComparison.Ordinal)), "no page opens");
+        }
     }
 
     [TestMethod]
