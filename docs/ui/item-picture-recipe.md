@@ -52,7 +52,7 @@ Every picture also gets `soft.png`, its original enlarged smoothly: the hard one
 
 ## Several items in one picture
 
-Allowed for an item whose both sides are **at most 56 units: up to six in one picture** (3 x 2 on 1448 x 1086, at least 6 source px a unit, a fifth of the cell stays empty). Everything larger has a picture of its own. So has every weapon, ammunition, explosive, trap and broken item of any size: moderation refuses a whole picture, and one refusal would take five other items with it. The exception is a firearm, which goes [beside one accepted item](#firearms-beside-an-accepted-item); two grenades (9141, 9143) were also asked for with an ore in a second cell, and both passed.
+Allowed for an item whose both sides are **at most 56 units: up to six in one picture** (3 x 2 on 1448 x 1086, at least 6 source px a unit, a fifth of the cell stays empty). Everything larger has a picture of its own. So has every weapon, ammunition, explosive, trap and broken item of any size: moderation refuses a whole picture, and one refusal would take five other items with it. The exceptions are the refused bows, axes and gun parts of #6367 ([the last try](#groups-drawn)) and a firearm, which goes [beside one accepted item](#firearms-beside-an-accepted-item); two grenades (9141, 9143) were also asked for with an ore in a second cell, and both passed.
 
 `item_batch.py study` measured the layout on items drawn by rule (four shapes, each checked for shape, outline, colour, dark line and fine detail):
 
@@ -194,7 +194,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps), `archive/ARC-UI-6213/`, `archive/ARC-UI-6216/` (with those of #6217) and `archive/ARC-UI-6218/` (with those of #6214 and #6215), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps), `archive/ARC-UI-6213/`, `archive/ARC-UI-6216/` (with those of #6217), `archive/ARC-UI-6218/` (with those of #6214 and #6215) and `archive/ARC-UI-6367/` (refused ones, whatever their group), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
