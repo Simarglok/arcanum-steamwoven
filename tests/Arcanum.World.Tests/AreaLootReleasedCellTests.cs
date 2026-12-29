@@ -98,4 +98,20 @@ public sealed partial class AreaLootMovesTests
         Assert.IsTrue(AreaLootMoves.PutBack(AreaLootMoves.GiveOnSlot(loot.Session, Dressing(loot, art: false), loot.Body, "kit:2", EquipmentSlot.Weapon, Sword, null)));
         Assert.AreEqual(("", string.Join(" ", Kit)), (Worn(loot), loot.Held()));
     }
+
+    // The steal window asks the same two questions before a plant (0x574C07, 0x574C22): of a living victim, and nothing else, neither the weight nor the room.
+    [TestMethod]
+    public void A_plant_on_a_slot_is_an_attempt_when_the_victim_can_wear_the_item_there_and_the_slot_is_empty()
+    {
+        using var loot = OpenBody(Thing(Plain), dead: false, []);
+        bool Takes(EquipmentSlot slot, SessionWearableItem? facts, bool art = true) => AreaHolderWear.Takes(loot.Session, Dressing(loot, _ => SessionInsertVerdict.TooHeavy, art), loot.Body, facts, slot);
+        var version = loot.Session.Version;
+        Assert.IsTrue(Takes(EquipmentSlot.Weapon, Sword), "an empty slot that takes it; the weight is the attempt's question");
+        Assert.IsFalse(Takes(EquipmentSlot.Shield, Sword), "a slot it does not fit");
+        Assert.IsFalse(Takes(EquipmentSlot.Weapon, Sword, art: false), "no picture of the victim with it");
+        Assert.IsFalse(Takes(EquipmentSlot.Weapon, null), "coins, ammunition and what has no wear facts");
+        Assert.AreEqual((version, 0), (loot.Session.Version, loot.Read().Length), "asking changes nothing and says nothing");
+        Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.GiveOnSlot(loot.Session, Dressing(loot), loot.Body, "kit:1", EquipmentSlot.Weapon, Sword, null).Disposition);
+        Assert.IsFalse(Takes(EquipmentSlot.Weapon, Sword), "a filled slot");
+    }
 }
