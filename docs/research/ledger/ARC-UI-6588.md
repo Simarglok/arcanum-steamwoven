@@ -1,0 +1,10 @@
+# The use of a quick slot's item (ARC-UI-6588)
+
+Source: [#6588](https://github.com/Simarglok/arcanum-steamwoven/issues/6588). It continues [HK1, HK8 and HK16](spell-runs.md#hotkey-bar-arc-ui-022) and
+[IA1 to IA4](items.md#item-aiming-and-use-with-a-target-arc-res-113). Prose and addresses only. Read 2026-12-29 in the exports by one Opus session, F1 (static, no oracle run).
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6588-1 | activation 0x54FCF0 (type 1), use 0x462CC0, mode pop 0x551A80 (ARC-UI-6588) | The item branch takes the top interface mode off first, whatever it is: an open target cursor alone (an inventory window below it stays), else the open window, the inventory included, or the dialog; a held item goes back. Then the chosen item goes into the same use as the window's, with the hero as target while Shift is held and with none otherwise; the use itself reads no window. | Original; built (`AreaItemAimHost.UseInHand`, the one way of the window and the slots; `UseSlotItem`). The viewer closes every open window, not the top one |
+| R6588-2 | bar filter 0x57DC60 called by 0x54B5D0 and 0x54C8E0 before their turn test (0x4B6D70, 0x4B6D80); keys 0x54DE50; charge 0x4B7CD0 (ARC-UI-6588) | The key handler returns on another critter's turn before it looks at the digits. The click's filter runs before the turn test, and neither the activation nor the use asks for the turn. The charge takes points only from the critter that has the turn, so a use by a click on another's turn is free. | Original, doubtful: kept behind `QuickSlotClickIgnoresTurn`; Steamwoven refuses |
+| R6588-3 | target opener 0x571AA0 (ARC-UI-6588) | A target mask with the inventory bit skips the close and the pop, and opens no window: from a slot with the window closed the cursor stands over the game view, where no object passes. | Original, doubtful: kept behind `QuickSlotPackTargetUnseen`; Steamwoven opens the inventory window first, as 0x57BC70 does for a spell |
