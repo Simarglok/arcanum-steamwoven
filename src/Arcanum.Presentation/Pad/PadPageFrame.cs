@@ -19,7 +19,7 @@ public enum PadOpening
 public interface IPadPagesPort
 {
     /// <summary>Opens the page's window through the opener its key uses; no other page is open then.</summary>
-    /// <returns>With a refusal the reason in words; empty when the game gives none.</returns>
+    /// <returns>With a refusal, or a page that waits, the reason in words; empty when there is none to tell.</returns>
     (PadOpening Opening, string Why) Open(PadTab tab);
     /// <summary>Closes the page's window as its key does.</summary>
     void Close(PadTab tab);
@@ -69,13 +69,14 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>The layer of a page the pad draws. The signs of the frame stand at its tabs, so no prompt names them.</summary>
     public static PadLayer Layer(PadTab tab, bool parts, params IReadOnlyList<PromptEntry> rows) => new(ScreenOf(tab), [.. rows, .. Rows, .. parts ? PartRows : []])
     {
-        CoversWorld = true, StopsWorld = true, Unnamed = [Before, After, Close, PartBefore, PartAfter],
+        // A journey over the map is the passing of time itself: there the game's own window tells whether the world stands (AreaPadPause).
+        CoversWorld = true, StopsWorld = tab != PadTab.Map, Unnamed = [Before, After, Close, PartBefore, PartAfter],
     };
 
     public static string ScreenOf(PadTab tab) => Screens[(int)tab];
 
     /// <summary>The page a screen is; null when it is none.</summary>
-    public static PadTab? TabOf(string screen) => Array.IndexOf(Screens, screen) is >= 0 and var at ? (PadTab)at : null;
+    public static PadTab? TabOf(string screen) => screen == PadPages.TownMap ? PadTab.Map : Array.IndexOf(Screens, screen) is >= 0 and var at ? (PadTab)at : null;
 
     /// <summary>The page that is open, else the last one that was.</summary>
     public PadTab Last => _last;
@@ -134,6 +135,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         {
             var (opening, why) = game.Open(tab);
             if (opening == PadOpening.Refused) { refusals.Add($"{tab}: {(why.Length > 0 ? why : "cannot be opened now")}"); continue; }
+            if (why.Length > 0) refusals.Add($"{tab}: {why}");
             _last = tab;
             _spells = tab == PadTab.Spells && opening == PadOpening.Opened;
             break;
@@ -148,6 +150,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
         Tell(why);
         return true;
     }
+
+    /// <summary>What a page tells beside the prompts for some seconds, such as why the game refused; empty takes the last away.</summary>
+    public void Say(string text) => Tell(text);
 
     private void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
 

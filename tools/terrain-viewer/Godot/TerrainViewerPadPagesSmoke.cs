@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
     private PadTab? PadPageShown() => PadPageFrame.TabOf(_pad.Layers.Top.Layer.Id);
     private bool PadWorldShown() => _pad.Layers.Top.Layer.Id == PadLayer.World && !AnyWindowOpen && !FateOpen && _spellPane is not { Shown: true };
 
-    // The game's own window of the page is the one that is open, and only the logbook has a picture of the pad.
+    // The game's own window of the page is the one that is open, and the logbook and the map of the land have a picture of the pad.
     private void RequirePadPage(string look, Action<bool, string> require, Func<bool> drawn)
     {
         var tab = PadPageShown()!.Value;
@@ -70,8 +70,10 @@ public partial class ViewerToolsApp
             [PadTab.Logbook] = LogbookOpen, [PadTab.Map] = WorldMapOpen, [PadTab.Rest] = SleepOpen, [PadTab.Fate] = FateOpen,
         };
         require(open.Where(entry => entry.Value).Select(entry => entry.Key).SequenceEqual([tab]), $"{look}: the window of {tab} alone is open: {StackText()}");
-        require(drawn() == (tab == PadTab.Logbook), $"{look}: {tab} is {(tab == PadTab.Logbook ? "drawn by the pad" : "the original's window")}");
+        require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
+
+    private bool PadDraws(PadTab tab) => tab == PadTab.Logbook || tab == PadTab.Map && _pad.Layers.Top.Layer.Id != PadPages.TownMap;
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
     {

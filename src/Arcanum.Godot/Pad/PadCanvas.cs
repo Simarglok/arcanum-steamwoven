@@ -39,6 +39,9 @@ internal sealed partial class PadCanvas : CanvasLayer
     /// <summary>The picture of a thing by the name a page gives it; null while it has none.</summary>
     public Func<string, Texture2D?> Picture { get; set; } = _ => null;
 
+    /// <summary>Draws a part of the original's map into a box of this canvas, at so many pixels for one of the map.</summary>
+    public Action<CanvasItem, Rect2, PadBox, double> Land { get; set; } = (_, _, _, _) => { };
+
     // The pictures of what is drawn: they change without the marks when the interface goes from HD to the original look, or when one is read later.
     private Texture2D?[] _pictures = [];
 
@@ -175,6 +178,11 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Sign: Sign(mark, colour); break;
                 case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
+                case PadMarkKind.Line:
+                    var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));
+                    _view.DrawLine(from, from + new Vector2(Length(mark.Box.Width), Length(mark.Box.Height)), colour, Line(mark.Size), true);
+                    break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
             }
         }

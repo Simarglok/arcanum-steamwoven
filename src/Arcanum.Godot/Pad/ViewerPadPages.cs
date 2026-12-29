@@ -7,7 +7,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost
+internal interface IViewerPadPagesHost : IViewerPadLandMapHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -21,6 +21,8 @@ internal interface IViewerPadPagesHost
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
+    /// <summary>It is its files that the map waits for.</summary>
+    bool MapIsRead { get; }
     bool AnotherHasTheTurn { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     /// <summary>The part of the open logbook; null while it is closed.</summary>
@@ -44,12 +46,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
-        (Frame, _amount) = (new(this), new(this));
+        (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog, Measure));
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
 
     public PadPageFrame Frame { get; }
+
+    public ViewerPadLandMap LandMap { get; }
 
     /// <summary>The picture of a thing for the canvas.</summary>
     public Texture2D? Picture(string item) => _client.ItemPicture(item);
@@ -59,7 +63,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            var map = PadPageFrame.ScreenOf(PadTab.Map);
+            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadLandMapPage(LandMap, Frame, () => _pad.Layers.Held(map), id => _pad.Layers.SetFocus(map, id), (cursor, open) => { if (open) _pad.Layers.Open(cursor); else _pad.Layers.Close(cursor.Layer.Id); })];
         }
     }
 
@@ -77,7 +83,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         if (ButtonOf(tab) is { } button) { _client.PressButton(button); notice = _client.BarNotice; }
         else if ((notice = _client.SpellsRefusal) is null) _client.PressSpells(open: true);
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
-        if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, string.Empty);
+        if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, _client.MapIsRead ? "it is still being read and opens by itself" : string.Empty);
         return (PadOpening.Refused, log.LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : _client.HeroDown is { Dead: true } ? "the hero is dead" : _client.HeroDown.Unconscious ? "the hero is unconscious"
             : notice is null ? string.Empty : notice[(notice.IndexOf(": ", StringComparison.Ordinal) + 2)..]);
     }

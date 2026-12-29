@@ -29,6 +29,9 @@ public sealed class PadPages
     /// <summary>The pages the game knows no mode for: the Fate Points window, and the pane of spells while the pad opened it as a page.</summary>
     public const string Fate = "fate", Spells = "spells";
 
+    /// <summary>The map while it shows the town the hero stands in: the same window of the game as the map of the land.</summary>
+    public const string TownMap = "town map";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 
