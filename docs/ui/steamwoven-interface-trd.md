@@ -1033,6 +1033,16 @@ The records that Codex moderation refused are drawn in another service, which th
 - **A request** names the item plainly (from the schematic's name and text, the ingredients and the item's pictures), says what each picture is for, gives the place of every part as shares of the original's width and height, and asks for the pen and wash hand, the light from the upper left and the flat green ground. A part the original almost loses in the paper is described as pale and complete. To check the places, draw them over LAYOUT.
 - **`schematic_other.py return`** takes `results/<ART>.png`, `.jpg` or `.webp`, evens out the ground's compression noise and a rounded 4:3 format (up to 4 % off), and gives the pictures to `schematic.py build`: cut, fit, checks and review sheets into a new folder `other-service/checked/<number>/`. It installs nothing. Tried on the accepted drawing of art 510 as PNG, as a JPEG of 1184 x 864 and as WebP: every gate passes.
 
+#### A refused record beside a peaceful picture (ARC-UI-6347)
+
+The owner let the refused records be tried once more in Codex on 2026-12-29, the way that passed for the refused item pictures ([recipe](item-picture-recipe.md#a-refused-picture-from-its-twin)): one request is one picture with two fields, in the upper one the record, in the lower one an accepted peaceful picture of the game, another record or an inventory item. Each record gets one request; a second refusal is final and its row stays in `other-service/list.tsv`.
+
+- **`schematic_pair.py inbox --batch NAME --art ART --context FILE`** writes the batch for `codex_batch.py run`. The picture is upright, 3:4 (1086 x 1448 comes back). The upper field is the constructor's own 4:3 canvas at 3.62 px a unit, so the drawing loses no size against a request of its own.
+- **References:** LAYOUT (both fields, the record without its paper and grid), DETAIL (the item's accepted HD pictures, else the game's own; none for an emblem), STYLE (three peaceful accepted drawings) and CONTEXT (other accepted things of the game). The second picture is shown in the book's brown ink, so both fields ask for one hand.
+- **The words are true:** every object is called by its own name in `other-service.json`; `pair.json` holds only the pairs, the detail pictures and a plain `what` sentence.
+- **`schematic_pair.py cut --batch NAME --art ART --out DRAWING.png`** takes the upper field for `schematic.py build` and refuses a result whose two objects are not divided by empty ground.
+- **Bare paper in the original bleaches a completed part.** The constructor takes its broad shading from the original, so a pale part the drawing completes (the arms of 600) comes out almost white. It gets the ink that the drawing's own tone has elsewhere in the record, after the build, and the final picture is measured and looked at again.
+
 #### Schematic window layers as built (ARC-UI-2933)
 
 Since ARC-UI-5833 the kit's `backdrop.schematic_base` comes from `schematic.py plank --out DIR`: the [original's own plank](#one-plank-of-the-original-arc-ui-5833) with the tabs' cast shadow below; `surface` still makes the page and its ruling.
