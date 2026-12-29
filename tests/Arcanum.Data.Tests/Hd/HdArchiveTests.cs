@@ -188,6 +188,12 @@ public sealed class HdArchiveTests
         var hidden = File.ReadAllBytes(many);
         BitConverter.TryWriteBytes(hidden.AsSpan(hidden.Length - 12), (ushort)(files.Count + 2));
         Refused(HdArchiveStatus.Refused, Raw(hidden), "and with a count that hides them");
+        foreach (var disk in new[] { 18, 16 })
+        {
+            var disks = (byte[])whole.Clone();
+            BitConverter.TryWriteBytes(disks.AsSpan(disks.Length - disk), ushort.MaxValue);
+            Refused(HdArchiveStatus.Damaged, Raw(disks), "a disk number that leads the reader to another directory");
+        }
         Refused(HdArchiveStatus.Damaged, Raw([.. whole, 1, 2, 3]), "more bytes after the end");
 
         var gone = new SortedDictionary<string, byte[]>(files, StringComparer.Ordinal);

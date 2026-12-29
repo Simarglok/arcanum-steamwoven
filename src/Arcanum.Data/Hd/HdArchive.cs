@@ -162,8 +162,8 @@ public static class HdArchive
         }
         var last = file.Length - end;
         var record = At(last, end);
-        // The command writes no comment, so the record is the file's last bytes.
-        if (!record.AsSpan(0, 4).SequenceEqual("PK\u0005\u0006"u8)) throw new InvalidDataException("no directory at the end");
+        // The command writes no comment, so the record is the file's last bytes, and one disk: other disk numbers lead the zip reader to a directory that is not looked at here.
+        if (!record.AsSpan(0, 4).SequenceEqual("PK\u0005\u0006"u8) || BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(4)) != 0) throw new InvalidDataException("no directory at the end");
         ulong count = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(10)), start = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(16));
         if (count == ushort.MaxValue || start == uint.MaxValue || BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(12)) == uint.MaxValue)
         {

@@ -57,6 +57,7 @@ public partial class LauncherPanel
         _hdArchive.Visible = _hdArchiveLine.Visible = shown is not null;
         _hdArchive.Text = shown?.Button ?? "";
         _hdArchive.Disabled = shown is not { ButtonEnabled: true } || _busy && !shown.Working;
+        LinkRow([.. _hdPack.GetChildren().OfType<Button>().Where(button => button.Visible)]);
         _hdArchiveProgress.Visible = shown?.Progress is not null;
         _hdArchiveProgress.Value = shown?.Progress ?? 0;
         _hdArchiveLine.Text = shown?.Line ?? "";
