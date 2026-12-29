@@ -35,6 +35,9 @@ public sealed class CreatedCritterFlight5631Tests
         internal IReadOnlyList<SessionGridMoveItem?>? KitMove;
         internal IReadOnlyList<SessionWearableItem?>? KitWear;
         internal readonly List<(string Item, int Point)> ThrownScripts = [];
+        /// <summary>What a thrown item's script does (its point and its extra object), and the hit scripts the hero's other points run.</summary>
+        internal Action<int, string?>? OnThrownScript;
+        internal Action<SessionHitScriptEvent>? HeroHits;
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method!.Name switch
         {
             "get_Session" => World.Session,
@@ -60,7 +63,8 @@ public sealed class CreatedCritterFlight5631Tests
             "DestroyedHit" => Note($"sound {args![2]}", null),
             "EventRun" => args![1],
             "ScriptCodeOfCast" => args![0],
-            "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!),
+            "RunThrownItemScript" => Ran((string)args![1]!, (int)args[3]!, (string?)args[4]),
+            "HeroHitScripts" => HeroHits,
             "ItemRow" => World.Fixture.Inventory.KnownRow((string)args![0]!),
             "ItemArt" => Drawn((AreaObjectRecord)args![0]!),
             "WeaponFlightSteps" => Paced((int?)args![0]),
@@ -74,7 +78,7 @@ public sealed class CreatedCritterFlight5631Tests
         private object? Note(string what, object? answer) { Asked.Add(what); return answer; }
         private object? Drawn(AreaObjectRecord row) { ItemArts.Add(row); return null; }
         private object Paced(int? prototype) { Paces.Add(prototype); return ProjectileRules.DefaultStepsPerTick; }
-        private object? Ran(string item, int point) { ThrownScripts.Add((item, point)); return null; }
+        private object? Ran(string item, int point, string? target) { ThrownScripts.Add((item, point)); OnThrownScript?.Invoke(point, target); return null; }
     }
 
     // One session over the synthetic map with the critters it created, and the projectile rules with their host.

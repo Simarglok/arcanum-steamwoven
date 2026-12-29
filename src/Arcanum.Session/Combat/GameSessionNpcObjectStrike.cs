@@ -175,7 +175,7 @@ public sealed partial class GameSessionOwner
         // ARC-COMBAT-2538 (RH5): a wall's hit offers them too (the weapon's scripts with the wall as the extra object), as the hero's does (ARC-COMBAT-1973).
         // ARC-SCRIPT-4204: a miss resolved at once asks for the weapon's miss script here too.
         // ARC-SCRIPT-2841 (TQ31): a critical miss's self-hit asks them too, but only where the attack is resolved at once (a flying shot runs no hit step on the self-hit).
-        if (attack.HitScripts is { } hitScripts && HitScriptEventOf(resolution, !flies, !flies,
+        if (attack.HitScripts is { } hitScripts && HitScriptSteps.HitScriptEventOf(resolution, !flies, !flies,
                 new(arrow?.WeaponItem ?? attack.AttackerWorn?.GetValueOrDefault(EquipmentSlot.Weapon)?.Entity, false, arrow is not null, Generic: arrow?.Values.Weapon.Kind == WeaponKind.ThrownItem)) is { } hitEvent)
             hitScripts(hitEvent);
         // ARC-DEV-261 (GT198): an invulnerable object's script is asked too (before the invulnerable gate); ARC-COMBAT-2538 (RH5): so is a wall's (point 23 comes before the damage step leaves for a wall), and the answer cannot change the outcome.
@@ -187,7 +187,7 @@ public sealed partial class GameSessionOwner
         {
             // A critical self-hit: the NPC takes the damage and its own armour and weapon the wear (as ARC-WORLD-092's attack on a critter does); it has no killer.
             // ARC-SCRIPT-2828 (0x4B47F8): the NPC's worn armour runs its critical-hit script on a critical self-hit, before the hit points are written.
-            NotifyArmourCritical(attack.ArmourScripts, resolution, attack.AttackerWorn, QueryLife(attacker.Target).View?.Status);
+            HitScriptSteps.NotifyArmourCritical(attack.ArmourScripts, resolution, attack.AttackerWorn, QueryLife(attacker.Target).View?.Status);
             var applied = ApplyDamage(Version, attacker.Target, LifeDamage.FromAttack(resolution)!);
             if (applied.Disposition == GameSessionDisposition.Rejected)
                 return new(GameSessionDisposition.Changed, GameSessionFailure.None, resolution, null, null, null, null, SessionObjectHostSteps.None, applied.Failure, Version) { Ammunition = spentAmmo, Shots = flying };
@@ -199,7 +199,9 @@ public sealed partial class GameSessionOwner
         }
 
         // ARC-DEV-261 (GT198–GT199): the object's taking-damage script comes first in the damage apply; a veto ends the whole step.
-        if (attack.TakingDamage is { } asks && !asks())
+        // The hit's scripts may have destroyed or busted it already (0x4B4390, mask 0x400001): it takes nothing then.
+        var stands = StruckDefender(attack.Target, attack.Item, attack.ItemFacts, decided: true, out _) is { } now && !now.Combatant.Conditions.HasFlag(CombatantConditions.Invulnerable);
+        if (HitScriptSteps.AsksDamageScript(this, stands) && attack.TakingDamage is { } asks && !asks() || !stands)
             return new(Disposition(changed), GameSessionFailure.None, resolution, null, null, null, null, SessionObjectHostSteps.None, GameSessionFailure.None, Version) { Ammunition = spentAmmo, Shots = flying, Vetoed = true };
         // A hit on a wall is prevented (the damage step leaves at once for a wall), so an object or an item is named here.
         if (attack.Target is null && attack.Item is null)

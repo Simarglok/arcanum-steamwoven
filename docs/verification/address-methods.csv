@@ -440,6 +440,7 @@ Arcanum.Session,TakeHeroGold,,exempt,host
 Arcanum.Session,TakeItemFromNpc,,pending,
 Arcanum.Session,TakeItemRefusalReceipts,,exempt,reference
 Arcanum.Session,TakeOffBroken,,exempt,host
+Arcanum.Session,TargetLeft,,exempt,host
 Arcanum.Session,TeleportAllowedFor,,pending,
 Arcanum.Session,TellCritterRunEnds,,pending,
 Arcanum.Session,TestTarget,,pending,
@@ -1067,6 +1068,7 @@ Arcanum.World,Jump,IAreaHeroPush,pending,
 Arcanum.World,JumpTo,,pending,
 Arcanum.World,KillHero,,exempt,host
 Arcanum.World,LaidTarget,,exempt,reference
+Arcanum.World,LandBeforeDamage,,exempt,host
 Arcanum.World,LaunchCast,,pending,
 Arcanum.World,LaunchHero,,exempt,host
 Arcanum.World,Leader,AreaAiHost,exempt,host

@@ -146,6 +146,11 @@ public sealed class AreaTransformScriptsRealDataTests
         Assert.AreEqual(AreaScriptedUseOutcome.NoTeleport, raised.Single().Outcome, raised[0].Detail);
         Assert.AreEqual(becomes, host.LastTransformed?.Prototype);
         Assert.IsTrue(AreaUseScriptHost.Destroyed(session, 1, entity));
+        // The blow's own damage step asks point 23 of the old critter again, under Original (ledger R6517-3).
+        if (point != ScrPoint.TakingDamage) return;
+        var first = host.LastTransformed;
+        var again = host.RunTakingDamage(entity, host.Pc, session.Rules.Scripts);
+        Console.WriteLine($"asked again: {again.Outcome} {again.Run?.Outcome} {again.Detail}; made {host.LastTransformed?.Entity} after {first?.Entity}");
     }
 
     private sealed class AnyStart : IGoalStartPorts
