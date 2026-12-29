@@ -150,10 +150,12 @@ public partial class ViewerToolsApp
             await PadGoToAsync(PadTab.Spells, require, press);
             await mouse(); await frames(2);
             await save("spells-mouse");
-            await press(JoyButton.LeftStick);
-            await save("spells");
-            await press(JoyButton.DpadLeft);
+            await press(JoyButton.LeftStick); await press(JoyButton.DpadLeft);
             await save("spells-college");
+            await press(JoyButton.A);
+            await save("spells");
+            await press(JoyButton.DpadDown);
+            await save("spells-not-learned");
             await press(JoyButton.B);
         }
         finally
