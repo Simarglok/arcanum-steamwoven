@@ -66,14 +66,14 @@ public partial class ViewerToolsApp
         var map = _areaTransitions?.Current ?? new AreaMapRuntime(area.Snapshot, grid.Snapshot, grid.Chart);
         var bodies = HoverIndex()!.Bodies.Concat(AreaMovingCommands() ?? []).Where(body => body.Phase > 3).Select(body => (body.MapX, body.MapY)).ToHashSet();
         var closed = new Dictionary<string, int>();
-        CellCoord? Open(int step)
+        CellCoord? Open(CellCoord cell)
         {
-            var cell = new CellCoord(here.X + step % 41 - 20, here.Y + step / 41 - 20);
             if (bodies.Any(body => Math.Max(Math.Abs(body.MapX - cell.X), Math.Abs(body.MapY - cell.Y)) <= 3)) { closed["body"] = closed.GetValueOrDefault("body") + 1; return null; }
             try { return AreaSmokeStandable(map, map.Chart.ToChart(new(cell.X, cell.Y)), 1); }
             catch (InvalidOperationException error) { closed[error.Message.Split(" near ")[0]] = closed.GetValueOrDefault(error.Message.Split(" near ")[0]) + 1; return null; }
         }
-        if (Enumerable.Range(0, 41 * 41).Select(Open).FirstOrDefault(cell => cell is not null) is not { } open) return $"none (no open tile near the hero {here}: {string.Join(", ", closed)})";
+        if (Enumerable.Range(0, 41 * 41).Select(step => new CellCoord(here.X + step % 41 - 20, here.Y + step / 41 - 20))
+            .OrderBy(cell => Math.Max(Math.Abs(cell.X - here.X), Math.Abs(cell.Y - here.Y))).Select(Open).FirstOrDefault(cell => cell is not null) is not { } open) return $"none (no open tile near the hero {here}: {string.Join(", ", closed)})";
         AreaSmokePlace(map, open);
         try
         {

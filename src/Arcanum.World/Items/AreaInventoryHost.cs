@@ -1144,8 +1144,8 @@ public sealed class AreaInventoryHost
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 ? number : null;
 
     /// <summary>ARC-UI-015: the shown name of an item the PC holds: a kit or made item's by its kind, a taken item's by its row.
-    /// Any other item without a row (one the session made or placed that lies on the ground or that <paramref name="holder"/> holds) is named by its kind too, <paramref name="listed"/> when the session does not say it.</summary>
-    public string ItemName(GameSessionOwner session, string entity, ObjectDescriptionCatalog? catalog, string? holder = null, SessionItemKind? listed = null)
+    /// Any other item without a row (a made or kit item on the ground or in another's list, one laid here from a map no longer held) is named by the kind the session has of it.</summary>
+    public string ItemName(GameSessionOwner session, string entity, ObjectDescriptionCatalog? catalog)
     {
         ArgumentNullException.ThrowIfNull(session);
         // ARC-UI-090: the hero's gold pile has no map row to name it; the project labels it with its coins.
@@ -1154,7 +1154,7 @@ public sealed class AreaInventoryHost
         if (kit.Entity is not null) return KitName(kit, catalog);
         var made = session.QueryMadeItems().FirstOrDefault(item => item.Entity == entity);
         if (made.Entity is not null) return KindName(made.Kind, catalog);
-        return HeldRow(entity) is null && (AreaMadeItems.ThrownKind(session, entity, holder) ?? listed) is { } kind ? KindName(kind, catalog) : Name(entity, catalog);
+        return HeldRow(entity) is null && (session.QueryPrototypeItemKind(entity) ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Kind) is { } kind ? KindName(kind, catalog) : Name(entity, catalog);
     }
 
     /// <summary>ARC-UI-015: a wear slot's shown name.</summary>
@@ -1336,7 +1336,7 @@ public sealed class AreaInventoryHost
     /// identification state is not modelled). No catalog, an absent or undecodable text gives a bracketed label.</summary>
     public static string KitName(SessionKitItem item, ObjectDescriptionCatalog? catalog) => KindName(item.Kind, catalog);
 
-    /// <summary>The name of a junk pile the session made: the text of its prototype's description number (0x441B60 names it as any container); a bracketed label when it does not read.</summary>
+    /// <summary>The name of a junk pile the session made: the text of its prototype's description number, as any container's; a bracketed label when it does not read.</summary>
     private static string PileName(ObjectDescriptionCatalog? catalog) =>
         catalog?.Find(Arcanum.Simulation.Items.JunkPileRules.Description) is { Status: DescriptionLookupStatus.Found, Message: { } message }
             && MesText.Decode(message, AreaHoverIndex.TextProfile) is { Status: MesDecodeStatus.Decoded, Text: { Length: > 0 } name } ? name : JunkPileTitle;

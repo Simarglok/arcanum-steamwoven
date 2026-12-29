@@ -36,6 +36,17 @@ public sealed class AreaGroundRows(Func<Func<int, PrototypeFile>?> prototypes)
     public AreaObjectRecord? Scenery(string entity, int prototype, int runtimeMap, CellCoord cell) =>
         Row(entity, CreatedObjectRows.SceneryType, prototype, runtimeMap, cell, read => read is null ? null : CreatedObjectRows.Scenery(read, prototype, entity, runtimeMap, cell.X, cell.Y));
 
+    /// <summary>
+    /// The row of a drawn pile, created scenery or trap marker under the key that names its session entity (<see cref="AreaUseScriptHost.EntityId"/>), as a script run on it needs; the scene draws and picks it under
+    /// a key of its own. Any other row comes back as it is.
+    /// </summary>
+    public static AreaObjectRecord Own(AreaObjectRecord drawn, string entity)
+    {
+        ArgumentNullException.ThrowIfNull(drawn);
+        var source = SessionJunkPile.Number(entity) is not null || drawn.Type == CreatedObjectRows.TrapType ? CreatedObjectRows.MarkerSource : drawn.Type == CreatedObjectRows.SceneryType ? CreatedObjectRows.ScenerySource : null;
+        return source is null ? drawn : drawn with { Key = drawn.Key with { SourceSha256 = source, ObjectIdSha256 = entity } };
+    }
+
     private AreaObjectRecord? Row(string entity, int type, int prototype, int runtimeMap, CellCoord cell, Func<Func<int, PrototypeFile>?, AreaObjectRecord?> build)
     {
         ArgumentException.ThrowIfNullOrEmpty(entity);

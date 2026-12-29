@@ -286,8 +286,9 @@ public partial class TerrainViewerApp
         // ARC-SCRIPT-4205: a body's window first runs its use script; a junk pile the session made opens directly.
         if (target.Kind == AreaInventoryTargetKind.DeadNpc) { OpenBody(target); return; }
         if (!pickup) { _containerLootSession = null; OpenInventory(target.Entity); return; }
-        var result = _inventoryHost!.PickUp(_areaSession!, target.Entity);
-        var name = _inventoryHost.ItemName(_areaSession!, target.Entity, _hoverNames?.Catalog);
+        // Asked before the move: coins and a stack that joins the hero's are gone after it.
+        var name = _inventoryHost!.ItemName(_areaSession!, target.Entity, _hoverNames?.Catalog);
+        var result = _inventoryHost.PickUp(_areaSession!, target.Entity);
         _inventoryStatus = AreaInventoryHost.Moved(result)
             ? $"picked up {name}{AreaInventoryHost.Printed(result)}" : $"pickup refused: {AreaInventoryHost.NotMoved(result)}";
         if (AreaInventoryHost.Moved(result)) _sound.PlayPickupSound(target.Entity);
@@ -680,7 +681,7 @@ public partial class TerrainViewerApp
         if (refused is null && TakeStackFromBody(holder, item)) return;
         var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
         _sound.MoveAnswered(item, result);
-        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog, holder));
+        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog));
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);

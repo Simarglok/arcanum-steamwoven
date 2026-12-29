@@ -69,6 +69,13 @@ public sealed class AreaGroundRowsTests
         Assert.AreEqual("Synthetic Statue", Hovered(statue));
         Assert.IsTrue(AreaHoverIndex.ClickThrough(statue), "with its prototype's flags");
         Assert.IsNull(rows.Scenery("scenery:2", Sword, 1, Cell), "no scenery's prototype");
+        // Drawn under a key of the scene, a script run on them still names the object the session has.
+        foreach (var (row, entity) in new[] { (pile, "junk:1"), (statue, "scenery:1") })
+        {
+            var drawn = row with { Key = row.Key with { SourceSha256 = "placed", ObjectIdSha256 = new string('f', 64) } };
+            Assert.AreEqual(entity, AreaUseScriptHost.EntityId(AreaGroundRows.Own(drawn, entity)));
+        }
+        Assert.AreSame(sword, AreaGroundRows.Own(sword, "made:1"));
     }
 
     [TestMethod]
@@ -108,7 +115,19 @@ public sealed class AreaGroundRowsTests
         var item = session.CreateGroundItem(session.Version, SwordKind, new(1), Cell, new OpenMap()).Item!;
         Assert.AreEqual("[unknown object]", host.Name(item, Catalog), "no row says anything of it");
         Assert.AreEqual("Synthetic Sword", host.ItemName(session, item, Catalog), "on the ground");
-        Assert.AreEqual("Synthetic Charm", host.ItemName(session, "made:77", Catalog, "oid:chest", CharmKind), "an item only the window's list knows");
-        Assert.AreEqual("[unknown object]", host.ItemName(session, "made:77", Catalog, "oid:chest"));
+        Assert.AreEqual("[unknown object]", host.ItemName(session, "made:77", Catalog), "nobody has such an item");
+    }
+
+    [TestMethod]
+    public void AStartingItemKeepsItsNameInAnotherHolder()
+    {
+        const string Npc = "oid:thief";
+        using var session = ConversationSessionFixture.CreateWithHero(1, kit: [new(SwordKind), new(CharmKind)]);
+        Assert.AreEqual(GameSessionFailure.None, session.AttachMapInventory(new(1), new SessionMapInventorySeed([new(Npc, SessionHolderKind.Npc, false, false, [], [])], [])).Failure);
+        var host = new AreaInventoryHost([]);
+        Assert.AreEqual("Synthetic Sword", host.ItemName(session, "kit:1", Catalog));
+        Assert.AreEqual(GameSessionDisposition.Changed, session.GiveItemToNpc(session.Version, Npc, "kit:1", _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.IsFalse(session.QueryHeroKit().Any(item => item.Entity == "kit:1"));
+        Assert.AreEqual("Synthetic Sword", host.ItemName(session, "kit:1", Catalog), "planted on somebody");
     }
 }
