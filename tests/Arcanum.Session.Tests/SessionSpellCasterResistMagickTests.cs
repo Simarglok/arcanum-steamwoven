@@ -4,6 +4,7 @@ using Arcanum.Data.Magic;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
+using Arcanum.Simulation.Skills;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.SessionSpellRecordsTests;
 
@@ -87,6 +88,31 @@ public sealed class SessionSpellCasterResistMagickTests
     private static int NpcResistance(SessionSpellCaster caster, SpellRun run) => caster.ResistTarget(run, new(caster.RunObject(Target), TargetTile)).StoredMagicResistance;
 
     private static int HeroResistance(SessionSpellCaster caster, SpellRun run) => caster.ResistTarget(run, new(caster.RunObject(Hero), HeroTile)).StoredMagicResistance;
+
+    [TestMethod]
+    public void The_chance_to_resist_reads_the_facts_of_the_cast_and_takes_nothing()
+    {
+        var (owner, caster, run, target) = Session(stored: 40);
+        using var _ = owner;
+        owner.GrantHeroFatePoint(owner.Version);
+        ActionChance Counted(bool maximized) => ActionChanceRules.OfResistance(caster.ResistRecord(94), caster.ResistTarget(run, new(caster.RunObject(Target), TargetTile)), new(true, false, maximized), owner.Rules.Magic);
+        var before = (owner.Version, owner.QueryRandom(), owner.QueryHeroFate());
+        var plain = caster.ResistChance(94, Target)!;
+        Assert.AreEqual((Counted(false), true), (plain, plain.InPart), "a spell that is kept up still works");
+        Assert.AreEqual(39, plain.Percent, "a d100 below 40");
+        Assert.AreEqual(before, (owner.Version, owner.QueryRandom(), owner.QueryHeroFate()));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.AddNpcEffect(owner.Version, target, ResistMagick, EffectCause.Spell).Disposition);
+        Assert.AreEqual(64, caster.ResistChance(94, Target)!.Percent, "the effect of Resist Magick counts");
+        Assert.AreEqual(new ActionChance(ActionChanceWord.Never), caster.ResistChance(94, Hero), "the caster resists nothing");
+        Assert.IsNull(caster.ResistChance(95, Target), "no such spell");
+        Assert.IsNull(caster.ResistChance(94, "oid:nobody"));
+        // The fate point "spell at maximum" makes no spell sure; the number counts what it changes, and it stays armed.
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ArmHeroFate(owner.Version, FateKind.SpellAtMaximum).Disposition);
+        Assert.AreEqual(Counted(true), caster.ResistChance(94, Target));
+        Assert.IsTrue(owner.HeroFateArmed(FateKind.SpellAtMaximum));
+        owner.SelectRules(RuleMode.Original);
+        Assert.IsNull(caster.ResistChance(94, Target), "Original tells none");
+    }
 
     [TestMethod]
     public void An_NPC_under_Resist_Magick_saves_with_its_stored_resistance_raised_and_loses_it_with_the_spell()

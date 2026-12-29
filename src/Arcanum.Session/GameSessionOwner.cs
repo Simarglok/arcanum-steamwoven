@@ -74,6 +74,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly HolderStocks _stocks;
     private readonly BarterTrades _trades;
     private readonly GambleDomain _gambling;
+    /// <summary>How likely an action is, before it is made.</summary>
+    public ActionChances Chances { get; }
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
@@ -105,6 +107,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _stocks = new(_core, inventory, party, _staleGold, this);
         _trades = new(_core, hero, inventory, _stocks, limits, this);
         _gambling = new(_core, hero, life, inventory, _trades, this);
+        Chances = new(_core, this);
         _restockPlans = new(inventory, hero, limits, this);
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;

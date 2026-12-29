@@ -212,29 +212,13 @@ public sealed partial class GameSessionOwner
             : made with { Scripts = runs.Runs, Messages = applied || made.Disposition != GameSessionDisposition.Rejected ? runs.Messages : [], EyeCandies = applied || made.Disposition != GameSessionDisposition.Rejected ? runs.EyeCandies : [] };
         if (_hero is null) return Refused(GameSessionFailure.AttackUnavailable);
         var facts = request.Facts;
-        if (!SessionValidation.Entity(request.Item) || facts.ScriptPoints is null || !Enum.IsDefined(facts.Kind.Type) ||
-            facts.ScriptPoints.Any(point => point is < 0 or > SessionScriptPoint.Last)) return Refused(GameSessionFailure.InvalidItem);
         var struck = request.Struck is not null;
-        if (!DropCellFits(request.Target) || struck != request.StruckCell.HasValue || struck && request.StruckObject is not null || request.StruckCell is { } at && !DropCellFits(at) ||
-            request.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || request.TargetLight is < 0 or > AttackRules.MaxLightLevel) return Refused(GameSessionFailure.InvalidAttack);
         var gold = request.Item == SessionHeroGrid.GoldEntity;
-        if ((gold ? _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : (SessionItemKind?)null : HeldKind(request.Item)) is not { } kind) return Refused(GameSessionFailure.ItemNotAvailable);
-        if (kind != facts.Kind) return Refused(GameSessionFailure.InventoryMismatch);
-        // ARC-SCRIPT-2386 (IV15, throw node 0x42AB90): an item that is switched off (a script's toggle; the map data's own bit is not read here) is not thrown; the window does not offer it either.
-        if (!gold && QueryItemOff(_actor.Map, request.Item, dataOff: false)) return Refused(GameSessionFailure.ItemNotAvailable);
-        var worn = _equipment.SlotOf(request.Item) is { } slot ? _equipment.Worn[slot] : null;
-        var combat = worn?.Item ?? request.Combat;
+        var found = FindThrownItem(request, out var kind, out var worn, out var combat);
+        if (found != GameSessionFailure.None) return Refused(found);
         var weapon = kind.Type == SessionItemType.Weapon;
-        if (worn is null && request.Combat is not null && !EquipmentRules.IsValid(request.Combat) ||
-            weapon != (combat is { Kind: EquipmentItemKind.Weapon, Weapon: not null })) return Refused(GameSessionFailure.InvalidItem);
-        // The lift's quantity split (0x4658E0) takes gold and ammunition another way: the hero's gold pile (ARC-UI-090) and an ammunition stack split off
-        // the count the lift asked for (ARC-UI-094, ARC-UI-086), another stack is thrown whole.
         var ammoSplit = kind.Type == SessionItemType.Ammo;
         var split = ammoSplit || gold;
-        if (split && request.Count is null) return Refused(GameSessionFailure.AttackUnsupported);
-        if (ammoSplit && worn is not null) return Refused(GameSessionFailure.InvalidItem);
-        if (split && (gold ? SplitGoldRefusal(request.Count!.Value, request.SplitKind) : SplitAmmoRefusal(request.Item, request.Count!.Value, request.SplitKind)) is var splitFailure
-            && splitFailure != GameSessionFailure.None) return Refused(splitFailure);
         var points = worn?.ScriptPoints ?? facts.ScriptPoints;
         // ARC-COMBAT-1955: the removal's scripts (0x467860: wield off for a worn item, then remove-item; the stack path of the split runs none, QW5) and the throw script (point 6) run under the host. ARC-COMBAT-2182: the throw script of a split
         // stack runs for the stack the split makes (its entity is planned before the scripts, RunHeroThrowScripts). ARC-COMBAT-2183: a throw script that refuses gives the item back (0x4617F0), which runs its insert-item script after the throw script. ARC-SCRIPT-2855: a split stack (ammunition, gold) whose throw script refuses gives its units back by a merge, which runs the insert-item script (21) on the incoming stack before it is destroyed.
@@ -272,8 +256,7 @@ public sealed partial class GameSessionOwner
         (int Type, int Count)? ammo = null;
         if (weapon && combat?.Weapon is { AmmoType: { } ammoType } ammoWeapon)
         {
-            var units = ammoType is >= 0 and < SessionAmmoRecord.AmmoTypes && HeroStackOfType(ammoType) is { } carried ? carried.Units : 0;
-            if (units < ammoWeapon.AmmoConsumption)
+            if (ThrownUnitsShort(combat))
             {
                 var left = ThrowRefusedForAmmunition(expected, request);
                 if (left.Failure != GameSessionFailure.None) return Refused(left.Failure);
@@ -338,16 +321,8 @@ public sealed partial class GameSessionOwner
         if (_revision >= long.MaxValue - 2) return (GameSessionFailure.RevisionExhausted, null);
         var distance = ProjectileRules.Distance(_actor.Cell, request.Target);
         if (distance < 0) return (GameSessionFailure.InvalidAttack, null);
-        // A throw whose struck critter's attack was refused after the scripts ran flies to the location: the line carried is the struck critter's, not the location's, so it counts for nothing.
-        var line = request.Struck is null ? request.LineOfFire : null;
         var thing = request.StruckObject?.Defender(o => StruckDefender(o.Target, o.Item, o.ItemFacts, decided: false, out _));
-        var check = new AttackRequest
-        {
-            Attacker = hero.Combatant, Target = thing?.Combatant ?? hero.Combatant with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = thing?.Kind ?? AttackTargetKind.Critter,
-            Weapon = hero.Weapon, Skill = hero.Skill, SkillLevel = hero.SkillLevel, Training = hero.Training,
-            Distance = distance, CoverRating = line?.Cost ?? 0, LineOfFireBlocked = line?.Blocked ?? false,
-            Difficulty = _difficulty, DeferHit = true, NoDefender = thing is null,
-        };
+        var check = LocationThrow(request, hero, thing);
         var rolls = new TrialCombatRolls(new SeededRandom(_random.Seed, _random.Draws));
         AttackResolution? resolved = null;
         int? scatterRotation = null;
@@ -428,6 +403,72 @@ public sealed partial class GameSessionOwner
         try { rolls.Roll(CombatRollPurpose.HitLocation, 1, 100); }
         catch (TrialCombatRolls.ExhaustedException) { return; }
         _random = rolls.Trial;
+    }
+
+    // The item a throw takes: held and switched on, of the kind the host names, and its units when a stack is split; with its worn record and its weapon facts.
+    private GameSessionFailure FindThrownItem(SessionHeroThrow request, out SessionItemKind kind, out SessionWornItem? worn, out EquipmentItem? combat)
+    {
+        var facts = request.Facts;
+        (kind, worn, combat) = (default, null, null);
+        if (!SessionValidation.Entity(request.Item) || facts.ScriptPoints is null || !Enum.IsDefined(facts.Kind.Type) ||
+            facts.ScriptPoints.Any(point => point is < 0 or > SessionScriptPoint.Last)) return GameSessionFailure.InvalidItem;
+        var struck = request.Struck is not null;
+        if (!DropCellFits(request.Target) || struck != request.StruckCell.HasValue || struck && request.StruckObject is not null || request.StruckCell is { } at && !DropCellFits(at) ||
+            request.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || request.TargetLight is < 0 or > AttackRules.MaxLightLevel) return GameSessionFailure.InvalidAttack;
+        var gold = request.Item == SessionHeroGrid.GoldEntity;
+        if ((gold ? _inventory.Gold > 0 ? SessionHeroGrid.GoldKind : (SessionItemKind?)null : HeldKind(request.Item)) is not { } held) return GameSessionFailure.ItemNotAvailable;
+        kind = held;
+        if (kind != facts.Kind) return GameSessionFailure.InventoryMismatch;
+        // ARC-SCRIPT-2386 (IV15, throw node 0x42AB90): an item that is switched off (a script's toggle; the map data's own bit is not read here) is not thrown; the window does not offer it either.
+        if (!gold && QueryItemOff(_actor.Map, request.Item, dataOff: false)) return GameSessionFailure.ItemNotAvailable;
+        worn = _equipment.SlotOf(request.Item) is { } slot ? _equipment.Worn[slot] : null;
+        combat = worn?.Item ?? request.Combat;
+        var weapon = kind.Type == SessionItemType.Weapon;
+        if (worn is null && request.Combat is not null && !EquipmentRules.IsValid(request.Combat) ||
+            weapon != (combat is { Kind: EquipmentItemKind.Weapon, Weapon: not null })) return GameSessionFailure.InvalidItem;
+        // The lift's quantity split (0x4658E0) takes gold and ammunition another way: the hero's gold pile (ARC-UI-090) and an ammunition stack split off
+        // the count the lift asked for (ARC-UI-094, ARC-UI-086), another stack is thrown whole.
+        var ammoSplit = kind.Type == SessionItemType.Ammo;
+        var split = ammoSplit || gold;
+        if (split && request.Count is null) return GameSessionFailure.AttackUnsupported;
+        if (ammoSplit && worn is not null) return GameSessionFailure.InvalidItem;
+        if (split && (gold ? SplitGoldRefusal(request.Count!.Value, request.SplitKind) : SplitAmmoRefusal(request.Item, request.Count!.Value, request.SplitKind)) is var splitFailure
+            && splitFailure != GameSessionFailure.None) return splitFailure;
+        return GameSessionFailure.None;
+    }
+
+    SessionAttemptStrike? IActionChancePort.Throw(SessionHeroThrow request)
+    {
+        if (request.StruckObject is not null) return null;
+        if (_hero is null || !HeroActs()) return new(GameSessionFailure.AttackUnavailable);
+        if (FindThrownItem(request, out var kind, out var worn, out var combat) is var failure && failure != GameSessionFailure.None) return new(failure);
+        if (kind.Type is not (SessionItemType.Ammo or SessionItemType.Gold) && (request.Facts.NoDrop || worn?.Item.NoDrop == true)) return new(GameSessionFailure.ItemNotDroppable);
+        var weapon = kind.Type == SessionItemType.Weapon;
+        if (weapon && ThrownUnitsShort(combat)) return new(GameSessionFailure.AmmoShort);
+        var hero = ThrownHero(request, kind.Type == SessionItemType.Ammo, weapon, combat, out _);
+        if (request.Struck is not { } target) return new(GameSessionFailure.None, LocationThrow(request, hero, null));
+        if (Resolve(target.Target, out var record, out var facts, out _) is var resolved && resolved != GameSessionFailure.None) return new(resolved);
+        var attack = HeroThrowAttack(request, null);
+        if (attack.TargetLight is < 0 or > AttackRules.MaxLightLevel || StrikeDefender(attack, target, record, facts!) is not { } defender) return new(GameSessionFailure.InvalidAttack);
+        return new(GameSessionFailure.None, StrikeRequest(attack, hero, defender, null, new PackThrow(request.Item, request.Target, hero), request.Item));
+    }
+
+    // Whether the hero carries fewer units than a thrown weapon with an ammunition type takes.
+    private bool ThrownUnitsShort(EquipmentItem? combat) => combat?.Weapon is { AmmoType: { } type } weapon &&
+        (type is >= 0 and < SessionAmmoRecord.AmmoTypes && HeroStackOfType(type) is { } carried ? carried.Units : 0) < weapon.AmmoConsumption;
+
+    // The check of a throw that names no struck critter: at the tile, or at a thing on it.
+    private AttackRequest LocationThrow(SessionHeroThrow request, SessionHeroAttack hero, (Combatant Combatant, AttackTargetKind Kind)? thing)
+    {
+        // A throw whose struck critter's attack was refused after the scripts ran flies to the location: the line carried is the struck critter's, not the location's, so it counts for nothing.
+        var line = request.Struck is null ? request.LineOfFire : null;
+        return new()
+        {
+            Attacker = hero.Combatant, Target = thing?.Combatant ?? hero.Combatant with { LightLevel = request.TargetLight ?? AttackRules.MaxLightLevel }, TargetKind = thing?.Kind ?? AttackTargetKind.Critter,
+            Weapon = hero.Weapon, Skill = hero.Skill, SkillLevel = hero.SkillLevel, Training = hero.Training,
+            Distance = ProjectileRules.Distance(_actor.Cell, request.Target), CoverRating = line?.Cost ?? 0, LineOfFireBlocked = line?.Blocked ?? false,
+            Difficulty = _difficulty, DeferHit = true, NoDefender = thing is null,
+        };
     }
 
     // The hero as it throws: the throwing skill, the item's thrown range (the check's and the flight's, PF9) and, as the attack's weapon range (0x465E30: a weapon's range field and magic adjustment, anything else 1), its reach.

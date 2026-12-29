@@ -960,29 +960,40 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(target);
         if (_hero is null || QueryHeroAttack() is not { } hero) return null;
-        if (Resolve(target.Target, out var record, out var facts, out _) != GameSessionFailure.None) return null;
+        if (Resolve(target.Target, out var record, out var facts, out _) != GameSessionFailure.None || targetLight is < 0 or > AttackRules.MaxLightLevel) return null;
         BoomerangHero(ref hero);
-        var status = LifeRules.Evaluate(record.State, facts!);
-        var defending = Levelled(target);
-        try
-        {
-            if (targetLight is < 0 or > AttackRules.MaxLightLevel) return null;
-            var defender = defending.Combatant(status, record.State, _rules.Combat) with { LightLevel = targetLight };
-            return AttackChanceRules.Preview(new AttackRequest
-            {
-                Attacker = hero.Combatant,
-                Target = defender,
-                Weapon = hero.Weapon,
-                Skill = hero.Skill,
-                SkillLevel = hero.SkillLevel,
-                Training = hero.Training,
-                Distance = distance,
-                CoverRating = lineOfFire?.Cost ?? 0,
-                LineOfFireBlocked = lineOfFire?.Blocked ?? false,
-                Difficulty = _difficulty,
-            });
-        }
+        var attack = new SessionAttack(target) { Distance = distance, LineOfFire = lineOfFire, TargetLight = targetLight };
+        if (StrikeDefender(attack, target, record, facts!) is not { } defender) return null;
+        try { return AttackChanceRules.Preview(StrikeRequest(attack, hero, defender, null, null, null)); }
         catch (ArgumentException) { return null; }
+    }
+
+    // The attack's own request with the refusals a player can be told; the reach is left out, since a planned blow is struck after the way to the foe.
+    SessionAttemptStrike IActionChancePort.Blow(SessionAttack attack)
+    {
+        if (_hero is null || QueryHeroAttack() is not { } hero || !HeroActs()) return new(GameSessionFailure.AttackUnavailable);
+        if (Resolve(attack.Target.Target, out var record, out var facts, out _) is var resolved && resolved != GameSessionFailure.None) return new(resolved);
+        if (HeroStrikes(attack, ref hero, out var thrown) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
+        if (LifeRules.Evaluate(record.State, facts!).IsDead && thrown is null) return new(GameSessionFailure.InvalidLifeTarget);
+        if (attack.TargetLight is < 0 or > AttackRules.MaxLightLevel || StrikeDefender(attack, attack.Target, record, facts!) is not { } defender) return new(GameSessionFailure.InvalidAttack);
+        var request = StrikeRequest(attack, hero, defender, null, null, thrown);
+        return request.AmmunitionShort ? new(GameSessionFailure.AmmoShort) : new(GameSessionFailure.None, request);
+    }
+
+    AttackChance? IActionChancePort.PanelChance(SessionAttack attack) =>
+        QueryHeroAttackChance(attack.Target, attack.Distance, attack.LineOfFire, attack.TargetLight ?? AttackRules.MaxLightLevel);
+
+    private bool HeroActs() => _life.Hero is { } life && LifeRules.Evaluate(life.State, HeroLifeFacts(life.State)).IsActive;
+
+    // The hero as a wielded weapon strikes: ARC-COMBAT-019: the attack start refuses while the hero's boomerang is away (0x434B00, attacker field 219 bit 0x4);
+    // ARC-COMBAT-017: a thrown weapon is checked with the throwing skill and its thrown range (RH1).
+    private GameSessionFailure HeroStrikes(SessionAttack attack, ref SessionHeroAttack hero, out string? thrown)
+    {
+        thrown = null;
+        if (HeroBoomerangAway()) return GameSessionFailure.WeaponInFlight;
+        if (ThrowingHero(ref hero, attack.Throw, attack.Flight, out thrown) is var failure && failure != GameSessionFailure.None) return failure;
+        if (thrown is null) BoomerangHero(ref hero);
+        return hero.Supported ? GameSessionFailure.None : GameSessionFailure.AttackUnsupported;
     }
 
     /// <summary>
@@ -1107,15 +1118,9 @@ public sealed partial class GameSessionOwner
             attack.LineOfFire is { Cost: < 0 or > AttackResolver.MaxMagnitude } || attack.TargetCell is { } cell && !DropCellFits(cell) ||
             attack.TargetLight is < 0 or > AttackRules.MaxLightLevel)
             return RejectAttack(GameSessionFailure.InvalidAttack);
-        // ARC-COMBAT-019: the attack start refuses while the hero's boomerang is away (0x434B00, attacker field 219 bit 0x4).
-        // ARC-COMBAT-023: the throw starter (0x434F80) makes no such test.
-        if (pending is null && pack is null && HeroBoomerangAway()) return RejectAttack(GameSessionFailure.WeaponInFlight);
-        // ARC-COMBAT-017: the reach is the weapon's (RH1); a thrown weapon is then checked with the throwing skill and its thrown range.
+        // ARC-COMBAT-023: the throw starter (0x434F80) makes none of the wielded weapon's tests.
         var thrown = pack?.Item;
-        if (pending is null && pack is null && ThrowingHero(ref hero, attack.Throw, attack.Flight, out thrown) is var throwFailure && throwFailure != GameSessionFailure.None)
-            return RejectAttack(throwFailure);
-        if (pending is null && thrown is null) BoomerangHero(ref hero);
-        if (pending is null && !hero.Supported) return RejectAttack(GameSessionFailure.AttackUnsupported);
+        if (pending is null && pack is null && HeroStrikes(attack, ref hero, out thrown) is var strikes && strikes != GameSessionFailure.None) return RejectAttack(strikes);
         // ARC-COMBAT-018: a missed throw scatters from its target location (RH2).
         var scatterFrom = thrown is null ? null : pack?.Target ?? attack.Throw!.Target ?? attack.TargetCell;
         if (thrown is not null && (scatterFrom is not { } from || !DropCellFits(from))) return RejectAttack(GameSessionFailure.InvalidAttack);
