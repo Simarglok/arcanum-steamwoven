@@ -34,14 +34,13 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     AreaMessageLog IViewerPadSpellsHost.MessageLog => _messageLog;
-    GameSessionOwner? IViewerPadSpellsHost.Session => _areaSession;
     SpellData? IViewerPadSpellsHost.SpellData { get { AdoptSpellData(); return _spellData?.Data; } }
     int IViewerPadSpellsHost.SpellCollege { get => _spellCollege; set => ChooseSpellCollege(value); }
     AreaWeaponSpellPane? IViewerPadSpellsHost.HeldSpells => WeaponPaneNow();
     string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);
     bool IViewerPadSpellsHost.PressSpell(int spell) => PressPaneSpell(spell);
     bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
-    void IViewerPadSpellsHost.EndKeptUp(GameSessionOwner session, int slot) { StopMaintainSlot(session, slot, "pad"); RefreshAreaStatus(); }
+    void IViewerPadSpellsHost.EndKeptUp(int slot) { StopMaintainSlot(_areaSession!, slot, "pad"); RefreshAreaStatus(); }
     string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
     Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);

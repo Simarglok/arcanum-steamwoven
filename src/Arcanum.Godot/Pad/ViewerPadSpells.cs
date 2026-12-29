@@ -14,7 +14,6 @@ namespace Arcanum.TerrainViewer;
 /// <summary>What <see cref="ViewerPadSpells"/> asks of the client.</summary>
 internal interface IViewerPadSpellsHost
 {
-    GameSessionOwner? Session { get; }
     /// <summary>The records and texts of the spells; null until they are read.</summary>
     SpellData? SpellData { get; }
     /// <summary>The college the pane of spells remembers; it is kept in the save.</summary>
@@ -26,7 +25,7 @@ internal interface IViewerPadSpellsHost
     bool PressSpell(int spell);
     bool PressHeldSpell(string item, int slot);
     /// <summary>A click on a place of the bar of kept-up spells.</summary>
-    void EndKeptUp(GameSessionOwner session, int slot);
+    void EndKeptUp(int slot);
     /// <summary>What the last press on a spell was refused for.</summary>
     string? SpellNotice { get; }
     AreaMessageLog MessageLog { get; }
@@ -36,7 +35,7 @@ internal interface IViewerPadSpellsHost
 }
 
 /// <summary>The spells of the hero for the pad's page. Every order goes the way of a press in the pane of spells, the weapon's pane or the bar of kept-up spells.</summary>
-internal sealed class ViewerPadSpells(IViewerPadSpellsHost client, PadMeasure measure) : IPadSpellsPort
+internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost client, PadMeasure measure) : IPadSpellsPort
 {
     private const string Icon = "spell icon ";
     private ((ObjectMark, GameSessionVersion, int, SpellData?) For, AreaSpellsPageView? Book)? _book;
@@ -49,7 +48,7 @@ internal sealed class ViewerPadSpells(IViewerPadSpellsHost client, PadMeasure me
     {
         get
         {
-            if (client.Session is not { } session) return null;
+            if (scene.Session is not { } session) return null;
             var stamp = (ObjectMark.Of(session), session.Version, client.SpellCollege, client.SpellData);
             if (_book is not { } known || !known.For.Equals(stamp)) _book = known = (stamp, AreaSpellsPage.Build(session, stamp.SpellData, stamp.SpellCollege));
             return known.Book;
@@ -62,14 +61,14 @@ internal sealed class ViewerPadSpells(IViewerPadSpellsHost client, PadMeasure me
     {
         get
         {
-            if (client.Session is not { } session) return [];
+            if (scene.Session is not { } session) return [];
             var runs = session.QuerySpellRuns();
             return [.. session.QueryMaintainBar().Slots.Where(slot => slot.State != MaintainSlotState.Empty && runs[slot.Run] is not null)
                 .Select(slot => (slot, runs[slot.Run]!.Spell)).Select(kept => new PadKeptSpell(kept.slot.Run, kept.Spell, Name(kept.Spell), kept.slot.State == MaintainSlotState.Stopping, Picture(kept.Spell)))];
         }
     }
 
-    public int Places => client.Session?.QueryMaintainBarOpenSlots() ?? 0;
+    public int Places => scene.Session?.QueryMaintainBarOpenSlots() ?? 0;
 
     public PadHeldSpells? Held => client.HeldSpells is { ButtonShown: true } pane
         ? new(client.ItemName(pane.Item), pane.Gauge, [.. pane.Buttons.Select(button => new PadHeldSpell(button.Slot, button.Spell, button.Name, button.Activates, Picture(button.Spell)))]) : null;
@@ -94,7 +93,7 @@ internal sealed class ViewerPadSpells(IViewerPadSpellsHost client, PadMeasure me
 
     public void End(int run)
     {
-        if (client.Session is { } session && !Locked && session.QueryMaintainBar().SlotOf(run) is { } slot) client.EndKeptUp(session, slot);
+        if (scene.Session is { } session && !Locked && session.QueryMaintainBar().SlotOf(run) is { } slot) client.EndKeptUp(slot);
     }
 
     public double Measure(string text, double size, bool heavy) => measure(text, size, heavy);
