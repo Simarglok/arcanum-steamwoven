@@ -1491,6 +1491,12 @@ stage line is the case this node covers; a window that reads true still draws by
 Not covered: Windows and Linux were not run; another OS window of the process that can draw while the main one cannot
 would get a second draw in that frame (the viewer opens none).
 
+**One draw a frame (ARC-DEV-6652).** With graphics resources left to release (a texture freed in the frame) the engine
+draws the frame itself, without presenting it, although no window can draw or its render loop is off. The node then
+draws nothing (`Engine.get_frames_drawn()` moved since its `_process`). Before, such a frame had two `frame_post_draw`:
+a wait begun in the first ended in the second, before any node was updated, and the smoke stage `wading` read the
+picture before its change (the dead hero "upright"). The self-test stage `OneDrawPerFrame` holds it.
+
 ### Self-test without presentation (ARC-DEV-3803)
 
 The full synthetic `--self-test` with a window turns the engine's render loop off after its opt-in probes and draws every
