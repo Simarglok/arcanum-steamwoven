@@ -56,7 +56,7 @@ public readonly record struct ObjectPressAnswer(ObjectPressBranch Branch, HeroCl
 /// <summary>What a press on an object asks of the running client: first the questions, which change nothing, then the five answers and what goes with them.</summary>
 public interface IObjectPressPort
 {
-    /// <summary>The object lies in the shown map's world now (not taken, not gone, not left behind).</summary>
+    /// <summary>A pointer could name the object now: it lies in the shown map's world, is not taken, gone, left behind or hidden, and is none the pick always sees through.</summary>
     bool Stands(AreaObjectKey key);
     bool HeroActing { get; }
     (bool BodyOfAir, bool Polymorphed) HeroForm { get; }

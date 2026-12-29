@@ -13,9 +13,10 @@ public partial class ViewerToolsApp
 {
     /// <summary>
     /// The native stage "press-key" (only when named, with a hero, on a window that has every kind of target): the hero acts on objects by their keys alone, with no point of the screen, as a gamepad will: a talker, a door, a
-    /// chest, a thing on the ground, a body, an exit (a ladder, a stair, a cave) and a foe. Before each press the stage asks what it would do, and the goal the press then starts must be the one that was named.
+    /// chest, a thing on the ground, a body, an exit and a foe. Before each press the stage asks what it would do, and the goal the press then starts must be the one that was named.
+    /// The stage "press-ladder" is the ladder alone, on a map that has one.
     /// </summary>
-    private async Task RunAreaPressKeySmokeAsync()
+    private async Task RunAreaPressKeySmokeAsync(bool ladderAlone = false)
     {
         static void Require(bool value, string why)
         {
@@ -34,6 +35,7 @@ public partial class ViewerToolsApp
         try
         {
             SelectSimulatedPadForSelfTest();
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             if (InventoryOpen) EndInventory();
             var rows = area.Snapshot.Objects.Where(o => o.Scope == AreaScope.Core && o is { WorldX: not null, WorldY: not null } && ((IObjectPressPort)this).Stands(o.Key)).ToArray();
 
@@ -61,13 +63,26 @@ public partial class ViewerToolsApp
                 Require(outcome == ObjectPressOutcome.Taken && Started() == run, $"{what}: outcome={outcome} goal={Started()} wanted={run} ({_conversationNotice}; {_areaUseStatus}; {_portalNotice}; {_inventoryStatus}; {_attackNotice})");
                 done.Add(what);
             }
-            AreaObjectRecord Find(string what, Func<AreaObjectRecord, bool> fits)
+            // The first of a kind the hero can walk up to, those whose name holds one of the words before the others.
+            string Named(AreaObjectRecord row) => HoverIndex()!.Name(row.Key) ?? "";
+            AreaObjectRecord Find(string what, Func<AreaObjectRecord, bool> fits, params string[] words)
             {
-                var all = rows.Where(fits).ToArray();
+                var all = rows.Where(fits).OrderBy(o => words.Any(word => Named(o).Contains(word, StringComparison.OrdinalIgnoreCase)) ? 0 : 1).ToArray();
+                if (words.Length > 0) GD.Print($"press-key names {what}: {string.Join(", ", all.Select(Named).Distinct().Take(24))}");
                 var found = all.FirstOrDefault(StandNear);
                 Require(found is not null, $"{what}: one of the window's {all.Length} can be walked up to");
-                GD.Print($"press-key target {what} of {all.Length} key={found!.Key.SourceIndex} proto={found.PrototypeNumber} at={found.WorldX},{found.WorldY}");
+                GD.Print($"press-key target {what} of {all.Length} key={found!.Key.SourceIndex} proto={found.PrototypeNumber} name={Named(found)} at={found.WorldX},{found.WorldY}");
                 return found;
+            }
+
+            bool Exit(AreaObjectRecord o) => transfers.Site(o.Key) is { } site && transfers.Refusal(site) is null && !portals.TryGet(o.Key, out _);
+            if (ladderAlone)
+            {
+                var ladder = Find("ladder", Exit, "ladder");
+                Require(Named(ladder).Contains("ladder", StringComparison.OrdinalIgnoreCase), "the window has a ladder");
+                Press("ladder", ladder.Key, default, ObjectPressBranch.Use, HeroClickGoal.UseObject, GoalType.UseObject);
+                GD.Print("native-smoke press-ladder PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Name = Named(ladder) }));
+                return;
             }
 
             // A talker: the conversation opens with him.
@@ -79,17 +94,17 @@ public partial class ViewerToolsApp
             Settle();
 
             // A door.
-            var door = Find("door", o => portals.TryGet(o.Key, out _));
+            var door = Find("door", o => portals.TryGet(o.Key, out _), "door");
             Press("door", door.Key, default, ObjectPressBranch.Door, HeroClickGoal.UseObject, GoalType.UseObject);
             Settle();
 
             // A chest that the hero may open.
-            var chest = Find("chest", o => o.Type == ContainerType && !portals.TryGet(o.Key, out _) && !IsAreaTrigger(o.Key) && AreaInventoryTargetOf(o.Key) is { Kind: AreaInventoryTargetKind.Container });
+            var chest = Find("chest", o => o.Type == ContainerType && !portals.TryGet(o.Key, out _) && !IsAreaTrigger(o.Key) && AreaInventoryTargetOf(o.Key) is { Kind: AreaInventoryTargetKind.Container }, "chest");
             Press("chest", chest.Key, default, ObjectPressBranch.Inventory, HeroClickGoal.UseContainer, GoalType.UseContainer);
             Settle();
 
             // An exit object: the walk starts, the change of place is not waited for.
-            var exit = Find("exit", o => transfers.Site(o.Key) is { } site && transfers.Refusal(site) is null && !portals.TryGet(o.Key, out _));
+            var exit = Find("exit", Exit);
             Press("exit", exit.Key, default, ObjectPressBranch.Use, HeroClickGoal.UseObject, GoalType.UseObject);
             Settle();
 
@@ -105,6 +120,10 @@ public partial class ViewerToolsApp
             Require(lying != default, "the thing lies on the ground under a key of its own");
             _ = StandNear(door);
             Press("thing on the ground", lying, default, ObjectPressBranch.Inventory, HeroClickGoal.Pickup, GoalType.PickupItem);
+            for (var i = 0; i < 400 && session.QueryPlacedItems().Any(placed => placed.Entity == thing); i++) AreaSmokeFrame();
+            Require(session.QueryPlacedItems().All(placed => placed.Entity != thing), "the hero took the thing: " + _inventoryStatus);
+            SyncAreaInventory();
+            Require(HoverIndex()!.Contains(lying) && _objectPress.WouldDo(lying, default) == default && _objectPress.PressByKey(lying, default) == ObjectPressOutcome.NotTaken, "the key of a thing that was taken takes no press");
             Settle();
 
             // A foe: he attacks the hero, who is out of combat mode; the press enters it and attacks.
@@ -116,6 +135,10 @@ public partial class ViewerToolsApp
             var foe = Find("foe", Fights);
             var foeTarget = combat.Target(session, foe.Key)!;
             if (HeroInCombatMode) ToggleCombatMode();
+            void Hide(bool on) => Require(session.WriteObjectFlag(session.Version, foeTarget.Entity, SessionObjectFlagField.Object, Arcanum.Simulation.Magic.SpellTargetObject.DontDraw, on, dataHas: false).Failure == GameSessionFailure.None, "the foe's drawing flag is written");
+            Hide(true);
+            Require(_objectPress.WouldDo(foe.Key, default) == default && _objectPress.PressByKey(foe.Key, default) == ObjectPressOutcome.NotTaken, "a creature hidden at run time takes no press");
+            Hide(false);
             host!.PerformAttack(foeTarget.Entity, AiSchedulerRules.Pc);
             Press("foe", foe.Key, default, ObjectPressBranch.Attack, HeroClickGoal.Attack, GoalType.Attack, entersCombat: true);
             Require(HeroInCombatMode && _attack?.Entity == foeTarget.Entity, "foe: the hero is in combat mode and attacks him");

@@ -158,6 +158,7 @@ public partial class ViewerToolsApp
         "scenery-use",
         "door-talk",
         "press-key",
+        "press-ladder",
         "weapon-hit",
         "encounters",
         "worn-light",

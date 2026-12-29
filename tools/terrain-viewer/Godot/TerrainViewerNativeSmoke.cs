@@ -111,6 +111,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("door-talk") == true) await RunAreaDoorTalkSmokeAsync();
                         // Only when named, the hero acts on a talker, a door, a chest, an exit, a thing on the ground, a foe and a body by their keys alone (--hero, the town window).
                         if (only?.Contains("press-key") == true) await RunAreaPressKeySmokeAsync();
+                        // Only when named, the same press on a ladder (--hero, a map that has one).
+                        if (only?.Contains("press-ladder") == true) await RunAreaPressKeySmokeAsync(ladderAlone: true);
                         // ARC-RENDER-1990 (FR-COMBAT-006): only when named, the attack end of a hit on the hero asks the weapon's own hit effect first: the Tesla Rod's and Bronwyck's Gun's entry of the weapon list plays instead of the blood (--hero, a map window).
                         if (only?.Contains("weapon-hit") == true) await RunAreaWeaponHitStageAsync(result);
                         // Only when named, the cast eye candy of an NPC is drawn and lit on its body while its casting goal plays (AI on, --hero, a map with an NPC that can cast).

@@ -344,7 +344,9 @@ client answers through `IObjectPressPort`, each branch beside what it does.
   item, spells, lockpicks, pick pocket, disarm, orders), the held button and the
   walk over the ground when no branch takes the press.
 - **By key only:** an open choice of a target or a cast holds the press, and an
-  object that is taken, hidden or gone takes none.
+  object that is taken, hidden, gone or always seen through by the pick takes
+  none, not even the end of a running attack. What the pick spares in combat
+  mode without Alt (followers, the dead) is the caller's to leave out.
 - **`ObjectPressKeys`** carries Alt, the left Alt (only it attacks a companion),
   Shift, Ctrl and the aimed part of the body. No branch reads Ctrl: it turns the
   gait of a walk over the ground.
@@ -354,6 +356,10 @@ client answers through `IObjectPressPort`, each branch beside what it does.
   The companion's left Alt is asked beside the rules, which know no companion.
   Not foreseen: whether a round that the press begins opens on another's turn.
   The mouse's hover (`AreaHoverDecision`) is unchanged and does not use it.
+- **Evidence:** `AreaObjectPressTests`; the smoke stages `press-key` (the town: a
+  talker, a door, a chest, an exit, a thing on the ground, a foe, a body) and
+  `press-ladder` (the Tarant sewers) act by keys alone and compare `WouldDo` with
+  the goal the press starts.
 
 ## Evidence
 
