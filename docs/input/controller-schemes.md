@@ -356,13 +356,30 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 - **Sizes** are units of 1920 × 1080 and go with the view: `min(width / 1920, height / 1080)`, in the middle. The font is Alegreya ([file](../../assets/fonts/alegreya/README.md), Latin and Cyrillic); its size is the height from a tall to a hanging letter, as the
   [rules](../ui/console-interface/rules.md) count it, rounded up to a whole pixel.
 
+With HD Off the text is drawn in the virtual screen and reduced with it: 18 units are 18.8 px at 1920 × 1080 and 12.6 px at 1280 × 800.
+
 | View | 18 units | 22 units | 26 units |
 | --- | ---: | ---: | ---: |
 | 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
-- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **The window:** no 4:3 picture, see [the whole window](#the-whole-window-arc-gpad-6646).
+- **NOT READY:** the original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
+
+#### The whole window (ARC-GPAD-6646)
+
+Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)): with the pad's interface in force the game never stands in a 4:3 picture.
+
+- **When.** `PadWindow` follows "A Direct is chosen and a pad is in hand", but only after the device stayed for `PadWindow.Settles` (0.75 s, the one delay, after the tracker's 0.25 s). Two devices touched in turn change nothing. No setting is written.
+- **HD On.** The game stands as with the screen "Full width", whatever the launcher's Screen line says.
+- **HD Off.** The Original look keeps its scale and its place; its virtual screen runs on to the window's edges (`OriginalComposition.WholeWindow`: 2134 × 1200 for 1920 × 1080, 1920 × 1200 for 1280 × 800). So the hero, the strips and an open window
+  stay where they are on the screen and only the border is new. The art stays the original's.
+- **With the mouse or a key** the picture of the settings is back. An open window, an item in the hand and the pointer's place on the screen are kept both ways.
+- **What depends on the wider view:** the out-of-sight tests of the monster generators, of the restock and of its merchant search take the shown view, as in a wide HD window; the Original look's fixed 800 × 400 holds only in its 4:3 picture. So nothing
+  appears before the player's eyes at the sides. What the hero notices, who acts and which sectors live do not read the view.
+- **Not the pad's:** the launcher keeps the window's own pixels.
+- **Check:** the stage `pad` at 1920 × 1080 and 1280 × 800, HD on and off; `--env ARC_PAD_WINDOW_CAPTURE=PREFIX` saves the world, a window, the map, the menu, a talk, the loading picture and a movie with both devices.
 
 ## 5. Test protocol (human test)
 

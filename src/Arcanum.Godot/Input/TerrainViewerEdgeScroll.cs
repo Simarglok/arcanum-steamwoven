@@ -24,6 +24,9 @@ public partial class TerrainViewerApp
         if (input is null or InputEventMouse) _worldPointer = (input as InputEventMouse)?.Position;
     }
 
+    /// <summary>The composition changed around a pointer that stayed where it is on the screen: its place in the picture's pixels moves by so much; null when the old place says nothing about the new one.</summary>
+    private void MoveWorldPointer(Vector2? by) => _worldPointer = by is null ? null : _worldPointer + by;
+
     /// <summary>The scroll direction (x to the right, y downwards) of the pointer on a border pixel of the window, else (0, 0).</summary>
     internal Vec2 WorldEdgeScrollDirection()
     {

@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The stage "pad" (--hero, the main map): "A Direct" with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
     /// a talk that waits for an answer keeps its rule. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
-    /// Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
+    /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
     /// </summary>
     private async Task RunPadStageAsync()
     {
@@ -57,6 +57,9 @@ public partial class ViewerToolsApp
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
+            var hands = new PadHands(Require, Frames, Press, Shift, async seconds => { await Frames(1); clock += seconds; await Frames(2); });
+            await PadWholeWindowAsync(hands);
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_WINDOW_CAPTURE") is { Length: > 0 } pictures) await PadWindowCapturesAsync(pictures, hands);
             _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
             _pad.Layers.Open(PadSamplePage.List());
             await Press(JoyButton.DpadDown);

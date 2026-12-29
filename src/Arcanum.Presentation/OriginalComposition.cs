@@ -35,6 +35,23 @@ public static class OriginalComposition
         return (ScreenWidth * whole, ScreenHeight * whole);
     }
 
+    /// <summary>
+    /// The virtual screen that fills the whole window at the composition's own scale: the 800 n × 600 n screen in its middle, and as much more on two sides as the window has beside it. Both sides are even, so the
+    /// middle stays between the same two pixels and the art as sharp as in the 4:3 picture.
+    /// </summary>
+    public static (int Width, int Height) WholeWindow(int width, int height)
+    {
+        var (own, scale) = (VirtualSize(width, height), Scale(width, height));
+        if (!(scale > 0)) return own;
+        var whole = WholeFactor(width, height);
+        return (Side(width, own.Width), Side(height, own.Height));
+
+        int Side(int device, int least) => Math.Max(least, 2 * (int)Math.Round(device * whole / scale / 2, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>The height of the play view between the strips in a virtual screen of <paramref name="screenHeight"/> pixels.</summary>
+    public static double PlayHeight(int screenHeight, int wholeFactor) => screenHeight - (double)(ScreenHeight - ViewHeight) * wholeFactor;
+
     /// <summary>The drawn composition's rectangle in device pixels (centred; see <see cref="SteamwovenColumnMenu.Fit"/> for the rounding).</summary>
     public static PixelRect Zone(int width, int height) => SteamwovenColumnMenu.Fit(width, height).Zone;
 
