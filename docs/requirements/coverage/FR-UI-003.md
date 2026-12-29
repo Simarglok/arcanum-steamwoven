@@ -26,7 +26,7 @@ ARC-GPAD-1374: a prompt strip at the bottom of the screen, over every open windo
 
 A spell or item with the inventory bit opens its cursor (mode 1 or 16) over the hero's own inventory window, which picks the target (ARC-MAGIC-1128); the item and spell cursors and the armed lockpicks ask the 4 action points at their start as the original does (only in a turn-based round, on the hero's own subturn; a refusal opens no mode, ARC-INPUT-1123), the skill cursors ask none (the disarm press charges them);
 
-ARC-UI-2771: the stored window mode applies at start (fullscreen by default on a first start; F11 and Escape store the choice) and on macOS fullscreen is the exclusive mode, so the Dock and the menu bar stay hidden ([viewer](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)).
+ARC-UI-2771: the stored window mode applies at start (fullscreen by default on a first start; F11 and the launcher's window line store the choice, Escape does not, ARC-UI-6650) and on macOS fullscreen is the exclusive mode, so the Dock and the menu bar stay hidden ([viewer](../../rendering/terrain-viewer.md#launcher-screen-arc-ui-014)).
 
 The barter window switches followers (ARC-UI-1120), and Escape acts on the key's release (ARC-INPUT-1124).
 
