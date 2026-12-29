@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadWorldPort
+internal interface IViewerPadPort
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -54,10 +54,10 @@ internal sealed class ViewerPad
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
 
-    public ViewerPad(ViewerScene scene, IViewerPadPort client)
+    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world)
     {
-        (_scene, _client) = (scene, client);
-        _world = new(scene, client, this);
+        (_scene, _client, _world) = (scene, client, world);
+        _world.PartOf(this);
         _worldPage = new(_world);
         Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice(), _worldPage));
     }

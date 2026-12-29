@@ -51,7 +51,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _cursorItem = new(_scene, this, _sound);
         _heroThrow = new(_scene, this, _sound, _cursorItem);
         _objectPress = new(this);
-        _pad = new(_scene, this);
+        _pad = new(_scene, this, new(_scene, this));
         _fate = new(_scene, this);
         _windows = new(_fate);
     }

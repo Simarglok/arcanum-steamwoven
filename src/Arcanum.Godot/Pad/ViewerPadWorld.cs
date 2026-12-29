@@ -25,7 +25,8 @@ internal interface IViewerPadWorldPort
     /// <summary>Where the hero is drawn, in pixels of the map's picture.</summary>
     TerrainRect? HeroBody { get; }
     PadHeroMotion HeroMotion { get; }
-    AreaObjectPress ObjectPress { get; }
+    ObjectPressAnswer WouldDo(AreaObjectKey key, ObjectPressKeys keys);
+    ObjectPressOutcome PressByKey(AreaObjectKey key, ObjectPressKeys keys);
     bool AnotherHasTheTurn { get; }
     bool IsOpenDoor(AreaObjectKey key);
     bool IsFoe(AreaObjectKey key);
@@ -44,7 +45,7 @@ internal interface IViewerPadWorldPort
 /// The target of the pad in the client: once a frame it reads what is near the hero, lets <see cref="PadTarget"/> choose, and answers <see cref="PadWorldPage"/>
 /// with the target where it is drawn now. It names only what the pointer could name and presses by <see cref="AreaObjectPress.PressByKey"/> alone.
 /// </summary>
-internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client, ViewerPad pad) : IPadWorldPort, IPadNearLive
+internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client) : IPadWorldPort, IPadNearLive
 {
     // What the window tells can change without a revision that says so (the light, the distance), so it is read again after this many seconds.
     private const double ReadAgain = .25;
@@ -52,6 +53,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     private const double AskAgain = .1;
     // Half the width of the ring on the ground, in pixels of the map's picture; a tile is 80 x 40.
     private const double RingRadius = 38;
+
+    // Set by the pad when it takes the world as a part of it, before anything is asked.
+    private ViewerPad _pad = null!;
 
     private readonly PadNear _near = new();
     private readonly PadTarget _target = new();
@@ -74,6 +78,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public PadTargetWord Word { get; private set; }
     public IReadOnlyList<PadBox> KeepInView { get; private set; } = [];
     public PadBox Free { get; private set; }
+
+    internal void PartOf(ViewerPad pad) => _pad = pad;
 
     /// <summary>One frame of the world, after it moved and before it is drawn.</summary>
     /// <param name="plays">The world is on screen and the pad plays by its layers.</param>
@@ -153,7 +159,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private ObjectPressKeys Keys(PadNearThing thing) => PadTargetWords.Keys(client.Pick.HeroInCombatMode, thing.Dead);
 
-    private ObjectPressAnswer Asked(PadNearThing thing) => client.ObjectPress.WouldDo(thing.Key, Keys(thing));
+    private ObjectPressAnswer Asked(PadNearThing thing) => client.WouldDo(thing.Key, Keys(thing));
 
     private PadTargetWord WordOf(PadNearThing thing, ObjectPressAnswer answer) => client.AnotherHasTheTurn ? PadTargetWords.NotNow
         : PadTargetWords.Of(answer, thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other);
@@ -162,8 +168,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public bool HeroWalks => client.HeroMotion == PadHeroMotion.Sent;
     // Whether somebody is a foe may ask a script of theirs, so it is asked at the press and not in every frame of the question.
     public bool AttacksNoFoe => _thing is { Kind: PadNearKind.Person } thing && _attacks && Word.Acts && !_agreed.Contains(thing.Key) && (_asking == thing.Key || !client.IsFoe(thing.Key));
-    public GlyphFamily Family => pad.Controllers.PadFamily;
-    public double Measure(string text, double size, bool heavy) => pad.EnsureCanvas().Measure(text, size, heavy);
+    public GlyphFamily Family => _pad.Controllers.PadFamily;
+    public double Measure(string text, double size, bool heavy) => _pad.EnsureCanvas().Measure(text, size, heavy);
 
     public void Press()
     {
@@ -171,14 +177,14 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _wordFor = null;
         if (_thing is not { } thing || !Word.Acts || WordOf(thing, Asked(thing)) != Word) return;
         if (_attacks) _agreed.Add(thing.Key);
-        var outcome = client.ObjectPress.PressByKey(thing.Key, Keys(thing));
+        var outcome = client.PressByKey(thing.Key, Keys(thing));
         GD.Print($"Pad press on {thing.Key.SourceIndex}: {Word.Text}, {outcome}");
     }
 
     public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(_list, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
     public void StopHero() => client.StopHero();
-    public void Ask(bool open) { _asking = open ? _thing?.Key : null; pad.AskAttack(open); }
+    public void Ask(bool open) { _asking = open ? _thing?.Key : null; _pad.AskAttack(open); }
 
     // What PadNear asks of the shown world.
     AreaHoverIndex IPadNearLive.Index => _index;
