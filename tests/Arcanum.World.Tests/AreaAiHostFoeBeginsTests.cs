@@ -17,6 +17,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaAiHostFoeBeginsTests
 {
+    private const int Bark = 4711;
     private const int SpeedA = 7, SpeedB = 9;
     private static readonly CellCoord Near = new(58, 12), Far = new(54, 18);
 
@@ -85,7 +86,7 @@ public sealed class AreaAiHostFoeBeginsTests
         stage.Host = f.Build(scene with
         {
             HeroCell = () => stage.Hero, Shared = scene.Shared with { Parameters = Brave() }, LineOfFire = () => stage.Map, HeroTurnBased = () => stage.TurnBased, FightMayBegin = () => stage.InWorld, ConversationPartner = () => stage.Partner,
-            HeroSwitchedOff = () => stage.Travelling, HeroRotation = () => stage.Facing,
+            HeroSwitchedOff = () => stage.Travelling, HeroRotation = () => stage.Facing, AlertedSound = _ => Bark,
             HeroCombatMode = () => stage.TurnBased ? new SessionCombatModeContext { TurnBased = true, World = stage.World } : SessionCombatModeContext.RealTime,
         });
         stage.Host.DrainNotices();
@@ -151,6 +152,19 @@ public sealed class AreaAiHostFoeBeginsTests
         AreaTurnBased.Step(s.Session, s.World, heroIdle: true, s.Host);
         Assert.IsNotNull(s.Host.RunOf(s.A), "its own subturn: " + s.Host.TraceOf(s.A)?.Perform);
         Assert.AreEqual(SessionCombatant.Critter(s.A), s.Round!.Actor);
+    }
+
+    [TestMethod]
+    public void The_alerted_bark_of_the_pass_that_begins_the_fight_sounds_at_once()
+    {
+        using var s = Open();
+        // The hero hit A (its enemy list holds him), and its state is NONE again: the next pass makes it a fighter.
+        s.Host.ScriptAttack(AiSchedulerRules.Pc, s.A);
+        s.Session.SetDangerState(s.Session.Version, new() { Entity = s.A, State = DangerState.None });
+        s.Host.DrainNotices();
+        s.Host.Struck(s.A);
+        Assert.AreEqual(SessionCombatant.Critter(s.A), s.Round?.Actor, s.Host.TraceOf(s.A)?.Danger + s.Host.TraceOf(s.A)?.Struck);
+        Assert.AreEqual(Bark, s.Host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Sound && n.Npc == s.A).Sound);
     }
 
     [TestMethod]

@@ -247,7 +247,9 @@ public sealed partial class AreaAiHost
         ObserveLeaves();
         if (FoeBeginsFight(npc))
         {
-            _passChoices.Remove(npc); _passSounds.Remove(npc);
+            _passChoices.Remove(npc);
+            // The approach of its own turn is another pass, whose setter makes no new fighter: the alerted bark of this one sounds as the fight begins.
+            if (_passSounds.Remove(npc, out var heard)) PlaySound(npc, heard);
             return null;
         }
         var danger = _session.QueryDanger(npc);
