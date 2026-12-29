@@ -758,9 +758,11 @@ Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerHeroItems.cs,Items
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
+Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadPages.cs,Pad

@@ -6,7 +6,7 @@ namespace Arcanum.Presentation.Pad;
 public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 
 /// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
-/// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows and in its own proportions,
+/// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
 /// a ring that lies on the ground and is open at the back, where the thing it goes around stands.</summary>
 public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring }
 
@@ -37,10 +37,11 @@ public static class PadPicture
     public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
+        White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115),
         Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
-    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5;
+    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, ThingText = 22;
     private const string Cut = "…";
 
     /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
@@ -126,7 +127,15 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Ring, box, Light, RingLine));
             return;
         }
+        if (element.Kind == PadElementKind.Grid)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Ground));
+            for (var i = 0; i <= element.Cells.Columns; i++) marks.Add(new(PadMarkKind.Fill, new(box.X + i * box.Width / element.Cells.Columns - 1, box.Y, 2, box.Height), Line));
+            for (var i = 0; i <= element.Cells.Rows; i++) marks.Add(new(PadMarkKind.Fill, new(box.X, box.Y + i * box.Height / element.Cells.Rows - 1, box.Width, 2), Line));
+            return;
+        }
         var on = focus && top;
+        if (element.Kind == PadElementKind.Thing) { Thing(marks, element, focus, on, measure); return; }
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
         const double outside = FocusGap + FocusLine;
         if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
@@ -151,7 +160,7 @@ public static class PadPicture
         }
         if (element.Picture is { } picture)
         {
-            if (picture.Length > 0) marks.Add(new(PadMarkKind.Picture, new(left, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), Light, Text: picture));
+            if (picture.Length > 0) marks.Add(new(PadMarkKind.Picture, new(left, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
             left += PictureWidth + 14;
         }
         var (size, heavy) = (element.TextSize, on || element.Kind == PadElementKind.Title || element.Marked);
@@ -175,6 +184,31 @@ public static class PadPicture
             if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
+    }
+
+    // A thing in its cells or in its place on the body. Out of focus its count stands on a dark ground, so it is read over any picture.
+    private static void Thing(List<PadMark> marks, PadElement element, bool focus, bool on, PadMeasure measure)
+    {
+        var box = element.Box;
+        const double outside = FocusGap + FocusLine;
+        if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
+        marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
+        marks.Add(new(PadMarkKind.Frame, box, on || focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
+        if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
+        var inside = Around(box, -Margin);
+        if (element.Detail.Length > 0)
+        {
+            var name = Short(element.Detail, inside.Width, ThingText, on, measure);
+            var width = measure(name, ThingText, on);
+            marks.Add(new(PadMarkKind.Text, new(box.CentreX - width / 2, inside.Y, width, ThingText), on ? Dark : element.Grey ? Off : Dim, ThingText, name, on));
+            inside = inside with { Y = inside.Y + ThingText + 4, Height = inside.Height - ThingText - 4 };
+        }
+        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Grey ? Faint : element.Ink ?? White, Text: picture));
+        if (element.Text.Length == 0) return;
+        var wide = measure(element.Text, element.TextSize, true);
+        var count = new PadBox(inside.Right - wide - 4, inside.Bottom - element.TextSize - 4, wide + 4, element.TextSize + 4);
+        marks.Add(new(PadMarkKind.Fill, count, on ? Light : Plate));
+        marks.Add(new(PadMarkKind.Text, new(count.X + 2, count.Y + 2, wide, element.TextSize), on ? Dark : element.Grey ? Off : Light, element.TextSize, element.Text, true));
     }
 
     // The left end of the prompts comes back: what is before it is free.

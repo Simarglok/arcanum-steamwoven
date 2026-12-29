@@ -29,6 +29,9 @@ internal interface IViewerPadPagesHost
     AreaMessageLog MessageLog { get; }
     /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
     (IAreaQuantityHost Host, string Name)? AskingPile { get; }
+    /// <summary>The window of the bag; null before it was opened for the first time.</summary>
+    AreaInventoryPanel? Bag { get; }
+    ViewerHeroItems HeroItems { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
 }
@@ -40,11 +43,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private ViewerPad _pad = null!;
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
+    private readonly ViewerPadBag _bag;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount) = (new(this), new(this));
+        _bag = new(client, Frame) { Seconds = () => Seconds };
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -59,7 +64,12 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            return
+            [
+                new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
+                new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+            ];
         }
     }
 

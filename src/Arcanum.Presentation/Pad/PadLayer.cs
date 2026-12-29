@@ -67,7 +67,15 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
 }
 
 /// <summary>What an element is, a ring being the mark on the ground around a thing in the world; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
-public enum PadElementKind { Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring }
+public enum PadElementKind
+{
+    Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring,
+    /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
+    /// <see cref="PadElement.Ink"/> tints the picture; grey: dim.</summary>
+    Thing,
+    /// <summary>The empty cells things lie on (<see cref="PadElement.Cells"/>).</summary>
+    Grid,
+}
 
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
@@ -98,6 +106,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool Marked { get; init; }
     /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
     public string? Picture { get; init; }
+    /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
+    public (int Columns, int Rows) Cells { get; init; }
     /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
     public PadBox Thumb { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
