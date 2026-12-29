@@ -56,6 +56,7 @@ public partial class ViewerToolsApp
             Require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal) && !Drawn(), $"the world has no layer yet: '{PromptStripForSelfTest}'");
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
+            await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
             _pad.Layers.Open(PadSamplePage.List());
@@ -228,6 +229,7 @@ public partial class ViewerToolsApp
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
+                await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
             }
         }
         finally

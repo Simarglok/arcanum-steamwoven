@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort
+internal interface IViewerPadPort : IViewerPadMenuHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -51,11 +51,13 @@ internal sealed class ViewerPad
 {
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
+    private readonly ViewerPadMenu _menu;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
-        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
+        _menu = new(client);
+        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice(), _menu.Pages)) { Menu = client.PressMenu };
     }
 
     /// <summary>The layers of the pad's interface.</summary>
@@ -107,9 +109,10 @@ internal sealed class ViewerPad
     /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
     public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
 
-    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
+    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
+    /// every screen. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
-        : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
+        : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
@@ -164,6 +167,7 @@ internal sealed class ViewerPad
         var controllers = Controllers;
         controllers.Update(ControllerNow);
         PlayLayers();
+        _client.PadPlays(Plays);
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
@@ -195,7 +199,15 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _scene.Session is null ? PadPages.OutsidePanel : _client.Screen;
+    private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+
+    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box answers by itself, as with another scheme.</summary>
+    internal bool TakesPress(InputEvent input)
+    {
+        if (Controllers.Settings.Pad != PadScheme.Direct) return false;
+        if (!IgnoredHostPadEvent(input)) ObserveControllerInput(input);
+        return true;
+    }
 
     private void ForgetPad() { _adapter.Clear(); _frames.Clear(); _now = default; Layers.Changed(); }
 
@@ -208,10 +220,10 @@ internal sealed class ViewerPad
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
-        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen); return; }
-        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
+        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen, _menu.Question); return; }
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, _menu.Question);
         _frames.Clear();
-        Layers.Follow(Screen);
+        Layers.Follow(Screen, _menu.Question);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>

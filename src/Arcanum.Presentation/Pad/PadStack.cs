@@ -22,12 +22,15 @@ public sealed class PadStack
     public const int MostPrompts = 5;
     private const ControllerButtons Directions = ControllerButtons.DpadUp | ControllerButtons.DpadDown | ControllerButtons.DpadLeft | ControllerButtons.DpadRight;
 
+    private static readonly PromptEntry MenuRow = PadLayer.Row(PadLayer.Menu, "Menu", ControllerButtons.Menu);
+
     private readonly PadPages _pages;
     private readonly List<IPadPage> _own = [];
     private readonly Dictionary<string, PadFocus> _focus = new(StringComparer.Ordinal);
     private readonly PadActions _actions = new();
     private readonly PadSteps _steps = new();
     private IPadPage _screen;
+    private IPadPage? _question;
     // What the pad held at the end of the last frame; null when that is not known.
     private PadFrame? _last;
 
@@ -37,10 +40,16 @@ public sealed class PadStack
         _screen = pages[PadLayer.World];
     }
 
-    public IPadPage Top => _own.Count > 0 ? _own[^1] : _screen;
+    /// <summary>What the Menu button does on every layer that lets it through.</summary>
+    public Action? Menu { get; init; }
+
+    /// <summary>The question the game asks now. It lies over every other layer until it has its answer.</summary>
+    public IPadPage? Question => _question;
+
+    public IPadPage Top => _question ?? (_own.Count > 0 ? _own[^1] : _screen);
 
     /// <summary>The layers from the lowest up, as they are drawn.</summary>
-    public IReadOnlyList<IPadPage> Layers => [_screen, .. _own];
+    public IReadOnlyList<IPadPage> Layers => _question is null ? [_screen, .. _own] : [_screen, .. _own, _question];
 
     /// <summary>The element that has the focus on the top layer. Every layer keeps its own while others lie over it and after it closed.</summary>
     public string? Focus => FocusOf(Top).Current;
@@ -49,7 +58,7 @@ public sealed class PadStack
     public string? FocusOn(IPadPage page) { ArgumentNullException.ThrowIfNull(page); return Shown(page).Current; }
 
     /// <summary>A layer of the pad stops the world. A window of the game counts by itself.</summary>
-    public bool StopsWorld => _screen.Layer.StopsWorld || _own.Any(page => page.Layer.StopsWorld);
+    public bool StopsWorld => _screen.Layer.StopsWorld || _own.Any(page => page.Layer.StopsWorld) || _question is { Layer.StopsWorld: true };
 
     /// <summary>The screen on top is the original's and takes the presses itself.</summary>
     public bool LeavesInputToOriginal => Top.Layer.OriginalWindow;
@@ -57,14 +66,18 @@ public sealed class PadStack
     /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
     public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
 
-    /// <summary>The screen the game shows now. Another one takes the pad's own layers of the last one away.</summary>
-    public void Follow(string screen)
+    /// <summary>What the game shows now: its screen and the question it asks over it. Another screen takes the pad's own layers of the last one away; a question
+    /// leaves them, and always opens on its first focus.</summary>
+    public void Follow(string screen, IPadPage? question = null)
     {
-        if (_screen.Layer.Id == screen) return;
-        _own.Clear();
-        _screen = _pages[screen];
+        if (Shows(screen, question)) return;
+        if (_screen.Layer.Id != screen) { _own.Clear(); _screen = _pages[screen]; }
+        if (question is not null && !ReferenceEquals(_question, question) && question.Layer.FirstFocus is { } first) FocusOf(question).Set(first);
+        _question = question;
         Drop();
     }
+
+    private bool Shows(string screen, IPadPage? question) => _screen.Layer.Id == screen && ReferenceEquals(_question, question);
 
     /// <summary>Lays a layer of the pad over the others; the same one twice is one.</summary>
     public void Open(IPadPage page)
@@ -87,7 +100,7 @@ public sealed class PadStack
     /// <summary>B: the top layer goes back by itself or is taken away.</summary>
     public void GoBack()
     {
-        if (!Top.GoBack() && _own.Count > 0) Close(_own[^1].Layer.Id);
+        if (!Top.GoBack() && _question is null && _own.Count > 0) Close(_own[^1].Layer.Id);
     }
 
     public void SetFocus(string id) => FocusOf(Top).Set(id);
@@ -96,12 +109,13 @@ public sealed class PadStack
     /// One frame of the client, <paramref name="seconds"/> after the last. When the game shows another screen than before, the presses of the frame belong to the
     /// old one, whose window has had them: they start nothing on the new one.
     /// </summary>
+    /// <param name="question">The question the game asks over the screen; null when it asks none.</param>
     /// <param name="changes">The pad after each change of its buttons since the last frame.</param>
     /// <param name="now">The pad now.</param>
-    public void Play(string screen, IReadOnlyList<PadFrame> changes, PadFrame now, PadHoldMode holds, double seconds)
+    public void Play(string screen, IReadOnlyList<PadFrame> changes, PadFrame now, PadHoldMode holds, double seconds, IPadPage? question = null)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        if (_screen.Layer.Id != screen) { Follow(screen); Changed(); }
+        if (!Shows(screen, question)) { Follow(screen, question); Changed(); }
         else
         {
             // The time ran before the buttons changed, so a press is not older than its frame.
@@ -118,15 +132,18 @@ public sealed class PadStack
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
-        _actions.Update(rows.Select(entry => entry.Row), frame, holds, seconds);
+        // The row of the Menu button comes last, so a layer may use the button itself.
+        var pressed = rows.Select(entry => entry.Row);
+        _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
         foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
         {
             if (action == PadLayer.Back) GoBack();
             else page.Do(action, focus.Current);
             if (!ReferenceEquals(page, Top)) return;
         }
+        if (_actions.Started(PadLayer.Menu)) { Menu?.Invoke(); return; }
         var own = page.Layer.Rows.Entries.Aggregate(ControllerButtons.None, (all, row) => all | row.Button);
-        if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None) focus.Move(step, again);
+        if (_steps.Update(frame, Directions & ~own, page.Layer.StickMovesFocus, seconds, out var again) is var step and not PadDirection.None && !page.Move(step, again)) focus.Move(step, again);
         Shown(page);
     }
 

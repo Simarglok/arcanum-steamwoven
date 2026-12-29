@@ -1,0 +1,205 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    private string[] PadMenuLines => [.. _mainMenu!.Shown.Select(button => _mainMenu.Texts.Text(button.Message))];
+    private int PadMenuFocus => _mainMenu!.Shown[_mainMenu.Focus].Message;
+    private bool PadQuestionDrawn(string text) => _pad.Canvas is { Visible: true, Layer: > 22 } canvas && canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text == text);
+
+    /// <summary>
+    /// The part of the stage "pad" for the menus: the Menu button opens the game menu over the world and over a window, the short one over the map, the trade and a talk, and closes it; the options change and
+    /// turn their pages; the quick save, a save without a name, writing over, deleting and loading a save; the game's questions as one layer. In both rule modes, with HD on and off, on saves of its own.
+    /// </summary>
+    private async Task PadMenusAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse)
+    {
+        var folder = ViewerAutomatedStorage.TempFolder("pad-menu-");
+        var (library, wanted, ends) = (_saveLibraryForSelfTest, _quitForSelfTest, new List<string>());
+        _saveLibraryForSelfTest = new(folder);
+        var saves = _saveLibraryForSelfTest;
+        async Task Until(Func<bool> done, string what) { for (long until = 0; !done() && SmokeWaiting(ref until);) await frames(1); require(done(), what); }
+        async Task Presses(params JoyButton[] buttons) { foreach (var button in buttons) await press(button); }
+        try
+        {
+            await PadMenuOverWindowsAsync(require, frames, press);
+            foreach (var (hd, rules) in new[] { (true, RuleMode.Steamwoven), (false, RuleMode.Original), (true, RuleMode.Original), (false, RuleMode.Steamwoven) })
+            {
+                _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd();
+                require(_areaSession!.SelectRules(rules) != GameSessionDisposition.Rejected, $"the rules {rules} are chosen");
+                await frames(3);
+                var look = $"{(hd ? "HD" : "Original look")}, rules {rules}";
+
+                await press(JoyButton.Start);
+                require(MainMenuOpen && !PaletteOpen && PadMenuLines.Length == 6, $"{look}: the Menu button opens the menu, not the palette: {StackText()}");
+                require(_mainMenuPanel!._art._labels.Count == 6 && _pad.Canvas is { Visible: true } && !_pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Cover), $"{look}: the menu keeps its picture, with the pad's line and prompts");
+                await mouse();
+                require(MainMenuOpen && PadMenuLines.Length == 5 && _mainMenuPanel._art._labels.Count == 5 && _pad.Canvas is not { Visible: true }, $"{look}: with the mouse the menu has the original's lines");
+                await press(JoyButton.LeftStick);
+                require(PadMenuLines.Length == 6, $"{look}: with the pad the line is back");
+
+                // The options: a value there and back, the pages, one step back.
+                await Presses(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.A);
+                require(_mainMenu!.Window == AreaMenuWindow.Options, $"{look}: the options are open: {_mainMenu.Window}");
+                var difficulty = _mainMenu.Options!.Difficulty;
+                await press(JoyButton.DpadRight);
+                require(_mainMenu.Options!.Difficulty != difficulty, $"{look}: right changes the difficulty");
+                await press(JoyButton.DpadLeft);
+                require(_mainMenu.Options!.Difficulty == difficulty, $"{look}: left changes it back");
+                await press(JoyButton.LeftShoulder);
+                require(_mainMenu.Page == AreaOptionsPage.Controls, $"{look}: LB turns the page: {_mainMenu.Page}");
+                await press(JoyButton.RightShoulder);
+                require(_mainMenu.Page == AreaOptionsPage.Game, $"{look}: RB turns it back: {_mainMenu.Page}");
+                await press(JoyButton.B);
+                require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.InPlay && PadMenuFocus == 32, $"{look}: B leads back to the menu: {_mainMenu.Window}");
+
+                // The line of the quick save, then a new save without a name.
+                await Presses(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
+                await Until(() => _mainMenu is null && saves.List().Entries.Any(entry => entry.IsAuto), $"{look}: the quick save is made and the menu ended: {_quickSaveStatus}");
+                var before = saves.List().Entries.Count;
+                await Presses(JoyButton.Start, JoyButton.A);
+                await Until(() => SaveListOpen, $"{look}: the list to save is open");
+                await Presses(JoyButton.DpadUp, JoyButton.DpadUp);
+                require(_saveList!.Selected == 0 && _saveList.Description.Length == 0, $"{look}: the row of the new save is reached");
+                await press(JoyButton.A);
+                require(!SaveListOpen && _mainMenu is null && saves.List().Entries.Count == before + 1, $"{look}: a save without a name is made: {_quickSaveStatus}");
+
+                // Writing over it and deleting it ask first.
+                await Presses(JoyButton.Start, JoyButton.A);
+                await Until(() => SaveListOpen, $"{look}: the list to save is open again");
+                for (var i = 0; i < saves.List().Entries.Count && _saveList!.SelectedEntry is not { IsAuto: false }; i++) await press(JoyButton.DpadDown);
+                var chosen = _saveList!.SelectedEntry!;
+                await press(JoyButton.A);
+                require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && PadQuestionDrawn("Overwrite") && PadQuestionDrawn("Keep it"), $"{look}: the question is the pad's layer");
+                require(_saveListPanel!._dialog.Modulate.A == 0, $"{look}: the original's box is not seen under it");
+                await mouse();
+                require(_saveListPanel._dialog is { Visible: true, Modulate.A: 1 } && _pad.Canvas is not { Visible: true }, $"{look}: with the mouse the original's box asks");
+                await press(JoyButton.LeftStick);
+                await press(JoyButton.Start);
+                require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && SaveListOpen, $"{look}: the Menu button does nothing in a question");
+                await press(JoyButton.B);
+                require(SaveListOpen && _saveList.Prompt == AreaSavePrompt.None, $"{look}: B keeps the save");
+                await Presses(JoyButton.X, JoyButton.DpadRight, JoyButton.A);
+                require(SaveListOpen && saves.List().Entries.Any(entry => entry.Name == chosen.Name), $"{look}: the second answer keeps it too");
+                await Presses(JoyButton.X, JoyButton.A);
+                require(SaveListOpen && saves.List().Entries.All(entry => entry.Name != chosen.Name), $"{look}: the first answer deletes it");
+                await press(JoyButton.B);
+                require(!SaveListOpen && MainMenuOpen, $"{look}: B leads back to the menu");
+                await press(JoyButton.Start);
+                require(_mainMenu is null && !AnyWindowOpen, $"{look}: the Menu button closes the menu");
+
+                // The two questions the pad must not leave: to the main menu and out of the program.
+                await Presses(JoyButton.Start, JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
+                require(_mainMenu!.QuitPending && PadQuestionDrawn("Go on") && _mainMenuPanel._dialog.Modulate.A == 0, $"{look}: the menu asks before it quits");
+                await Presses(JoyButton.B, JoyButton.B);
+                require(_mainMenu is null, $"{look}: B goes on and closes the menu");
+                _quitForSelfTest = ends.Add;
+                HandleCloseRequest(); await frames(2);
+                require(QuitAsking && PadQuestionDrawn("Quit") && PadQuestionDrawn("Go on"), $"{look}: the question of the closed window is the pad's layer");
+                await press(JoyButton.B);
+                require(!QuitAsking && ends.Count == 0, $"{look}: B goes on");
+                HandleCloseRequest(); await frames(2);
+                await press(JoyButton.A);
+                require(!QuitAsking && ends.SequenceEqual(["yes"]), $"{look}: A quits: {string.Join(",", ends)}");
+                ends.Clear(); _quitGate.Answered(); // the program would have ended here
+                _hdPackProblemQuitForSelfTest = () => ends.Add("closed");
+                ShowHdPackProblem("The pack cannot be used."); await frames(2);
+                require(PadQuestionDrawn("Continue") && PadQuestionDrawn("The pack cannot be used."), $"{look}: the box of the HD pack is the pad's layer");
+                await press(JoyButton.A);
+                require(_hdPackProblemPanel is { IsOpen: false } && ends.Count == 0 && !MainMenuOpen, $"{look}: A goes on");
+                ShowHdPackProblem("again"); await frames(2);
+                await press(JoyButton.B);
+                require(ends.SequenceEqual(["closed"]), $"{look}: B closes the game");
+                ends.Clear();
+            }
+
+            // A load goes the way of the list too.
+            await Presses(JoyButton.Start, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.A);
+            require(SaveListOpen && _saveList!.Mode == AreaSaveListMode.Load && _pad.Layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "A Load"), "the list to load is open");
+            var session = _areaSession;
+            await press(JoyButton.A);
+            await Until(() => !SaveListOpen && _mainMenu is null && !ReferenceEquals(session, _areaSession) && !MenuInputBlockedForSmoke, "the save is loaded: " + _quickSaveStatus);
+        }
+        finally
+        {
+            if (SaveListOpen) EndSaveList();
+            EndMainMenu("pad smoke"); _quitPanel?.Dismiss(); _hdPackProblemPanel?.CloseView();
+            (_saveLibraryForSelfTest, _quitForSelfTest, _hdPackProblemQuitForSelfTest) = (library, wanted, null);
+            _quickKeys.Reset();
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // The menu, the options, the list of saves and a question as the player sees them with the pad.
+    private async Task PadMenuCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    {
+        var (library, folder) = (_saveLibraryForSelfTest, ViewerAutomatedStorage.TempFolder("pad-menu-"));
+        async Task Shot(string part)
+        {
+            await frames(2);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            require(image.SavePng($"{prefix}-{part}.png") == Error.Ok, "saved " + part);
+        }
+        try
+        {
+            _saveLibraryForSelfTest = new(folder);
+            QuickSave();
+            SaveGame(null, "Before the bridge", null, "pad smoke ");
+            await press(JoyButton.Start); await press(JoyButton.DpadDown); await Shot("menu");
+            await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options");
+            await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
+            for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
+            require(SaveListOpen, "the list of saves is open");
+            await Shot("saves");
+            await press(JoyButton.X); await Shot("delete");
+            await press(JoyButton.B); await press(JoyButton.Start);
+        }
+        finally
+        {
+            if (SaveListOpen) EndSaveList();
+            EndMainMenu("pad smoke");
+            _saveLibraryForSelfTest = library; _quickKeys.Reset();
+            if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private bool MenuInputBlockedForSmoke => _transitionScreen.Covering;
+
+    // Escape's rule: the bag and the trade close, the other windows stay; the map, the trade and a talk get the short menu.
+    private async Task PadMenuOverWindowsAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        foreach (var (mode, open, limited, stays) in new (InterfaceMode, Action, bool, bool)[]
+        {
+            (InterfaceMode.Inventory, () => OpenInventory(), false, false), (InterfaceMode.Character, OpenSheet, false, true), (InterfaceMode.Logbook, OpenLogbook, false, true),
+            (InterfaceMode.WorldMap, OpenWorldMap, true, true), (InterfaceMode.Barter, () => { if (SteamwovenBarter() is { } barter) OpenBarterWindow(barter); }, true, false),
+        })
+        {
+            open(); await frames(2);
+            require(WindowOpen(mode), $"{mode} opened: {StackText()}");
+            await press(JoyButton.Start);
+            require(MainMenuOpen && _mainMenu!.Window == (limited ? AreaMenuWindow.InPlayLimited : AreaMenuWindow.InPlay) && WindowOpen(mode) == stays, $"the menu over {mode}: {_mainMenu?.Window} {StackText()}");
+            await press(limited ? JoyButton.B : JoyButton.Start);
+            require(!MainMenuOpen && WindowOpen(mode) == stays, $"the menu closed over {mode}: {StackText()}");
+            if (stays) await press(JoyButton.B);
+            require(!AnyWindowOpen, $"{mode} is closed: {StackText()}");
+        }
+        if (_companionTemplates.FirstOrDefault(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker)) is not { } talker) return;
+        _smokeTakesScriptedConversations = true;
+        BeginConversation(talker.Speaker);
+        AreaSmokeFramesUntilConversation();
+        await frames(2);
+        require(ConversationOpen, "the talk opened: " + _conversationNotice);
+        await press(JoyButton.Start);
+        require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.InPlayLimited && ConversationOpen, "the short menu lies over the talk");
+        await press(JoyButton.Start);
+        require(!MainMenuOpen && ConversationOpen, "and the talk is there again");
+        EndConversation();
+        _floaters?.Bubbles.Remove(AreaConversationState.EntityId(talker.Speaker.Row));
+    }
+}

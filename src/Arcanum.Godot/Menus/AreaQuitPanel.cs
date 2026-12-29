@@ -19,6 +19,13 @@ public partial class AreaQuitPanel : CanvasLayer
     internal Label _question = null!;
 
     public event Action<bool>? AnswerRequested;
+    /// <summary>Takes a button of the pad for the pad's own layer of this question; false when the box answers it.</summary>
+    internal Func<InputEvent, bool>? PadPress { get; init; }
+    /// <summary>The question as it is asked now.</summary>
+    internal string Text { get; private set; } = string.Empty;
+    internal void Answer(bool yes) => AnswerRequested?.Invoke(yes);
+    /// <summary>The pad shows the question by a layer of its own: the box is not seen, and still keeps every click and key from what is behind.</summary>
+    internal bool StandsBack { set => _veil.Modulate = _screen.Modulate = _box.Modulate = value ? Colors.Transparent : Colors.White; }
     /// <summary>True while the box asks.</summary>
     public bool Asking => Visible;
     internal bool InArt => Visible && _dialog.Visible;
@@ -67,7 +74,7 @@ public partial class AreaQuitPanel : CanvasLayer
     /// <summary>Shows the question (again) with <paramref name="text"/>.</summary>
     public void Ask(string text)
     {
-        Visible = true;
+        (Visible, Text) = (true, text);
         if (_dialog.HasArt)
         {
             _box.Visible = false;
@@ -107,6 +114,7 @@ public partial class AreaQuitPanel : CanvasLayer
     public override void _Input(InputEvent input)
     {
         if (!Visible) return;
+        if (input is InputEventJoypadButton && PadPress?.Invoke(input) == true) { GetViewport().SetInputAsHandled(); return; }
         if (input is InputEventKey { Pressed: true, Echo: false } key)
         {
             // Either code: a non-Latin layout types other letters, its physical Y and N keys still answer.

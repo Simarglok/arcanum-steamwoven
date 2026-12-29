@@ -75,7 +75,7 @@ public partial class TerrainViewerApp
     private AreaQuitPanel QuitPanel()
     {
         if (_quitPanel is not null) return _quitPanel;
-        _quitPanel = new AreaQuitPanel { Name = "QuitPanel" };
+        _quitPanel = new AreaQuitPanel { Name = "QuitPanel", PadPress = _pad.TakesPress };
         AddChild(_quitPanel);
         _quitPanel.AnswerRequested += AnswerQuit;
         return _quitPanel;
