@@ -180,18 +180,26 @@ public partial class ViewerToolsApp
                             var path = System.IO.Path.GetFullPath($"{prefix}-{size.X}x{size.Y}-{(hd ? "hd" : "original")}-{(pad ? "pad" : "mouse")}-{place}.png");
                             hands.Require(shown.SavePng(path) == Error.Ok, "saved " + path);
                         }
+                        // The question of a closed window, over what is open.
+                        async Task Question(string over)
+                        {
+                            HandleCloseRequest();
+                            hands.Require(QuitAsking, "the game asks before it ends");
+                            await Shot(over + "-question");
+                            _quitPanel!.Answer(false);
+                        }
                         await Hand();
                         await Shot("world");
                         OpenInventory(); await Shot("inventory"); EndInventory();
                         OpenWorldMap(); await Shot("map"); CloseWorldMapByPlayer();
-                        OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!)); await Shot("menu"); EndMainMenu("pad pictures");
+                        OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!)); await Shot("menu"); await Question("menu"); EndMainMenu("pad pictures");
                         if (_companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker)) is { } talker)
                         {
                             _smokeTakesScriptedConversations = true;
                             AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, talker.HomeOrigin, 2));
                             await hands.Frames(4);
                             BeginConversation(talker.Speaker); AreaSmokeFramesUntilConversation();
-                            await Shot("talk");
+                            await Shot("talk"); await Question("talk");
                             if (ConversationOpen) EndConversation();
                             _floaters?.Bubbles.Remove(AreaConversationState.EntityId(talker.Speaker.Row)); _floaters?.Redraw();
                         }

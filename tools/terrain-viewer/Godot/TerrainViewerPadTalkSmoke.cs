@@ -144,7 +144,7 @@ public partial class ViewerToolsApp
             await save("talk");
             await mouse(); await frames(2);
             await save(MouseTalk);
-            await press(JoyButton.LeftStick); // the layers follow the game only while the pad is in hand
+            await press(JoyButton.LeftStick); // the pad is in hand again for the next picture
         }
         finally { CloseWindowMode(InterfaceMode.Dialog); _floaters?.Bubbles.Remove(AreaConversationState.EntityId(_conversationSpeaker!.Row)); _conversationSpeaker = null; await frames(2); }
     }
