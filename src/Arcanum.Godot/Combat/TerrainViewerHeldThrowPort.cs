@@ -45,6 +45,7 @@ public partial class TerrainViewerApp : ICursorItemPort, IHeroThrowPort, IHeroIt
     SessionItemKind? IHeroItemsPort.KindOf(GameSessionOwner session, string item) => InventoryItemKind(session, item);
     (SessionSpellCaster Caster, int Spell, ulong Mask)? IHeroItemsPort.ChoiceOfThing => SpellCasterNow() is not { } caster ? null
         : _itemAiming is { Spell: { } spell } aim ? (caster, spell, aim.Mask) : _spellTargeting is { } targeting ? (caster, targeting.Spell, targeting.Mask) : null;
+    string IHeroItemsPort.ChoiceNotice { get => _itemAiming is null ? _spellNotice ?? "" : _portalNotice; set { if (_itemAiming is null) _spellNotice = value; else _portalNotice = value; } }
 
     AreaInventoryHost? IHeroThrowPort.InventoryHost => _inventoryHost;
     AreaCombatHost? IHeroThrowPort.CombatHost => _combatHost;

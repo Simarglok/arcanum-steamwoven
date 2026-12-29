@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>
 /// The bag for its page on the pad: what its window shows and tells, and orders that go the way of the window's own requests. What the game answers stands beside the prompts: its own message
-/// where it posts one, else the window's status line.
+/// where it posts one, else what the act wrote into the window's status line.
 /// </summary>
 internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame frame) : IPadBagPort
 {
@@ -17,8 +17,9 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 
     private readonly Dictionary<string, SessionItemType?> _types = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (AreaItemDescription? Told, AreaItemUseFacts? Use)> _facts = new(StringComparer.Ordinal);
-    private GameSessionVersion? _factsOf;
-    private (string? Item, bool Told) _looked;
+    private readonly Dictionary<string, SessionRepairForecast?> _forecasts = new(StringComparer.Ordinal);
+    private (GameSessionVersion, GameRules)? _factsOf;
+    private (string? Item, int Opening, bool Told) _looked;
     private AreaMessageEntry? _before;
     private double _until;
 
@@ -46,25 +47,35 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
 
     public AreaItemDescription? Describe(string item, bool focused)
     {
-        if (focused && _looked.Item != item)
+        if (focused && client.Bag is { Openings: var opening } && (_looked.Item, _looked.Opening) != (item, opening))
         {
-            // The examine script of a thing runs once when the focus comes to it, and what it prints is told.
+            // The examine script of a thing runs once when the focus comes to it, anew after each opening of the bag, and what it prints is told.
             Await();
-            _looked = (item, client.HeroItems.Describe(item, examine: true) is not null);
+            _looked = (item, opening, client.HeroItems.Describe(item, examine: true) is not null);
         }
         return focused && !_looked.Told ? null : Facts(item).Told;
     }
 
     public AreaItemUseFacts? UseFacts(string item) => Facts(item).Use;
-    public SessionRepairForecast? RepairForecast(string item) => client.HeroItems.RepairForecast(item);
+
+    public SessionRepairForecast? RepairForecast(string item)
+    {
+        Fresh();
+        if (!_forecasts.TryGetValue(item, out var forecast)) _forecasts[item] = forecast = client.HeroItems.RepairForecast(item);
+        return forecast;
+    }
+
     public bool Fits(string item) => client.HeroItems.Fits(item);
 
     public void Order(PadBagOrder order, string item, EquipmentSlot? slot = null)
     {
         if (client.Bag is not { } window) return;
         Await();
-        window.Order(order, item, slot);
-        if (window.IsOpen) frame.Tell(window.Status);
+        var chooses = order == PadBagOrder.Choose;
+        if (chooses) client.HeroItems.ChoiceNotice = string.Empty;
+        var told = window.Order(order, item, slot);
+        // A choice that still waits was refused; its cursor notes why.
+        if (window.IsOpen) frame.Tell(told.Length == 0 && chooses && client.HeroItems.Choosing ? client.HeroItems.ChoiceNotice : told);
     }
 
     public void CancelChoice() => client.Bag?.CancelPick();
@@ -83,6 +94,6 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
     {
         if (_factsOf == client.HeroItems.Version) return;
         _factsOf = client.HeroItems.Version;
-        _facts.Clear(); _types.Clear();
+        _facts.Clear(); _types.Clear(); _forecasts.Clear();
     }
 }

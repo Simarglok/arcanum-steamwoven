@@ -21,10 +21,13 @@ public partial class ViewerToolsApp
         (string Name, SessionItemType Type, Func<string, bool> Is)[] wanted =
         [
             ("weapon", SessionItemType.Weapon, item => Slots(item).Count == 1), ("ring", SessionItemType.Armor, item => Slots(item).Count == 2), ("boots", SessionItemType.Armor, item => Slots(item) is [EquipmentSlot.Boots]),
-            ("food", SessionItemType.Food, Uses), ("scroll", SessionItemType.Scroll, _ => true), ("picks", SessionItemType.Generic, item => _inventoryHost!.UseFacts(session, item, _areaKitUse) is { Lockpick: true }),
+            ("food", SessionItemType.Food, Uses), ("scroll", SessionItemType.Scroll, AsksForThing), ("picks", SessionItemType.Generic, item => _inventoryHost!.UseFacts(session, item, _areaKitUse) is { Lockpick: true }),
         ];
         IReadOnlyList<EquipmentSlot> Slots(string item) => AreaInventoryHost.WearSlots(_inventoryHost!.Wearable(session, item, _areaKitWear));
         bool Uses(string item) => _inventoryHost!.UseFacts(session, item, _areaKitUse) is { CanUseBox: true, UseIsThrow: false };
+        // The first spell of the item takes a thing of the bag, so its cursor stays over the window.
+        bool AsksForThing(string item) => HeroItemSpells(item) is { Spells: [var spell, ..] } && spell >= 0 && SpellRecordsNow() is { } records && spell < records.Length
+            && records[spell].Areas is [{ Targets: var mask }, ..] && SpellUiRules.TargetsInventory(mask);
         for (var number = 1; number < 20000 && found.Count < wanted.Length; number++)
         {
             if (data.Prototype(number) is not { Object: { } row } || !wanted.Any(want => (int)want.Type == row.Type && !found.ContainsKey(want.Name))) continue;
@@ -43,7 +46,7 @@ public partial class ViewerToolsApp
     private async Task PadBagAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
     {
         var session = _areaSession!;
-        var things = PadBagThings(require);
+        var (things, atStart) = (PadBagThings(require), session.QueryEquipment().Worn.ToArray());
         await PadGoToAsync(PadTab.Inventory, require, press); await frames(2);
         var (canvas, layers) = (_pad.Canvas!, _pad.Layers);
         PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
@@ -89,6 +92,13 @@ public partial class ViewerToolsApp
         await press(JoyButton.DpadDown); await press(JoyButton.A);
         require(session.QueryEquipment().Worn.Any(worn => worn.Entity == things["ring"] && worn.Slot == EquipmentSlot.Ring2), $"{look}: the second hand wears the ring: {_inventoryStatus}");
         await Go("worn Ring2"); await press(JoyButton.A);
+        var tookOff = layers.Notice!();
+        require(tookOff is { Length: > 0 }, $"{look}: the window's line tells of the taking off");
+        await Go("bag " + things["scroll"]); await press(JoyButton.A);
+        require(_itemAiming?.Item == things["scroll"] && layers.Top.Layer.Id == PadPages.BagChoice && layers.Notice!() != tookOff,
+            $"{look}: a scroll for a thing asks for it and tells nothing old: {_itemAiming} {StackText()} '{layers.Notice!()}'");
+        await press(JoyButton.B);
+        require(_itemAiming is null && PadPageShown() == PadTab.Inventory, $"{look}: B leads back to the bag: {StackText()}");
         await Go("bag " + things["food"]); await press(JoyButton.A);
         require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A uses the food: {_lastItemUse}");
 
@@ -113,10 +123,23 @@ public partial class ViewerToolsApp
         require(!drawn() && _inventoryPanel.Visible, $"{look}: with the mouse the original's bag stands there");
         await press(JoyButton.LeftStick);
         require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
+        PadWearAgain(atStart, require);
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the bag: {StackText()}");
+        await PadGoToAsync(PadTab.Inventory, require, press); await frames(2);
+        await Go("bag " + things["picks"]); await press(JoyButton.A);
+        require(_lockpickArmed == things["picks"], $"{look}: A takes the lockpicks: {_lockpickArmed} {_inventoryStatus}");
+        CancelTargetModes("pad smoke"); await frames(2);
         foreach (var item in things.Values) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         await PadBagChoiceAsync(look, require, frames, press);
+    }
+
+    // What the hero wore at the start goes back on, by the open window's own function.
+    private void PadWearAgain(IReadOnlyList<SessionWornItem> atStart, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        foreach (var worn in atStart) if (session.QueryEquipment().Worn.All(now => now.Entity != worn.Entity)) WearItem(worn.Entity, worn.Slot);
+        require(atStart.All(worn => session.QueryEquipment().Worn.Any(now => now.Entity == worn.Entity && now.Slot == worn.Slot)), $"the hero wears what it wore: {_inventoryStatus}");
     }
 
     // The spell that identifies, as a wand gives it: the bag opens with what it takes, A casts, B drops the choice.
@@ -158,6 +181,7 @@ public partial class ViewerToolsApp
     {
         var (session, layers, things) = (_areaSession!, _pad.Layers, PadBagThings(require));
         async Task Go(string id) { layers.SetFocus(id); await frames(2); }
+        var atStart = session.QueryEquipment().Worn.ToArray();
         await PadGoToAsync(PadTab.Inventory, require, press);
         // frames: the pictures of the pack are decoded off the main thread
         await frames(120);
@@ -173,6 +197,7 @@ public partial class ViewerToolsApp
         await Go("bag " + things["weapon"]); await press(JoyButton.X); await save("bag-menu"); await press(JoyButton.B);
         await Go("worn Armor"); await save("bag-body");
         await mouse(); await frames(2); await save("bag-mouse");
+        PadWearAgain(atStart, require);
         await press(JoyButton.LeftStick); await press(JoyButton.B);
         await PadLendWandAsync(async wand => { ActivateSpell(9, wand); await frames(3); await save("bag-choice"); await press(JoyButton.B); }, require);
         foreach (var item in things.Values) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));

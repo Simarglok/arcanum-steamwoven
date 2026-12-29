@@ -178,12 +178,16 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 
     /// <summary>The texts of the window's lines, and what it told last.</summary>
     internal AreaInventoryTexts Texts => _look?.Texts ?? AreaInventoryTexts.Project("no look");
-    internal string Status => _message.Text;
+    /// <summary>How often the window was opened.</summary>
+    internal int Openings { get; private set; }
 
     /// <summary>An order of the pad: the request the same act makes with the mouse, or with its button of the diagnostic window.</summary>
-    internal void Order(PadBagOrder order, string item, EquipmentSlot? slot)
+    /// <returns>What the act wrote into the status line; empty when it wrote nothing.</returns>
+    internal string Order(PadBagOrder order, string item, EquipmentSlot? slot)
     {
-        if (!IsOpen) return;
+        if (!IsOpen) return string.Empty;
+        var before = _message.Text;
+        _message.Text = string.Empty;
         switch (order)
         {
             // An occupant comes onto the cursor of the window; the pad has none, so it is put back at once.
@@ -196,6 +200,9 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
             case PadBagOrder.Repair: RepairRequested?.Invoke(item); break;
             case PadBagOrder.Choose: ItemPicked?.Invoke(item); break;
         }
+        var told = _message.Text;
+        if (told.Length == 0) _message.Text = before;
+        return told;
     }
 
     /// <summary>B while a spell or an item waits for a thing: the right press on no thing.</summary>
@@ -291,6 +298,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
 
     public void Open(AreaInventoryView view, string? message = null)
     {
+        Openings++;
         _area.ResetStill(); _area.ResetLoot(); Show(); Render(view, message);
     }
 

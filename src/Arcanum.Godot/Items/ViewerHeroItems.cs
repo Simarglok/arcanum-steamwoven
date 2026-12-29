@@ -39,6 +39,8 @@ internal interface IHeroItemsPort : IInventoryWindowPort
     SessionItemKind? KindOf(GameSessionOwner session, string item);
     /// <summary>The spell, of the hero or of an item, that waits for a thing of the bag; null when none does.</summary>
     (SessionSpellCaster Caster, int Spell, ulong Mask)? ChoiceOfThing { get; }
+    /// <summary>What the cursor that waits for a thing noted last; it has no line in the window.</summary>
+    string ChoiceNotice { get; set; }
 }
 
 /// <summary>The hero's things in the open inventory window: wearing, taking off, repairing, and what the game tells of one.</summary>
@@ -131,6 +133,11 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>What a repair with the skill would do; null when the rules tell nothing ahead.</summary>
     public SessionRepairForecast? RepairForecast(string item) => _scene.Session is { } session && Host.RepairBaseline(session, item, _scene.Kit.Durability) is { } baseline ? session.Chances.Repair(item, baseline) : null;
 
+    /// <inheritdoc cref="IHeroItemsPort.ChoiceNotice"/>
+    public string ChoiceNotice { get => _client.ChoiceNotice; set => _client.ChoiceNotice = value; }
+
+    public bool Choosing => _client.ChoiceOfThing is not null;
+
     private readonly Dictionary<string, bool> _fits = new(StringComparer.Ordinal);
     private (GameSessionVersion, int, ulong)? _fitsOf;
 
@@ -144,5 +151,5 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     }
 
     /// <summary>The state of the game an answer above was given for.</summary>
-    public GameSessionVersion? Version => _scene.Session?.Version;
+    public (GameSessionVersion, GameRules)? Version => _scene.Session is { } session ? (session.Version, session.Rules) : null;
 }
