@@ -14,7 +14,7 @@ namespace Arcanum.Session;
 /// </summary>
 public sealed record SessionNpcSkillUser(SessionLifeTarget User, SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers, bool LedByPc);
 
-public sealed partial class GameSessionOwner
+public sealed partial class GameSessionOwner : IActionChancePort
 {
     /// <summary>
     /// An NPC picks the lock of a portal or a container (the item-use handler's chosen follower, 0x4C9050 → 0x571CB0, and the timed pick-lock goal of the AI, 0x42A4E0 → the shared check, ledger PL1–PL5). The check is the
@@ -33,12 +33,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(target);
         if (NpcSkillUserFailure(user, out var record, out var facts) is var failure && failure != GameSessionFailure.None) return RejectPickLock(GameSessionFailure.PickLockUnavailable);
-        if (!ValidPickLockTarget(target)) return RejectPickLock(GameSessionFailure.InvalidOpenable);
-        if (lockpick is not null)
-        {
-            if (LockpickRefusal(lockpick) is var refusal && refusal != GameSessionFailure.None) return RejectPickLock(refusal);
-            if (_inventory.Hero.InPack(lockpick.Entity)) return RejectPickLock(GameSessionFailure.ItemNotAvailable);
-        }
+        if (PickLockRefusal(target, lockpick, hero: false) is var refusal && refusal != GameSessionFailure.None) return RejectPickLock(refusal);
         if (!IsCurrent(expected)) return RejectPickLock(GameSessionFailure.StaleVersion);
         var request = NpcSkillRequest(user, Skill.PickLocks, record, LockpickCondition(lockpick));
         // ARC-SCRIPT-2752 (ledger SX4): the invocation modifier of the use-item-with-skill goal (a script's, the lockpicks' own: 5, the skeleton key's: 10) enters the check (SC12 counts it again in the rules).
@@ -60,8 +55,7 @@ public sealed partial class GameSessionOwner
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(user);
         if (NpcSkillUserFailure(user, out var record, out _) != GameSessionFailure.None) return RejectDisarm(GameSessionFailure.SkillsUnavailable);
-        if (!ValidTrapped(trapped, baseline) || light is < 0 or > SessionPickLockTarget.FullLight || trapDifficulty is < -MaxTrapDifficulty or > MaxTrapDifficulty)
-            return RejectDisarm(GameSessionFailure.InvalidTrap);
+        if (!ValidDisarm(trapped, baseline, trapDifficulty, light)) return RejectDisarm(GameSessionFailure.InvalidTrap);
         if (!IsCurrent(expected)) return RejectDisarm(GameSessionFailure.StaleVersion);
         var observer = user.LedByPc ? TrapObserver.LedNpc : TrapObserver.FreeNpc;
         var state = TrapState(trapped, baseline);
@@ -93,16 +87,16 @@ public sealed partial class GameSessionOwner
     public int? QueryDisarmScore(SessionNpcSkillUser? user, SessionTrapped trapped, SessionTrapBaseline baseline, int trapDifficulty = 0, int light = SessionPickLockTarget.FullLight)
     {
         ThrowIfDisposed();
-        if (!ValidTrapped(trapped, baseline) || light is < 0 or > SessionPickLockTarget.FullLight || trapDifficulty is < -MaxTrapDifficulty or > MaxTrapDifficulty) return null;
+        if (!ValidDisarm(trapped, baseline, trapDifficulty, light)) return null;
         var request = SkillUserRequest(user, Skill.DisarmTraps);
         return request is null ? null : SkillCheckRules.Score(WithTrapFacts(request, baseline, trapDifficulty, light));
     }
 
     // The request of a user the chooser scores (the hero when null), without the skill's target terms; null when the user cannot be one.
-    private SkillCheckRequest? SkillUserRequest(SessionNpcSkillUser? user, Skill skill)
+    private SkillCheckRequest? SkillUserRequest(SessionNpcSkillUser? user, Skill skill, ItemCondition? used = null)
     {
-        if (user is null) return _hero is null || HeroDead() ? null : HeroSkillRequest(skill, null);
-        return NpcSkillUserFailure(user, out var record, out _) == GameSessionFailure.None ? NpcSkillRequest(user, skill, record, null) : null;
+        if (user is null) return _hero is null || HeroDead() ? null : HeroSkillRequest(skill, used);
+        return NpcSkillUserFailure(user, out var record, out _) == GameSessionFailure.None ? NpcSkillRequest(user, skill, record, used) : null;
     }
 
     // The NPC user's own facts: not the hero, the sheet and modifiers hold and belong to it, its life record resolves and it is alive.

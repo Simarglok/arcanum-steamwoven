@@ -449,7 +449,8 @@ public partial class TerrainViewerApp
     private protected void HandleWorldPulse(IntentFrame intent, bool ownsMenuAnalog)
     {
         if (_worldInputTraceForSelfTest is not null) TraceWorldInput($"Pulse accepted={intent.Accepted} confirm={intent.Confirm}");
-        if (!intent.Accepted) return;
+        if (!intent.Accepted || _pad.Left(intent) is not { } left) return;
+        intent = left;
         // ARC-SCRIPT-3633: no pad or key pulse acts while a change of place waits for its fade-out (the original's fade blocks); the levels were reduced as ever.
         // The bug report, the owner checks, the quit question and the HD pack box own the pad's events: nothing behind them reads its polled levels.
         if (TransitionFadePending || ReportModalOpen || _hdPackProblemPanel is { IsOpen: true }) return;

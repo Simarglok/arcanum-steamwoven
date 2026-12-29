@@ -214,7 +214,7 @@ public partial class TerrainViewerApp
         SyncRestCover();
     }
 
-    // ARC-UI-5434: the cover hid the pointer (nothing else in the viewer changes the mouse mode).
+    // ARC-UI-5434: the cover hides the pointer (SyncPointer, which the canvas of the pad shares).
     private protected bool _restHidesCursor;
 
     /// <summary>How far the rest's cover hides the picture under it (0 clear, 1 black); 0 under an open menu, which stands above the cover.</summary>
@@ -230,7 +230,7 @@ public partial class TerrainViewerApp
         var hide = RestCover >= 1 && !PanelOutsideStackOpen;
         if (hide == _restHidesCursor) return;
         _restHidesCursor = hide;
-        Godot.Input.MouseMode = hide ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;
+        SyncPointer();
     }
 
     private sealed class RestLive(TerrainViewerApp app) : IAreaRestLive

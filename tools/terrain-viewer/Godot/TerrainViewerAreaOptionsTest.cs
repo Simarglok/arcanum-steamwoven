@@ -187,7 +187,7 @@ public partial class ViewerToolsApp
             Require(_gameSettings.Pad == PadScheme.Direct && _gameSettings.Touch == TouchScheme.Off && Controls()[0] == "Controls: A Direct" && Controllers.Settings.Pad == PadScheme.Direct,
                 "Controls: A Direct at once: " + Controls()[0]);
             clock += .3; SyncControllerPrompts();
-            Require(PromptStripForSelfTest == "PlayStation pad - A Direct", "the strip follows the switch: " + PromptStripForSelfTest);
+            Require(PromptStripForSelfTest == "PlayStation pad - A Direct, unfinished", "the strip follows the switch: " + PromptStripForSelfTest);
             panel.ChangeForSelfTest(0, 1);
             Require(_gameSettings.Pad == PadScheme.Pointer && Controls()[0] == "Controls: B Pointer", "B Pointer");
             Hand(new InputEventScreenTouch { Index = 0, Position = new(100, 100), Pressed = true });
