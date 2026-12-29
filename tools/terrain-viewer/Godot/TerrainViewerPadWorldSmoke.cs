@@ -76,6 +76,7 @@ public partial class ViewerToolsApp
                 require(!Heros(false) || PadHudTexts.Contains(" acts", StringComparison.Ordinal) && world.Word is { Acts: false }, $"in the turn of another the HUD says who acts and A does nothing: {PadHudTexts}, {world.Word}");
                 if (Heros(false)) GD.Print($"pad-target another's turn: {PadHudTexts}, {world.Word}");
             }
+            else GD.Print($"pad-target another's turn: not seen, {session.QueryCombatRound()?.Actor} acts");
         }
         finally { if (HeroInCombatMode) ToggleCombatMode(); session.EndCombatRound(session.Version); _turnBasedSetting = turns; }
         for (var i = 0; i < 12; i++) AreaSmokeFrame();
