@@ -41,6 +41,11 @@ public sealed partial class AreaAiHost
     /// </summary>
     private bool FoeBeginsFight(string npc) => MayFoesBegin() && MeansToAttackParty(npc) && MayBeginAfterLeaving(npc, PartySees(npc)) && BeginFight(npc);
 
+    /// <summary>Whether the fight <paramref name="npc"/>'s pass is about to choose against <paramref name="target"/> would begin the round: an item its pass uses at once then waits for its own subturn, where it plays the pass again.</summary>
+    private bool WouldBeginFight(string npc, string target) => MayFoesBegin() && OfParty(target) && PcLeader(npc) != Pc && MayBeginAfterLeaving(npc, PartySees(npc));
+
+    private bool OfParty(string target) => target == Pc || PcLeader(target) == Pc;
+
     /// <summary>The frame's question for every foe: the ways to the fight that ran no pass of the foe (a witness, an ally's call, a script), and a foe that only now comes into sight.</summary>
     private void LookForFoes()
     {
@@ -85,8 +90,7 @@ public sealed partial class AreaAiHost
     private bool MeansToAttackParty(string npc)
     {
         if (npc == Pc || _session.QueryDanger(npc) is not { State: DangerState.CombatFocus, Focus: { } focus }) return false;
-        var target = Id(focus);
-        return (target == Pc || PcLeader(target) == Pc) && PcLeader(npc) != Pc && !Gone(npc) && Active(npc) && Find(npc) is { DontDraw: false, Asleep: false };
+        return OfParty(Id(focus)) && PcLeader(npc) != Pc && !Gone(npc) && Active(npc) && Find(npc) is { DontDraw: false, Asleep: false };
     }
 
     // A foe the hero walked away from begins again once it was out of sight, or where the exit gate would hold the hero (the near area of CombatThreats).
@@ -103,17 +107,28 @@ public sealed partial class AreaAiHost
     private bool PartySees(string foe) => PartyHere().Any(member => (member != Pc || Find(foe) is { } facts && !HeroSeesProwler(foe, facts)) && SeeToward(member, foe).Excess == 0);
 
     // The hero and the critters it leads on this map, those that are alive and conscious.
-    private IEnumerable<string> PartyHere() => Bodies.Where(id => PcLeader(id) == Pc && !Gone(id)).Prepend(Pc).Where(id => Status(id) is { IsDead: false, IsUnconscious: false });
+    private IEnumerable<string> PartyHere() => Bodies.Concat(_ledOut).Distinct(StringComparer.Ordinal).Where(id => PcLeader(id) == Pc && !Gone(id) && Tile(id) is not null).Prepend(Pc).Where(id => Status(id) is { IsDead: false, IsUnconscious: false });
 
-    // The calls of a blow on the hero (PcResponds): the hero enters combat mode, its entry starts the round, and the foe takes the turn. The party's critters outside the scan's square are of the round too.
+    // The calls of a blow on the hero (PcResponds): the hero enters combat mode, its entry starts the round, and the foe takes the turn. The round's first scan finds the foe first, so nobody stands before it and
+    // loses the turn, and it finds the party's critters outside the square too.
     private bool BeginFight(string foe)
     {
-        if (_scene.HeroCombatMode() is not { TurnBased: true, World: not null } || HeroIntoCombatMode() is not { } entry || _session.QueryCombatRound() is null) return false;
+        if (_scene.HeroCombatMode() is not { TurnBased: true, World: { } world } context) return false;
+        var first = new FoeFirstWorld(world, SessionCombatant.Critter(foe), [.. PartyHere().Where(member => member != Pc).Select(SessionCombatant.Critter)], _session.QueryActor().Cell);
+        if (HeroIntoCombatMode(context with { World = first }) is not { } entry || _session.QueryCombatRound() is null) return false;
         _heroFought = true;
         _leftFoes.Clear(); _foeSight.Clear();
-        foreach (var member in PartyHere().ToArray()) JoinRound(member);
         PassTurnToAttacker(foe, entry);
         Trace(foe).Perform = "begins the fight";
         return true;
+    }
+
+    // The world of the round's start: the scan with the beginner before all others and the party whole, each of them on the hero's cell, so within the square. Later rounds scan the world itself.
+    private sealed class FoeFirstWorld(ISessionCombatWorld world, SessionCombatant foe, SessionCombatant[] party, CellCoord hero) : ISessionCombatWorld
+    {
+        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map) =>
+            [new(foe, hero), .. world.ScanCombatants(map).Where(c => c.Combatant != foe && !party.Contains(c.Combatant)), .. party.Select(member => new SessionCombatCandidate(member, hero))];
+
+        public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => world.CombatantFacts(map, entity);
     }
 }

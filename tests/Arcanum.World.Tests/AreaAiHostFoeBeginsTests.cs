@@ -249,22 +249,22 @@ public sealed class AreaAiHostFoeBeginsTests
     }
 
     [TestMethod]
-    public void A_foe_only_a_far_follower_sees_begins_a_round_with_the_hero_and_that_follower_in_it()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_foe_that_attacks_a_follower_outside_the_square_begins_a_round_with_the_hero_and_that_follower_in_it(bool ledOut)
     {
         using var s = Open(b: new(64, 14), bInScan: false, hero: new(5, 60));
         Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.B).Disposition);
+        if (ledOut) s.Host.Reroster([], [s.B]);
         s.Attacks(s.A, s.B);
-        s.Map.Closed = true;
+        // The host holds no sight facts of a follower led out of its NPCs, so there the hero sees the foe.
+        if (ledOut) s.Hero = Near; else s.Map.Closed = true;
         s.Frame(300);
-        Begun(s, s.A, "the follower sees it, the hero does not");
+        Begun(s, s.A, "seen");
         Assert.IsTrue(s.Round!.Participants.Contains(SessionCombatant.Critter(s.B)), "the follower outside the scan's square");
         Assert.IsTrue(s.Round.Participants.Contains(SessionCombatant.Hero));
-        var turns = new List<SessionCombatant>();
-        for (var i = 0; i < 3; i++)
-        {
-            turns.Add(s.Round!.Actor);
-            Assert.AreEqual(GameSessionDisposition.Changed, s.Session.EndCombatTurn(s.Session.Version, s.Round.Actor, s.World).Disposition);
-        }
+        var turns = Turns(s, 3);
+        Assert.AreEqual(SessionCombatant.Critter(s.A), turns[0]);
         CollectionAssert.AreEquivalent(new[] { SessionCombatant.Critter(s.A), SessionCombatant.Critter(s.B), SessionCombatant.Hero }, turns, "each has a turn");
     }
 
@@ -280,6 +280,18 @@ public sealed class AreaAiHostFoeBeginsTests
         s.Frame(1);
         Begun(s, bFirst ? s.B : s.A, "the first");
         Assert.AreEqual(3, s.Round!.Participants.Count);
+        CollectionAssert.AreEqual(new[] { SessionCombatant.Critter(bFirst ? s.B : s.A), SessionCombatant.Critter(bFirst ? s.A : s.B), SessionCombatant.Hero }, Turns(s, 3), "nobody loses its turn in the first round");
+    }
+
+    private static SessionCombatant[] Turns(Stage s, int count)
+    {
+        var turns = new SessionCombatant[count];
+        for (var i = 0; i < count; i++)
+        {
+            turns[i] = s.Round!.Actor;
+            Assert.AreEqual(GameSessionDisposition.Changed, s.Session.EndCombatTurn(s.Session.Version, s.Round.Actor, s.World).Disposition);
+        }
+        return turns;
     }
 
     private static void LeaveByHand(Stage s)

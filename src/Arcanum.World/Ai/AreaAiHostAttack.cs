@@ -336,10 +336,10 @@ public sealed partial class AreaAiHost
 
     // The hero's entry into combat mode (0x4B3F50): the context it ran with, or null without a hero or for one already in the mode. A refused entry (stunned, paralysed) still answers the context on
     // purpose: the caller does not use the entry's result, as the original (ATB7); a refusal starts no round.
-    private SessionCombatModeContext? HeroIntoCombatMode()
+    private SessionCombatModeContext? HeroIntoCombatMode(SessionCombatModeContext? with = null)
     {
         if (_session.QueryHero() is null || _session.QueryCombatMode(SessionCombatant.Hero)) return null;
-        var context = _scene.HeroCombatMode() with { Entry = this };
+        var context = (with ?? _scene.HeroCombatMode()) with { Entry = this };
         WriteCombatMode(Pc, true, context);
         return context;
     }

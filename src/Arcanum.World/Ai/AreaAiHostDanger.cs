@@ -35,7 +35,7 @@ public sealed partial class AreaAiHost
             choice = chosen.Choice;
             Trace(npc).Spell = $"{chosen.Stop} chance={chosen.Chance} spell={choice?.Spell.ToString() ?? "-"} item={choice?.Item ?? chosen.ItemUse?.Entry?.Item ?? "-"} target={choice?.Target ?? "-"}";
             // ARC-WORLD-108: an AI-action item entry is used at once (0x462CC0); the setter then runs without a choice.
-            if (chosen.ItemUse is { } atOnce)
+            if (chosen.ItemUse is { } atOnce && !WouldBeginFight(npc, found))
             {
                 Trace(npc).Item = "fight item";
                 UseItemAtOnce(npc, atOnce);
