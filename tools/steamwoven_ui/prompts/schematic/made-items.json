@@ -1,0 +1,47 @@
+{
+ "note": "ARC-UI-6174: record pictures that show the item their schematic makes, where the original's picture shows another one (docs/ui/schematic-picture-differences.md). Read by schematic_made.py. 'item' and 'layout.picture' are accepted pictures below local/steamwoven-ui; 'places' puts a piece of the layout picture ('from', its pixels; default: all of it) with its centre and height in units of the 295 x 225 record; 'cord' is a line drawn over them (points in units, width); 'shade' darkens parts of the returned drawing (boxes in units); 'tone_art' takes the ink tones of another record.",
+ "companion": "outbox/ARC-UI-4240-r1a/art-536.png",
+ "style": ["picture.inv_mag_hat_scheme", "picture.magic_detector_scheme", "picture.s_vivifier", "picture.perception_booster_scheme", "picture.s_goggled_helmet", "picture.s_electro_armor"],
+ "strokes": "refs-extra/4240/style-pen-wash.png",
+ "records": {
+  "530": {
+   "item": "archive/ARC-UI-6181/final/inventory-4026.png",
+   "places": [{"from": [0, 0, 28, 120], "center": [78, 122], "height": 168}, {"from": [32, 0, 60, 120], "center": [148, 122], "height": 168}, {"from": [66, 0, 96, 120], "center": [218, 122], "height": 168}],
+   "shade": [{"name": "stoppers", "box": [40, 30, 260, 117], "gain": 0.6}],
+   "subject": "Hallucinite, a medicine of the game: THREE loose glass vials of the same make, standing upright side by side, not touching, with empty ground between them.",
+   "details": "Each vial from bottom to top: a tall square-shouldered body of dark thick glass, about two thirds of the height, filled with a dark liquid; one narrow upright light runs along its left edge and a weaker one along its right edge; a short round shoulder; a round neck in two steps, the upper one thinner; a flat cut top. The body is glass: a few quick upright strokes and sharp reflections, through which the darker liquid with its level line is seen; the neck is a dark round stopper of rubber and metal with fine rings of hatching. No holder, no strap, no label, no cork sticking out, no fourth vial."
+  },
+  "533": {
+   "item": "archive/ARC-UI-6192/final/inventory-2077.png",
+   "places": [{"center": [147.5, 112.5], "height": 126}],
+   "subject": "the Regenerative Jacket of the game: a short sleeveless leather corset with crossed straps and round devices, lying empty, without a wearer, seen from the front.",
+   "details": "(1) TWO SHOULDER FLAPS of thick leather that stand out to the left and to the right and end in points at the edges, each with a small round metal disc on a thin bent wire above it. (2) FOUR BROAD LEATHER STRAPS that cross the chest like an X and meet at a ring; each has a square metal buckle beside the ring; the two lower ones run round the sides and hang down as a curved tongue at the left and at the right. (3) THE RING in the middle: a round metal device, a pale thick rim, a dark ring in it and a small round lens in the centre. (4) THE BODY: worn leather panels with seams; below the ring two short horizontal belts one under the other, each with one square buckle. (5) THIN COPPER WIRES in loose loops: three small loops at the upper right beside the strap, one loop at each outer side, two wide loops low on the belts. Dark openings under the shoulder flaps. Leather is creased, scuffed, with short strokes in several directions, never fur; every strap has thickness and a stitched edge; the wires are thin, even and unbroken. No sleeves, no collar, no coat tails, no skirt."
+  },
+  "553": {
+   "item": "archive/ARC-UI-6189/final/paper-2063.png",
+   "places": [{"center": [147.5, 112.5], "height": 212}],
+   "subject": "the Feather-Weight Chain of the game: a light sleeveless body armour, an open irregular net of heavy wire inside a leather edging, lying empty, without a wearer, in a view from the front.",
+   "details": "(1) THE NET: round and oval meshes of different size, each mesh a closed loop of thick round wire with its own light upper left side and dark lower right side, welded to its neighbours; large meshes on the chest at the left, small ones towards the middle and the shoulders. Through the small open holes at the shoulders and the sides the flat ground is seen, exactly where the LAYOUT shows it; the other holes are dark. Never a woven or knitted pattern, never scales. (2) THE EDGING: a smooth rounded leather binding along the wide neck opening and along both arm openings. (3) THREE SHORT LEATHER STRAPS one under the other on the right half of the chest, each with a square metal buckle at its left end and a small metal clip at its right end. (4) THE ROUND PLATE over the belly: a large rounded shield of very fine close mesh with small bright points, with a smooth raised rim all round it. (5) LOW AT THE LEFT two square buckles with two leather straps that hang down and end in small bent hooks; low at the right one more buckle with a strap beside the plate. No sleeves, no collar, no belt, no lacing."
+  },
+  "597": {
+   "item": "archive/ARC-UI-6218/final/inventory-9025.png",
+   "layout": {"picture": "outbox/ARC-UI-4241-t6/art-597.png"},
+   "places": [{"center": [134, 122], "height": 186}],
+   "cord": {"width": 3.4, "lines": [[[114, 41], [117, 24], [132, 12], [150, 8]], [[133, 46], [134, 28], [142, 14], [152, 8]], [[143, 36], [146, 20], [153, 10], [163, 7], [178, 12], [188, 32], [191, 62], [195, 92], [206, 116], [214, 130]]]},
+   "subject": "Dynamite, an item of the game's shop, drawn as a cartoon-like still life: a bundle of three old paper-wrapped round tubes tied with thin string, with one long cord.",
+   "details": "(1) THREE upright round tubes of coarse wrapping paper: one at the left, one in front, one behind the front one, of which only the top and a narrow strip are seen; their top ends are folded and pressed paper with small wrinkles. (2) THE STRING: thin and pale, wound around twice, in curved lines over the left and the front tube. (3) THE CORD: from the middle of each top end rises one short piece of twisted cord; the three pieces lean together above the bundle and go on as ONE long twisted cord that arches to the right and hangs down freely beside the bundle, with a slight S-bend and a cut frayed end. The cord is a real rope with even slanting twists, round and unbroken; it is not lit, no spark, no smoke. The tubes are creased coarse paper: long broken upright strokes, wrinkles, small tears, stains. No label, no letters."
+  },
+  "619": {
+   "item": "archive/ARC-UI-6219/final/inventory-2419.png",
+   "places": [{"center": [152, 113], "height": 212}],
+   "subject": "the Helmet of Vision of the game: an old closed knight's helmet of plate steel with a raised visor, standing empty, without a wearer, turned a little to the left.",
+   "details": "(1) THE SKULL: a high round dome of plate steel with one riveted band over its top from front to back and one down its right side. (2) THE VISOR: a curved steel plate across the forehead, pushed up, with a rim along its upper edge and THREE upright slots at its left half; its lower edge comes forward like a peak. (3) THE FACE OPENING below it: a wide dark hollow, its back wall just to be seen in cross-hatching. (4) THE CHIN PIECE at the lower left of the opening: a low plate with FIVE short upright slots, its upper edge falling to the right. (5) THE PIVOT at the right side: a round steel boss with a short pointed pin. (6) THE COLLAR at the bottom: a wide band all round with a row of small round rivets, a little wider than the helmet. Steel is worn: curved hatching that follows the dome, scratches, dents, broken highlights on the upper left; the bands are darker leather or copper with their rivets. No nose guard, no cheek pieces, no plume."
+  },
+  "709": {
+   "item": "archive/ARC-UI-6218/final/inventory-9139.png",
+   "places": [{"center": [147.5, 113], "height": 212}],
+   "subject": "a gift box with a ribbon and a big bow, which the game calls the Time Bomb because it is a trick present; only the wrapped box is seen.",
+   "details": "(1) THE BOX: a cube in wrapping paper, seen from above at a corner, so that the top, the left front side and the right front side are seen; the right side lies in deep shadow, drawn as dense cross-hatching with the paper's folds just to be read. (2) THE PAPER: slightly creased, folded at the edges, thin fold lines, not wood and no boards. (3) THE RIBBON: one flat band over the top and down the left side, a second one across it and down the right side with a loose end; darker than the paper on the light sides. (4) THE BOW on the middle of the top: six or seven full loops of ribbon round a knot, each loop with its dark inside and a light on its fold. Nothing else: no clock, no wires, no tag, no letters."
+  }
+ }
+}

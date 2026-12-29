@@ -1024,6 +1024,14 @@ How a slice starts a record in `prompts/schematic/records.json`:
 - **Title pages lie on their own paper** (arts 657 to 664, `OWN_PAPER` in `schematic_core.py`, ARC-UI-4241). Their paper differs from the common template, so its spots counted as object and the shape gate failed on a right drawing. For them the original's silhouette is its ink alone: what is darker than the paper by `OWN_PAPER_INK`. No bound of the gate is changed.
 - Plain metal of the original stays plain: no chips, no wood-like grain; springs get even turns with a visible return wire (review of slice #4241). Even slanted hatching over a flat silhouette reads as fur; ask for strokes in several directions.
 
+#### Records that show the made item (ARC-UI-6174)
+
+For a record in the [list of differences](schematic-picture-differences.md) whose drawing the owner replaced, the HD picture shows the item the schematic makes; with the HD option off the original's picture stays. The original cannot be the layout of such a drawing, so `schematic_made.py` has its own way, with the lines of each record in `prompts/schematic/made-items.json` and the common text `made-item.txt`:
+
+- **Layout.** The accepted HD picture of the item is laid into the place of the old drawing at about its size (`places`, in units of the record), in tones of ink and with its dark parts lifted. What the picture lacks is drawn by rule (`cord`).
+- **`inbox --batch NAME --art ART`** asks for one tall picture (3:4) with two cells: above the record on its 4:3 canvas, below an accepted drawing of the same book (the hat of record 536). The references are the layout, the item in colour, a sheet of accepted drawings and the stroke samples. The prompt names the item by its own name and says that it is a drawing for the HD pack of the game. One request a record; a refusal is final and the present picture stays.
+- **`build --record ART=PICTURE.png --out DIR`** takes the upper cell and goes the way of the constructor (cut, fit, recolour with the record's own sepia ink, multiply layer), but fits and checks against the layout: overlap at least 0.85, outline 0.75, shift at most 0.5 unit. The broad shading of the original is left out, because it belongs to another object. `shade` darkens a part that must stay dark (the stoppers of the vials of 530).
+
 #### The pack for another image service (ARC-UI-6178)
 
 The records that Codex moderation refused are drawn in another service, which the owner chooses and runs ([#6178](https://github.com/Simarglok/arcanum-steamwoven/issues/6178)). The final list of 2026-12-27 has 33 records; picture 767 is equal to 622 and takes its result. Art 529 is on the list although an older accepted drawing with known flaws is in the kit.

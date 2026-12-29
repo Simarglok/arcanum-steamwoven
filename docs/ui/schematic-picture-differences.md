@@ -10,7 +10,7 @@ The pictures of the comparison are in the local image archive, not in git: `ARC-
 
 | Art | Schematic | The picture shows | The schematic makes | Difference | How certain |
 | --- | --- | --- | --- | --- | --- |
-| 515 | Illuminated Decoy (5050 of the table) | the Clockwork Decoy | 15176, the Medical Arachnid, with the picture of the folded spider; the same product as schematic 5040 | another item; it looks like a slip in the original's table | first look; to be checked in the game |
+| 515 | Illuminated Decoy (5050 of the table) | the Clockwork Decoy | 15176, the Medical Arachnid, with the picture of the folded spider; the same product as schematic 5040 | another item; a slip in the original's table: its item 15170, Illuminated Decoy, exists, has the decoy's picture and is made by no schematic | read in the table and the texts ([#6636](https://github.com/Simarglok/arcanum-steamwoven/issues/6636)) |
 | 530 | Hallucinite | a holder with a hole and three vials pushed through it | three loose vials | partly: the holder | first look |
 | 533 | Healing Jacket | a long coat with sleeves and a high collar, devices fixed inside | the Regenerative Jacket (`i_regenarmor_m`): a short sleeveless leather corset with crossed straps and round buckles | another item | two looks |
 | 553 | Feather-Weight Chainmail | the Mithril Chainmail, drawn from its paper doll `p_mitheralchain_m`: collar, short sleeve, lacing, five straps, belt | the Feather-Weight Chain (`i_featherweightchain_*`): an open net without sleeves and collar, three straps across, a round plate below | another item | two looks; laid over each other, picture and doll fit in every part |
