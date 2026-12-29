@@ -455,6 +455,55 @@ public sealed class AreaBarterGambleTests
         Assert.AreEqual((original ? 2 : 0, original ? 1 : 0), ((int)(session.QueryRandom().Draws - draws), (int)(session.Version.Revision - revision)));
     }
 
+    // 0x461F80, 0x579840 (ledger R6545-1): the coins' price is 0, so the gate passes them even for a hero whose limit is 0; the count asked moves on a win, and a loss costs nothing.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void The_merchants_coins_are_a_free_bet_in_Original(bool follower)
+    {
+        using var untrained = Session(0, gold: 0);
+        untrained.SelectRules(RuleMode.Original);
+        Assert.IsTrue(Barter(untrained, [], MerchantSkill(3, 0), follower: follower).CheckGamble("coins").Allowed, "a price of 0 passes the limit and the coins test");
+        Assert.AreEqual(GambleRefusal.NoGambler, Barter(untrained, [], null, follower: follower).CheckGamble("coins").Gate.Refusal);
+        Assert.AreEqual(GambleRefusal.HeroSide, Barter(untrained, [], MerchantSkill(3, 0)).CheckGamble(SessionHeroGrid.GoldEntity).Gate.Refusal, "the hero's own coins");
+
+        using var winner = BoltGambler(original: true, wins: true);
+        var changes = new List<int>();
+        var barter = Barter(winner, changes, MerchantSkill(3, 0), follower: follower);
+        var check = barter.CheckGamble("coins");
+        Assert.AreEqual((true, 0, "line8 0"), (check.Allowed, check.Price, check.Text));
+        var stake = barter.AskStake("coins")!;
+        Assert.AreEqual((100, true), (stake.Line.Count, stake.Thrown is not null), "the window asks how many");
+        var won = barter.Gamble("coins", 30, stake.Thrown);
+        Assert.AreEqual((true, true, 0, "line0", 1030, 70), (won.Settled, won.Won, won.Paid, won.Text, winner.QueryGold(), winner.QueryNpcGold("merchant")));
+        CollectionAssert.AreEqual(new[] { GamblingRules.WonReaction(stake.Line.Worth, 30, ReactionRules.Category(50)) }, changes, "the merchant minds the coins it lost");
+        Assert.IsNull(barter.Gamble("coins", 71).Bet, "more than the pile is no bet");
+
+        using var loser = BoltGambler(original: true, wins: false);
+        var kept = new List<int>();
+        var losing = Barter(loser, kept, MerchantSkill(3, 0), follower: follower);
+        var lost = losing.Gamble("coins", 30, losing.AskStake("coins")!.Thrown);
+        Assert.AreEqual((true, false, 0, "line1 0", 1000, 100, 0), (lost.Settled, lost.Won, lost.Paid, lost.Text, loser.QueryGold(), loser.QueryNpcGold("merchant"), kept.Count));
+    }
+
+    [TestMethod]
+    public void The_merchants_coins_are_refused_in_Steamwoven_with_the_line_of_a_thing_it_does_not_sell()
+    {
+        using var session = BoltGambler(original: false, wins: true);
+        var barter = Barter(session, [], MerchantSkill(3, 0));
+        var before = (session.Version, session.QueryGamblingRoll());
+        var own = barter.CheckGamble("coins");
+        Assert.AreEqual((GambleRefusal.Coins, "The merchant does not stake coins."), (own.Gate.Refusal, own.Text), "no voice: the window's own text");
+        Assert.IsTrue(AreaBarter.IsBetFallback(own.Text));
+        var voiced = new AreaBarter(session, new AreaInventoryHost([]), Data(), new AreaBarterMerchant("merchant", "Smith", 100, false, false, Data().BuyList(1), false), () => 50, _ => true, (entity, _) => entity,
+            () => MerchantSkill(3, 0), Line) { Lines = new((first, _) => $"range{first}", _ => null, () => true) };
+        Assert.AreEqual((GambleRefusal.Coins, $"range{TradeLineRules.BuyRefused}"), (voiced.CheckGamble("coins").Gate.Refusal, voiced.CheckGamble("coins").Text));
+        Assert.AreEqual("line9", Barter(session, [], null).CheckGamble("coins").Text, "a merchant that does not gamble says so first");
+        Assert.IsNull(barter.AskStake("coins"));
+        Assert.IsNull(barter.Gamble("coins", 30).Bet);
+        Assert.AreEqual((before, 1000, 100), ((session.Version, session.QueryGamblingRoll()), session.QueryGold(), session.QueryNpcGold("merchant")));
+    }
+
     [TestMethod]
     public void A_refused_gate_runs_nothing_and_says_nothing()
     {

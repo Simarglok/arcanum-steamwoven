@@ -113,11 +113,8 @@ public partial class TerrainViewerApp
 
         public bool WindowOpen => app.InventoryOpen && app.InventoryActive;
         public void CloseWindow() => app.EndInventory();
-        public void WindowStatus(string text)
-        {
-            app._inventoryStatus = text;
-            app._inventoryPanel!.Render(app.InventoryView(app._inventoryPanel.Holder), text);
-        }
+        public void OpenWindow() => app.OpenInventory();
+        public void WindowStatus(string text) => app.TellItemUse(text);
         public bool OpenCursor(bool overInventory)
         {
             if (!app.OpenTargetMode(InterfaceMode.ItemTarget, _ => app.ClearItemTarget(), overInventory)) return false;
@@ -146,12 +143,7 @@ public partial class TerrainViewerApp
         public void ResumeLoadedRound() => app.ResumeLoadedRound();
         public void HealShown(string message)
         {
-            if (app.InventoryOpen && app.InventoryActive)
-            {
-                var holder = app._inventoryPanel!.Holder;
-                app._inventoryStatus = message;
-                app._inventoryPanel.Render(app.InventoryView(holder), message);
-            }
+            app.TellItemUse(message);
             app.RefreshReadyStatus();
         }
 

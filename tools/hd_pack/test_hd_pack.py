@@ -1309,6 +1309,27 @@ class ItemPictureTests(BitmapPackFixture):
         self.picture("inventory-75.png", 8, 12, "inventory-74.png")
         self.assertEqual(len(self.items()), 2)
 
+    def test_the_missing_pictures_are_named_by_the_files_content(self):
+        exceptions = self.tmp / "exceptions.tsv"
+        exceptions.write_text("set\tnumber\treason\ninventory\t2\trefused\ninventory\t3\tnot asked\n")
+        rows = [("1", "a.art", "draw", "0,1"), ("2", "b.art", "draw", "0"), ("3", "c.art", "same", "0"), ("4", "d.art", "none", "-"), ("5", "gone.art", "draw", "0")]
+        self.table.write_text("set\tnumber\tfile\tmake\tpalettes_used\n" + "".join(f"inventory\t{n}\t{f}\t{m}\t{p}\n" for n, f, m, p in rows))
+        files = {"a.art": b"a", "b.art": b"b", "c.art": b"a", "d.art": b"d"}      # c is a under another name: one picture for both
+        manifest = {"entries": [{"kind": "sprite", "art": {"sha256": hashlib.sha256(b"a").hexdigest()}, "palette": 0}, {"kind": "font"}]}
+        missing, stale, wanted = hp.missing_items(manifest, files.get, self.table, exceptions)
+        self.assertEqual([(m["number"], m["palette"], m["in_game"], m["reason"]) for m in missing], [("1", 1, True, None), ("2", 0, True, "refused"), ("5", 0, False, None)])
+        self.assertEqual((stale, wanted), (["inventory 3"], 5))
+
+    def test_every_exception_is_a_used_row_with_a_reason(self):
+        read = lambda path: [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines()]
+        head, *rows = read(hp.REPO / "docs/ui/item-pictures.tsv")
+        used = {(r[head.index("set")], r[head.index("number")]) for r in rows if r[head.index("make")] != "none"}
+        head, *known = read(hp.ITEM_EXCEPTIONS)
+        self.assertEqual(head, ["set", "number", "reason"])
+        for group, number, reason in known:
+            self.assertIn((group, number), used)
+            self.assertTrue(reason.strip())
+
     def test_items_plan_writes_only_a_plan_under_local(self):
         hp.ITEM_TABLE = self.table
         self.picture("inventory-74.png", 8, 12)

@@ -424,19 +424,22 @@ public partial class TerrainViewerApp
                // the hero's doll toggle is set.
                HeroRatings = _combatHost?.HeroDollRatings(_areaSession!) };
 
+    /// <summary>The words of an item's use: in the window when it is open, else (a quick slot) on the map's status line.</summary>
+    private void TellItemUse(string message)
+    {
+        _inventoryStatus = message;
+        if (InventoryOpen) _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), message);
+        else { _portalNotice = message; RefreshAreaStatus(); }
+    }
+
     private void HealCritter(string item, string target, bool charged = false) => ItemAimHost.HealCritter(item, target, charged);
 
     /// <summary>ARC-SKILLS-006: lockpicks chosen in the window: it closes and the next left press on a door or window picks its
     /// lock (the original's use of lockpicks on an object, 0x571CB0); a press elsewhere cancels.</summary>
     private protected void ArmLockpick(string item)
     {
-        if (!InventoryOpen || !InventoryActive) return;
-        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null)
-        {
-            _inventoryStatus = "not used: not lockpicks the hero holds";
-            _inventoryPanel!.Render(InventoryView(_inventoryPanel.Holder), _inventoryStatus);
-            return;
-        }
+        if (!InventoryActive) return;
+        if (_inventoryHost!.Lockpick(_areaSession!, item, _areaKitLockpicks) is null) { TellItemUse("not used: not lockpicks the hero holds"); return; }
         // ARC-DEV-110 (MIG16 S3): the lockpicks are the item target mode (16). The original's opener (0x571AA0) closes the inventory
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).

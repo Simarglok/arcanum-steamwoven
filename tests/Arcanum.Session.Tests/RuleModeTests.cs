@@ -185,6 +185,9 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Interface.WideWordBlanksWrittenText);
         Assert.IsTrue(GameRules.Original.Interface.HotkeyLampNeverLit);
         Assert.IsFalse(GameRules.Steamwoven.Interface.HotkeyLampNeverLit);
+        // HK16, IA4: a quick slot's click asks for no turn, and its item for the pack opens no pack, in the original only.
+        Assert.IsTrue(GameRules.Original.Interface is { QuickSlotClickIgnoresTurn: true, QuickSlotPackTargetUnseen: true });
+        Assert.IsTrue(GameRules.Steamwoven.Interface is { QuickSlotClickIgnoresTurn: false, QuickSlotPackTargetUnseen: false });
         // ARC-MAGIC-5564: the original refuses a cast for too few action points without a word; the line is a Steamwoven addition.
         Assert.IsTrue(GameRules.Original.Interface.CastActionPointRefusalSilent);
         Assert.IsFalse(GameRules.Steamwoven.Interface.CastActionPointRefusalSilent);

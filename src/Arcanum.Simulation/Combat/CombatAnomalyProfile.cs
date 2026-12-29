@@ -278,6 +278,12 @@ public sealed record CombatAnomalyProfile
     public bool ShotStrikesGoneTarget { get; init; }
 
     /// <summary>
+    /// The damage step of a hit whose own scripts (7, 34, 26) killed, destroyed or transformed the struck object still runs that object's taking-damage script (23), since its dead and destroyed tests come after the call (ledger R6517-3,
+    /// 0x4B4390). Steamwoven asks a gone object nothing. Doubtful behaviour (owner rule 2026-12-27).
+    /// </summary>
+    public bool GoneTargetAsksDamageScript { get; init; }
+
+    /// <summary>
     /// The original's attack ends at once when something stands in the line of an attacker already beside its target (a wall at a corner, a critter on the tile the line crosses): its path test counts no step onto the
     /// target, so none is left, and nothing in the AI notices, so the attacker stands there and starts the same attack at every pass (ledger R6288-1 and R6288-2, 0x4294F0 and 0x426560). Original keeps it; Steamwoven walks to the
     /// nearest free cell beside the target with a clear line and strikes. The owner's rule for original bugs of 2026-10-28. Read when an attack path is planned and when an approach has arrived.
@@ -377,6 +383,7 @@ public sealed record CombatAnomalyProfile
         TurningTickKeepsStepping = true,
         ActionFramePastLastNeverHits = true,
         ShotStrikesGoneTarget = true,
+        GoneTargetAsksDamageScript = true,
         BlockedAttackerStandsStill = true,
         RefusedApproachEndsTurn = true,
         OrderedAttackOnUnbreakableNeverEnds = true,

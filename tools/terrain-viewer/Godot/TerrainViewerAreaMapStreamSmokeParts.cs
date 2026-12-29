@@ -175,6 +175,7 @@ public partial class ViewerToolsApp
         "item-aim",
         "disarm",
         "eat-food",
+        "slot-use",
         "trait-body",
         "weapon-art",
         "movies",

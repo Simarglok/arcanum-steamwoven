@@ -41,7 +41,7 @@ LOOKUPS = (
         r"Target|NpcItems|NpcItemFields|NpcItemSpells|NpcHolder|HeldItemFields)\((?:\w+, )?(?:" + _SHOWN + r"|map\.RuntimeMap|runtimeMap|map(?!\w|\.))")),
     ("scene-npc", re.compile(r"[sS]cene\.Npcs\.(?:FirstOrDefault|Any|SingleOrDefault)\(")),
     ("snapshot-by-entity", re.compile(r"[sS]napshot\.Objects\.(?:First|FirstOrDefault|Single|SingleOrDefault)\([^;]*EntityId\(")),
-    ("actor-seed", re.compile(r"Seeds(?:\.TryGetValue\(|\[)(?:_actor\.Map|map|runMap|home)\b")),
+    ("actor-seed", re.compile(r"Seeds(?:\.TryGetValue\(|\[)(?:_actor\.Map|_core\.Actor\.Map|map|runMap|home)\b")),
     # Any record of an entity asked under a named map: right only when the map is the home or the caller compares it with one.
     ("record-of-map", re.compile(r"QueryMapChange\([^;]*?(?:ForEntity\(|MapKey\(|HomeKey\(|Placement\.Key\(|SessionNpcName\.Key\(|(?<![\w.])Key\()")),
     ("actor-record", re.compile(r"_maps\.Get\((?:new SessionMapId\(_actor|_actor\.Map)")),
