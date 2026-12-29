@@ -43,7 +43,7 @@ public sealed class PadBagPageTests
         public HashSet<string> Fitting { get; } = [];
         public HashSet<string> Silent { get; } = [];
         public SessionRepairForecast? Forecast { get; set; } = new(GameSessionFailure.None, ItemRepairStatus.Repaired, 12, 3);
-        public SessionDollRatings? Ratings { get; set; }
+        public SessionDollRatings? Ratings { get; set; } = new(8, 10, false);
         public int Gold { get; set; } = 120;
         public bool Choosing;
 
@@ -63,7 +63,7 @@ public sealed class PadBagPageTests
         public AreaItemDescription? Describe(string item, bool focused)
         {
             if (focused && (Looked.Count == 0 || Looked[^1] != item)) Looked.Add(item);
-            return Silent.Contains(item) && focused ? null : new(null, "The " + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone") };
+            return Silent.Contains(item) && focused ? null : new(null, "The " + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
         }
         public AreaItemUseFacts? UseFacts(string item) => Of(item) is { } thing ? new(item, (int)thing.Type, thing.Flags, 0, false, thing.Slots.Length > 0) : null;
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
@@ -120,7 +120,7 @@ public sealed class PadBagPageTests
         Assert.AreEqual("dagger", The(page, "worn Weapon").Picture);
         Assert.IsFalse(page.Elements().Any(element => element.List is not null), "the bag is no list");
         var carried = string.Join("|", page.Elements().Where(element => element.Id.StartsWith("carried", StringComparison.Ordinal)).Select(element => element.Text));
-        Assert.AreEqual("Gold 120, arrows 30, bullets 0|Charges 0, fuel 0|Speed: 9", carried);
+        Assert.AreEqual("Gold 120, arrows 30, bullets 0|Charges 0, fuel 0|Speed: 9|Damage 8, armour 10", carried);
         Assert.IsFalse(page.Elements().Any(element => element.Id != "grid" && element.Box.Y < PadBagPage.FreeRow.Bottom && element.Box.Bottom > PadBagPage.FreeRow.Y && element.Box.X < PadBagPage.FreeRow.Right), "the row for the button of sorting is free");
     }
 
@@ -205,6 +205,7 @@ public sealed class PadBagPageTests
         bag.Ratings = new(1, 1, true) { WeaponMinimumStrength = 14 };
         Go(stack, pad, "worn Weapon");
         Assert.AreEqual("The dagger", The(page, "name").Text);
+        Assert.AreEqual("D: 1-6\nSpeed: 5\nWeight: 40 stone\nCondition: 7/9", The(page, "lines").Text);
         Go(stack, pad, "worn Boots");
         Assert.IsFalse(page.Elements().Any(element => element.Id == "name"));
     }

@@ -123,12 +123,9 @@ public partial class ViewerToolsApp
     private async Task PadBagChoiceAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
         var session = _areaSession!;
-        if (session.QueryEquipment().Worn.FirstOrDefault() is not { } wand) { require(false, "a worn thing to be the wand"); return; }
-        var complexity = Math.Clamp(2 - (SpellCasterNow()?.Facts(SessionSpellCaster.Hero)?.Aptitude ?? 0), 2, EquipmentLimits.MaxMagnitude);
-        _lentItemSpellsForSelfTest = new(wand.Entity, SessionSpellCaster.Hero, 14, [9, 10000, 10000, 10000, 10000], -1, complexity, ItemSpellPaneRules.IdentifiedFlag); _weaponPaneCache = null;
-        try
+        await PadLendWandAsync(async wand =>
         {
-            ActivateSpell(9, wand.Entity); await frames(3);
+            ActivateSpell(9, wand); await frames(3);
             var layers = _pad.Layers;
             require(layers.Top.Layer.Id == PadPages.BagChoice && _pad.Canvas is { Visible: true }, $"{look}: the bag asks for a thing: {StackText()} {_spellNotice}");
             var lit = layers.Top.Elements().Where(element => element.TakesFocus).Select(element => element.Picture!).ToArray();
@@ -139,10 +136,20 @@ public partial class ViewerToolsApp
             await press(JoyButton.A);
             require(_spellCasts == casts + 1, $"{look}: A gives the thing to the spell: {_spellNotice}");
             CancelSpellCast("pad smoke"); await frames(2);
-            if (!AnyWindowOpen) { ActivateSpell(9, wand.Entity); await frames(3); }
+            if (!AnyWindowOpen) { ActivateSpell(9, wand); await frames(3); }
             await press(JoyButton.B);
             require(_spellTargeting is null && !AnyWindowOpen && layers.Top.Layer.Id == PadLayer.World, $"{look}: B drops the choice: {StackText()}");
-        }
+        }, require);
+    }
+
+    // A worn thing gives the spell that identifies while the act runs.
+    private async Task PadLendWandAsync(Func<string, Task> act, Action<bool, string> require)
+    {
+        var worn = _areaSession!.QueryEquipment().Worn.FirstOrDefault();
+        require(worn is not null, "a worn thing to be the wand");
+        var complexity = Math.Clamp(2 - (SpellCasterNow()?.Facts(SessionSpellCaster.Hero)?.Aptitude ?? 0), 2, EquipmentLimits.MaxMagnitude);
+        _lentItemSpellsForSelfTest = new(worn!.Entity, SessionSpellCaster.Hero, 14, [9, 10000, 10000, 10000, 10000], -1, complexity, ItemSpellPaneRules.IdentifiedFlag); _weaponPaneCache = null;
+        try { await act(worn.Entity); }
         finally { _lentItemSpellsForSelfTest = null; _weaponPaneCache = null; }
     }
 
@@ -154,17 +161,20 @@ public partial class ViewerToolsApp
         await PadGoToAsync(PadTab.Inventory, require, press);
         // frames: the pictures of the pack are decoded off the main thread
         await frames(120);
+        // Another weapon is worn, for the lines side by side.
+        if (_inventoryPanel!.CurrentView!.Pc.FirstOrDefault(line => line.WearSlots is [EquipmentSlot.Weapon] && line.Entity != things["weapon"]) is { } other) WearItem(other.Entity, EquipmentSlot.Weapon);
         await Go("bag " + things["weapon"]); await save("bag");
         await PadTriggerAsync(JoyAxis.TriggerRight, frames); await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("bag " + things["ring"]); await save("bag-filter");
         await press(JoyButton.A); await save("bag-hand"); await press(JoyButton.B);
         await PadTriggerAsync(JoyAxis.TriggerLeft, frames); await PadTriggerAsync(JoyAxis.TriggerLeft, frames);
         var baseline = _inventoryHost!.RepairBaseline(session, things["weapon"], _areaKitDurability)!.Value;
-        session.DamageItem(session.Version, things["weapon"], baseline, 1); _inventoryPanel!.Render(InventoryView(null), "");
+        session.DamageItem(session.Version, things["weapon"], baseline, 1); _inventoryPanel.Render(InventoryView(null), "");
         await Go("bag " + things["weapon"]); await press(JoyButton.X); await save("bag-menu"); await press(JoyButton.B);
         await Go("worn Armor"); await save("bag-body");
         await mouse(); await frames(2); await save("bag-mouse");
         await press(JoyButton.LeftStick); await press(JoyButton.B);
+        await PadLendWandAsync(async wand => { ActivateSpell(9, wand); await frames(3); await save("bag-choice"); await press(JoyButton.B); }, require);
         foreach (var item in things.Values) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
         _padBagThings = null;
     }

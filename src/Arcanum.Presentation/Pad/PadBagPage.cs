@@ -173,7 +173,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         ? [new("which", PadElementKind.Title, new(Left, 96, 1728, 56), "Choose a thing", 34)]
         : frame.Elements(PadTab.Inventory, [.. Filters.Select((filter, i) => $"{filter.Name} {view.Grid.Count(thing => Lit(thing.Entity, i))}")], _filter);
 
-    // Gold and ammunition, load and speed, as the lines under the original's bag.
+    // Gold and ammunition, load and speed, and the two ratings, as the original's window has them.
     private IEnumerable<PadElement> Carried(AreaInventoryView view)
     {
         var lines = bag.Texts.Lines(view.Carry, view.Speed);
@@ -181,9 +181,10 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         string[] rows =
         [
             string.Create(CultureInfo.InvariantCulture, $"Gold {view.Gold}, arrows {Ammo(0)}, bullets {Ammo(1)}"), string.Create(CultureInfo.InvariantCulture, $"Charges {Ammo(2)}, fuel {Ammo(3)}"),
-            .. lines, .. view.Unplaced.Count > 0 ? ["No room in the bag: " + string.Join(", ", view.Unplaced)] : Array.Empty<string>(),
+            .. lines, view.HeroRatings is { } ratings ? string.Create(CultureInfo.InvariantCulture, $"Damage {ratings.Damage}, armour {ratings.Armour}") : string.Empty,
+            .. view.Unplaced.Count > 0 ? ["No room in the bag: " + string.Join(", ", view.Unplaced)] : Array.Empty<string>(),
         ];
-        return rows.Where(row => row.Length > 0).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 722 + i * 27, FreeRow.Width, 26), row, Small));
+        return rows.Where(row => row.Length > 0).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(Left, 718 + i * 24, FreeRow.Width, 26), row, Small));
     }
 
     private IEnumerable<PadElement> Details(AreaInventoryView view, string item)
@@ -230,7 +231,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
     {
         var lines = told?.Lines ?? AreaItemLines.Empty;
         var heavy = view.HeroRatings is { WeaponTooHeavy: true } ratings && view.Doll.Any(slot => slot.Slot == EquipmentSlot.Weapon && slot.Entity == item) ? bag.Texts.MinimumStrength(ratings.WeaponMinimumStrength) : string.Empty;
-        return string.Join("\n", new[] { lines.Second, lines.Speed, lines.Third, lines.ThirdRight, lines.Weight, lines.HitPoints, heavy }.Where(line => line.Length > 0));
+        return string.Join("\n", new[] { lines.Second, lines.Speed, lines.Third, lines.ThirdRight, lines.Weight, lines.HitPoints.Length > 0 ? "Condition: " + lines.HitPoints : string.Empty, heavy }.Where(line => line.Length > 0));
     }
 
     // What A does with the thing at an element, and its word; null when the game has no one act for it.
