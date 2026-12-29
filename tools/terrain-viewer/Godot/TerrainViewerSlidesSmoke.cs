@@ -3,6 +3,7 @@ using Arcanum.Presentation.Movies;
 using Arcanum.Scripting.GlobalFlags;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.TerrainViewer.Core;
 using Arcanum.World;
 using Godot;
 
@@ -12,7 +13,7 @@ public partial class ViewerToolsApp
 {
     private const string SlidesCode = "ARC-RENDER-1879";
 
-    // ARC-RENDER-1879 native observation (stage "slides", map mode on the start map with --main-menu true; wall clock; ffmpeg for the movies, without it the
+    // ARC-RENDER-1879 native observation (stage "slides", map mode on the start map with --main-menu true; ffmpeg for the movies, without it the
     // movies are passed over and said so): the ending path of the original from Kerghan's death to the end of the game, on the installed data. After a new game
     // from the menu the installed dying script of Kerghan (2863: movies 2 and 5, then end game 132) runs through the use-script host (a row standing for Kerghan on
     // the shown map, the dying run the kill makes); its two movies play from the installed table through the real decoder, covering the game with the clocks standing
@@ -23,6 +24,8 @@ public partial class ViewerToolsApp
     // game) with global flag 2053, which script 997 answers with slide 3 alone (used with the item named 6711 that the script tests its extra object for), and the end game asked for with flag 2632 (slide 1) and with flag 2050 (slide 4), each with the installed picture,
     // fades and voice, the reset and the menu fade-in as above. ARC-RENDER-2660: a fifth ending walks the chain under script 2928 (quest 1058 completed and flag 1016: slides 6, 10, 20, 33, 39, 44) from Kerghan's second dying script 3061; the other chain rows stay pinned by the opt-in test AreaEndingQueuesRealDataTests.
     // ARC_AREA_SLIDES_CAPTURE=FOLDER saves a frame of each movie, each slide and the reopened menu as PNG for the graphics report (original art: keep it out of git).
+    // ARC-DEV-6667: the show's waits are bounded by the frames' time, on which the show runs (FrameTimeWait), and the length of the fades is measured in it. ARC_AREA_SLIDES_PLANT=slow makes
+    // every frame of the stage take 500 ms more (it must still pass), ARC_AREA_SLIDES_PLANT=stop stops the viewer's own frame, and with it the show's tick, once the first slide fades in (it must fail in SlideIn).
     private async Task RunAreaSlidesSmokeAsync()
     {
         static void Require(bool value, string why) { if (!value) { GD.Print($"{SlidesCode} slides smoke FAIL " + why); throw new InvalidOperationException($"{SlidesCode} slides smoke: " + why); } }
@@ -31,26 +34,33 @@ public partial class ViewerToolsApp
         var (forTest, pathFor, tableFor, sourceFor, startupDone) = (_moviesForSelfTest, _moviePathForSelfTest, _movieTableForSelfTest, _movieSourceForSelfTest, _startupMoviesDone);
         var heroDeathTest = _heroDeathForSelfTest;
         var capture = System.Environment.GetEnvironmentVariable("ARC_AREA_SLIDES_CAPTURE") is { Length: > 0 } folder ? folder : null;
+        var plant = System.Environment.GetEnvironmentVariable("ARC_AREA_SLIDES_PLANT") ?? "";
         if (capture is not null) System.IO.Directory.CreateDirectory(capture);
         try
         {
+            Require(plant is "" or "slow" or "stop", "ARC_AREA_SLIDES_PLANT is slow or stop: " + plant);
             async Task Frames(int count)
             {
                 for (var i = 0; i < count; i++)
                 {
+                    if (plant == "slow") System.Threading.Thread.Sleep(500);
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 }
             }
-            async Task<long> Until(Func<bool> done, int seconds, string what)
+            // The frame time (ms) until `done`: the show's timers run on it, and GetProcessDeltaTime is what the frame just drawn gave them.
+            async Task<double> Until(Func<bool> done, int seconds, string what)
             {
-                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var clock = System.Diagnostics.Stopwatch.StartNew(); var wait = new FrameTimeWait(seconds * 1000d);
+                string Passed() => wait.Passed(clock.Elapsed.TotalMilliseconds);
                 while (!done())
                 {
-                    Require(clock.Elapsed.TotalSeconds < seconds, $"{what} within {seconds} s (death stage {_heroDeath.Stage} {_heroDeath.Kind}, {_heroDeathStatus}; movie covering {MovieCovering})");
+                    Require(wait.MayGoOn(clock.Elapsed.TotalMilliseconds), $"{what} within {seconds} s of frame time (death stage {_heroDeath.Stage} {_heroDeath.Kind}, {_heroDeathStatus}; movie covering {MovieCovering}; {Passed()})");
                     await Frames(1);
+                    wait.Frame(GetProcessDeltaTime() * 1000);
                 }
-                return clock.ElapsedMilliseconds;
+                GD.Print($"ARC-DEV-6667 slides smoke wait: {what}: {Passed()}");
+                return wait.FrameMs;
             }
             void Key(Key key, char unicode = '\0')
             {
@@ -149,7 +159,7 @@ public partial class ViewerToolsApp
             }
 
             // The show: the screen fades to black, then the queue of script 997 plays slide by slide; then the game resets to the start map with a fresh session and the main menu reopens and fades in.
-            async Task<(long WaitMs, List<(int Id, string Image, Vector2I Size, bool Voice, long InMs, long OutMs)> Shown)> Show(GameSessionOwner game, AreaSlideScriptResult expected, string label)
+            async Task<(double WaitMs, List<(int Id, string Image, Vector2I Size, bool Voice, double InMs, double OutMs)> Shown)> Show(GameSessionOwner game, AreaSlideScriptResult expected, string label)
             {
                 Require(_heroDeath.Kind == AreaSlideKind.EndGame && _heroDeath.Stage is AreaDeathStage.Waiting or AreaDeathStage.FadeOut && !_endGameAsked && !MovieCovering, $"{label}: the end game began after the movies ({_heroDeath.Kind} {_heroDeath.Stage})");
                 var waitMs = await Until(() => _heroDeath.Stage == AreaDeathStage.FadeOut || _heroDeath.Stage == AreaDeathStage.SlideIn, 5, $"{label}: the screen fades to black");
@@ -159,7 +169,7 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < 6; i++) TickAreaClock(80_000_000L + i * 250);
                 Require(!game.QueryClockSnapshot().PauseDisposition.Paused && game.QueryClockSnapshot().GameTimestampMs == gameShow && game.QueryFrameClocks().RealMs == realShow && _frameTap is { Flags.Frozen: true },
                     $"{label}: the cover is a frozen frame: no clock moved and no pause was raised");
-                var shown = new List<(int Id, string Image, Vector2I Size, bool Voice, long InMs, long OutMs)>();
+                var shown = new List<(int Id, string Image, Vector2I Size, bool Voice, double InMs, double OutMs)>();
                 var lastIndex = -1;
                 while (true)
                 {
@@ -170,6 +180,7 @@ public partial class ViewerToolsApp
                     Require(_heroDeathPanel is { PictureShown: true } && _deathMusic is not null, $"{label}: slide {slide.Id}: its picture is on the screen and the slides' music plays");
                     var size = _heroDeathPanel!.PictureSizeForSelfTest() ?? Vector2I.Zero;
                     Require(size.X > 0 && size.Y > 0, $"{label}: slide {slide.Id}: the installed picture {slide.Image} was read ({size})");
+                    if (plant == "stop") SetProcess(false);
                     var inMs = await Until(() => _heroDeath.Stage == AreaDeathStage.Slide, 6, $"{label}: slide {slide.Id} faded in");
                     Require(_heroDeathPanel!.Veil == 0, $"{label}: slide {slide.Id}: clear after the fade in");
                     var voice = _deathVoice is { } handle && _audio?.Volume(handle) is not null;
@@ -182,8 +193,8 @@ public partial class ViewerToolsApp
                 var expectedShown = expected.Slides.Count(id => table.Pair(id) is not null);
                 Require(shown.Count == expectedShown && shown.Select(slide => slide.Id).SequenceEqual(expected.Slides.Where(id => table.Pair(id) is not null)),
                     $"{label}: every queued slide showed in order ({shown.Count} of {expectedShown})");
-                Require(shown.All(slide => slide.Voice && slide.OutMs >= AreaHeroDeath.FadeTime - 700), $"{label}: each slide's voice started and each slide faded out over about 2 s (" + string.Join(", ", shown.Select(slide => $"{slide.Id}: voice {slide.Voice}, out {slide.OutMs} ms")) + ")");
-                Require(shown.All(slide => slide.InMs >= AreaHeroDeath.FadeTime - 700), $"{label}: each slide faded in over about 2 s (" + string.Join(", ", shown.Select(slide => $"{slide.Id}: {slide.InMs} ms")) + ")");
+                Require(shown.All(slide => slide.Voice && slide.OutMs >= AreaHeroDeath.FadeTime - 700), $"{label}: each slide's voice started and each slide faded out over about 2 s of frame time (" + string.Join(", ", shown.Select(slide => $"{slide.Id}: voice {slide.Voice}, out {slide.OutMs:0} ms")) + ")");
+                Require(shown.All(slide => slide.InMs >= AreaHeroDeath.FadeTime - 700), $"{label}: each slide faded in over about 2 s of frame time (" + string.Join(", ", shown.Select(slide => $"{slide.Id}: {slide.InMs:0} ms")) + ")");
                 Require(_heroDeath.Kind == AreaSlideKind.EndGame && _heroDeath.Shown == shown.Count, $"{label}: the show counted its slides ({_heroDeath.Shown})");
 
                 // The reset: the start map loads again with a fresh session without a hero, and the main menu reopens and fades in.
@@ -275,13 +286,14 @@ public partial class ViewerToolsApp
             endings.Add(new { Name = "dying-3061-quest-1058-flag-1016", Queue = expected4.Slides, Slides = shown4.Select(slide => slide.Id) });
             GD.Print("ARC-RENDER-1879 native-smoke slides PASS " + System.Text.Json.JsonSerializer.Serialize(new
             {
-                Start = start, Movies = movies, Mode = !movies ? "passed-over" : full ? "full" : "skip", MovieFrames = frameSizes.Select(size => size.ToString()), Queue = expected.Slides, EndGameWaitMs = waitMs,
-                Slides = shown.Select(slide => new { slide.Id, slide.Image, Size = slide.Size.ToString(), slide.Voice, slide.InMs, slide.OutMs }),
+                Start = start, Movies = movies, Mode = !movies ? "passed-over" : full ? "full" : "skip", MovieFrames = frameSizes.Select(size => size.ToString()), Queue = expected.Slides, EndGameWaitMs = Math.Round(waitMs),
+                Slides = shown.Select(slide => new { slide.Id, slide.Image, Size = slide.Size.ToString(), slide.Voice, InMs = Math.Round(slide.InMs), OutMs = Math.Round(slide.OutMs) }),
                 Endings = endings,
             }));
         }
         finally
         {
+            if (plant == "stop") SetProcess(true);
             if (HeroDeathCovering) { GD.Print($"{SlidesCode} slides smoke: dropped a show at stage {_heroDeath.Stage}"); StopHeroDeath(); }
             AbortMovies();
             _heroDeathForSelfTest = heroDeathTest;
