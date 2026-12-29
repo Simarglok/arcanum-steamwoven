@@ -18,7 +18,7 @@ public interface IPadWorldHost
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
-public sealed class PadWorldPage(IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : PadOriginalPage(PadLayer.World, null, null,
+public sealed class PadWorldPage(IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : PadOriginalPage(PadLayer.World, null, null, null,
     PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true },
     PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
     PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true })

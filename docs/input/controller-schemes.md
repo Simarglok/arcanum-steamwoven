@@ -417,6 +417,21 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
 - **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt. The other buttons of the world still go to the original; a new action of the world is a row there.
 
+#### The pages, the list, the quantity box, the logbook (ARC-GPAD-6603)
+
+- **The frame** (`PadPageFrame`): Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate. View opens the last page that was open, LB and RB go round through all eight, View and B lead back to the world. Which page is open is told by the interface's mode stack; the frame remembers the last one and,
+  since the pane of spells is no mode, that the pad opened it as a page. A pane opened with the mouse is no page.
+- **Opening** goes through the function of the bar button or key (`ViewerPadPages.Open`), so refusals, sounds and scripts are the game's. A page that refuses is told beside the prompts for five seconds, in the words of the game's own message where it posts one, and the frame goes on to the next. When all others refuse, the page that was open is opened again (when it now refuses too, the world is left with the notice). In the turn of another no page opens and the open one stays, as with the keys; the quantity box then takes no press either. The map waits
+  for the hero to end the step, as with its key: the world stands there until it opens by itself.
+- **A page that is not built** shows the original's window (for Spells the pane in the lower strip); the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
+  buttons stand at the tabs, so `PadLayer.Unnamed` keeps them out of the prompts.
+- **The list** (`PadList`): rows of 60 units, scrolled with the focus; rows out of sight are elements too (`PadElement.Hidden`). It goes round at a press, not while a direction is held; an empty one says so in a row that has the focus. The row chosen last stays marked while the focus is beside the list. A row of a thing carries its picture
+  (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
+- **The quantity box** (`PadAmountPage`) answers the game's own question (interface mode 13, `QuantityBar`) over any window that asks: left and right by one, up and down by ten, Y all, from 0 to the pile. It opens on 0, as the game's does. A page starts the move, nothing more.
+- **The logbook** (`PadLogbookPage`): the seven parts of `AreaLogbook` and the last ten messages, the newest first. Order, colours and struck lines are those of `AreaLogbook`; beside each colour or line stands the quest's state or a word ("blessing", "curse", "settled", "healed"). The page and the original's book have one open part.
+- **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
+
 ## 5. Test protocol (human test)
 
 **Devices.** P: Mac + Xbox Series pad (owner's) — schemes A, B. H: Steam Deck — schemes A, B, C

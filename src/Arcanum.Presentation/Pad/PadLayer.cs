@@ -44,6 +44,9 @@ public sealed class PadLayer
     /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
     public bool MenuActs { get; init; } = true;
 
+    /// <summary>The rows whose buttons have their sign on the page itself, such as LB and RB at the tabs. No prompt names them.</summary>
+    public IReadOnlyCollection<string> Unnamed { get; init; } = [];
+
     /// <summary>A row of a layer.</summary>
     public static PromptEntry Row(string id, string text, ControllerButtons button, string? heldId = null, string? heldText = null) =>
         new(id, PromptContext.Modal, text, button, HeldId: heldId, HeldText: heldText);
@@ -62,7 +65,7 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
 }
 
 /// <summary>What an element is; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>
-public enum PadElementKind { Panel, Label, Entry, Reading, Title }
+public enum PadElementKind { Panel, Label, Entry, Reading, Title, Scroll }
 
 /// <summary>
 /// One element of a layer. The canvas draws this list, the focus walks over it and the size check measures it, so the three never differ. Elements of one
@@ -79,8 +82,22 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string Detail { get; init; } = string.Empty;
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
     public ControllerButtons Button { get; init; }
+    /// <summary>The same for a trigger.</summary>
+    public PromptTrigger Trigger { get; init; }
     /// <summary>The text stands in the middle of the box, not at its left edge.</summary>
     public bool Centred { get; init; }
+    /// <summary>The element is out of sight, further along its list. The focus can go there, and the list then moves it into sight.</summary>
+    public bool Hidden { get; init; }
+    /// <summary>The colour of the text where it tells something; a word beside it tells the same. In focus the text is dark, whatever its colour.</summary>
+    public PadColour? Ink { get; init; }
+    /// <summary>A line goes through the text.</summary>
+    public bool Struck { get; init; }
+    /// <summary>The element stays marked while the focus is elsewhere: the tab that is open, the row chosen in the other list.</summary>
+    public bool Marked { get; init; }
+    /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
+    public string? Picture { get; init; }
+    /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
+    public PadBox Thumb { get; init; }
     /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
     public double? Tail { get; init; }
 

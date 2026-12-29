@@ -15,7 +15,7 @@ public sealed class PadWorldPageTests
         public void Prowl() => Done.Add("prowl");
         public void NextZoom() => Done.Add("zoom");
         public void CentreView() => Done.Add("centre");
-        public PadStack Stack() => new(PadOriginalPage.Pages(() => Done.Add("leave"), new PadWorldPage(this, Gait, () => Choice)));
+        public PadStack Stack() => new(PadOriginalPage.Pages(() => Done.Add("leave"), null, new PadWorldPage(this, Gait, () => Choice)));
     }
 
     [TestMethod]

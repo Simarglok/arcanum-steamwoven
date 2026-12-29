@@ -10,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IViewerPadPagesHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -56,12 +56,17 @@ internal sealed class ViewerPad
     private readonly ViewerScene _scene;
     private readonly IViewerPadPort _client;
     private readonly ViewerPadMenu _menu;
+    private readonly ViewerPadPages _pages;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
         _menu = new(client);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), [new PadWorldPage(client, _gait, () => Controllers.Settings.Preferences.Gait), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages])) { Menu = client.PressMenu };
+        _pages = new(this, client);
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [new PadWorldPage(client, _gait, () => Controllers.Settings.Preferences.Gait), new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        {
+            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
+        };
     }
 
     private readonly PadGait _gait = new();
@@ -222,7 +227,10 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
+
+    /// <summary>The question the game asks now: a box of the menu, else how many of a pile go.</summary>
+    private IPadPage? Question => (IPadPage?)_menu.Question ?? _pages.Amount;
 
     /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself, but for an A that would lose something.</summary>
     internal bool TakesPress(InputEvent input)
@@ -244,10 +252,10 @@ internal sealed class ViewerPad
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
         // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
         // question never meets the focus of the last one.
-        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, _menu.Question); return; }
-        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, _menu.Question);
+        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, Question); return; }
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, Question);
         _frames.Clear();
-        Layers.Follow(Screen, _menu.Question);
+        Layers.Follow(Screen, Question);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
@@ -255,7 +263,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new());
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _client.ItemPicture });
         return Canvas;
     }
 
@@ -275,7 +283,7 @@ internal sealed class ViewerPad
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty
-        : string.Join(" | ", Layers.Prompts(Controllers.PadFamily, Controllers.Settings.Preferences.Holds).Select(prompt => prompt.Line));
+        : string.Join(" | ", Layers.Prompts(Controllers.PadFamily, Controllers.Settings.Preferences.Holds).Select(prompt => prompt.Line).Prepend(Layers.Notice?.Invoke() ?? string.Empty).Where(line => line.Length > 0));
 
     /// <summary>ARC-UI-2615: while the bars show, the line lies inside the bottom strip's message window, along its lower edge (not across the window's frame), and is unseen while the quantity window asks
     /// there or in the opening shop; without the bars it stands at the screen's bottom.</summary>
