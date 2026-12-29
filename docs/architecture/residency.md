@@ -334,6 +334,5 @@ world-map landing: `EvictUnlocked`) and the relocation's wading touch have no ca
 far NPC of an unloaded sector now ends its chain after the host's delayed first tick (RL16, RL17), which the fold of the next touch revives; the
 main map's whole mobile read is not
 built, the 6 whole maps whose inventory seed the reader refuses have no rows, a visitor's own items are not listed (they are rows of its home map),
-the items the session added to a container that later spilled keep the container as their holder, an NPC dismissed from the party that stands on
-its T0 cell is placed on a walked place (`npc.pos`) recorded before it joined (nothing clears it on joining yet), and projectiles in flight and the
+the items the session added to a container that later spilled keep the container as their holder, and projectiles in flight and the
 dead are not marked on a resident.

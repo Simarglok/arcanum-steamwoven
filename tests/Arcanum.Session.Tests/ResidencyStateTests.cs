@@ -171,6 +171,12 @@ public sealed class ResidencyStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Guard).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.RecordNpcPlace(owner.Version, Exterior, Guard, pulled, NeighborDirection.XPlus).Disposition);
         Stands(GuardCell, "alive");
+        // Damage at its maximum with no death mark (a poison, a stat write) is dead too: the AI host's roster asks the same test.
+        owner.NpcLifeTarget = entity => entity == Guard ? SessionLifeTarget.Critter(Guard, new(), new LifeState(500, 0, 0, LifeConditions.None, 0)) : null;
+        Assert.IsFalse(owner.QueryNpcDead(Guard), "no death mark");
+        Stands(pulled, "dead by its life alone");
+        owner.NpcLifeTarget = null;
+        Stands(GuardCell, "alive again");
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Guard, new LifeFacts(), default)).Disposition);
         Assert.IsTrue(owner.QueryCompanion(Guard).LedByPc, "the party order keeps it");
         Stands(pulled, "dead");
