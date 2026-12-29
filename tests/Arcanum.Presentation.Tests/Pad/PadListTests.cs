@@ -181,6 +181,11 @@ public sealed class PadListTests
         return (pile, page, new PadDriver(stack).Wait(.05), stack);
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        yield return () => { var (pile, page, pad, stack) = Ask(); return new("quantity", pad.Wait(.5), () => pile.Done + pile.Count?.Count, () => stack.Follow(PadPages.Of(World.InterfaceMode.Inventory), page.Asked ? page : null)); };
+    }
+
     [TestMethod]
     public void The_quantity_box_counts_by_one_and_by_ten_from_none_to_the_pile()
     {

@@ -145,6 +145,9 @@ public interface IPadPage
 
     void Do(string action, string? focus);
 
+    /// <summary>The action is meant to be given in quick succession, such as a letter that is typed: the next A counts at once. Any other one is followed by <see cref="PadStack.QuietAfterA"/>.</summary>
+    bool Quick(string action, string? focus) => false;
+
     /// <summary>The page came on top: it opened, or what lay over it is gone.</summary>
     void OnTop() { }
 

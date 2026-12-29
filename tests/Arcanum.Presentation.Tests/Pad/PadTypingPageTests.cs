@@ -72,6 +72,39 @@ public sealed class PadTypingPageTests
         return game;
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        static PadScene Scene(string name, Game game, Action? begin = null)
+        {
+            begin?.Invoke(); game.Follow(); game.Pad.Wait(.5);
+            return new(name, game.Pad, () => string.Join(", ", game.Done) + "|" + game.Saves?.Description + "|" + game.Menu?.Creation?.NameText() + "|" + game.Entry.Text, game.Follow);
+        }
+        yield return () => { var game = Saving(); return Scene("name of a save", game, () => game.Press(Y)); };
+        yield return () => { var game = Naming(); return Scene("name of a hero", game, () => game.Menu!.BeginName()); };
+        yield return () => { var game = new Game(); return Scene("note", game, () => game.Entry.Open("old")); };
+    }
+
+    [TestMethod]
+    public void The_second_of_two_quick_presses_on_Done_reaches_no_window_behind_and_letters_are_not_slowed()
+    {
+        var game = Naming();
+        var stack = game.Pad.Stack;
+        game.Menu!.BeginName(); game.Follow(); game.Pad.Wait(.5);
+        foreach (var _ in "abc") game.Pad.Quick(A);
+        Assert.AreEqual(3, game.Menu.Creation!.NameText().Length, "each press types a letter");
+        stack.SetFocus(PadTypingPage.Done);
+        game.Pad.Quick(A); game.Follow();
+        Assert.IsTrue(stack.LeavesInputToOriginal, "Done counts at once after a letter, and the original's window is there");
+        // The client asks this before it gives an A to that window (ViewerPad.Left).
+        Assert.IsTrue(stack.RefusesA);
+        game.Pad.Wait(.15).Down(A).Wait(.2);
+        Assert.IsTrue(stack.RefusesA, "a press that began too early does not count later either");
+        game.Pad.Up(A).Wait(.02);
+        Assert.IsFalse(stack.RefusesA);
+        game.Pad.Down(A);
+        Assert.IsFalse(stack.RefusesA, "the next press counts");
+    }
+
     private static readonly GameSaveEntry Old = new("save1", false, 10, DateTime.UnixEpoch, GameSaveDetails.Present, new("Tarant", "Virgil", 3, "Tarant", 1, new(1885, 1, 1, 9, 0, 0), 0, null), false);
 
     [TestMethod]

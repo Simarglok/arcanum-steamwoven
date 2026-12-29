@@ -71,7 +71,7 @@ internal sealed class ViewerPad
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
-            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
+            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice, QuietAfterA = () => _client.Controls.Preferences.AnswersWaitSeconds,
         };
     }
 
@@ -143,7 +143,7 @@ internal sealed class ViewerPad
         : !Plays && Types ? null // the letters come back, whatever is pressed
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : Layers.Top == _worldPage ? intent with { Settings = false, Confirm = false, Cancel = false }
-        : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
+        : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Confirm = intent.Confirm && !Layers.RefusesA, Cancel = intent.Cancel && !Layers.TakesBack };
 
     // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.

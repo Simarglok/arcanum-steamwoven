@@ -53,6 +53,11 @@ public sealed class PadLogbookPageTests
         return (book, page, stack, new PadDriver(stack).Wait(.05));
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        yield return () => { var (book, _, _, pad) = Open(); return new("logbook", pad.Wait(.5), () => string.Join(", ", book.Chosen), () => { }); };
+    }
+
     private static void Turn(PadDriver pad, bool right) => pad.Triggers(right ? 0 : 1, right ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05);
     private static PadElement[] Rows(PadLogbookPage page) => [.. page.Elements().Where(element => element.List is not null)];
     private static PadElement The(PadLogbookPage page, string id) => page.Elements().Single(element => element.Id == id);

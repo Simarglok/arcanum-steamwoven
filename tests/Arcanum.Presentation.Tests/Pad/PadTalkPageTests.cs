@@ -58,6 +58,16 @@ public sealed class PadTalkPageTests
         return talk;
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        yield return () =>
+        {
+            var talk = Open("You are standing on my rope.", Three);
+            talk.Driver.Wait(.5);
+            return new("talk", talk.Driver, () => string.Join(", ", talk.Chosen) + "|" + talk.Left, () => { });
+        };
+    }
+
     private static readonly (string, DialogOptionTransition)[] Three = [("Who are you?", Direct), ("Good evening.", Exit), ("Show me your goods.", Barter)];
 
     [TestMethod]

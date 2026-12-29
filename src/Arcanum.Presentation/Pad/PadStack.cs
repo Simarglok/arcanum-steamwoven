@@ -45,6 +45,10 @@ public sealed class PadStack : IPadLayers
     private IPadPage? _question, _top;
     // What the pad held at the end of the last frame; null when that is not known.
     private PadFrame? _last;
+    // The rule of two quick presses (see QuietAfterA): the seconds it still lasts, those since the last press of A that counted, what is held, and whether the last A came too early.
+    private double _quiet, _sinceA = double.PositiveInfinity;
+    private ControllerButtons _held;
+    private bool _early;
 
     public PadStack(PadPages pages)
     {
@@ -60,6 +64,13 @@ public sealed class PadStack : IPadLayers
 
     /// <summary>What the pad tells for some seconds beside the prompts of any layer; null when nothing.</summary>
     public Func<string?>? Notice { get; init; }
+
+    /// <summary>For so many seconds after an A that gave an order, or after which another layer or window came on top, a further press of A does nothing, on no layer and in no window of the
+    /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). The time is that of the talk's answers.</summary>
+    public Func<double> QuietAfterA { get; init; } = () => PadPreferences.Default.AnswersWaitSeconds;
+
+    /// <summary>A pressed now, or held since such a press, comes too early after the last one.</summary>
+    public bool RefusesA => _quiet > 0 || _early && (_held & ControllerButtons.A) != 0;
 
     /// <summary>The question the game asks now. It lies over every other layer until it has its answer.</summary>
     public IPadPage? Question => _question;
@@ -142,7 +153,15 @@ public sealed class PadStack : IPadLayers
     public void Play(string screen, IReadOnlyList<PadFrame> changes, PadFrame now, PadHoldMode holds, double seconds, IPadPage? question = null)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        if (!Shows(screen, question)) { Follow(screen, question); Changed(); }
+        if (!Shows(screen, question))
+        {
+            // What the original's window had is watched before the change it may have made.
+            Watch(_last ?? now, seconds);
+            foreach (var frame in changes) Watch(frame, 0);
+            Watch(now, 0);
+            Follow(screen, question);
+            Forget();
+        }
         else
         {
             // The time ran before the buttons changed, so a press is not older than its frame.
@@ -156,6 +175,7 @@ public sealed class PadStack : IPadLayers
     /// <summary>One state of the pad in hand, <paramref name="seconds"/> after the last. A press acts once, on the layer that was on top when it began.</summary>
     public void Step(PadFrame frame, PadHoldMode holds, double seconds)
     {
+        Watch(frame, seconds);
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
@@ -163,8 +183,14 @@ public sealed class PadStack : IPadLayers
         var pressed = rows.Select(entry => entry.Row);
         if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
-        foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
+        var started = from entry in rows from id in new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId } where id is not null && _actions.Started(id) select (id, entry.Row);
+        foreach (var (action, row) in started.ToArray())
         {
+            var a = row.Button == ControllerButtons.A;
+            // A hold is meant, however early it began.
+            if (a && _early && action == row.Id) continue;
+            if (!a) _sinceA = double.PositiveInfinity;
+            else if (!page.Quick(action, focus.Current)) _quiet = QuietAfterA();
             if (action == PadLayer.Back) GoBack();
             else page.Do(action, focus.Current);
             if (!ReferenceEquals(page, Top)) return;
@@ -180,7 +206,19 @@ public sealed class PadStack : IPadLayers
     public bool Active(string action) => _actions.Active(action);
 
     /// <summary>What was pressed until now starts nothing any more; the layers and their focus stay. For another device in hand.</summary>
-    public void Changed() { _actions.Reset(); _steps.Reset(); _last = null; }
+    public void Changed() { Forget(); (_quiet, _sinceA, _held, _early) = (0, double.PositiveInfinity, ControllerButtons.None, false); }
+
+    private void Forget() { _actions.Reset(); _steps.Reset(); _last = null; }
+
+    private void Watch(PadFrame frame, double seconds)
+    {
+        _quiet = _quiet > seconds + 1e-9 ? _quiet - seconds : 0;
+        _sinceA += seconds;
+        var pressed = frame.Buttons & ~_held;
+        _held = frame.Buttons;
+        if ((pressed & ControllerButtons.A) != 0) { _early = _quiet > 0; if (!_early) _sinceA = 0; }
+        else if (pressed != ControllerButtons.None) _sinceA = double.PositiveInfinity;
+    }
 
     // The same for another layer, where the next press counts at once unless its page waits.
     private void Drop()
@@ -188,6 +226,8 @@ public sealed class PadStack : IPadLayers
         _actions.Drop(); _steps.Drop();
         if (ReferenceEquals(_top, Top)) return;
         _top = Top;
+        // An A made it, perhaps in a window of the original's, which is seen some frames later.
+        if (_sinceA < QuietAfterA()) _quiet = QuietAfterA();
         _top.OnTop();
     }
 

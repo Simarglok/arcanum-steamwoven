@@ -26,7 +26,7 @@ public sealed class PadMenuPagesTests
 
         public Game()
         {
-            _questions = PadMenuQuestions.All(this, (() => null, _ => { }), (() => null, _ => { }));
+            _questions = PadMenuQuestions.All(this, (() => Close, yes => { Close = null; Done.Add("close " + yes); }), (() => Pack, yes => { Pack = null; Done.Add("pack " + yes); }));
             Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this, new PadSaveName(this))))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
@@ -34,6 +34,8 @@ public sealed class PadMenuPagesTests
             Pad.Wait(0); // the pad at rest, after which a press counts
         }
 
+        /// <summary>The boxes of the closed window and of the HD pack, which stand by themselves.</summary>
+        public string? Close, Pack;
         public PadQuestionPage? Question => _questions.FirstOrDefault(question => question.Asked);
 
         // What the client tells the layers after each frame.
@@ -279,6 +281,29 @@ public sealed class PadMenuPagesTests
         CollectionAssert.AreEqual(new[] { "QuitToMenu" }, game.Done);
     }
 
+    internal static IEnumerable<Func<PadScene>> Scenes()
+    {
+        static PadScene Scene(string name, Action<Game> begin)
+        {
+            var game = new Game();
+            begin(game); game.Follow(); game.Pad.Wait(.5);
+            return new(name, game.Pad, () => string.Join(", ", game.Done) + "|" + game.Presses + "|" + game.Saves?.Prompt + "|" + game.Menu?.QuitPending, game.Follow);
+        }
+        foreach (var window in new[] { AreaMenuWindow.InPlay, AreaMenuWindow.Main }) yield return () => Scene("menu " + window, game => game.Open(window));
+        yield return () => Scene("options", game => game.Open(AreaMenuWindow.InPlay).OpenOptionsWindow());
+        yield return () => Scene("question of the closed window", game => game.Close = "Quit?");
+        yield return () => Scene("question of the HD pack", game => game.Pack = "The pack cannot be used.");
+        yield return () => Scene("question of the end", game => { game.Open(AreaMenuWindow.InPlay); game.Press(DpadUp, DpadUp, A); Assert.IsNotNull(game.Question); });
+        foreach (var mode in new[] { AreaSaveListMode.Load, AreaSaveListMode.Save }) yield return () => Scene("saves " + mode, game => { game.Open(AreaMenuWindow.InPlay); game.Saves = new(mode, Entries); });
+        foreach (var button in new[] { A, X })
+            yield return () => Scene("question of a save " + button, game =>
+            {
+                game.Open(AreaMenuWindow.InPlay); game.Saves = new(AreaSaveListMode.Save, Entries); game.Follow();
+                game.Press(DpadDown, DpadDown, button);
+                Assert.IsNotNull(game.Question);
+            });
+    }
+
     [TestMethod]
     public void A_question_lies_over_the_pads_own_layers_and_leaves_them()
     {
@@ -294,6 +319,7 @@ public sealed class PadMenuPagesTests
         Assert.AreEqual(0, answers.Count, "a press from before the question does not answer it");
         Assert.AreSame(question, stack.Top);
         Assert.IsTrue(stack.StopsWorld);
+        stack.Play("bag", [], none, PadHoldMode.Hold, .3, question);
         Play(a, none, a, none);
         CollectionAssert.AreEqual(new[] { true }, answers, "two quick presses give one answer");
         Assert.AreSame(list, stack.Top, "the layer below is as it was");
