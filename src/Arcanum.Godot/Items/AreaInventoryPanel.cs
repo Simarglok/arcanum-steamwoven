@@ -186,6 +186,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost
     internal string Order(PadBagOrder order, string item, EquipmentSlot? slot, int? cell = null)
     {
         if (!IsOpen) return string.Empty;
+        // What the mouse left on its cursor goes back first; the window would refuse to put the bag in order over it.
+        PutBackHeld();
         var before = _message.Text;
         _message.Text = string.Empty;
         switch (order)

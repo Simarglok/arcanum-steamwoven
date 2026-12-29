@@ -192,8 +192,11 @@ public partial class ViewerToolsApp
         await press(JoyButton.LeftStick);
         require(PadBagState() == moved, $"{look}: the left stick let go early does nothing");
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
+        // The mouse left a thing on its cursor: it goes back, and the bag is put in order all the same.
+        _inventoryPanel.Hold(new(item, null, 0));
         layers.SetFocus(PadBagPage.Sort); await frames(2); await press(JoyButton.A);
         var rows = PadBagState();
+        require(_inventoryPanel.Held is null && _arrangeLayout == InventoryArrangeLayout.Vertical, $"{look}: the cursor is empty and the other layout is next: {_inventoryPanel.Held} {_arrangeLayout}");
         layers.SetFocus("bag " + item); await frames(2);
         await PadStickHeldAsync(PadBagPage.SortAfter + .2, frames);
         var columns = PadBagState();
@@ -316,7 +319,9 @@ public partial class ViewerToolsApp
         // frames: one press for each row at most, not a wait
         for (var i = 0; i < 12 && (i == 0 || !Free()); i++) await press(JoyButton.DpadDown);
         await save("bag-move");
+        // frames: one press for each row at most, not a wait
         for (var i = 0; i < 12 && Free(); i++) await press(JoyButton.DpadUp);
+        // frames: one press for each column at most, not a wait
         for (var i = 0; i < 10 && Free(); i++) await press(JoyButton.DpadRight);
         require(!Free(), "the picture shows a thing in the way");
         await save("bag-move-taken");
