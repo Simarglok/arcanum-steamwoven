@@ -65,7 +65,8 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
     public AreaObjectKey? Update(IReadOnlyList<PadNearThing> near, (long X, long Y) hero, NeighborDirection facing, PadHeroMotion motion)
     {
         ArgumentNullException.ThrowIfNull(near);
-        if (_droppedAt is { } dropped && dropped != hero) _droppedAt = null;
+        // The rest of a step the hero had begun is no move of the player's.
+        if (_droppedAt is { } dropped && dropped != hero) _droppedAt = motion == PadHeroMotion.Stands ? hero : null;
         var present = At(near) is var at and >= 0 ? near[at] : (PadNearThing?)null;
         if (present is null) Set(null, false, hero);
         // Dropped: nothing takes its place before the hero moves.
@@ -105,7 +106,7 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         return true;
     }
 
-    /// <summary>The player lets the target go: none is faced until the hero has moved.</summary>
+    /// <summary>The player lets the target go: none is faced until he moves the hero.</summary>
     public void Drop((long X, long Y) hero)
     {
         Set(null, false, hero);

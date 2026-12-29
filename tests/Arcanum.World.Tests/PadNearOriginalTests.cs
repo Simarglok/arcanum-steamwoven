@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
-using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -32,11 +31,10 @@ public sealed class PadNearOriginalTests
         public AreaHoverIndex Index => index;
         public IReadOnlyList<AreaDrawCommand>? Moving { get; set; }
         public IAreaPickLive Pick => this;
-        public GameSessionOwner? Session => null;
-        public AreaSpellCastMap? CastMap => null;
+        public bool Accepts(AreaObjectKey creature, ulong mask) => true;
         public (long X, long Y) HeroCell { get; set; }
-        public bool Drawn(AreaDrawCommand body) => true;
-        public bool FadedWall(AreaDrawCommand body) => false;
+        public bool InPick(AreaDrawCommand body) => true;
+        public bool Shown(AreaDrawCommand body) => true;
         public PadScreenBox OnScreen(AreaDrawCommand body) => new(Math.Max(View.Left, body.Destination.X), Math.Max(View.Top, body.Destination.Y),
             Math.Min(View.Right, body.Destination.X + body.Destination.Width), Math.Min(View.Bottom, body.Destination.Y + body.Destination.Height));
         public bool Opaque(AreaDrawCommand body, int x, int y)

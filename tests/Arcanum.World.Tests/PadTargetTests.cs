@@ -154,6 +154,10 @@ public sealed class PadTargetTests
         target.Drop((1, 1));
         Assert.IsTrue(target.Step(near, 1, (1, 1)));
         Assert.AreEqual(1, Faced(target, near, hero: (1, 1)), "taken again by hand");
+        target.Drop((1, 1));
+        Assert.AreEqual(0, Faced(target, near, hero: (1, 0), motion: PadHeroMotion.Stands), "the step he had begun ends");
+        Assert.AreEqual(0, Faced(target, near, hero: (1, 0)), "turned on the spot there");
+        Assert.AreNotEqual(0, Faced(target, near, hero: (2, 0)), "moved by the stick");
         target.Drop((1, 1)); target.Clear();
         Assert.AreEqual(1, Faced(target, near, hero: (1, 1), facing: NeighborDirection.YMinus), "another map remembers no drop");
     }

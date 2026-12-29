@@ -1,6 +1,5 @@
 using Arcanum.Data.Area;
 using Arcanum.Data.Terrain;
-using Arcanum.Session;
 
 namespace Arcanum.World;
 
@@ -31,23 +30,29 @@ public interface IPadNearLive
     /// <summary>What the pointer's pick asks of the running game.</summary>
     IAreaPickLive Pick { get; }
 
-    GameSessionOwner? Session { get; }
-
-    AreaSpellCastMap? CastMap { get; }
+    /// <summary>Whether the pointer's target test passes the creature the pick found: <see cref="AreaPointerPick.Settle"/> without a tile gives it back. A hidden one is refused unless it sleeps.</summary>
+    /// <param name="mask">What the pointer asks of an object, <see cref="AreaPointerPick.HoverMask"/> or <see cref="AreaPointerPick.PressMask"/>.</param>
+    bool Accepts(AreaObjectKey creature, ulong mask);
 
     /// <summary>The hero's cell of the map.</summary>
     (long X, long Y) HeroCell { get; }
 
-    /// <summary>False for a body that is not drawn now: taken, away, under a roof, hidden by a spell, a trap nobody has spotted.</summary>
-    bool Drawn(AreaDrawCommand body);
+    /// <summary>
+    /// Whether the pointer's pick takes the body at all, by which it also covers what lies behind it: false for what is taken, away or switched off, for a trap nobody has spotted and for a wall drawn
+    /// faded. A creature with the don't-draw flag answers true, since the pick finds it and only then refuses it (<see cref="AreaPointerPick"/>), unless it sleeps.
+    /// </summary>
+    bool InPick(AreaDrawCommand body);
 
-    /// <summary>A wall drawn faded: the pointer goes through it.</summary>
-    bool FadedWall(AreaDrawCommand body);
+    /// <summary>
+    /// Whether the player sees the body, asked besides the pick: false under a closed roof and for a creature made invisible, which the pick would still name. A creature with the don't-draw flag
+    /// answers true here too: the pick decides about it.
+    /// </summary>
+    bool Shown(AreaDrawCommand body);
 
-    /// <summary>The part of the body's picture inside the view; empty when none is.</summary>
+    /// <summary>The part of the body's picture inside the view, at the size and place it is drawn; empty when none is.</summary>
     PadScreenBox OnScreen(AreaDrawCommand body);
 
-    /// <summary>Whether the body's picture, at the size it is drawn, covers the pixel.</summary>
+    /// <summary>Whether the body's picture, at the size and place it is drawn, covers the pixel.</summary>
     bool Opaque(AreaDrawCommand body, int x, int y);
 
     /// <summary>Whether a drawn roof covers the pixel, so that nothing is picked there.</summary>
@@ -120,12 +125,19 @@ public sealed class PadNear
             // A creature counts where it stands, not where its step is drawn; anything else lies where it is drawn, as its row may still name the place it had.
             var cell = person ? pick.LiveCell(row) : (body.MapX, body.MapY);
             var steps = Steps(cell, hero);
-            if (steps > Reach || !live.Drawn(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name)) return;
+            if (steps > Reach || !live.InPick(body) || !live.Shown(body) || live.Index.Name(key) is not { } name || string.IsNullOrWhiteSpace(name)) return;
             var target = person ? pick.Target(key) : null;
             var dead = target?.Dead == true;
             var follower = pick.IsCompanion(key) || target is { } known && followers.Contains(known.Entity);
             _candidates.Add((new(key, name, KindOf(row.Type), cell, (int)steps, dead, follower, combat && (dead || follower)), body, order));
         }
+    }
+
+    /// <summary>The map is left: nothing of it is held.</summary>
+    public void Clear()
+    {
+        _index = null; _byCell = []; _byBlock = [];
+        _things.Clear(); _candidates.Clear(); _moved.Clear(); _listed.Clear(); _front.Clear(); _movingNear.Clear(); _frontSeen.Clear();
     }
 
     /// <summary>The kind of an object type.</summary>
@@ -155,12 +167,12 @@ public sealed class PadNear
 
     // Only a creature is hidden at run time, as in the pointer's own pick.
     private static bool Accepted(IPadNearLive live, PadNearThing thing, ulong mask) =>
-        thing.Kind != PadNearKind.Person || AreaPointerPick.Settle(thing.Key, live.Session, live.CastMap, null, mask, static _ => false) is not null;
+        thing.Kind != PadNearKind.Person || live.Accepts(thing.Key, mask);
 
     // Whether the pointer's pick finds the body on one of the tried pixels: it covers the pixel, no roof does and no body drawn after it does.
     private bool Reached(IPadNearLive live, AreaDrawCommand body, int order, Func<AreaObjectKey, bool>? spared)
     {
-        if (spared?.Invoke(body.Identity!.Value) == true || live.FadedWall(body)) return false;
+        if (spared?.Invoke(body.Identity!.Value) == true) return false;
         var box = live.OnScreen(body);
         if (box.IsEmpty) return false;
         InFront(live, body, order, spared);
@@ -197,15 +209,15 @@ public sealed class PadNear
     private void InFront(IPadNearLive live, AreaDrawCommand body, int order, Func<AreaObjectKey, bool>? spared)
     {
         _front.Clear(); _frontSeen.Clear();
+        var at = Around(body.Destination);
         var seen = false;
         foreach (var other in _movingNear)
         {
             if (ReferenceEquals(other, body)) { seen = true; continue; }
-            if (!Meet(other.Destination, body.Destination) || other.Identity == body.Identity) continue;
+            if (!Meet(other.Destination, at) || other.Identity == body.Identity) continue;
             // Two moving bodies of one place: the later in the list is in front.
             if (AreaHoverIndex.DrawnBefore(body, other) && (order >= 0 || seen || !AreaHoverIndex.DrawnBefore(other, body))) Add(other);
         }
-        var at = body.Destination;
         for (var y = at.Y >> BlockBits; y <= at.Y + at.Height >> BlockBits; y++)
             for (var x = at.X >> BlockBits; x <= at.X + at.Width >> BlockBits; x++)
                 if (_byBlock.TryGetValue((x, y), out var bodies))
@@ -213,13 +225,13 @@ public sealed class PadNear
                     {
                         if (order >= 0 && number <= order) continue;
                         var other = live.Index.Bodies[number];
-                        if (!Meet(other.Destination, body.Destination) || other.Identity == body.Identity || order < 0 && AreaHoverIndex.DrawnBefore(other, body) || _moved.Contains(other.Identity!.Value) || !_frontSeen.Add(number)) continue;
+                        if (!Meet(other.Destination, at) || other.Identity == body.Identity || order < 0 && AreaHoverIndex.DrawnBefore(other, body) || _moved.Contains(other.Identity!.Value) || !_frontSeen.Add(number)) continue;
                         Add(other);
                     }
 
         void Add(AreaDrawCommand other)
         {
-            if (live.Drawn(other) && !live.FadedWall(other) && spared?.Invoke(other.Identity!.Value) != true) _front.Add(other);
+            if (live.InPick(other) && spared?.Invoke(other.Identity!.Value) != true) _front.Add(other);
         }
     }
 
@@ -234,12 +246,15 @@ public sealed class PadNear
             var at = body.Destination;
             left = Math.Min(left, at.X); top = Math.Min(top, at.Y); right = Math.Max(right, at.X + at.Width); bottom = Math.Max(bottom, at.Y + at.Height);
         }
-        var around = new TerrainRect(left, top, right - left, bottom - top);
+        var around = Around(new(left, top, right - left, bottom - top));
         foreach (var body in moving) if (Meet(body.Destination, around) && Pickable(live, body)) _movingNear.Add(body);
     }
 
     private static bool Pickable(IPadNearLive live, AreaDrawCommand body) =>
         body.Identity is { } key && live.Index.Contains(key) && !AreaHoverIndex.ClickThrough(live.Index.Row(key));
+
+    // A body that wades is drawn lower than its place says, this one or the other.
+    private static TerrainRect Around(TerrainRect at) => new(at.X, at.Y - AreaOverlayPartRules.WadingShift, at.Width, at.Height + 2 * AreaOverlayPartRules.WadingShift);
 
     private static bool Meet(TerrainRect a, TerrainRect b) => a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
 

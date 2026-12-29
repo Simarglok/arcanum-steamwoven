@@ -42,18 +42,21 @@ public sealed class PadNearTests
         public IAreaPickLive Pick => this;
         public GameSessionOwner? Session { get; init; }
         public AreaSpellCastMap? CastMap { get; init; }
+        public bool Accepts(AreaObjectKey creature, ulong mask) => AreaPointerPick.Settle(creature, Session, CastMap, null, mask, _ => false) is not null;
         public (long X, long Y) HeroCell { get; set; } = Hero;
-        public readonly HashSet<AreaObjectKey> NotDrawn = [], Faded = [], Dead = [], Companions = [];
+        public readonly HashSet<AreaObjectKey> Out = [], Unseen = [], Dead = [], Companions = [];
         public readonly HashSet<string> Tree = [];
         public readonly Dictionary<AreaObjectKey, (long X, long Y)> Walked = [];
         public PadScreenBox View { get; set; } = new(0, 0, 100_000, 100_000);
         public Func<int, int, bool> Roof { get; set; } = (_, _) => false;
         public Func<AreaDrawCommand, int, int, bool> Picture { get; set; } = (_, _, _) => true;
-        public bool Drawn(AreaDrawCommand body) => !NotDrawn.Contains(body.Identity!.Value);
-        public bool FadedWall(AreaDrawCommand body) => Faded.Contains(body.Identity!.Value);
+        public bool InPick(AreaDrawCommand body) => !Out.Contains(body.Identity!.Value);
+        public bool Shown(AreaDrawCommand body) => !Unseen.Contains(body.Identity!.Value);
         public PadScreenBox OnScreen(AreaDrawCommand body) => new(Math.Max(View.Left, body.Destination.X), Math.Max(View.Top, body.Destination.Y),
             Math.Min(View.Right, body.Destination.X + body.Destination.Width), Math.Min(View.Bottom, body.Destination.Y + body.Destination.Height));
-        public bool Opaque(AreaDrawCommand body, int x, int y) => x >= body.Destination.X && x < body.Destination.X + body.Destination.Width
+        public readonly HashSet<AreaObjectKey> Sunk = [];
+        public bool Opaque(AreaDrawCommand body, int x, int y) => InBody(body, x, Sunk.Contains(body.Identity!.Value) ? y - AreaOverlayPartRules.WadingShift : y);
+        private bool InBody(AreaDrawCommand body, int x, int y) => x >= body.Destination.X && x < body.Destination.X + body.Destination.Width
             && y >= body.Destination.Y && y < body.Destination.Y + body.Destination.Height && Picture(body, x, y);
         public bool RoofAt(int x, int y) => Roof(x, y);
 
@@ -92,12 +95,12 @@ public sealed class PadNearTests
     [TestMethod]
     public void What_is_clicked_through_not_drawn_nameless_or_off_the_screen_is_never_listed()
     {
-        // 1 scenery the pointer goes through; 2 a trap nobody knows, which the view does not draw; 3 without a text; 4 a wall, which has no name; 5 right of the view; 6 is listed.
+        // 1 scenery the pointer goes through; 2 a trap nobody knows, which the pick leaves out; 3 without a text; 4 a wall, which has no name; 5 right of the view; 6 is listed.
         var live = World(Row(1, Scenery, 51, 50, AreaHoverIndex.ClickThroughFlag), Row(2, Trap, 50, 51), Row(3, Container, 49, 50, description: 103), Row(4, Wall, 50, 49), Row(5, Food, 54, 50), Row(6, Food, 52, 50));
-        live.NotDrawn.Add(Key(2));
+        live.Out.Add(Key(2));
         live.View = new(0, 0, 5400, 100_000);
         AreListed(live, "only the plain thing", 6);
-        live.NotDrawn.Clear();
+        live.Out.Clear();
         live.View = new(0, 0, 5401, 100_000);
         AreListed(live, "the trap once it is spotted and drawn, the thing with one column on the screen", 2, 6, 5);
     }
@@ -124,6 +127,34 @@ public sealed class PadNearTests
         AreListed(live, "the person stands wholly behind the roof", 2);
         live.Roof = (_, y) => y < 5055;
         AreListed(live, "the feet are seen", 1, 2);
+        live.Unseen.Add(Key(1));
+        AreListed(live, "a creature the player does not see, though the pick would name it", 2);
+    }
+
+    [TestMethod]
+    public void What_a_hidden_creature_stands_before_is_not_listed_as_the_pointer_does_not_name_it()
+    {
+        using var f = AreaAiHostRebindTests.Open();
+        var chest = Row(1, Container, 61, 10);
+        var map = new AreaSpellCastMap(f.Session, AreaAiHostRebindTests.Map, AreaAiHostRebindTests.Sector(0, 0), [f.RowA, f.RowB], f.Combat, () => AreaAiHostRebindTests.HeroCell, () => null);
+        var live = new Live([chest, f.RowA], [Body(chest, new(5000, 1000, 40, 40)), Body(f.RowA, new(4990, 990, 80, 80))]) { Session = f.Session, CastMap = map, HeroCell = (60, 10) };
+        Assert.AreEqual(f.RowA.Key, new PadNear().Read(live).Single().Key);
+        Assert.AreEqual(GameSessionFailure.None, f.Session.WriteObjectFlag(f.Session.Version, f.A, SessionObjectFlagField.Object, SpellTargetObject.DontDraw, true, dataHas: false).Failure);
+        Assert.AreEqual(0, new PadNear().Read(live).Count);
+    }
+
+    [TestMethod]
+    public void A_wading_body_covers_what_it_is_drawn_over()
+    {
+        // The creature's place ends where the thing's begins; it wades and is drawn lower, over the thing.
+        var thing = Row(1, Food, 51, 50); var wader = Row(2, Npc, 51, 51);
+        var live = new Live([thing, wader], [Body(thing, new(5100, 5100, 40, 10)), Body(wader, new(5090, 5040, 60, 60))]);
+        AreListed(live, "dry", 1, 2);
+        live.Sunk.Add(Key(2));
+        AreListed(live, "wading", 2);
+        live = new Live([thing, wader], [Body(thing, new(5100, 5100, 40, 10))]);
+        live.Moved.Add(Body(wader, new(5090, 5040, 60, 60))); live.Sunk.Add(Key(2));
+        AreListed(live, "wading and moved", 2);
     }
 
     [TestMethod]
@@ -132,9 +163,9 @@ public sealed class PadNearTests
         var wall = Row(1, Wall, 52, 52); var person = Row(2, Npc, 51, 51);
         var live = new Live([wall, person], [Body(person), Body(wall, new(5000, 5000, 400, 400))]);
         AreListed(live, "behind the wall");
-        live.Faded.Add(Key(1));
+        live.Out.Add(Key(1));
         AreListed(live, "the pointer goes through a faded wall, which itself is nothing", 2);
-        live.Faded.Clear();
+        live.Out.Clear();
         live.Picture = (body, x, _) => body.Identity != Key(1) || x > 5105;
         AreListed(live, "an arm beside the wall's edge", 2);
     }
@@ -209,6 +240,8 @@ public sealed class PadNearTests
         var near = new PadNear();
         Assert.AreEqual(1, near.Read(World(Row(1, Food, 51, 50))).Count);
         Assert.AreEqual(2, near.Read(World(Row(2, Food, 51, 50), Row(3, Food, 52, 50))).Count);
+        near.Clear();
+        Assert.AreEqual(1, near.Read(World(Row(1, Food, 51, 50))).Count);
         Assert.AreEqual(0, near.Read(World()).Count);
     }
 }
