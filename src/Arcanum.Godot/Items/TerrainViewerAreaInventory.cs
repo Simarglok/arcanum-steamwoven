@@ -225,12 +225,8 @@ public partial class TerrainViewerApp
     // What the canvas does not draw is not picked, on a map without an inventory host too.
     private protected bool AreaTakenByPc(AreaDrawCommand command) => command.Identity is { } key && _canvas?.AreaHidden?.Contains(key) == true;
 
-    /// <summary>The pickup or loot target that is the frontmost pickable object under the screen point, if any.</summary>
-    private AreaInventoryTarget? InventoryTargetAt(Vector2 screen)
-    {
-        if (!InventoryActive || AreaObjectAtScreen(screen) is not { } key) return null;
-        return AreaInventoryTargetOf(key);
-    }
+    /// <summary>The pickup or loot target the pressed object is, if any.</summary>
+    private AreaInventoryTarget? PressedInventoryTarget(AreaObjectKey key) => InventoryActive ? AreaInventoryTargetOf(key) : null;
 
     private protected long Chebyshev(AreaObjectRecord row, (long X, long Y) cell)
     {
@@ -242,14 +238,14 @@ public partial class TerrainViewerApp
     private protected (long X, long Y) LiveWorldCell(AreaObjectRecord row) => AreaLiveCell.Of(row, _areaCompanions, _aiHost);
 
     /// <summary>
-    /// A guarded left press (see <c>WorldRouteClick</c>) on a ground item, a container, a junk pile or a dead NPC: true when it was one. ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click
+    /// A press (<see cref="AreaObjectPress.Press"/>) on a ground item, a container, a junk pile or a dead NPC: true when it was one. ARC-DEV-175 (MIG13 S11c, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click
     /// rules make it the pickup goal 15 for an item (the hero walks onto its tile through goal 8 with range 0, then goal 16 takes it) or the use goal 81 for a container or a body (S11b: range 1, then the loot window). There is no walk-to-pick-up
     /// intent any more; the act is applied at the frame's next safe point (<see cref="ProcessUsePending"/>). ARC-INPUT-1946: Alt is passed as pressed; out of combat mode it is the immediate action 0x4445A0 (<see cref="AreaHeroPull"/>), which builds no goal and replaces nothing the hero does.
     /// </summary>
-    private bool TryAreaInventoryClick(Vector2 screen, bool alt, bool shift, out bool immediate)
+    private bool TryAreaInventoryClick(AreaObjectKey key, bool alt, bool shift, out bool immediate)
     {
         immediate = false;
-        if (InventoryOpen || ActorCell() is null || InventoryTargetAt(screen) is not { } target) return false;
+        if (InventoryOpen || ActorCell() is null || PressedInventoryTarget(key) is not { } target) return false;
         // ARC-INPUT-1946 (0x4445A0): the Alt action builds no goal, so it cancels no approach and starts no run; it moves the item or body at once.
         if (alt && HeroRequests.ClickGoalOf(InventoryTargetOf(target.Row.Key), alt, false) == Arcanum.Simulation.Goals.HeroClickGoal.Immediate)
         {
@@ -273,6 +269,11 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
         return true;
     }
+
+    bool IObjectPressPort.TakeOrSearch(AreaObjectKey key, ObjectPressKeys keys, out bool atOnce) => TryAreaInventoryClick(key, keys.Alt, keys.Shift, out atOnce);
+
+    string? IObjectPressPort.InventoryTarget(AreaObjectKey key) =>
+        !InventoryOpen && ActorCell() is not null && PressedInventoryTarget(key) is { } target ? InventoryTargetOf(target.Row.Key) : null;
 
     private protected void ActOnInventoryTarget(AreaInventoryTarget target)
     {

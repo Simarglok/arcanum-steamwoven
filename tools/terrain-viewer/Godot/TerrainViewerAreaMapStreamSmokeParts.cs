@@ -157,6 +157,7 @@ public partial class ViewerToolsApp
         "script-eye-candy",
         "scenery-use",
         "door-talk",
+        "press-key",
         "weapon-hit",
         "encounters",
         "worn-light",

@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation;
@@ -14,7 +15,7 @@ namespace Arcanum.TerrainViewer;
 // StopRequest (RR5: the level-3 interrupt and the turn toward the pointer), and both are applied by the world runtime's
 // HeroRequestHost through this port over the viewer's own hosts (route, approach intents, attack, body). ARC-DEV-146 (S10b): the walk, the
 // interrupt and the turn are runs of the goal table behind the same port (AreaHeroRunsHost); the route and the grid actor still take the steps.
-public partial class TerrainViewerApp
+public partial class TerrainViewerApp : IObjectPressPort
 {
     private HeroRequestHost? _heroRequestHost;
     private HeroAdapter? _heroAdapter;
@@ -30,6 +31,29 @@ public partial class TerrainViewerApp
 
     /// <summary>A turn asked for while the hero finishes a step begins when it stands (see <see cref="HeroAdapter.ProcessTurn"/>).</summary>
     private void ProcessHeroTurn() => HeroAdapter.ProcessTurn();
+
+    // What the press on an object by its key asks; the answers of its branches stand beside what each branch does (attack, talk, use, door, inventory).
+    bool IObjectPressPort.Stands(AreaObjectKey key) =>
+        HoverIndex()?.Contains(key) == true && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true;
+    bool IObjectPressPort.HeroActing => _areaSession is { } session && HeroActing(session);
+    (bool BodyOfAir, bool Polymorphed) IObjectPressPort.HeroForm => HeroClickSpells();
+    bool IObjectPressPort.CombatMap => AttackMapActive;
+    bool IObjectPressPort.HeroInCombatMode => HeroInCombatMode;
+    bool IObjectPressPort.EntersCombatMode(AreaObjectKey key, ObjectPressKeys keys) => AttackerPressed(key, keys) is not null;
+    bool IObjectPressPort.ThrowsByDefault => HeroTakesDefaultThrow();
+    HeroClickFacts IObjectPressPort.ClickFacts(string target, bool alt, bool shift) => HeroRequests.ClickFactsOf(target, alt, shift);
+    bool IObjectPressPort.WorldHoldsPress() => WorldPressHeld(false);
+    bool IObjectPressPort.ChoiceHoldsPress()
+    {
+        if (_gameCursorItem is null && _spellTargeting is null && _spellGoal is null && _pendingOrder is null && !ItemTargetOpen && !PickPocketArmed && !DisarmArmed) return false;
+        DropWorldClick("ignored (a choice of a target or a cast is open)"); RefreshReadyStatus();
+        return true;
+    }
+    void IObjectPressPort.EndDoorWalk() => CancelPortalApproach("another click replaced it", keepArmed: true);
+    bool IObjectPressPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
+    void IObjectPressPort.WaitForTurn() => HeroTurnAwaited(false);
+    void IObjectPressPort.EndAttack() => CancelAreaAttack("another click replaced it");
+    void IObjectPressPort.SetApproachGait() => SetObjectApproachGait();
 
     /// <summary>
     /// ARC-SCRIPT-4321: what the shared hero adapter reads of the viewer: the shown session, the route and the grid actor, the settings, the hero's state and the cancels of the viewer's own approaches. The

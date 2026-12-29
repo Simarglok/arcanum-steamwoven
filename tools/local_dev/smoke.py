@@ -203,6 +203,7 @@ STAGE_PASS = {
     "script-eye-candy": "ARC-SCRIPT-1592 native-smoke script-eye-candy PASS",
     "scenery-use": "ARC-SCRIPT-3930 native-smoke scenery-use PASS",
     "door-talk": "ARC-SCRIPT-3934 native-smoke door-talk PASS",
+    "press-key": "native-smoke press-key PASS",
     "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS",
     "encounters": "ARC-WORLD-1159 native-smoke encounters PASS",
     "worn-light": "ARC-DEV-335 native-smoke worn-light PASS",
@@ -345,6 +346,7 @@ HERO_STAGES = frozenset({
     "placement-census",
     "please-move",
     "premade",
+    "press-key",
     "ranged",
     "relight",
     "roof-walls",
@@ -441,6 +443,7 @@ ALONE_STAGES = frozenset({
     "plants",
     "please-move",
     "premade",
+    "press-key",
     "relight",
     "roof-walls",
     "scene",
@@ -635,6 +638,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "tile-ghost": _needs(map=CAVE, only_map=True),
     "surround": _needs(map=CAVE),  # ARC-RENDER-3179: the water around the cave's one sector; SKIP on a map with no neighbour to generate
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
+    "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),

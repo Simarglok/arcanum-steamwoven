@@ -323,6 +323,38 @@ runtime receives therefore share one Data verdict.
   after it). The tile pick itself (`AreaCellPicking.Pick`) answers null only for a non-finite or out-of-reach point, so a miss
   there is not a cause of a vanished click (report 2026-11-22 18:37:40: the press came 0.5 s after a dialog opened).
 
+## A press on an object by its key (ARC-GPAD-6593)
+
+A press on an object goes by its `AreaObjectKey`, not by a point of the screen
+(`Arcanum.World`, `AreaObjectPress`). The mouse finds the key under its pointer,
+as before, and calls `Press`; a device without a pointer calls `PressByKey`. The
+client answers through `IObjectPressPort`, each branch beside what it does.
+
+| Step | What it does | Log line |
+| --- | --- | --- |
+| Guards | No world or closed input, a change of place, the open follower menu (the press closes it), a hero who is down, another's turn | `ARC-INPUT-3133 world click dropped reason=...` |
+| Attacker | Out of combat mode a creature that attacks the hero or a follower takes him into it; in a round another opens, the press waits | `ARC-COMBAT-1944 click on an attacker ...` |
+| Attack | In combat mode a creature, with Alt a thing or a wall; else the running attack ends | `ARC-COMBAT-005`, `ARC-COMBAT-008`, `ARC-COMBAT-1949` |
+| Talk | A dialog NPC | `ARC-DEV-169 talk-click ...` |
+| Use | An exit, a bed, a scripted scenery | `ARC-DEV-174 use-click ...` |
+| Door | A door or window | `ARC-DEV-176 portal-click ...` |
+| Inventory | A thing on the ground, a chest, a body; the Alt pull builds no goal | `ARC-DEV-175 ...-click`, `ARC-INPUT-1946 alt-click ...` |
+
+- **Mouse only:** the pick with what it sees through, the armed cursors (a held
+  item, spells, lockpicks, pick pocket, disarm, orders), the held button and the
+  walk over the ground when no branch takes the press.
+- **By key only:** an open choice of a target or a cast holds the press, and an
+  object that is taken, hidden or gone takes none.
+- **`ObjectPressKeys`** carries Alt, the left Alt (only it attacks a companion),
+  Shift, Ctrl and the aimed part of the body. No branch reads Ctrl: it turns the
+  gait of a walk over the ground.
+- **`WouldDo`** says what the press would do without doing it: the branch, the
+  goal of `HeroClickRules.Decide` over the facts the press gathers, whether it
+  enters combat mode or throws, else why it does nothing (`ObjectPressRefusal`).
+  The companion's left Alt is asked beside the rules, which know no companion.
+  Not foreseen: whether a round that the press begins opens on another's turn.
+  The mouse's hover (`AreaHoverDecision`) is unchanged and does not use it.
+
 ## Evidence
 
 - Synthetic unit tests: `tests/Arcanum.Simulation.Tests/Navigation` (straight-line
