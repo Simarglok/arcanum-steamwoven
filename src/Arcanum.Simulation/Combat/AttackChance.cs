@@ -30,9 +30,15 @@ public static class AttackChanceRules
     public static AttackChance Preview(AttackRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return Aimed(request with { AimedLocation = null });
+    }
+
+    /// <summary>The panel's hit chance with the aimed location of <paramref name="request"/> counted as the blow counts it. A backstab and a bed stay out, as on the panel: a backstab would tell whether the foe notices the hero.</summary>
+    public static AttackChance Aimed(AttackRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
         AttackResolver.Validate(request);
-        var panel = request with { AimedLocation = null, Backstab = BackstabKind.None, TargetWasInBed = false };
-        var check = AttackResolver.AttackCheckRequest(panel, magicCancelled: false);
+        var check = AttackResolver.AttackCheckRequest(request with { Backstab = BackstabKind.None, TargetWasInBed = false }, magicCancelled: false);
         var effectiveness = SkillCheckRules.Effectiveness(check.Skill, check.Level, check.Effectiveness);
         var difficulty = SkillCheckRules.Difficulty(check.Skill, check.Training, effectiveness, check.Difficulty);
         var reasons = SkillCheckRules.DifficultyReasons(check.Skill, check.Training, check.Difficulty, difficulty);
