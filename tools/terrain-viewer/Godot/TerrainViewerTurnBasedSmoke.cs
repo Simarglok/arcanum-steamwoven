@@ -333,6 +333,7 @@ public partial class ViewerToolsApp
                     ("item", () => ActivateSpell(number, "smoke:item")),
                 })
                 {
+                    await FreeVoicesAsync(2);
                     ClearLevelMessages();
                     var sounds = _interfaceSoundsPlayed;
                     var casts = _spellCasts;
@@ -341,7 +342,7 @@ public partial class ViewerToolsApp
                     require((expected is null) == (mode == RuleMode.Original), "the rule switch");
                     require(_spellCasts == casts && _spellTargeting is null, $"{mode} {way}: the cast was refused: {_spellNotice}");
                     require(_messageLog.Count == (expected is null ? 0 : 1) && (expected is null || _messageLog.Shown == expected), $"{mode} {way}: {_messageLog.Count} lines, shown {_messageLog.Shown}");
-                    require(_audio is null || _interfaceSoundsPlayed == sounds + (expected is null ? 0 : 1), $"{mode} {way}: {_interfaceSoundsPlayed - sounds} sounds");
+                    require(_audio is null || _interfaceSoundsPlayed == sounds + (expected is null ? 0 : 1), $"{mode} {way}: {_interfaceSoundsPlayed - sounds} sounds: {_cueNotice}{BusyVoices()}");
                     clicks++;
                 }
                 await shot("refused-cast-" + RuleModeNames.Name(mode));
