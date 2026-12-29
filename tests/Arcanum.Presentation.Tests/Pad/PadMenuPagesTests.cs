@@ -316,6 +316,7 @@ public sealed class PadMenuPagesTests
         string? close = null, pack = null;
         var questions = PadMenuQuestions.All(game, (() => close, given.Add), (() => pack, given.Add));
         CollectionAssert.AreEquivalent(safe.Keys, questions.Select(question => question.Layer.Id).ToArray());
+        CollectionAssert.AreEqual(new[] { AreaSavePrompt.None, AreaSavePrompt.ConfirmOverwrite, AreaSavePrompt.ConfirmDelete }, Enum.GetValues<AreaSavePrompt>(), "a new question over a save is judged below too");
         void Holds(string id, bool answer)
         {
             var question = questions.First(page => page.Asked);

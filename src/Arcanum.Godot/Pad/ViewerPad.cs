@@ -112,8 +112,11 @@ internal sealed class ViewerPad
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
     /// every screen. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
-        : !Plays ? intent with { Settings = false } // the press that takes the pad in hand
+        : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
+
+    // The mouse or a key is in hand and the box on screen asks for something that would be lost: A by habit is no answer, it only takes the pad in hand.
+    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && _menu.Question is { FirstLoses: true };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
@@ -202,10 +205,10 @@ internal sealed class ViewerPad
     // Without a running game there is no world to play in, only the menus.
     private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
 
-    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself.</summary>
+    /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself, but for an A that would lose something.</summary>
     internal bool TakesPress(InputEvent input)
     {
-        if (!Plays) return false;
+        if (!Plays && !(OnlyWakes && input is InputEventJoypadButton { ButtonIndex: JoyButton.A })) return false;
         if (!IgnoredHostPadEvent(input)) ObserveControllerInput(input);
         return true;
     }
@@ -220,8 +223,9 @@ internal sealed class ViewerPad
         _stepped = now;
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
-        // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
-        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen, _menu.Question); return; }
+        // Without the window's focus or with the mouse in hand nothing is pressed, but the layers still follow the screen and the question of the game, so a new
+        // question never meets the focus of the last one.
+        if (!plays) { _frames.Clear(); if (Controllers.Settings.Pad == PadScheme.Direct) Layers.Follow(Screen, _menu.Question); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds, _menu.Question);
         _frames.Clear();
         Layers.Follow(Screen, _menu.Question);

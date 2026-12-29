@@ -87,6 +87,15 @@ public partial class ViewerToolsApp
                 require(SaveListOpen && _saveList.Prompt == AreaSavePrompt.None, $"{look}: B keeps the save");
                 await Presses(JoyButton.X, JoyButton.A);
                 require(SaveListOpen && saves.List().Entries.Any(entry => entry.Name == chosen.Name), $"{look}: X and then A by habit keeps it too");
+                // Asked with the mouse: A by habit only takes the pad in hand, and the focus of the last question is gone.
+                await Presses(JoyButton.X, JoyButton.DpadLeft);
+                await mouse();
+                SaveListCommand(() => _saveList!.Answer(false)); await frames(2);
+                SaveListCommand(() => _saveList!.RequestDelete()); await frames(2);
+                await press(JoyButton.A);
+                require(_saveList.Prompt == AreaSavePrompt.ConfirmDelete && _pad.Plays, $"{look}: the A that takes the pad in hand deletes nothing");
+                await press(JoyButton.A);
+                require(_saveList.Prompt == AreaSavePrompt.None && saves.List().Entries.Any(entry => entry.Name == chosen.Name), $"{look}: and the next one keeps the save");
                 await Presses(JoyButton.X, JoyButton.DpadLeft, JoyButton.A);
                 require(SaveListOpen && saves.List().Entries.All(entry => entry.Name != chosen.Name), $"{look}: the first answer deletes it");
                 await press(JoyButton.B);
@@ -141,6 +150,10 @@ public partial class ViewerToolsApp
             await mouse();
             HandleCloseRequest(); await frames(2);
             require(QuitAsking && !_pad.Plays, "the question is asked with the mouse in hand");
+            await press(JoyButton.A);
+            require(QuitAsking && ends.Count == 0 && _pad.Plays, "the A that takes the pad in hand does not quit");
+            await mouse();
+            require(QuitAsking && !_pad.Plays, "the question stands with the mouse in hand");
             await press(JoyButton.B);
             require(!QuitAsking && ends.Count == 0, "the first press answers the box that is seen");
             await press(JoyButton.LeftStick);

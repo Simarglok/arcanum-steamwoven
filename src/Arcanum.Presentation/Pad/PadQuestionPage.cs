@@ -27,6 +27,9 @@ public sealed class PadQuestionPage(string name, bool firstLoses, Func<PadQuesti
         FirstFocus = firstLoses ? Second : First, StopsWorld = true, MenuActs = false,
     };
 
+    /// <summary>The first answer loses something: only a press that chose it may give it.</summary>
+    public bool FirstLoses { get; } = firstLoses;
+
     /// <summary>The game asks this question now.</summary>
     public bool Asked => asked() is not null;
 
