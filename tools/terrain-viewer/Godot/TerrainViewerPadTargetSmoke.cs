@@ -82,6 +82,7 @@ public partial class ViewerToolsApp
             async Task<bool> Choose(AreaObjectKey key)
             {
                 await Frames(2);
+                // frames: each round is one press of the D-pad on its own clock, and a thing the pad never names must end the search
                 for (var i = 0; i < 40 && world.Target?.Key != key && world.HasOthers; i++) await Press(JoyButton.DpadRight);
                 return world.Target?.Key == key;
             }
