@@ -9,7 +9,18 @@ namespace Arcanum.Session;
 /// lifted item): a win's move takes it off its slot (<see cref="GameSessionOwner.BarterBuy"/>'s worn move, over <paramref name="NpcWearer"/>), no container.
 /// </summary>
 public sealed record SessionGambleBet(string Npc, int MerchantLevel, string Item, int Count, int UnitPrice, SessionItemKind NewStackKind,
-    SessionItemKind PileKind, string? Container = null, bool WornItem = false, SessionNpcWieldScripts? NpcWearer = null);
+    SessionItemKind PileKind, string? Container = null, bool WornItem = false, SessionNpcWieldScripts? NpcWearer = null)
+{
+    /// <summary>Why <paramref name="count"/> units cannot be staked of an ammunition stack of <paramref name="ammo"/> units, of a pile of <paramref name="coins"/>, or (both null) of a single item; null when they can.</summary>
+    internal static GameSessionFailure? UnitsRefusal(int? ammo, int? coins, int count) =>
+        ammo is { } units ? units < count ? GameSessionFailure.AmmoShort : null
+        : coins is { } pile ? pile < count ? GameSessionFailure.GoldShort : null
+        : count != 1 ? GameSessionFailure.InvalidItem : null;
+
+    /// <summary>The hero's Gambling check against the merchant's level on the roll thrown before.</summary>
+    internal static SkillCheckRequest Against(SkillCheckRequest hero, int merchantLevel, int roll) =>
+        hero with { Effectiveness = hero.Effectiveness with { OpponentValue = merchantLevel }, GamblingRoll = roll };
+}
 
 /// <summary>
 /// One bet's outcome: the disposition and failure, the skill check (null when refused before it ran), whether the hero won, the move

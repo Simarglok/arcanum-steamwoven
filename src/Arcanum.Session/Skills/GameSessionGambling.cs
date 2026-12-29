@@ -115,9 +115,7 @@ public sealed partial class GameSessionOwner
         {
             // A session that threw no roll draws it now, before the check's own draws.
             var stored = _gamblingRoll ?? rolls.D100(SkillCheckRoll.Check);
-            var request = HeroSkillRequest(Skill.Gambling, null);
-            request = request with { Effectiveness = request.Effectiveness with { OpponentValue = merchantLevel }, GamblingRoll = stored };
-            var check = SkillCheckRules.Run(request, rolls, _rules.Combat.InvocationModifierCountedTwice);
+            var check = SkillCheckRules.Run(SessionGambleBet.Against(HeroSkillRequest(Skill.Gambling, null), merchantLevel, stored), rolls, _rules.Combat.InvocationModifierCountedTwice);
             (_random, _gamblingRoll) = (rolls.Trial, check.NextGamblingRoll);
             return check;
         }

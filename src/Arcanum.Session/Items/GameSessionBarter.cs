@@ -308,12 +308,9 @@ public sealed partial class GameSessionOwner
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
         if (container is not null && !ShownContainer(container)) return RejectItem(GameSessionFailure.UnknownHolder);
         var source = (container is null ? NpcStacks(npc) : ContainerStacks(container)).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault(pair => pair!.Value.Entity == item);
-        var coins = container is null ? HolderPiles(npc, SessionHolderKind.Npc, ownList: true).Where(pile => pile.Entity == item).Sum(pile => pile.Quantity) : 0;
-        var stack = source is not null || coins > 0;
-        if (!stack && count != 1) return RejectItem(GameSessionFailure.InvalidItem);
-        if (coins > 0 && coins < count) return RejectItem(GameSessionFailure.GoldShort);
-        if (source is { } units && units.Units < count) return RejectItem(GameSessionFailure.AmmoShort);
-        if (!stack && QueryHolderItems(container ?? npc)?.Any(listed => listed.Entity == item) != true) return RejectItem(GameSessionFailure.ItemNotAvailable);
+        var coins = container is null ? HolderPiles(npc, SessionHolderKind.Npc, ownList: true).Where(pile => pile.Entity == item).Select(pile => (int?)pile.Quantity).FirstOrDefault() : null;
+        if (SessionGambleBet.UnitsRefusal(source?.Units, coins, count) is { } refused) return RejectItem(refused);
+        if (source is null && coins is null && QueryHolderItems(container ?? npc)?.Any(listed => listed.Entity == item) != true) return RejectItem(GameSessionFailure.ItemNotAvailable);
         var total = (long)unitPrice * count;
         if (total > int.MaxValue) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (total > 0) return GiveGoldToNpc(Version, npc, (int)total, pileKind, npcInsert);
