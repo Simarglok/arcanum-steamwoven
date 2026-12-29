@@ -429,7 +429,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **No rule of its own.** `ViewerPadTargetMenu` (`src/Arcanum.Godot/Pad`) asks the game for every entry and orders through the functions behind the mouse's press: `PickPocketOn`, `PickLockOn` and `DisarmOn` take the key of the thing, and `AreaObjectPress` attacks (`AttackByKey`) or presses with Shift (`FromHere` tells whether that reaches). An
   order whose entry has gone or turned grey since does nothing.
 - **Who acts:** with Follower Skills on, the entry names the better follower and tells his chance; "Pick it myself" and "Disarm it myself" keep the job for the hero, as Ctrl does with the mouse. The [chance](../ui/console-interface/game-plan.md#chances) is `GameSessionOwner.Chances`, so the Original rules show none (`PadChance`). The pocket never tells one: it
-  differs with each thing.
+  differs with each thing. The game refuses the pocket of somebody the hero does not see (0x572370: he turns to them, then sight 0x4AF260: a free line and the reach of his Perception), the mouse too; the entry says which it is, for the picture may show them.
 - **Its place** is that of the plate. A menu that has room on no side slides along the target, and covers a part of the HUD before the hero and never the target (`PadPlate`).
 - **The lock** stands at every door, window and container and does not tell whether it is locked.
 - **An attack** readies the weapon first. On somebody who is no foe, or on a companion, it asks first, with the question of the target in the world; "Let be" leads back into the menu.

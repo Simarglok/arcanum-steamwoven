@@ -77,6 +77,8 @@ public partial class ViewerToolsApp
         PadTargetOrder[] person = [PadTargetOrder.Act, PadTargetOrder.Look, PadTargetOrder.PickPocket, PadTargetOrder.Attack, PadTargetOrder.FromHere];
         await Menu("talker", person);
         require(At(PadTargetOrder.Act) is { Text: "Talk", Grey: false } && world.Entries.All(entry => !entry.Detail.Contains('%', StringComparison.Ordinal)), $"the pocket tells no chance: {All()}");
+        if (((IViewerPadTargetMenuPort)this).PocketStart(talker.Key) is { Open: Arcanum.Simulation.Skills.PickPocketOpen.NotSeen } unseen)
+            require(At(PadTargetOrder.PickPocket)!.Detail == PadTargetWords.Unseen(unseen.Sight) && unseen.Sight != Arcanum.Simulation.Ai.AwarenessReason.Facing, $"the pocket tells why he is not seen: {unseen.Detail}, {All()}");
         await kit.Picture("menu-talker");
         done.Add("held");
 

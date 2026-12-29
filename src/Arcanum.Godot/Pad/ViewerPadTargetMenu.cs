@@ -88,7 +88,7 @@ internal sealed class ViewerPadTargetMenu(ViewerScene scene, IViewerPadTargetMen
     // In a round each attempt takes its points when it is made, not the look into the pocket.
     private PadTargetSkill? Pocket(AreaObjectKey key) => client.PocketStart(key) is not { Open: not PickPocketOpen.Loot } start ? null : new(Points: InRound(TurnBasedRules.UseSkillCost), Cannot: start.Open switch
     {
-        PickPocketOpen.Steal => string.Empty, PickPocketOpen.NotAllowed => "not from this one", PickPocketOpen.NotSeen => "you do not see this one", _ => "not now",
+        PickPocketOpen.Steal => string.Empty, PickPocketOpen.NotAllowed => "not from this one", PickPocketOpen.NotSeen => PadTargetWords.Unseen(start.Sight), _ => "not now",
     });
 
     private int? InRound(int points) => client.Combat.InRound ? points : null;

@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
@@ -83,6 +84,14 @@ public sealed class PadTargetMenuTests
         Assert.AreEqual("-What A does: you cannot act|Look closely|-Pick the pocket: you cannot act|-Pick the lock: you cannot act|-Disarm the trap: you cannot act",
             Shown(new(down) { Tells = true, Pocket = new(), Lock = new(), Trap = new() }));
     }
+
+    [TestMethod]
+    [DataRow(AwarenessReason.Blocked, "something stands between you")]
+    [DataRow(AwarenessReason.Range, "too far away to see")]
+    [DataRow(AwarenessReason.Distance, "too far away to see")]
+    [DataRow(AwarenessReason.State, "you cannot see now")]
+    [DataRow(AwarenessReason.Invisible, "you do not see this one")]
+    public void A_pocket_out_of_sight_tells_why_the_game_refuses_it(AwarenessReason why, string text) => Assert.AreEqual(text, PadTargetWords.Unseen(why));
 
     [TestMethod]
     public void An_order_holds_only_while_its_entry_says_what_the_player_read()
