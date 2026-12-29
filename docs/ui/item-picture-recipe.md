@@ -11,6 +11,8 @@ As in the original: a full-colour painted picture with the same light and materi
 Rules learned with the schematic drawings, all of them in the prompt template `tools/steamwoven_ui/prompts/item/`:
 
 - **Name the item first.** The name comes from the game; `words.json` holds a better `subject` and the `details` to keep where the name says too little. Look at every picture of the item before writing them. The tool refuses an item without a name.
+- **Examine the item in the game before drawing it**: the text a character says about it in the dialogs (`.dlg`), the text and the drawing of its schematic, and the pictures of its components. The owner refused the first rings because this was skipped: the bright field on the charged ring 2703 is a capacitor, and the signs on the ring 2702 are the letters G and B.
+- **Jewellery follows real pieces of the time** (about 1850 to 1900): collets with a wall, beaded rims, enamel over an engraved ground. Photos are only looked at; none goes into a request or into git.
 - **The material is seen in the strokes and in the surface.** Every kind of item has its sentence (scratches along a blade, rings with dark gaps, weave and folds). Words such as smooth, quiet or clean bring the plastic look back.
 - **Light and dark first, the surface second.** The first sheet of the pilot asked for strokes alone and came back blotched, one thick daub on every material. The template now asks for the original's large light and dark first, and for a surface weaker than it.
 - **Mail needs a sample, not words.** Two prompts that named round rings still gave knitted loops. Every item of the list `mail` in `words.json` now gets the reference `RINGS`, a piece of mail drawn by rule (`ring_sample`), and the first picture made with it has real rings. The list is made by eye: the census kind `armour-chain` also holds open nets and a jacket of straps, and the chain gloves are `gloves`.
@@ -168,7 +170,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/` and `archive/ARC-UI-6209/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` and `archive/ARC-UI-6209/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -193,6 +195,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 | Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
+| Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
 
 Common to the first three groups:
 
@@ -265,3 +268,11 @@ Machine and gun parts, gems and ores:
 - **Do not smooth facets by script**: medians and tone pulls made for hair strokes also blurred the edges. A script of the task reduces the painter's result once (Lanczos, a light sharpening) and moves the tone only in fields of more than a unit; an edge is then one or two master pixels wide.
 - **Show a small picture as it is**: a master stretched four or five times on the sheet looks soft though it is not. The sheet shows the original, the master at a whole 3x without smoothing and the painter's result at full size.
 - **Steps of the original on top of a stone** (9149, 9178, 9180) are pixels: the painter makes a small slab of them; cut it to an even curve.
+
+Rings and amulets:
+
+- **Requests**: 43 in three rounds. **Moderation** refused none.
+- **A stone keeps the original's colour.** The owner first asked for real gem colours, but in the end chose the original's colour for almost every stone (2705, 2707, 2714, 2824). A script of the task takes the colour as a function of the light from the original's own stone and pulls the mean light to it; the difference of a facet to its neighbours is put back, so the cut stays sharp. Compare the mean and the brightest colour of each stone with the original before the sheet.
+- **Fields and letters on a bent band lie on its surface.** Letters set by a flat quad look printed towards the viewer (2702, refused twice). A script of the task lays a grid on the band (its upper and lower edge, the angle round it), puts equal shields at equal angles and draws rims and letters as a relief on that grid, with the walls and shadows the turn shows. The painter then paints the empty shields after this layout, and the letters are set last on the same grid.
+- **A single pixel at the edge is not a part**: the painter made small blocks of them (2703, 2710, 2714); they are taken off at the full size.
+- **Say which part stays when a frame goes**: the plates of 2703 stand on the band as a raised block with its own thickness, bright upper left edge and shadow.
