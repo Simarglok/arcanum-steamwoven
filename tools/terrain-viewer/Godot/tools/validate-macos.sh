@@ -79,6 +79,8 @@ cleanup_candidate() {
   # is such a generated file; git removes those (untracked only, never a tracked file) so the finalize phase finds the
   # candidate clean.
   git -C "$candidate_root" clean -f -q -- 'tools/terrain-viewer/Godot/*.uid'
+  # The fonts copied for the export (untracked too).
+  git -C "$candidate_root" clean -f -d -q -- tools/terrain-viewer/Godot/hd-text
 }
 trap cleanup_candidate EXIT HUP INT TERM
 # Each step's whole output goes to its evidence log; the synthetic and persistence WORLD validations also keep the raw
@@ -151,6 +153,8 @@ if test "$area_task" = 1; then
   area_probe source-area-nearest.log ARC_AREA_NEAREST_PROBE ARC_AREA_NEAREST_ORACLE "$oracles/nearest.json" "$GODOT" --path "$project_root"
 fi
 # Release export (ARC-RENDER-009): optimized assemblies halve the original-data load; every gate below runs on it.
+# ARC-DEV-6587: the package's fonts, copied by the same code, so the exported self-test sees what a player's build has.
+/usr/bin/python3 -B "$candidate_root/tools/local_dev/text_fonts.py" "$candidate_root" tools/terrain-viewer/Godot
 run_log export.log "$GODOT" --verbose --headless --path "$project_root" --export-release 'macOS' "$build_root/ArcanumTerrainViewer.app"
 /usr/bin/grep -F "$DOTNET" "$build_root/evidence/export.log" >/dev/null
 /usr/bin/grep -F "$SDK_VERSION" "$build_root/evidence/export.log" >/dev/null
