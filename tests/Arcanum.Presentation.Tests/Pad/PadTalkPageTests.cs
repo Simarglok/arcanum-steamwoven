@@ -17,6 +17,7 @@ public sealed class PadTalkPageTests
     private sealed class Talk : IPadTalkPort
     {
         public PadDriver Driver = null!;
+        public TestPage Menu { get; } = new(new(PadPages.Menu, PadLayer.Row("go on", "Go on", A)));
         public List<int> Chosen { get; } = [];
         public int Left { get; private set; }
         public Action<int>? OnChoose { get; set; }
@@ -50,7 +51,7 @@ public sealed class PadTalkPageTests
         var talk = new Talk();
         talk.Say(line, answers);
         PadStack stack = null!;
-        stack = new PadStack(PadOriginalPage.Pages(() => { }, null, new PadTalkPage(talk, id => stack.SetFocus(id))));
+        stack = new PadStack(PadOriginalPage.Pages(() => { }, null, new PadTalkPage(talk, id => stack.SetFocus(id)), talk.Menu));
         talk.Driver = new PadDriver(stack);
         stack.Follow(PadPages.Of(Arcanum.World.InterfaceMode.Dialog));
         talk.Driver.Wait(0);
@@ -113,6 +114,25 @@ public sealed class PadTalkPageTests
         talk.Driver.Press(A, A);
         CollectionAssert.AreEqual(new[] { 2 }, talk.Chosen);
         Assert.AreEqual("Good evening.", talk.Focused);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void The_press_that_closes_a_question_or_the_menu_over_a_talk_gives_no_answer_with_the_next_one(bool question)
+    {
+        var talk = Open("One.", Three);
+        talk.Driver.Wait(1);
+        var (stack, dialog) = (talk.Driver.Stack, PadPages.Of(Arcanum.World.InterfaceMode.Dialog));
+        var over = question ? new TestPage(new("question", PadLayer.Row("go on", "Go on", A))) : talk.Menu;
+        over.OnDo = _ => stack.Follow(dialog);
+        stack.Follow(question ? dialog : PadPages.Menu, question ? over : null);
+        talk.Driver.Wait(1).Press(A, A);
+        CollectionAssert.AreEqual(new[] { "go on" }, over.Done);
+        Assert.AreEqual(dialog, talk.Driver.Top);
+        Assert.IsEmpty(talk.Chosen);
+        talk.Driver.Wait(.3).Press(A);
+        CollectionAssert.AreEqual(new[] { 1 }, talk.Chosen);
     }
 
     [TestMethod]

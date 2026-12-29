@@ -19,7 +19,7 @@ public interface IPadTalkPort
     (double X, double Y)? Speaker { get; }
     /// <summary>A running clock.</summary>
     double Seconds { get; }
-    /// <summary>For so many seconds after a new line no answer is taken.</summary>
+    /// <summary>For so many seconds after a new line, and after a menu or a question over the talk closed, no answer is taken.</summary>
     double AnswersWait { get; }
     double Measure(string text, double size, bool heavy);
     void Choose(int number);
@@ -39,7 +39,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
     private static readonly (double Line, double Answers)[] Widths = [(800, 1120), (1120, 1440), (1440, 1728)];
 
     // What is said and answered now: when it came, and its number, by which its answers are other elements than those before. The talk also offers new answers
-    // to the same line, when a condition changed while it was open.
+    // to the same line, when a condition changed while it was open. The wait also starts again when the talk is on top again.
     private object? _line;
     private IReadOnlyList<DialogOption>? _answers;
     private int _lines;
@@ -72,6 +72,9 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus) : IPadP
         if (focus == Close) talk.Leave();
         else if (Find(focus) is { } answer) talk.Choose(answer.Number);
     }
+
+    // The press that closed what lay over the talk is often one of two.
+    public void OnTop() => _since = talk.Seconds;
 
     public string Word(PromptEntry row, string? focus) => (row.Id == PadLayer.Back ? talk.CanLeave : focus == Close) ? "Close" : row.Text;
 
