@@ -585,6 +585,38 @@ Only the reader is here; which text is drawn in which font is the viewer's
 ([#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533)). Installing: [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531).
 `HdPackImport` copies only what the manifest lists, so it brings no fonts.
 
+## Archive of the installed HD (ARC-DEV-6660)
+
+One zip carries the HD of one device to another: the installed pack with every file of its folder (the [fonts](#font-files-arc-ui-6531) and the pictures outside the
+manifest too) and the four baked sets of the Steamwoven kit. `./arcanum hd-archive` writes it ([workflow](../workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)). It is local like the pack: never in git, never distributed.
+
+| Entry | What it is |
+| --- | --- |
+| `steamwoven-hd.json` | the description, always the first entry, under 64 KB |
+| `steamwoven-hd-files.json` | the list of files, always the second entry |
+| `hd-packs/<pack id>/...` | the pack folder |
+| `steamwoven-ui/baked/<step>/...` | the baked sets `x1`, `x1-2`, `x1-3`, `x2-3` |
+
+The folders are those of the game's user folder. All entries are stored, not compressed (PNG gains nothing), there are no entries for folders, and the zip is a
+Zip64 one (more than 65,535 entries). So the description can be read from the first 64 KB of the file, without its directory at the end.
+
+`steamwoven-hd.json`:
+
+| Field | Value |
+| --- | --- |
+| `schema`, `kind` | `1`, `arcanum-steamwoven-hd-archive` |
+| `createdUtc` | when the archive was made, `yyyy-MM-ddTHH:mm:ssZ`: the date of the HD that the player sees |
+| `pack` | `id`; `manifestSha256`, the pack's identity; `fontsSha256` of `fonts/fonts.json`, or null without fonts |
+| `kit` | `steps`: for each step in the order above `step` and the `manifestSha256` of its `manifest.json`; `sha256`, the kit's identity: SHA-256 of the lines `<step> <manifestSha256>\n` |
+| `files` | `list`, `listBytes`, `listSha256`: the second entry; `count` and `bytes` of the files it lists |
+
+`steamwoven-hd-files.json` has `schema` 1, `kind` `arcanum-steamwoven-hd-archive-files` and `files`, one row `{"file", "bytes", "sha256"}` for every other entry, sorted by
+name. It holds no date, so the same HD gives the same `listSha256` whenever the archive is made.
+
+Names below the pack folder and the kit folder follow the pack's portable paths (ASCII letters, digits, `_`, `-` and inner dots, at most 8 segments of 64 and 200
+characters, no Windows device name), but capitals are allowed (`INDEX.md`); no two differ only in capitals. At most 200,000 files and 16 GiB.
+Not ready: nothing installs the archive yet ([#6658](https://github.com/Simarglok/arcanum-steamwoven/issues/6658)).
+
 ## Device budget file
 
 `HdDeviceBudget` / `HdDeviceBudgetCodec` read the per-device HD limits that the contract

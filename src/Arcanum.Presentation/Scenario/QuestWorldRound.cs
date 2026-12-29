@@ -77,7 +77,7 @@ public sealed partial class QuestWorld
 
     private AreaAiScene WithRound(AreaAiScene scene) => _round is not { } round ? scene : scene with
     {
-        HeroCombatMode = round.Context, HeroTurnBased = () => TurnBasedSetting, HeroIdle = () => round.HeroIdle,
+        HeroCombatMode = round.Context, HeroTurnBased = () => TurnBasedSetting, FightMayBegin = () => _transfers?.Pending is null, HeroIdle = () => round.HeroIdle,
         FastTurnBased = () => Actions.FastTurnBased, NextTurnDecides = round.StepNextTurn,
         TileScriptOn = cell => _transfers?.TileScript(new(cell.X, cell.Y)) is not null,
     };

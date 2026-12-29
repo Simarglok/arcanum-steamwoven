@@ -1,0 +1,267 @@
+"""ARC-DEV-6660: the archive of the installed HD and its cloud folders, on synthetic packs, kits and folders."""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+import zipfile
+
+from tools.hd_pack import hd_archive as ha, hd_pack as hp
+from tools.hd_pack.test_hd_pack import make_pack, tree
+
+
+def make_kit(root: Path, parts: dict[str, bytes]) -> Path:
+    for step in ha.STEPS:
+        for part, data in parts.items():
+            path = root / step / f"{part}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data + step.encode())
+        rows = [{"id": part, "sha256": hashlib.sha256(data + step.encode()).hexdigest()} for part, data in parts.items()]
+        (root / step / "manifest.json").write_text(json.dumps({"schema": 1, "parts": rows}))
+    return root
+
+
+class HdArchiveTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name).resolve()
+        self.pack = make_pack(self.tmp / "game" / "hd-packs" / hp.PACK_ID, [("a", "interface", "v1"), ("b", "interface", "v1")])
+        (self.pack / "INDEX.md").write_text("index")
+        (self.pack / ".DS_Store").write_text("finder")
+        self.kit = make_kit(self.tmp / "ui" / "baked", {"plate.one": b"1", "strips/two": b"2"})
+        (self.kit / ".bake.lock").write_text("1")
+        self.settings = self.tmp / "set" / "targets.json"
+        self.settings.parent.mkdir()
+        self.one, self.two = self.tmp / "cloud1" / "Steamwoven", self.tmp / "cloud2" / "Steamwoven"
+        self.one.mkdir(parents=True)
+        self.two.parent.mkdir()  # the command makes the last folder
+        self.targets(One=self.one, Two=self.two)
+        self.start = {**tree(self.pack), **tree(self.kit)}
+
+    def targets(self, **folders):
+        rows = [{"name": name, "folder": str(folder)} for name, folder in folders.items()]
+        self.settings.write_text(json.dumps({"schema": 1, "kind": ha.SETTINGS_KIND, "targets": rows}))
+
+    def run_it(self, *arguments):
+        parser = argparse.ArgumentParser()
+        ha.configure(parser)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ha.run(parser.parse_args([*map(str, arguments), "--installed", str(self.pack), "--kit", str(self.kit), "--settings", str(self.settings)]))
+        return code, out.getvalue() + err.getvalue()
+
+    def publish(self, *extra):
+        return self.run_it("--publish", *extra)
+
+    def test_the_archive_holds_every_file_and_its_description_stands_first(self):
+        out = self.tmp / "hd.zip"
+        code, said = self.run_it("--out", out, "--dry-run")
+        self.assertEqual((code, out.exists()), (0, False), said)
+        code, said = self.run_it("--out", out)
+        self.assertEqual(code, 0, said)
+        self.assertEqual({**tree(self.pack), **tree(self.kit)}, self.start, "pack and kit are only read")
+        head = ha.read_head(out)
+        with zipfile.ZipFile(out) as archive:
+            self.assertIsNone(archive.testzip())
+            names = archive.namelist()
+            listing = archive.read(ha.LIST)
+            self.assertEqual((names[:2], json.loads(archive.read(ha.HEAD))), ([ha.HEAD, ha.LIST], head))
+            self.assertEqual(hashlib.sha256(listing).hexdigest(), head["files"]["listSha256"])
+            rows = json.loads(listing)["files"]
+            self.assertEqual([row["file"] for row in rows], names[2:])
+            for row in rows:
+                data = archive.read(row["file"])
+                self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (row["bytes"], row["sha256"]))
+        self.assertIn(f"hd-packs/{hp.PACK_ID}/INDEX.md", names)
+        self.assertIn("steamwoven-ui/baked/x1-2/strips/two.png", names)
+        self.assertFalse([name for name in names if "DS_Store" in name or "lock" in name])
+        self.assertEqual((head["pack"]["id"], head["pack"]["fontsSha256"], len(head["kit"]["steps"]), head["files"]["count"]), (hp.PACK_ID, None, 4, len(rows)))
+        self.assertEqual(self.run_it("--out", out)[0], 1, "a file that is there is not replaced")
+        self.assertEqual(self.run_it("--out", self.pack / "x.zip")[0], 1)
+
+    def test_a_source_that_changes_meanwhile_gives_no_archive(self):
+        out, real = self.tmp / "hd.zip", ha.Sources.contents
+        for change in (lambda: (self.kit / "x1" / "new.png").write_bytes(b"n"), lambda: (self.pack / "INDEX.md").write_text("other")):
+            def contents(sources):
+                yield from real(sources)
+                change()
+            with mock.patch.object(ha.Sources, "contents", contents):
+                code, said = self.run_it("--out", out)
+            self.assertEqual((code, sorted(p.name for p in self.tmp.iterdir() if "zip" in p.name)), (1, []), said)
+            self.assertIn("changed meanwhile", said)
+
+    def test_a_damaged_source_gives_no_archive(self):
+        listed = next(self.pack.rglob("*.png"))
+        for path in (listed, self.kit / "x1" / "plate.one.png"):
+            was = path.read_bytes()
+            path.write_bytes(bytes(len(was)))
+            code, said = self.run_it("--out", self.tmp / "hd.zip")
+            self.assertEqual((code, (self.tmp / "hd.zip").exists()), (1, False))
+            self.assertIn("not the file its manifest names", said)
+            path.write_bytes(was)
+        (self.kit / "x2-3" / "plate.one.png").unlink()
+        self.assertIn("lacks plate.one", self.run_it("--out", self.tmp / "hd.zip")[1])
+
+    def test_a_name_another_device_cannot_hold_is_refused(self):
+        for name in ("aux.txt", "a b.txt", "\u00e9.txt", "end."):
+            path = self.pack / name
+            path.write_text("x")
+            self.assertIn("cannot hold", self.run_it("--out", self.tmp / "hd.zip")[1], name)
+            path.unlink()
+        real = hp.snapshot
+        with mock.patch.object(hp, "snapshot", lambda folder: {**real(folder), "index.md": (1, 1)} if folder == self.pack else real(folder)):
+            self.assertIn("differ only in capitals", self.run_it("--out", self.tmp / "hd.zip")[1])
+        self.assertTrue(ha.portable("INDEX.md") and ha.portable("a/b-1.x_2.png"))
+        self.assertFalse(ha.portable("../a") or ha.portable("/a") or ha.portable("a//b") or ha.portable("com1.png"))
+
+    def test_publish_serves_every_target_once_and_then_leaves_them_alone(self):
+        (self.one / "note.txt").write_text("mine")
+        code, said = self.publish("--dry-run")
+        self.assertEqual((code, self.two.exists(), os.listdir(self.settings.parent)), (0, False, ["targets.json"]), said)
+        with mock.patch.object(ha, "write_archive", wraps=ha.write_archive) as made:
+            code, said = self.publish()
+            self.assertEqual((code, made.call_count), (0, 1), said)
+            first = (self.one / ha.FILE_NAME).read_bytes()
+            self.assertEqual(first, (self.two / ha.FILE_NAME).read_bytes())
+            self.assertEqual(sorted(os.listdir(self.one)), ["note.txt", ha.FILE_NAME])
+            code, said = self.publish()
+            self.assertEqual((code, made.call_count, said.count("up to date")), (0, 1, 2), said)
+            (self.two / ha.FILE_NAME).unlink()
+            code, said = self.publish()
+            self.assertEqual((code, made.call_count, said.count("up to date")), (0, 2, 1), "only the target that lost its archive: " + said)
+        self.assertEqual(sorted(os.listdir(self.settings.parent)), ["publish.lock", "state.json", "targets.json"], "the built archive is gone")
+        self.assertFalse((self.pack.parent / ".hd-pack.lock").exists())
+        self.assertNotIn(str(self.tmp), said, "no path in the output")
+
+    def test_the_same_content_with_another_time_leaves_the_target_alone(self):
+        self.publish()
+        before = (self.one / ha.FILE_NAME).stat().st_mtime_ns
+        os.utime(self.pack / "INDEX.md", (1, 1))
+        self.assertEqual(self.run_it("--status")[1].count("the installed HD, "), 2)
+        code, said = self.publish()
+        self.assertEqual((code, said.count("holds the same files"), (self.one / ha.FILE_NAME).stat().st_mtime_ns), (0, 2, before), said)
+        self.assertEqual(self.publish()[1].count("is the installed HD"), 2)
+
+    def test_a_target_that_fails_is_named_and_the_others_are_served(self):
+        blocked = self.tmp / "cloud3" / "Steamwoven"
+        blocked.mkdir(parents=True)
+        (blocked / ha.FILE_NAME).mkdir()
+        self.targets(Gone=self.tmp / "none" / "x", Blocked=blocked, One=self.one)
+        code, said = self.publish()
+        self.assertEqual((code, said.count("FAIL "), (self.one / ha.FILE_NAME).is_file()), (1, 3, True), said)
+        self.assertIn("FAIL Gone: the cloud folder is not on this Mac", said)
+        self.assertIn("FAIL Blocked: ", said)
+        self.assertNotIn(str(self.tmp), said)
+
+    def test_a_full_or_refused_target_keeps_the_old_archive(self):
+        self.publish()
+        old = (self.one / ha.FILE_NAME).read_bytes()
+        (self.pack / "INDEX.md").write_text("newer")
+        real = ha.shutil.disk_usage
+        with mock.patch.object(ha.shutil, "disk_usage", lambda path: real(path)._replace(free=5) if Path(path) == self.one else real(path)):
+            code, said = self.publish()
+        self.assertEqual((code, (self.one / ha.FILE_NAME).read_bytes()), (1, old), said)
+        self.assertIn("FAIL One: not enough free space", said)
+        self.assertNotEqual((self.two / ha.FILE_NAME).read_bytes(), old)
+        copy = ha.shutil.copyfile
+        def torn(source, target):
+            copy(source, target)
+            with open(target, "r+b") as file:
+                file.write(b"XX")
+        def refused(source, target):
+            Path(target).write_bytes(b"half")
+            raise PermissionError(1, "Operation not permitted", str(target))
+        for broken, reason in ((torn, "differs from the archive"), (refused, "Operation not permitted")):
+            with mock.patch.object(ha.shutil, "copyfile", broken):
+                code, said = self.publish()
+            self.assertEqual((code, (self.one / ha.FILE_NAME).read_bytes(), os.listdir(self.one)), (1, old, [ha.FILE_NAME]), said)
+            self.assertIn(reason, said)
+            self.assertNotIn(str(self.tmp), said)
+        self.assertEqual(self.publish()[0], 0)
+
+    def test_what_a_killed_run_left_does_not_count_as_used_space(self):
+        size = 50_000
+        (self.one / ha.PART_NAME).write_bytes(bytes(size))
+        (self.settings.parent / f"{ha.FILE_NAME}.part").write_bytes(bytes(size))
+        def usage(path):
+            left = sum(p.stat().st_size for p in Path(path).iterdir() if p.is_file() and p.name.endswith((".tmp", ".part")))
+            return mock.Mock(free=ha.SPARE + size - left)
+        with mock.patch.object(ha.shutil, "disk_usage", usage):
+            code, said = self.publish()
+        self.assertEqual((code, os.listdir(self.one)), (0, [ha.FILE_NAME]), said)
+
+    def test_notes_that_cannot_be_kept_or_read_stop_no_target(self):
+        real = hp.atomic_write
+        def full(path, data):
+            raise OSError(28, "No space left on device", str(path))
+        with mock.patch.object(hp, "atomic_write", full):
+            code, said = self.publish()
+        self.assertEqual((code, said.count("could not be noted"), (self.two / ha.FILE_NAME).is_file()), (1, 2, True), said)
+        self.assertNotIn(str(self.tmp), said)
+        self.assertIs(hp.atomic_write, real)
+        self.assertEqual(self.publish()[0], 0)
+        state = self.settings.parent / "state.json"
+        rows = json.loads(state.read_text())
+        del rows["One"]["created"]
+        state.write_text(json.dumps(rows))
+        self.assertEqual(self.run_it("--status")[0], 0)
+        self.assertEqual(self.publish()[0], 0)
+
+    def test_no_run_beside_another_or_during_an_install(self):
+        with open(self.settings.parent / "publish.lock", "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            self.assertIn("another run is publishing", self.publish()[1])
+        with mock.patch.object(ha, "LOCK_WAIT_S", 0.0):
+            with hp.Lock(self.pack.parent):
+                self.assertIn("another hd_pack write is running", self.publish()[1])
+            with ha.kit_install.kit_lock(self.kit.parent):
+                self.assertIn("another install holds", self.publish()[1])
+        self.assertFalse((self.one / ha.FILE_NAME).exists() or (self.pack.parent / ".hd-pack.lock").exists())
+        self.assertEqual(self.publish()[0], 0)
+
+    def test_status_names_each_state(self):
+        self.targets(One=self.one, Two=self.two, Gone=self.tmp / "none" / "x")
+        with mock.patch.object(ha, "upload_state", lambda path: "uploading"):
+            said = self.run_it("--status")[1]
+            self.assertIn("One: no archive\nTwo: no archive\nGone: the cloud folder is not on this Mac", said)
+            self.targets(One=self.one, Two=self.two)
+            self.publish()
+            self.assertEqual(self.run_it("--status")[1].count("the installed HD, uploading"), 2)
+            (self.settings.parent / "state.json").write_text("broken")
+            self.assertEqual(self.run_it("--status")[1].count("Z, the installed HD, uploading"), 2, "without its notes the content tells")
+            (self.one / ha.FILE_NAME).write_bytes(b"PK\x03\x04 by hand" + bytes(100))
+            (self.pack / "INDEX.md").write_text("newer")
+            said = self.run_it("--status")[1]
+        self.assertIn("One: a file that this command did not make, uploading", said)
+        self.assertIn("NOT the installed HD, run --publish", said)
+        self.assertNotIn(str(self.tmp), said)
+
+    def test_the_upload_words(self):
+        for answer, words in (([True, True, False], "uploaded"), ([True, False, True], "uploading"), ([True, False, False], "not uploaded yet"),
+                              ([False, None, None], "upload unknown (not a cloud file for macOS)")):
+            with mock.patch.object(ha, "cloud_flags", return_value=answer):
+                self.assertEqual(ha.upload_state(self.one), words)
+        with mock.patch.object(ha, "cloud_flags", side_effect=OSError("no such library")):
+            self.assertEqual(ha.upload_state(self.one), "upload unknown")
+        self.assertTrue(ha.upload_state(self.one).startswith("upload unknown"), "a plain folder, asked of the real system")
+
+    def test_a_wrong_settings_file_is_refused(self):
+        for text in ("{", "[]", json.dumps({"schema": 1, "kind": ha.SETTINGS_KIND, "targets": []}),
+                     json.dumps({"schema": 1, "kind": ha.SETTINGS_KIND, "targets": [{"name": "A", "folder": "relative"}]})):
+            self.settings.write_text(text)
+            self.assertEqual(self.publish()[0], 1)
+        self.settings.unlink()
+        self.assertIn("no settings file", self.publish()[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

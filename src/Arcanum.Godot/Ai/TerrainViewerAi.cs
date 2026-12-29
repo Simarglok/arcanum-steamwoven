@@ -219,6 +219,7 @@ public partial class TerrainViewerApp
             HeroItemCondition = entity => _inventoryHost?.RepairBaseline(session, entity, _areaKitDurability),
             HeroCombatMode = CombatModeContext,
             HeroTurnBased = () => _turnBasedSetting,
+            FightMayBegin = () => !SleepOpen && !WorldMapOpen && !AreaTransferPending && !_worldResetPending && !_worldReloadPending && _worldLifecycleSession is null,
             HeroAutoAttack = () => _gameSettings.AutoAttack,
             // ARC-COMBAT-5628: the fast walk of an NPC or a follower in its own turn of a round.
             FastTurnBased = () => _gameSettings.FastTurnBased,

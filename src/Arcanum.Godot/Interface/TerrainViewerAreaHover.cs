@@ -100,7 +100,7 @@ public partial class TerrainViewerApp
         return _hoverIndex;
     }
 
-    // ARC-INPUT-1937: the pick's click-through set while a mode-0 left press is answered (WorldRouteClickMode0); null everywhere else.
+    // ARC-INPUT-1937: the pick's click-through set while a press throws the item on the game cursor; null everywhere else.
     private Func<AreaObjectKey, bool>? _pressSpared;
 
     /// <summary>The pick's click-through set for a press or the hover (<see cref="AreaPickSparing.Spared"/>).</summary>

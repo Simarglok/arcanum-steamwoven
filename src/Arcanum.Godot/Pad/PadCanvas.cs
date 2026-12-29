@@ -1,0 +1,199 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>
+/// The one canvas of the pad's interface. It draws the marks of <see cref="PadPicture"/> and decides nothing. Every size goes with the height of the view (its width where that is
+/// the narrower side), so a text is made at the pixels it is shown at. The font is Alegreya, which every package carries, with Latin and Cyrillic.
+/// </summary>
+internal sealed partial class PadCanvas : CanvasLayer
+{
+    // Over the bars, the windows and what goes with the pointer (9), under the panels that own the input (19 and up).
+    private const int Number = 10;
+    private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
+
+    private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
+    private readonly Dictionary<(string Text, int Size, bool Heavy), float> _widths = [];
+    private Font _plain = null!, _heavy = null!;
+    // The top of a tall letter over the base line and the height down to the bottom of a hanging one, as parts of the em.
+    private double _tall, _letters;
+    private (double Scale, double X, double Y) _place;
+    private Vector2 _size;
+
+    public PadCanvas()
+    {
+        (Name, Layer, Visible) = ("PadCanvas", Number, false);
+        AddChild(_view);
+        _view.Draw += Draw;
+        ReadFont();
+    }
+
+    /// <summary>What is drawn now.</summary>
+    internal IReadOnlyList<PadMark> Marks { get; private set; } = [];
+
+    /// <summary>The font of the project was read; otherwise the engine's own stands in.</summary>
+    internal bool OwnFont { get; private set; }
+
+    /// <summary>The font has a glyph of its own for every letter of the text.</summary>
+    internal bool Writes(string text) => text.EnumerateRunes().All(rune => _plain.HasChar((uint)rune.Value) && _heavy.HasChar((uint)rune.Value));
+
+    /// <summary>The height a text of this many units has on the screen, in pixels of the view.</summary>
+    internal double Pixels(double size) => FontSize(size) * _letters;
+
+    /// <summary>Shows the layers as they are now.</summary>
+    /// <param name="opacity">Less than 1 while a rest darkens the screen.</param>
+    public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        var resized = size != _size;
+        if (resized) { (_size, _place) = (size, PadPicture.Place(size.X, size.Y)); _widths.Clear(); }
+        var marks = PadPicture.Draw(layers, family, holds, Measure);
+        if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
+        _view.Modulate = new(1, 1, 1, opacity);
+        Visible = true;
+        CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
+    }
+
+    /// <summary>Takes the picture away; the original interface stands there again.</summary>
+    public void Clear() { Visible = false; CoverHint(false); }
+
+    // The hint at the resting pointer is the one part of the original's windows that lies over this canvas.
+    private void CoverHint(bool covered)
+    {
+        if (GetTree().Root.GetNodeOrNull<AreaArtTipPopup>(AreaArtTipPopup.NodeName) is { } hint && hint.Visible == covered) hint.Visible = !covered;
+    }
+
+    private void ReadFont()
+    {
+        var data = AreaHdTextFont.ReadFile();
+        OwnFont = data is not null && AreaHdFontRaster.Open(data, Weight) is not null;
+        if (!OwnFont)
+        {
+            GD.PushWarning("The font of the gamepad interface was not read; the engine's own is used.");
+            _plain = _heavy = ThemeDB.FallbackFont;
+            (_tall, _letters) = (.74, .95);
+            return;
+        }
+        var raster = AreaHdFontRaster.Open(data!, Weight)!;
+        var (tall, hanging) = (raster.Shape("d", Probe)!.Value, raster.Shape("p", Probe)!.Value);
+        _tall = -raster.Offset(Probe, tall.Index, tall.Font).Y / (double)Probe;
+        var (picture, offset) = raster.Picture(Probe, hanging.Index, hanging.Font);
+        _letters = _tall + (offset.Y + picture!.GetHeight()) / (double)Probe;
+        var file = new FontFile { Data = data, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light, SubpixelPositioning = TextServer.SubpixelPositioning.Auto, AllowSystemFallback = false };
+        (_plain, _heavy) = (Face(Weight), Face(HeavyWeight));
+
+        Font Face(int weight)
+        {
+            var server = TextServerManager.GetPrimaryInterface();
+            return new FontVariation
+            {
+                BaseFont = file, VariationOpentype = new() { [server.NameToTag("wght")] = weight },
+                OpentypeFeatures = new() { [server.NameToTag("lnum")] = 1 },
+            };
+        }
+    }
+
+    // Rounded up, so a text is never smaller than its page asks for.
+    private int FontSize(double size) => Math.Max(1, (int)Math.Ceiling(size * _place.Scale / _letters - .01));
+
+    private double Measure(string text, double size, bool heavy)
+    {
+        var key = (text, FontSize(size), heavy);
+        if (!_widths.TryGetValue(key, out var width))
+        {
+            if (_widths.Count >= MostMeasured) _widths.Clear();
+            _widths[key] = width = (heavy ? _heavy : _plain).GetStringSize(text, HorizontalAlignment.Left, -1, key.Item2).X;
+        }
+        return width / _place.Scale;
+    }
+
+    private static Color Of(PadColour colour) => Color.Color8(colour.R, colour.G, colour.B, colour.A);
+
+    private float Length(double units) => (float)(units * _place.Scale);
+
+    // Edges lie on whole pixels, so a line of a frame is as sharp on every screen.
+    private Rect2 On(PadBox box)
+    {
+        var from = new Vector2((float)Math.Round(_place.X + box.X * _place.Scale), (float)Math.Round(_place.Y + box.Y * _place.Scale));
+        var to = new Vector2((float)Math.Round(_place.X + box.Right * _place.Scale), (float)Math.Round(_place.Y + box.Bottom * _place.Scale));
+        return new(from, to - from);
+    }
+
+    private int Line(double units) => Math.Max(1, (int)Math.Round(units * _place.Scale));
+
+    private void Draw()
+    {
+        foreach (var mark in Marks)
+        {
+            var colour = Of(mark.Colour);
+            switch (mark.Kind)
+            {
+                case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
+                case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
+                case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
+                case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
+                case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
+                case PadMarkKind.Sign: Sign(mark, colour); break;
+            }
+        }
+    }
+
+    private void Box(Rect2 box, Color? fill, Color? line, int width, double radius)
+    {
+        if (radius == 0 && fill is { } plain) { _view.DrawRect(box, plain); return; }
+        var style = new StyleBoxFlat { DrawCenter = fill is not null, BgColor = fill ?? default, BorderColor = line ?? default };
+        style.SetBorderWidthAll(width);
+        style.SetCornerRadiusAll((int)Math.Round(Length(radius)));
+        _view.DrawStyleBox(style, box);
+    }
+
+    private void Dashes(Rect2 box, Color colour, int width)
+    {
+        var (from, to, dash) = (box.Position + Vector2.One * width / 2, box.End - Vector2.One * width / 2, Length(10));
+        foreach (var (a, b) in new[] { (from, new Vector2(to.X, from.Y)), (new(to.X, from.Y), to), (to, new(from.X, to.Y)), (new(from.X, to.Y), from) })
+            _view.DrawDashedLine(a, b, colour, width, dash);
+    }
+
+    private void Text(string text, Vector2 at, double size, bool heavy, Color colour)
+    {
+        var pixels = FontSize(size);
+        _view.DrawString(heavy ? _heavy : _plain, new(at.X, (float)Math.Round(at.Y + _tall * pixels)), text, HorizontalAlignment.Left, -1, pixels, colour);
+    }
+
+    private void Sign(PadMark mark, Color colour)
+    {
+        var box = On(mark.Box);
+        var (centre, unit, line) = (box.GetCenter(), box.Size.Y / 40, Math.Max(1.5f, Length(3)));
+        Vector2 P(double x, double y) => centre + new Vector2((float)x, (float)y) * unit;
+        void Lines(bool closed, params Vector2[] points) => _view.DrawPolyline(closed ? [.. points, points[0]] : points, colour, line, true);
+        var sign = PadSigns.Of(mark.Text);
+        if (sign is PadSign.DpadUp or PadSign.DpadDown or PadSign.DpadLeft or PadSign.DpadRight)
+        {
+            // The cross stands without a circle; the arm that is meant is filled.
+            var turn = sign switch { PadSign.DpadUp => 0, PadSign.DpadRight => 1, PadSign.DpadDown => 2, _ => 3 };
+            Vector2 Turned(double x, double y) => turn switch { 0 => P(x, y), 1 => P(-y, x), 2 => P(-x, -y), _ => P(y, -x) };
+            _view.DrawColoredPolygon([Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
+            Lines(true, P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6));
+            return;
+        }
+        Box(box, null, colour, Line(3), mark.Radius);
+        switch (sign)
+        {
+            case PadSign.View: Lines(true, P(-10, -8), P(4, -8), P(4, 3), P(-10, 3)); Lines(false, P(-4, 3), P(-4, 8), P(10, 8), P(10, -3), P(4, -3)); break;
+            case PadSign.Menu: foreach (var y in new[] { -7, 0, 7 }) Lines(false, P(-9, y), P(9, y)); break;
+            case PadSign.Cross: Lines(false, P(-8, -8), P(8, 8)); Lines(false, P(-8, 8), P(8, -8)); break;
+            case PadSign.Circle: _view.DrawArc(centre, 9 * unit, 0, Mathf.Tau, 32, colour, line, true); break;
+            case PadSign.Square: Lines(true, P(-8, -8), P(8, -8), P(8, 8), P(-8, 8)); break;
+            case PadSign.Triangle: Lines(true, P(0, -10), P(9, 6), P(-9, 6)); break;
+            default:
+                // A lone capital stands in the middle of its circle by its own height, which is the part above the base line.
+                var pixels = FontSize(mark.Size);
+                var width = _heavy.GetStringSize(mark.Text, HorizontalAlignment.Left, -1, pixels).X;
+                _view.DrawString(_heavy, new((float)Math.Round(centre.X - width / 2), (float)Math.Round(centre.Y + .32 * pixels)), mark.Text, HorizontalAlignment.Left, -1, pixels, colour);
+                break;
+        }
+    }
+}

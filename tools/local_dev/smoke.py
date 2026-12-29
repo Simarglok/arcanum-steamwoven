@@ -140,6 +140,7 @@ STAGE_PASS = {
     "bar": "ARC-UI-018 native-smoke bar PASS",
     "ai": "ARC-WORLD-092 native-smoke ai PASS",
     "ai-turn-based": "ARC-WORLD-095 native-smoke ai-turn-based PASS",
+    "foe-begins": "foe-begins native-smoke PASS",
     "ai-follower": "ARC-WORLD-115 native-smoke ai-follower PASS",
     "premade": "ARC-WORLD-114 native-smoke premade PASS",
     "life": "ARC-UI-020 native-smoke life PASS",
@@ -192,6 +193,7 @@ STAGE_PASS = {
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
+    "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -203,6 +205,8 @@ STAGE_PASS = {
     "script-eye-candy": "ARC-SCRIPT-1592 native-smoke script-eye-candy PASS",
     "scenery-use": "ARC-SCRIPT-3930 native-smoke scenery-use PASS",
     "door-talk": "ARC-SCRIPT-3934 native-smoke door-talk PASS",
+    "press-key": "native-smoke press-key PASS",
+    "press-ladder": "native-smoke press-ladder PASS",
     "weapon-hit": "ARC-RENDER-1990 native-smoke weapon-hit PASS",
     "encounters": "ARC-WORLD-1159 native-smoke encounters PASS",
     "worn-light": "ARC-DEV-335 native-smoke worn-light PASS",
@@ -315,6 +319,7 @@ HERO_STAGES = frozenset({
     "fidget",
     "fire-order",
     "floaters",
+    "foe-begins",
     "follow-town",
     "follower-far",
     "follower-home",
@@ -341,11 +346,14 @@ HERO_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "pad",
     "perf",
     "pickpocket",
     "placement-census",
     "please-move",
     "premade",
+    "press-key",
+    "press-ladder",
     "ranged",
     "relight",
     "roof-walls",
@@ -417,6 +425,7 @@ ALONE_STAGES = frozenset({
     "fidget",
     "fire-order",
     "floaters",
+    "foe-begins",
     "guard-witness",
     "hd-text",
     "hold-hero",
@@ -436,6 +445,7 @@ ALONE_STAGES = frozenset({
     "npc-wander",
     "object-art",
     "options",
+    "pad",
     "perf",
     "perf-menu",
     "pickpocket",
@@ -443,6 +453,8 @@ ALONE_STAGES = frozenset({
     "plants",
     "please-move",
     "premade",
+    "press-key",
+    "press-ladder",
     "relight",
     "roof-walls",
     "scene",
@@ -531,6 +543,7 @@ DOORS = "972,1025"  # start-map doors whose use script talks (`door-talk`)
 SCENERY = "969,1025"  # a start-map scenery whose use script talks (`scenery-use`)
 CAVE = "crash site cave"
 RUINS = "elven ruins"
+SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
@@ -600,7 +613,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "knockdown": _needs(portable=True),
     "ranged": _needs(),
     "container": _needs(),
-    "junk": _needs(map=RUINS),  # the main map has no container with two items (NONE); the ruins have (ARC-DEV-396)
+    "junk": _needs(map=SEWERS),  # the main map has no container with two items (NONE); the sewers and the elven ruins have (ARC-DEV-396)
     "barter": _needs(),
     "menu": _needs(**_MENU),
     "options": _needs(**_MENU),
@@ -612,6 +625,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "plants": _needs(**_MAIN_ONLY, sector=WILD, only_sector=True),
     "ai": _needs(),
     "ai-turn-based": _needs(),
+    "foe-begins": _needs(),  # nobody presses R: the foe in sight begins the round (ARC-COMBAT-6641)
     "ai-follower": _needs(**_MAIN_ONLY),
     "premade": _needs(**_MAIN_ONLY),
     "life": _needs(),
@@ -638,6 +652,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "tile-ghost": _needs(map=CAVE, only_map=True),
     "surround": _needs(map=CAVE),  # ARC-RENDER-3179: the water around the cave's one sector; SKIP on a map with no neighbour to generate
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
+    "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
+    "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
     "fire-order": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, also_sectors=(FIRE,)),
@@ -659,6 +675,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "hold-hero": _needs(),
     "movement": _needs(),
     "sleep": _needs(sector=WILD),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
+    "pad": _needs(**_MAIN_ONLY),  # the windows of the interface need a container, a trader, a book and a talker near the start
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...

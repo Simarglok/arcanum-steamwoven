@@ -322,6 +322,10 @@ public sealed partial class GameSessionOwner : IBarterPort, IGamblePort
 
     // What a bet asks back.
     SkillCheckRequest IGamblePort.HeroSkillRequest(Skill skill) => HeroSkillRequest(skill, null);
+    SessionAttemptCheck IActionChancePort.Stake(int merchantLevel) =>
+        _hero is null || _life.Hero is null || HeroDead() ? new(GameSessionFailure.GamblingUnavailable)
+        : merchantLevel is < 0 or > SkillRules.MaxLevel ? new(GameSessionFailure.InvalidItem)
+        : new(GameSessionFailure.None, _gambling.StakeRequest(merchantLevel, null));
     bool IGamblePort.HeroDead() => HeroDead();
     InventoryMutationResult IGamblePort.TakeGold(string npc, int count, string pile, ISessionItemScriptHost? scripts) => TakeGoldFromNpc(Version, npc, count, pile, scripts);
 
