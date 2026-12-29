@@ -5,13 +5,37 @@ using Arcanum.Simulation.Skills;
 
 namespace Arcanum.Session;
 
-public sealed partial class GameSessionOwner
+/// <summary>What a bet asks the rest of the session: the hero's skill check, whether it lives, and the merchant's coins it won.</summary>
+internal interface IGamblePort
 {
+    /// <summary>The shared check of a hero's skill, without an item.</summary>
+    SkillCheckRequest HeroSkillRequest(Skill skill);
+    /// <summary>Whether the hero is dead by its life.</summary>
+    bool HeroDead();
+    /// <summary>Coins of the named pile of the NPC go to the hero.</summary>
+    InventoryMutationResult TakeGold(string npc, int count, string pile, ISessionItemScriptHost? scripts);
+}
+
+/// <summary>The bets of the barter window and the saved roll that decides the next one. Contract: docs/world/barter-runtime.md.</summary>
+internal sealed class GambleDomain(SessionCore core, HeroDomain? hero, LifeDomain life, InventoryDomain inventory, BarterTrades trades, IGamblePort session)
+{
+    private readonly SessionCore _core = core;
+    private readonly HeroDomain? _hero = hero;
+    private readonly LifeDomain _life = life;
+    private readonly InventoryDomain _inventory = inventory;
+    private readonly BarterTrades _trades = trades;
+    private readonly IGamblePort _session = session;
+
+    /// <summary>The roll the next gambling check of anyone uses, or null before the first one.</summary>
+    internal int? Roll => _roll;
+    /// <summary>Puts the saved roll of a loaded game, or the one an NPC's check threw for the next, in its place.</summary>
+    internal void Keep(int? roll) => _roll = roll;
+
     // ARC-UI-1740 (schema 101): the skill module's pre-thrown gambling roll 1..100, or null before the first one (SR12, PS14).
-    private int? _gamblingRoll;
+    private int? _roll;
 
     /// <summary>ARC-UI-1740: the saved gambling roll the next bet's check will use, or null when none was thrown yet.</summary>
-    public int? QueryGamblingRoll() { ThrowIfDisposed(); return _gamblingRoll; }
+    internal int? QueryGamblingRoll() { _core.ThrowIfDisposed(); return _roll; }
 
     /// <summary>
     /// ARC-UI-1740 (0x4C5BD0 draws the first roll when the skill module starts): throws the roll the next bet will use, so that it is saved
@@ -21,18 +45,18 @@ public sealed partial class GameSessionOwner
     /// already thrown is no change.
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x4C5BD0, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public GameSessionMutationResult EnsureGamblingRoll(GameSessionVersion expected)
+    internal GameSessionMutationResult EnsureGamblingRoll(GameSessionVersion expected)
     {
-        ThrowIfDisposed();
-        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        if (_gamblingRoll is not null) return NoChange();
-        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
-        var trial = new SeededRandom(_random.Seed, _random.Draws);
-        if (!trial.TryNext(1, 100, out var roll)) return Reject(GameSessionFailure.RandomExhausted);
-        _random = trial;
-        _gamblingRoll = roll;
-        Revise();
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
+        _core.ThrowIfDisposed();
+        if (!_core.IsCurrent(expected)) return _core.Reject(GameSessionFailure.StaleVersion);
+        if (_roll is not null) return _core.NoChange();
+        if (_core.Revision == long.MaxValue) return _core.Reject(GameSessionFailure.RevisionExhausted);
+        var trial = new SeededRandom(_core.Random.Seed, _core.Random.Draws);
+        if (!trial.TryNext(1, 100, out var roll)) return _core.Reject(GameSessionFailure.RandomExhausted);
+        _core.Random = trial;
+        _roll = roll;
+        _core.Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, _core.Version);
     }
 
     /// <summary>
@@ -47,35 +71,35 @@ public sealed partial class GameSessionOwner
     /// coins for a lost stack) leaves the saved roll, the generator and the fate as they were, so a refused bet never rerolls. Refused before any
     /// effect: no living hero (<see cref="GameSessionFailure.GamblingUnavailable"/>), a merchant level outside 0..20, the version, and
     /// coins below the unit price × count whatever the roll would say (<see cref="GameSessionFailure.GoldShort"/>, 0x578FAE), and
-    /// <see cref="BarterBuy"/>'s own refusals on a win and the payment's on a loss (<c>PayForStakedItem</c>: an item the merchant does not list, too few units, too few coins).</para>
+    /// <see cref="BarterTrades.BarterBuy"/>'s own refusals on a win and the payment's on a loss (<c>PayForStakedItem</c>: an item the merchant does not list, too few units, too few coins).</para>
     /// <para>With <paramref name="thrown"/> the roll was thrown before (<see cref="ThrowGamblingBet"/>): it decides, and a refusal leaves it used up, as the original's does (ledger R6496-1).</para>
     /// </summary>
     [Arcanum.Simulation.OriginalFunction(0x579B60, Arcanum.Simulation.OriginalFunctionScope.Partial)]
-    public SessionGambleResult Gamble(GameSessionVersion expected, SessionGambleBet bet, SessionInsertCheck heroInsert, SessionInsertCheck npcInsert,
+    internal SessionGambleResult Gamble(GameSessionVersion expected, SessionGambleBet bet, SessionInsertCheck heroInsert, SessionInsertCheck npcInsert,
         ISessionItemScriptHost? scripts = null, SessionGambleThrow? thrown = null)
     {
-        ThrowIfDisposed();
+        _core.ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(bet);
         ArgumentNullException.ThrowIfNull(heroInsert);
         ArgumentNullException.ThrowIfNull(npcInsert);
-        if (_hero is null || _life.Hero is null || HeroDead()) return RejectGamble(GameSessionFailure.GamblingUnavailable);
+        if (_hero is null || _life.Hero is null || _session.HeroDead()) return RejectGamble(GameSessionFailure.GamblingUnavailable);
         if (bet.MerchantLevel is < 0 or > SkillRules.MaxLevel || bet.UnitPrice < 0 || bet.Count < 1 || (bet.WornItem && bet.Container is not null)) return RejectGamble(GameSessionFailure.InvalidItem);
-        if (!IsCurrent(expected)) return RejectGamble(GameSessionFailure.StaleVersion);
-        if (_revision == long.MaxValue) return RejectGamble(GameSessionFailure.RevisionExhausted);
-        if ((long)bet.UnitPrice * bet.Count > QueryGold()) return RejectGamble(GameSessionFailure.GoldShort);
+        if (!_core.IsCurrent(expected)) return RejectGamble(GameSessionFailure.StaleVersion);
+        if (_core.Revision == long.MaxValue) return RejectGamble(GameSessionFailure.RevisionExhausted);
+        if ((long)bet.UnitPrice * bet.Count > _inventory.Gold) return RejectGamble(GameSessionFailure.GoldShort);
 
         // The draws and the new roll stand while the move runs (its item scripts draw after them); a refused move puts them back.
-        var (before, beforeRoll, committed) = (_random, _gamblingRoll, _revision);
+        var (before, beforeRoll, committed) = (_core.Random, _roll, _core.Revision);
         if ((thrown is null ? ThrowBet(bet.MerchantLevel) : thrown.Check) is not { } check) return RejectGamble(GameSessionFailure.RandomExhausted);
         var won = check.Success;
-        void PutBack() { if (_revision == committed) { _random = before; _gamblingRoll = beforeRoll; } }
+        void PutBack() { if (_core.Revision == committed) { _core.Random = before; _roll = beforeRoll; } }
         InventoryMutationResult move;
         try
         {
             // ARC-UI-2215: a lost bet (flags 0x11) skips the move block of 0x578EA0 and only pays; the item stays with the merchant.
             // The merchant's coins are no ware: a win takes the count from the pile named (0x464830).
-            move = won && bet.NewStackKind.Type == SessionItemType.Gold ? TakeGoldFromNpc(Version, bet.Npc, bet.Count, bet.Item, scripts)
-                : won ? BarterBuy(Version, bet.Npc, bet.Item, bet.Count, 0, bet.NewStackKind, bet.PileKind, heroInsert, npcInsert, scripts, bet.Container,
+            move = won && bet.NewStackKind.Type == SessionItemType.Gold ? _session.TakeGold(bet.Npc, bet.Count, bet.Item, scripts)
+                : won ? _trades.BarterBuy(_core.Version, bet.Npc, bet.Item, bet.Count, 0, bet.NewStackKind, bet.PileKind, heroInsert, npcInsert, scripts, bet.Container,
                 wornItem: bet.WornItem, npcWearer: bet.NpcWearer)
                 : _trades.PayForStakedItem(bet.Npc, bet.Item, bet.Count, bet.UnitPrice, bet.PileKind, npcInsert, bet.Container);
         }
@@ -87,39 +111,42 @@ public sealed partial class GameSessionOwner
         }
         // After the move (it may refuse) the fate joins its revision.
         var fateUsed = thrown?.FateUsed ?? UseBetFate(check);
-        return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, won, move, won ? 0 : checked(bet.UnitPrice * bet.Count), fateUsed, Version);
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, check, won, move, won ? 0 : checked(bet.UnitPrice * bet.Count), fateUsed, _core.Version);
     }
 
     /// <summary>
     /// The original's order (ledger R6496-1): the check of a bet is thrown at the release, before the quantity question and the coins are asked, in one revision of its own. The saved roll and an
     /// armed gambling fate point are used up whatever becomes of the bet; <see cref="Gamble"/> settles it with the result.
     /// </summary>
-    public SessionGambleThrow ThrowGamblingBet(GameSessionVersion expected, int merchantLevel)
+    internal SessionGambleThrow ThrowGamblingBet(GameSessionVersion expected, int merchantLevel)
     {
-        ThrowIfDisposed();
-        if (_hero is null || _life.Hero is null || HeroDead()) return new(GameSessionFailure.GamblingUnavailable, null, false);
+        _core.ThrowIfDisposed();
+        if (_hero is null || _life.Hero is null || _session.HeroDead()) return new(GameSessionFailure.GamblingUnavailable, null, false);
         if (merchantLevel is < 0 or > SkillRules.MaxLevel) return new(GameSessionFailure.InvalidItem, null, false);
-        if (!IsCurrent(expected)) return new(GameSessionFailure.StaleVersion, null, false);
-        if (_revision == long.MaxValue) return new(GameSessionFailure.RevisionExhausted, null, false);
+        if (!_core.IsCurrent(expected)) return new(GameSessionFailure.StaleVersion, null, false);
+        if (_core.Revision == long.MaxValue) return new(GameSessionFailure.RevisionExhausted, null, false);
         if (ThrowBet(merchantLevel) is not { } check) return new(GameSessionFailure.RandomExhausted, null, false);
         var fateUsed = UseBetFate(check);
-        Revise();
+        _core.Revise();
         return new(GameSessionFailure.None, check, fateUsed);
     }
+
+    /// <summary>The hero's Gambling check against a merchant's level, as a bet makes it; <paramref name="roll"/> is the roll thrown before.</summary>
+    internal SkillCheckRequest StakeRequest(int merchantLevel, int? roll) => SessionGambleBet.Against(_session.HeroSkillRequest(Skill.Gambling), merchantLevel, roll);
 
     // The hero's Gambling check on the saved roll, its draws and the next roll taken; null, with nothing drawn, when the generator is exhausted.
     private SkillCheckResult? ThrowBet(int merchantLevel)
     {
-        var rolls = new SkillRolls(new SeededRandom(_random.Seed, _random.Draws));
+        var rolls = new GameSessionOwner.SkillRolls(new SeededRandom(_core.Random.Seed, _core.Random.Draws));
         try
         {
             // A session that threw no roll draws it now, before the check's own draws.
-            var stored = _gamblingRoll ?? rolls.D100(SkillCheckRoll.Check);
-            var check = SkillCheckRules.Run(SessionGambleBet.Against(HeroSkillRequest(Skill.Gambling, null), merchantLevel, stored), rolls, _rules.Combat.InvocationModifierCountedTwice);
-            (_random, _gamblingRoll) = (rolls.Trial, check.NextGamblingRoll);
+            var stored = _roll ?? rolls.D100(SkillCheckRoll.Check);
+            var check = SkillCheckRules.Run(StakeRequest(merchantLevel, stored), rolls, _core.Rules.Combat.InvocationModifierCountedTwice);
+            (_core.Random, _roll) = (rolls.Trial, check.NextGamblingRoll);
             return check;
         }
-        catch (SkillRolls.ExhaustedException) { return null; }
+        catch (GameSessionOwner.SkillRolls.ExhaustedException) { return null; }
     }
 
     private bool UseBetFate(SkillCheckResult check)
@@ -129,5 +156,5 @@ public sealed partial class GameSessionOwner
         return true;
     }
 
-    private SessionGambleResult RejectGamble(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, false, null, 0, false, Version);
+    private SessionGambleResult RejectGamble(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, null, false, null, 0, false, _core.Version);
 }

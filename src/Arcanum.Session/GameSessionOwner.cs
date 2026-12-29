@@ -73,6 +73,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly StaleGoldHandles _staleGold;
     private readonly HolderStocks _stocks;
     private readonly BarterTrades _trades;
+    private readonly GambleDomain _gambling;
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
@@ -103,6 +104,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _staleGold = new(_core, inventory, Dropped);
         _stocks = new(_core, inventory, party, _staleGold, this);
         _trades = new(_core, hero, inventory, _stocks, limits, this);
+        _gambling = new(_core, hero, life, inventory, _trades, this);
         _restockPlans = new(inventory, hero, limits, this);
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
@@ -191,7 +193,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             saved.Lighting, read.EventSink, read.Events, read.Frame, GameRules.For(read.Options.Rules), read.Options.Difficulty)
         { _sound = read.Sound, _danger = read.Danger, _durability = read.Durability, _foundSchematics = read.FoundSchematics,
           _reputationCatalog = read.Options.Reputations ?? ReputationCatalog.Empty, _hotkeys = read.Hotkeys, _recentActions = read.RecentActions, _scripts = read.Scripts, _pendingHistory = read.PendingHistory,
-          _newspaper = saved.Newspaper, _generators = read.Generators, _barLights = saved.BarLights, _gamblingRoll = saved.GamblingRoll, _spellCollege = saved.SpellCollege, _heroOffset = saved.HeroOffset };
+          _newspaper = saved.Newspaper, _generators = read.Generators, _barLights = saved.BarLights, _spellCollege = saved.SpellCollege, _heroOffset = saved.HeroOffset };
+        owner._gambling.Keep(saved.GamblingRoll);
         owner.RestoreSpellRuns(read.Spells, read.MaintainBar, saved.Spells.LastCost);
         owner.RestoreObjectFlags(read.ObjectFlags);
         owner.RestoreTraitArt(read.TraitArt);
@@ -1847,7 +1850,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             new(clock.ProfileBinding, clock.GameTimestampMs, clock.PauseDisposition, clock.Revision, _frame.RealMs, _frame.AnimationMs),
             new(flags.Version.Revision, flags.Entries.ToArray()), _actor, maps, _story.Capture(), _party.Capture(), _hero?.State,
             _inventory.Capture(), _equipment.Capture(), _durability.Capture(), new(_foundSchematics), _effects.Capture(), _experience.Capture(), _advancement.Capture(),new(_random.Seed, _random.Draws), _life.Capture(), _reactions.Capture(), _combat.Round?.Capture(_combat.SubturnStarts), CaptureCombatMode(), CaptureConcealment(), _danger.CaptureBits(), CaptureEvents(), _lighting, _sound.Capture(),
-            QueryHotkeys(), _inventory.Objects.Capture().WithState(_maps.CaptureFields()).WithLinks(_danger.CaptureLinks()), _scripts.Capture(_hero), CaptureResidency(), CaptureGoals(), CaptureSpells(), CaptureNewspaper(), CaptureFlights(), CaptureGenerators(), CaptureEncounters(), _barLights, _gamblingRoll, _spellCollege, _heroOffset);
+            QueryHotkeys(), _inventory.Objects.Capture().WithState(_maps.CaptureFields()).WithLinks(_danger.CaptureLinks()), _scripts.Capture(_hero), CaptureResidency(), CaptureGoals(), CaptureSpells(), CaptureNewspaper(), CaptureFlights(), CaptureGenerators(), CaptureEncounters(), _barLights, _gambling.Roll, _spellCollege, _heroOffset);
     }
 
     /// <summary>Idempotent; disposes the clock and flag owners with the session.</summary>

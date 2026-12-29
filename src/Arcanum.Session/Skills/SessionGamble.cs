@@ -18,7 +18,7 @@ public sealed record SessionGambleBet(string Npc, int MerchantLevel, string Item
         : count != 1 ? GameSessionFailure.InvalidItem : null;
 
     /// <summary>The hero's Gambling check against the merchant's level on the roll thrown before.</summary>
-    internal static SkillCheckRequest Against(SkillCheckRequest hero, int merchantLevel, int roll) =>
+    internal static SkillCheckRequest Against(SkillCheckRequest hero, int merchantLevel, int? roll) =>
         hero with { Effectiveness = hero.Effectiveness with { OpponentValue = merchantLevel }, GamblingRoll = roll };
 }
 

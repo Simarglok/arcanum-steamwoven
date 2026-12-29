@@ -23,7 +23,7 @@ public readonly record struct SessionBarterOpenResult(GameSessionDisposition Dis
 /// host finds) is the shown side: <see cref="OpenBarter"/> moves its coins onto the merchant and identifies both lists, and the trades
 /// move items out of and into it while the coins stay the merchant's. Contract: docs/world/barter-runtime.md.
 /// </summary>
-public sealed partial class GameSessionOwner : IBarterPort
+public sealed partial class GameSessionOwner : IBarterPort, IGamblePort
 {
     /// <summary>
     /// The hero's haggle as the barter price reads it (0x461F80 through 0x4C62E0 and 0x4C60C0): its effectiveness (4L + 10, +10 for
@@ -309,6 +309,21 @@ public sealed partial class GameSessionOwner : IBarterPort
         }
         return result;
     }
+
+    /// <inheritdoc cref="GambleDomain.QueryGamblingRoll"/>
+    public int? QueryGamblingRoll() => _gambling.QueryGamblingRoll();
+    /// <inheritdoc cref="GambleDomain.EnsureGamblingRoll"/>
+    public GameSessionMutationResult EnsureGamblingRoll(GameSessionVersion expected) => _gambling.EnsureGamblingRoll(expected);
+    /// <inheritdoc cref="GambleDomain.Gamble"/>
+    public SessionGambleResult Gamble(GameSessionVersion expected, SessionGambleBet bet, SessionInsertCheck heroInsert, SessionInsertCheck npcInsert, ISessionItemScriptHost? scripts = null, SessionGambleThrow? thrown = null) =>
+        _gambling.Gamble(expected, bet, heroInsert, npcInsert, scripts, thrown);
+    /// <inheritdoc cref="GambleDomain.ThrowGamblingBet"/>
+    public SessionGambleThrow ThrowGamblingBet(GameSessionVersion expected, int merchantLevel) => _gambling.ThrowGamblingBet(expected, merchantLevel);
+
+    // What a bet asks back.
+    SkillCheckRequest IGamblePort.HeroSkillRequest(Skill skill) => HeroSkillRequest(skill, null);
+    bool IGamblePort.HeroDead() => HeroDead();
+    InventoryMutationResult IGamblePort.TakeGold(string npc, int count, string pile, ISessionItemScriptHost? scripts) => TakeGoldFromNpc(Version, npc, count, pile, scripts);
 
     // What the trades ask back.
     DurabilityDomain IBarterPort.Durability => _durability;
