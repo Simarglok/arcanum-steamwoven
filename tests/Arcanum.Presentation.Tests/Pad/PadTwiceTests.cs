@@ -63,10 +63,10 @@ public sealed class PadTwiceTests
             + string.Join(";", stack.Layers.SelectMany(page => page.Elements()).Select(element => $"{element.Id}={element.Text}{element.Detail}{element.Marked}"));
     }
 
-    private static (PadStack Stack, TestPage Page, Action<string, ControllerButtons, double> Play) Client(double wait = .25)
+    private static (PadStack Stack, TestPage Page, Action<string, ControllerButtons, double> Play) Client()
     {
         var page = new TestPage(new("page", PadLayer.Row("use", "Use", A, "more", "More"), PadLayer.Row("sort", "Sort", Y)), new PadElement("a", PadElementKind.Entry, new(100, 100, 300, 72), "a", 24));
-        var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), page)) { QuietAfterA = () => wait };
+        var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), page));
         var last = "window";
         stack.Follow(last);
         void Play(string screen, ControllerButtons held, double seconds) { stack.Play(last, [], new(held), PadHoldMode.Hold, seconds); stack.Follow(last = screen); }
@@ -103,14 +103,14 @@ public sealed class PadTwiceTests
     }
 
     [TestMethod]
-    public void The_time_is_the_players_and_another_device_ends_it()
+    public void It_lasts_a_quarter_of_a_second_and_another_device_ends_it()
     {
-        var (stack, page, play) = Client(0);
-        for (var i = 0; i < 2; i++) { play("page", A, .02); play("page", None, .02); }
-        for (var i = 0; i < 2; i++) { play("page", A, .02); play("page", None, .02); }
-        Assert.IsGreaterThan(2, page.Done.Count, "without a time every press counts");
-        (stack, _, play) = Client(.5);
-        play("page", None, .02); play("page", A, .02); play("page", None, .02); play("page", None, .4);
+        var (stack, _, play) = Client();
+        play("page", None, .02); play("page", A, .02); play("page", None, .02); play("page", None, .2);
+        Assert.IsTrue(stack.RefusesA);
+        play("page", None, .05);
+        Assert.IsFalse(stack.RefusesA);
+        play("page", A, .02); play("page", None, .02);
         Assert.IsTrue(stack.RefusesA);
         stack.Changed();
         Assert.IsFalse(stack.RefusesA);

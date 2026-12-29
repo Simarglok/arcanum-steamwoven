@@ -71,7 +71,7 @@ internal sealed class ViewerPad
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
-            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice, QuietAfterA = () => _client.Controls.Preferences.AnswersWaitSeconds,
+            Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
     }
 

@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     private static readonly PadTab[] PadTabs = Enum.GetValues<PadTab>();
 
     // View, LB and RB through the eight pages, in both rule modes with HD on and off; the logbook in its own picture; the quantity box over the bag.
-    private async Task PadPagesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
+    private async Task PadPagesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn, Func<Task> twice)
     {
         var (session, settings) = (_areaSession!, _gameSettings);
         var rules = session.Rules.Mode;
@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
                     require(PadWorldShown(), $"{look}: View leaves the pages: {StackText()}");
                 }
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
-                await PadBagAsync(look, require, frames, press, mouse, drawn);
+                await PadBagAsync(look, require, frames, press, mouse, drawn, twice);
                 await PadAmountAsync(look, require, frames, press, drawn);
             }
             await PadRefusalAsync(require, press);

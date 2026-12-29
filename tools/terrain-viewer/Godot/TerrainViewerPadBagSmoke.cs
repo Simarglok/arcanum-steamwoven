@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
@@ -43,7 +44,7 @@ public partial class ViewerToolsApp
     private string PadBagState() => string.Join(" ", _areaSession!.QueryHeroGrid().Items.Select(item => $"{item.Entity}@{item.Slot}")) + "|" + string.Join(" ", _areaSession.QueryEquipment().Worn.Select(worn => $"{worn.Entity}@{worn.Slot}"));
 
     // Nine places and the cells of the game; the filters; taking off, wearing, using, a refusal in the game's words, the menu; the choice of a thing for a spell.
-    private async Task PadBagAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
+    private async Task PadBagAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn, Func<Task> twice)
     {
         var session = _areaSession!;
         var (things, atStart) = (PadBagThings(require), session.QueryEquipment().Worn.ToArray());
@@ -118,7 +119,11 @@ public partial class ViewerToolsApp
         await Go("worn Ring2"); await press(JoyButton.A);
         var tookOff = layers.Notice!();
         require(tookOff is { Length: > 0 }, $"{look}: the window's line tells of the taking off");
-        await Go("bag " + things["scroll"]); await press(JoyButton.A);
+        // Two quick presses are one, also when the player wants no wait in a talk: the second would spend the scroll on what has the focus in the choice.
+        var preferences = _gameSettings.PadPreferences;
+        _gameSettings = _gameSettings with { PadPreferences = preferences with { AnswersWait = PadAnswersWait.Off } }; ConfigureControllers();
+        await Go("bag " + things["scroll"]); await twice();
+        _gameSettings = _gameSettings with { PadPreferences = preferences }; ConfigureControllers();
         require(_itemAiming?.Item == things["scroll"] && layers.Top.Layer.Id == PadPages.BagChoice && layers.Notice!() != tookOff,
             $"{look}: a scroll for a thing asks for it and tells nothing old: {_itemAiming} {StackText()} '{layers.Notice!()}'");
         await press(JoyButton.B);

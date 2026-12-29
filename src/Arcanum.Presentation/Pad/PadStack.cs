@@ -66,8 +66,9 @@ public sealed class PadStack : IPadLayers
     public Func<string?>? Notice { get; init; }
 
     /// <summary>For so many seconds after an A that gave an order, or after which another layer or window came on top, a further press of A does nothing, on no layer and in no window of the
-    /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). The time is that of the talk's answers.</summary>
-    public Func<double> QuietAfterA { get; init; } = () => PadPreferences.Default.AnswersWaitSeconds;
+    /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). No option of the player changes it: Answers Wait is the talk's own time, and there the longer of the two
+    /// counts for a second A.</summary>
+    public const double QuietAfterA = .25;
 
     /// <summary>A pressed now, or held since such a press, comes too early after the last one.</summary>
     public bool RefusesA => _quiet > 0 || _early && (_held & ControllerButtons.A) != 0;
@@ -190,7 +191,7 @@ public sealed class PadStack : IPadLayers
             // A hold is meant, however early it began.
             if (a && _early && action == row.Id) continue;
             if (!a) _sinceA = double.PositiveInfinity;
-            else if (!page.Quick(action, focus.Current)) _quiet = QuietAfterA();
+            else if (!page.Quick(action, focus.Current)) _quiet = QuietAfterA;
             if (action == PadLayer.Back) GoBack();
             else page.Do(action, focus.Current);
             if (!ReferenceEquals(page, Top)) return;
@@ -227,7 +228,7 @@ public sealed class PadStack : IPadLayers
         if (ReferenceEquals(_top, Top)) return;
         _top = Top;
         // An A made it, perhaps in a window of the original's, which is seen some frames later.
-        if (_sinceA < QuietAfterA()) _quiet = QuietAfterA();
+        if (_sinceA < QuietAfterA) _quiet = QuietAfterA;
         _top.OnTop();
     }
 
