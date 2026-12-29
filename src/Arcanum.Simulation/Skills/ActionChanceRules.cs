@@ -85,7 +85,8 @@ public static class ActionChanceRules
         if (request.TargetKind != AttackTargetKind.Critter && !request.NoDefender) return null;
         var percent = AttackChanceRules.Aimed(request).Percent;
         if (request.Attacker is { IsPc: true, CriticalHitFateArmed: true }) return new(ActionChanceWord.SureWithFate);
-        return Success(Math.Clamp(percent, 0, D100), D100);
+        // The panel takes the share of a cancelled weapon from a number that may stand above 100, so what is left is not sure even at 100.
+        return Success(Math.Clamp(percent, 0, AttackChanceRules.CancelChance(request) > 0 ? D100 - 1 : D100), D100);
     }
 
     /// <summary>

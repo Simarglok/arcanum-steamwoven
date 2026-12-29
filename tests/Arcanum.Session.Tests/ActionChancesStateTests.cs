@@ -1,5 +1,6 @@
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Items;
 using Arcanum.Simulation.Locks;
 using Arcanum.Simulation.Movement;
@@ -206,5 +207,32 @@ public sealed class ActionChancesStateTests
         Assert.IsTrue(told.Mends > 0 && told.Loses > 0);
         Assert.AreEqual(ItemRepairStatus.NothingToRepair, owner.Chances.Repair("kit:1", Sound)!.Status);
         Assert.AreEqual(GameSessionFailure.ItemNotAvailable, owner.Chances.Repair("oid:other", Damaged)!.Cannot);
+    }
+
+    [TestMethod]
+    public void A_boomerang_is_told_for_a_corpse_as_it_flies_at_one_and_not_while_it_is_away()
+    {
+        using var owner = BoomerangStateTests.Owner();
+        var corpse = SessionCritterCombat.From("oid:rat", AttackStateTests.Npc(hpAdjustment: 0, hpDamage: 5000)).Combat!;
+        var told = owner.Chances.Blow(new(corpse) { Distance = 3, Flight = true })!;
+        Assert.AreEqual(GameSessionFailure.None, told.Cannot);
+        var shot = owner.AttackCritter(owner.Version, new(corpse) { Distance = 3, Flight = true });
+        var check = shot.Resolution!.AttackCheck!;
+        Assert.AreEqual(Math.Clamp(check.Effectiveness - check.Difficulty, 0, 100), Number(told.Chance!));
+        // Away on its shot, it can be neither wielded nor thrown.
+        var item = new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Weapon, HitPoints = 20, MaxHitPoints = 20,
+            Weapon = new EquipmentWeapon { Skill = CombatSkill.Throwing, Damage = DamageRanges.None with { Normal = new(2, 6) }, SpeedFactor = 10, Range = 8 },
+        };
+        var request = new SessionHeroThrow("kit:1", new(Kit[0].Kind, false, []), AtPlace(owner).Target) { Combat = item };
+        Assert.AreEqual(GameSessionFailure.WeaponInFlight, owner.ThrowHeroItem(owner.Version, request).Failure);
+        Assert.AreEqual(GameSessionFailure.WeaponInFlight, owner.Chances.Throw(request)!.Cannot);
+        Assert.AreEqual(GameSessionFailure.WeaponInFlight, owner.Chances.Blow(new(Rat()) { Distance = 3, Flight = true })!.Cannot);
+        Assert.IsTrue(owner.EndShot(shot.Shot!.Value));
+        Assert.AreEqual(GameSessionFailure.None, owner.Chances.Throw(request)!.Cannot);
+        // A weapon that stays in the hand is not swung at a corpse.
+        using var fighter = Owner();
+        Assert.AreEqual(GameSessionFailure.InvalidLifeTarget, fighter.Chances.Blow(new(corpse))!.Cannot);
     }
 }

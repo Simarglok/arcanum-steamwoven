@@ -193,6 +193,16 @@ public sealed class ActionChanceRulesTests
     }
 
     [TestMethod]
+    public void A_weapon_whose_magic_may_be_cancelled_is_never_sure_though_the_panel_shows_more()
+    {
+        var melee = CombatFixtures.Melee();
+        var bow = melee with { Skill = CombatSkill.Bow, SkillLevel = 20, Weapon = CombatFixtures.Sword() with { Range = 20, ToHitBonus = 100, MagickTechComplexity = 50 }, Target = melee.Target with { MagickTechAptitude = -40 } };
+        Assert.IsTrue(AttackRules.MagickCancelChance(50, bow.Attacker.MagickTechAptitude, -40) > 0);
+        Assert.IsTrue(AttackChanceRules.Preview(bow).Percent > 100);
+        Assert.AreEqual(new ActionChance(ActionChanceWord.Percent, 99), ActionChanceRules.OfStrike(bow));
+    }
+
+    [TestMethod]
     [DataRow(false, 0, SpellResistanceRules.NoSave, 0, 30, 0, 0, DisplayName = "no save: the d100 alone")]
     [DataRow(false, 0, 2, 0, 30, 0, 9, DisplayName = "a save under the resistance")]
     [DataRow(false, 0, 2, 5, 0, 0, 9, DisplayName = "a bonus on the save")]

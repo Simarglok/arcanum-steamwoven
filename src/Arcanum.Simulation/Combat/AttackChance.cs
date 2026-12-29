@@ -44,17 +44,16 @@ public static class AttackChanceRules
         var reasons = SkillCheckRules.DifficultyReasons(check.Skill, check.Training, check.Difficulty, difficulty);
         var percent = (int)Math.Clamp((long)effectiveness - difficulty.Total, int.MinValue, int.MaxValue);
         var magickTech = false;
-        if (request.Weapon.Kind != WeaponKind.Unarmed && request.Skill != CombatSkill.Throwing)
+        if (CancelChance(request) is > 0 and var cancel)
         {
-            var cancel = AttackRules.MagickCancelChance(request.Weapon.MagickTechComplexity, request.Attacker.MagickTechAptitude,
-                request.Target.MagickTechAptitude);
-            if (cancel > 0)
-            {
-                magickTech = cancel > MagickTechIconAbove;
-                percent -= (int)((long)cancel * percent / 100);
-            }
+            magickTech = cancel > MagickTechIconAbove;
+            percent -= (int)((long)cancel * percent / 100);
         }
         if (percent < 0 || (reasons & (SkillDifficultyReasons.OutOfRange | SkillDifficultyReasons.BlockedLine)) != 0) percent = 0;
         return new(percent, reasons, magickTech);
     }
+
+    /// <summary>How often the weapon's magic is cancelled between the two (0x461620): 0 for bare hands and a throw.</summary>
+    internal static int CancelChance(AttackRequest request) => request.Weapon.Kind == WeaponKind.Unarmed || request.Skill == CombatSkill.Throwing ? 0
+        : AttackRules.MagickCancelChance(request.Weapon.MagickTechComplexity, request.Attacker.MagickTechAptitude, request.Target.MagickTechAptitude);
 }

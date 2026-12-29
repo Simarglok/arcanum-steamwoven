@@ -233,7 +233,7 @@ public sealed partial class GameSessionOwner
         var triggers = request.ItemTriggers;
         if (triggers is null && (worn?.ItemSpells == true || HasItemRuns(request.Item))) return Refused(GameSessionFailure.ItemEffectUnsupported);
         // A wielded boomerang away on its own shot is not in the hand to throw (its shot still names it).
-        if (_flights.Shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
+        if (ThrownAway(request.Item)) return Refused(GameSessionFailure.WeaponInFlight);
 
         if (removal || throwScript)
         {
@@ -443,6 +443,7 @@ public sealed partial class GameSessionOwner
         if (_hero is null || !HeroActs()) return new(GameSessionFailure.AttackUnavailable);
         if (FindThrownItem(request, out var kind, out var worn, out var combat) is var failure && failure != GameSessionFailure.None) return new(failure);
         if (kind.Type is not (SessionItemType.Ammo or SessionItemType.Gold) && (request.Facts.NoDrop || worn?.Item.NoDrop == true)) return new(GameSessionFailure.ItemNotDroppable);
+        if (ThrownAway(request.Item)) return new(GameSessionFailure.WeaponInFlight);
         var weapon = kind.Type == SessionItemType.Weapon;
         if (weapon && ThrownUnitsShort(combat)) return new(GameSessionFailure.AmmoShort);
         var hero = ThrownHero(request, kind.Type == SessionItemType.Ammo, weapon, combat, out _);
@@ -452,6 +453,8 @@ public sealed partial class GameSessionOwner
         if (attack.TargetLight is < 0 or > AttackRules.MaxLightLevel || StrikeDefender(attack, target, record, facts!) is not { } defender) return new(GameSessionFailure.InvalidAttack);
         return new(GameSessionFailure.None, StrikeRequest(attack, hero, defender, null, new PackThrow(request.Item, request.Target, hero), request.Item));
     }
+
+    private bool ThrownAway(string item) => _flights.Shots.Values.Any(pending => pending.Boomerang && pending.WeaponItem == item);
 
     // Whether the hero carries fewer units than a thrown weapon with an ammunition type takes.
     private bool ThrownUnitsShort(EquipmentItem? combat) => combat?.Weapon is { AmmoType: { } type } weapon &&

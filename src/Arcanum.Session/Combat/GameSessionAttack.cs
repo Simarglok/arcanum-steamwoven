@@ -974,7 +974,7 @@ public sealed partial class GameSessionOwner
         if (_hero is null || QueryHeroAttack() is not { } hero || !HeroActs()) return new(GameSessionFailure.AttackUnavailable);
         if (Resolve(attack.Target.Target, out var record, out var facts, out _) is var resolved && resolved != GameSessionFailure.None) return new(resolved);
         if (HeroStrikes(attack, ref hero, out var thrown) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
-        if (LifeRules.Evaluate(record.State, facts!).IsDead && thrown is null) return new(GameSessionFailure.InvalidLifeTarget);
+        if (LifeRules.Evaluate(record.State, facts!).IsDead && hero.Skill != CombatSkill.Throwing) return new(GameSessionFailure.InvalidLifeTarget);
         if (attack.TargetLight is < 0 or > AttackRules.MaxLightLevel || StrikeDefender(attack, attack.Target, record, facts!) is not { } defender) return new(GameSessionFailure.InvalidAttack);
         var request = StrikeRequest(attack, hero, defender, null, null, thrown);
         return request.AmmunitionShort ? new(GameSessionFailure.AmmoShort) : new(GameSessionFailure.None, request);

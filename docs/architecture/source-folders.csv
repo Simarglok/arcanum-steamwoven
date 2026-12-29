@@ -482,6 +482,7 @@ Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
 Session,GambleDomain.cs,Skills
+Session,ActionChances.cs,Skills
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
 Session,Steam*.cs,Launcher
