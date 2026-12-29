@@ -39,6 +39,7 @@ public sealed record PadTargetWeights
 /// <summary>What moves the hero now.</summary>
 public enum PadHeroMotion
 {
+    /// <summary>No stick is pushed and no walk goes on, also while he ends the step he had begun.</summary>
     Stands,
     /// <summary>The player's stick: what the hero faces is what the player means.</summary>
     Steered,
