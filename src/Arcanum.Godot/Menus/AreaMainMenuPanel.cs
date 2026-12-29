@@ -222,6 +222,9 @@ public partial class AreaMainMenuPanel : CanvasLayer
     /// <summary>ARC-UI-058: the menu art (the button windows' backgrounds by art number and the labels' font).</summary>
     public void SetArt(IReadOnlyDictionary<int, Texture2D> backgrounds, AreaArtFontFace font) => _art.SetArt(backgrounds, font);
 
+    /// <summary>The pad shows this question by a layer of its own: the box here is not seen.</summary>
+    internal bool QuestionStandsBack { set => _dialog.Modulate = value ? Colors.Transparent : Colors.White; }
+
     /// <summary>ARC-DEV-334: the original's dialog box art; without it the quit question stays on the diagnostic panel.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 

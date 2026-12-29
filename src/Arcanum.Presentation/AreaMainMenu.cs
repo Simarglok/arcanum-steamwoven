@@ -41,6 +41,8 @@ public enum AreaMenuCommandKind
     /// <summary>ARC-UI-013: set <see cref="AreaMenuCommand.Option"/> to <see cref="AreaMenuCommand.Value"/> (the original's setter runs at
     /// once, OP3); the host applies it and gives the window the values it then has (<see cref="AreaMainMenu.SetOptions"/>).</summary>
     ChangeOption,
+    /// <summary>The quick save, as its key makes it; the menu ends (<see cref="AreaMainMenu.PadInHand"/>).</summary>
+    QuickSave,
 }
 
 public readonly record struct AreaMenuCommand(AreaMenuCommandKind Kind, int Hero = -1, AreaOption Option = default, int Value = 0)
@@ -125,6 +127,24 @@ public sealed class AreaMainMenu
     /// <summary>True while the quit box asks (message 5100); only its answer, Escape and its letters act.</summary>
     public bool QuitPending { get; private set; }
     public AreaMenuWindow Window { get; private set; }
+    private bool _padInHand;
+    /// <summary>The gamepad plays by its own layers. It has no key for the quick save, so the in-play menu has a line for it as long as this is true. The focus
+    /// stays on its button when the line comes or goes.</summary>
+    public bool PadInHand
+    {
+        get => _padInHand;
+        set
+        {
+            if (_padInHand == value) return;
+            var focused = Focus >= 0 && Focus < Shown.Count ? Shown[Focus].Message : (int?)null;
+            _padInHand = value;
+            if (Window != AreaMenuWindow.InPlay || focused is null) return;
+            var at = Shown.TakeWhile(button => button.Message != focused).Count();
+            Focus = at < Shown.Count ? at : 0;
+        }
+    }
+
+    private IEnumerable<AreaMenuButton> QuickSaveLine => _padInHand ? [new(AreaMainMenuTexts.QuickSaveLine, AreaMenuRole.QuickSave)] : [];
     /// <summary>The browsed pre-made hero (index in <see cref="AreaStartingHero.Premade"/>).</summary>
     public int Hero { get; private set; }
     /// <summary>The focused shown button (controller); -1 none.</summary>
@@ -158,7 +178,7 @@ public sealed class AreaMainMenu
         ],
         AreaMenuWindow.InPlay =>
         [
-            new(30, AreaMenuRole.SaveGame), new(31, AreaMenuRole.LoadGame), new(32, AreaMenuRole.Open, AreaMenuWindow.Options),
+            new(30, AreaMenuRole.SaveGame), .. QuickSaveLine, new(31, AreaMenuRole.LoadGame), new(32, AreaMenuRole.Open, AreaMenuWindow.Options),
             new(33, AreaMenuRole.Quit), new(34, AreaMenuRole.Continue),
         ],
         AreaMenuWindow.InPlayLimited => [new(70, AreaMenuRole.Open, AreaMenuWindow.Options), new(71, AreaMenuRole.Quit), new(72, AreaMenuRole.Continue)],
@@ -241,6 +261,7 @@ public sealed class AreaMainMenu
         switch (button.Role)
         {
             case AreaMenuRole.SaveGame: return new(AreaMenuCommandKind.SaveGame);
+            case AreaMenuRole.QuickSave: return new(AreaMenuCommandKind.QuickSave);
             case AreaMenuRole.Quit: QuitPending = true; return AreaMenuCommand.Nothing;
             case AreaMenuRole.Continue: return new(AreaMenuCommandKind.Continue);
             case AreaMenuRole.OptionsPage: Page = button.Page; OptionsFocus = Controls.Count > 0 ? 0 : -1; return AreaMenuCommand.Nothing;
@@ -321,9 +342,32 @@ public sealed class AreaMainMenu
         return true;
     }
 
-    /// <summary>Moves the focus over the shown buttons (controller), wrapping; in the options window over its controls, then its buttons.</summary>
-    public void Move(int direction)
+    /// <summary>The options window's next or previous page, going round.</summary>
+    public AreaMenuCommand TurnPage(int direction)
     {
+        if (Window != AreaMenuWindow.Options || QuitPending || direction == 0) return AreaMenuCommand.Nothing;
+        var shown = Shown;
+        var pages = Enumerable.Range(0, shown.Count).Where(index => shown[index].Role == AreaMenuRole.OptionsPage).ToArray();
+        var at = Array.FindIndex(pages, index => shown[index].Page == Page);
+        return Activate(pages[((at + Math.Sign(direction)) % pages.Length + pages.Length) % pages.Length]);
+    }
+
+    /// <summary>One step back with the gamepad, whose B always leads back: as <see cref="Escape"/>, and out of the options window, which has no Escape, to the window they were
+    /// opened from, on the line that opened them. Options the O key opened alone end as with that key.</summary>
+    public AreaMenuCommand GoBack()
+    {
+        if (Window != AreaMenuWindow.Options || QuitPending) return Escape();
+        if (OpenedByOptionsKey) return OptionsKey();
+        Back();
+        Focus = Math.Max(0, Array.FindIndex([.. Shown], button => button.Target == AreaMenuWindow.Options));
+        return AreaMenuCommand.Nothing;
+    }
+
+    /// <summary>Moves the focus over the shown buttons (controller), wrapping; in the options window over its controls, then its buttons.</summary>
+    /// <param name="round">False: the focus stays at either end, as for a direction that is held.</param>
+    public void Move(int direction, bool round = true)
+    {
+        if (!round && AtEnd(direction)) return;
         if (Window == AreaMenuWindow.Options && !QuitPending)
         {
             var all = Controls.Count + Shown.Count;
@@ -336,6 +380,12 @@ public sealed class AreaMainMenu
         };
         if (count == 0 || direction == 0) return;
         Focus = Focus < 0 ? 0 : ((Focus + Math.Sign(direction)) % count + count) % count;
+    }
+
+    private bool AtEnd(int direction)
+    {
+        var (at, count) = Window == AreaMenuWindow.Options ? (OptionsFocus, Controls.Count + Shown.Count) : (Focus, Shown.Count);
+        return at >= 0 && (direction < 0 ? at == 0 : at == count - 1);
     }
 
     /// <summary>Confirm (controller): the focused button, or in the browser the start with the browsed hero; in the options window a

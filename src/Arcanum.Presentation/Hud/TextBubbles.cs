@@ -25,6 +25,8 @@ public static class TextBubbleRules
     public static readonly (byte R, byte G, byte B) ShadowRgb = (10, 10, 10);
     /// <summary>The bubble's anchor is the object's tile centre: its screen point + (40, 20) (the original adds the object's draw offset too; the viewer does not yet).</summary>
     public const int AnchorX = 40, AnchorY = 20;
+    /// <summary>A bubble over the head ends this far above the anchor.</summary>
+    public const int OverHead = 100;
 
     /// <summary>A bubble font's colour (0x5B8EA0).</summary>
     public static (byte R, byte G, byte B) Rgb(BubbleColor color) => color switch
@@ -86,7 +88,7 @@ public static class TextBubbleRules
     [OriginalFunction(0x4D6410, OriginalFunctionScope.Partial)]
     public static (int Left, int Top) SlotPosition(int slot, int anchorX, int anchorY, int width, int height) => slot switch
     {
-        0 => (anchorX - width / 2, anchorY - height - 100),
+        0 => (anchorX - width / 2, anchorY - height - OverHead),
         1 => (anchorX + 40, anchorY - height / 2 - 55),
         2 => (anchorX + 80, anchorY - height / 2),
         3 => (anchorX + 40, anchorY + height / 2 + 20),

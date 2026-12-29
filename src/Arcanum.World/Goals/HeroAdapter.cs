@@ -544,7 +544,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     /// </summary>
     public AiHeroPlan PlanOwnWalk(CellCoord destination, bool running, bool straight)
     {
-        if (Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled || _live.Push?.OffCentre != true && !KeepsStride(here)) return PlanWalk(destination, running, straight);
+        if (Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } here || _live.Entangled || !ForcesFirstStep) return PlanWalk(destination, running, straight);
         var (from, to, facing) = (Chart(grid, here), Chart(grid, destination), (NeighborDirection)_live.ActorFacing);
         var (open, critter) = _live.RouteSource(grid).StepPastCritters(from, facing);
         var line = false;
@@ -557,6 +557,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
             return critter ? new(AiHeroPlanOutcome.StepRefused) : new(AiHeroPlanOutcome.Found, [.. steps.Select(cell => WorldTile(grid, cell))], line);
         return LosesClick ? new(AiHeroPlanOutcome.NoPath) : PlanWalk(destination, running, straight);
     }
+
+    /// <summary>The hero's own walk begins with a tile along his facing (<see cref="PlanOwnWalk"/>), whatever the way.</summary>
+    internal bool ForcesFirstStep => HeroTile is { } here && (_live.Push?.OffCentre == true || KeepsStride(here));
 
     // A retarget on a straight way finds the rest of the original's stride at the centre, so its plan begins with one more tile straight on too (ledger R5747-1).
     private bool KeepsStride(CellCoord here) => _live.Session?.Rules.Navigation.RetargetWalksOneMoreTile == true && ReferenceEquals(_strideSession, ObjectMark.Of(_live.Session)) && _stride.RestOn(here) != (0, 0);

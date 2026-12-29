@@ -113,7 +113,7 @@ public partial class TerrainViewerApp
     {
         if (_hdPackProblemPanel is null)
         {
-            _hdPackProblemPanel = new HdPackProblemPanel(); AddChild(_hdPackProblemPanel);
+            _hdPackProblemPanel = new HdPackProblemPanel { PadPress = _pad.TakesPress }; AddChild(_hdPackProblemPanel);
             _hdPackProblemPanel.ContinueRequested += () => { _hdPackProblemPanel.CloseView(); if (IsWorld && _worldInitialized) QuarantineWorld(); /* the held button is no fresh press for the menu */ GD.Print("ARC-DEV-350 hd pack problem box: continue with Legacy graphics"); };
             _hdPackProblemPanel.CloseGameRequested += () =>
             {
@@ -267,8 +267,8 @@ public partial class TerrainViewerApp
     {
         var window = GetWindow();
         var ownWindow = GetViewport() == window;
-        _composition.Sync(new(window, _launcher is not null || _nativeSmoke || SelfTestBootstrap || !ownWindow, InterfaceHd.Enabled, _gameSettings.HdScreen, _gameSettings.WorldZoomStep, _camera,
-            IsWorld && _readyActorPlan is not null ? WorldAnchor : null, ownWindow ? window.Size : WorldViewport, () => { NoteWorldPointer(null); _gameBarPanel?.Relayout(); })); // the noted pointer is in the old composition's pixels
+        _composition.Sync(new(window, _launcher is not null || _nativeSmoke || SelfTestBootstrap || !ownWindow, _pad.WholeWindow, InterfaceHd.Enabled, _gameSettings.HdScreen, _gameSettings.WorldZoomStep, _camera,
+            IsWorld && _readyActorPlan is not null ? WorldAnchor : null, ownWindow ? window.Size : WorldViewport, moved => { MoveWorldPointer(moved); _gameBarPanel?.Relayout(); })); // the noted pointer is in the old composition's pixels
     }
 
     /// <summary>ARC-RENDER-2060, ARC-RENDER-2076, ARC-UI-2174: the relit look is a component of HD, not a setting of its own: it is on exactly while the active
