@@ -61,6 +61,17 @@ public sealed class PadPictureTests
     }
 
     [TestMethod]
+    public void The_page_of_a_screen_shades_the_world_too_when_it_stops_it()
+    {
+        foreach (var stops in new[] { true, false })
+        {
+            var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), new TestPage(new("talk") { StopsWorld = stops }, Entry("a", 100))));
+            stack.Follow("talk");
+            Assert.AreEqual(stops ? 1 : 0, Draw(stack).Count(mark => mark.Kind == PadMarkKind.Cover && mark.Colour == PadPicture.Shade));
+        }
+    }
+
+    [TestMethod]
     public void The_focus_has_a_light_fill_with_heavy_dark_text_and_a_frame_on_a_dark_ground()
     {
         var marks = Draw(Open(List("bag", covers: true)));
@@ -134,6 +145,25 @@ public sealed class PadPictureTests
         var fill = Draw(stack).Single(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.OffDark);
         var pill = Draw(stack).First(mark => mark.Kind == PadMarkKind.Frame && mark.Radius > 0);
         Assert.IsTrue(fill.Box.X == pill.Box.X && fill.Box.Width < pill.Box.Width * .6);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_row_names_its_own_time_and_a_button_let_go_early_empties_its_prompt(bool tapOfAnotherRow)
+    {
+        var held = PadLayer.Row("use", "Use", A, "destroy", "Destroy") with { HeldAfter = 1.5 };
+        var page = new TestPage(tapOfAnotherRow ? new("bag", held, PadLayer.Row("look", "Look", A)) : new("bag", held), Entry("a", 100));
+        if (tapOfAnotherRow) page.Cannot.Add("use");
+        var driver = new PadDriver(Open(page)).Wait(0).Down(A).Wait(.75);
+        Assert.AreEqual(.5, driver.Stack.Prompts(GlyphFamily.Xbox)[0].Held, .02);
+        driver.Up(A).Wait(0);
+        Assert.AreEqual(0d, driver.Stack.Prompts(GlyphFamily.Xbox)[0].Held);
+        CollectionAssert.AreEqual(new[] { tapOfAnotherRow ? "look a" : "use a" }, page.Done);
+        driver.Hold(A, 1.4);
+        Assert.IsFalse(page.Done.Contains("destroy a"));
+        driver.Hold(A, 1.6);
+        Assert.AreEqual("destroy a", page.Done[^1]);
     }
 
     [TestMethod]

@@ -22,7 +22,6 @@ internal sealed partial class PadCanvas : CanvasLayer
     private double _tall, _letters;
     private (double Scale, double X, double Y) _place;
     private Vector2 _size;
-    private bool _pointerHidden;
 
     public PadCanvas()
     {
@@ -52,7 +51,7 @@ internal sealed partial class PadCanvas : CanvasLayer
         var marks = PadPicture.Draw(layers, family, holds, Measure);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
         _view.Modulate = new(1, 1, 1, opacity);
-        Appear(true);
+        Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
     }
 
@@ -67,16 +66,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
-    public void Clear() { Appear(false); CoverHint(false); }
-
-    // The pointer belongs to the mouse. Only what was hidden here is shown again: a rest hides it too.
-    private void Appear(bool on)
-    {
-        if (Visible == on) return;
-        Visible = on;
-        if (on && global::Godot.Input.MouseMode == global::Godot.Input.MouseModeEnum.Visible) { _pointerHidden = true; global::Godot.Input.MouseMode = global::Godot.Input.MouseModeEnum.Hidden; }
-        else if (!on && _pointerHidden) { _pointerHidden = false; global::Godot.Input.MouseMode = global::Godot.Input.MouseModeEnum.Visible; }
-    }
+    public void Clear() { Visible = false; CoverHint(false); }
 
     // The hint at the resting pointer is the one part of the original's windows that lies over this canvas.
     private void CoverHint(bool covered)

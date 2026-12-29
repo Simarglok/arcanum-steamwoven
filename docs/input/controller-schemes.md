@@ -340,7 +340,7 @@ is built, and the [talk](#the-talk-arc-gpad-6597) is the first screen with a lay
 - **The stack** (`PadStack`) follows the interface's mode stack and opens no window itself. Over the screen lie the pad's own layers (a question, a menu). Only the top one takes presses; a press or direction from before
   it opened does nothing until it is let go. B goes one layer back; in a choice of a target, which knew no way back on the pad, it drops the choice.
 - **The focus** (`PadFocus`) is never lost: when its element goes, the next of the same list takes it. A list in one line goes round at a press, a grid and a held direction do not. Held, it repeats after 400 ms every 100 ms (`PadSteps`).
-- **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
+- **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s, or after the time the row names (`HeldAfter`); the share so far fills its prompt and is gone when the button is let go early. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
 - **Tests** play the layers with `PadDriver` and measure them by the [rules](../ui/console-interface/rules.md) with `PadLayerCheck` (`tests/Arcanum.Presentation.Tests/Pad`). A new page adds its way and its measuring there.
 
 #### The canvas (ARC-GPAD-6639)
@@ -360,9 +360,8 @@ is built, and the [talk](#the-talk-arc-gpad-6597) is the first screen with a lay
 | --- | ---: | ---: | ---: |
 | 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
-| 1920 × 1080 with the Original look, whose picture is 4:3 | 14.3 px | 17.0 px | 19.7 px |
 
-- **NOT READY:** in a 4:3 picture the layers are as wide as the picture, so their text is under the size of the rules ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)). The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
 
 #### The talk (ARC-GPAD-6597)

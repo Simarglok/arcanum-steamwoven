@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
         }
         if (_areaSession?.QueryHero() is null) { GD.Print($"ARC-GPAD-6639 native-smoke pad NONE map={_readyMapName} (needs --hero)"); return; }
         var settings = _gameSettings; var (focused, simulated, scripted) = (_worldFocused, _worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations);
-        var bars = _gameBarForSelfTest; // an automated run shows the bars only on request
+        var rules = _areaSession.Rules.Mode; var bars = _gameBarForSelfTest; // an automated run shows the bars only on request
         var clock = 3000.0; const int pad = SimulatedPadId;
         async Task Frames(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
         // An event as the machine sends it, and the frames in which the device in hand changes and the layers get it.
@@ -71,7 +71,7 @@ public partial class ViewerToolsApp
         {
             _pad.Layers.Close("sample list"); _pad.Layers.Close("sample question"); _pad.Layers.Close("sample target");
             (_gameSettings, _worldFocused, _worldFocusSimulationForSelfTest, _smokeTakesScriptedConversations) = (settings, focused, simulated, scripted);
-            _gameBarForSelfTest = bars;
+            _gameBarForSelfTest = bars; _areaSession?.SelectRules(rules);
             ReleaseSimulatedPadForSelfTest(); ResetControllersForSelfTest();
             await Frames(1);
         }
@@ -125,16 +125,21 @@ public partial class ViewerToolsApp
 
     private async Task PadCanvasAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<float, Task> stick, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
     {
-        foreach (var hd in new[] { true, false })
+        static bool PointerHidden() => Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden;
+        var first = true;
+        foreach (var (hd, rules) in new[] { (true, RuleMode.Steamwoven), (false, RuleMode.Original), (true, RuleMode.Original), (false, RuleMode.Steamwoven) })
         {
-            _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await frames(3);
-            var look = hd ? "HD" : "Original look";
+            _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd();
+            require(_areaSession!.SelectRules(rules) != GameSessionDisposition.Rejected, $"the rules {rules} are chosen");
+            await frames(3);
+            var look = $"{(hd ? "HD" : "Original look")}, rules {rules}";
             OpenInventory(); await frames(2);
             require(WindowOpen(InterfaceMode.Inventory) && !drawn(), $"{look}: the inventory is the original's");
             var page = PadSamplePage.List();
             // A layer that was open before has the focus where it was left.
             _pad.Layers.Open(page); await frames(1);
-            require(_pad.Layers.Focus == (hd ? "row 1" : "row 2"), $"{look}: the focus is where it was left: {_pad.Layers.Focus}");
+            require(_pad.Layers.Focus == (first ? "row 1" : "row 2"), $"{look}: the focus is where it was left: {_pad.Layers.Focus}");
+            first = false;
             _pad.Layers.SetFocus("row 1"); await press(JoyButton.DpadDown); await stick(1);
             var canvas = _pad.Canvas!;
             require(drawn() && _pad.Layers.Focus == "row 3" && PromptStripForSelfTest.Length == 0, $"{look}: the layer is drawn and D-pad and stick moved its focus: {_pad.Layers.Focus} '{PromptStripForSelfTest}'");
@@ -146,11 +151,26 @@ public partial class ViewerToolsApp
             await press(JoyButton.DpadUp); await press(JoyButton.Y);
             require(page.Done.SequenceEqual(["sell row 2"]) && InventoryOpen, "a press goes to the layer alone: " + string.Join(",", page.Done));
 
+            require(PointerHidden(), $"{look}: no pointer over the canvas");
+            _restHidesCursor = true; await frames(2);
+            require(!_restHidesCursor && PointerHidden(), $"{look}: the end of a rest's black does not bring the pointer over the canvas");
+
+            // Without the window's focus nothing is pressed, and a screen that changes takes the layer away.
+            _worldFocused = false; EndInventory(); await frames(2);
+            require(!drawn() && !PointerHidden(), $"{look}: the layer went with its screen while the window had no focus");
+            _worldFocused = true; OpenInventory(); await frames(2);
+            _pad.Layers.Open(page); await press(JoyButton.LeftStick);
+
             var marks = canvas.Marks;
             foreach (var (device, change) in new[] { ("the mouse", mouse), ("a key", shift) })
             {
                 await change();
                 require(!drawn() && WindowOpen(InterfaceMode.Inventory) && _inventoryPanel!.Visible && _gameBarPanel!.Visible, $"{look}: with {device} in hand the original's window stands there");
+                require(!PointerHidden(), $"{look}: and the pointer");
+                _restHidesCursor = true; SyncPointer();
+                require(PointerHidden(), $"{look}: a rest's black hides it without the canvas too");
+                await frames(2);
+                require(!PointerHidden(), $"{look}: and brings it back");
                 await press(JoyButton.LeftStick);
                 require(drawn() && _pad.Layers.Focus == "row 2" && canvas.Marks.SequenceEqual(marks), $"{look}: with the pad the layer is back with its focus: {_pad.Layers.Focus}");
             }
@@ -165,7 +185,7 @@ public partial class ViewerToolsApp
         }
     }
 
-    // The sizes of the handhelds: 1920 x 1080 and 1280 x 800 with HD, and the Original look, which stands in a 4:3 picture.
+    // The sizes of the handhelds, over the whole window.
     private async Task PadCapturesAsync(string prefix, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Action<bool, string> require)
     {
         var panel = _gameBarPanel!;
@@ -175,22 +195,19 @@ public partial class ViewerToolsApp
         _gameSettings = settings; ConfigureControllers();
         try
         {
-            foreach (var (size, hd) in new[] { (new Vector2I(1920, 1080), true), (new Vector2I(1280, 800), true), (new Vector2I(1920, 1080), false) })
+            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
             {
-                await HdScreenAsync(panel, frames, require, size, HdScreen.Full, hd);
-                var name = $"{size.X}x{size.Y}{(hd ? "" : "-original")}";
+                await HdScreenAsync(panel, frames, require, size, HdScreen.Full);
+                var name = $"{size.X}x{size.Y}";
                 async Task Save(string part)
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     var canvas = _pad.Canvas!;
-                    // What the window shows: the Original look's picture is reduced to the height of the window.
-                    var shown = hd ? 1 : size.Y / canvas.GetViewport().GetVisibleRect().Size.Y;
-                    require(canvas.Visible == (part != MouseTalk) && canvas.Pixels(18) * shown >= 9, $"{name}: the smallest text is {canvas.Pixels(18) * shown:0.0} pixels high");
-                    GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18) * shown:0.0}px 22={canvas.Pixels(22) * shown:0.0}px 26={canvas.Pixels(26) * shown:0.0}px");
+                    require(canvas.Visible == (part != MouseTalk) && canvas.Pixels(18) >= 9, $"{name}: the smallest text is {canvas.Pixels(18):0.0} pixels high");
+                    GD.Print($"ARC-GPAD-6639 capture {name}-{part} text 18={canvas.Pixels(18):0.0}px 22={canvas.Pixels(22):0.0}px 26={canvas.Pixels(26):0.0}px");
                     using var image = GetViewport().GetTexture().GetImage();
-                    using var composed = hd ? null : ComposeOriginalCapture(image, size);
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
-                    require((composed ?? image).SavePng(path) == Error.Ok, "saved " + path);
+                    require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
                 foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List()]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {

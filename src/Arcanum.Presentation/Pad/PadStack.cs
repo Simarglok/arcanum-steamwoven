@@ -167,7 +167,7 @@ public sealed class PadStack
             if (!taps && !held) continue;
             var at = acting.FindIndex(entry => entry.Row.SameInput(row));
             if (at < 0) acting.Add((held ? row : row with { HeldId = null, HeldText = null }, taps));
-            else if (!acting[at].Taps && taps && !row.Hold) acting[at] = (row with { HeldId = acting[at].Row.HeldId, HeldText = acting[at].Row.HeldText }, true);
+            else if (!acting[at].Taps && taps && !row.Hold) acting[at] = (row with { HeldId = acting[at].Row.HeldId, HeldText = acting[at].Row.HeldText, HeldAfter = acting[at].Row.HeldAfter }, true);
         }
         return acting;
     }
