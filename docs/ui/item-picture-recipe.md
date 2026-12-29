@@ -322,6 +322,7 @@ Pistols:
 - **Look for a turned twin first**: the inventory pictures of 134 and 135 are the worn ones turned. Measured on the originals; 121, 128, 131 and 133 are no twins of their worn pictures.
 - **The painter invents small hardware**: rivets, a spiral, a knob, a cap and maker's marks that the original has not. Compare part by part with the original at full size and take them out by a local repair.
 - **A repair is looked at in the whole picture too**: the script that darkened a part of 131 left a spot in its surface, which only the owner's sheet showed.
+- **Below 1 % outside the outline the import still cuts in square steps**: nothing was above 0.42 %, yet seven pictures showed a notch or a tip cut flat (hammers of 128, 129 and 132, grip of 135, guard of the worn 129). Build the staging pack before the sheet and compare every picture with its master at the edge. A smooth local shift of the surface by 1 to 6 master pixels brings the edge inside, and nothing visible is cut then.
 - **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
 
 Devices, keys and staffs:
