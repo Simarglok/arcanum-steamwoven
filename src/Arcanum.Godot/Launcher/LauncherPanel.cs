@@ -34,6 +34,7 @@ public partial class LauncherPanel : CanvasLayer
     internal Label _folder = null!;
     private VBoxContainer _candidates = null!;
     internal HBoxContainer _rules = null!;
+    internal HBoxContainer _window = null!;
     internal CheckBox _showAtStart = null!;
     internal CheckBox _debugMode = null!;
     private CheckBox _holdToQuit = null!;
@@ -85,6 +86,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<HdScreen>? HdScreenRequested;
     /// <summary>ARC-UI-5789: the monitor list asked for a monitor (stored by Play, which opens the game there).</summary>
     public event Action<LauncherMonitor>? MonitorRequested;
+    /// <summary>The window line asked for fullscreen (true) or a window; the host switches the window and stores the choice at once, as F11 does. (ARC-UI-6650)</summary>
+    public event Action<bool>? FullscreenRequested;
     /// <summary>ARC-DEV-074: "Install from GOG installer…" pressed; the host checks the tool, then calls <see cref="PickInstaller"/>.</summary>
     public event Action? InstallRequested;
     /// <summary>The installer file and the empty folder to unpack into were picked.</summary>
@@ -164,6 +167,11 @@ public partial class LauncherPanel : CanvasLayer
             button.ToggleMode = true;
             _rules.AddChild(button);
         }
+        // Beside the rules: a line of its own does not fit 1280x800 with HD On. (ARC-UI-6650)
+        _window = MakeChoiceRow("Window", "Window:", dark, ["Fullscreen", "Windowed"], index => FullscreenRequested?.Invoke(index == 0), labelWidth: 80);
+        var rulesRow = new HBoxContainer { Name = "RulesRow" };
+        rulesRow.AddThemeConstantOverride("separation", 32);
+        rulesRow.AddChild(_rules); rulesRow.AddChild(_window);
         _showAtStart = new CheckBox { Name = "ShowAtStart", Text = "Show this screen at every start", Modulate = dark };
         _showAtStart.Toggled += on => { if (!_rendering) ShowAtStartRequested?.Invoke(on); };
         // ARC-UI-3453 (owner request 2026-11-27): the original always plays them, so off by default.
@@ -233,7 +241,7 @@ public partial class LauncherPanel : CanvasLayer
                     + "The game folder is only read, never written; if the original game never ran, the first Play prepares its prototype files (about half a minute). "
                     + "\"Install from GOG installer…\" unpacks setup_arcanum_….exe with the free innoextract tool into a new folder.";
         var settings = new VBoxContainer { Name = "SettingsPage" };
-        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, _rules, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
+        foreach (var control in new Control[] { _reason, _file, _folder, _candidates, chooseRow, _steamGuide, rulesRow, _hd1, _hdPack, _hdZoom, _hdNote, startRow, MakeQuitRow(dark), _renderThread, _debugMode }) settings.AddChild(control);
         _pages.Add("Settings", "Settings", settings, ofHd: false);
         _pages.Add("HdEffects", "HD effects", _effects, ofHd: true);
         _pages.Add("HdFonts", "HD fonts", _fonts, ofHd: true);
@@ -397,6 +405,7 @@ public partial class LauncherPanel : CanvasLayer
                 _candidates.AddChild(button);
             }
             foreach (var button in _rules.GetChildren().OfType<Button>()) button.ButtonPressed = button.Name == screen.Settings.Rules.ToString();
+            MarkChoice(_window, screen.Settings.Display.WindowMode == LauncherWindowMode.Fullscreen ? 0 : 1, screen.Busy);
             _showAtStart.ButtonPressed = screen.Settings.ShowAtStart;
             _holdToQuit.ButtonPressed = screen.Settings.HoldToQuit;
             _renderThread.ButtonPressed = screen.Settings.SeparateRenderThread;

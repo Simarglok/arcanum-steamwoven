@@ -164,6 +164,7 @@ public partial class TerrainViewerApp
             _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
             _launcherPanel._fonts.Asked += LauncherChange;
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
+            _launcherPanel.FullscreenRequested += on => SwitchWindowMode(on);
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherHd = new(_launcherPanel, LauncherHdPort());
             _launcherPanel.InstallRequested += LauncherInstallRequested;
@@ -319,35 +320,43 @@ public partial class TerrainViewerApp
         finally { ViewerScreens.EndLeaveFullscreen(); _monitorMove = null; }
     }
 
-    /// <summary>ARC-UI-2771: F11 and Escape switch the window; the choice is stored as the display at the next start (the launcher has no line for it
-    /// yet). An automated run neither stores nor switches the player's file.</summary>
+    /// <summary>ARC-UI-2771, ARC-UI-6650: F11 and the launcher's window line switch the window, and the choice is stored as the display at the next start.
+    /// An automated run stores nothing, and its launcher line leaves the window alone.</summary>
     private void SwitchWindowMode(bool? fullscreen)
     {
         if (_monitorMove is not null) return; // ARC-UI-5789: the window is between two modes for a moment
         var window = GetWindow();
         var now = fullscreen ?? !ViewerWindowMode.IsFullscreen(window);
-        ViewerWindowMode.Set(window, now);
+        var mode = now ? LauncherWindowMode.Fullscreen : LauncherWindowMode.Windowed;
+        if (_launcher is not null) LauncherChange(launcher => launcher.SetWindowMode(mode));
+        if (fullscreen is null || !ViewerAutomatedStorage.Automated) ViewerWindowMode.Set(window, now);
         if (ViewerAutomatedStorage.Automated || LauncherSettingsPath() is not { } path) return;
-        var display = _launcherSettings.Display with { WindowMode = now ? LauncherWindowMode.Fullscreen : LauncherWindowMode.Windowed };
+        var display = _launcherSettings.Display with { WindowMode = mode };
         // The file is read again, so another run's stored folder, rules and flags are kept (one field changes).
         var saved = LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { Display = display });
-        GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved}");
+        GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved} {ViewerWindowMode.Describe(window)}");
         if (saved == LauncherSettingsSaveStatus.Saved) _launcherSettings = _launcherSettings with { Display = display };
+    }
+
+    /// <summary>Escape outside a game shows the desktop until Play or the next start; the player's choice stays as it is. (ARC-UI-6650)</summary>
+    private void LeaveFullscreenForNow()
+    {
+        if (_monitorMove is not null) return;
+        ViewerWindowMode.Set(GetWindow(), false);
+        GD.Print($"ARC-UI-6650 window mode left with Escape, not stored {ViewerWindowMode.Describe(GetWindow())}");
     }
 
     private void LauncherPlay()
     {
         if (_launcher is not { } launcher) return;
         if (launcher.Play() is not { } settings) { _launcherPanel?.Render(launcher); return; }
-        // ARC-UI-2771: a window choice made with F11 while the screen was open is the player's latest; the screen's copy of the display is older.
-        settings = settings with { Display = settings.Display with { WindowMode = _launcherSettings.Display.WindowMode } };
         var path = LauncherSettingsPath();
         var saved = path is null ? null : (LauncherSettingsSaveStatus?)LauncherSettingsFile.Save(path, settings);
         // A refused or failed save does not stop the start: the chosen folder and rules apply to it.
         GD.Print($"ARC-UI-014 launcher play folder={settings.GameRoot} rules={RuleModeNames.Name(settings.Rules)} showAtStart={settings.ShowAtStart} "
                  + $"debugMode={settings.DebugMode} skipStartupMovies={settings.SkipStartupMovies} hdTextFont={HdTextFontChoices.Name(settings.HdTextFont)} hdPlaceFonts={settings.HdPlaceFonts} save={saved?.ToString() ?? "skipped (automated run)"}");
         _launcherSettings = settings;
-        ApplyMonitor(settings.Display.Monitor);
+        ApplyStoredWindowMode(settings.Display); // the game opens as chosen, also after an Escape on this screen (ARC-UI-6650)
         // ARC-RENDER-3420: the restarted game reads the setting from the file, so a start that could not save it goes on in this process.
         _renderThreadWanted = settings.SeparateRenderThread && saved == LauncherSettingsSaveStatus.Saved;
         // ARC-DEV-069: the screen stays open (busy) while the game data is checked and, on a first start, prepared; it closes when the game starts.

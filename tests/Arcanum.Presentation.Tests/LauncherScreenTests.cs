@@ -41,6 +41,23 @@ public sealed class LauncherScreenTests
         return reason;
     }
 
+    /// <summary>The window line: what it chose is what Play stores and opens, and Reset gives fullscreen again. (ARC-UI-6650)</summary>
+    [TestMethod]
+    public void The_window_line_is_stored_by_play_and_reset_gives_fullscreen()
+    {
+        var stored = LauncherSettings.Defaults.WithGameFolder(GameFolderLocator.Check(Game(Path.Combine(_root, "game"))));
+        // A file an older build's Escape left "windowed": the screen shows it, and the line takes it back.
+        var windowed = stored with { Display = stored.Display with { WindowMode = LauncherWindowMode.Windowed } };
+        var screen = new LauncherScreen(Read(windowed), GameFolderStartup.Resolve(windowed, Mac()), LauncherShowReason.Requested);
+        Assert.AreEqual(LauncherWindowMode.Windowed, screen.Settings.Display.WindowMode);
+        screen.SetWindowMode(LauncherWindowMode.Fullscreen);
+        Assert.AreEqual(stored.Display, screen.Play()!.Display, "only the window mode changed");
+        screen.SetWindowMode(LauncherWindowMode.Windowed);
+        Assert.AreEqual(LauncherWindowMode.Windowed, screen.Play()!.Display.WindowMode);
+        Assert.AreEqual(LauncherWindowMode.Fullscreen, screen.Reset().Display.WindowMode);
+        Assert.AreEqual(LauncherWindowMode.Fullscreen, screen.Settings.Display.WindowMode, "the line shows the reset choice");
+    }
+
     [TestMethod]
     public void The_screen_shows_on_the_first_run_a_lost_or_changed_folder_show_at_start_and_on_request()
     {

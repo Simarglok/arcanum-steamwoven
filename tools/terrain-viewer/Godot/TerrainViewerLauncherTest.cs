@@ -327,6 +327,23 @@ public partial class ViewerToolsApp
         Require(monitorAndFonts.Display.Monitor == two[1].Choice && Stored() == monitorAndFonts && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
         GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
 
+        // The window line: fullscreen by default, each choice shown and stored by Play, Reset gives fullscreen;
+        // an automated run's own window stays as it is. (ARC-UI-6650)
+        Require(Lines()[21] == "Window: Fullscreen", "fullscreen is the default: " + Lines()[21]);
+        _launcherPanel.PressWindowForSelfTest(fullscreen: false);
+        Require(Lines()[21] == "Window: Windowed", "the line shows the window: " + Lines()[21]);
+        _launcherPanel.ChooseForSelfTest(game);
+        await Play();
+        Require(Stored().Display.WindowMode == LauncherWindowMode.Windowed, "Play stored the window: " + Stored().Display);
+        await Start(true);
+        Require(Lines()[21] == "Window: Windowed", "a stored window is shown: " + Lines()[21]);
+        _launcherPanel.PressWindowForSelfTest(fullscreen: true);
+        Require(Lines()[21] == "Window: Fullscreen", "and is taken back: " + Lines()[21]);
+        _launcherPanel.PressWindowForSelfTest(fullscreen: false);
+        _launcherPanel.ResetForSelfTest();
+        Require(Lines()[21] == "Window: Fullscreen" && Stored().Display.WindowMode == LauncherWindowMode.Fullscreen, "Reset gives fullscreen: " + Lines()[21]);
+        GD.Print("ARC-UI-6650 launcher window line: fullscreen by default, stored by Play, back with the line or Reset");
+
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the
         // start reads (the one hd line), shown again by the next launcher, Custom's folder, and Reset leaving them alone. HD Off/On is one value.
         var hdFolder = System.IO.Directory.CreateDirectory(System.IO.Path.Combine(directory, "hd")).FullName;
@@ -350,7 +367,7 @@ public partial class ViewerToolsApp
                 _hdSwitchOffered = false;
                 Require(_launcherPanel.IsOpen && _canvas.VisualGeneration == generation && !_gameSettings.HdInterface && Lines().SequenceEqual(open), "H over the launcher changed nothing: " + string.Join(" | ", Lines()));
             }
-            Require(Lines().Length == 21 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
+            Require(Lines().Length == 22 && Lines()[20] == "Screen: hidden" && !Lines().Any(line => line.StartsWith("Generated interface", StringComparison.Ordinal)) && !Lines().Any(line => line.StartsWith("HD graphics", StringComparison.Ordinal) || line.StartsWith("HD interface", StringComparison.Ordinal) || line.StartsWith("HD lighting", StringComparison.Ordinal)),
                 "the launcher has one HD row, no HD graphics, HD interface or HD lighting line: " + Lines().Length);
             Require(Lines()[15] == "HD text font: hidden", "the HD text font row is hidden while HD is Off: " + Lines()[15]);
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_HD_SHOT") is { Length: > 0 } offShot)

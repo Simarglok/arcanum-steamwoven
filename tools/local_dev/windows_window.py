@@ -5,6 +5,7 @@ import argparse
 import ctypes
 import json
 import os
+import struct
 import subprocess
 import sys
 import time
@@ -84,6 +85,22 @@ def key(code):
     u.keybd_event(code, 0, 0, 0); time.sleep(.1); u.keybd_event(code, 0, 2, 0); time.sleep(1.5)
 
 
+def set_scale(percent):
+    """The scale of the first monitor, as the Settings app sets it (undocumented device info -3 and -4)."""
+    paths, modes = wintypes.UINT(), wintypes.UINT()
+    u.GetDisplayConfigBufferSizes(2, ctypes.byref(paths), ctypes.byref(modes))
+    path, mode = (ctypes.c_ubyte * (72 * paths.value))(), (ctypes.c_ubyte * (64 * modes.value))()
+    found = u.QueryDisplayConfig(2, ctypes.byref(paths), path, ctypes.byref(modes), mode, None)
+    source = bytes(path[:12])
+    ask = ctypes.create_string_buffer(struct.pack("<iI", -3, 32) + source + bytes(12), 32)
+    got = u.DisplayConfigGetDeviceInfo(ask)
+    low, now, high = struct.unpack("<iii", ask.raw[20:])
+    scales = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500]
+    give = ctypes.create_string_buffer(struct.pack("<iI", -4, 24) + source + struct.pack("<i", scales.index(percent) + low), 24)
+    print(f"set scale {percent}: query={found} get={got} range={low}..{high} was={now} set={u.DisplayConfigSetDeviceInfo(give)}", flush=True)
+    time.sleep(3)
+
+
 def game_folder(root):
     root.mkdir(parents=True); (root / "modules").mkdir(); (root / "data" / "proto").mkdir(parents=True)
     empty = dat_probe.make_archive([(b"readme.txt", 1, 0, b"synthetic")])
@@ -97,42 +114,56 @@ def main():
     p = argparse.ArgumentParser(); p.add_argument("game", type=Path); p.add_argument("out", type=Path); a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     user = a.out.resolve().parent / "settings"; user.mkdir(exist_ok=True)
-    os.environ["LAUNCHER_SETTINGS_TEST_PATH"] = str(user / "arcanum.cfg")
+    config = user / "arcanum.cfg"
+    os.environ["LAUNCHER_SETTINGS_TEST_PATH"] = str(config)
+    os.environ["APPDATA"] = str(a.out.resolve().parent / "appdata")
     set_screen(1920, 1080)
     runs = 0
 
     def start(*args):
         nonlocal runs
         runs += 1
-        return subprocess.Popen([str(a.game.resolve()), *args], stdout=(a.out / f"run{runs}.log").open("wb"), stderr=subprocess.STDOUT)
-
-    def wait(seconds=60):
-        end = time.time() + seconds
-        while time.time() < end and not windows():
+        subprocess.Popen([str(a.game.resolve()), *args], stdout=(a.out / f"run{runs}.log").open("wb"), stderr=subprocess.STDOUT)
+        end, w = time.time() + 30, screen_size()[0]
+        while time.time() < end and not any(rect(u.GetWindowRect, hwnd)[2] >= w for hwnd, _ in windows()):
             time.sleep(.2)
+        time.sleep(2)
 
-    game = start(); wait(); print("window after start:", windows(), flush=True)
-    for i in range(3):
-        time.sleep(1.5 if i else .3); state(f"first {i}", a.out)
-    time.sleep(6); state("first settled", a.out)
-    key(0x1B); state("after escape", a.out)
-    key(0x7A); state("after f11", a.out)
-    game.kill(); game.wait()
-    for f in user.rglob("*"):
-        if f.is_file() and f.suffix == ".cfg": print(f.name, f.read_text(errors="replace")[:600])
+    def stop():
+        for _, pid in windows(): subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False, capture_output=True)
+        time.sleep(1)
+
+    def stored():
+        print("   stored:", json.loads(config.read_text().split("=", 1)[1])["display"] if config.exists() else "no file", flush=True)
+
+    start(); state("first start", a.out); stored()
+    key(0x1B); state("escape", a.out); stored()
+    key(0x7A); state("f11", a.out); stored()
+    game = windows()[0][0]
+    subprocess.Popen(["notepad"]); time.sleep(3); state("other program", a.out)
+    u.keybd_event(0x12, 0, 0, 0); u.keybd_event(0x09, 0, 0, 0); time.sleep(.1); u.keybd_event(0x09, 0, 2, 0); u.keybd_event(0x12, 0, 2, 0); time.sleep(2)
+    print("   alt+tab came back:", u.GetForegroundWindow() == game)
+    u.SwitchToThisWindow(game, True); time.sleep(1); state("back", a.out)
+    u.ShowWindow(game, 6); time.sleep(1); u.ShowWindow(game, 9); u.SetForegroundWindow(game); time.sleep(1.5); state("minimised and back", a.out)
+    set_screen(1280, 720); time.sleep(2); state("smaller screen", a.out)
+    set_screen(1920, 1080); time.sleep(2); state("screen back", a.out)
+    set_scale(150); state("scale 150 while running", a.out)
+    stop()
+    start(); state("start at 150", a.out); stop()
+    set_scale(100)
     folder = a.out.resolve().parent / "synthetic-game"
     game_folder(folder)
     for thread in (False, True):
-        settings = {"schema": 1, "gameRoot": str(folder), "gameSource": "other", "display": {"window": "fullscreen", "monitor": -1}, "separateRenderThread": thread}
-        (user / "arcanum.cfg").write_text("launcher=" + json.dumps(settings) + "\n")
-        game = start(); wait(); time.sleep(4); state(f"play launcher thread {thread}", a.out)
-        key(0x0D); time.sleep(12); state(f"play started thread {thread}", a.out)
-        for _, pid in windows(): subprocess.run(["taskkill", "/F", "/PID", str(pid)], check=False)
-        time.sleep(1)
-    for log in sorted(a.out.glob("*.log")):
+        settings = {"schema": 1, "gameRoot": str(folder), "gameSource": "other", "showAtStart": True, "display": {"window": "fullscreen", "monitor": -1}, "separateRenderThread": thread}
+        config.write_text("launcher=" + json.dumps(settings) + "\n")
+        start(); key(0x1B); state(f"launcher escape thread {thread}", a.out)
+        key(0x0D); time.sleep(7); state(f"after play thread {thread}", a.out); stored()
+        stop()
+    logs = [*sorted(a.out.glob("*.log")), *sorted((a.out.resolve().parent / "appdata").rglob("*.log"))]
+    for log in logs:
         print("----", log.name)
         for line in log.read_text(errors="replace").splitlines():
-            if any(k in line for k in ("ARC-UI-2771", "ARC-UI-5789", "ARC-UI-014", "ARC-DEV-046", "ARC-DEV-069", "ARC-RENDER-3420", "OpenGL", "ERROR", "FAILED", "Diagnostic")): print("  ", line[:400])
+            if any(k in line for k in ("ARC-UI-2771", "ARC-UI-6650", "ARC-UI-5789", "ARC-RENDER-3420", "rash", "FAILED", "Exception")): print("  ", line[:420])
 
 
 if __name__ == "__main__":

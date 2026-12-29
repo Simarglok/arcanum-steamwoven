@@ -55,6 +55,7 @@ jobs:
         timeout-minutes: 12
         env:
           MSBUILDDISABLENODEREUSE: '1'
+          UseSharedCompilation: 'false'
         run: |
           cp assets/app-icon/steamwoven-icon-1024.png src/Arcanum.Godot/app-icon.png
           python -B tools/local_dev/text_fonts.py . src/Arcanum.Godot
@@ -62,9 +63,9 @@ jobs:
           godot="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_mono_win64_console.exe"
           "$godot" --headless --path src/Arcanum.Godot --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           tail -5 "$RUNNER_TEMP/import.log"; date
-          "$godot" --headless --verbose --path src/Arcanum.Godot --export-release "Windows package" "$(cygpath -w "$PWD/exported/Arcanum Steamwoven.exe")" > "$RUNNER_TEMP/export.log" 2>&1 &
+          "$godot" --headless --path src/Arcanum.Godot --export-release "Windows package" "$(cygpath -w "$PWD/exported/Arcanum Steamwoven.exe")" > "$RUNNER_TEMP/export.log" 2>&1 &
           for i in $(seq 1 30); do sleep 5; kill -0 $! 2>/dev/null || break; done
-          tail -60 "$RUNNER_TEMP/export.log"; date; ls -la exported
+          tail -8 "$RUNNER_TEMP/export.log"; date; ls -la exported
           powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.Name -match 'odot|dotnet|MSBuild|VBCS' } | ForEach-Object { \$_.Name + ' ' + \$_.CommandLine.Substring(0, [Math]::Min(300, \$_.CommandLine.Length)) }"
           test -f "exported/Arcanum Steamwoven.exe"
       - name: Measure the window

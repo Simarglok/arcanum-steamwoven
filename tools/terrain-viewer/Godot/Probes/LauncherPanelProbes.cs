@@ -34,9 +34,15 @@ internal static class LauncherPanelProbes
         "Monitor: " + (self._monitor.Visible ? self._monitor.GetItemText(self._monitor.Selected) : "hidden"),
         // Appended, so the numbers above stay; shown only with HD On. (ARC-UI-6535)
         "Screen: " + (self._screen.IsVisibleInTree() ? self._screen.GetItemText(self._screen.Selected) : "hidden"),
+        // Appended, so the numbers above stay. (ARC-UI-6650)
+        "Window: " + LauncherPanel.Chosen(self._window),
     ];
 
     internal static void HdTextFontForSelfTest(this LauncherPanel self, HdTextFontChoice choice) => self._fonts.AskForSelfTest(screen => screen.SetHdTextFont(choice));
+
+    /// <summary>A press of the button itself, as the mouse, a key and the pad give it. (ARC-UI-6650)</summary>
+    internal static void PressWindowForSelfTest(this LauncherPanel self, bool fullscreen)
+        => self._window.GetChildren().OfType<Button>().ElementAt(fullscreen ? 0 : 1).EmitSignal(BaseButton.SignalName.Pressed);
 
     internal static void OpenMonitorsForSelfTest(this LauncherPanel self) => self._monitor.ShowPopup();
     internal static void CloseMonitorsForSelfTest(this LauncherPanel self) => self._monitor.GetPopup().Hide();
