@@ -149,7 +149,8 @@ public sealed class PadPageFrame(IPadPagesPort game)
         return true;
     }
 
-    private void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
+    /// <summary>Tells something for some seconds beside the prompts.</summary>
+    public void Tell(string text) => (_notice, _until) = (text, game.Seconds + NoticeSeconds);
 
     /// <summary>The line of the tabs with LB and RB at its ends and, for a page with parts, their line with LT and RT.</summary>
     /// <param name="parts">The names of the parts; empty for a page without.</param>

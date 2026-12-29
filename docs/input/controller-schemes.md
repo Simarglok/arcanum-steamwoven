@@ -435,7 +435,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **The pause** of the scheme does not hold the world while the last cast plays or its missile flies; a thing in hand for a throw counts as a choice (`AreaPadPause`).
 - **Code:** a new kind of choice gets its value in `PadChoiceFor` and its line in each method of `ViewerPadChoiceAsks`; the page and the drawing need nothing.
 - **Cost** in a debug build in the town: 0.06 ms a frame, 4.9 ms for a new list of 13 things, every 0.25 s.
-- **NOT READY:** over an open inventory or loot window the choice is still the original's ([#6612](https://github.com/Simarglok/arcanum-steamwoven/issues/6612)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
+- **NOT READY:** over an open inventory or loot window the choice is still the original's (the bag is [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604)). A thing without a name is not offered; the mark reaches its cell. A pocket has no chance before its window opens, and an item tells neither reach nor sight, because the hero walks to its target.
 - **Check:** `./arcanum smoke pr --stages pad-choice`; `--env ARC_PAD_CHOICE_CAPTURE=PREFIX` saves pictures, `ARC_PAD_CHOICE_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_CHOICE_HD=1` draws its interface in HD. Without Godot: `PadChoicePageTests`, `PadChoiceTests`.
 
 #### The sticks in the world (ARC-GPAD-6596)
@@ -455,7 +455,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
   since the pane of spells is no mode, that the pad opened it as a page. A pane opened with the mouse is no page.
 - **Opening** goes through the function of the bar button or key (`ViewerPadPages.Open`), so refusals, sounds and scripts are the game's. A page that refuses is told beside the prompts for five seconds (in the world behind the values of the HUD), in the words of the game's own message where it posts one, and the frame goes on to the next. When all others refuse, the page that was open is opened again (when it now refuses too, the world is left with the notice). In the turn of another no page opens and the open one stays, as with the keys; the quantity box then takes no press either. The map waits
   for the hero to end the step, as with its key: the world stands there until it opens by itself.
-- **A page that is not built** shows the original's window (for Spells the pane in the lower strip); the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
+- **A page that is not built** shows the original's window; the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
   buttons stand at the tabs, so `PadLayer.Unnamed` keeps them out of the prompts.
 - **The list** (`PadList`): rows of 60 units, scrolled with the focus; rows out of sight are elements too (`PadElement.Hidden`). It goes round at a press, not while a direction is held; an empty one says so in a row that has the focus. The row chosen last stays marked while the focus is beside the list. A row of a thing carries its picture
   (`PadListRow.Picture`, the item's own from the bag, HD or original), all in one column and in their own proportions.
@@ -463,6 +463,17 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **The logbook** (`PadLogbookPage`): the seven parts of `AreaLogbook` and the last ten messages, the newest first. Order, colours and struck lines are those of `AreaLogbook`; beside each colour or line stands the quest's state or a word ("blessing", "curse", "settled", "healed"). The page and the original's book have one open part.
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
 - **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`.
+
+#### The page of spells (ARC-GPAD-6612)
+
+- **What stands there** (`PadSpellsPage`): the sixteen colleges as a list, the five spells of the chosen one beside it with the pane's own icons, below them the kept-up spells and, when the hero holds a weapon with spells of its own, those with its charges; at the right the explanation of what has the focus, in the game's own text.
+- **Known and not** come from `AreaSpellsPage.Build`, whose cost is the one of `AreaSpellCasting.Known`: a known spell tells its cost and "kept up"; one that is not learned is dim, and the explanation says that it is learned on the page Character, with the level and the willpower it asks.
+- **The college** is the one the pane of spells remembers and the save keeps (ARC-MAGIC-5785). The focus that comes to a college chooses it, as a press on its button does; what the mouse chose meanwhile stays.
+- **A** casts: the page closes first, then the press goes the pane's way (`PressPaneSpell`, the weapon's `ActivateItemSlot`), so the last action, the refusals and the choice of a target are the game's. A spell for a thing opens the bag through `OpenInventoryForSpell`. A spell that is kept up can be cast again, on somebody else, as in the pane.
+  When the game refuses without a message of its own, the pad tells why beside the prompts.
+- **A on a kept-up spell** ends it (`StopMaintainSlot`, the click on its place of the bar) and asks nothing. The heading tells how many of the open places are taken; one whose end was asked already is dim.
+- **In the turn of another** nothing is cast, ended or chosen, as on the bar.
+- **Check:** the stage `pad` plays it in both rule modes with HD on and off; `PadSpellsPageTests` without Godot.
 
 #### The HUD (ARC-GPAD-6599)
 

@@ -7,7 +7,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadPages"/> asks of the client.</summary>
-internal interface IViewerPadPagesHost
+internal interface IViewerPadPagesHost : IViewerPadSpellsHost
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
@@ -21,12 +21,10 @@ internal interface IViewerPadPagesHost
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
-    bool AnotherHasTheTurn { get; }
     (bool Dead, bool Unconscious) HeroDown { get; }
     /// <summary>The part of the open logbook; null while it is closed.</summary>
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
-    AreaMessageLog MessageLog { get; }
     /// <summary>The window that asks how many of a pile go, and what the pile is.</summary>
     (IAreaQuantityHost Host, string Name)? AskingPile { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
@@ -51,15 +49,19 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
 
     public PadPageFrame Frame { get; }
 
-    /// <summary>The picture of a thing for the canvas.</summary>
-    public Texture2D? Picture(string item) => _client.ItemPicture(item);
+    /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
+    public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            return
+            [
+                new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadSpellsPage(new ViewerPadSpells(_client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id)),
+            ];
         }
     }
 

@@ -1,0 +1,233 @@
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Magic;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using static Arcanum.Input.ControllerButtons;
+
+namespace Arcanum.Presentation.Tests.Pad;
+
+/// <summary>The page of spells: the colleges, their spells, the kept-up ones and those of the held thing, by the simulated pad.</summary>
+[TestClass]
+public sealed class PadSpellsPageTests
+{
+    private sealed class Mage : IPadSpellsPort
+    {
+        public PadPageFrameTests.Game Game { get; } = new() { Pane = true };
+        public int[] Ranks { get; } = new int[SpellBookRules.Colleges];
+        public int College { get; set; }
+        public List<PadKeptSpell> Up { get; } = [];
+        public List<string> Asked { get; } = [];
+        public string? Refuses { get; set; }
+        public bool Mastered { get; set; }
+
+        public AreaSpellsPageView? Book
+        {
+            get
+            {
+                var view = AreaSpellsPage.BuildFor(null, College, Ranks, Mastered ? College : -1, CharacterRace.Human, AutoLevelRules.DefaultSpellWillpower, null, 0);
+                return view with { Spells = [.. view.Spells.Select(row => row with { Cost = 5 * row.Rank, MaintainCost = row.Rank == 2 ? 1 : null, MaintainPeriod = row.Rank == 2 ? 10 : null, Description = $"What spell {row.Spell} does." })] };
+            }
+        }
+        public void Choose(int college) { Asked.Add($"choose {college}"); College = college; }
+        public IReadOnlyList<PadKeptSpell> Kept => Up;
+        public int Places { get; set; } = 3;
+        public PadHeldSpells? Held { get; set; }
+        public string? Description(int spell) => $"Text of {spell}.";
+        public string Picture(int spell) => $"icon {spell}";
+        public int CastPoints => 4;
+        public bool Locked { get; set; }
+        public string? Cast(int spell) { Asked.Add($"cast {spell}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
+        public string? CastHeld(int slot) { Asked.Add($"cast held {slot}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
+        public void End(int run) { Asked.Add($"end {run}"); Up.RemoveAll(kept => kept.Run == run); }
+        public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
+        public void Keep(int run, int spell, bool ending = false) => Up.Add(new(run, spell, $"Kept {spell}", ending, Picture(spell)));
+    }
+
+    private sealed class Play
+    {
+        public Mage Mage { get; } = new();
+        public PadStack Stack { get; }
+        public PadSpellsPage Page { get; }
+        public PadDriver Pad { get; }
+        private readonly PadPageFrame _frame;
+
+        public Play(Action<Mage>? hero = null)
+        {
+            (Mage.College, Mage.Ranks[3], Mage.Ranks[13]) = (3, 2, 5);
+            hero?.Invoke(Mage);
+            _frame = new(Mage.Game);
+            PadStack stack = null!;
+            Page = new(Mage, _frame, () => stack.Held(PadPages.Spells), id => stack.SetFocus(id));
+            Stack = stack = new(PadOriginalPage.Pages(() => { }, _frame, Page)) { OpenPages = _frame.Open, Notice = () => _frame.Notice };
+            Pad = new(stack);
+            Mage.Game.Pane = false;
+            Open();
+        }
+
+        public void Open()
+        {
+            // The frame opens what was open last; the first time it goes there from the bag.
+            Pad.Press(View); Follow();
+            for (var i = 0; i < 8 && Stack.Top != Page; i++) { Pad.Press(RB); Follow(); }
+            Assert.AreSame(Page, Stack.Top);
+            Pad.Wait(.05);
+        }
+        public void Follow() => Stack.Follow(_frame.Screen(Mage.Game.Window));
+        public Play Press(params Arcanum.Input.ControllerButtons[] buttons) { foreach (var button in buttons) { Pad.Press(button); Follow(); } return this; }
+        public PadElement The(string id) => Page.Elements().Single(element => element.Id == id);
+        public PadElement Focused => The(Stack.Focus!);
+        public string[] List(string name) => [.. Page.Elements().Where(element => element.List == name).Select(row => $"{row.Text}/{row.Detail}{(row.Grey ? " grey" : "")}")];
+    }
+
+    [TestMethod]
+    public void The_page_opens_on_the_college_the_pane_remembers_and_chooses_none_by_itself()
+    {
+        var play = new Play();
+        Assert.AreEqual("spell 15", play.Stack.Focus);
+        Assert.IsTrue(play.The("college 3").Marked);
+        Assert.IsEmpty(play.Mage.Asked);
+        var none = new Play(mage => mage.College = 14);
+        Assert.AreEqual("college 14", none.Stack.Focus, "nothing of it is learned");
+        Assert.IsFalse(none.The("college 14").Hidden, "the remembered college is in sight");
+        var far = new Play(mage => mage.College = 13);
+        Assert.AreEqual("spell 65", far.Stack.Focus);
+        Assert.IsFalse(far.The("college 13").Hidden, "also while the focus is on its spells");
+    }
+
+    [TestMethod]
+    public void Known_spells_have_their_cost_and_are_marked_when_kept_up_and_the_others_are_dim()
+    {
+        var play = new Play(mage => mage.Keep(7, 16));
+        CollectionAssert.AreEqual(new[] { "College 4 spell 1/5 fatigue", "College 4 spell 2/kept up · 10 fatigue", "College 4 spell 3/not learned grey", "College 4 spell 4/not learned grey", "College 4 spell 5/not learned grey" }, play.List("spells"));
+        Assert.AreEqual("icon 15", play.The("spell 15").Picture);
+        Assert.AreEqual("College 4/2 of 5", play.List("colleges")[3]);
+        Assert.AreEqual("College 1/ grey", play.List("colleges")[0]);
+        play.Press(DpadDown);
+        Assert.AreEqual(("10 fatigue", "1 in 10 seconds", "4 points", "What spell 16 does."),
+            (play.The("fact Cost").Detail, play.The("fact While kept up").Detail, play.The("fact In a turn").Detail, play.The("open text").Text));
+    }
+
+    [TestMethod]
+    public void The_focus_on_a_college_chooses_it_and_A_goes_to_its_spells()
+    {
+        var play = new Play().Press(DpadLeft);
+        Assert.AreEqual("college 3", play.Stack.Focus);
+        play.Press(DpadDown);
+        CollectionAssert.AreEqual(new[] { "choose 4" }, play.Mage.Asked);
+        Assert.AreEqual("College 5 spell 1/not learned grey", play.List("spells")[0]);
+        play.Press(A);
+        Assert.AreEqual("spell 20", play.Stack.Focus);
+        play.Press(DpadLeft);
+        Assert.AreEqual("college 4", play.Stack.Focus, "left leads back to the college the spells are of");
+    }
+
+    [TestMethod]
+    public void What_the_mouse_chose_meanwhile_stays_also_with_the_focus_on_another_college()
+    {
+        var play = new Play().Press(DpadLeft);
+        play.Mage.College = 13;
+        play.Pad.Wait(.05);
+        Assert.AreEqual("college 13", play.Stack.Focus);
+        Assert.IsEmpty(play.Mage.Asked);
+        play.Press(DpadRight); play.Mage.College = 3;
+        play.Pad.Wait(.05);
+        Assert.StartsWith("spell 1", play.Stack.Focus!);
+        Assert.AreEqual("College 4 spell 1", play.The("spell 15").Text);
+    }
+
+    [TestMethod]
+    public void A_casts_a_known_spell_after_the_page_has_closed()
+    {
+        var play = new Play().Press(DpadDown, A);
+        CollectionAssert.AreEqual(new[] { "cast 16, page closed" }, play.Mage.Asked);
+        Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id);
+        Assert.IsNull(play.Stack.Notice!());
+        play.Open();
+        Assert.AreEqual("spell 16", play.Stack.Focus, "the page comes back where it was");
+    }
+
+    [TestMethod]
+    public void A_cast_that_is_refused_tells_why()
+    {
+        var play = new Play(mage => mage.Refuses = "not enough action points").Press(A);
+        Assert.AreEqual("not enough action points", play.Stack.Notice!());
+    }
+
+    [TestMethod]
+    public void A_does_nothing_at_a_spell_that_is_not_learned_and_the_page_says_where_it_is_learned()
+    {
+        var play = new Play().Press(DpadDown, DpadDown);
+        Assert.AreEqual("B Back", play.Pad.Prompts);
+        Assert.AreEqual("learn it on the page Character", play.The("fact Not learned").Detail);
+        play.Press(A);
+        Assert.IsEmpty(play.Mage.Asked);
+        Assert.AreSame(play.Page, play.Stack.Top);
+    }
+
+    [TestMethod]
+    public void A_ends_a_kept_up_spell_and_the_focus_goes_to_the_next()
+    {
+        var play = new Play(mage => { mage.Places = 5; mage.Keep(4, 15); mage.Keep(9, 60); mage.Keep(2, 15); mage.Keep(5, 1, ending: true); });
+        Assert.AreEqual("Kept up now: 4 of 5", play.The("kept head").Text);
+        CollectionAssert.AreEqual(new[] { "Kept 15/", "Kept 60/", "Kept 15/", "Kept 1/ending grey" }, play.List("kept"));
+        for (var i = 0; i < 6; i++) play.Press(DpadDown);
+        Assert.AreEqual(("kept 9", "A End it, B Back"), (play.Stack.Focus, play.Pad.Prompts));
+        Assert.AreEqual("Text of 60.", play.The("open text").Text);
+        play.Press(A);
+        CollectionAssert.AreEqual(new[] { "end 9" }, play.Mage.Asked);
+        Assert.AreEqual("kept 2", play.Stack.Focus);
+        play.Press(DpadDown);
+        Assert.AreEqual("B Back", play.Pad.Prompts, "one that is ending is ended once");
+    }
+
+    [TestMethod]
+    public void The_spells_of_the_held_thing_stand_below_with_its_charges()
+    {
+        var play = new Play(mage => { mage.Keep(4, 15); mage.Held = new("Old staff", "12 charges", [new(0, 33, "Harm", true, "icon 33"), new(2, 90, "Glow", false, "icon 90")]); });
+        Assert.AreEqual(("Old staff", "12 charges"), (play.The("held head").Text, play.The("held head").Detail));
+        CollectionAssert.AreEqual(new[] { "Harm/", "Glow/acts by itself grey" }, play.List("held"));
+        Assert.IsGreaterThan(play.The("kept 4").Box.Bottom, play.The("held 0").Box.Y);
+        for (var i = 0; i < 7; i++) play.Press(DpadDown);
+        Assert.AreEqual(("held 2", "B Back"), (play.Stack.Focus, play.Pad.Prompts));
+        play.Press(DpadUp, A);
+        CollectionAssert.AreEqual(new[] { "cast held 0, page closed" }, play.Mage.Asked);
+        play.Mage.Held = null; play.Open();
+        Assert.IsEmpty(play.List("held"));
+        Assert.IsNotNull(play.Stack.Focus);
+    }
+
+    [TestMethod]
+    public void In_the_turn_of_another_nothing_is_cast_ended_or_chosen()
+    {
+        var play = new Play(mage => mage.Keep(4, 15));
+        play.Mage.Locked = true;
+        play.Press(A);
+        for (var i = 0; i < 5; i++) play.Press(DpadDown);
+        play.Press(A, DpadLeft, DpadDown);
+        play.Pad.Wait(.05);
+        Assert.IsEmpty(play.Mage.Asked);
+        Assert.AreEqual("college 3", play.Stack.Focus, "the focus goes back to the college that is open");
+    }
+
+    [TestMethod]
+    public void Every_state_of_the_page_keeps_the_rules_of_size_and_reach()
+    {
+        for (var kept = 0; kept <= 5; kept++)
+            for (var held = -1; held <= 5; held++)
+            {
+                var play = new Play(mage =>
+                {
+                    for (var i = 0; i < kept; i++) mage.Keep(i, 10 + i);
+                    if (held >= 0) mage.Held = new("Staff", "unlimited charges", [.. Enumerable.Range(0, held).Select(i => new PadHeldSpell(i, 30 + i, $"Own {i}", true, "icon 1"))]);
+                });
+                Assert.IsEmpty(PadLayerCheck.Faults(play.Page), $"{kept} kept, {held} held");
+                var shown = play.Page.Elements().Where(element => element is { Hidden: false, Kind: PadElementKind.Entry } && element.List is not null).ToArray();
+                foreach (var one in shown)
+                    foreach (var other in shown)
+                        Assert.IsTrue(ReferenceEquals(one, other) || one.Box.Right <= other.Box.X || other.Box.Right <= one.Box.X || one.Box.Bottom <= other.Box.Y || other.Box.Bottom <= one.Box.Y, $"{kept} kept, {held} held: {one.Id} over {other.Id}");
+                Assert.IsLessThanOrEqualTo(PadPageFrame.Bottom, shown.Max(element => element.Box.Bottom));
+            }
+    }
+}

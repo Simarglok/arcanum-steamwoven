@@ -222,7 +222,7 @@ public partial class TerrainViewerApp
         if (_spellPane is null)
         {
             _spellPane = new AreaSpellPane(); AddChild(_spellPane);
-            _spellPane.Activated += PressPaneSpell;
+            _spellPane.Activated += spell => PressPaneSpell(spell);
             _spellPane.WeaponToggled += ToggleWeaponPane;
             _spellPane.ItemActivated += ActivateItemSlot;
             // ARC-UI-027: a right press there starts a drag onto the hotkey bar.
@@ -239,10 +239,11 @@ public partial class TerrainViewerApp
 
     /// <summary>A spell of the pane was pressed (the diagnostic pane's button, or ARC-UI-053's release over its icon in the bottom strip):
     /// ARC-UI-022: the press becomes the latest recent action first (0x57EFA0), then the activation.</summary>
-    private void PressPaneSpell(int spell)
+    /// <returns>As <see cref="ActivateSpell(int, string?, bool, bool)"/>.</returns>
+    private bool PressPaneSpell(int spell)
     {
         RecordRecentAction(Arcanum.Simulation.Hotkeys.HotkeyEntry.ForSpell(spell));
-        ActivateSpell(spell);
+        return ActivateSpell(spell);
     }
 
     /// <summary>Per frame: the pane follows the hero's spell book; the casting goal plays; a window, a lost hero or another map
@@ -316,40 +317,42 @@ public partial class TerrainViewerApp
 
     /// <summary>A slot pressed in the weapon's spell pane (0x57C040): the slot's spell is activated for the weapon when it names a spell
     /// without item triggers; otherwise nothing.</summary>
-    private void ActivateItemSlot(int slot)
+    private void ActivateItemSlot(int slot) { if (_itemPaneItem is { } item) ActivateItemSlot(item, slot); }
+
+    private bool ActivateItemSlot(string item, int slot)
     {
-        if (_itemPaneItem is not { } item || SpellCasterNow() is not { } caster || caster.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count)
-            return;
+        if (SpellCasterNow() is not { } caster || caster.Item(item) is not { } spells || slot < 0 || slot >= spells.Spells.Count) return false;
         var spell = spells.Spells[slot];
         var activates = ItemSpellPaneRules.CanActivate(spell, caster.ItemTriggered);
         GD.Print($"ARC-UI-016 item-activate item={item} slot={slot} spell={spell} activates={activates}");
-        if (!activates) return;
-        ActivateSpell(spell, item);
+        return activates && ActivateSpell(spell, item);
     }
 
     // ---- activation and the cursor ----
 
     /// <summary>A spell pressed in the pane (0x57BC70); ARC-UI-016: with <paramref name="item"/> the item is the cast's source and its
     /// holder, the hero, the caster.</summary>
-    private protected void ActivateSpell(int spell, string? item = null) => ActivateSpell(spell, item, Godot.Input.IsKeyPressed(Key.Alt), Godot.Input.IsKeyPressed(Key.Shift));
+    private protected bool ActivateSpell(int spell, string? item = null) => ActivateSpell(spell, item, Godot.Input.IsKeyPressed(Key.Alt), Godot.Input.IsKeyPressed(Key.Shift));
 
     /// <param name="alt">An aggressive spell may pick the hero's party (the Alt keys).</param>
     /// <param name="shift">A spell that may be cast at the hero is, at once (the Shift keys).</param>
-    private protected void ActivateSpell(int spell, string? item, bool alt, bool shift)
+    /// <returns>The cursor opened or the cast was tried; false: the activation was refused, <see cref="_spellNotice"/> says why.</returns>
+    private protected bool ActivateSpell(int spell, string? item, bool alt, bool shift)
     {
         if (_spellTargeting is not null) CancelSpellTargeting(null);
         if (_areaSession is not { } owner || SpellCasterNow() is null || _spellRecords is not { } records || spell < 0 || spell >= records.Length)
-        { _spellNotice = "no spell can be cast here (needs --hero and the spell data)"; RefreshAreaStatus(); return; }
+        { _spellNotice = "no spell can be cast here (needs --hero and the spell data)"; RefreshAreaStatus(); return false; }
         var record = records[spell];
         var begin = record.Areas.Length > 0 ? record.Areas[0].Targets : 0;
         var active = owner.QueryHeroLife() is { Status: { IsDead: false, IsUnconscious: false } };
         // ARC-MAGIC-1128 (SU3): the inventory bit opens the caster's inventory before the cursor's tests; the cursor then stands over the window.
         var inventory = active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin);
-        if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return; }
+        if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return false; }
         var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, alt, shift, owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
         // ARC-MAGIC-1128: the quick cast at the hero (Shift) would skip the pick's area test, which refuses the hero for an inventory spell (it is no item in an inventory): the cursor opens instead.
         if (inventory && activation.Kind == SpellActivationKind.CastAtPlayer) activation = new(SpellActivationKind.Target, activation.Mask);
         GD.Print($"ARC-MAGIC-015 activate spell={spell} kind={activation.Kind} mask=0x{activation.Mask:X}" + (item is null ? "" : " item=" + item));
+        var acts = activation.Kind is not (SpellActivationKind.Nothing or SpellActivationKind.NoActionPoints);
         switch (activation.Kind)
         {
             case SpellActivationKind.Nothing: _spellNotice = "the hero cannot cast now"; break;
@@ -369,11 +372,12 @@ public partial class TerrainViewerApp
                     _spellNotice = $"{AreaSpellsPage.SpellName(_spellData?.Data, spell)}: left-click a target, right click cancels";
                     _hoverStamp = null;
                 }
-                else if (activation.Kind != SpellActivationKind.CastAtPlayer) break;
+                else if (activation.Kind != SpellActivationKind.CastAtPlayer) { acts = false; break; }
                 if (activation.Kind == SpellActivationKind.CastAtPlayer) CastSpell(spell, SessionSpellCaster.Hero, SpellLocation.None, item);
                 break;
         }
         RefreshAreaStatus();
+        return acts;
     }
 
     /// <summary>
