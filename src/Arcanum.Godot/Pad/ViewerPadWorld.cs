@@ -103,7 +103,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
         if (_pad.Names is { } names)
         {
-            if (names.Marked is { } marked) { if (marked != _named.Key) _named.Choose(marked, hero); }
+            if (names.Marked is { } marked) { if (marked != _named.Key) _named.Choose(marked, hero, Near?.Any(thing => thing.Key == marked && thing.Dead) == true); }
             // While the names wait for the next window of the map the focus is not told, but it stays.
             else if (Near is not null) _named.Clear();
             _named.Update(_list, hero, (NeighborDirection)client.HeroFacing, PadHeroMotion.Sent, _near.Covered, seconds);
@@ -198,14 +198,14 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (_thing is { } faced)
         {
             // Also a target that somebody covers for a moment is among the names and has the focus.
-            _named.Choose(faced.Key, hero);
+            _named.Choose(faced.Key, hero, faced.Dead);
             if (!_examined) _silent.Add(faced.Key);
         }
         Near = ReadNames();
         _pad.OpenNames(_thing?.Key);
     }
 
-    public void Choose() { if (_thing is { } thing && client.ActorCell() is { } hero) _target.Choose(thing.Key, hero); }
+    public void Choose() { if (_thing is { } thing && client.ActorCell() is { } hero) _target.Choose(thing.Key, hero, thing.Dead); }
 
     private void Tell(AreaObjectKey key, double now)
     {
