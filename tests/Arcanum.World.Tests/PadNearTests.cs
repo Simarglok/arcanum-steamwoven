@@ -165,6 +165,24 @@ public sealed class PadNearTests
         Assert.AreEqual(0, Read(away).Covered.Length, "nor one off the screen");
     }
 
+    // The pad keeps the thing in focus among the names while somebody passes before it: in the place it had.
+    [TestMethod]
+    public void A_covered_thing_can_be_had_with_the_list_in_its_own_place()
+    {
+        var (hidden, front) = (Row(1, Npc, 51, 50), Row(5, Npc, 51, 50));
+        var live = World(hidden, front, Row(2, Food, 49, 49), Row(3, Food, 53, 50), Row(4, Npc, 50, 49));
+        live.Companions.Add(Key(4));
+        live.HeroInCombatMode = true;
+        var near = new PadNear();
+        int[] Of(int? key) => [.. near.With(key is { } index ? Key(index) : null).Select(thing => thing.Key.SourceIndex)];
+        near.Read(live);
+        CollectionAssert.AreEqual(new[] { 5, 2, 3, 4 }, Of(null), string.Join(",", Of(null)));
+        CollectionAssert.AreEqual(new[] { 1, 5, 2, 3, 4 }, Of(1), string.Join(",", Of(1)));
+        CollectionAssert.AreEqual(Of(null), Of(2), "one that is listed is there once");
+        live.Companions.Add(Key(1)); near.Read(live);
+        CollectionAssert.AreEqual(new[] { 5, 2, 3, 1, 4 }, Of(1), "in combat mode a follower after all who are none: " + string.Join(",", Of(1)));
+    }
+
     [TestMethod]
     public void A_wading_body_covers_what_it_is_drawn_over()
     {

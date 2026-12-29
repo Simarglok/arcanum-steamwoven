@@ -103,7 +103,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
         if (_pad.Names is { } names)
         {
-            if (names.Marked is not { } marked) _named.Clear(); else if (marked != _named.Key) _named.Choose(marked, hero);
+            if (names.Marked is { } marked) { if (marked != _named.Key) _named.Choose(marked, hero); }
+            // While the names wait for the next window of the map the focus is not told, but it stays.
+            else if (Near is not null) _named.Clear();
             _named.Update(_list, hero, (NeighborDirection)client.HeroFacing, PadHeroMotion.Sent, _near.Covered, seconds);
         }
         else _named.Clear();
@@ -181,25 +183,24 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     // The list, and in its place the thing in focus while somebody passes before it: the focus does not jump then.
     private List<PadNamed> ReadNames()
     {
-        var names = new List<PadNamed>(_list.Count + 1);
-        foreach (var thing in _list) Add(names.Count, thing);
-        if (_named.Key is { } key && names.All(name => name.Key != key))
-            foreach (var thing in _near.Covered)
-                if (thing.Key == key) { Add(names.TakeWhile(name => name.Steps <= thing.Steps).Count(), thing); break; }
-        return names;
-
-        void Add(int at, PadNearThing thing)
-        {
+        var things = _near.With(_named.Key);
+        var names = new List<PadNamed>(things.Count);
+        foreach (var thing in things)
             if (Body(thing.Key) is { } body)
-                names.Insert(at, new(thing.Key, _silent.Contains(thing.Key) ? "Something" : thing.Name, thing.Kind, thing.Steps, Units(OnView(Picked(body).Destination))) { Dead = thing.Dead, Follower = thing.Follower });
-        }
+                names.Add(new(thing.Key, _silent.Contains(thing.Key) ? "Something" : thing.Name, thing.Kind, thing.Steps, Units(OnView(Picked(body).Destination))) { Dead = thing.Dead, Follower = thing.Follower });
+        return names;
     }
 
     public void OpenNames()
     {
-        if (_index is null || _list.Count == 0) return;
+        if (_index is null || _list.Count == 0 || client.ActorCell() is not { } hero) return;
         _silent.Clear();
-        if (_thing is { } faced && !_examined) _silent.Add(faced.Key);
+        if (_thing is { } faced)
+        {
+            // Also a target that somebody covers for a moment is among the names and has the focus.
+            _named.Choose(faced.Key, hero);
+            if (!_examined) _silent.Add(faced.Key);
+        }
         Near = ReadNames();
         _pad.OpenNames(_thing?.Key);
     }

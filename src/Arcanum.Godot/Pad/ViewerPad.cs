@@ -151,16 +151,16 @@ internal sealed class ViewerPad
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
     // A stick pushed while a layer lay over the world does nothing there until it was let go.
-    private bool _stickWaits;
+    private bool _stickWaits, _viewWaits;
 
     /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move.</summary>
     public IntentFrame Sticks(IntentFrame intent)
     {
         if (intent.SourceDeviceId < 0) return intent;
-        if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
-        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
-        // Under the names the right stick still moves the view, and they go with it.
-        return !_stickWaits ? intent : Layers.Top == _names ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
+        if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) (_stickWaits, _viewWaits) = (true, Layers.Top != _names);
+        else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !(_viewWaits && intent.CameraActive)) (_stickWaits, _viewWaits) = (false, false);
+        // Under the names the right stick still moves the view, and they go with it. It goes on when they close.
+        return !_stickWaits ? intent : !_viewWaits ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
             : intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false };
     }
 

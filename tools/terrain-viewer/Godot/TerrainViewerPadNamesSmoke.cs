@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
+using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Items;
@@ -64,11 +65,27 @@ public partial class ViewerToolsApp
         _camera!.ResetWorld(WorldAnchor + new Vec2(0, 30), WorldViewport, 1); await frames(2);
         require(Entries().Any(element => at.TryGetValue(element.Id, out var was) && element.Box.Y < was.Y), "the names go with the view");
 
+        // Of the sticks the right one alone reaches the world, and it goes on when the names close; the left one waits until it is let go.
+        IntentFrame Sticks(bool left, bool right) => _pad.Sticks(new(right ? new(1, 0) : default, left ? new(1, 0) : default, false, false, false, false, false, false, false, 0, 0, default, true, "smoke")
+        { ActorActive = left, CameraActive = right, SourceDeviceId = SimulatedPadId });
+        require(Sticks(true, true) is { ActorActive: false, CameraActive: true, CameraPan.X: 1, Movement.X: 0 }, "under the names the right stick moves the view and the left one not the hero");
+        // Another window of the map: the names wait for it with their focus. Another map takes them away.
+        var kept = _pad.Names!.Marked;
+        _pad.LeaveMap(windowMove: true); await frames(2);
+        require(_pad.Names?.Marked == kept && world.Target?.Key == kept, "a window move keeps the names and the focus: " + About());
+
         var times = new double[200];
         for (var i = 0; i < times.Length; i++) { var start = Stopwatch.GetTimestamp(); _pad.FollowWorld(.01); times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
         Array.Sort(times);
         await press(JoyButton.B);
         require(_pad.Names is null && _pad.Layers.Top is PadWorldPage, "B closes the names: " + About());
+        require(Sticks(true, true) is { ActorActive: false, CameraActive: true }, "the view goes on, the hero waits");
+        require(Sticks(false, true) is { CameraActive: true } && Sticks(true, true).ActorActive, "and walks when the left stick was let go");
+        await press(JoyButton.DpadUp);
+        require(_pad.Names is not null, "the names are back");
+        _pad.LeaveMap(windowMove: false);
+        require(_pad.Names is null, "another map takes the names away");
+        await frames(2);
 
         // More than six: things laid on the ground around the talker, and taken out of the game again.
         var session = _areaSession!;

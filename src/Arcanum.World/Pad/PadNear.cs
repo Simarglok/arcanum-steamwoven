@@ -82,10 +82,22 @@ public sealed class PadNear
     private readonly List<AreaDrawCommand> _front = [], _movingNear = [];
     private readonly HashSet<int> _frontSeen = [];
     private AreaHoverIndex? _index;
+    private (long X, long Y) _hero;
     private Dictionary<(int X, int Y), List<int>> _byCell = [], _byBlock = [];
 
     /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
     public IReadOnlyList<PadNearThing> Covered => _covered;
+
+    /// <summary>The list of the last <see cref="Read"/>, and in its own place this thing also while only other bodies cover it.</summary>
+    public IReadOnlyList<PadNearThing> With(AreaObjectKey? key)
+    {
+        if (_covered.FindIndex(thing => thing.Key == key) is not (>= 0 and var covered)) return _things;
+        var things = new List<PadNearThing>(_things.Count + 1);
+        things.AddRange(_things);
+        var at = things.FindIndex(thing => Compare(thing, _covered[covered], _hero) > 0);
+        things.Insert(at < 0 ? things.Count : at, _covered[covered]);
+        return things;
+    }
 
     /// <summary>The body by which a listed or covered thing was found; null for any other.</summary>
     public AreaDrawCommand? Body(AreaObjectKey key)
@@ -104,7 +116,7 @@ public sealed class PadNear
         var moving = live.Moving ?? [];
         // The list is asked as with Alt held, so the dead and the followers stay in it in combat mode.
         var spared = AreaPickSparing.Spared(pick, altHeld: true);
-        var hero = live.HeroCell;
+        var hero = _hero = live.HeroCell;
         foreach (var body in moving) if (body.Identity is { } moved) _moved.Add(moved);
 
         var followers = pick.FollowerTree();
