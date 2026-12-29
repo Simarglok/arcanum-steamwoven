@@ -26,7 +26,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
-- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this only for named pictures: on 2026-12-28 for seven of #6367 ([the wording that passed](#the-wording-that-passed)); on 2026-12-29 for one more request for each refused rifle and heavy gun of #6214 and #6215 ([firearms](#firearms-beside-an-accepted-item)), for one more for each of twelve refused bows, axes and gun parts, and for up to two more for the rifle 210 and the worn bow 161 ([lessons](#groups-drawn)).
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this only for named pictures: on 2026-12-28 for seven of #6367 ([the wording that passed](#the-wording-that-passed)); on 2026-12-29 for one more request for each of the four refused inventory pistols of #6201 and each refused rifle and heavy gun of #6214 and #6215 ([firearms](#firearms-beside-an-accepted-item)), for one more for each of twelve refused bows, axes and gun parts, and for up to two more for the rifle 210 and the worn bow 161 ([lessons](#groups-drawn)).
 
 ## Steps of a group
 
@@ -194,7 +194,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps), `archive/ARC-UI-6213/`, `archive/ARC-UI-6216/` (with those of #6217), `archive/ARC-UI-6218/` (with those of #6214 and #6215) and `archive/ARC-UI-6367/` (refused ones, whatever their group), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6201/`, `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps), `archive/ARC-UI-6213/`, `archive/ARC-UI-6216/` (with those of #6217), `archive/ARC-UI-6218/` (with those of #6214 and #6215) and `archive/ARC-UI-6367/` (refused ones, whatever their group), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
 | Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
 | Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
-| Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
+| Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views), 19 drawn by the painter, 5 made by a script from another picture of the group: both views of 129 (from 128), the inventory pictures of 134 and 135 (from the worn ones) and of 132 (from 128, with the surface of the worn 132) | none |
 | Devices and keys ([#6213](https://github.com/Simarglok/arcanum-steamwoven/issues/6213)) | 17, all drawn; the key 6000 was in the pilot already and is drawn a second time | none |
 | Staffs ([#6208](https://github.com/Simarglok/arcanum-steamwoven/issues/6208)) | 16, all drawn: 8 staffs in both views | none |
 | Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
@@ -336,9 +336,14 @@ Chemicals, materials and traps:
 
 Pistols:
 
-- **Moderation refused all of the first five requests** (reason `illicit`, one request each), so the group stopped there by the coordinator's decision. Nothing could be made from another view, because none of these items has a drawn one. The 24 pictures wait in [#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367) for the last round.
-- **Ready for that round**: the part lists of all 23 drawings are in `words.json` (surfaces `pistol-*`), prompts and references in `archive/ARC-UI-6201/last-try/`, refused and never sent apart.
-- **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others.
+- **The first way was refused**: all of the first five requests (reason `illicit`, one each), with the wording that passed for the blades. The owner then allowed three trial requests of another way and, after they passed, the rest of the group and one second request each for the four refused drawings.
+- **The way that passed is [the sheet of two items](#firearms-beside-an-accepted-item)**.
+- **Requests**: 20 on this way, 19 passed; only the inventory picture of 132 was refused (`illicit`) and was not asked for again. Five more ended on the limit of the subscription (error 429) without an answer: they are no refusals and were sent again.
+- **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others, and a recolour (129) is made from it by a script: shape of the new picture, colours of its own original.
+- **Look for a turned twin first**: the inventory pictures of 134 and 135 are the worn ones turned. Measured on the originals; 121, 128, 131 and 133 are no twins of their worn pictures.
+- **The painter invents small hardware**: rivets, a spiral, a knob, a cap and maker's marks that the original has not. Compare part by part with the original at full size and take them out by a local repair.
+- **A repair is looked at in the whole picture too**: the script that darkened a part of 131 left a spot in its surface, which only the owner's sheet showed.
+- **Below 1 % outside the outline the import still cuts in square steps**: nothing was above 0.42 %, yet seven pictures showed a notch or a tip cut flat (hammers of 128, 129 and 132, grip of 135, guard of the worn 129). Build the staging pack before the sheet and compare every picture with its master at the edge. A smooth local shift of the surface by 1 to 6 master pixels brings the edge inside, and nothing visible is cut then.
 - **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
 
 Devices, keys and staffs:
