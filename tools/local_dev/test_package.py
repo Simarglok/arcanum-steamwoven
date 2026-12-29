@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -729,10 +730,32 @@ class PackageTests(unittest.TestCase):
             self.assertFalse((Path(folder) / package.PROJECT / package.TEXT_FONT_TARGET).exists())
 
     def test_the_repository_exports_the_text_font_folder_in_every_package_preset(self) -> None:
-        presets = (package.ROOT / package.PROJECT / "export_presets.cfg").read_text()
-        self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), 2)
+        for project in (package.PROJECT, Path("tools/terrain-viewer/Godot")):  # the packages (mac, win, profiling) and the export gates' build
+            presets = (package.ROOT / project / "export_presets.cfg").read_text()
+            self.assertEqual(presets.count("include_filter="), 3 if project == package.PROJECT else 1)
+            self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), presets.count("include_filter="), project)
         for _, _, name in package.TEXT_FONTS:
             self.assertFalse(name.endswith((".ttf", ".otf")))  # a font extension would be imported and not exported as a file
+
+    def test_the_export_gates_place_the_same_fonts_before_the_export_and_remove_them(self) -> None:
+        """ARC-DEV-6587: without them the gates' exported self-test offers no text font, which no player's package does."""
+        script = (package.ROOT / "tools/terrain-viewer/Godot/tools/validate-macos.sh").read_text()
+        command = '"$candidate_root/tools/local_dev/text_fonts.py" "$candidate_root" tools/terrain-viewer/Godot\n'
+        self.assertEqual(script.count(command), 1)
+        self.assertLess(script.index("run_log source-graphical.log"), script.index(command))
+        self.assertLess(script.index(command), script.index("run_log export.log"))
+        self.assertIn(f"clean -f -d -q -- tools/terrain-viewer/Godot/{package.TEXT_FONT_TARGET}\n", script)
+        tool = package.ROOT / "tools/local_dev/text_fonts.py"
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            shutil.copytree(package.ROOT / package.TEXT_FONT_ROOT, source / package.TEXT_FONT_ROOT)
+            run = lambda: subprocess.run([sys.executable, "-B", str(tool), folder, "viewer"], capture_output=True, text=True)
+            self.assertEqual(run().returncode, 0)
+            self.assertEqual({file.name for file in (source / "viewer" / package.TEXT_FONT_TARGET).iterdir()}, {shipped for _, shipped in package.text_font_files()})
+            (source / package.TEXT_FONT_ROOT / "yrsa" / "OFL.txt").unlink()
+            failed = run()
+            self.assertEqual(failed.returncode, 1)
+            self.assertIn("licence and the font ship together", failed.stderr)
 
     def test_the_repository_holds_every_packaged_font_with_its_licence_and_the_viewer_names_the_same_files(self) -> None:
         for path, _ in package.text_font_files():
