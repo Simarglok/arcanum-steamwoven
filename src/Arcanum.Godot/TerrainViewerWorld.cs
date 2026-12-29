@@ -410,6 +410,8 @@ public partial class TerrainViewerApp
         // ARC-DEV-2270: an interactive window asks the quit question first (its own lines say what came of it); the others exit as before.
         if (what == NotificationWMCloseRequest) GD.Print($"ARC-DEV-2280 window close request at {DateTime.Now:HH:mm:ss.fff}: " + (_quitIntercept ? "the quit question follows" : "the game exits"));
         QuitNotification(what);
+        // The window after a return from another program, for a player's log.
+        if (what == NotificationApplicationFocusIn && IsInsideTree() && !ViewerAutomatedStorage.Automated) GD.Print($"ARC-UI-6650 window back {ViewerWindowMode.Describe(GetWindow())}");
         // ARC-UI-005: the pointer leaving the window hides the hover tooltip and action cursor.
         // An automated run's pointer is the one its test places (HoverAtForSelfTest, WorldPointerForSelfTest): the real pointer entering or
         // leaving the window must not flip it (the border scroll of the inv-ui smoke failed whenever the real pointer was outside the window).

@@ -330,6 +330,7 @@ public partial class ViewerToolsApp
         // The window line: fullscreen by default, each choice shown and stored by Play, Reset gives fullscreen;
         // an automated run's own window stays as it is. (ARC-UI-6650)
         Require(Lines()[21] == "Window: Fullscreen", "fullscreen is the default: " + Lines()[21]);
+        Require(_launcherPanel.WindowFocusForSelfTest() == ("Window0", nameof(RuleMode.Original)), "keys and the pad reach the line from the rules: " + _launcherPanel.WindowFocusForSelfTest());
         _launcherPanel.PressWindowForSelfTest(fullscreen: false);
         Require(Lines()[21] == "Window: Windowed", "the line shows the window: " + Lines()[21]);
         _launcherPanel.ChooseForSelfTest(game);

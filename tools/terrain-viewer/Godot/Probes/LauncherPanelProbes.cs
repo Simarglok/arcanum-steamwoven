@@ -44,6 +44,13 @@ internal static class LauncherPanelProbes
     internal static void PressWindowForSelfTest(this LauncherPanel self, bool fullscreen)
         => self._window.GetChildren().OfType<Button>().ElementAt(fullscreen ? 0 : 1).EmitSignal(BaseButton.SignalName.Pressed);
 
+    /// <summary>The names of the controls an arrow or the pad's cross reaches from the last rules button to the right and back. (ARC-UI-6650)</summary>
+    internal static (string? There, string? Back) WindowFocusForSelfTest(this LauncherPanel self)
+    {
+        var right = self._rules.GetChildren().OfType<Button>().Last().FindValidFocusNeighbor(Side.Right);
+        return (right?.Name.ToString(), right?.FindValidFocusNeighbor(Side.Left)?.Name.ToString());
+    }
+
     internal static void OpenMonitorsForSelfTest(this LauncherPanel self) => self._monitor.ShowPopup();
     internal static void CloseMonitorsForSelfTest(this LauncherPanel self) => self._monitor.GetPopup().Hide();
     internal static IReadOnlyList<string> MonitorsForSelfTest(this LauncherPanel self) => [.. Enumerable.Range(0, self._monitor.ItemCount).Select(self._monitor.GetItemText)];

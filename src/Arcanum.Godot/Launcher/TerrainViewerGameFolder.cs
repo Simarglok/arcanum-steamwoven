@@ -315,6 +315,7 @@ public partial class TerrainViewerApp
             GD.Print($"ARC-UI-5789 fullscreen move left={left.IsCompleted} after={Time.GetTicksMsec() - start}ms wanted={screen.Number + 1} now={window.CurrentScreen + 1} "
                      + $"window={window.Position}+{window.Size}");
             ViewerWindowMode.Set(window, true);
+            GD.Print($"ARC-UI-5789 fullscreen again {ViewerWindowMode.Describe(window)}");
         }
         catch (Exception error) when (error is not OperationCanceledException) { GD.PrintErr($"ARC-UI-5789 fullscreen move FAILED: {error.GetType().Name}: {error.Message}"); }
         finally { ViewerScreens.EndLeaveFullscreen(); _monitorMove = null; }
