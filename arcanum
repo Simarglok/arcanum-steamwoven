@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
 from tools.local_dev import clean, config, daily, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, qa, release, run_queue, sdk, session_trace, smoke, start_check, temp_folders, tidy  # noqa: E402
+from tools.hd_pack import hd_archive  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -625,6 +626,10 @@ def parser() -> argparse.ArgumentParser:
                                   "after a check of what is inside them; --dry-run sends nothing (ARC-DEV-6398)")
     release.configure(command)
     command.set_defaults(func=release.run)
+    command = commands.add_parser("hd-archive", help="the installed HD pack, its fonts and the baked kit as one archive for other devices: --out FILE writes it, "
+                                  "--publish puts it into the owner's cloud folders, --status compares them (docs/workflow/hd-pack.md)")
+    hd_archive.configure(command)
+    command.set_defaults(func=hd_archive.run)
     # ARC-DEV-2226: the rolling smoke on origin/main (docs/workflow/toolchain.md#rolling-smoke-on-main-arc-dev-2226).
     command = commands.add_parser("main-smoke", help="the rolling core smoke on a fresh worktree of origin/main when main moved since "
                                   "the last green or red run, at low queue priority; red files or updates one issue and writes the "

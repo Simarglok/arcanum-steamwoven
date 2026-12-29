@@ -466,7 +466,7 @@ public partial class TerrainViewerApp : Node
         if (@event is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode == Key.F11) SwitchWindowMode(null);
-            else if (key.Keycode == Key.Escape && ViewerWindowMode.IsFullscreen(GetWindow())) SwitchWindowMode(false);
+            else if (key.Keycode == Key.Escape && ViewerWindowMode.IsFullscreen(GetWindow())) LeaveFullscreenForNow();
         }
     }
 
