@@ -2079,12 +2079,12 @@
   },
   "inventory:i_pistol04.art": {
    "subject": "a strange antique short gun with a round steel chamber like a ball instead of a barrel, an old piece as in a museum case, seen from its side, the wooden stock at the lower left, the ball at the upper right",
-   "details": "the wedge-shaped stock of strongly figured red-brown wood, wide at the left, with long pale and dark flames of grain along it, one round steel screw near its end, a curved black steel butt plate with a white light at its top; a round steel screw boss where stock and lock meet; the lock: a small bent steel arm on top with a small opening, two bright white pins, a plate of dark olive-brown metal, a small brass spot, a blue-black steel underside, pointed pale steel claws that hold the ball; the ball: a smooth round chamber of dark polished steel with one crisp white light at its upper left, then a short turned neck with two rings and a wide lip at the far right, small blue lights below; under the lock a slim cranked steel lever: a small brass joint, a thin level bar to the left, a bend down, a small white steel ball at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "details": "the wedge-shaped stock of strongly figured red-brown wood, wide at the left, with long pale and dark flames of grain along it, one round steel screw near its end, a curved black steel butt plate with a white light at its top; a round steel screw boss where stock and lock meet; the lock: a small bent steel arm on top with a small opening, two bright white pins, a plate of dark olive-brown metal, a small brass spot, a blue-black steel underside, pointed pale steel prongs that hold the ball; the ball: a smooth round chamber of dark polished steel with one crisp white light at its upper left, then a short turned neck with two rings and a wide lip at the far right, small blue lights below; under the lock a slim cranked steel lever: a small brass joint, a thin level bar to the left, a bend down, a small white steel ball at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "pistol-blued"
   },
   "paper:p_pistol04.art": {
    "subject": "a strange antique short gun with a round steel chamber like a ball instead of a barrel, an old piece as in a museum case, seen at a slant from its front end, the wooden stock at the upper right, the ball at the lower left",
-   "details": "the wide stock of strongly figured red-brown wood with long dark and light flames of grain, one round steel screw, a curved black steel butt plate at the upper right with a thin pale line; a big round steel boss with a white light where stock and lock meet; the lock: a plate of dark olive-brown metal with a curved bright steel edge, a black steel part behind it, at the left a slim steel arm with a small round knob, a small brass spot, pointed pale steel claws that hold the ball; the ball: a big round chamber of black polished steel with a crisp white light at its upper left and small blue lights at its right; below it a turned neck of two rings and a wide round lip seen at an angle as an even oval, inside it one more ring and a dark blue depth; at the right a slim cranked steel lever: a small brass joint, a thin curved bar that rises to the right, a small white steel ball at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "details": "the wide stock of strongly figured red-brown wood with long dark and light flames of grain, one round steel screw, a curved black steel butt plate at the upper right with a thin pale line; a big round steel boss with a white light where stock and lock meet; the lock: a plate of dark olive-brown metal with a curved bright steel edge, a black steel part behind it, at the left a slim steel arm with a small round knob, a small brass spot, pointed pale steel prongs that hold the ball; the ball: a big round chamber of black polished steel with a crisp white light at its upper left and small blue lights at its right; below it a turned neck of two rings and a wide round lip seen at an angle as an even oval, inside it one more ring and a dark blue depth; at the right a slim cranked steel lever: a small brass joint, a thin curved bar that rises to the right, a small white steel ball at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
    "surface": "pistol-blued"
   },
   "inventory:i_drochs_warbringer.art": {
@@ -2100,15 +2100,5 @@
    "ground": "magenta"
   }
  },
- "workshop_pictures_of_other_items": [
-  60,
-  61,
-  62,
-  65,
-  68,
-  72,
-  73,
-  79,
-  140
- ]
+ "workshop_pictures_of_other_items": [60, 61, 62, 65, 68, 72, 73, 79, 140]
 }
