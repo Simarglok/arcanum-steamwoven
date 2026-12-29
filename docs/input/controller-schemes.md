@@ -418,8 +418,24 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the places of the pad's HUD (`PadWorldPage.HudPlaces`), and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
-- **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
+- **NOT READY:** the bags, the slots and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
+
+#### The menu of a target (ARC-GPAD-6602)
+
+- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it at once, so nothing has to be held. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
+- **Entries** (`PadTargetMenu`), each only where it has a place: what A does, look closely, pick the pocket, pick the lock (the hero holds lockpicks), disarm the trap (the party knows it), attack, draw it nearer, without walking up. What cannot be done now is grey with the reason. Look closely shows the lines of the hover window in the
+  same place and nothing more.
+- **No rule of its own.** `ViewerPadTargetMenu` (`src/Arcanum.Godot/Pad`) asks the game for every entry and orders through the functions behind the mouse's press: `PickPocketOn`, `PickLockOn` and `DisarmOn` take the key of the thing, and `AreaObjectPress` attacks (`AttackByKey`) or presses with Shift (`FromHere` tells whether that reaches). An
+  order whose entry has gone or turned grey since does nothing.
+- **Who acts:** with Follower Skills on, the entry names the better follower and tells his chance; "Pick it myself" and "Disarm it myself" keep the job for the hero, as Ctrl does with the mouse. The [chance](../ui/console-interface/game-plan.md#chances) is `GameSessionOwner.Chances`, so the Original rules show none (`PadChance`). The pocket never tells one: it
+  differs with each thing.
+- **Its place** is that of the plate. A menu that has room on no side slides along the target, and covers a part of the HUD before the hero and never the target (`PadPlate`).
+- **The lock** stands at every door, window and container and does not tell whether it is locked.
+- **An attack** readies the weapon first. On somebody who is no foe, or on a companion, it asks first, with the question of the target in the world; "Let be" leads back into the menu.
+- **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look is grey.
+- **NOT READY:** the orders to companions ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
+- **Check:** `./arcanum smoke pr --stages pad-target-menu` (the variables of `pad-target` work here too), `PadTargetMenuTests`, `AreaObjectPressTests`.
 
 #### The sticks in the world (ARC-GPAD-6596)
 

@@ -275,10 +275,13 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>ARC-COMBAT-1777 (PL4: the finder 0x462760 returns the first lockpicks in inventory order): the first lockpicks the NPC holds, else null (a follower picks with its own lockpicks if it has any, else without).</summary>
-    public string? FirstLockpicks(string id)
+    public string? FirstLockpicks(string id) => HeldLockpicks(id)?.Entity;
+
+    /// <summary>The facts of the first lockpicks the NPC holds (<see cref="FirstLockpicks"/>), which its own attempt reads.</summary>
+    public SessionLockpick? HeldLockpicks(string id)
     {
         foreach (var listed in _session.QueryHolderItems(id) ?? [])
-            if (_scene.Combat.HeldItemFields(_session, id, listed.Entity) is { } fields && AreaLockpicks.From(listed.Entity, fields) is not null) return listed.Entity;
+            if (_scene.Combat.HeldItemFields(_session, id, listed.Entity) is { } fields && AreaLockpicks.From(listed.Entity, fields) is { } lockpicks) return lockpicks;
         return null;
     }
 

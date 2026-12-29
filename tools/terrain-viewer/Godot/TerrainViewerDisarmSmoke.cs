@@ -164,19 +164,19 @@ public partial class ViewerToolsApp
             for (long until = 0; !(AreaAiHostNow()?.FollowerSkillUsers().Any(u => u.Loaded.Entity == follower) ?? false) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaAiHostNow()?.FollowerSkillUsers().Any(u => u.Loaded.Entity == follower) == true, "the AI host runs the follower and lists it as a skill user");
             // The gate: on and no Ctrl allows the chooser; Ctrl and the option off do not.
-            _gameSettings = settings with { FollowerSkills = true }; FollowerSkillsCtrlForSelfTest = false;
-            Require(FollowerSkillsAllowed(), "the option on and no Ctrl: the chooser runs");
-            FollowerSkillsCtrlForSelfTest = true;
-            Require(!FollowerSkillsAllowed() && !FollowerSkillsAllowed(eitherCtrl: true), "left Ctrl skips the chooser");
-            FollowerSkillsCtrlForSelfTest = false; FollowerSkillsRightCtrlForSelfTest = true;
-            Require(FollowerSkillsAllowed() && !FollowerSkillsAllowed(eitherCtrl: true), "right Ctrl skips the Disarm Traps chooser only");
-            FollowerSkillsRightCtrlForSelfTest = null;
-            FollowerSkillsCtrlForSelfTest = false; _gameSettings = settings with { FollowerSkills = false };
-            Require(!FollowerSkillsAllowed(), "the option off skips the chooser");
+            _gameSettings = settings with { FollowerSkills = true }; _followerSkills.LeftCtrlForSelfTest = false;
+            Require(_followerSkills.Allowed(_followerSkills.LeftCtrlHeld()), "the option on and no Ctrl: the chooser runs");
+            _followerSkills.LeftCtrlForSelfTest = true;
+            Require(!_followerSkills.Allowed(_followerSkills.LeftCtrlHeld()) && !_followerSkills.Allowed(_followerSkills.EitherCtrlHeld()), "left Ctrl skips the chooser");
+            _followerSkills.LeftCtrlForSelfTest = false; _followerSkills.RightCtrlForSelfTest = true;
+            Require(_followerSkills.Allowed(_followerSkills.LeftCtrlHeld()) && !_followerSkills.Allowed(_followerSkills.EitherCtrlHeld()), "right Ctrl skips the Disarm Traps chooser only");
+            _followerSkills.RightCtrlForSelfTest = null;
+            _followerSkills.LeftCtrlForSelfTest = false; _gameSettings = settings with { FollowerSkills = false };
+            Require(!_followerSkills.Allowed(_followerSkills.LeftCtrlHeld()), "the option off skips the chooser");
             _gameSettings = settings with { FollowerSkills = true };
             // The score seam: the follower scores higher than the hero, so the press hands the disarm over to it.
-            FollowerSkillsScoreForSelfTest = user => user is null ? 10 : 90;
-            LastFollowerSkillHandOver = null; _lastDisarm = null;
+            _followerSkills.ScoreForSelfTest = user => user is null ? 10 : 90;
+            _followerSkills.LastHandOver = null; _lastDisarm = null;
             // The follower walked up since the pixel was found: find the container's pixel again.
             for (var settle = 0; settle < 10; settle++) AreaSmokeFrame();
             point = await HoverPointAsync(this, commands[second.Key]) ?? point;
@@ -184,13 +184,13 @@ public partial class ViewerToolsApp
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed, "armed for the press");
             WorldRouteClick(point);
-            Require(!DisarmArmed && LastFollowerSkillHandOver == follower, $"the follower disarmed: {LastFollowerSkillHandOver} {_areaUseStatus}");
+            Require(!DisarmArmed && _followerSkills.LastHandOver == follower, $"the follower disarmed: {_followerSkills.LastHandOver} {_areaUseStatus}");
             Require(_lastDisarm is { Roll.Check: not null, Roll.Charge: null }, "its roll is the session's own, with no action points charged to it");
             GD.Print("ARC-COMBAT-1777 native-smoke disarm-handover PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Follower = follower, Outcome = _lastDisarm!.Outcome.ToString() }));
         }
         finally
         {
-            FollowerSkillsScoreForSelfTest = null; FollowerSkillsCtrlForSelfTest = null; FollowerSkillsRightCtrlForSelfTest = null; _gameSettings = settings;
+            _followerSkills.ScoreForSelfTest = null; _followerSkills.LeftCtrlForSelfTest = null; _followerSkills.RightCtrlForSelfTest = null; _gameSettings = settings;
             if (DisarmArmed) CancelDisarm("the smoke ended");
             session.LeaveParty(session.Version, follower, new PartyLeave(Force: true));
             _smokeLedNpc = before;

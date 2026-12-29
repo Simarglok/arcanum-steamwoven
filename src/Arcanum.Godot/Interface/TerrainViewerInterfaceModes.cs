@@ -34,6 +34,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     /// <summary>The cursor's art and the ring round the hovered object; their old names are in TerrainViewerCursorPort.cs.</summary>
     private protected readonly ViewerCursor _cursor;
     private readonly ViewerHoverRing _hoverRing;
+    /// <summary>Who picks a lock or disarms a trap, the hero or a follower.</summary>
+    private protected readonly ViewerFollowerSkills _followerSkills;
     /// <summary>The press on an object by its key.</summary>
     private protected readonly AreaObjectPress _objectPress;
     /// <summary>The pad and its layers; its old names are in TerrainViewerPadPort.cs.</summary>
@@ -55,8 +57,9 @@ public partial class TerrainViewerApp : IFateWindowPort
         _heroThrow = new(_scene, this, _sound, _cursorItem);
         _cursor = new(_scene, this, _cursorItem);
         _hoverRing = new(_scene, this);
+        _followerSkills = new(_scene, this);
         _objectPress = new(this);
-        _pad = new(_scene, this, new(_scene, this), new(_scene, this), new(this));
+        _pad = new(_scene, this, new(_scene, this, new(_scene, this)), new(_scene, this), new(this));
         _fate = new(_scene, this);
         _windows = new(_fate);
     }

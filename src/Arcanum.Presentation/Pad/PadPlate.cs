@@ -23,7 +23,7 @@ public sealed class PadPlate
     public void Forget() => _side = null;
 
     /// <summary>The place of a plate of this size.</summary>
-    /// <param name="keep">What the plate must not cover besides the target.</param>
+    /// <param name="keep">What the plate must not cover besides the target, the most important first.</param>
     /// <param name="free">The part of the screen where it may stand.</param>
     public PadBox Place(double width, double height, PadBox target, IReadOnlyList<PadBox> keep, PadBox free)
     {
@@ -31,9 +31,20 @@ public sealed class PadPlate
         if (_side is { } stands && At(stands) is var same && Fits(same, stands, 0)) return same;
         foreach (var side in Enum.GetValues<PadPlateSide>())
             if (At(side) is var box && Fits(box, side, Gap)) { _side = side; return box; }
-        // Nothing is free: a target as large as the view, or the hero in the way on every side.
+        // Nothing is free: a large plate, or the hero in the way on every side. Then it slides along the target to where it covers nothing, else to where what it covers comes last in the list; the target it covers only where that is as large as the view.
         _side = null;
-        return Into(At(PadPlateSide.Above), free);
+        PadPlateSide[] sides = [PadPlateSide.Right, PadPlateSide.Left, PadPlateSide.Above, PadPlateSide.Below];
+        return sides.SelectMany(Slid).Concat(sides.Select(At)).Select(box => Into(box, free)).Where(box => !Meet(box, target)).DefaultIfEmpty(Into(At(PadPlateSide.Above), free))
+            .MaxBy(box => keep.TakeWhile(other => !Meet(box, other)).Count());
+
+        // The places on this side with an edge at one of the things to keep in view, the nearest to the target's middle first.
+        IEnumerable<PadBox> Slid(PadPlateSide side)
+        {
+            var box = At(side);
+            return side is PadPlateSide.Right or PadPlateSide.Left
+                ? keep.SelectMany(other => new[] { other.Bottom + Gap, other.Y - Gap - height }).Where(y => y < target.Bottom && y + height > target.Y).OrderBy(y => Math.Abs(y - box.Y)).Select(y => box with { Y = y })
+                : keep.SelectMany(other => new[] { other.Right + Gap, other.X - Gap - width }).Where(x => x < target.Right && x + width > target.X).OrderBy(x => Math.Abs(x - box.X)).Select(x => box with { X = x });
+        }
 
         PadBox At(PadPlateSide side)
         {

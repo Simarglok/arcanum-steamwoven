@@ -156,8 +156,16 @@ public sealed class AreaHeroCombatHost
     /// </summary>
     public void PreviewHover(AreaHoverAction action, AreaObjectRecord? target, CellCoord? pointed, bool alwaysRun)
     {
-        if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is not { } grid) return;
+        if (!InRound || _live.Session?.QueryCombatRound() is not { Actor.IsHero: true } round || _live.Grid is null) return;
         NoteSubturn(round);
+        if (OrderCost(action, target, pointed, alwaysRun) is { } value) StorePendingCost(round, value);
+    }
+
+    /// <summary>The points an order would take from the hero in his turn of a round, the way to it included; null outside of his turn and for an order that takes none. Asking changes nothing.</summary>
+    /// <param name="walks">False: only what is done at the end of the way.</param>
+    public int? OrderCost(AreaHoverAction action, AreaObjectRecord? target, CellCoord? pointed, bool alwaysRun, bool walks = true)
+    {
+        if (!InRound || _live.Session is not { } session || session.QueryCombatRound() is not { Actor.IsHero: true } || _live.Grid is not { } grid) return null;
         var distance = 0L;
         CellCoord? goal = null;
         // A walk goes to the picked cell, even when the pointer is over an object that offers no action of its own.
@@ -175,11 +183,10 @@ public sealed class AreaHeroCombatHost
             goal = cell;
         }
         var hero = session.QueryHeroAttack() is { Supported: true } attack ? attack : null;
-        var steps = goal is { } to ? HoverPathSteps(action, session.Version, grid, to, distance, hero?.Range ?? 0) : null;
-        var cost = AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
+        var steps = !walks ? 0 : goal is { } to ? HoverPathSteps(action, session.Version, grid, to, distance, hero?.Range ?? 0) : null;
+        return AreaActionPointPreview.Cost(action, (int)Math.Min(distance, TurnBasedRules.MaxPathSteps),
             hero is null ? 0 : TurnBasedRules.AttackCost(hero.WeaponSpeed), hero?.Range ?? 0, alwaysRun, steps,
             AreaSpellHolds.HeroForms(session).Polymorphed, target?.Type ?? -1, AreaSpellHolds.HeroPreviewHeld(session));
-        if (cost is { } value) StorePendingCost(round, value);
     }
 
     // ARC-UI-1950 (VC51-VC54, VC63): the path request the original's preview asks (0x41F3C0 through 0x4B7BA0) over the hero's own map: option 0 to the
