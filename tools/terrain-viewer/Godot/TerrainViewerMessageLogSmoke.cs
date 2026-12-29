@@ -45,17 +45,19 @@ public partial class ViewerToolsApp
         var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;
         string Line(int level) => texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + level)
             ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: critter.mes line {AreaLevelMessages.EncumbranceMessage + level} missing");
+        await FreeVoicesAsync(3);
         ClearLevelMessages();
         var played = _interfaceSoundsPlayed;
         foreach (var level in new[] { 1, 2, 3 }) PostMessage(AreaLevelMessages.Encumbrance(level, texts), "smoke message");
         await Frames(1);
         Require(_messageLog.Count == 3 && view.ShownTextForSelfTest() == Line(3) && view.IconShownForSelfTest() && view.BackgroundShownForSelfTest() && !view._wide,
             $"three entries, the newest drawn with its icon (count {_messageLog.Count}, icon {view.IconShownForSelfTest()}, background {view.BackgroundShownForSelfTest()})");
-        Require(_audio is null || _interfaceSoundsPlayed == played + 3, "each entry played 3004: " + _cueNotice);
+        Require(_audio is null || _interfaceSoundsPlayed == played + 3, "each entry played 3004: " + _cueNotice + BusyVoices());
         // ARC-UI-1200: the opt-in window-art part (ARC_AREA_WINDOW_ART): the message mode's background draws as the mode under test says.
         if (WindowArtSmokeRequested) await PaneArtSmokeAsync("message-window", () => view.BackgroundForSelfTest(), AreaMessageLayout.BackgroundArt);
+        await FreeVoicesAsync();
         PostMessage(AreaLevelMessages.Encumbrance(3, texts), "smoke message");
-        Require(_messageLog.Count == 3 && (_audio is null || _interfaceSoundsPlayed == played + 4), "a repeat is not stored and plays again");
+        Require(_messageLog.Count == 3 && (_audio is null || _interfaceSoundsPlayed == played + 4), "a repeat is not stored and plays again: " + _cueNotice + BusyVoices());
 
         await Click(view.OlderCentreForSelfTest());
         Require(view.ShownTextForSelfTest() == Line(2), "the upper half showed the older entry");
@@ -146,6 +148,7 @@ public partial class ViewerToolsApp
             using var image = GetViewport().GetTexture().GetImage();
             Require(image.SavePng($"{scriptCapture}-{name}.png") == Error.Ok, "capture saved");
         }
+        await FreeVoicesAsync(3);
         var scriptCount = _messageLog.Count; var scriptPlayed = _interfaceSoundsPlayed;
         ScriptShot("before");
         foreach (var (type, name, drawn) in new[] { (1, "type1", 2), (2, "type2", 1), (3, "type3", 1) })
@@ -158,7 +161,7 @@ public partial class ViewerToolsApp
             ScriptShot(name);
         }
         Require(_messageLog.Count == Math.Min(AreaMessageLog.Capacity, scriptCount + 3) && (_audio is null || _interfaceSoundsPlayed == scriptPlayed + 3),
-            $"the three script entries were stored and played their sounds ({_messageLog.Count}, {_interfaceSoundsPlayed - scriptPlayed})");
+            $"the three script entries were stored and played their sounds ({_messageLog.Count}, {_interfaceSoundsPlayed - scriptPlayed}): {_cueNotice}{BusyVoices()}");
         _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
         var scriptHover = AreaScriptMessages.Entries([new(12, "Scripted hover")], texts).Single();
         var storedBefore = _messageLog.Count;
@@ -207,6 +210,7 @@ public partial class ViewerToolsApp
         {
             if (session.QueryHeroBlessings(kind)!.Any(held => held.Number == number)) continue;
             var rule = BlessingEffectOf(kind, number) ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: no rule of {name} {number}");
+            await FreeVoicesAsync();
             var count = _messageLog.Count; var messages = _blessingMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             require(session.AddHeroBlessing(session.Version, kind, number, rule).Disposition == GameSessionDisposition.Changed, "add a " + name);
@@ -214,7 +218,7 @@ public partial class ViewerToolsApp
             var expected = AreaBlessingMessages.Entry(new(kind, number), texts);
             require(_blessingMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected && expected.Detail.Length > 0
                 && view.IconShownForSelfTest() && view.DrawnTextsForSelfTest() == 2 && !view._wide && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
-                $"the received {name} entry (posted {_blessingMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds})");
+                $"the received {name} entry (posted {_blessingMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds}): {_cueNotice}{BusyVoices()}");
             shot(name);
             session.AddHeroBlessing(session.Version, kind, number, rule);
             require(session.RemoveHeroBlessing(session.Version, kind, number).Disposition == GameSessionDisposition.Changed, "remove the " + name);
@@ -240,6 +244,7 @@ public partial class ViewerToolsApp
             ClearLevelMessages();
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             await frames(2);
+            await FreeVoicesAsync();
             var count = _messageLog.Count; var messages = _itemRefusalMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             var made = host!.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);
@@ -248,7 +253,7 @@ public partial class ViewerToolsApp
             var expected = AreaLevelMessages.ItemRefused(new(message), texts);
             require(texts.Text(AreaLevelTexts.ItemPath, message) is not null && _itemRefusalMessagesPosted == messages + 1 && _messageLog.Count == count + 1 && _messageLog.Shown == expected
                 && view.DrawnTextsForSelfTest() >= 1 && (_audio is null || _interfaceSoundsPlayed == sounds + 1),
-                $"the {name} refusal message (posted {_itemRefusalMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds})");
+                $"the {name} refusal message (posted {_itemRefusalMessagesPosted - messages}, drawn {view.DrawnTextsForSelfTest()}, sounds {_interfaceSoundsPlayed - sounds}): {_cueNotice}{BusyVoices()}");
             shot(name);
             posted++;
         }

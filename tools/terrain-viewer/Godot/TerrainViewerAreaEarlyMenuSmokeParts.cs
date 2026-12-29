@@ -150,7 +150,7 @@ public partial class ViewerToolsApp
             require(SaveListOpen && !MainMenuOpen && _mainMenu is not null && _saveList!.Selected == row && !_transitionScreen.Covering, $"{what}: the load window stays with its row");
             require(panel.FailureForSelfTest() == told.Title && AreaMessageLayout.Draw(told).Icon == 442 && panel._messageView._icon.IsVisibleInTree(),
                 $"{what} is told by the original's message: {panel.FailureForSelfTest()}");
-            require(_interfaceSoundsPlayed == sounds + 1, $"{what}: the message sounds once: {_interfaceSoundsPlayed - sounds}");
+            require(_interfaceSoundsPlayed == sounds + 1, $"{what}: the message sounds once: {_interfaceSoundsPlayed - sounds}; {_cueNotice}{BusyVoices()}");
         }
         async Task Capture(string name)
         {
@@ -164,6 +164,7 @@ public partial class ViewerToolsApp
         // "Last Save" over a scene, then with none: the menu comes back with the message.
         foreach (var awaits in new[] { false, true })
         {
+            await FreeVoicesAsync(4);
             OpenMainMenu(texts);
             _menuAwaitsScene = awaits;
             choose(10);
@@ -173,13 +174,14 @@ public partial class ViewerToolsApp
             await Settled();
             require(MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.SinglePlayer && _mainMenu.Notice == told.Title && !_transitionScreen.Covering,
                 $"a failed Last Save gives the menu back with the original's message (no scene {awaits}): {_mainMenu?.Notice}");
-            require(_interfaceSoundsPlayed > before + 1, $"a failed Last Save sounds besides its letter (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}");
+            require(_interfaceSoundsPlayed > before + 1, $"a failed Last Save sounds besides its letter (no scene {awaits}): before {before} pressed {pressed} after {_interfaceSoundsPlayed}; {_cueNotice}{BusyVoices()}");
             await Capture(awaits ? "last-save-failed-before-scene" : "last-save-failed");
             _menuAwaitsScene = false;
             EndMainMenu("smoke: failed last save");
         }
 
         // The load window with no scene: the damaged save.
+        await FreeVoicesAsync(4);
         OpenMainMenu(texts);
         _menuAwaitsScene = true;
         choose(10); choose(51);
@@ -194,6 +196,7 @@ public partial class ViewerToolsApp
         await Capture("load-failed-before-scene");
 
         // The good save's map does not load: the scene is really gone afterwards.
+        await FreeVoicesAsync(2);
         Pick(auto: true);
         chosen = _saveList.Selected; played = _interfaceSoundsPlayed;
         _sceneLoadForSelfTest = _ =>

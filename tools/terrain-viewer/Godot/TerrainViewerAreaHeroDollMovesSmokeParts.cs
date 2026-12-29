@@ -194,13 +194,15 @@ public partial class ViewerToolsApp
         var wrong = target == EquipmentSlot.Boots ? EquipmentSlot.Helmet : EquipmentSlot.Boots;
         foreach (var place in new[] { wrong, target })
         {
+            // The press plays the pickup sound, the release the drop sound.
+            await FreeVoicesAsync(2);
             var dropSounds = _dropSounds;
             area.PressAt(slotPoint);
             Require(area.Held is { Partner: false } own && own.Entity == item, "a press on the worn item holds it");
             area.ReleaseAt(CentreOf(AreaHeroDollToggle.SlotRects[place]));
             for (var frame = 0; frame < 3; frame++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(session.QueryEquipment().Worn.Any(entry => entry.Slot == target && entry.Entity == item) && (_audio is null || _dropSounds == dropSounds + 1),
-                $"{item} released on {place} stays on {target} with one drop sound ({_dropSounds - dropSounds}): {_barterText.Message}");
+                $"{item} released on {place} stays on {target} with one drop sound ({_dropSounds - dropSounds}): {_barterText.Message}; {_cueNotice}{BusyVoices()}");
             if (place == wrong) await CaptureAsync("ARC_AREA_BARTER_REFUSED_CAPTURE");
             Require(area.BarterFrame!.Quote == quote && _barterText.Message.Length > 0, $"a wear move on the hero's doll leaves the merchant's quote '{quote}': '{area.BarterFrame.Quote}'");
         }
