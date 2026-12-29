@@ -146,6 +146,7 @@ public partial class ViewerToolsApp
         "movement",
         "hd-text",
         "interface-fonts",
+        "pad",
         "direct-warm",
         "sleep",
         "bed",

@@ -45,6 +45,9 @@ public sealed class PadStack
     /// <summary>The element that has the focus on the top layer. Every layer keeps its own while others lie over it and after it closed.</summary>
     public string? Focus => FocusOf(Top).Current;
 
+    /// <summary>The element that has the focus on one of the layers, as its page shows it now.</summary>
+    public string? FocusOn(IPadPage page) { ArgumentNullException.ThrowIfNull(page); return Shown(page).Current; }
+
     /// <summary>A layer of the pad stops the world. A window of the game counts by itself.</summary>
     public bool StopsWorld => _screen.Layer.StopsWorld || _own.Any(page => page.Layer.StopsWorld);
 

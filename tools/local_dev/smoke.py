@@ -192,6 +192,7 @@ STAGE_PASS = {
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
+    "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -340,6 +341,7 @@ HERO_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "pad",
     "perf",
     "pickpocket",
     "placement-census",
@@ -434,6 +436,7 @@ ALONE_STAGES = frozenset({
     "npc-wander",
     "object-art",
     "options",
+    "pad",
     "perf",
     "perf-menu",
     "pickpocket",
@@ -656,6 +659,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "hold-hero": _needs(),
     "movement": _needs(),
     "sleep": _needs(sector=WILD),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
+    "pad": _needs(**_MAIN_ONLY),  # the windows of the interface need a container, a trader, a book and a talker near the start
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...

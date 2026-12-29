@@ -1,0 +1,204 @@
+using Arcanum.Input;
+
+namespace Arcanum.Presentation.Pad;
+
+/// <summary>A colour of the pad's interface.</summary>
+public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
+
+/// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign }
+
+/// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
+/// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame the width of its line.</param>
+/// <param name="Radius">How round the corners of a box are.</param>
+public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, double Size = 0, string Text = "", bool Heavy = false, double Radius = 0);
+
+/// <summary>How wide a text is in units of 1920 × 1080, by the font that draws it.</summary>
+public delegate double PadMeasure(string text, double size, bool heavy);
+
+/// <summary>
+/// The picture of the pad's layers as a list of marks, from the elements and prompts the pad acts by. All looks of the pad's interface are here: the colours, the two
+/// signs of the focus (a light fill with heavy dark text, and a frame around it), the plate under a text over the world. No Godot, so a test can read the picture.
+/// </summary>
+public static class PadPicture
+{
+    public const double Width = 1920, Height = 1080;
+    /// <summary>The line of prompts, in the same place on every layer; it is right-aligned.</summary>
+    public static PadBox PromptLine { get; } = new(96, 978, 1728, 48);
+    /// <summary>The distance from one line of a text to the next, as a part of its height.</summary>
+    public const double LinePitch = 1.45;
+    /// <summary>The free space beside the text of an entry or a plate.</summary>
+    public const double Padding = 18;
+
+    public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
+        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115);
+
+    private const double FocusGap = 4, FocusLine = 4, Margin = 4, PromptText = 22, SignHeight = 40, PromptGap = 12;
+    private const string Cut = "…";
+
+    /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
+    public static (double Scale, double X, double Y) Place(double width, double height)
+    {
+        var scale = Math.Min(width / Width, height / Height);
+        return (scale, (width - Width * scale) / 2, (height - Height * scale) / 2);
+    }
+
+    /// <summary>The marks of the layers that show now, in the order they are drawn. Empty while the original's screen is on top.</summary>
+    public static IReadOnlyList<PadMark> Draw(PadStack stack, GlyphFamily family, PadHoldMode holds, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(stack);
+        ArgumentNullException.ThrowIfNull(measure);
+        var marks = new List<PadMark>();
+        if (stack.LeavesInputToOriginal) return marks;
+        var layers = stack.Layers;
+        var from = layers.Count - 1;
+        while (from > 0 && !layers[from].Layer.CoversWorld) from--;
+        for (var i = from; i < layers.Count; i++)
+        {
+            var page = layers[i];
+            if (page.Layer.CoversWorld) marks.Add(new(PadMarkKind.Cover, default, Page));
+            else if (i > 0 && page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, Shade));
+            var elements = page.Elements();
+            var focus = stack.FocusOn(page);
+            // The focus is drawn last, so its frame lies over the neighbours.
+            foreach (var element in elements) if (element.Id != focus) Element(marks, element, false, false, Plated(page, elements, element), family, measure);
+            if (elements.FirstOrDefault(element => element.Id == focus) is { } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
+        }
+        Prompts(marks, stack.Prompts(family, holds), measure);
+        return marks;
+    }
+
+    // Text over the world or over another layer lies on a plate of its own when no panel is under it.
+    private static bool Plated(IPadPage page, IReadOnlyList<PadElement> elements, PadElement element) => element.Kind == PadElementKind.Entry
+        || !page.Layer.CoversWorld && element.Kind != PadElementKind.Panel && HasText(element) && !elements.Any(panel => panel.Kind == PadElementKind.Panel && Holds(panel.Box, element.Box));
+
+    private static bool HasText(PadElement element) => element.Text.Length > 0 || element.Detail.Length > 0;
+
+    private static bool Holds(PadBox outer, PadBox inner) => outer.X <= inner.X && outer.Y <= inner.Y && outer.Right >= inner.Right && outer.Bottom >= inner.Bottom;
+
+    private static PadBox Around(PadBox box, double by) => new(box.X - by, box.Y - by, box.Width + 2 * by, box.Height + 2 * by);
+
+    /// <param name="focus">The element has the focus of its layer.</param>
+    /// <param name="top">Its layer is the top one. The focus of a layer below stays marked by a light border alone.</param>
+    private static void Element(List<PadMark> marks, PadElement element, bool focus, bool top, bool plated, GlyphFamily family, PadMeasure measure)
+    {
+        var box = element.Box;
+        var on = focus && top;
+        // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
+        const double outside = FocusGap + FocusLine;
+        if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
+        if (plated || element.Kind == PadElementKind.Panel)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
+            // What cannot act now is told by its dashes as well as by its grey.
+            marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus ? Light : Border, 2));
+        }
+        if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
+        if (!HasText(element) && element.Button == ControllerButtons.None) return;
+        var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : Light;
+        var side = plated || element.Kind == PadElementKind.Panel ? Padding : 0;
+        var (left, right) = (box.X + side, box.Right - side);
+        if (element.Button != ControllerButtons.None)
+        {
+            var (sign, width) = Sign(ControllerGlyphs.Label(family, element.Button), left, box.CentreY, ink, measure);
+            marks.Add(sign);
+            left += width + 10;
+        }
+        var (size, heavy) = (element.TextSize, on || element.Kind == PadElementKind.Title);
+        if (element.Detail.Length > 0)
+        {
+            var detail = Short(element.Detail, right - left, size, heavy, measure);
+            var width = measure(detail, size, heavy);
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), on ? ink : element.Grey ? Off : Dim, size, detail, heavy));
+            right -= width + 14;
+        }
+        if (element.Text.Length == 0 || right <= left) return;
+        var pitch = size * LinePitch;
+        var lines = Lines(element.Text, right - left, size, heavy, Math.Max(1, (int)((box.Height - 2 * Margin + pitch - size) / pitch)), measure);
+        // Text to read starts at the top; everything else stands in the middle of its box.
+        var y = element.Kind == PadElementKind.Reading ? box.Y + (plated ? Padding / 2 : 0) : box.CentreY - ((lines.Count - 1) * pitch + size) / 2;
+        foreach (var line in lines)
+        {
+            var width = measure(line, size, heavy);
+            marks.Add(new(PadMarkKind.Text, new(element.Centred ? (left + right - width) / 2 : left, y, width, size), ink, size, line, heavy));
+            y += pitch;
+        }
+    }
+
+    private static void Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure)
+    {
+        var words = prompts.Select(prompt => prompt.Text.Length == 0 ? "Hold: " + prompt.HeldText
+            : (prompt.Lasts ? "Hold: " : "") + prompt.Text + (prompt.HeldText is null ? "" : $", hold: {prompt.HeldText}")).ToArray();
+        var widths = prompts.Select((prompt, i) => 4 + Sign(prompt.Sign, 0, 0, Light, measure).Width + 8 + measure(words[i], PromptText, false) + 16).ToArray();
+        var line = PromptLine;
+        var x = Math.Max(line.X, line.Right - widths.Sum() - PromptGap * Math.Max(0, widths.Length - 1));
+        for (var i = 0; i < prompts.Count; i++)
+        {
+            var pill = new PadBox(x, line.Y, widths[i], line.Height);
+            marks.Add(new(PadMarkKind.Fill, pill, Plate, Radius: line.Height / 2));
+            // How far the hold is: the pill fills from the left.
+            if (prompts[i].Held > 0) marks.Add(new(PadMarkKind.Fill, pill with { Width = Math.Max(line.Height, pill.Width * Math.Min(1, prompts[i].Held)) }, OffDark, Radius: line.Height / 2));
+            marks.Add(new(PadMarkKind.Frame, pill, Border, 2, Radius: line.Height / 2));
+            var (sign, width) = Sign(prompts[i].Sign, x + 4, line.CentreY, Light, measure);
+            marks.Add(sign);
+            marks.Add(new(PadMarkKind.Text, new(x + 4 + width + 8, line.CentreY - PromptText / 2, widths[i] - width - 28, PromptText), Light, PromptText, words[i]));
+            x += widths[i] + PromptGap;
+        }
+    }
+
+    // One letter stands in a circle, a longer name in a round box as wide as it needs; a drawn sign takes the place of a circle.
+    private static (PadMark Mark, double Width) Sign(string label, double x, double middle, PadColour ink, PadMeasure measure)
+    {
+        var round = label.Length <= 1 || PadSigns.Of(label) != PadSign.Letters;
+        var width = round ? SignHeight : Math.Max(56, measure(label, PromptText, true) + 20);
+        return (new(PadMarkKind.Sign, new(x, middle - SignHeight / 2, width, SignHeight), ink, PromptText, label, true, round ? SignHeight / 2 : 9), width);
+    }
+
+    /// <summary>The lines of a text in a box, broken between words. What does not fit ends in three dots.</summary>
+    internal static IReadOnlyList<string> Lines(string text, double width, double size, bool heavy, int most, PadMeasure measure)
+    {
+        var lines = new List<string>();
+        foreach (var paragraph in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var line = string.Empty;
+            foreach (var word in paragraph.Split(' '))
+            {
+                var longer = line.Length == 0 ? word : line + " " + word;
+                if (line.Length > 0 && measure(longer, size, heavy) > width) { lines.Add(line); line = word; }
+                else line = longer;
+            }
+            lines.Add(line);
+        }
+        if (lines.Count > most) { lines[most - 1] += Cut; lines.RemoveRange(most, lines.Count - most); }
+        for (var i = 0; i < lines.Count; i++) lines[i] = Short(lines[i], width, size, heavy, measure);
+        return lines;
+    }
+
+    private static string Short(string text, double width, double size, bool heavy, PadMeasure measure)
+    {
+        if (measure(text, size, heavy) <= width) return text;
+        var stem = text.EndsWith(Cut, StringComparison.Ordinal) ? text[..^Cut.Length] : text;
+        var (low, high) = (0, stem.Length);
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (measure(stem[..middle].TrimEnd() + Cut, size, heavy) <= width) low = middle; else high = middle - 1;
+        }
+        return stem[..low].TrimEnd() + Cut;
+    }
+}
+
+/// <summary>How the sign of a button is drawn: by its letters or as a shape.</summary>
+public enum PadSign { Letters, DpadUp, DpadDown, DpadLeft, DpadRight, View, Menu, Cross, Circle, Square, Triangle }
+
+/// <summary>The drawn signs, by the label <see cref="ControllerGlyphs"/> gives a button.</summary>
+public static class PadSigns
+{
+    public static PadSign Of(string label) => label switch
+    {
+        "D-pad Up" => PadSign.DpadUp, "D-pad Down" => PadSign.DpadDown, "D-pad Left" => PadSign.DpadLeft, "D-pad Right" => PadSign.DpadRight,
+        "View" => PadSign.View, "Menu" or "Options" => PadSign.Menu,
+        "Cross" => PadSign.Cross, "Circle" => PadSign.Circle, "Square" => PadSign.Square, "Triangle" => PadSign.Triangle,
+        _ => PadSign.Letters
+    };
+}

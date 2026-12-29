@@ -67,67 +67,6 @@ public partial class ViewerToolsApp
         GD.Print("ARC-GPAD-1375 native-smoke pad pause PASS");
     }
 
-    /// <summary>"A Direct" with the pad in hand: B leads back out of each window the original draws and out of each choice of a target, once, and with the mouse in
-    /// hand or another scheme the pad's layers take nothing.</summary>
-    private void RunPadLayersSmoke(Action<bool, string> require)
-    {
-        var settings = _gameSettings; var clock = 2000.0; const int pad = MachinePadIdCount;
-        void Hand(InputEvent input) { ObserveControllerInput(input); clock += .3; SyncControllerPrompts(); }
-        void Button(JoyButton button, bool down) => Hand(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = pad });
-        // In the order of the client: the event, its pulse to the original's windows, then the frame of the layers.
-        void PressB()
-        {
-            ObserveControllerInput(new InputEventJoypadButton { ButtonIndex = JoyButton.B, Pressed = true, Device = pad });
-            HandleWorldPulse(new(default, default, false, true, false, false, false, false, false, 0, 0, InputMethod.Gamepad, true, "ARC-GPAD-6592 smoke") { SourceDeviceId = pad }, true);
-            clock += .3; SyncControllerPrompts();
-            Button(JoyButton.B, false);
-        }
-        ResetControllersForSelfTest();
-        _controllerClockForSelfTest = () => clock;
-        try
-        {
-            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
-            Button(JoyButton.A, true); Button(JoyButton.A, false);
-            require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal), "the world has no row yet: " + PromptStripForSelfTest);
-            (InterfaceMode Mode, bool Active, Action Open)[] windows =
-            [
-                (InterfaceMode.Inventory, InventoryActive, () => InventoryKey(Key.I)), (InterfaceMode.Character, SheetActive, () => InventoryKey(Key.C)),
-                (InterfaceMode.Logbook, LogbookActive, () => InventoryKey(Key.L)), (InterfaceMode.Schematic, SchematicsActive, () => InventoryKey(Key.T)),
-                (InterfaceMode.WorldMap, WorldMapActive, () => InventoryKey(Key.W)), (InterfaceMode.Sleep, SleepActive, () => OpenSleep()),
-            ];
-            var seen = new List<string>();
-            foreach (var (mode, active, open) in windows)
-            {
-                if (!active) continue;
-                open(); SyncControllerPrompts();
-                require(WindowOpen(mode) && PromptStripForSelfTest == "B Back", $"{mode} is open and names the way back: {StackText()} {PromptStripForSelfTest}");
-                PressB();
-                require(!WindowOpen(mode), $"B closed {mode}: {StackText()}");
-                seen.Add(mode.ToString());
-            }
-            require(seen.Contains(nameof(InterfaceMode.Inventory)) && seen.Count >= 3, "the windows this map can open: " + string.Join(",", seen));
-            // The skill's choice stands for the four: each leaves through CancelTargetModes.
-            require(OpenTargetMode(InterfaceMode.SkillTarget), "a choice of a target opened");
-            SyncControllerPrompts();
-            require(PromptStripForSelfTest == "B Back", "the choice names the way back: " + PromptStripForSelfTest);
-            Hand(new InputEventKey { Keycode = Key.Shift, Pressed = true }); PressB();
-            require(TargetModeOpen(InterfaceMode.SkillTarget), "the press that takes the pad in hand does not drop the choice");
-            OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlay); SyncControllerPrompts();
-            require(MainMenuOpen && TargetModeOpen(InterfaceMode.SkillTarget), "the game menu lies over the choice");
-            PressB();
-            require(!MainMenuOpen && TargetModeOpen(InterfaceMode.SkillTarget), $"B closes the menu ({!MainMenuOpen}) and leaves the choice behind it: {StackText()}");
-            PressB();
-            require(!TargetModeOpen(InterfaceMode.SkillTarget), "B drops the choice: " + StackText());
-            _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
-            require(OpenTargetMode(InterfaceMode.SkillTarget), "the choice opened again");
-            PressB();
-            require(TargetModeOpen(InterfaceMode.SkillTarget), "with another scheme B does there what it did before: nothing");
-            CancelTargetModes("pad layers smoke");
-            GD.Print("ARC-GPAD-6592 native-smoke pad layers PASS " + string.Join(",", seen));
-        }
-        finally { _gameSettings = settings; ResetControllersForSelfTest(); }
-    }
-
     /// <summary>A test's end: the foundation (its tracker holds the test clock's times) is made again from the settings at its next use, and no stale strip stays.</summary>
     private void ResetControllersForSelfTest()
     {

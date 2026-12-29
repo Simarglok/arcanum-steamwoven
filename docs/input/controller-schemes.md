@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built and shows no picture of its own yet ([#6639](https://github.com/Simarglok/arcanum-steamwoven/issues/6639)). All of it but `ViewerPad` is free of Godot, in
+is built; no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -342,6 +342,28 @@ is built and shows no picture of its own yet ([#6639](https://github.com/Simargl
 - **The focus** (`PadFocus`) is never lost: when its element goes, the next of the same list takes it. A list in one line goes round at a press, a grid and a held direction do not. Held, it repeats after 400 ms every 100 ms (`PadSteps`).
 - **A row with a held action** (`PromptEntry.HeldId`) acts when it is let go and starts the held action after 0.45 s. With Pad Holds on Toggle nothing has to be held: it acts at the press, so the held action needs a row of its own. A row that can only be held now names its held action alone and leaves the tap to the next row on the button.
 - **Tests** play the layers with `PadDriver` and measure them by the [rules](../ui/console-interface/rules.md) with `PadLayerCheck` (`tests/Arcanum.Presentation.Tests/Pad`). A new page adds its way and its measuring there.
+
+#### The canvas (ARC-GPAD-6639)
+
+- **`PadPicture`** (`src/Arcanum.Presentation/Pad`) turns the layers into a list of marks: boxes, frames, lines of text, signs. **Every colour, distance and sign of the pad's interface is there**, free of Godot and tested.
+  `PadCanvas` (`src/Arcanum.Godot/Pad`) only draws the marks. A page gives elements and never draws.
+- **An element** (`PadElement`) has a kind, a box, a text and its size, and on wish `Detail` (a second text at the right edge: a price, a number), `Button` (a sign before the text: LB at the tabs, A at a thing in the world), `Centred` and `Grey`.
+  A text breaks between words as far as its box is high; the rest ends in three dots. Text of a layer that does not cover the world gets a dark plate by itself unless a panel lies under it.
+- **The focus** has a light fill, heavy dark text and a frame of 4 units on a dark ground. On a layer below it is a light border. What cannot act is grey **and** has a dashed border.
+- **Prompts** stand right-aligned at one place, 48 units high, in the order A, X, Y, B. A held action is named in words and fills its prompt while the button is held.
+- **Which layers show:** all from the topmost that covers the world (`CoversWorld`) up. That one paints the whole view and so hides the strips and windows of the original, which stay open and unchanged behind it. A layer that stops the world without covering it shades what lies behind.
+- **The device in hand:** the pad shows the canvas; the mouse, a key or a finger takes it away, and the original interface stands there with the window that is open. The focus stays with the layer. The pointer is hidden while the canvas shows.
+- **Sizes** are units of 1920 × 1080 and go with the view: `min(width / 1920, height / 1080)`, in the middle. The font is Alegreya ([file](../../assets/fonts/alegreya/README.md), Latin and Cyrillic); its size is the height from a tall to a hanging letter, as the
+  [rules](../ui/console-interface/rules.md) count it, rounded up to a whole pixel.
+
+| View | 18 units | 22 units | 26 units |
+| --- | ---: | ---: | ---: |
+| 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
+| 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
+| 1920 × 1080 with the Original look, whose picture is 4:3 | 14.3 px | 17.0 px | 19.7 px |
+
+- **NOT READY:** in a 4:3 picture the layers are as wide as the picture, so their text is under the size of the rules ([#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)). The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
 
 ## 5. Test protocol (human test)
 
