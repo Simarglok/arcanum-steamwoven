@@ -29,7 +29,7 @@ internal static class AreaAiEmptyScene
         LaunchThrown = null, LaunchShot = null, LaunchShotAtObject = null, ObjectTarget = null, ObjectStruck = (_, _, _, _, _) => { },
         // The hero stands idle in real time, wears nothing the scene knows and is not pushed.
         HeroIdle = () => true, HeroRotation = () => null, HeroWorn = () => null, HeroItemCondition = _ => null, HeroPush = null, HeroCombatMode = () => SessionCombatModeContext.RealTime,
-        HeroTurnBased = () => false, HeroAutoAttack = () => false, FastTurnBased = () => false, NextTurnDecides = () => { }, ObserverStep = _ => null,
+        HeroTurnBased = () => false, FightMayBegin = () => true, HeroAutoAttack = () => false, FastTurnBased = () => false, NextTurnDecides = () => { }, ObserverStep = _ => null,
         // No window is open.
         ConversationPartner = () => null, HeroSwitchedOff = () => false, ConversationEnded = _ => { }, LootWindowOpen = () => false,
         // No script runs, so every default goes on.

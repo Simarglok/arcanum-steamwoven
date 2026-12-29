@@ -89,6 +89,23 @@ public static class AreaPickPocket
             : session.Rules.Items.RefusedRightReleaseStealIsSilent ? refused : session.NoteHeroTransferRefusal(refused);
     }
 
+    /// <summary>
+    /// One attempt (<see cref="GameSessionOwner.PickPocket"/>) with the insert check of the receiver: the hero's for a theft, the victim's weight and room for a plant (0x461CA0 → 0x466510, ledger R6523-1). A move
+    /// that is refused after the roll succeeded is told to the end that is the hero, the thief or the giver (0x4673F0, R6490-1).
+    /// </summary>
+    /// <param name="stack">The kind of a new coin pile or ammunition stack; default for anything else.</param>
+    public static SessionPickPocketResult Attempt(GameSessionOwner session, AreaInventoryHost host, SessionPickPocketVictim victim, PickPocketDirection direction, string item, SessionItemKind stack,
+        ISessionCombatWorld? world, ISessionItemTriggers? triggers)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(victim);
+        var check = direction == PickPocketDirection.Plant ? AreaLootMoves.HolderCheck(session, host, victim.Npc) : host.InsertCheck;
+        var result = session.PickPocket(session.Version, victim, direction, item, stack, check, world, host.ItemScripts(session), triggers, host.NpcWearer?.Invoke(session.QueryActor().Map, victim.Npc));
+        if (result is { Disposition: GameSessionDisposition.Changed, Move: { Disposition: GameSessionDisposition.Rejected } refused }) session.NoteHeroTransferRefusal(refused);
+        return result;
+    }
+
     /// <summary>What the steal window says after <see cref="RefusedBeforeLift"/>.</summary>
     public static string RefusedText(InventoryMutationResult refused, PickPocketDirection direction, string name) =>
         "pick pocket: " + (direction == PickPocketDirection.Plant ? AreaLootMoves.GivenText(refused, name) : AreaLootMoves.TakenText(refused, name));

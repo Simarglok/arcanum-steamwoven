@@ -143,24 +143,4 @@ public sealed partial class GameSessionOwner
     // The script points the session knows of an item in an NPC's current list (its seed row's, the slots kept or inherited); empty for an item not listed.
     private IReadOnlyList<int> NpcItemPoints(string npc, string item) =>
         QueryHolderItems(npc)?.FirstOrDefault(listed => listed.Entity == item) is { } found ? KnownScriptPoints(item, found.Facts) : [];
-
-    /// <summary>An NPC holder of an attached seed, a party record, or an NPC holding added items (ARC-WORLD-090: not a container).</summary>
-    private bool KnownNpc(string npc) => _inventory.Lists.HasList(npc) && !_inventory.Lists.IsContainer(npc) || _party.Records.ContainsKey(npc) ||
-        _inventory.Seeds.Values.Any(seed => seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc);
-
-    /// <summary>The NPC's seed items still in its list, in every attached seed that lists it as an NPC (ARC-WORLD-090: or the
-    /// container's, as a container).</summary>
-    private int SeedItemCount(string npc, SessionHolderKind kind = SessionHolderKind.Npc) => _inventory.Seeds.Values
-        .Sum(seed => seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == kind
-            ? holder.Items.Count(entity => !_inventory.Taken.Contains(entity) && !Dropped(entity)) : 0);
-
-    /// <summary>The seed item of an attached seed that lists <paramref name="item"/> in the NPC's list and still holds it, or null.</summary>
-    private SessionSeedItem? SeedListing(string npc, string item)
-    {
-        if (_inventory.Taken.Contains(item) || Dropped(item)) return null;
-        foreach (var seed in _inventory.Seeds.Values)
-            if (seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc &&
-                seed.HolderOf.TryGetValue(item, out var of) && of == npc) return seed.Items[item];
-        return null;
-    }
 }

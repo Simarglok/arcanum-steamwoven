@@ -75,13 +75,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(item);
         if (_hero is null || HeroDead()) return RejectHeal(GameSessionFailure.HealUnavailable);
-        if (!item.Healing || item.UsageBonus is < -MaxHealingItemBonus or > MaxHealingItemBonus || item.Uses is < 0 or > SessionItemUseLimits.MaxUses ||
-            !SessionValidation.Entity(item.Entity) || !ItemDurabilityRules.IsValid(item.Condition) || item.ScriptPoints is null)
-            return RejectHeal(GameSessionFailure.InvalidHealingItem);
-        if (item.ScriptPoints.Contains(SessionHealingItem.UseScript) || item.ScriptPoints.Contains(SessionHealingItem.DestroyScript))
-            return RejectHeal(GameSessionFailure.ItemScriptUnsupported);
-        if (_durability.Destroyed.Contains(item.Entity) || !_inventory.Hero.InPack(item.Entity))
-            return RejectHeal(GameSessionFailure.ItemNotAvailable);
+        if (HealingItemRefusal(item, hero: true) is var refusal && refusal != GameSessionFailure.None) return RejectHeal(refusal);
         var resolved = Resolve(target, out _, out _, out _);
         if (resolved != GameSessionFailure.None) return RejectHeal(resolved);
         if (!IsCurrent(expected)) return RejectHeal(GameSessionFailure.StaleVersion);
@@ -141,49 +135,41 @@ public sealed partial class GameSessionOwner
             return RejectHeal(GameSessionFailure.HealUnavailable);
         if (Resolve(heal.Healer, out var healer, out var healerFacts, out _) is var invalid && invalid != GameSessionFailure.None) return RejectHeal(invalid);
         if (LifeRules.Evaluate(healer.State, healerFacts!).IsDead) return RejectHeal(GameSessionFailure.HealUnavailable);
-        if (!item.Healing || item.UsageBonus is < -MaxHealingItemBonus or > MaxHealingItemBonus || item.Uses is < 0 or > SessionItemUseLimits.MaxUses ||
-            !SessionValidation.Entity(item.Entity) || !ItemDurabilityRules.IsValid(item.Condition) || item.ScriptPoints is null)
-            return RejectHeal(GameSessionFailure.InvalidHealingItem);
-        if (item.ScriptPoints.Contains(SessionHealingItem.UseScript) || item.ScriptPoints.Contains(SessionHealingItem.DestroyScript))
-            return RejectHeal(GameSessionFailure.ItemScriptUnsupported);
-        if (_durability.Destroyed.Contains(item.Entity) || _inventory.Hero.InPack(item.Entity))
-            return RejectHeal(GameSessionFailure.ItemNotAvailable);
+        if (HealingItemRefusal(item, hero: false) is var refusal && refusal != GameSessionFailure.None) return RejectHeal(refusal);
         var resolved = Resolve(heal.Target, out var record, out var facts, out var recorded);
         if (resolved != GameSessionFailure.None) return RejectHeal(resolved);
         if (!IsCurrent(expected)) return RejectHeal(GameSessionFailure.StaleVersion);
 
-        var sheet = _advancement.Npcs.TryGetValue(heal.Loaded.Entity, out var levelled) ? levelled.Sheet : heal.Loaded.Sheet;
         var skill = QueryNpcSkills(heal.Loaded, heal.Modifiers)[Skill.Heal];
-        var condition = QueryItemCondition(item.Entity, item.Condition)!.Value;
-        var conditions = healer.State.Conditions;
-        var request = new SkillCheckRequest
-        {
-            Skill = Skill.Heal,
-            Level = skill.Level,
-            Training = skill.Training,
-            Effectiveness = new()
-            {
-                ExtraordinaryIntelligence = AutoLevelRules.EffectiveStat(sheet, heal.Modifiers, CharacterStat.Intelligence) >= CharacterStatRules.ExtraordinaryThreshold,
-                Difficulty = _difficulty,
-            },
-            Difficulty = new() { SourceInjuries = SourceInjuries(conditions) },
-            Critical = new()
-            {
-                Item = true,
-                ItemHitPoints = Math.Clamp(condition.HitPoints, 0, Math.Max(0, condition.MaximumHitPoints)),
-                ItemMaxHitPoints = Math.Max(0, condition.MaximumHitPoints),
-            },
-        };
+        var request = NpcSkillRequest(new(heal.Healer, heal.Loaded, heal.Modifiers, LedByPc: false), Skill.Heal, healer, QueryItemCondition(item.Entity, item.Condition)!.Value);
         return HealStep(heal.Target, item, record, facts!, recorded, skill, request);
+    }
+
+    // Why a healer cannot use this item: the hero's own lies in its pack, an NPC's does not.
+    private GameSessionFailure HealingItemRefusal(SessionHealingItem item, bool hero)
+    {
+        if (!item.Healing || item.UsageBonus is < -MaxHealingItemBonus or > MaxHealingItemBonus || item.Uses is < 0 or > SessionItemUseLimits.MaxUses ||
+            !SessionValidation.Entity(item.Entity) || !ItemDurabilityRules.IsValid(item.Condition) || item.ScriptPoints is null)
+            return GameSessionFailure.InvalidHealingItem;
+        if (item.ScriptPoints.Contains(SessionHealingItem.UseScript) || item.ScriptPoints.Contains(SessionHealingItem.DestroyScript)) return GameSessionFailure.ItemScriptUnsupported;
+        return _durability.Destroyed.Contains(item.Entity) || _inventory.Hero.InPack(item.Entity) != hero ? GameSessionFailure.ItemNotAvailable : GameSessionFailure.None;
+    }
+
+    private static SkillCheckRequest WithHealFacts(SkillCheckRequest request, SessionHealingItem item) =>
+        request with { Difficulty = request.Difficulty with { Target = true, TargetCritter = true, HealingItem = true, HealingItemBonus = item.UsageBonus } };
+
+    SessionAttemptCheck IActionChancePort.Heal(SessionLifeTarget target, SessionHealingItem item)
+    {
+        if (_hero is null || HeroDead()) return new(GameSessionFailure.HealUnavailable);
+        if (HealingItemRefusal(item, hero: true) is var refusal && refusal != GameSessionFailure.None) return new(refusal);
+        return Resolve(target, out _, out _, out _) is var invalid && invalid != GameSessionFailure.None ? new(invalid)
+            : new(GameSessionFailure.None, WithHealFacts(HeroSkillRequest(Skill.Heal, QueryItemCondition(item.Entity, item.Condition)!.Value), item));
     }
 
     private SessionHealResult HealStep(SessionLifeTarget target, SessionHealingItem item, SessionLifeRecord record, LifeFacts facts, bool recorded,
         SessionSkill heal, SkillCheckRequest request)
     {
-        request = request with
-        {
-            Difficulty = request.Difficulty with { Target = true, TargetCritter = true, HealingItem = true, HealingItemBonus = item.UsageBonus },
-        };
+        request = WithHealFacts(request, item);
         var rolls = new SkillRolls(new SeededRandom(_random.Seed, _random.Draws));
         SkillCheckResult check;
         HealOutcome outcome;
@@ -284,7 +270,7 @@ public sealed partial class GameSessionOwner
         | (conditions.HasFlag(LifeConditions.CrippledLegsBoth) ? SkillSourceInjuries.CrippledLegsBoth : 0);
 
     // A skill use's draws from a trial copy of the session generator: the check's two d100 and, for a heal, the amount.
-    private sealed class SkillRolls(SeededRandom trial) : ISkillCheckRolls, IHealRolls
+    internal sealed class SkillRolls(SeededRandom trial) : ISkillCheckRolls, IHealRolls
     {
         internal SeededRandom Trial { get; } = trial;
 

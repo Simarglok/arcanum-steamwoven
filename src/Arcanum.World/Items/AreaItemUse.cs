@@ -40,9 +40,9 @@ public sealed record AreaItemUseFacts(string Entity, int Type, uint ItemFlags, u
     }
 }
 
-/// <summary>Where a use comes from: a right click on an item of the window (the original acts on its release, IW5), or a held item released
-/// on the use icon (IW6).</summary>
-public enum AreaItemUseSource { RightClick, UseIcon }
+/// <summary>Where a use comes from: a right click on an item of the window (the original acts on its release, IW5), a held item released
+/// on the use icon (IW6), or a quick slot whose plan is the use (0x54FCF0, HK1), which needs no window.</summary>
+public enum AreaItemUseSource { RightClick, UseIcon, QuickSlot }
 
 public enum AreaItemUseGate
 {
@@ -68,7 +68,7 @@ public static class AreaItemUse
     /// <summary>
     /// Whether a use runs: a right click does nothing for a worn or wearable item (IW5); the use icon sends an item whose use is a throw
     /// to the map drop's path (IW6; checked after the use check); both need <c>OIF_CAN_USE_BOX</c> (0x462C30) and, in a turn-based round,
-    /// the hero's turn (0x4B6D70, 0x4B6D80).
+    /// the hero's turn (0x4B6D70, 0x4B6D80). A quick slot's plan has tested the throw on the slot's own item already (HK1), so it is not asked again.
     /// </summary>
     public static AreaItemUseGate Gate(AreaItemUseSource source, AreaItemUseFacts facts, bool worn, bool inRound, bool heroTurn)
     {
@@ -79,7 +79,7 @@ public static class AreaItemUse
         return inRound && !heroTurn ? AreaItemUseGate.NotHeroTurn : AreaItemUseGate.Use;
     }
 
-    /// <summary>The use's target: the hero for a right click; for the use icon the hero with a Shift key held, else none (IW6).</summary>
+    /// <summary>The use's target: the hero for a right click; for the use icon (IW6) and a quick slot (HK1) the hero with a Shift key held, else none.</summary>
     public static string? Target(AreaItemUseSource source, bool shift) =>
         source == AreaItemUseSource.RightClick || shift ? AiSchedulerRules.Pc : null;
 

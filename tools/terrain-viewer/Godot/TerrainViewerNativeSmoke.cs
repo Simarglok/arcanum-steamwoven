@@ -83,6 +83,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
                         // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
                         if (only?.Contains("ai-turn-based") == true) await RunAreaAiTurnBasedSmokeAsync(result);
+                        // Only when named: a foe in sight goes over to the attack and begins the turn-based fight with its own turn.
+                        if (only?.Contains("foe-begins") == true) await RunAreaFoeBeginsSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
@@ -144,6 +146,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("disarm") == true) await RunAreaDisarmSmokeAsync();
                         // ARC-DEV-1591 (FR-ITEM-009): only when named, the hero eats installed food with the use script 30282 (hit points only, then all three) through the inventory window (--hero).
                         if (only?.Contains("eat-food") == true) await RunAreaEatFoodSmokeAsync();
+                        // Only when named, potions, a trap device and a written item used from a quick slot by key and click, in a round too (--hero).
+                        if (only?.Contains("slot-use") == true) await RunAreaSlotUseSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the timing probe's tables: the startup marks, six opens of each window, a map change out and back (--hero, a sector with a map exit).
                         if (only?.Contains("perf") == true) await RunAreaPerfSmokeAsync();
                         // ARC-DEV-367 (O10): only when named, the startup marks to the main menu's first frame and a new game from it (--main-menu).

@@ -60,7 +60,7 @@ after a merge conflict, once the conflicting files are resolved and added.
 | `Movies` | Movies and slide shows |
 | `Navigation` | Finding a route and following it |
 | `Objects` | Objects of the world as such: identity, records, flags, creation, breaking |
-| `Pad` | The gamepad interface: its layers, focus, prompts and pages, and the pad in the client |
+| `Pad` | The gamepad interface: its layers, focus, prompts and pages, the pad in the client, what is near the hero and the target he faces |
 | `Party` | Followers: joining, orders, loyalty, portraits |
 | `Randomness` | The game's random numbers |
 | `Reaction` | What an NPC thinks of the hero |

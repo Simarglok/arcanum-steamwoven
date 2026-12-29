@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private ProjectileLive? _projectileLive;
     private ProjectileLive HeroAttackPorts => _projectileLive ??= new ProjectileLive(this);
     private void Ended(AreaProjectile projectile, ProjectileStrikeKind kind, string? struck, string detail) => Flights.Ended(projectile, kind, struck, detail);
-    private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterStrike = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterStrike);
+    private void EndOnTile(AreaProjectile projectile, int? scriptPoint = null, string? scriptTarget = null, bool afterMiss = false) => Flights.EndOnTile(projectile, scriptPoint, scriptTarget, afterMiss);
     private protected bool AiLaunchShot(string shooter, string target, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShot(shooter, target, shot, from, destination);
     private bool AiLaunchShotAtObject(string shooter, AreaObjectRecord blocker, SessionShot shot, CellCoord from, CellCoord destination) => Flights.AiLaunchShotAtObject(shooter, blocker, shot, from, destination);
     private bool AiLaunchThrown(string thrower, SessionShot shot, CellCoord from, CellCoord destination, AreaObjectRecord? thing) => Flights.AiLaunchThrown(thrower, shot, from, destination, thing);
