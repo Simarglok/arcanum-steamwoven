@@ -1,3 +1,4 @@
+using Arcanum.Data.Objects;
 using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
@@ -33,10 +34,10 @@ public partial class TerrainViewerApp : IObjectPressPort
     private void ProcessHeroTurn() => HeroAdapter.ProcessTurn();
 
     // What the press on an object by its key asks; the answers of its branches stand beside what each branch does (attack, talk, use, door, inventory).
-    // What the pointer could name: the index keeps the row of a placed object after it is gone, and an awake creature hidden at run time is refused as the pick refuses it.
+    // What the pointer could name: the index keeps the row of a placed or created object after it is gone, and an awake creature hidden at run time is refused as the pick refuses it.
     bool IObjectPressPort.Stands(AreaObjectKey key) =>
         HoverIndex() is { } index && index.Contains(key) && !AreaHoverIndex.ClickThrough(index.Row(key)) && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true
-            && (key.SourceSha256 != "placed" || _groundOnly.ContainsKey(key))
+            && (key.SourceSha256 is not ("placed" or CreatedObjectRows.Source) || _groundOnly.ContainsKey(key))
             && (index.Row(key).Type != AreaHoverIndex.NpcType || AreaPointerPick.Settle(key, _areaSession, ShownCastMapNow(), null, AreaPointerPick.PressMask, _ => false) is not null);
     bool IObjectPressPort.HeroActing => _areaSession is { } session && HeroActing(session);
     (bool BodyOfAir, bool Polymorphed) IObjectPressPort.HeroForm => HeroClickSpells();
