@@ -50,8 +50,8 @@ public partial class ViewerToolsApp
         string Told() => _pad.Layers.Notice!() ?? string.Empty;
         async Task OpenMap()
         {
-            // frames: one press for each page at most, not a wait
             if (PadPageShown() is null) await Press(JoyButton.Back);
+            // frames: one press for each page at most, not a wait
             for (var i = 0; i < PadTabs.Length && !OnMap(); i++) await Press(JoyButton.RightShoulder);
             Require(OnMap() && _pad.Canvas is { Visible: true }, $"the map is the pad's own page: {StackText()} '{Told()}' {_worldMapStatus}");
         }
@@ -102,6 +102,7 @@ public partial class ViewerToolsApp
             // The files of the map are still read: the press waits, says so, and the map opens by itself.
             var reading = new TaskCompletionSource<AreaWorldMapDataLoad>();
             (_worldMapData, _worldMapDataTask) = (null, reading.Task);
+            // frames: one press for each page at most, not a wait
             for (var i = 0; i < PadTabs.Length && !Told().StartsWith("Map", StringComparison.Ordinal); i++) await Press(PadPageShown() is null ? JoyButton.Back : JoyButton.RightShoulder);
             Require(!WorldMapOpen && Told().Contains("still being read", StringComparison.Ordinal), $"the reading of the map is told: '{Told()}' {_worldMapStatus}");
             reading.SetResult(loaded);
@@ -175,6 +176,7 @@ public partial class ViewerToolsApp
             made.AddRange(LastEncounterNoticeForSelfTest!.Made.Select(critter => critter.Entity));
             await Landed("encounter");
             // Now the game refuses the map, in its own words.
+            // frames: one press for each page at most, not a wait
             for (var i = 0; i < PadTabs.Length && !Told().StartsWith("Map", StringComparison.Ordinal); i++) await Press(PadPageShown() is null ? JoyButton.Back : JoyButton.RightShoulder);
             Require(!WorldMapOpen && _worldMapArtTask!.Result.Refusal(AreaWorldMapMessages.AfterEncounter) is { } words && Told().StartsWith("Map: " + words.Title, StringComparison.Ordinal), $"after the encounter the map refuses: '{Told()}'");
             if (PadPageShown() is not null) await Press(JoyButton.Back);
