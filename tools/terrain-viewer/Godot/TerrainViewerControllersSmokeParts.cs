@@ -92,7 +92,7 @@ public partial class ViewerToolsApp
             [
                 (InterfaceMode.Inventory, InventoryActive, () => InventoryKey(Key.I)), (InterfaceMode.Character, SheetActive, () => InventoryKey(Key.C)),
                 (InterfaceMode.Logbook, LogbookActive, () => InventoryKey(Key.L)), (InterfaceMode.Schematic, SchematicsActive, () => InventoryKey(Key.T)),
-                (InterfaceMode.WorldMap, WorldMapActive, () => InventoryKey(Key.W)), (InterfaceMode.Sleep, SleepActive, OpenSleep),
+                (InterfaceMode.WorldMap, WorldMapActive, () => InventoryKey(Key.W)), (InterfaceMode.Sleep, SleepActive, () => OpenSleep()),
             ];
             var seen = new List<string>();
             foreach (var (mode, active, open) in windows)
