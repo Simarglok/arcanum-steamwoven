@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -16,7 +17,8 @@ public partial class TerrainViewerApp : IViewerPadPort
     void IViewerPadPort.EndStickFollow() => _camera?.EndStickFollow(); // the walk it orders is not followed
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || PanelOutsideStackOpen || QuitAsking || _hdPackProblemPanel is { IsOpen: true } ? PadPages.OutsidePanel : PadPages.Of(_interfaceWindows.Stack.Current);
-    bool IViewerPadPort.DialogLetsOut => _conversationPanel is { LeaveOffered: true };
+    AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
+    Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
     void IViewerPadPort.LeaveChoice() => CancelTargetModes("the pad went back");
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
         worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering);

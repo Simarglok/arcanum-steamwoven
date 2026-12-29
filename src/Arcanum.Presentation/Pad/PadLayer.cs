@@ -76,6 +76,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public ControllerButtons Button { get; init; }
     /// <summary>The text stands in the middle of the box, not at its left edge.</summary>
     public bool Centred { get; init; }
+    /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
+    public double? Tail { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }

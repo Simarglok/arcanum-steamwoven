@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built, and the [talk](#the-talk-arc-gpad-6597) is the first screen with a layer of its own. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -362,7 +362,19 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
 - **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
-- **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
+- **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer and of a talk.
+
+#### The talk (ARC-GPAD-6597)
+
+`PadTalkPage` (`src/Arcanum.Presentation/Pad`) shows the open conversation and orders the window of the talk through `IPadTalkPort` (`ViewerPadTalk` in the client), as a click or a digit does. So sounds, scripts and the windows an answer opens are the same.
+
+- **The picture:** the line stands on a plate over the head of the speaker, with a tail that points at them, inside the edges and over the answers. The answers are a list below, in the order of the talk, without numbers, skills or prices. All text is 26 units high. A talk that is too
+  high for the screen gets wider plates; every installed line fits with its five longest answers (`PadTalkPageTests`, opt-in `DAT_ROOT`).
+- **The original's band and bubble** are open but not drawn while the pad is in hand (`AreaConversationPanel.StandsBack`); with the mouse or a key, and behind a screen without a layer such as the game menu, they stand there as before. Other people's bubbles stay.
+- **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Video of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line in which no answer is taken, and a press that began before the line or in that time never
+  gives one. It stands on the page Video because the page Controls has no free place. Mouse and digits do not wait.
+- **B** moves the focus to the last answer with the transition `Exit`, `ScriptLine` or `FinalLine`, else to the last one, and gives none. An answer the runtime cannot run is grey and skipped. A talk that is over, never began or has no answer to give shows "Close".
+- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened.
 
 ## 5. Test protocol (human test)
 

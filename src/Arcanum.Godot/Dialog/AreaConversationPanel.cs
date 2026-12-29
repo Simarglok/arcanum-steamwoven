@@ -58,6 +58,15 @@ public partial class AreaConversationPanel : CanvasLayer
     /// <summary>ARC-UI-2027 (0x567E30): the PC picked a reply that the dialog will process: the owner removes the NPC's bubble first.</summary>
     public event Action? ReplyPicking;
     public bool IsOpen => Visible;
+    /// <summary>The gamepad's own picture of the talk stands on the screen, so the window is open but not drawn.</summary>
+    internal bool StandsBack
+    {
+        get => _standsBack;
+        set { if (_standsBack == value) return; _standsBack = value; ResizePanel(); }
+    }
+    private bool _standsBack;
+    /// <summary>Why no talk could start; null in a talk.</summary>
+    internal string? Notice => _conversation is null ? _message ?? _title : null;
     /// <summary>The shown reply band in window pixels, null while no reply shows in it. (ARC-UI-6562)</summary>
     internal Rect2? RepliesRect => IsOpen && _band.Visible ? new(_band.Position, _band.Size * _band.Scale) : null;
     /// <summary>ARC-UI-2019: whether each reply shows its number and a digit key chooses it (Steamwoven); Original draws and reads neither. Set before <see cref="Open"/>.</summary>
@@ -504,8 +513,8 @@ public partial class AreaConversationPanel : CanvasLayer
         if (_panel is null) return;
         // ARC-UI-2022: with the chrome gone (ARC-UI-2023) the framed panel has nothing to hold (the band carries the replies): it is not drawn.
         // The band shows only while there is a reply in it (a message-only panel or a finished dialog has none).
-        _band.Visible = _originalRows && _buttons.Count > 0;
-        _panel.Visible = !_originalRows || new Control[] { _header, _headerArt, _outcome, _outcomeArt, _effects, _effectsArt, _hint, _hintArt, _leave }.Any(control => control.Visible);
+        _band.Visible = !_standsBack && _originalRows && _buttons.Count > 0;
+        _panel.Visible = !_standsBack && (!_originalRows || new Control[] { _header, _headerArt, _outcome, _outcomeArt, _effects, _effectsArt, _hint, _hintArt, _leave }.Any(control => control.Visible));
         var size = GetViewport().GetVisibleRect().Size;
         // ARC-UI-2510: the panel lies in the column's width (the free width of the windows).
         var (_, free) = AreaGameBarPanel.FreeArea(size);
