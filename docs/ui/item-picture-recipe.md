@@ -173,7 +173,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -204,6 +204,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
 | Maces and hammers, part 2 ([#6203](https://github.com/Simarglok/arcanum-steamwoven/issues/6203)) | 15, all drawn | none |
 | Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Axes, part 1 ([#6205](https://github.com/Simarglok/arcanum-steamwoven/issues/6205)) | 15: 12 drawn, the inventory 85 by script from the inventory 81; the inventory 80 and the only picture of 84 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
 
 Common to the first three groups:
 
@@ -308,3 +310,14 @@ Pistols:
 - **Ready for that round**: the part lists of all 23 drawings are in `words.json` (surfaces `pistol-*`), prompts and references in `archive/ARC-UI-6201/last-try/`, refused and never sent apart.
 - **One model, several items** in the originals: 121 and 131 (gilt and blued, or plain dark iron; 131 has no wide bell), 128, 129 and 132 (polished, rusted, dark with an engine muffler). The first good picture of a model is the reference for the others.
 - **The worn 129 has a lone black dot** on the empty ground: a slip of the original, not a part.
+
+Axes:
+
+- **Requests**: 31, one a picture. **Moderation** refused three, all in the inventory view: 80, 84 and 85. The worn 80 and 85 passed; 84 has no other view.
+- **The refused 85 is the drawing of 81** in the original, a little smaller and with rust. It was made by a script of the task: the new 81 moved onto the outline of 85, rust, grey wood and light from the original. A picture made this way is resampled and comes out softer than its neighbours; sharpen it before the sheet. For 80 the outlines of the two views are 1.68 units apart (limit 1.25), so it was not made.
+- **A schematic can name another axe as the base**: 88 and 89 are built from the axe 84, but the originals of 88, 89 and 90 show other axes. The original is the measure. The workshop picture of 86 shows the axe 91.
+- **The painter adds age that is not there**: small pits, chips along the edge and torn bites in dark plates. Take them out by script where the original is plain; keep the nicks it has (three on 86) and cut a nick that came out as a smudge as a small sharp notch.
+- **Liquid behind glass** (88) came as glowing embers. It is one clear dark body with a level, a calm lighter place and a dark edge, the same in both views.
+- **A pull to the original's colour drags its black rim along** as dark beads on a pale edge (94), and a wide soft light washes the grain of leather away (91): repair the edge and the grain after the pull, not before it.
+- **Look at the outline on a light ground too**: pinholes and thin green loops at the grip of the worn 95 could not be seen on the dark sheet.
+- **One material in both views**: the cord of the inventory 93 came plaited, that of the worn one twisted; its nine turns were shaded again by script.
