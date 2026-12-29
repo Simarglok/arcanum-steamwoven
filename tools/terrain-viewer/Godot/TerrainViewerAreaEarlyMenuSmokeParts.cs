@@ -188,11 +188,27 @@ public partial class ViewerToolsApp
         require(SaveListOpen, "the load window opened before a scene: " + _saveListStatus);
         Pick(auto: false);
         var chosen = _saveList!.Selected; var played = _interfaceSoundsPlayed;
-        InventoryKey(Key.Enter);
-        require(SaveListOpen && _menuLoadingSave && _transitionScreen is { Loading: true, Picture: AreaLoadPicture.FrozenWindow }, "the load window stands while the save is read");
-        InventoryKey(Key.Escape); InventoryKey(Key.Up);
-        require(SaveListOpen && _saveList.Selected == chosen, "the loading window takes no input");
+        // The stage holds the read until it has looked: a worker may refuse this small file before the press returns (ARC-DEV-6674).
+        var looked = new TaskCompletionSource();
+        _saveReadForSelfTest = read => Task.Run(async () => { await looked.Task; return read(); });
+        try
+        {
+            InventoryKey(Key.Enter);
+            require(SaveListOpen && _menuLoadingSave && _transitionScreen is { Loading: true, Picture: AreaLoadPicture.FrozenWindow }, "the load window stands while the save is read");
+            InventoryKey(Key.Escape); InventoryKey(Key.Up);
+            require(SaveListOpen && _saveList.Selected == chosen, "the loading window takes no input");
+        }
+        finally { _saveReadForSelfTest = null; looked.SetResult(); }
         await Failed("a damaged save", chosen, played);
+
+        // The other order a player can meet: the refusal is there before the press returns.
+        await FreeVoicesAsync(4);
+        played = _interfaceSoundsPlayed;
+        _saveReadForSelfTest = read => Task.FromResult(read());
+        try { InventoryKey(Key.Enter); }
+        finally { _saveReadForSelfTest = null; }
+        require(!_menuLoadingSave && _sceneFlow is null, "a refusal inside the press ends the load in the press");
+        await Failed("a damaged save refused inside the press", chosen, played);
         await Capture("load-failed-before-scene");
 
         // The good save's map does not load: the scene is really gone afterwards.
