@@ -57,6 +57,8 @@ public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action?
     public PadLayer Layer { get; } = new(screen, frame is null ? rows : PadPageFrame.Rows)
     {
         OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel, StopsWorld = screen == PadPages.Spells,
+        // The choice of a target lies in the world; the pages of the frame need the original's strips or cover the world.
+        ShowsHud = screen == PadLayer.World || leave is not null && frame is null,
     };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];

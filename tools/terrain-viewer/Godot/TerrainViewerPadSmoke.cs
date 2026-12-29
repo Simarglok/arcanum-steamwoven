@@ -59,6 +59,7 @@ public partial class ViewerToolsApp
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
             await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn);
+            await PadHudAsync(Require, Frames, Press, Mouse, Shift);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
@@ -222,7 +223,7 @@ public partial class ViewerToolsApp
 
             // Without the window's focus nothing is pressed, and a screen that changes takes the layer away.
             _worldFocused = false; EndInventory(); await frames(2);
-            require(!drawn() && !PointerHidden(), $"{look}: the layer went with its screen while the window had no focus");
+            require(!drawn() && _pad.Hud.Stands, $"{look}: the layer went with its screen while the window had no focus");
             _worldFocused = true; OpenInventory(); await frames(2);
             _pad.Layers.Open(page); await press(JoyButton.LeftStick);
 
@@ -292,6 +293,7 @@ public partial class ViewerToolsApp
                 await PadPageCapturesAsync(require, frames, press, mouse, Save);
                 await PadTalkCaptureAsync(require, frames, press, mouse, Save);
                 await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
+                await PadHudCapturesAsync(prefix, name, frames, press, mouse, require);
             }
         }
         finally

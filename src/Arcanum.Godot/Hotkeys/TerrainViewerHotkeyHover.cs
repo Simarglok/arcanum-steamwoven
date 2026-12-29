@@ -58,7 +58,7 @@ public partial class TerrainViewerApp
         var hint = hover.Kind == AreaHotkeyHoverKind.Skill
             ? AreaHoverDescriptions.SkillHint(_skillTexts?.Texts, content.Texts, hover.Index)
             : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts);
-        PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint");
+        PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint", ofPointer: true);
     }
 
     /// <summary>The weapon's spells replaced the spells or the other way round: the old mode's name goes (0x5506C0's mode build).</summary>

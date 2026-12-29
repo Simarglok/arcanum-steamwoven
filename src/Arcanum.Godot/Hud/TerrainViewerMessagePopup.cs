@@ -12,7 +12,7 @@ public partial class TerrainViewerApp
     private AreaGameBarContent? _messagePopupArt;
 
     /// <summary>The bar is hidden by F10 in an area session with no screen of its own over it (the main menu shows the bar, 0x541590).</summary>
-    private bool MessagePopupBarHidden => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _interfaceWindows.Bar.Hidden
+    private bool MessagePopupBarHidden => _areaSession is not null && _readyMode == TerrainViewerMode.Area && _interfaceWindows.Bar.Hidden && !_pad.Hud.Stands
         && !MainMenuOpen && !SaveListOpen && !PaletteOpen && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
 
     /// <summary>An entry the log has just drawn: over a hidden bar it goes to the popup.</summary>

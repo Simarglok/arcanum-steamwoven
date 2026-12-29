@@ -73,9 +73,21 @@ public static class PadPicture
         return marks;
     }
 
+    /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
+    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure)
+    {
+        ArgumentNullException.ThrowIfNull(elements);
+        ArgumentNullException.ThrowIfNull(measure);
+        var marks = new List<PadMark>();
+        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), GlyphFamily.Xbox, measure);
+        return marks;
+    }
+
     // Text over the world or over another layer lies on a plate of its own when no panel is under it.
     private static bool Plated(IPadPage page, IReadOnlyList<PadElement> elements, PadElement element) => element.Kind == PadElementKind.Entry
-        || !page.Layer.CoversWorld && element.Kind != PadElementKind.Panel && HasText(element) && !elements.Any(panel => panel.Kind == PadElementKind.Panel && Holds(panel.Box, element.Box));
+        || !page.Layer.CoversWorld && OnOwnPlate(elements, element);
+
+    private static bool OnOwnPlate(IReadOnlyList<PadElement> elements, PadElement element) => element.Kind != PadElementKind.Panel && HasText(element) && !elements.Any(panel => panel.Kind == PadElementKind.Panel && Holds(panel.Box, element.Box));
 
     private static bool HasText(PadElement element) => element.Text.Length > 0 || element.Detail.Length > 0;
 
@@ -94,6 +106,13 @@ public static class PadPicture
         {
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             marks.Add(new(PadMarkKind.Fill, element.Thumb, Dim));
+            return;
+        }
+        if (element.Kind == PadElementKind.Gauge)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Dark));
+            if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, element.Colour));
+            marks.Add(new(PadMarkKind.Frame, box, Border, 1));
             return;
         }
         var on = focus && top;

@@ -34,6 +34,7 @@ public partial class TerrainViewerApp
     private bool RouteOrderLineKey(WorldKeyDecision decision, WorldKeyModifiers modifiers)
     {
         if (decision.Key != WorldKey.Enter || modifiers != WorldKeyModifiers.None || _orderLine.IsOpen) return false;
+        _pad.Hud.StepAside();
         if (!OrderInputOpen || _gameBarPanel is not { Visible: true } || TextFonts() is null || _inventoryPanel is { Quantity: not null }) return false;
         if (decision.Echo || !decision.Pressed) return true;
         _orderLine.Open();

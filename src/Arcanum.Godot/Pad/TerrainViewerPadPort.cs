@@ -2,6 +2,7 @@ using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -93,6 +94,17 @@ public partial class TerrainViewerApp : IViewerPadPort
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
+    bool IViewerPadPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+        && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
+    bool IViewerPadPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
+    void IViewerPadPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
+    AreaBarLights IViewerPadPort.BarLights => _gameBar.Lights;
+    BarCounter3 IViewerPadPort.HeroCounter(GameSessionOwner session) => HeroCounter3(session);
+    IReadOnlyList<PadHudCompanion> IViewerPadPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
+        : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
+            .Select(c => CompanionLife(c) is { } life ? new PadHudCompanion(CompanionName(c), life) : null).OfType<PadHudCompanion>()];
+    string IViewerPadPort.CombatantName(SessionCombatant who) => ParticipantName(who);
+    string IViewerPadPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 
     /// <summary>The only place that hides the system's pointer: under the black cover of a rest and over the pad's canvas.</summary>
     private protected void SyncPointer() => Godot.Input.MouseMode = _restHidesCursor || _pad.HidesPointer ? Godot.Input.MouseModeEnum.Hidden : Godot.Input.MouseModeEnum.Visible;

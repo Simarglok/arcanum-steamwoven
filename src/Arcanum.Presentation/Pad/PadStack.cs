@@ -69,6 +69,9 @@ public sealed class PadStack
     /// <summary>The screen on top is the original's and takes the presses itself.</summary>
     public bool LeavesInputToOriginal => Top.Layer.OriginalWindow;
 
+    /// <summary>The values of the hero stand over the world now, also under a layer of the pad that leaves the world in view.</summary>
+    public bool ShowsHud => _screen.Layer.ShowsHud && !_own.Any(page => page.Layer.CoversWorld);
+
     /// <summary>The original's screen on top gets the presses except B, which the pad's own way back takes.</summary>
     public bool TakesBack => Top is PadOriginalPage { TakesBack: true };
 

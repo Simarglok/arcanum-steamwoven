@@ -187,13 +187,14 @@ public partial class TerrainViewerApp
             && GetViewport().GetVisibleRect().HasPoint(screen);
         // A modal surface or lost focus hides the tooltip; the other click guards (closed gate, lifecycle, pending
         // transfer) keep the name but show no action, as the click would be ignored.
-        var visible = overWorld && IsWorld && _worldInitialized && _worldFocused && !WorldModal;
+        // ARC-GPAD-6599: a pointer that the pad hides rests on nothing.
+        var visible = overWorld && IsWorld && _worldInitialized && _worldFocused && !WorldModal && !_pad.HidesPointer;
         var open = visible && WorldClickInputOpen && !AreaTransferPending;
         // ARC-INPUT-2579: the view's size is in the stamp, since the pick's hide box is cut from it (a resize at rest picks again).
         var stamp = (screen, AreaDrawItem.RasterTransform(GetViewport()), GetViewport().GetVisibleRect().Size, index, visible, open,
             _worldActor.Session is AreaGridSession session ? session.State.CommittedCell : (Arcanum.Simulation.Movement.CellCoord?)null,
             _canvas.AreaHidden, _areaCompanions?.Companions.FirstOrDefault()?.Grid.State, ObjectMark.Of(_areaCompanions),
-            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true),
+            (HeroInCombatMode, LeftAltHeld, Godot.Input.IsKeyPressed(Key.Alt), _areaSession?.Version.Revision, _scene.ActiveRules, _gameBarPanel?.Visible == true || _pad.Hud.Stands),
             (_spellTargeting?.Spell, _spellTargeting?.Mask, _maintainMark.Key),
             // ARC-INPUT-1937: the armed cursors and skills keep their own pick mask (see PressPickSpared).
             (_itemAiming is not null, _lockpickArmed is not null, PickPocketArmed, DisarmArmed),
@@ -287,7 +288,7 @@ public partial class TerrainViewerApp
         if (_canvas is not null) _canvas.AreaHighlight = HoveredKeyNow is { } lit && _hoverIndex is { } rows && rows.Contains(lit) && AreaHoverWindow.Highlighted(rows.Row(lit)) ? lit : null;
         // ARC-UI-057: with the interface bars drawn the object is described in the message window, as the original does, and ARC-UI-3912:
         // over a bar F10 hid in the compact popup (the original has no floating text); the floating tooltip is the viewer's without any bars.
-        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden;
+        var inBars = _gameBarPanel is { Visible: true } || MessagePopupBarHidden || _pad.Hud.Stands;
         if (_hoverPanel is not null)
         {
             if (text is null || screen is not { } at || inBars) _hoverPanel.Visible = false;
