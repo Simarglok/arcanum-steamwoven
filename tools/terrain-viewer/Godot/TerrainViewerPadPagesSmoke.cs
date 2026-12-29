@@ -165,6 +165,9 @@ public partial class ViewerToolsApp
         }
         finally { session.SetSectorBlocked(session.Version, map, x, y, false); }
         await press(JoyButton.Back);
+        var (left, posted) = (_pad.Layers.Notice!(), _messageLog.LastPosted!.Title);
+        require(_pad.Hud.Stands && left is not null && left.Contains(posted, StringComparison.Ordinal) && !_pad.Hud.Elements.Any(element => element.Text.Contains(posted, StringComparison.Ordinal)),
+            $"in the world the notice alone tells why: '{left}' {string.Join("|", _pad.Hud.Elements.Select(element => element.Text))}");
     }
 
     // A script opens a book over a page: it takes the page's place, and after it comes the world.

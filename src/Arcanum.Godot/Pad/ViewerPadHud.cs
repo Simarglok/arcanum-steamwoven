@@ -60,10 +60,11 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="plays">The pad is in hand and plays by layers.</param>
     /// <param name="shows">The screen shows the HUD.</param>
     /// <param name="seconds">A clock in real time.</param>
-    public void Sync(bool plays, bool shows, double seconds, float opacity)
+    /// <param name="notice">What stands beside the prompts now.</param>
+    public void Sync(bool plays, bool shows, double seconds, float opacity, string? notice)
     {
         _seconds = seconds;
-        _messages.Step(client.MessageLog, seconds);
+        _messages.Step(client.MessageLog, seconds, notice);
         if (!plays) _asideUntil = double.NegativeInfinity;
         // A change of place, a question over the world, a movie and the cover of a death lie over the world for a while: the strips do not flash up behind them.
         Stand(plays && seconds >= _asideUntil && client.HudFits && (shows || Stands && client.HudWaits));

@@ -481,7 +481,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
 | Lit buttons of character, logbook, bag, map | Right: "New: level up, logbook, bag, map", until the window was opened |
 | Places of the kept-up spells | Right: one plate for each, "Kept up: ...". Empty and closed places are not told |
-| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown |
+| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once; also the lines it shows and does not keep (a script's line, the note of a save, a refusal). Explanations of what lies under the pointer are not shown, nor what the notice beside the prompts tells already (why a page did not open) |
 | Frames of the followers (not on the strips) | Left, over the values: name, health as a number, columns of health and fatigue; only while one is hurt, poisoned or down, or a fight goes on. "!" is low health, "down" is dead or unconscious |
 | Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
 | Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
