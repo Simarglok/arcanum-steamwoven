@@ -43,6 +43,9 @@ internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMe
     /// <summary>The original's window leaves the pictures of the land to the pad's canvas, or takes them back.</summary>
     public void StandBack(bool on) { if (client.LandMapWindow is { } window) window.ArtView.StandsBack = on; }
 
+    // The tiles whose changes the canvas hears: a worker's sharper copy is drawn when it is ready, though no mark changed.
+    private readonly HashSet<HdInterfaceTexture> _watched = [];
+
     /// <summary>Draws a part of the original's map, HD where that is on, into a box of whole pixels of the canvas. Before its pictures are read there is nothing to draw.</summary>
     /// <param name="scale">Pixels of the screen for one of the map.</param>
     public void Draw(CanvasItem canvas, Rect2 box, PadBox source, double scale)
@@ -56,7 +59,11 @@ internal sealed class ViewerPadLandMap(IViewerPadLandMapHost client, Func<AreaMe
             for (var column = (int)(source.X / side); column < AreaWorldMapArtLayout.TileColumns && column * side < source.Right; column++)
             {
                 var tile = look.Tiles[row * AreaWorldMapArtLayout.TileColumns + column];
-                if (tile is HdInterfaceTexture hd) hd.ScaleSource = () => (float)scale;
+                if (tile is HdInterfaceTexture hd)
+                {
+                    hd.ScaleSource = () => (float)scale;
+                    if (_watched.Add(hd)) hd.Changed += () => { if (GodotObject.IsInstanceValid(canvas)) canvas.QueueRedraw(); };
+                }
                 var (from, to) = (new Vector2(X(column * side), Y(row * side)), new Vector2(X((column + 1) * side), Y((row + 1) * side)));
                 var whole = new Rect2(from, to - from);
                 var seen = whole.Intersection(box);

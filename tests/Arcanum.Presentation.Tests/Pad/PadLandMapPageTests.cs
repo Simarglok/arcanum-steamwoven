@@ -60,7 +60,13 @@ public sealed class PadLandMapPageTests
         }
 
         private AreaWorldMap New(bool walkable) => new(Land.Value, Session, WorldTravelGeometry.Centre(new(100, 100)), walkable);
-        public void Reopen() { Open = New(true); Windows.Window = PadPageFrame.ScreenOf(PadTab.Map); Follow(); Pad.Wait(.05); }
+        public void Lose() { Windows.Window = PadLayer.World; Open = null!; }
+        public void Reopen(bool walkable = true, bool keep = false)
+        {
+            var left = Open;
+            Open = New(walkable);
+            if (keep) Assert.IsTrue(Open.TakeUp(left.RouteAhead!)); Windows.Window = PadPageFrame.ScreenOf(PadTab.Map); Follow(); Pad.Wait(.05);
+        }
         public void Follow() => Stack.Follow(Frame.Screen(Windows.Window));
 
         public AreaWorldMap? Map => Windows.Window == PadPageFrame.ScreenOf(PadTab.Map) ? Open : null;
@@ -224,6 +230,71 @@ public sealed class PadLandMapPageTests
         var view = game.View;
         Assert.IsTrue(view.X < 500 && view.Right > 500 && view.Y < 1400 && view.Bottom > 1400, $"the map shows the place in focus: {view}");
         Assert.IsTrue(game.Page.Elements().Single(element => element.Id == "name 3").Marked);
+    }
+
+    [TestMethod]
+    public void B_stops_a_journey_that_another_device_began_under_the_cursor()
+    {
+        using var game = new Game();
+        game.Pad.Press(A, X);
+        game.Open.Start();
+        game.Pad.Wait(.05);
+        Assert.AreEqual("B Stop here", game.Pad.Prompts);
+        game.Pad.Press(B);
+        Assert.AreEqual("close Map", game.Windows.Asked.Single());
+    }
+
+    [TestMethod]
+    public void A_kept_way_is_not_changed_where_no_journey_starts()
+    {
+        using var game = new Game();
+        game.Pad.Press(A);
+        game.Reopen(walkable: false, keep: true);
+        game.Stack.SetFocus("point 1"); game.Pad.Wait(.02);
+        Assert.AreEqual(("B Back", "point 1"), (game.Pad.Prompts, game.Stack.Focus));
+        game.Pad.Press(A);
+        Assert.AreEqual(1, game.Open.Waypoints.Count);
+    }
+
+    [TestMethod]
+    public void The_map_comes_back_to_the_focus_after_the_cursor_and_to_the_next_point_after_one_goes()
+    {
+        using var game = new Game();
+        bool Seen(int area) => WorldTravelGeometry.Pixel(Land.Value.TravelAreas[area].Location, Width) is var at && game.View is var view && at.X > view.X && at.X < view.Right && at.Y > view.Y && at.Y < view.Bottom;
+        game.Pad.Press(X); game.Pad.Stick(-1, 1).Wait(6).Stick(0, 0).Wait(.05);
+        Assert.IsFalse(Seen(1));
+        game.Pad.Press(B); game.Pad.Wait(.05);
+        Assert.IsTrue(Seen(1), "after the cursor the place in focus is in sight");
+        game.Pad.Press(A);
+        game.Stack.SetFocus("place 3"); game.Pad.Press(A);
+        game.Stack.SetFocus("point 1"); game.Pad.Wait(.05);
+        Assert.IsFalse(Seen(3));
+        game.Pad.Press(A); game.Pad.Wait(.05);
+        Assert.AreEqual("point 1", game.Stack.Focus);
+        Assert.IsTrue(Seen(3), "the next point has the number and the focus, and the map shows it");
+    }
+
+    [TestMethod]
+    public void A_free_point_that_the_game_gives_to_a_place_has_its_name()
+    {
+        using var game = new Game();
+        var at = WorldTravelGeometry.Pixel(Land.Value.TravelAreas[1].Location, Width);
+        game.AddPoint(new(at.X - 3, at.Y));
+        Assert.AreEqual(Land.Value.TravelAreas[1].Location, game.Open.Waypoints[0].End);
+        CollectionAssert.IsSubsetOf(new[] { "Westend (on the way)", "Point 1: Westend" }, game.Rows);
+    }
+
+    [TestMethod]
+    public void The_page_does_not_hold_a_closed_map()
+    {
+        using var game = new Game();
+        var closed = Closed(game);
+        for (var i = 0; i < 5 && closed.IsAlive; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); }
+        Assert.IsFalse(closed.IsAlive);
+        GC.KeepAlive(game.Page);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static WeakReference Closed(Game game) { game.Page.Elements(); var map = new WeakReference(game.Open); game.Lose(); return map; }
     }
 
     [TestMethod]

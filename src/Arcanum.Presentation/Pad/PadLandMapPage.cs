@@ -31,7 +31,7 @@ public sealed class PadLandMapPage : IPadPage
     /// <summary>The picture of the map; one unit is one pixel of the original's picture.</summary>
     public static readonly PadBox Picture = new(700, PadPageFrame.Top, 1124, PadPageFrame.Bottom - PadPageFrame.Top);
 
-    private const double Margin = 140, NameSize = 22, NameHeight = 34, Spot = 18, Point = 34;
+    private const double Margin = 140, NameSize = 22, NameHeight = 34, Spot = 18, Point = 38;
     private static readonly PadBox ListBox = new(96, PadPageFrame.Top, 540, 604), WayBox = new(96, 836, 540, PadPageFrame.Bottom - 836);
 
     private readonly IPadLandMapPort _port;
@@ -40,8 +40,10 @@ public sealed class PadLandMapPage : IPadPage
     private readonly Action<string> _focus;
     private readonly Action<IPadPage, bool> _lay;
     private readonly PadList _list;
-    private AreaWorldMap? _map;
-    private string? _seen;
+    // A mark, not the map: a closed one would hold its whole session.
+    private ObjectMark? _map;
+    // The place the map was last moved to by the focus.
+    private WorldMapPixel? _seen;
     private double _left, _top;
 
     /// <param name="held">The element that has the focus of the page now.</param>
@@ -78,10 +80,10 @@ public sealed class PadLandMapPage : IPadPage
         if (_port.Map is not { } map) return [];
         var places = Places(map);
         var points = map.Waypoints;
-        var fresh = !ReferenceEquals(map, _map);
+        var fresh = !ReferenceEquals(ObjectMark.Of(map), _map);
         if (fresh) Opened(map, places);
-        // Where the points of the way go: a known place takes the point that is set near it, so its name tells more than a number.
-        var names = points.Select(point => places.FirstOrDefault(area => PixelOf(map, area) == point.Pixel)).ToArray();
+        // A known place takes the point that is set near it (its end, not its mark on the picture), so its name tells more than a number.
+        var names = points.Select(point => places.FirstOrDefault(area => map.Data.TravelAreas[area].Location == point.End)).ToArray();
         var rows = _list.Elements(
         [
             .. places.Select(area => new PadListRow(PlaceId(area), NameOf(map, area)) { Detail = names.Contains(area) ? "on the way" : string.Empty }),
@@ -94,11 +96,12 @@ public sealed class PadLandMapPage : IPadPage
     // The map opens on the hero, and the list on the place nearest to him.
     private void Opened(AreaWorldMap map, int[] places)
     {
-        (_map, _seen) = (map, null);
+        (_map, _seen) = (ObjectMark.Of(map), null);
         Centre(map, map.HasPosition ? map.Position : new(map.Data.Width / 2, map.Data.Width / 2));
         if (places.Length == 0) return;
-        _seen = PlaceId(map.HasPosition ? places.MinBy(area => Distance(PixelOf(map, area), map.Position)) : places[0]);
-        _focus(_seen);
+        var nearest = map.HasPosition ? places.MinBy(area => Distance(PixelOf(map, area), map.Position)) : places[0];
+        _seen = PixelOf(map, nearest);
+        _focus(PlaceId(nearest));
     }
 
     private static double Distance(WorldMapPixel a, WorldMapPixel b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
@@ -107,9 +110,10 @@ public sealed class PadLandMapPage : IPadPage
     {
         if (map.Travelling) { Centre(map, map.Position); return; }
         if (Cursor.At is { } at) { Show(map, at.X, at.Y); return; }
-        if (focus == _seen) return;
-        _seen = focus;
-        if (TargetOf(map, focus) is { } target) Show(map, target.X, target.Y);
+        // By its place, not its name: a point that goes gives its number to the next one.
+        if (TargetOf(map, focus) is not { } target || target == _seen) return;
+        _seen = target;
+        Show(map, target.X, target.Y);
     }
 
     private static WorldMapPixel? TargetOf(AreaWorldMap map, string? id) => PlaceOf(id) is > 0 and var area ? PixelOf(map, area)
@@ -177,7 +181,7 @@ public sealed class PadLandMapPage : IPadPage
         for (var i = 0; i < map.Waypoints.Count; i++)
         {
             var (x, y) = On(map.Waypoints[i].Pixel.X, map.Waypoints[i].Pixel.Y);
-            if (Inside(x, y, Point / 2)) names.Add(new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", 20) { Marked = PointOf(focus) == i && Cursor.At is null });
+            if (Inside(x, y, Point / 2)) names.Add(new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", NameSize) { Marked = PointOf(focus) == i && Cursor.At is null });
         }
         if (map.HasPosition && On(map.Position.X, map.Position.Y) is var (heroX, heroY) && Inside(heroX, heroY, 0)) names.Add(new("hero", PadElementKind.Spot, new(heroX - 15, heroY - 32, 30, 32)) { Tail = heroX });
         return [.. marks, .. names];
@@ -192,7 +196,7 @@ public sealed class PadLandMapPage : IPadPage
         PadLayer.Back => true,
         // On the way there is only to stop.
         _ when map.Travelling => false,
-        Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : PointOf(focus) >= 0,
+        Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : PointOf(focus) >= 0 && map.Walkable,
         Free => map.Walkable && !_port.Teleports,
         Go => map.Walkable && !_port.Teleports && map.Waypoints.Count > 0,
         _ => true,
@@ -216,7 +220,7 @@ public sealed class PadLandMapPage : IPadPage
     }
 
     /// <summary>The page opened, or the cursor over it is gone, whoever took it away.</summary>
-    public void OnTop() => Cursor.End();
+    public void OnTop() { Cursor.End(); _seen = null; }
 
     public bool GoBack() { _frame.Leave(); return true; }
 
@@ -264,12 +268,16 @@ public sealed class PadLandMapPage : IPadPage
 
         public IReadOnlyList<PadElement> Elements()
         {
-            if (At is not { } at) return [];
+            // A journey the mouse or a key began under it: there is nothing to point at.
+            if (At is not { } at || page._port.Map is not { Travelling: false }) return [];
             var (x, y) = page.On(at.X, at.Y);
             return [new("cursor", PadElementKind.Cursor, Round(x, y, Size)) { TakesFocus = true }];
         }
 
-        public bool Can(string action, string? focus) => page._port.Map is { Travelling: false } map && (action is PadLayer.Back or Set || map.Waypoints.Count > 0);
+        public bool Can(string action, string? focus) => page._port.Map is { } map && (action == PadLayer.Back || !map.Travelling && (action == Set || map.Waypoints.Count > 0));
+
+        /// <summary>To the list; on a journey B stops the hero here too.</summary>
+        public bool GoBack() => page._port.Map is { Travelling: true } && page.GoBack();
 
         // A point under the cursor, else the last one.
         private int Chosen(AreaWorldMap map)
@@ -278,7 +286,7 @@ public sealed class PadLandMapPage : IPadPage
             return map.Waypoints.Count - 1;
         }
 
-        public string Word(PromptEntry row, string? focus) => row.Id == TakeBack && page._port.Map is { Waypoints.Count: > 0 } map ? $"Take back point {Chosen(map) + 1}" : row.Text;
+        public string Word(PromptEntry row, string? focus) => row.Id == PadLayer.Back && page._port.Map is { Travelling: true } ? "Stop here" : row.Id == TakeBack && page._port.Map is { Waypoints.Count: > 0 } map ? $"Take back point {Chosen(map) + 1}" : row.Text;
 
         public void Do(string action, string? focus)
         {
