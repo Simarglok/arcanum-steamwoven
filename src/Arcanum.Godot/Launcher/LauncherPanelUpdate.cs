@@ -86,7 +86,11 @@ public partial class LauncherPanel
     /// <summary>Left and right go along the row of Play from button to button; the engine's own search would leave it for a wider line above.</summary>
     private void LinkActions()
     {
-        var row = _updateAction.GetParent().GetChildren().OfType<Button>().Where(button => button.Visible).ToArray();
+        LinkRow(_updateAction.GetParent().GetChildren().OfType<Button>().Where(button => button.Visible).ToArray());
+    }
+
+    private static void LinkRow(Button[] row)
+    {
         for (var at = 0; at < row.Length; at++)
         {
             row[at].FocusNeighborLeft = row[at].GetPathTo(row[Math.Max(at - 1, 0)]);

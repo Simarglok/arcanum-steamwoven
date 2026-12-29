@@ -51,7 +51,7 @@ public static class ViewerScreens
     /// runs. Elsewhere the mode changes at once. Main thread only, one window at a time.</summary>
     public static Task LeaveFullscreen(Window window)
     {
-        if (!OperatingSystem.IsMacOS()) { ViewerWindowMode.Set(window, false); return Task.CompletedTask; }
+        if (!OperatingSystem.IsMacOS()) { ViewerWindowMode.Set(window, null); return Task.CompletedTask; }
         var exited = _exited = new TaskCompletionSource();
         // The local centre is the one NSNotificationCenter's default centre posts to.
         var center = CFNotificationCenterGetLocalCenter();
@@ -59,7 +59,7 @@ public static class ViewerScreens
         var native = (IntPtr)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle, window.GetWindowId());
         CFNotificationCenterAddObserver(center, ObserverId, Marshal.GetFunctionPointerForDelegate(OnExit), name, native, DeliverImmediately);
         CFRelease(name);
-        ViewerWindowMode.Set(window, false);
+        ViewerWindowMode.Set(window, null);
         return exited.Task;
     }
 
