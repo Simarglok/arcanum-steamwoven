@@ -125,7 +125,7 @@ public sealed class AreaAiFollowerTests
         Func<AreaAiNpc, AreaAiAttackArtRequest, AreaAiAttackArt?>? attackArt = null, bool fleeSpell = false,
         bool fleeItem = false, bool fightItem = false, bool healerRank = false,
         uint enemyNpcFlags = 0, int enemyFaction = 0, Arcanum.Simulation.Reputation.ReputationCatalog? reputations = null, bool openLine = false, int enemyOrigin = 0, int enemyClass = 0, int companionOrigin = 0, int enemyReaction = 0, CharacterRace enemyRace = CharacterRace.Human,
-        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null, Func<bool>? heroSwitchedOff = null)
+        ILineOfFireMap<AreaObjectRecord>? line = null, (CellCoord Tile, int Edge)? wall = null, RuleMode mode = RuleMode.Steamwoven, AreaCombatWorld? round = null, Func<bool>? heroSwitchedOff = null, bool turnBased = false)
     {
         var identity = new GlobalFlagIdentity(new WorldId(Guid.NewGuid()), new ModuleId(Guid.NewGuid()));
         var hero = new SessionHeroDefinition(16089, CharacterRace.Human, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 5, 0, null, null, 0, []);
@@ -197,7 +197,7 @@ public sealed class AreaAiFollowerTests
         var empty = AreaAiEmptyScene.On(1, new AreaChart(0, 0, new(0, 0), "TEST"), steps, [new(Entity(0), Npc(0, enemy, critterFlags: enemyFlags, fleeSpell: fleeSpell, npcFlags: enemyNpcFlags, faction: enemyFaction, origin: enemyOrigin, socialClass: enemyClass, reactionBase: enemyReaction, race: enemyRace), enemy)], combat, () => HeroCell);
         var scene = empty with
         {
-            LineOfFire = line is not null ? () => line : openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
+            HeroTurnBased = () => turnBased, LineOfFire = line is not null ? () => line : openLine ? () => new ClearLine() : empty.LineOfFire, ConversationPartner = dialogPartner is null ? empty.ConversationPartner : () => dialogPartner,
             HeroSwitchedOff = heroSwitchedOff ?? empty.HeroSwitchedOff, ConversationEnded = dialogEnded ?? empty.ConversationEnded, AlertedSound = alertedSound ?? empty.AlertedSound, Spells = caster is null ? empty.Spells : () => caster,
             AttackArt = attackArt ?? empty.AttackArt,
             Shared = empty.Shared with
@@ -2124,6 +2124,20 @@ public sealed class AreaAiFollowerTests
         StringAssert.StartsWith(line, "fight item", scene.Host.TraceOf(scene.Enemy)?.Spell);
         StringAssert.Contains(line, "used at once");
         Assert.IsFalse(line!.Contains("rewield"), line);
+    }
+
+    [TestMethod]
+    public void A_foe_in_sight_about_to_begin_a_turn_based_fight_keeps_its_item_for_its_own_turn()
+    {
+        var scene = Open(fightItem: true, openLine: true, turnBased: true);
+        scene.Host.SetNoFlee(scene.Enemy);
+        scene.Host.HeroAttacked(scene.Enemy);
+        Assert.IsTrue(scene.Host.SeeToward(Pc, scene.Enemy).Excess == 0, "setup: the hero sees it");
+        for (var pass = 0; pass < 100; pass++)
+        {
+            scene.Host.UpdateDanger(scene.Enemy);
+            Assert.AreNotEqual(true, scene.Host.TraceOf(scene.Enemy)?.Item?.Contains("used at once"), "pass " + pass);
+        }
     }
 
     [TestMethod]

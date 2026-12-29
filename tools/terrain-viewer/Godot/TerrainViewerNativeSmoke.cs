@@ -83,6 +83,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("ai") == true) await RunAreaAiSmokeAsync(result);
                         // ARC-WORLD-095: only when named, the fight in a turn-based round (the NPC acts in its own subturns).
                         if (only?.Contains("ai-turn-based") == true) await RunAreaAiTurnBasedSmokeAsync(result);
+                        // Only when named: a foe in sight goes over to the attack and begins the turn-based fight with its own turn.
+                        if (only?.Contains("foe-begins") == true) await RunAreaFoeBeginsSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
@@ -158,6 +160,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("hd-text") == true) await RunHdTextSmokeAsync();
                         // Only when named, the HD fonts of the eight places of the interface over the installed game and the active pack. (ARC-UI-6533)
                         if (only?.Contains("interface-fonts") == true) await RunInterfaceFontsSmokeAsync();
+                        // Only when named, the gamepad interface behind "A Direct" with a simulated pad: each window and the way back with B, the canvas, the change of the device in hand (--hero, the main map).
+                        if (only?.Contains("pad") == true) await RunPadStageAsync();
                         // ARC-RENDER-3095: only when named, the copies of the direct HD frames made ahead: the first inventory and world map draw no mip chain and decode nothing on the main thread (--hero, the main map, ARC_HD_PACK).
                         if (only?.Contains("direct-warm") == true) await RunDirectWarmSmokeAsync();
                         // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.

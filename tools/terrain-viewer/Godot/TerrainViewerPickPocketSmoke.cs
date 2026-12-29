@@ -210,6 +210,8 @@ public partial class ViewerToolsApp
             // ARC-UI-1925 (IW35, IW45): the hero's doll slots: a worn item planted and stolen back by drag, a steal onto an occupied slot refused.
             if (art && InventoryOpen && grid.HeroTogglesShown) GD.Print($"ARC-UI-1925 pickpocket {await HeroDollStealMovesStepAsync(grid, panel, session, Fated, Attempted, HeroHolds, VictimHolds)}");
 
+            if (art && InventoryOpen) GD.Print($"ARC-UI-6523 native-smoke plant-on-doll {await PlantOnDollStepAsync(grid, panel, session, victim, Fated, Attempted, VictimHolds)}");
+
             int attempts = 0, successes = 0;
             SessionPickPocketResult? failed = null;
             AreaPickPocketCaught? caught = null;

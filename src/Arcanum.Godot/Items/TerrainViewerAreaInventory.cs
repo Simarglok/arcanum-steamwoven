@@ -592,10 +592,10 @@ public partial class TerrainViewerApp
                 TakeFromBody(item, drop.Quick);
                 return;
             case AreaInventoryDropKind.Plant:
-                // ARC-UI-065: the hero's item released on the victim's grid in the steal window, or a right release on the hero's item, is one plant
-                // attempt (0x575100, IW35; PROJECT: a planted item goes to the victim's first free place, not the released cell).
-                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.GridSlot?.ToString() ?? "-"}");
-                if (holder is not null && holder == _pickPocketVictim) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
+                // ARC-UI-065: the hero's item released on the victim's side in the steal window, or a right release on the hero's item, is one plant
+                // attempt (0x575100, IW35); the planted item goes to the victim's first free place, not the released one. A slot of the victim's doll must take the item first.
+                GD.Print($"ARC-UI-065 steal drag plant item={item} location={drop.Slot?.ToString() ?? drop.GridSlot?.ToString() ?? "-"}");
+                if (holder is not null && holder == _pickPocketVictim && (drop.Slot is not { } onto || AreaHolderWear.Takes(session, _inventoryHost, holder, _inventoryHost.Wearable(session, item, _areaKitWear), onto))) { PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item, drop.Quick); return; }
                 message = $"{name} went back to its place";
                 break;
             case AreaInventoryDropKind.Give:

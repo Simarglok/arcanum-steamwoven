@@ -156,7 +156,7 @@ public sealed class ControllerFoundationTests
         Assert.AreEqual("A Confirm | B Back | RT Zoom in", Line(ActiveDevice.Pad, GlyphFamily.Xbox, PromptContext.Modal,
             bindings.Remapped(new Dictionary<string, ControllerButtons> { ["confirm"] = ControllerButtons.A | ControllerButtons.B })), "two buttons are no remap");
         Assert.AreSame(bindings, bindings.Remapped(null));
-        Assert.AreEqual("Xbox pad - A Direct", PromptStrip.Compose(ActiveDevice.Pad, GlyphFamily.Xbox, settings, PromptContext.Play, PromptBindings.Empty, bindings.Remapped(null)),
+        Assert.AreEqual("Xbox pad - A Direct, unfinished", PromptStrip.Compose(ActiveDevice.Pad, GlyphFamily.Xbox, settings, PromptContext.Play, PromptBindings.Empty, bindings.Remapped(null)),
             "a scheme with no prompt in the context names the device and the scheme, not a button");
     }
 
