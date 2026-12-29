@@ -133,4 +133,48 @@ public sealed class HdItemTests
         Assert.HasCount(1, built.Notes);
         Assert.IsFalse(Build([a, twin], (new("i_a.art", 0, "a"), Redraw(a, 1)), (new("p_a.art", 0, "b"), Redraw(a, 2))).Ok, "one file with two pictures");
     }
+
+    // A square of 12x12 original pixels (3..14), and a redraw that covers it with further ink given by `also` in picture pixels.
+    private static (HdItemLegacy Legacy, HdPngImage Image) Square(Func<int, int, byte> also)
+    {
+        const int side = 20;
+        var small = new byte[side * side * 4];
+        for (var y = 3; y < 15; y++)
+        for (var x = 3; x < 15; x++) small[(y * side + x) * 4 + 3] = 255;
+        var rgba = new byte[side * Scale * side * Scale * 4];
+        for (var y = 0; y < side * Scale; y++)
+        for (var x = 0; x < side * Scale; x++)
+            rgba[(y * side * Scale + x) * 4 + 3] = small[(y / Scale * side + x / Scale) * 4 + 3] != 0 ? (byte)255 : also(x, y);
+        return (new(HdInterfaceKey.Identity("art/item/i_square.art", new byte[160]), 0, side, side, small), new(side * Scale, side * Scale, rgba));
+    }
+
+    [TestMethod]
+    public void ACutThatWouldShowAsAStepIsRefusedWithItsPlaceAndLength()
+    {
+        // The rule keeps ink up to picture column 63 and row 63 (one original pixel round the square).
+        // A slanted edge that leans one picture pixel over the limit, for 8 of its rows.
+        var (legacy, image) = Square((x, y) => y is >= 12 and < 36 && x >= 60 && x <= 62 + (y - 12) / 8 ? (byte)255 : (byte)0);
+        var built = Build([legacy], (new("i_square.art", 0, "a"), image));
+        Assert.IsFalse(built.Ok);
+        Assert.Contains("i_square.art palette 0: the cut at the original's outline would leave a step of 8 picture pixels at original pixel 16,7", built.Problems.Single());
+        // A tip two picture pixels wide that ends 5 beyond the limit.
+        (legacy, image) = Square((x, y) => x is 20 or 21 && y is >= 60 and < 69 ? (byte)255 : (byte)0);
+        built = Build([legacy], (new("i_square.art", 0, "a"), image));
+        Assert.Contains("a step of 5 picture pixels at original pixel 5,16", built.Problems.Single());
+    }
+
+    [TestMethod]
+    public void APictureInsideTheOutlineKeepsItsBytesAndFaintInkOutsideIsCleared()
+    {
+        var (legacy, inside) = Square((x, y) => y is >= 12 and < 36 && x is >= 60 and < 64 ? (byte)255 : (byte)0);
+        var built = Build([legacy], (new("i_square.art", 0, "a"), inside));
+        Assert.IsTrue(built.Ok, string.Join("; ", built.Problems));
+        Assert.AreEqual(0, built.Items[0].Cut);
+        CollectionAssert.AreEqual(inside.Rgba, built.Items[0].Rgba);
+        // The same edge with a soft fringe over the limit: under half opaque, so it goes and the picture is taken.
+        var (_, soft) = Square((x, y) => y is >= 12 and < 20 && x is >= 60 and < 65 ? x < 64 ? (byte)255 : (byte)127 : (byte)0);
+        built = Build([legacy], (new("i_square.art", 0, "a"), soft));
+        Assert.IsTrue(built.Ok, string.Join("; ", built.Problems));
+        Assert.AreEqual(8, built.Items[0].Cut);
+    }
 }

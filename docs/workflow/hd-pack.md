@@ -316,7 +316,10 @@ python3 -B tools/hd_pack/hd_pack.py verify --deep
   pictures the owner accepted: `mirror --dry-run` first, and it names only the installed pictures, `index.tsv`, `INDEX.md`, `layout-map.tsv` and `manifest.json`; then `mirror`; then a second dry run that has nothing to copy. A dry run that names another file stops the step, and the owner is asked.
 - **What the dry run must say**: as many added entries as there are pictures, and no replaced one, unless the task redraws a picture that is installed already.
 - `items-plan` takes the pictures the census table names and lists the other files of the folder; `stage` reads each original from the game, refuses a picture that is not exactly 4 times its size, and cuts what lies outside the original's outline
-  (more than 1 % of the picture outside refuses it).
+  (more than 1 % of the picture outside refuses it, and so does a cut that would leave a visible step). Refusing was chosen over softening the cut (ARC-UI-6635): a softened cut still loses the end of a thin tip, and nobody sees it before the game;
+  the edge is brought inside by [`item_batch.py edge`](../ui/item-picture-recipe.md#an-edge-outside-the-outline) instead. Pictures installed before that rule stay as they are.
+- **What is missing**: `python3 -B tools/hd_pack/hd_pack.py items-missing` (read only) names every used row of `docs/ui/item-pictures.tsv` whose picture the installed pack does not hold and fails when one is not in [`item-pictures-missing.tsv`](../ui/item-pictures-missing.tsv),
+  the known exceptions with their reasons. It asks by the content of the ART file, as the game does: a row whose file equals another's has no entry of its own name (`i_statue`, 9002, is drawn by the entry `i_litani`).
 - `apply` puts them into `interface/items/pictures/`. The device cache does not convert them. After it, bring the [iCloud copy](#icloud-copy-arc-dev-349) up to date: the game may read that one ([source](#hd-pack-source-arc-dev-350)).
 - **For a mod maker.** A picture belongs to the exact original: the file's content, the palette and the pixels. When a mod replaces an item's ART, the game draws the mod's picture as it is, without a word in the log; the other items keep their HD pictures.
   A picture that is missing draws the original too, and a damaged file does so with one line `ARC-UI-6180 ... not usable` in the log.
