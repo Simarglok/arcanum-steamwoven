@@ -450,6 +450,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
   nothing is held, so it only zooms; the view goes back to the hero when he walks.
+- **On a page** neither stick reaches the world, also in the pane of spells, which leaves the world free; after it a stick works again once it was let go.
 - **The triggers** do not zoom while the interface plays. With another choice on the line Controls all of this is as it was.
 - **Code:** `PadWorldPage` holds the two sticks as quiet rows, which act and are named by no prompt, beside the rows of the [target](#the-target-in-the-world-arc-gpad-6595). A, B and the D-pad left and right are the target's; the other buttons of the world still go to the original, and a new action of the world is a row there.
 

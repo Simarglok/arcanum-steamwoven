@@ -1,3 +1,4 @@
+using GamepadLab.Core;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
@@ -48,6 +49,7 @@ public partial class ViewerToolsApp
             }
             await PadRefusalAsync(require, press);
             await PadScriptWindowAsync(require, frames, press);
+            await PadPageSticksAsync(require, press);
             GD.Print($"ARC-GPAD-6603 pad pages {string.Join(",", PadTabs)}");
         }
         finally
@@ -168,6 +170,24 @@ public partial class ViewerToolsApp
         var (left, posted) = (_pad.Layers.Notice!(), _messageLog.LastPosted!.Title);
         require(_pad.Hud.Stands && left is not null && left.Contains(posted, StringComparison.Ordinal) && !_pad.Hud.Elements.Any(element => element.Text.Contains(posted, StringComparison.Ordinal)),
             $"in the world the notice alone tells why: '{left}' {string.Join("|", _pad.Hud.Elements.Select(element => element.Text))}");
+    }
+
+    // The left stick walks the hero on no page, also not in the pane of spells, which leaves the world free; nor after it until it was let go.
+    private async Task PadPageSticksAsync(Action<bool, string> require, Func<JoyButton, Task> press)
+    {
+        void Push(double x) => WorldObservation(() => ApplyWorldObservedFrame(.05, true, new(-1, default), new[] { new RawInputFrame(SimulatedPadId, default) { LeftStick = new(x, 0) } }, "pad smoke: the left stick"));
+        foreach (var tab in PadTabs)
+        {
+            await PadGoToAsync(tab, require, press);
+            for (var i = 0; i < 3; i++) Push(0);
+            for (var i = 0; i < 3; i++) { Push(1); require(!_stickHeld, $"on the page {tab} the stick does not walk the hero"); }
+            await press(JoyButton.Back);
+            require(PadWorldShown(), $"View leaves {tab}: {StackText()}");
+        }
+        for (var i = 0; i < 3; i++) Push(0);
+        for (var i = 0; i < 3 && !_stickHeld; i++) Push(1);
+        require(_stickHeld, "in the world it walks him");
+        for (var i = 0; i < 3; i++) Push(0);
     }
 
     // A script opens a book over a page: it takes the page's place, and after it comes the world.

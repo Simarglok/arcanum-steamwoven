@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Written;
 using Arcanum.Presentation.Pad;
@@ -39,7 +40,10 @@ public partial class ViewerToolsApp
                 foreach (var (item, leave) in new[] { (book, JoyButton.A), (note, JoyButton.B) })
                 {
                     await PadGoToAsync(PadTab.Inventory, require, press);
-                    UseHeroItem(item, AreaItemUseSource.UseIcon, shift: false);
+                    var place = "bag " + item;
+                    _pad.Layers.SetFocus(place); await frames(1);
+                    require(_pad.Layers.Focus == place && _pad.Layers.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "A Read"), $"{look}: the bag offers to read it: {_pad.Layers.Focus}");
+                    await press(JoyButton.A);
                     // The goal of the use runs with the game's own frames.
                     for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) await frames(1);
                     await frames(2);
@@ -49,6 +53,7 @@ public partial class ViewerToolsApp
                     if (item == book) await PadBookAsync(look, require, frames, press, mouse, drawn);
                     await press(leave);
                     require(!ReadingOpen && PadPageShown() == PadTab.Inventory && InventoryOpen, $"{look}: {leave} leads back to the bag: {StackText()} '{_pad.Layers.Notice?.Invoke()}'");
+                    require(drawn() && _pad.Layers.Top is PadBagPage && _pad.Layers.Focus == place, $"{look}: and to the same thing in it: {_pad.Layers.Focus}");
                     await press(JoyButton.Back);
                     require(PadWorldShown(), $"{look}: View leaves the bag: {StackText()}");
                 }

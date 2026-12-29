@@ -154,11 +154,11 @@ internal sealed class ViewerPad
     // A stick pushed while a layer lay over the world does nothing there until it was let go.
     private bool _stickWaits;
 
-    /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move.</summary>
+    /// <summary>What the world gets of the pad's sticks: nothing while a layer of the pad lies over it, such as a question, whose focus they move, or while a page is open, also the pane of spells, which leaves the world free.</summary>
     public IntentFrame Sticks(IntentFrame intent)
     {
         if (intent.SourceDeviceId < 0) return intent;
-        if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
+        if (Plays && Layers.Top != _worldPage && (!Layers.LeavesInputToOriginal || PadPageFrame.TabOf(Layers.Top.Layer.Id) is not null)) _stickWaits = true;
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
         return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
     }
