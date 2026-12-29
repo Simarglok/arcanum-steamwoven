@@ -61,12 +61,8 @@ internal sealed class ViewerPad
 
     private readonly PadGait _gait = new();
 
-    /// <summary>Whether the left stick, pushed this far, asks to run; null while the pad's interface does not play or the stick rests, when the game's option decides.</summary>
-    internal bool? StickRuns(double tilt)
-    {
-        var runs = _gait.Runs(Plays ? tilt : 0, Controllers.Settings.Preferences.Gait);
-        return Plays && tilt > 0 ? runs : null;
-    }
+    /// <inheritdoc cref="PadGait.Chosen"/>
+    internal bool? StickRuns(double tilt) => _gait.Chosen(tilt, Controllers.Settings);
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }

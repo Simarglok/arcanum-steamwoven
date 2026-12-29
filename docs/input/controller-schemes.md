@@ -366,7 +366,7 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 
 #### The sticks in the world (ARC-GPAD-6596)
 
-- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border.
+- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
   The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Video, because the page Controls is full. The choice goes into
   the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.

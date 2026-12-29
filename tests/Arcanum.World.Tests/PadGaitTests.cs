@@ -31,6 +31,20 @@ public sealed class PadGaitTests
         Assert.IsFalse(gait.Runs(0, PadGaitChoice.Switch), "the other choice forgets the switch");
     }
 
+    // The lightest push that moves the hero has a gait of its own, before any prompt shows the pad.
+    [TestMethod]
+    public void A_stick_that_moves_the_hero_chooses_the_gait_by_the_scheme_alone()
+    {
+        var gait = new PadGait();
+        var direct = new ControlSchemeSettings().WithChoice(ControlChoice.Direct);
+        Assert.AreEqual(false, gait.Chosen(.01, direct));
+        Assert.AreEqual(true, gait.Chosen(1, direct));
+        Assert.IsNull(gait.Chosen(0, direct), "a stick at rest leaves it to the option");
+        Assert.AreEqual(false, gait.Chosen(.75, direct), "and forgets that it ran");
+        foreach (var other in new[] { ControlChoice.Original, ControlChoice.Pointer, ControlChoice.TouchPad })
+            Assert.IsNull(gait.Chosen(1, new ControlSchemeSettings().WithChoice(other)), other.ToString());
+    }
+
     [TestMethod]
     [DataRow(ControlChoice.Direct, ActiveDevice.Pad, true)]
     [DataRow(ControlChoice.Direct, ActiveDevice.KeyboardMouse, false)]
