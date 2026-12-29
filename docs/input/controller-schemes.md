@@ -412,7 +412,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", which stays, and to "abc".
 
 - **It keeps no text.** A field (`IPadTextField`, `PadTextFields.cs`) reads and changes the game's own. So a keyboard types into the same field at any time: the key takes the keyboard in hand, the letters go and the original's window stands there; with the pad they are back with the text as it is now.
-  The A that takes the pad in hand types nothing and ends nothing. **A new field is one entry in `ViewerPad`.**
+  The press that takes the pad in hand does nothing else, whichever button it is. **A new field is one entry in `ViewerPad`.**
 - **Length and letters are the field's own rule:** a key it does not take is grey, and Cyrillic is offered only where all of it is taken.
 
 | Field | Opens | Length | Letters | Done | B |
@@ -424,7 +424,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **The keyboard of the system.** Godot 4.7.2 has no virtual keyboard on Windows (`DisplayServerWindows::has_feature` does not name `FEATURE_VIRTUAL_KEYBOARD`, and `LineEdit` asks for none without it), so the game opens none. One the player opens sends keys, which count as a keyboard.
   Not known without the device: whether it opens by itself, and whether the pad's buttons reach the game as well while it is open.
 - **Orders typed to companions** stay with the keyboard.
-- **NOT READY:** the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
+- **NOT READY:** the original's list of saves has no Cyrillic letters, so it leaves them out of a name ([#6678](https://github.com/Simarglok/arcanum-steamwoven/issues/6678)); the pad cannot open the note of a map itself ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)); the rest of the new character's window is [#6624](https://github.com/Simarglok/arcanum-steamwoven/issues/6624).
 - **Check:** `PadTypingPageTests`, `./arcanum smoke pr --stages pad`.
 
 #### The sticks in the world (ARC-GPAD-6596)

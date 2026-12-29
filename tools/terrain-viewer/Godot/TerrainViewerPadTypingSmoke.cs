@@ -46,8 +46,12 @@ public partial class ViewerToolsApp
                 await press(JoyButton.X);
                 await Key(Godot.Key.X, 'x');
                 require(_saveList.Description == "Hр x" && _pad.Canvas is not { Visible: true } && SaveListOpen, $"{look}: a key types into the same field, and the window of the list is there: '{_saveList.Description}'");
-                await press(JoyButton.A);
-                require(PadTypes("Hр x|") && SaveListOpen, $"{look}: the A that takes the pad in hand only brings the letters back");
+                foreach (var button in new[] { JoyButton.A, JoyButton.B, JoyButton.DpadDown })
+                {
+                    await shift();
+                    await press(button);
+                    require(PadTypes("Hр x|") && SaveListOpen, $"{look}: {button}, which takes the pad in hand, only brings the letters back: {StackText()}");
+                }
                 await On(PadTypingPage.Alphabet); // it stays chosen for the next field
                 await press(JoyButton.Start);
                 require(SaveListOpen && PadTypes("Hр x|"), $"{look}: the Menu button does nothing here");
@@ -59,7 +63,13 @@ public partial class ViewerToolsApp
                 await press(JoyButton.A);
                 await Key(Godot.Key.V, 'v');
                 require(_mainMenu!.Creation is { TypingName: true } typed && typed.NameText() == "Hv" && _pad.Canvas is not { Visible: true }, $"{look}: a key types into the hero's name: '{_mainMenu.Creation?.NameText()}'");
-                await press(JoyButton.LeftStick);
+                var row = _mainMenu.Focus;
+                foreach (var button in new[] { JoyButton.B, JoyButton.DpadDown, JoyButton.A })
+                {
+                    await shift();
+                    await press(button);
+                    require(PadTypes("Hv|") && _mainMenu.Focus == row, $"{look}: {button} only brings the letters of the hero's name back");
+                }
                 await On(PadTypingPage.Done);
                 require(_mainMenu.Creation is { TypingName: false } named && named.NameText() == "Hv" && _pad.Layers.Top is not PadTypingPage, $"{look}: Done ends the typing");
                 EndMainMenu("pad smoke"); await frames(2);

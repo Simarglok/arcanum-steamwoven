@@ -105,7 +105,10 @@ public sealed class PadTypingPageTests
         Assert.AreEqual("A ", game.Saves!.Description);
         game.Pad.Hold(X, 1); game.Follow();
         Assert.AreEqual("", game.Saves.Description, "held, it deletes all");
-        game.Type("c").Press(Menu);
+        game.Type("C");
+        game.Saves.Description = "a😀"; game.Press(X);
+        Assert.AreEqual("a", game.Saves.Description, "a sign of two halves goes whole");
+        game.Press(X).Type("C").Press(X).On(PadTypingPage.Capitals).On(PadTypingPage.Capitals).Type("c").Press(Menu);
         Assert.AreEqual(0, game.Done.Count, "the Menu button does nothing while a text is typed");
         game.Press(B);
         Assert.AreEqual(PadPages.Saves, game.Pad.Top);
@@ -192,9 +195,9 @@ public sealed class PadTypingPageTests
         Assert.AreEqual(49, game.Entry.Text.Length);
         Assert.IsTrue(game.Grey("key 2 5"));
         game.Pad.Hold(X, 1); game.Follow();
-        game.Type("m").On(PadTypingPage.Done);
+        game.Type("M").On(PadTypingPage.Done);
         game.Entry.Open("old"); game.Follow(); game.Press(B);
-        CollectionAssert.AreEqual(new[] { "accept m", "leave old" }, game.Done);
+        CollectionAssert.AreEqual(new[] { "accept M", "leave old" }, game.Done);
     }
 
     [TestMethod]

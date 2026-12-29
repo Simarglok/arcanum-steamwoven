@@ -128,12 +128,14 @@ internal sealed class ViewerPad
     /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes, never its Menu button, which the layers have on
     /// every screen. Null when nothing is left.</summary>
     public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || Controllers.Settings.Pad != PadScheme.Direct ? intent
+        : !Plays && Types ? null // the letters come back, whatever is pressed
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
-    // The mouse or a key is in hand and the box on screen asks for something that would be lost, a text is typed, or a talk waits for an answer: A by habit is no answer, it only
+    // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
     // takes the pad in hand.
-    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : _typing.Asked || TalkWaits);
+    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
+    private bool Types => _menu.Question is null && _typing.Asked;
     private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -227,7 +229,7 @@ internal sealed class ViewerPad
     private string Screen => _client.Screen is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves) ? screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a question, else a text.</summary>
-    private IPadPage? Question => (IPadPage?)_menu.Question ?? (_typing.Asked ? _typing : null);
+    private IPadPage? Question => (IPadPage?)_menu.Question ?? (Types ? _typing : null);
 
     /// <summary>A box that owns every button gives the pad's to the layers, which show its question. False: the box is the one on screen and answers by itself, but for an A that would lose something.</summary>
     internal bool TakesPress(InputEvent input)

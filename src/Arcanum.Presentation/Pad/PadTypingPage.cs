@@ -85,7 +85,9 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
     private char? Letter(IPadTextField field, string? id) => id == Space ? ' ' : Keys(field).Where(key => key.Id == id).Select(key => (char?)key.Letter).FirstOrDefault();
 
     /// <summary>A new field: a text begins with a capital.</summary>
-    public void OnTop() => _case = Field is { Text.Length: 0 } ? Case.Once : Case.Small;
+    public void OnTop() { _case = Case.Small; Begin(); }
+
+    private void Begin() { if (_case == Case.Small && Field is { Text.Length: 0 }) _case = Case.Once; }
 
     public IReadOnlyList<PadElement> Elements()
     {
@@ -135,8 +137,8 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
         {
             case Capitals: _case = _case == Case.All ? Case.Small : _case + 1; break;
             case Alphabet: _alphabet = (Array.IndexOf(Offered(field), Chosen(field)) + 1) % Offered(field).Length; break;
-            case Delete: field.Delete(); break;
-            case Clear: field.Clear(); break;
+            case Delete: field.Delete(); Begin(); break;
+            case Clear: field.Clear(); Begin(); break;
             case Done: field.Done(); break;
             case var key when Letter(field, key) is { } letter:
                 field.Type(letter);
