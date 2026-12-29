@@ -158,6 +158,7 @@ public partial class ViewerToolsApp
                     await CaptureBigButtonStatesAsync(tag, size, panel!, target, frames, require, ["idle"], whole: name == "large");
                     cursor.Visible = false;
                 }
+                if (item && !fromPane) await FreeVoicesAsync();
                 view._pointerForSelfTest = null;
                 if (fromPane) HideHotkeyBar();
                 else
@@ -165,7 +166,7 @@ public partial class ViewerToolsApp
                     var dropSounds = _dropSounds;
                     Button(false);
                     require(_hotkeyDrag is null && session.QueryHotkeys().Entries[Slot] == entry, $"the {name} entry dropped on its own slot stays there: {_hotkeyNotice}");
-                    require(_audio is null || _dropSounds == dropSounds + (item ? 1 : 0), $"the {name} entry's drop plays {(item ? "one drop sound" : "none")} ({_dropSounds - dropSounds}): {_cueNotice}");
+                    require(_audio is null || _dropSounds == dropSounds + (item ? 1 : 0), $"the {name} entry's drop plays {(item ? "one drop sound" : "none")} ({_dropSounds - dropSounds}): {_cueNotice}{BusyVoices()}");
                 }
                 await frames(2);
                 require(!view._ghost.Visible, "the picture goes with the drag");
