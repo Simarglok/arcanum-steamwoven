@@ -20,7 +20,8 @@ public partial class ViewerToolsApp
     /// goes through his targets by the D-pad, drops one by B, talks, opens a door, takes a thing and searches a body by A, and is asked before he attacks somebody who is no foe. The word beside the name is what A then does; with
     /// the mouse in hand nothing of it shows. ARC_PAD_TARGET_CAPTURE=PREFIX (with a window) saves the pictures, ARC_PAD_TARGET_SIZE=WxH lays the game out for that size and ARC_PAD_TARGET_HD=1 draws its interface in HD.
     /// </summary>
-    private async Task RunPadTargetStageAsync()
+    /// <param name="menuAlone">The stage "pad-target-menu" instead (<see cref="PadTargetMenuAsync"/>).</param>
+    private async Task RunPadTargetStageAsync(bool menuAlone = false)
     {
         static void Require(bool value, string why)
         {
@@ -133,7 +134,9 @@ public partial class ViewerToolsApp
 
             bool Living(AreaObjectRecord o) => o.Type == AreaHoverIndex.NpcType && combat.Target(session, o.Key) is { Dead: false, Follower: false, Build.Combat: not null };
             await Press(JoyButton.Misc1);
-            var talker = await Find("talker", o => Living(o) && PresentSpeaker(o.Key) is { } speaker && !_conversationHost!.Greeters.Holds(speaker));
+            bool Talks(AreaObjectRecord o) => Living(o) && PresentSpeaker(o.Key) is { } speaker && !_conversationHost!.Greeters.Holds(speaker);
+            if (menuAlone) { await PadTargetMenuAsync(new(map, Find, Choose, Send, Frames, Press, Picture, Settle, Require), Talks); return; }
+            var talker = await Find("talker", Talks);
             await Named("talker", talker.Key, "Talk");
             Costs("talker", talker.Key);
 

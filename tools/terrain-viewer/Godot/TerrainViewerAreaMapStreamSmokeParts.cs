@@ -162,6 +162,7 @@ public partial class ViewerToolsApp
         "press-key",
         "pad-choice",
         "pad-target",
+        "pad-target-menu",
         "press-ladder",
         "weapon-hit",
         "encounters",

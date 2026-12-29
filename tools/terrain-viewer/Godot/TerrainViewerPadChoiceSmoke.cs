@@ -268,7 +268,7 @@ public partial class ViewerToolsApp
             PadChoiceRequire(Texts().Contains("Chance"), "the chance of the pick: " + State());
             await Picture("lock");
             await Press(JoyButton.A);
-            PadChoiceRequire(_lockpickArmed is null && (HeroRunsHost()?.SkillRun is not null || LastFollowerSkillHandOver is not null) && _pad.Layers.Top is PadWorldPage, "A begins the pick: " + State());
+            PadChoiceRequire(_lockpickArmed is null && (HeroRunsHost()?.SkillRun is not null || _followerSkills.LastHandOver is not null) && _pad.Layers.Top is PadWorldPage, "A begins the pick: " + State());
             Settle(); done.Add("lock");
 
             var host = UseScriptHost(area.Snapshot)!;

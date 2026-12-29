@@ -32,6 +32,8 @@ internal interface IViewerPadWorldPort
     bool AnotherHasTheTurn { get; }
     bool IsOpenDoor(AreaObjectKey key);
     bool IsFoe(AreaObjectKey key);
+    /// <summary>An attack on the object strikes a living creature.</summary>
+    bool IsSomebody(AreaObjectKey key);
     /// <summary>The object's examine script lets the game tell of it; asked once when it becomes the target, as when the pointer enters it.</summary>
     bool Examine(AreaObjectKey key);
     /// <summary>The text of the hover window, without showing it.</summary>
@@ -47,7 +49,7 @@ internal interface IViewerPadWorldPort
 /// The target of the pad in the client: once a frame it reads what is near the hero, lets <see cref="PadTarget"/> choose, and answers <see cref="PadWorldPage"/>
 /// with the target where it is drawn now. It names only what the pointer could name and presses by <see cref="AreaObjectPress.PressByKey"/> alone.
 /// </summary>
-internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client) : IPadWorldPort, IPadNearLive
+internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client, ViewerPadTargetMenu menu) : IPadWorldPort, IPadNearLive
 {
     // What the window tells can change without a revision that says so (the light, the distance), so it is read again after this many seconds.
     private const double ReadAgain = .25;
@@ -68,7 +70,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     // Those the player attacks although they are no foes; the question comes once in a fight.
     private readonly HashSet<AreaObjectKey> _agreed = [];
     private bool _examined, _attacks;
-    private double _toldAt, _wordAt;
+    private double _toldAt, _wordAt, _menuAt;
     private (AreaObjectKey Key, bool Dead, bool Combat, bool Held, bool Waits)? _wordFor;
     private long _toldRevision;
     private IReadOnlyList<(string, string)> _lines = [];
@@ -78,6 +80,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     public PadWorldTarget? Target { get; private set; }
     public PadTargetWord Word { get; private set; }
+    public IReadOnlyList<PadTargetEntry> Entries { get; private set; } = [];
+    public PadTargetOrder? Asked { get; private set; }
     public IReadOnlyList<PadBox> KeepInView { get; private set; } = [];
     public PadBox Free { get; private set; }
 
@@ -199,16 +203,21 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         var about = (faced.Key, faced.Dead, client.Pick.HeroInCombatMode, client.PressHeld, client.AnotherHasTheTurn);
         if (_wordFor != about || Math.Abs(now - _wordAt) >= AskAgain)
         {
-            var answer = Asked(faced);
-            (Word, _attacks, _wordFor, _wordAt) = (WordOf(faced, answer), answer.Branch == ObjectPressBranch.Attack, about, now);
+            var answer = AnswerOf(faced);
+            var word = WordOf(faced, answer);
+            // The entries tell the same as the word, so they are read again with it.
+            if (word != Word) _menuAt = double.NegativeInfinity;
+            (Word, _attacks, _wordFor, _wordAt) = (word, answer.Branch == ObjectPressBranch.Attack, about, now);
         }
+        if (MenuOpen && Math.Abs(now - _menuAt) >= ReadAgain) (Entries, _menuAt) = (EntriesOf(faced), now);
         Target = Placed(faced.Key, faced.Name, faced.Kind == PadNearKind.Person, body);
     }
 
     private void KeepFree()
     {
-        var keep = client.SpeechBoxes().Select(Units).ToList();
+        var keep = new List<PadBox>();
         if (client.HeroBody is { } hero) keep.Add(Units(OnView(hero)));
+        keep.AddRange(client.SpeechBoxes().Select(Units));
         if (_pad.Hud.Stands) keep.AddRange(_pad.Hud.Elements.Select(element => element.Box));
         KeepInView = keep;
         // Not over the edge a television hides, nor over the line of prompts and what is told beside it.
@@ -234,32 +243,63 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private ObjectPressKeys Keys(PadNearThing thing) => PadTargetWords.Keys(client.Pick.HeroInCombatMode, thing.Dead);
 
-    private ObjectPressAnswer Asked(PadNearThing thing) => client.WouldDo(thing.Key, Keys(thing));
+    private ObjectPressAnswer AnswerOf(PadNearThing thing) => client.WouldDo(thing.Key, Keys(thing));
 
-    private PadTargetWord WordOf(PadNearThing thing, ObjectPressAnswer answer) => PadTargetWords.Now(client.PressHeld, client.AnotherHasTheTurn, answer,
-        thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other);
+    private PadTargetWord WordOf(PadNearThing thing, ObjectPressAnswer answer) => PadTargetWords.Now(client.PressHeld, client.AnotherHasTheTurn, answer, KindOf(thing));
+
+    private IReadOnlyList<PadTargetEntry> EntriesOf(PadNearThing thing) => PadTargetMenu.Entries(menu.Facts(thing, KindOf(thing), AnswerOf(thing), Keys(thing),
+        client.PressHeld ? PadTargetWords.NotNow : client.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : null, _lines.Count > 0));
+
+    private PadTargetThing KindOf(PadNearThing thing) =>
+        thing.Dead ? PadTargetThing.Body : client.IsOpenDoor(thing.Key) ? PadTargetThing.OpenDoor : PadTargetThing.Other;
 
     public bool HasOthers => _list.Count > 1 || _list.Count == 1 && _list[0].Key != _thing?.Key;
     public bool HeroWalks => client.HeroMotion == PadHeroMotion.Sent;
     // Whether somebody is a foe may ask a script of theirs, so it is asked at the press and not in every frame of the question.
-    public bool AttacksNoFoe => _thing is { } thing && _attacks && Word.Acts && !_agreed.Contains(thing.Key) && (_pad.AsksAttack || !client.IsFoe(thing.Key));
+    public bool AttacksNoFoe(PadTargetOrder order) => _thing is { } thing && Attacks(order, thing) && !_agreed.Contains(thing.Key) && (_pad.AsksAttack || !client.IsFoe(thing.Key));
+    private bool Attacks(PadTargetOrder order, PadNearThing thing) => order switch
+    {
+        PadTargetOrder.Act or PadTargetOrder.FromHere => _attacks && Word.Acts, PadTargetOrder.Attack => client.IsSomebody(thing.Key), _ => false,
+    };
+    public bool MenuOpen => _pad.TargetMenuOpen;
     public GlyphFamily Family => _pad.Controllers.PadFamily;
     public double Measure(string text, double size, bool heavy) => _pad.EnsureCanvas().Measure(text, size, heavy);
 
-    public void Press()
+    public void Press(PadTargetOrder order)
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
-        if (_thing is not { } thing || !Word.Acts || WordOf(thing, Asked(thing)) != Word) return;
-        if (_attacks) _agreed.Add(thing.Key);
-        var outcome = client.PressByKey(thing.Key, Keys(thing));
-        GD.Print($"Pad press on {thing.Key.SourceIndex}: {Word.Text}, {outcome}");
+        if (_thing is not { } thing) return;
+        ObjectPressOutcome outcome;
+        var attacks = Attacks(order, thing);
+        if (order == PadTargetOrder.Act)
+        {
+            if (!Word.Acts || WordOf(thing, AnswerOf(thing)) != Word) return;
+            if (attacks) _agreed.Add(thing.Key);
+            outcome = client.PressByKey(thing.Key, Keys(thing));
+        }
+        else
+        {
+            if (!PadTargetMenu.Holds(Entries, EntriesOf(thing), order) || order == PadTargetOrder.FromHere && WordOf(thing, AnswerOf(thing)) != Word) return;
+            if (attacks) _agreed.Add(thing.Key);
+            outcome = menu.Carry(order, thing.Key, Keys(thing));
+        }
+        GD.Print($"Pad press on {thing.Key.SourceIndex}: {(order == PadTargetOrder.Act ? Word.Text : order)}, {outcome}");
     }
+
+    public void OpenMenu(bool open)
+    {
+        if (open && _thing is { } thing) Entries = EntriesOf(thing);
+        _pad.OpenTargetMenu(open);
+        if (open && Entries is [var first, ..]) Focus(first.Order);
+    }
+
+    public void Focus(PadTargetOrder entry) => _pad.Layers.SetFocus(PadTargetMenuPage.IdOf(entry));
 
     public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(_list, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
     public void StopHero() => client.StopHero();
-    public void Ask(bool open) => _pad.AskAttack(open);
+    public void Ask(PadTargetOrder? attack) { Asked = attack; _pad.AskAttack(attack is not null); }
 
     // What PadNear asks of the shown world.
     AreaHoverIndex IPadNearLive.Index => _index;

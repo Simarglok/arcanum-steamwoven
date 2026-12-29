@@ -138,11 +138,11 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
     }
 
     /// <summary>The chance of an attempt that can succeed, as a line of the plate; null when there is nothing to tell.</summary>
-    public static (string Text, string Detail)? ChanceLine(ActionChance? chance) => chance is null ? null : ("Chance", Told(chance));
+    public static (string Text, string Detail)? ChanceLine(ActionChance? chance) => chance is null ? null : ("Chance", PadChance.Of(chance));
 
     /// <summary>The chance that a spell is resisted. A spell nobody resists, which harms nobody, tells nothing.</summary>
     public static (string Text, string Detail)? ResistLine(ActionChance? chance, bool harms) =>
-        chance is null || !harms && chance.Word == ActionChanceWord.Never ? null : (chance.InPart ? "Resisted in part" : "Resisted", Told(chance));
+        chance is null || !harms && chance.Word == ActionChanceWord.Never ? null : (chance.InPart ? "Resisted in part" : "Resisted", PadChance.Of(chance));
 
     /// <summary>The way is longer than the act reaches.</summary>
     public const string TooFar = "Too far";
@@ -163,15 +163,5 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
         GameSessionFailure.InvalidLockpick => "The lockpicks are of no use",
         GameSessionFailure.ItemNotDroppable => "It stays with you",
         _ => "Not possible now",
-    };
-
-    private static string Told(ActionChance chance) => chance.Word switch
-    {
-        ActionChanceWord.Percent => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{chance.Percent}%"),
-        ActionChanceWord.Sure => "sure",
-        ActionChanceWord.TooHard => "too hard",
-        ActionChanceWord.Always => "always",
-        ActionChanceWord.Never => "never",
-        _ => "sure, by fate",
     };
 }

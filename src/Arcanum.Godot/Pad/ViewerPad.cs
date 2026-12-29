@@ -293,7 +293,8 @@ internal sealed class ViewerPad
     {
         var world = Plays && Layers.Layers[0] == _worldPage;
         _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
-        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(false);
+        if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
+        if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
         if (world || choice) ShowCanvas();
@@ -303,7 +304,7 @@ internal sealed class ViewerPad
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); return; }
-        _world.Ask(false); _world.Clear(); _choice.Close();
+        _world.Ask(null); OpenTargetMenu(false); _world.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -315,6 +316,15 @@ internal sealed class ViewerPad
         if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
         Layers.Open(_worldPage.Question);
         Layers.SetFocus(PadQuestionPage.Second);
+    }
+
+    /// <summary>The menu of the target is open, also under the question before an attack.</summary>
+    internal bool TargetMenuOpen => Layers.Layers.Contains(_worldPage.Menu);
+
+    /// <summary>The menu of the target comes or goes.</summary>
+    internal void OpenTargetMenu(bool open)
+    {
+        if (open) Layers.Open(_worldPage.Menu); else Layers.Close(_worldPage.Menu.Layer.Id);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>

@@ -98,4 +98,38 @@ public sealed class PadPlateTests
         }
         Assert.IsTrue(changes <= 1, $"{changes} changes");
     }
+
+    // A menu is as high as half the screen, and at some places it has room on no side.
+    [TestMethod]
+    [DataRow(500d, 430d)]
+    [DataRow(640d, 720d)]
+    public void A_large_one_never_covers_its_target(double width, double height)
+    {
+        PadBox hero = new(938, 560, 44, 110);
+        for (var x = 100; x <= 1780; x += 40)
+            for (var y = 60; y <= 840; y += 40)
+            {
+                PadBox target = new(x, y, 28, 68);
+                var box = new PadPlate().Place(width, height, target, [hero, .. PadWorldPage.HudPlaces], Free);
+                Assert.IsTrue(Inside(box) && !Meet(box, target), $"{target}: {box}");
+            }
+    }
+
+    [TestMethod]
+    public void One_that_must_cover_something_covers_the_hero_last()
+    {
+        // As at a chest: eight entries, the hero beside the target, and at the left the HUD leaves less than the menu's height.
+        PadBox target = new(812, 430, 80, 90), hero = new(938, 485, 44, 110);
+        var box = new PadPlate().Place(500, 634, target, [hero, .. PadWorldPage.HudPlaces], Free);
+        Assert.IsTrue(Inside(box) && !Meet(box, target) && !Meet(box, hero), box.ToString());
+    }
+
+    [TestMethod]
+    public void It_slides_past_the_places_of_the_HUD_before_it_covers_one()
+    {
+        // As in the town: the target near the upper edge, the clock at the right.
+        PadBox target = new(1158.9, 297, 27.9, 68.4), hero = new(938, 485, 44, 110);
+        var box = new PadPlate().Place(500, 430, target, [hero, .. PadWorldPage.HudPlaces], Free);
+        Assert.IsFalse(Meet(box, target) || Meet(box, hero) || PadWorldPage.HudPlaces.Any(place => Meet(box, place)), box.ToString());
+    }
 }

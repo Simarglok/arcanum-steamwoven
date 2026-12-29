@@ -14,7 +14,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
-public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IViewerPadHudPort, IViewerPadPagesHost
+public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IViewerPadTargetMenuPort, IViewerPadHudPort, IViewerPadPagesHost
 {
     ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
@@ -140,11 +140,11 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     SessionSpellRecord[]? IViewerPadChoicePort.SpellRecords => SpellRecordsNow();
     string? IViewerPadChoicePort.LockOf(AreaObjectKey key) => ((IObjectPressPort)this).DoorTarget(key) ?? (PressedInventoryTarget(key) is { Kind: AreaInventoryTargetKind.Container } box ? InventoryTargetOf(box.Row.Key) : null);
     SessionPickLockTarget? IViewerPadChoicePort.LockTarget(string target) => AiPickLockTarget(target);
-    SessionNpcSkillUser? IViewerPadChoicePort.LockpickFollower(string target) => LockpickFollower(target);
+    SessionNpcSkillUser? IViewerPadChoicePort.LockpickFollower(string target) => _followerSkills.LockUser(target, _followerSkills.LeftCtrlHeld());
     SessionLockpick? IViewerPadChoicePort.Lockpick(string item) => _inventoryHost?.Lockpick(_areaSession!, item, _areaKitLockpicks);
     AreaTraps? IViewerPadChoicePort.Traps => AreaTrapsNow();
-    AreaObjectRecord? IViewerPadChoicePort.TrapOf(AreaObjectKey key) => _readyArea is { } area && AreaTrapsNow() is { } traps ? TrapTargetOf(key, area, traps) : null;
-    SessionNpcSkillUser? IViewerPadChoicePort.DisarmFollower(AreaObjectRecord trap) => AreaTrapsNow() is { } traps ? DisarmFollower(trap, traps) : null;
+    AreaObjectRecord? IViewerPadChoicePort.TrapOf(AreaObjectKey key) => KnownTrapOf(key);
+    SessionNpcSkillUser? IViewerPadChoicePort.DisarmFollower(AreaObjectRecord trap) => _followerSkills.TrapUser(trap, _followerSkills.EitherCtrlHeld());
     AreaAiHost? IViewerPadChoicePort.Ai => AreaAiHostNow();
     AreaCombatHost? IViewerPadChoicePort.Combat => _combatHost;
     string? IViewerPadChoicePort.CritterOf(AreaObjectKey key) => KnownObjects()?.CritterOf(key);
@@ -169,6 +169,22 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadWorldPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
     bool IViewerPadWorldPort.IsOpenDoor(AreaObjectKey key) => _areaPortals is { } portals && _areaSession is { } session && portals.TryGet(key, out var portal) && portals.Frame(session, portal) != 0;
     bool IViewerPadWorldPort.IsFoe(AreaObjectKey key) => _areaSession is { } session && ((IObjectPressPort)this).Foe(key) is { } target && (AreaHeroAttackerClick.AttacksHero(session, target.Entity) || _aiHost?.HostileToHero(target.Entity) == true);
+    bool IViewerPadWorldPort.IsSomebody(AreaObjectKey key) => _objectPress.StrikesSomebody(key);
+    AreaObjectPress IViewerPadTargetMenuPort.ObjectPress => _objectPress;
+    ViewerFollowerSkills IViewerPadTargetMenuPort.FollowerSkills => _followerSkills;
+    AreaHeroCombatHost IViewerPadTargetMenuPort.Combat => HeroCombat;
+    bool IViewerPadTargetMenuPort.AlwaysRun => _alwaysRunOption;
+    AreaObjectRecord? IViewerPadTargetMenuPort.RowOf(AreaObjectKey key) => _hoverIndex is { } index && index.Contains(key) ? index.Row(key) : null;
+    AreaPickPocketStart? IViewerPadTargetMenuPort.PocketStart(AreaObjectKey key) =>
+        InventoryActive && KnownObjects()?.CritterOf(key) is { } npc && _areaSession is { } session && AreaAiHostNow() is { } ai && _combatHost is { } combat ? AreaPickPocket.Start(session, ai, combat.Fields(npc), npc) : null;
+    void IViewerPadTargetMenuPort.PickPocket(AreaObjectKey key) => PickPocketOn(key);
+    string? IViewerPadTargetMenuPort.LockOf(AreaObjectKey key) =>
+        (_areaPortals is { } portals && portals.TryGet(key, out var portal) ? portal.Entity : PressedInventoryTarget(key) is { Kind: AreaInventoryTargetKind.Container } container ? InventoryTargetOf(container.Row.Key) : null)
+            is { } name && AiPickLockTarget(name) is not null ? name : null;
+    bool IViewerPadTargetMenuPort.LockpicksPaid => _areaSession?.QueryActionPointCheck(SessionCombatant.Hero, Arcanum.Simulation.Combat.TurnBasedRules.UseItemCost) == true;
+    void IViewerPadTargetMenuPort.PickLock(AreaObjectKey key, string lockpicks, bool myself) { if (PickLockOn(key, lockpicks, myself)) SetObjectApproachGait(); }
+    AreaObjectRecord? IViewerPadTargetMenuPort.KnownTrapOf(AreaObjectKey key) => KnownTrapOf(key);
+    void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
     bool IViewerPadWorldPort.Examine(AreaObjectKey key)
     {
         if (_hoverIndex is not { } index || !index.Contains(key) || !ExamineObjectAllows(key, index.Row(key))) return false;

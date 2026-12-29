@@ -53,38 +53,44 @@ public partial class TerrainViewerApp
     {
         if (DisarmArmed) CloseTargetMode(InterfaceMode.SkillTarget);
         _disarmArmed = false;
-        if (_areaSession is null || _readyArea is not { } area || AreaTrapsNow() is not { } traps || ActorCell() is null)
+        DisarmOn(AreaObjectAtScreen(screen), screen, _followerSkills.EitherCtrlHeld());
+    }
+
+    /// <summary>Disarms the known trap of an object or, where a pointer pressed, on the tile there: the hero, or the better follower unless he does it <paramref name="myself"/>.</summary>
+    private void DisarmOn(AreaObjectKey? pressed, Vector2? screen, bool myself)
+    {
+        if (_areaSession is null || AreaTrapsNow() is not { } traps || ActorCell() is null)
         {
             _areaUseStatus = "disarm traps cancelled: not ready"; RefreshAreaStatus(); return;
         }
         CancelTalkApproach("a disarm press replaced it"); CancelAreaUseApproach("a disarm press replaced it"); CancelInventoryApproach(null);
-        var row = TrapTargetAt(screen, area, traps);
+        var row = KnownTrapOf(pressed) ?? (screen is { } at ? KnownTrapOnTile(at, traps) : null);
         if (row is null) { _areaUseStatus = "disarm traps: no known trap there"; GD.Print("ARC-SKILLS-1156 disarm press found no known trap"); RefreshAreaStatus(); return; }
-        PerformDisarm(row, traps);
+        PerformDisarm(row, traps, myself);
     }
 
-    private AreaObjectRecord? TrapTargetAt(Vector2 screen, AreaLoadResult area, AreaTraps traps)
+    /// <summary>The object with a trap the party knows; null when it has none.</summary>
+    private AreaObjectRecord? KnownTrapOf(AreaObjectKey? pressed)
     {
-        if (AreaObjectAtScreen(screen) is { } pressed && TrapTargetOf(pressed, area, traps) is { } found) return found;
+        if (_readyArea is not { } area || AreaTrapsNow() is not { } traps) return null;
+        // ARC-TECHNOLOGY-5459: a laid trap marker is drawn as the created object it is; its picture is a target as its tile is (0x4F28A0 tries the pixel first).
+        if (pressed is { } drawn && _groundOnly.TryGetValue(drawn, out var laid) && traps.LaidMarker(laid.Entity) is { } marker && traps.KnownTrap(marker)) return marker;
+        return pressed is { } key && area.Snapshot.Objects.FirstOrDefault(o => o.Key == key) is { } hit && traps.KnownTrap(hit) ? hit : null;
+    }
+
+    private AreaObjectRecord? KnownTrapOnTile(Vector2 screen, AreaTraps traps)
+    {
         // A trap object is not drawn until spotted and then has no pixels of its own: the pressed tile's known trap objects are the target.
         return PressedCell(screen) is { } cell ? traps.KnownTrapObjectsOn(cell).FirstOrDefault() : null;
     }
 
-    private AreaObjectRecord? TrapTargetOf(AreaObjectKey pressed, AreaLoadResult area, AreaTraps traps)
-    {
-        // ARC-TECHNOLOGY-5459: a laid trap marker is drawn as the created object it is; its picture is a target as its tile is (0x4F28A0 tries the pixel first).
-        if (_groundOnly.TryGetValue(pressed, out var laid) && traps.LaidMarker(laid.Entity) is { } marker && traps.KnownTrap(marker)) return marker;
-        return area.Snapshot.Objects.FirstOrDefault(o => o.Key == pressed) is { } hit && traps.KnownTrap(hit) ? hit : null;
-    }
-
     /// <summary>The skill itself on a row: one roll through the session, its consequences on the status line and in the log.</summary>
-    private void PerformDisarm(AreaObjectRecord row, AreaTraps traps)
+    private void PerformDisarm(AreaObjectRecord row, AreaTraps traps, bool myself)
     {
         var session = _areaSession!;
         ResumeLoadedRound();
         var world = session.QueryCombatRound() is not null ? AreaCombatWorldNow() : null;
-        // ARC-COMBAT-1777 (0x57A620 → 0x4C9050): with the follower skills option on and no Ctrl key held, the follower with the best score disarms instead of the hero.
-        var byFollower = DisarmByFollower(row, traps, out var refused);
+        var byFollower = _followerSkills.DisarmByFollower(row, myself, out var refused);
         if (refused) return;
         var disarm = byFollower ?? traps.Disarm(row, world, _inventoryHost!.InsertCheck);
         _lastDisarm = disarm;
