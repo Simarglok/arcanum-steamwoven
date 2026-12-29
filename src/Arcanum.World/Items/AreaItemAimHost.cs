@@ -38,7 +38,9 @@ public interface IItemAimLive
     /// <summary>The inventory window is open and active (the use icon's window).</summary>
     bool WindowOpen { get; }
     void CloseWindow();
-    /// <summary>The window's status line (a refusal while the window is still up).</summary>
+    /// <summary>Opens the hero's own inventory window (a quick slot's item whose target is an item of the pack).</summary>
+    void OpenWindow();
+    /// <summary>The answer of a use: the window's status line, or the map's when the window is closed (a quick slot).</summary>
     void WindowStatus(string text);
     /// <summary>Pushes the item target mode 16 (over the inventory window when asked); its leave step must call <see cref="AreaItemAimHost.Clear"/>. False when it did not open.</summary>
     bool OpenCursor(bool overInventory);
@@ -81,6 +83,15 @@ public interface IItemAimLive
     CellCoord? ReachCell(AreaGridSession grid, long x, long y, int range, bool portal);
 
     void Log(string line);
+}
+
+/// <summary>What <see cref="AreaItemAimHost.UseInHand"/> answered: the gate, the step the use ended in (null when it did not run) and the words for the player.</summary>
+public sealed record HeroItemUse(AreaItemUseGate Gate, AiItemUseStep? Step, string Message)
+{
+    /// <summary>The item's use facts read here.</summary>
+    public bool FactsRead { get; init; } = true;
+    /// <summary>The step that opens a window or a cursor or answers with its own words (a read, a heal, a target choice): run last, in place of showing the message.</summary>
+    public Action? After { get; init; }
 }
 
 /// <summary>
@@ -127,7 +138,6 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     /// </summary>
     public void Open(string item, AreaItemUseFacts facts)
     {
-        if (!live.WindowOpen) return;
         if (live.Caster is not { } caster || live.ItemTileUse is null || live.Session is not { } session)
         {
             live.WindowStatus("not used: the item cursor needs the map's cast host");
@@ -157,7 +167,9 @@ public sealed class AreaItemAimHost(IItemAimLive live)
                 return;
             case AreaItemAimBegin.InventoryTarget:
                 // ARC-MAGIC-1128 (IA4): the inventory bit pushes mode 16 over the inventory window, which stays and picks the item (the window's press, IW44).
-                if (!live.OpenCursor(overInventory: true))
+                // A quick slot starts with the window closed: the original pushes the mode over the game view, where nothing passes the mask; Steamwoven opens the window first, as the spell's own opener does (0x57BC70).
+                if (!live.WindowOpen && !session.Rules.Interface.QuickSlotPackTargetUnseen) live.OpenWindow();
+                if (!live.OpenCursor(overInventory: live.WindowOpen))
                 {
                     Notice($"not used: {name}: the item cursor could not open over this window");
                     return;
@@ -266,8 +278,41 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         return message;
     }
 
-    /// <summary>The hero's side of the item use for the inventory window (the same world the cursor's use runs).</summary>
-    public HeroUse NewUse(AreaItemUseFacts facts) => new(this, facts);
+    /// <summary>
+    /// The hero uses an item in hand (0x462CC0): the one way of the inventory window's right click and use icon and of a quick slot. The gate, the target and the refusal's words are the same for each; what the source changes is
+    /// <see cref="AreaItemUse"/>'s. <paramref name="ownWindow"/> is false in the window on another's things, where a right click uses nothing and a throw is not ready. The caller lifts a <see cref="AreaItemUseGate.Throw"/>
+    /// of its own window onto the cursor, and runs <see cref="HeroItemUse.After"/> or, without one, shows the message.
+    /// </summary>
+    public HeroItemUse UseInHand(string item, AreaItemUseSource source, bool shift, bool ownWindow = true)
+    {
+        var used = InHand(item, source, shift, ownWindow);
+        // ARC-DEV-336: the log says whether the item's facts read (an item whose facts do not read is refused with the same gate as one without the use flag).
+        if (used.Step is null) live.Log($"ARC-UI-025 use item={item} source={source} gate={used.Gate} facts={(used.FactsRead ? "read" : "missing")}");
+        return used;
+    }
+
+    private HeroItemUse InHand(string item, AreaItemUseSource source, bool shift, bool ownWindow)
+    {
+        var session = live.Session!;
+        var name = live.ItemName(item);
+        if (source == AreaItemUseSource.RightClick && !ownWindow) return new(AreaItemUseGate.NotUsable, null, "nothing: a right click uses an item only in the hero's own window");
+        if (live.UseFacts(item) is not { } facts) return new(AreaItemUseGate.NotUsable, null, $"not used: {name}'s use facts do not read here") { FactsRead = false };
+        // HK16: a click on a slot has no turn test in the original (its key has one, HK8).
+        var turnAsked = source != AreaItemUseSource.QuickSlot || !session.Rules.Interface.QuickSlotClickIgnoresTurn;
+        var gate = AreaItemUse.Gate(source, facts, session.QueryEquipment().Worn.Any(entry => entry.Entity == item), live.InTurnBasedRound && turnAsked, session.QueryCombatRound() is { Actor.IsHero: true });
+        switch (gate)
+        {
+            case AreaItemUseGate.Wearable: return new(gate, null, $"nothing: {name} is worn or has a wear location (a right click uses other items)");
+            case AreaItemUseGate.NotUsable: return new(gate, null, $"not used: {name} cannot be used from the inventory");
+            case AreaItemUseGate.NotHeroTurn: return new(gate, null, "not used: another critter has the turn");
+            case AreaItemUseGate.Throw: return new(gate, null, $"not used: {name} is thrown (its use in a loot or steal window is NOT READY)");
+        }
+        if (NotReady(item, facts) is { } notReady) return new(gate, null, notReady);
+        var world = new HeroUse(this, facts);
+        var used = AiExecutorRules.UseItemNow(world, AiSchedulerRules.Pc, item, AreaItemUse.Target(source, shift));
+        live.Log($"ARC-UI-025 use item={item} source={source} shift={shift} step={used.Step} charged={used.Charged} spent={used.Spent} aborted={world.Aborted} after={world.After?.ToString() ?? "-"}");
+        return new(gate, used.Step, world.Message ?? StepText(used, name)) { After = world.After };
+    }
 
     /// <summary>
     /// What the viewer cannot run of this use, checked before anything changes: the magic branch and the scroll test need the map's cast host; a healing kit whose use or destroy script the session's heal refuses (the use
@@ -292,6 +337,7 @@ public sealed class AreaItemAimHost(IItemAimLive live)
         AiItemUseStep.NotLockable => $"nothing: {name} needs a lock to pick",
         AiItemUseStep.Spent => $"used {name}" + (used.Spent ? " (used up)" : string.Empty),
         AiItemUseStep.Magic => $"used {name}'s magic" + (used.Spent ? " (used up)" : string.Empty),
+        AiItemUseStep.Targeting => $"{name}: choose its target",
         AiItemUseStep.Nothing => $"nothing: {name} does nothing when used",
         _ => $"used {name}",
     };

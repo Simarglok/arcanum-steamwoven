@@ -1838,6 +1838,7 @@ def townmap_plan(tiles: Path, out: Path, town: str, pack_id: str, scale: int, pa
 
 ITEM_PLAN_KIND = "arcanum-steamwoven-hd-item-plan"
 ITEM_TABLE = REPO / "docs/ui/item-pictures.tsv"
+ITEM_EXCEPTIONS = REPO / "docs/ui/item-pictures-missing.tsv"  # used pictures the pack does not hold, each with the reason
 _ITEM_NAME = re.compile(r"^(?:[a-z]-)?(?P<set>inventory|paper)-(?P<number>\d+)(?:-p(?P<palette>[0-3]))?(?:-[0-9a-f]{8})?\.png$")
 
 
@@ -1920,6 +1921,50 @@ def cmd_items_plan(a) -> int:
     atomic_write(real, (json.dumps(plan, indent=1) + "\n").encode())
     print(f"PASS items-plan; next: stage --plan {out} --staging local/res095/pack-out/{a.pack_id} --dry-run")
     return 0
+
+
+def missing_items(manifest: dict, art, table: Path, exceptions: Path) -> tuple[list[dict], list[str], int]:
+    """ARC-UI-6635: the used item pictures the pack of `manifest` does not hold, found as the client finds them, by the SHA-256 of the ART file and the palette (names do not count: files with
+    equal bytes share one picture). `art(file)` gives the bytes of `art/item/<file>`, None without one. Returns the missing ones (`reason` is None when `exceptions` does not name it), the exceptions
+    that hold no longer, and the number of pictures wanted."""
+    def read(path: Path) -> list[dict]:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        return [dict(zip(lines[0].split("\t"), line.split("\t"))) for line in lines[1:]]
+
+    have = {(e["art"]["sha256"], e.get("palette", 0)) for e in manifest["entries"] if e["kind"] == "sprite"}
+    known = {(r["set"], r["number"]): r["reason"] for r in read(exceptions)}
+    missing, wanted, used = [], 0, set()
+    for row in read(table):
+        if row["make"] == "none":
+            continue
+        ident = (row["set"], row["number"])
+        data = art(row["file"])
+        digest = hashlib.sha256(data).hexdigest() if data is not None else None
+        for palette in ([0] if row["palettes_used"] == "-" else [int(p) for p in row["palettes_used"].split(",")]):
+            wanted += 1
+            if (digest, palette) in have:
+                continue
+            used.add(ident)
+            missing.append({"set": row["set"], "number": row["number"], "file": row["file"], "palette": palette, "in_game": data is not None, "reason": known.get(ident)})
+    return missing, [f"{s} {n}" for s, n in known if (s, n) not in used], wanted
+
+
+def cmd_items_missing(a) -> int:
+    sys.path.insert(0, str(REPO / "tools/hd_font"))
+    try:
+        import artfont
+    finally:
+        sys.path.pop(0)
+    content = artfont.Content(artfont.discover_sources(a.game_root))
+    art = lambda file: (content.find("art/item/" + file.lower()) or (None,))[0]
+    missing, stale, wanted = missing_items(json.loads((a.installed / "manifest.json").read_text()), art, ITEM_TABLE, ITEM_EXCEPTIONS)
+    unknown = [m for m in missing if m["reason"] is None]
+    for m in missing:
+        print(f"  {'known' if m['reason'] else 'MISSING'} {m['set']} {m['number']} {m['file']} palette {m['palette']}: {m['reason'] or ('no picture in the pack' if m['in_game'] else 'the game has no such file')}")
+    for ident in stale:
+        print(f"  note: {ident} is in the pack now; take its row out of {ITEM_EXCEPTIONS.name}")
+    print(f"{'FAIL' if unknown else 'PASS'} items-missing: {wanted} used pictures, {wanted - len(missing)} in the pack, {len(missing) - len(unknown)} known exceptions, {len(unknown)} missing")
+    return int(bool(unknown))
 
 
 def cmd_townmap_plan(a) -> int:
@@ -2045,6 +2090,9 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--out", type=Path, required=True, help="the plan file, a .json under local/")
     s.add_argument("--pack-id", default="interface-items", help="id of the staging pack the plan builds (default interface-items)")
     s.add_argument("--dry-run", action="store_true", help="read and check the pictures, print the counts, write nothing")
+    s = add("items-missing", cmd_items_missing, "read only: name every used item picture the installed pack does not hold (ARC-UI-6635); exit 1 when one is not a known exception")
+    s.add_argument("--installed", type=Path, default=DEFAULT_INSTALLED, help="the installed pack (default: the player's)")
+    s.add_argument("--game-root", type=Path, default=Path("/Applications/Arcanum"), help="the player's installed game (default /Applications/Arcanum)")
     return p
 
 

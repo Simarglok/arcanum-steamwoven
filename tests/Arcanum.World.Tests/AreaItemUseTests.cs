@@ -66,6 +66,14 @@ public sealed class AreaItemUseTests
         Assert.AreEqual(AreaItemUseGate.Use, AreaItemUse.Gate(right, usable with { ItemFlags = AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag }, false, false, false),
             "a right click uses it");
 
+        // A quick slot (HK1): no wear test, the throw is the plan's question, and the turn is asked.
+        var slot = AreaItemUseSource.QuickSlot;
+        Assert.AreEqual(AreaItemUseGate.Use, AreaItemUse.Gate(slot, usable with { Wearable = true, ItemFlags = AreaItemUseFacts.CanUseBoxFlag | AreaItemUseFacts.UseIsThrowFlag }, false, false, false));
+        Assert.AreEqual(AreaItemUseGate.NotUsable, AreaItemUse.Gate(slot, usable with { ItemFlags = 0 }, false, false, false));
+        Assert.AreEqual(AreaItemUseGate.NotHeroTurn, AreaItemUse.Gate(slot, usable, false, inRound: true, heroTurn: false));
+        Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(slot, shift: true));
+        Assert.IsNull(AreaItemUse.Target(slot, shift: false));
+
         Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(right, shift: false));
         Assert.AreEqual(AiSchedulerRules.Pc, AreaItemUse.Target(icon, shift: true));
         Assert.IsNull(AreaItemUse.Target(icon, shift: false));

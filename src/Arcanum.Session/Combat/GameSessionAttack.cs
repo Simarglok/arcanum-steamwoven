@@ -1185,9 +1185,11 @@ public sealed partial class GameSessionOwner
         // ARC-SCRIPT-1483 (CP1–CP3): the hit's combat-point scripts run before the damage step (0x4B3770), at the landing for a shot that flew.
         // ARC-SCRIPT-4204: a miss resolved at once asks for the weapon's miss script here too.
         // ARC-SCRIPT-2841 (TQ31): a critical miss's self-hit asks them too, before its damage step, but only where the attack is resolved at once: a shot or a throw that flies runs no hit step on the self-hit (the projectile ends on the attacker's own tile).
-        if (attack.HitScripts is { } hitScripts && HitScriptEventOf(resolution, !(pending is null && attack.Flight), !(attack.Flight || throwing),
+        if (attack.HitScripts is { } hitScripts && HitScriptSteps.HitScriptEventOf(resolution, !(pending is null && attack.Flight), !(attack.Flight || throwing),
                 new(pending is null ? WieldedEntity() : pending.WeaponItem, false, pending is not null, pending?.Thrown is not null)) is { } hitEvent)
             hitScripts(hitEvent);
+        var left = HitScriptSteps.TargetLeft(this, target.Target, resolution);
+        if (!HitScriptSteps.AsksDamageScript(this, left == HitTargetLeft.Standing)) attack = attack with { TakingDamage = null };
         // ARC-DEV-261 (GT198): the victim's script comes before the invulnerable gate, so a prevented damage asks it too; its answer cannot change the outcome.
         if (resolution.Refusal == AttackRefusal.None && resolution.Damage is { Prevented: not DamagePrevention.None } blocked) attack.TakingDamage?.Invoke(blocked.Recipient);
         if (resolution.Refusal != AttackRefusal.None || LifeDamage.FromAttack(resolution) is not { } damage)
@@ -1195,23 +1197,18 @@ public sealed partial class GameSessionOwner
                 GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Ammunition = ammunition, Shots = flying, Scatter = scatter };
 
         var recipient = resolution.Damage!.Recipient;
-        // ARC-MAGIC-5736 (PF17; 0x4B4390, dead test 0x4B4784), Original: a shot that met a corpse asks the victim's script, whose answer changes nothing, and leaves before every write.
-        if (pending is not null && recipient == DamageRecipient.Target && request.Target.Conditions.HasFlag(CombatantConditions.Dead))
-        {
-            attack.TakingDamage?.Invoke(recipient);
-            return new(GameSessionDisposition.NoChange, GameSessionFailure.None, resolution, null, null, null, null, GameSessionFailure.None, Version) { Corpse = true };
-        }
         // ARC-MAGIC-023: the hero's worn items and the context's weapon (0x4B2210: the wielded weapon, or the projectile's item) for the
         // damage step's item events, as they are before the step.
         var heroWorn = _equipment.Worn.Values.OrderBy(item => item.Slot).Select(item => item.Entity).ToArray();
         var contextWeapon = pending is null ? WieldedEntity() : pending.WeaponItem;
         // ARC-DEV-261 (GT198–GT199): the victim's taking-damage script comes first in the damage apply; a veto ends the whole step (the rolls and the ammunition stay spent).
-        if (attack.TakingDamage is { } asks && !asks(recipient))
+        // ARC-MAGIC-5736 (PF17; dead test 0x4B4784): so does a target that is dead or destroyed by now, whatever its script answers.
+        if (attack.TakingDamage is { } asks && !asks(recipient) || left != HitTargetLeft.Standing)
             return new(resolution.Fate != FateUse.None && pending is null || concealmentEnded || spent || throwing ? GameSessionDisposition.Changed : GameSessionDisposition.NoChange,
-                GameSessionFailure.None, resolution, recipient, null, null, null, GameSessionFailure.None, Version)
-            { Ammunition = ammunition, Shots = flying, Scatter = scatter, Vetoed = true };
+                GameSessionFailure.None, resolution, left == HitTargetLeft.Dead ? null : recipient, null, null, null, GameSessionFailure.None, Version)
+            { Ammunition = ammunition, Shots = flying, Scatter = scatter, Vetoed = left != HitTargetLeft.Dead, Corpse = left == HitTargetLeft.Dead };
         // ARC-SCRIPT-2828 (0x4B47F8): the victim's worn armour runs its critical-hit script after the victim's own and before the hit points are written.
-        NotifyArmourCritical(attack.ArmourScripts, resolution, recipient == DamageRecipient.Target ? attack.TargetWorn : attack.HeroWorn,
+        HitScriptSteps.NotifyArmourCritical(attack.ArmourScripts, resolution, recipient == DamageRecipient.Target ? attack.TargetWorn : attack.HeroWorn,
             QueryLife(recipient == DamageRecipient.Target ? target.Target : SessionLifeTarget.Hero).View?.Status);
         // ARC-DEV-312: the hero is the killer of a target it kills (its critical self-hit has none).
         var applied = ApplyDamage(Version, recipient == DamageRecipient.Target ? target.Target : SessionLifeTarget.Hero, damage, killer: recipient == DamageRecipient.Target ? SessionSpellCaster.Hero : null);

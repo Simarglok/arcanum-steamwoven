@@ -9,10 +9,13 @@ public enum PromptTrigger { None, Left, Right }
 
 /// <summary>One prompt of a scheme: <paramref name="Id"/> names the semantic action (the key of a user remap), <paramref name="Text"/> says what it does
 /// ("Talk"), and the input is a pad button or trigger, plus an optional touch gesture ("Tap"). <paramref name="Hold"/> marks an action that lasts while the
-/// input is held, or between two presses (<see cref="PadHoldMode"/>).</summary>
+/// input is held, or between two presses (<see cref="PadHoldMode"/>). <paramref name="HeldId"/> names another action of the same button, which starts when it
+/// is held for <see cref="HeldAfter"/>; the row's own action then waits for the release.</summary>
 public sealed record PromptEntry(string Id, PromptContext Context, string Text, ControllerButtons Button = ControllerButtons.None,
-    PromptTrigger Trigger = PromptTrigger.None, string? Touch = null, bool Hold = false)
+    PromptTrigger Trigger = PromptTrigger.None, string? Touch = null, bool Hold = false, string? HeldId = null, string? HeldText = null)
 {
+    /// <summary>The seconds after which the held action starts. The rules bound it (docs/ui/console-interface/rules.md, holds).</summary>
+    public double HeldAfter { get; init; } = PadActions.HeldAfter;
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }
@@ -34,6 +37,7 @@ public sealed class PromptBindings
         foreach (var entry in Entries)
             if ((entry.Button != ControllerButtons.None && !IsSingle(entry.Button)) || (entry.Button != ControllerButtons.None && entry.Trigger != PromptTrigger.None))
                 throw new ArgumentException($"the prompt '{entry.Id}' needs a chord", nameof(entries));
+            else if (entry.HeldId is not null && entry.Hold) throw new ArgumentException($"the prompt '{entry.Id}' is held in two ways", nameof(entries));
     }
 
     /// <summary>The bindings of a pad scheme. None are built yet: each scheme's slice (pointer, direct) adds its rows with its behaviour.</summary>
@@ -71,7 +75,7 @@ public static class PromptStrip
 
     private const string OriginalText = "original controls (Options > Controls)";
 
-    public static string PadSchemeName(PadScheme scheme) => scheme switch { PadScheme.Direct => "A Direct", PadScheme.Pointer => "B Pointer", _ => "Off" };
+    public static string PadSchemeName(PadScheme scheme) => scheme switch { PadScheme.Direct => "A Direct, unfinished", PadScheme.Pointer => "B Pointer", _ => "Off" };
 
     public static string TouchSchemeName(TouchScheme scheme) => scheme switch { TouchScheme.TouchPad => "C Touch+pad", _ => "Off" };
 
@@ -107,7 +111,8 @@ public static class PromptStrip
         }
     }
 
-    private static string PadInputLabel(GlyphFamily family, PromptEntry entry) => entry.Trigger != PromptTrigger.None
+    /// <summary>The sign of a row's button or trigger on the pad of <paramref name="family"/>.</summary>
+    public static string PadInputLabel(GlyphFamily family, PromptEntry entry) => entry.Trigger != PromptTrigger.None
         ? ControllerGlyphs.Trigger(family, entry.Trigger == PromptTrigger.Right)
         : ControllerGlyphs.Label(family, entry.Button);
 }

@@ -24,6 +24,7 @@ public partial class ViewerToolsApp
         _spellPane?.HidePane();
         await frames(2);
         Require(!_gameBar.IsOn(AreaBarButton.Skills) && !_messageLog.PaneMode, "no pane holds the window at the start");
+        RestPointerOnStrip();
         HotkeyKey(Key.K);
         await frames(3);
         var view = _skillBarView;

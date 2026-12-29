@@ -35,6 +35,14 @@ public static class AreaHolderWear
     /// <summary>Whether the NPC wears an item in the slot: a window never swaps it.</summary>
     public static bool Filled(GameSessionOwner session, string npc, EquipmentSlot slot) => Worn(session, npc).Any(item => item.Facts.InventoryLocation == (int)slot);
 
+    /// <summary>
+    /// Whether a release on the slot goes on (0x574C07 and 0x574C22, ledger R6489-3): the wear test passes and the slot is empty. Otherwise the item goes back with its put-down sound and nobody reads a word;
+    /// in the steal window that is no attempt.
+    /// </summary>
+    /// <param name="wearable">The item's wear facts; null for coins, ammunition and what has none, which no slot takes.</param>
+    public static bool Takes(GameSessionOwner session, AreaInventoryHost host, string npc, SessionWearableItem? wearable, EquipmentSlot slot) =>
+        wearable is not null && Refusal(session, host, npc, wearable, slot) == EquipmentRefusal.None && !Filled(session, npc, slot);
+
     /// <summary>The map that lists the NPC: the shown one, or the home map of a companion carried here.</summary>
     internal static SessionMapId MapOf(GameSessionOwner session, string npc)
     {

@@ -1,0 +1,278 @@
+using Arcanum.Input;
+using Arcanum.Input.Godot;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using GamepadLab.Core;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+/// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
+internal interface IViewerPadPort
+{
+    ControlSchemeSettings Controls { get; }
+    bool AutomatedVisualRun { get; }
+    bool WindowFocused { get; }
+    void ConnectionChanged(long id, bool connected);
+    void EndStickFollow();
+
+    /// <summary>The screen the game shows now, as <see cref="PadPages"/> names it.</summary>
+    string Screen { get; }
+    /// <summary>The open talk can be left without an answer.</summary>
+    bool DialogLetsOut { get; }
+    /// <summary>Drops the choice of a target or of an order.</summary>
+    void LeaveChoice();
+
+    PadPauseSurface PauseSurfaces { get; }
+    bool InTurnBasedRound { get; }
+    bool WorldMenuPause { get; }
+    void RecordPadPause(bool on);
+
+    bool WindowOverWorld { get; }
+    AreaTextFonts? TextFonts();
+    AreaGameBarPanel? GameBar { get; }
+    /// <summary>The quantity question stands where the prompt line would.</summary>
+    bool QuantityAskedInStrip { get; }
+    float RestCover { get; }
+    Vector2 ViewSize { get; }
+    void AddLayer(CanvasLayer layer);
+    /// <summary>The canvas came or went: the pointer goes with it.</summary>
+    void SyncPointer();
+}
+
+/// <summary>
+/// The pad in the client: which device is in hand, the pad's layers (<see cref="PadStack"/>) and the prompt line. Every input event of any pad (never assumed to
+/// be device 0), the mouse, the keyboard and the touch screen goes to the active-device tracker ("last meaningful input wins", 250 ms hysteresis). While the
+/// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With "A Direct" on the line
+/// Controls of the Options window and a pad in hand the layers take its presses (docs/input/controller-schemes.md); a screen without a layer of its own
+/// leaves them to the original's window. What has a layer is drawn by <see cref="PadCanvas"/>.
+/// </summary>
+internal sealed class ViewerPad
+{
+    private readonly ViewerScene _scene;
+    private readonly IViewerPadPort _client;
+
+    public ViewerPad(ViewerScene scene, IViewerPadPort client)
+    {
+        (_scene, _client) = (scene, client);
+        Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
+    }
+
+    /// <summary>The layers of the pad's interface.</summary>
+    public PadStack Layers { get; }
+
+    // The pad's frames since the last step, one for each change of its buttons, so a press shorter than a frame is not lost.
+    private const int MostFrames = 32;
+    private readonly GodotInputAdapter _adapter = new();
+    private readonly List<PadFrame> _frames = [];
+    private PadFrame _now;
+    private int _pad = -1;
+    private bool _played;
+    private double _stepped;
+
+    internal ControllerFoundation? _controllers;
+    internal CanvasLayer? _promptLayer;
+    internal PanelContainer? _promptPanel;
+    // ARC-UI-2968: the strip's text is drawn in the original's text font (art 229) like the hover text; without the font (no game folder) it draws nothing.
+    internal AreaArtTextBlock? _promptArt;
+    private static readonly (byte R, byte G, byte B) PromptColour = (232, 232, 232);
+    internal string _promptShown = string.Empty;
+    internal AreaTextFonts? _promptFonts;
+    /// <summary>A test's clock in seconds (the hysteresis and the pointer-from-pad windows need time to pass).</summary>
+    internal Func<double>? _controllerClockForSelfTest;
+    internal Func<int, PadIdentity>? _padIdentityForSelfTest;
+
+    /// <summary>The Deck runs the Windows package under Proton with its own Steam Input pad, so a host flag decides its glyphs (concept §0.3).</summary>
+    private static bool HostIsSteamDeck => OS.GetEnvironment("SteamDeck") == "1";
+
+    private double ControllerNow => _controllerClockForSelfTest?.Invoke() ?? Time.GetTicksMsec() / 1000.0;
+
+    /// <summary>The foundation, made at first use (a start, a launcher test or a self-test with no start all reach it) from the settings the host holds.</summary>
+    internal ControllerFoundation Controllers
+    {
+        get
+        {
+            if (_controllers is not null) return _controllers;
+            _controllers = new ControllerFoundation(PadIdentityOf, HostIsSteamDeck, _client.Controls);
+            GD.Print($"ARC-GPAD-1374 controllers pad={_controllers.Settings.Pad} touch={_controllers.Settings.Touch} prompts={_controllers.Settings.Prompts} steamDeckHost={HostIsSteamDeck}");
+            return _controllers;
+        }
+    }
+
+    /// <summary>Applies the settings the host holds (a start, a read of the settings file, a run-time switch).</summary>
+    internal void ConfigureControllers() => Controllers.Apply(_client.Controls);
+
+    internal bool PadPauseHeld => Controllers.HoldsPause(_client.PauseSurfaces | (Plays && Layers.StopsWorld ? PadPauseSurface.Radial : PadPauseSurface.None), _client.InTurnBasedRound);
+
+    /// <summary>The pad plays by the layers: "A Direct" is chosen and a pad is in hand.</summary>
+    public bool Plays => Controllers is { Device: ActiveDevice.Pad, Settings.Pad: PadScheme.Direct };
+
+    /// <summary>What the original's windows still get of a pulse: all of the keyboard's, and of the pad's what no layer takes. Null when nothing is left.</summary>
+    public IntentFrame? Left(IntentFrame intent) => intent.SourceDeviceId < 0 || !Plays ? intent
+        : !Layers.LeavesInputToOriginal ? null : Layers.TakesBack ? intent with { Cancel = false } : intent;
+
+    /// <summary>A test's stand-in for the pads connected to the machine.</summary>
+    internal int[]? _hostPadsForSelfTest;
+
+    /// <summary>The pads connected to the machine.</summary>
+    private IEnumerable<int> HostPads() => _hostPadsForSelfTest ?? global::Godot.Input.GetConnectedJoypads().Select(id => (int)id);
+
+    /// <summary>ARC-DEV-3487: the pads the world reads. An automated run reads none of the machine's: its pads are the simulated ones its test
+    /// selects. A connected pad otherwise becomes the reducer's active device, a test frame (simulated sticks only) is then incomplete and the
+    /// safety gate never opens.</summary>
+    internal IEnumerable<int> LivePads() => _client.AutomatedVisualRun ? [] : HostPads();
+
+    /// <summary>ARC-DEV-3487: an event of a pad of the machine, in an automated run. ARC-DEV-3675: told by the id's range, not by the pads
+    /// connected now, so a late event of an unplugged pad is dropped too; a test's events carry the simulated ids above the range.</summary>
+    internal bool IgnoredHostPadEvent(InputEvent input)
+        => _client.AutomatedVisualRun && input is InputEventJoypadButton or InputEventJoypadMotion && input.Device < TerrainViewerApp.MachinePadIdCount;
+
+    /// <summary>ARC-DEV-3675: the engine's notification that a pad of the machine came or went; an automated run reads none of them. A test
+    /// tells the world of its simulated pads through <c>WorldConnectionChanged</c> itself.</summary>
+    internal void MachinePadConnectionChanged(long id, bool connected)
+    {
+        if (!connected && id == _pad) ForgetPad(); // no release comes for what it held
+        if (!_client.AutomatedVisualRun) _client.ConnectionChanged(id, connected);
+    }
+
+    private PadIdentity PadIdentityOf(int device)
+        => _padIdentityForSelfTest?.Invoke(device) ?? new PadIdentity(global::Godot.Input.GetJoyName(device), global::Godot.Input.GetJoyGuid(device));
+
+    /// <summary>One event of any device to the tracker. Only meaningful input counts: a pad button press, a pad axis (the tracker drops drift), a
+    /// key press, a mouse click or motion, a touch.</summary>
+    internal void ObserveControllerInput(InputEvent input)
+    {
+        var controllers = Controllers;
+        var now = ControllerNow;
+        if (input is InputEventMouseButton { Pressed: true } or InputEventScreenTouch { Pressed: true }) _client.EndStickFollow();
+        switch (input)
+        {
+            case InputEventJoypadButton { Pressed: true } button: controllers.Observe(DeviceSignal.PadButton(now, button.Device)); break;
+            case InputEventJoypadMotion motion: controllers.Observe(DeviceSignal.PadAxis(now, motion.AxisValue, motion.Device)); break;
+            case InputEventKey { Pressed: true, Echo: false }: controllers.Observe(DeviceSignal.Key(now)); break;
+            case InputEventMouseMotion motion: controllers.Observe(DeviceSignal.MouseMotion(now, new Vec2(motion.Position.X, motion.Position.Y), new Vec2(motion.Relative.X, motion.Relative.Y))); break;
+            case InputEventMouseButton { Pressed: true } click: controllers.Observe(DeviceSignal.MouseClick(now, new Vec2(click.Position.X, click.Position.Y))); break;
+            case InputEventScreenTouch { Pressed: true } touch: controllers.Observe(DeviceSignal.Touch(now, new Vec2(touch.Position.X, touch.Position.Y))); break;
+            case InputEventScreenDrag drag: controllers.Observe(DeviceSignal.Touch(now, new Vec2(drag.Position.X, drag.Position.Y))); break;
+        }
+        ObservePad(input);
+    }
+
+    /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
+    internal void SyncControllerPrompts()
+    {
+        var controllers = Controllers;
+        controllers.Update(ControllerNow);
+        PlayLayers();
+        if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
+        // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
+        var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
+        var text = ShowCanvas() ? string.Empty : LayerPrompts() is { Length: > 0 } prompts ? prompts : controllers.Strip(context);
+        PlacePromptStrip();
+        // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).
+        var fonts = text.Length == 0 ? null : _client.TextFonts();
+        if (text == _promptShown && ReferenceEquals(fonts, _promptFonts)) return;
+        (_promptShown, _promptFonts) = (text, fonts);
+        if (text.Length == 0) { if (_promptPanel is not null) _promptPanel.Visible = false; return; }
+        EnsurePromptStrip();
+        if (fonts is null) { _promptArt!.Set([]); _promptPanel!.Visible = false; return; }
+        var (placed, _, _) = AreaTextFontLayout.Block(fonts.Text.Font, fonts.TextLineHeight, text);
+        _promptArt!.Set([new(fonts.Text, fonts.TextLineHeight, placed.Lines, 0, 0, PromptColour)]);
+        _promptPanel!.Visible = true;
+        PlacePromptStrip();
+    }
+
+    // The state of the pad in hand, from its events. Another one takes its place by a press or a clear move, as the tracker has it; its drift does nothing.
+    private void ObservePad(InputEvent input)
+    {
+        if (input is not (InputEventJoypadButton or InputEventJoypadMotion)) return;
+        if (Controllers.PadDeviceId != _pad) { ForgetPad(); _pad = Controllers.PadDeviceId; }
+        if (input.Device != _pad) return;
+        var raw = _adapter.Map(input, true);
+        var frame = new PadFrame(raw.ControllerButtons, raw.LeftTrigger, raw.RightTrigger) { LeftStick = raw.LeftStick, RightStick = raw.RightStick };
+        if (frame.Buttons != _now.Buttons && _frames.Count < MostFrames) _frames.Add(frame);
+        _now = frame;
+    }
+
+    // Without a running game there is no world to play in, only the menus.
+    private string Screen => _scene.Session is null ? PadPages.OutsidePanel : _client.Screen;
+
+    private void ForgetPad() { _adapter.Clear(); _frames.Clear(); _now = default; Layers.Changed(); }
+
+    // Once a frame: the layers follow the screen of the game and get what the pad did since the last frame.
+    private void PlayLayers()
+    {
+        var now = ControllerNow;
+        var seconds = Math.Clamp(now - _stepped, 0, .25);
+        _stepped = now;
+        var plays = Plays && _client.WindowFocused;
+        if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
+        // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
+        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen); return; }
+        Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
+        _frames.Clear();
+        Layers.Follow(Screen);
+    }
+
+    /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
+    internal PadCanvas? Canvas { get; private set; }
+
+    // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
+    // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
+    private bool ShowCanvas()
+    {
+        var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
+        if (shows)
+        {
+            if (Canvas is null) _client.AddLayer(Canvas = new());
+            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+        }
+        else Canvas?.Clear();
+        if (shown != shows) _client.SyncPointer();
+        return shows;
+    }
+
+    /// <summary>The pointer belongs to the mouse: over the canvas there is none.</summary>
+    internal bool HidesPointer => Canvas is { Visible: true };
+
+    // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
+    private string LayerPrompts() => !Plays ? string.Empty
+        : string.Join(" | ", Layers.Prompts(Controllers.PadFamily, Controllers.Settings.Preferences.Holds).Select(prompt => prompt.Line));
+
+    /// <summary>ARC-UI-2615: while the bars show, the line lies inside the bottom strip's message window, along its lower edge (not across the window's frame), and is unseen while the quantity window asks
+    /// there or in the opening shop; without the bars it stands at the screen's bottom.</summary>
+    private void PlacePromptStrip()
+    {
+        if (_promptPanel is null) return;
+        var bar = _client.GameBar is { Visible: true } shown ? shown : null;
+        var (shift, bottom) = (0f, -6f);
+        if (bar is not null)
+        {
+            var view = _client.ViewSize;
+            var (origin, scale) = bar.ScreenFrame(view);
+            var (x, y, width, height) = AreaMessageLayout.Window;
+            (shift, bottom) = (origin.X + (x + width / 2f) * scale - view.X / 2, origin.Y + (y + height - 1) * scale - view.Y);
+        }
+        _promptPanel.OffsetLeft = _promptPanel.OffsetRight = shift;
+        _promptPanel.OffsetTop = _promptPanel.OffsetBottom = bottom;
+        _promptPanel.Modulate = _client.QuantityAskedInStrip ? new Color(1, 1, 1, 0)
+            : new Color(1, 1, 1, 1 - _client.RestCover); // ARC-UI-5434: the line stands on layer 90, above the rest's cover
+    }
+
+    internal void EnsurePromptStrip()
+    {
+        if (_promptLayer is not null) return;
+        _promptLayer = new CanvasLayer { Name = "ControllerPrompts", Layer = 90 };
+        _promptPanel = new PanelContainer { Name = "PromptStrip", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _promptPanel.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        _promptPanel.GrowHorizontal = Control.GrowDirection.Both;
+        _promptPanel.GrowVertical = Control.GrowDirection.Begin;
+        _promptPanel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(14 / 255f, 16 / 255f, 22 / 255f, .82f),
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 3, ContentMarginBottom = 3,
+        });
+        _promptArt = new AreaArtTextBlock { Name = "PromptText", FitContent = true };
+        _promptPanel.AddChild(_promptArt); _promptLayer.AddChild(_promptPanel); _client.AddLayer(_promptLayer);
+    }
+}
