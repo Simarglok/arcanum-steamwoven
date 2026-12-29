@@ -125,7 +125,7 @@ field-written-elsewhere	TerrainViewerApp._humanActorFrames	1
 field-written-elsewhere	TerrainViewerApp._identifySheetPending	1
 field-written-elsewhere	TerrainViewerApp._installCancel	1
 field-written-elsewhere	TerrainViewerApp._inventoryItemIcons	1
-field-written-elsewhere	TerrainViewerApp._inventoryStatus	11
+field-written-elsewhere	TerrainViewerApp._inventoryStatus	9
 field-written-elsewhere	TerrainViewerApp._itemPaneItem	3
 field-written-elsewhere	TerrainViewerApp._lastCritterAttackForSelfTest	2
 field-written-elsewhere	TerrainViewerApp._lastGroundDrop	1
