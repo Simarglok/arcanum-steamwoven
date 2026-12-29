@@ -80,7 +80,7 @@ public partial class TerrainViewerApp
             {
                 // The reading mode replaces the inventory's (the original pops the current mode).
                 EndInventory();
-                OpenReading(document, _inventoryHost.Name(item, _hoverNames?.Catalog));
+                OpenReading(document, _inventoryHost.ItemName(_areaSession, item, _hoverNames?.Catalog));
                 return;
             }
         }
@@ -145,7 +145,7 @@ public partial class TerrainViewerApp
         // A quick key held across the window must not act on its release afterwards (its press predates the window).
         QuarantineWorld(); _quickKeys.Reset();
         _reading = (document, title, 0, ObjectMark.Of(_areaSession!));
-        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title), () => _readingPanel!.CloseView()))
+        if (!OpenWindowMode(InterfaceMode.Book, () => _readingPanel!.Open(view, title, byScript: replaceWindows), () => _readingPanel!.CloseView()))
         {
             _reading = null;
             return;

@@ -39,10 +39,23 @@ public partial class AreaReadingPanel : CanvasLayer
     public bool DiagnosticLook { get; set; }
     public AreaReadingArtView ArtView => _artView;
     /// <summary>ARC-UI-3034: the background art the open window shows in the original's look, which picks the kit's sheet; null for a picture, the diagnostic look or a closed window.</summary>
-    internal int? KitPaperArt => IsOpen && ArtMode && _artView.Visible ? _artView.PaperArt : null;
+    internal int? KitPaperArt => IsOpen && ArtMode && _artView.Visible && !_standsBack ? _artView.PaperArt : null;
     internal bool RoundViewShown => _roundView.Visible;
     public bool IsOpen => Visible;
     public AreaReadingView? View => _view;
+    /// <summary>The name of what is read, whether a script opened it, and another object each time the window opens.</summary>
+    internal string Title { get; private set; } = string.Empty;
+    internal bool ByScript { get; private set; }
+    internal object? Opened { get; private set; }
+    /// <summary>The gamepad's plain sheet stands on the screen, so the window is open but not drawn.</summary>
+    internal bool StandsBack
+    {
+        get => _standsBack;
+        set { if (_standsBack == value) return; _standsBack = value; _artView.Modulate = _panel.Modulate = value ? Colors.Transparent : Colors.White; UpdateRoundView(); }
+    }
+    private bool _standsBack;
+    internal void PressClose() => CloseRequested?.Invoke();
+    internal void PressPage(int by) => PageRequested?.Invoke(by);
 
     public override void _Ready()
     {
@@ -105,8 +118,9 @@ public partial class AreaReadingPanel : CanvasLayer
         return page;
     }
 
-    public void Open(AreaReadingView view, string title)
+    public void Open(AreaReadingView view, string title, bool byScript = false)
     {
+        (Title, ByScript, Opened) = (title, byScript, new());
         Show(); Render(view, title);
         if (!ArtMode) _close.GrabFocus();
     }
@@ -153,7 +167,7 @@ public partial class AreaReadingPanel : CanvasLayer
     /// <summary>ARC-UI-1877: the lens shows the game view around the hero while the original look is up (the view-window mode 1 of 0x550DA0).</summary>
     private void UpdateRoundView()
     {
-        var holder = IsOpen && ArtMode && _artView.Visible && _view is not null ? HolderView?.Invoke() : null;
+        var holder = IsOpen && !_standsBack && ArtMode && _artView.Visible && _view is not null ? HolderView?.Invoke() : null;
         var (origin, side) = _artView.LensOnScreen;
         _roundView.Update(origin, side, holder);
         _artView.LensCut = holder is not null;

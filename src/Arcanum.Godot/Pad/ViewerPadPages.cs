@@ -18,6 +18,8 @@ internal interface IViewerPadPagesHost
     /// <summary>What the last press on the bar was refused for; it begins with the name of the button.</summary>
     string? BarNotice { get; }
     bool WindowOpen(InterfaceMode mode);
+    /// <summary>The window of the reading, open or not; null before the first document.</summary>
+    AreaReadingPanel? Reading { get; }
     bool FateOpen { get; }
     /// <summary>The map waits for the hero to end the step, or for its files, and opens by itself.</summary>
     bool MapComes { get; }
@@ -53,7 +55,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
         get
         {
             var logbook = PadPageFrame.ScreenOf(PadTab.Logbook);
-            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id))];
+            return [new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory))];
         }
     }
 
