@@ -47,7 +47,7 @@ public sealed class PadRestPage(IPadRestPort port, PadPageFrame frame, Func<stri
         var hour = (int)(rest.GameMs / AreaRestRules.StepGameMs % 24);
         var code = underWay ? rest.Run.Code : AreaRestRules.CodeOf(Of(_list.Chosen) ?? 0, wait) ?? 1;
         var end = AreaRestRules.HoursOf(code, hour) is { } hours ? Clock(rest, hours) : "when your wounds are healed";
-        var note = wait ? "Here you can only wait. Nobody heals." : rest.InBed ? "In a bed wounds and fatigue heal twice as fast as on the ground." : "You rest on the ground.";
+        var note = wait ? "Here you can only wait. That heals no wounds of yours or your companions." : rest.InBed ? "In a bed wounds and fatigue heal twice as fast as on the ground." : "You rest on the ground.";
         PadElement Fact(string id, int row, string name, string value) => new(id, PadElementKind.Label, new(Panel.X + Side, Panel.Y + 20 + row * Row, Panel.Width - 2 * Side, Row), name, TextSize) { Detail = value };
         return
         [
@@ -59,7 +59,7 @@ public sealed class PadRestPage(IPadRestPort port, PadPageFrame frame, Func<stri
         ];
     }
 
-    public bool Can(string action, string? focus) => port.Rest is { } rest && (action != Choose || !rest.Run.Pending && Of(focus) is { } length && length < rest.Lengths.Count);
+    public bool Can(string action, string? focus) => port.Rest is { } rest && (action == PadLayer.Back || !rest.Run.Pending) && (action != Choose || Of(focus) is { } length && length < rest.Lengths.Count);
 
     public string Word(PromptEntry row, string? focus)
     {

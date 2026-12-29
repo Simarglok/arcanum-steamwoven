@@ -98,8 +98,9 @@ public sealed class PadRestPageTests
         pad.Press(DpadDown, A);
         Assert.AreEqual("4", string.Join(",", room.Pressed));
         Assert.AreEqual("B Stop", pad.Prompts);
-        pad.Press(A, A);
+        pad.Press(A, LB, RB, View);
         Assert.HasCount(1, room.Pressed);
+        Assert.IsEmpty(room.Game.Asked, "a button that is pressed in the dark opens no other page");
         room.Step(); pad.Wait(.02);
         pad.Press(B);
         Assert.AreEqual((PadLayer.World, "close Rest"), (room.Game.Window, room.Game.Asked[^1]), "it closes the window, which stops the rest");

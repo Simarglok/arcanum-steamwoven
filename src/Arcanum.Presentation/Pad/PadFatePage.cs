@@ -27,14 +27,14 @@ public sealed class PadFatePage(IPadFatePort port, PadPageFrame frame, Func<stri
     private const double ListWidth = 700, PanelLeft = 96 + ListWidth + 40, Side = 32, TitleSize = 34, TextSize = 28, Row = 56;
     private static readonly PadBox Panel = new(PanelLeft, PadPageFrame.PartsTop, 1824 - PanelLeft, 640);
 
-    // What the rules do with an armed kind (docs/world/fate-points-runtime.md).
+    // What the rules do with an armed kind (docs/world/fate-points-runtime.md). The save against magick only gives the margin 10 (MG13): it is no sure save.
     private static readonly string[] Tells =
     [
         "Your wounds, your fatigue and the poison in you are gone at once. This cannot be taken back.",
-        "The next one you talk to who does not like you well is friendly for that talk.",
+        "The next one you talk to who does not like you well becomes friendly as the talk begins.",
         "Your next attack hits, and it is a critical hit.",
         "The next attack against you is a critical miss.",
-        "You save against the next spell that you could resist.",
+        "The next spell cast on you that can be resisted is a little weaker. Where the spell has a saving throw, it is still rolled.",
         "Your next spell works as if your magickal aptitude were 100.",
         "Your next throw in gambling is a critical success.",
         "Your next use of the healing skill is a critical success.",
