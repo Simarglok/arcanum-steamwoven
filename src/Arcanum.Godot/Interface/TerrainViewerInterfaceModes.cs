@@ -31,6 +31,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     /// <summary>The item on the game cursor and the hero's throw; their old names are in TerrainViewerHeldThrowPort.cs.</summary>
     private protected readonly ViewerCursorItem _cursorItem;
     private protected readonly ViewerHeroThrow _heroThrow;
+    /// <summary>The press on an object by its key.</summary>
+    private protected readonly AreaObjectPress _objectPress;
     /// <summary>The pad and its layers; its old names are in TerrainViewerPadPort.cs.</summary>
     private protected readonly ViewerPad _pad;
 
@@ -48,6 +50,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _fallen = new(_scene, this);
         _cursorItem = new(_scene, this, _sound);
         _heroThrow = new(_scene, this, _sound, _cursorItem);
+        _objectPress = new(this);
         _pad = new(_scene, this);
         _fate = new(_scene, this);
         _windows = new(_fate);

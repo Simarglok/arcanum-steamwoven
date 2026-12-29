@@ -136,20 +136,20 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// A guarded left press on a door or window. ARC-DEV-176 (MIG13 S11d, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click rules make it the use goal 38, which walks the hero within use range
+    /// A press on a door or window; null when it met no object at all. ARC-DEV-176 (MIG13 S11d, GS26 and GS27): the click is an <see cref="ObjectClickRequest"/>; the click rules make it the use goal 38, which walks the hero within use range
     /// (goal 8), turns into the door goals 11 or 49 and 12 or 50 at its node 6, and starts the door's own run (goals 70 and 71, S7). The hero's open attempt, its 2 action points (<see cref="HeroDoorUse"/>) and the
     /// refusals are the goals' (<see cref="AreaDoorHost"/> reports them). Armed lockpicks (the skill, S12) keep the old intent: a pick in range now, or after a walk. Returns true when the click was on a portal.
     /// </summary>
-    private bool TryAreaPortalUse(Vector2 screen, bool alt = false, bool shift = false)
+    private bool TryAreaPortalUse(AreaObjectKey? pressed, bool alt = false, bool shift = false)
     {
         // Armed lockpicks go to this press: on a portal they pick its lock, elsewhere the pick is cancelled.
         // The press pops the item target mode (SA51: every outcome after the dead and unconscious test pops).
         var pick = _lockpickArmed; DisarmLockpicks();
         if (_areaPortals is not { } portals || _areaSession is null || _worldActor.Session is not AreaGridSession session
-            || AreaObjectAtScreen(screen) is not { } hit || !portals.TryGet(hit, out var portal))
+            || pressed is not { } hit || !portals.TryGet(hit, out var portal))
         {
             // ARC-UI-1127 (E8-g): armed lockpicks on a container pick its lock.
-            if (pick is not null && TryAreaContainerPick(screen, pick)) return true;
+            if (pick is not null && pressed is { } thing && TryAreaContainerPick(thing, pick)) return true;
             if (pick is not null) { _portalNotice = "pick a lock cancelled: not a door, window or container"; RefreshAreaStatus(); }
             return false;
         }
@@ -173,6 +173,11 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
         return true;
     }
+
+    bool IObjectPressPort.UseDoor(AreaObjectKey key, ObjectPressKeys keys) => TryAreaPortalUse(key, keys.Alt, keys.Shift);
+
+    string? IObjectPressPort.DoorTarget(AreaObjectKey key) =>
+        _areaPortals is { } portals && _areaSession is not null && _worldActor.Session is AreaGridSession && portals.TryGet(key, out var portal) ? portal.Entity : null;
 
     /// <summary>Goal 67's node asked for the pick: it is made at the next safe point.</summary>
     internal void HeroPickLockAsked(string target, string item) => _lockpickPending = (target, item);

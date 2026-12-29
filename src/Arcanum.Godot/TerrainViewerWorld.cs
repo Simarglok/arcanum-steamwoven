@@ -907,46 +907,7 @@ public partial class TerrainViewerApp
         && _worldGate.IsOpen && _worldLifecycleSession is null;
     private protected void WorldRouteClick(Vector2 screen, bool ctrl = false, bool alt = false, bool shift = false, bool repeat = false)
     {
-        if (_worldActor.Session is not { } session || WorldRoute(session) is not { } route || _canvas is null)
-        {
-            DropWorldClick("ignored (no world session, route or canvas)", repeat); return;
-        }
-        if (!WorldClickInputOpen)
-        {
-            // ARC-INPUT-3133: the dialog, a window, the quarantine or a lifecycle step holds the world; the reason names which.
-            DropWorldClick("ignored (input quarantined/modal/lifecycle)", repeat,
-                $"focused={_worldFocused} gameView={GameViewModeOpen} uiFocus={WorldUiFocus} plan={_readyActorPlan is not null} gate={_worldGate.IsOpen} lifecycle={_worldLifecycleSession is not null} conversation={ConversationOpen}");
-            RefreshReadyStatus(); return;
-        }
-        if (AreaTransferPending)
-        {
-            DropWorldClick("ignored (map transfer pending)", repeat);
-            RefreshReadyStatus(); return;
-        }
-        // ARC-WORLD-046: a press outside the open follower order menu only closes it; after a portrait's walk order the press picks
-        // its tile (ARC-WORLD-117: after its attack order, the object under it).
-        if (_followerPortraits is { MenuShown: true } portraits)
-        {
-            portraits.CloseMenu();
-            _worldRouteClick = "closed the follower order menu"; // the press acted (it closed the menu): not a drop
-            RefreshReadyStatus(); return;
-        }
-        // ARC-COMBAT-021: the original's world press handler (0x54ED30) does nothing for a PC that is not active (0x45D790); a hero
-        // lying down (falling, unconscious, getting up) or dead takes no press.
-        if (HeroLyingDown)
-        {
-            // ARC-UI-063: a held item goes back when the PC is not active (0x575770, TT2).
-            PutBackGameCursorItem("the hero cannot act");
-            DropWorldClick("ignored (the hero is down)", repeat);
-            RefreshReadyStatus(); return;
-        }
-        // ARC-COMBAT-020: in a turn-based round the world takes the hero's commands only on its own subturn (the original's world
-        // handler ignores them during another's).
-        if (HeroCombat.AnotherHasTheTurn)
-        {
-            DropWorldClick("ignored (another participant's turn)", repeat); _turnBasedNotice = "the press waits for the hero's turn";
-            RefreshReadyStatus(); return;
-        }
+        if (WorldPressHeld(repeat)) return;
         // ARC-UI-063: an item on the game cursor takes the press: it is thrown, or goes back for a hero that cannot act (TT2, TT6).
         // ARC-INPUT-1937: the throw's pick is the mode-0 press pick too (0x551F80 runs before it): it sees through the followers and the dead as the press does.
         if (_gameCursorItem is not null)
@@ -976,7 +937,7 @@ public partial class TerrainViewerApp
         if (_lockpickArmed is not null)
         {
             CancelAreaAttack("armed lockpicks took the press");
-            if (TryAreaPortalUse(screen)) SetObjectApproachGait();
+            if (TryAreaPortalUse(AreaObjectAtScreen(screen))) SetObjectApproachGait();
             else
             {
                 CancelTalkApproach("a press cancelled the pick"); CancelAreaUseApproach("a press cancelled the pick"); CancelInventoryApproach("a press cancelled the pick");
@@ -999,41 +960,81 @@ public partial class TerrainViewerApp
             DisarmPress(screen);
             return;
         }
-        // ARC-INPUT-1937 (0x551F80, 0x4F28A0): the mode-0 press picks through the followers and the dead in combat mode without Alt.
-        _pressSpared = PressPickSpared(alt);
-        try { WorldRouteClickMode0(screen, route, ctrl, alt, shift, repeat); }
-        finally { _pressSpared = null; }
+        WorldRouteClickMode0(screen, ctrl, alt, shift, repeat);
     }
 
-    /// <summary>The mode-0 left press on the world once no armed cursor or skill took it: combat, talk, use, door, inventory, then the ground (ARC-INPUT-1937: the pick is <see cref="_pressSpared"/>'s).</summary>
-    private void WorldRouteClickMode0(Vector2 screen, RouteFollower route, bool ctrl, bool alt, bool shift, bool repeat = false)
+    /// <summary>The guards of every press on the world, by the pointer or by an object's key: the closed input, a change of place, the open follower menu (which the press closes), a hero who is down, another's turn.
+    /// True when the press ended here; the reason is told.</summary>
+    private bool WorldPressHeld(bool repeat)
+    {
+        if (_worldActor.Session is not { } session || WorldRoute(session) is null || _canvas is null)
+        {
+            DropWorldClick("ignored (no world session, route or canvas)", repeat); return true;
+        }
+        if (!WorldClickInputOpen)
+        {
+            // ARC-INPUT-3133: the dialog, a window, the quarantine or a lifecycle step holds the world; the reason names which.
+            DropWorldClick("ignored (input quarantined/modal/lifecycle)", repeat,
+                $"focused={_worldFocused} gameView={GameViewModeOpen} uiFocus={WorldUiFocus} plan={_readyActorPlan is not null} gate={_worldGate.IsOpen} lifecycle={_worldLifecycleSession is not null} conversation={ConversationOpen}");
+            RefreshReadyStatus(); return true;
+        }
+        if (AreaTransferPending)
+        {
+            DropWorldClick("ignored (map transfer pending)", repeat);
+            RefreshReadyStatus(); return true;
+        }
+        // ARC-WORLD-046: a press outside the open follower order menu only closes it; after a portrait's walk order the press picks
+        // its tile (ARC-WORLD-117: after its attack order, the object under it).
+        if (_followerPortraits is { MenuShown: true } portraits)
+        {
+            portraits.CloseMenu();
+            _worldRouteClick = "closed the follower order menu"; // the press acted (it closed the menu): not a drop
+            RefreshReadyStatus(); return true;
+        }
+        // ARC-COMBAT-021: the original's world press handler (0x54ED30) does nothing for a PC that is not active (0x45D790); a hero
+        // lying down (falling, unconscious, getting up) or dead takes no press.
+        if (HeroLyingDown)
+        {
+            // ARC-UI-063: a held item goes back when the PC is not active (0x575770, TT2).
+            PutBackGameCursorItem("the hero cannot act");
+            DropWorldClick("ignored (the hero is down)", repeat);
+            RefreshReadyStatus(); return true;
+        }
+        // ARC-COMBAT-020: in a turn-based round the world takes the hero's commands only on its own subturn (the original's world
+        // handler ignores them during another's).
+        if (HeroCombat.AnotherHasTheTurn)
+        {
+            HeroTurnAwaited(repeat); return true;
+        }
+        return false;
+    }
+
+    private void HeroTurnAwaited(bool repeat)
+    {
+        DropWorldClick("ignored (another participant's turn)", repeat); _turnBasedNotice = "the press waits for the hero's turn";
+        RefreshReadyStatus();
+    }
+
+    /// <summary>The mode-0 left press on the world once no armed cursor or skill took it: the object under the pointer, then the ground.</summary>
+    private void WorldRouteClickMode0(Vector2 screen, bool ctrl, bool alt, bool shift, bool repeat = false)
     {
         if (_pressFromInput) NoteLeftPress();
         // ARC-INPUT-1938 (GT108, 0x54E05E): while the held flag is 1 (a tile walk press, the button still down) a press on an object is ignored: dragging over an object does nothing.
-        if (_heldWalkFlag && AreaObjectAtScreen(screen, spared: _pressSpared) is not null)
+        // ARC-INPUT-1937 (0x551F80, 0x4F28A0): the pick sees through the followers and the dead in combat mode without Alt.
+        var pressed = AreaObjectAtScreen(screen, spared: PressPickSpared(alt));
+        if (_heldWalkFlag && pressed is not null)
         {
             DropWorldClick("ignored (held walk over an object)", repeat);
             return;
         }
-        // ARC-COMBAT-1944 (0x54ED30): out of combat mode, a press on an NPC about to attack the hero or a follower enters combat mode first, so the press below is an attack.
-        // A round the entry started (turn-based) may open on another participant's subturn: the press waits as the guard above makes it wait.
-        if (EnterCombatModeForAttacker(screen, alt, shift) && HeroCombat.AnotherHasTheTurn)
+        // The object under the pointer takes the press by its key (AreaObjectPress: an attacker's combat mode, attack, talk, use, door, inventory); one that takes none leaves it to the ground.
+        if (pressed is { } key)
         {
-            DropWorldClick("ignored (another participant's turn)", repeat); _turnBasedNotice = "the press waits for the hero's turn";
-            RefreshReadyStatus(); return;
+            var outcome = _objectPress.Press(key, new(alt, LeftAltHeld, shift, ctrl, HeldAim()));
+            if (outcome == ObjectPressOutcome.WaitsForTurn) HeroTurnAwaited(repeat);
+            if (outcome != ObjectPressOutcome.NotTaken) return;
         }
-        // ARC-COMBAT-005: in combat mode a press on an NPC attacks it (or walks within reach first) instead of talking.
-        if (TryAreaAttack(screen, alt, shift)) return;
-        CancelAreaAttack("another click replaced it");
-        // ARC-SCRIPT-005: a press on a dialog NPC talks (or walks within reach first), under the same guards.
-        if (TryAreaTalk(screen, shift)) { SetObjectApproachGait(); return; }
-        // ARC-WORLD-009: a press on a cave trigger sprite is a use action, under the same guards as a ground click.
-        if (TryAreaUse(screen, shift)) { SetObjectApproachGait(); return; }
-        // ARC-WORLD-051: a press on a door or window uses it (walking within use range first).
-        if (TryAreaPortalUse(screen, alt, shift)) { SetObjectApproachGait(); return; }
-        // ARC-UI-004: a press on an item on the ground picks it up, on a dead NPC loots it (walking within reach first).
-        // ARC-INPUT-1946: the Alt action (immediate) builds no goal, so it sets no approach gait.
-        if (TryAreaInventoryClick(screen, alt, shift, out var immediate)) { if (!immediate) SetObjectApproachGait(); return; }
+        else CancelAreaAttack("another click replaced it");
         var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         if (AreaCellPicking.Pick(new(chart.X, chart.Y)) is not { } cell)
         {
@@ -1046,7 +1047,7 @@ public partial class TerrainViewerApp
         var walk = HeroRequests.Apply(new WalkRequest(cell, ctrl, Held: _heldWalkFlag, Shift: shift));
         if (!shift && _leftStampMs is not null) _heldWalkFlag = true;
         var accepted = walk.Outcome == HeroRequestOutcome.Done;
-        _worldRouteDiagnostic = DescribeWorldRoute(route);
+        _worldRouteDiagnostic = DescribeWorldRoute(WorldRoute(_worldActor.Session!)!);
         _worldRouteClick = $"{cell.X},{cell.Y} {(accepted ? "goal set" : walk.Outcome == HeroRequestOutcome.Ignored ? "ignored (Shift held)" : "same goal kept")}";
         if (!repeat) GD.Print($"ARC-WORLD-007 route click cell={cell} accepted={accepted}" + (accepted ? "" : $" reason={(walk.Outcome == HeroRequestOutcome.Ignored ? "Shift held" : "same goal kept")}"));
         RefreshReadyStatus();
