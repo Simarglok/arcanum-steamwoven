@@ -13,7 +13,6 @@ long-file	Arcanum.Scripting/ScrDispatchTypes.cs	1
 long-file	Arcanum.Scripting/ScrInterpreter.cs	1
 long-file	Arcanum.Session/GameSessionAttack.cs	1
 long-file	Arcanum.Session/GameSessionItemScripts.cs	1
-long-file	Arcanum.Session/GameSessionNpcTransfer.cs	1
 long-file	Arcanum.Session/GameSessionOwner.cs	1
 long-file	Arcanum.Session/GameSessionSnapshotCodec.cs	1
 long-file	Arcanum.Session/SessionSpellCaster.cs	1
@@ -61,7 +60,7 @@ field-written-elsewhere	GameSessionOwner._passRealSteps	1
 field-written-elsewhere	GameSessionOwner._passWorld	1
 field-written-elsewhere	GameSessionOwner._pendingHistory	3
 field-written-elsewhere	GameSessionOwner._pendingMade	5
-field-written-elsewhere	GameSessionOwner._random	16
+field-written-elsewhere	GameSessionOwner._random	15
 field-written-elsewhere	GameSessionOwner._recentActions	1
 field-written-elsewhere	GameSessionOwner._reputationCatalog	1
 field-written-elsewhere	GameSessionOwner._reservedMade	2
