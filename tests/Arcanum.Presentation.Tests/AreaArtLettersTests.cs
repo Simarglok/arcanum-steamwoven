@@ -4,7 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-UI-6678: characters the original's one-byte fonts end before. The source is process-wide, so every test puts it back.</summary>
+/// <summary>Characters the original's one-byte fonts end before (ARC-UI-6678). The source is process-wide, so every test puts it back.</summary>
 [TestClass, DoNotParallelize]
 public sealed class AreaArtLettersTests
 {
@@ -72,6 +72,33 @@ public sealed class AreaArtLettersTests
             new AreaArtFont(frames, allowHd: false).Glyph('м');
         });
         CollectionAssert.AreEqual(new[] { false, true, true }, source.Asked);
+    }
+
+    // The HD face alone has every letter, 9 pixels wide.
+    private sealed class HdFace : IAreaHdTextSource
+    {
+        public bool Active => true;
+        public AreaHdGlyphMetrics? Glyph(int frame) => new(9 * AreaArtGlyph.Fine, 9 * AreaArtGlyph.Fine, 0, 9, 15);
+    }
+
+    [TestMethod]
+    public void The_HD_face_draws_its_own_letter_and_a_wrap_counts_one_only_it_has()
+    {
+        var frames = Frames();
+        AreaHdText.Mark(frames);
+        var before = AreaHdText.Source;
+        AreaHdText.Source = new HdFace();
+        try
+        {
+            With(new Cyrillic(), () =>
+            {
+                var font = new AreaArtFont(frames);
+                Assert.AreEqual(9, font.Glyph('м')!.Value.Advance);
+                Assert.AreEqual(7, font.Glyph('м', original: true)!.Value.Advance, "a line breaks where it breaks with HD off");
+                Assert.AreEqual(9, font.Glyph('字', original: true)!.Value.Advance);
+            });
+        }
+        finally { AreaHdText.Source = before; }
     }
 
     [TestMethod]

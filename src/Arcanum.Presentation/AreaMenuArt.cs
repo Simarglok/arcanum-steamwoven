@@ -221,9 +221,10 @@ public sealed class AreaArtFont
     {
         if (AreaArtLetters.Byte(character) is { } value) return Glyph(value, original);
         var frame = character - FirstFrameCharacter;
-        if (!original && _hdTarget && AreaHdText.Source is { Active: true } source && source.Glyph(frame) is { } hd)
-            return new(frame, hd.CellWidth, hd.CellHeight, (hd.AdvanceFine + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, hd.AdvanceFine, hd.WidthFine, 0, hd.OffsetX);
-        return AreaArtLetters.Source?.Glyph(_frames, character, original || !_allowHd);
+        var letter = AreaArtLetters.Source?.Glyph(_frames, character, original || !_allowHd);
+        // A letter only the HD face has counts in a wrap too, or its line would run past the edge.
+        return (!original || letter is null) && _hdTarget && AreaHdText.Source is { Active: true } source && source.Glyph(frame) is { } hd
+            ? new(frame, hd.CellWidth, hd.CellHeight, (hd.AdvanceFine + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, hd.AdvanceFine, hd.WidthFine, 0, hd.OffsetX) : letter;
     }
 
     private const int SpaceFrame = 1;

@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-UI-6678: names of saves with letters the original's font does not have, in the rows and the questions of the save window.
+// Names of saves with letters the original's font does not have, in the rows and the questions of the save window (ARC-UI-6678).
 public partial class ViewerToolsApp
 {
     private static readonly string[] SaveNamesForSmoke = ["Tarant, the northern gate 12", "Tarant мост", "Перед походом в Тарант", "Ёжик, Щука и «Цеппелин» – 7", "Γειά σου"];

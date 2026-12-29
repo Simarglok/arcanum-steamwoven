@@ -13,7 +13,8 @@ public interface IAreaArtLetterSource
 /// <summary>
 /// The one rule for a text a player typed in an original art font: the original's text has one byte a letter, so its fonts end at character 255. What lies above is the original's own glyph when
 /// code page 1252 has it (a curly quote, a dash, the euro sign), else the letter of a free font (Cyrillic, Greek), and nothing when that font lacks it too. Such a letter is a glyph whose
-/// frame number lies past the font's frames. The game's own texts are read byte for byte and never get here. (ARC-UI-6678)
+/// frame number lies past the font's frames. A text of the game decoded by code page 1252 comes here with its quotes and dashes
+/// only, which are the original's own glyphs. (ARC-UI-6678)
 /// </summary>
 public static class AreaArtLetters
 {

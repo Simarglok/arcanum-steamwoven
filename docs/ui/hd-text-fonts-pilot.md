@@ -138,6 +138,6 @@ in the text drawing (`AreaArtFont.Glyph`, `AreaArtLetters`) serves every text a 
    beside HD glyphs an HD glyph. A line breaks at the same place in both looks.
 4. A letter Alegreya lacks too (Chinese, Arabic, an emoji) is still left out.
 
-The game's own texts are read byte for byte and never reach rules 2 to 4. **Where it is seen:** the rows of the save and load window, the questions "Overwrite ...?" and "Delete ...?" and, in the
+The game's own texts are read byte for byte and never reach rules 2 to 4. A quote or a dash in one that is decoded by code page 1252 takes rule 1; before, such a character was left out. **Where it is seen:** the rows of the save and load window, the questions "Overwrite ...?" and "Delete ...?" and, in the
 Steamwoven rules, the question of a dead hero that names the last save. The hero's name, the note of a map and an order to companions take one byte a letter in their own fields, so nothing changes there.
 **Check:** `AreaArtLettersTests`, `./arcanum smoke pr --stages menu` (with `--env ARC_SAVE_HD_VERIFY=1 --env ARC_HD_PACK=<pack>` for the HD look; `ARC_SAVE_NAMES_CAPTURE=PREFIX` saves the windows).
