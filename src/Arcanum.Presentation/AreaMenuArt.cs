@@ -172,7 +172,7 @@ public readonly record struct AreaArtGlyph(int Frame, int Width, int Height, int
 /// <summary>
 /// ARC-UI-058: an interface art font (ledger MW4): a character's glyph is frame (character − 31) of the art (0x535D10, the character
 /// as its byte); a text's width is the sum of its glyphs' advances (the frame header's centre x) except the last, which counts its
-/// width, and its height the glyphs' height (0x535390). A character above 255 or without a frame has no glyph and is skipped.
+/// width, and its height the glyphs' height (0x535390). A character without a frame has no glyph and is skipped; one above 255 is <see cref="AreaArtLetters"/>'.
 /// ARC-UI-4283: for the text font (art 229, <see cref="AreaHdText.Mark"/>) while <see cref="AreaHdText.Source"/> is active (HD on and the font file read)
 /// the glyphs, their advances and their widths are the HD text font's, in fine units; the line height is the original's.
 /// </summary>
@@ -180,13 +180,14 @@ public sealed class AreaArtFont
 {
     public const int FirstFrameCharacter = 31;
     private readonly IReadOnlyList<AreaInterfaceFrame> _frames;
-    private readonly bool _hdTarget, _place;
+    private readonly bool _allowHd, _hdTarget, _place;
 
     /// <param name="frames">The font's frames.</param>
     /// <param name="allowHd">False for the original's own metrics even for the text font while the HD text font is on (the layout check's "before").</param>
     public AreaArtFont(IReadOnlyList<AreaInterfaceFrame> frames, bool allowHd = true)
     {
         _frames = frames ?? throw new ArgumentNullException(nameof(frames));
+        _allowHd = allowHd;
         _hdTarget = allowHd && AreaHdText.IsTarget(frames);
         _place = allowHd && AreaHdFontPlaces.ArtOf(frames) is not null;
     }
@@ -200,7 +201,8 @@ public sealed class AreaArtFont
     public AreaArtGlyph? Glyph(char character, bool original = false)
     {
         var frame = character - FirstFrameCharacter;
-        if (character > 255 || frame < 0 || frame >= _frames.Count) return null;
+        if (character > 255) return Beyond(character, original);
+        if (frame < 0 || frame >= _frames.Count) return null;
         var art = _frames[frame];
         if (!original && _hdTarget && AreaHdText.Source is { Active: true } source && source.Glyph(frame) is { } hd)
         {
@@ -212,6 +214,16 @@ public sealed class AreaArtFont
         if (!original && _place && AreaHdFontPlaces.Steps?.Invoke(_frames) is { Active: true } steps && steps.Glyph(frame) is { } own)
             return new(frame, own.CellWidth, own.CellHeight, (own.AdvanceFine + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, own.AdvanceFine, own.WidthFine, 0, own.OffsetX);
         return new(frame, art.Width, art.Height, art.HotX);
+    }
+
+    // A character the original's fonts end before (AreaArtLetters): its byte's glyph, the HD text font's own letter, or the letter of the free font.
+    private AreaArtGlyph? Beyond(char character, bool original)
+    {
+        if (AreaArtLetters.Byte(character) is { } value) return Glyph(value, original);
+        var frame = character - FirstFrameCharacter;
+        if (!original && _hdTarget && AreaHdText.Source is { Active: true } source && source.Glyph(frame) is { } hd)
+            return new(frame, hd.CellWidth, hd.CellHeight, (hd.AdvanceFine + AreaArtGlyph.Fine / 2) / AreaArtGlyph.Fine, hd.AdvanceFine, hd.WidthFine, 0, hd.OffsetX);
+        return AreaArtLetters.Source?.Glyph(_frames, character, original || !_allowHd);
     }
 
     private const int SpaceFrame = 1;
