@@ -193,6 +193,7 @@ public sealed class PadBagPageTests
         Assert.AreEqual(("The sword", "Weapon", "sword"), (The(page, "name").Text, The(page, "kind").Text, The(page, "picture").Picture));
         Assert.AreEqual("D: 1-5\nSpeed: 5\nWeight: 40 stone", The(page, "lines").Text);
         Assert.AreEqual(("Worn: The dagger", "D: 1-6\nSpeed: 5\nWeight: 40 stone"), (The(page, "worn name 0").Text, The(page, "worn lines 0").Text));
+        Assert.AreEqual(The(page, "lines").Box.Y, The(page, "worn lines 0").Box.Y, "like stands beside like");
         Go(stack, pad, "bag ring");
         Assert.AreEqual("Worn: The band", The(page, "worn name 0").Text);
         Assert.AreEqual((PadPicture.Blue, "Clothes, magickal"), (The(page, "name").Ink!.Value, The(page, "kind").Text));
@@ -201,7 +202,7 @@ public sealed class PadBagPageTests
         CollectionAssert.AreEqual(new[] { "sword", "ring", "potion" }, bag.Looked, "each is looked at once when the focus comes to it, what is worn is not");
         bag.Silent.Add("letter");
         Go(stack, pad, "bag letter");
-        Assert.AreEqual(("The letter", ""), (The(page, "name").Text, The(page, "lines").Text), "a script that declines the description leaves the name");
+        Assert.AreEqual(("The letter", "Weight: 40 stone"), (The(page, "name").Text, The(page, "lines").Text), "a script that declines the description leaves the name and the weight");
         bag.Ratings = new(1, 1, true) { WeaponMinimumStrength = 14 };
         Go(stack, pad, "worn Weapon");
         Assert.AreEqual("The dagger", The(page, "name").Text);

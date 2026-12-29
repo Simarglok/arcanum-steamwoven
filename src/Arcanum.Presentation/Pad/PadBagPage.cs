@@ -199,13 +199,16 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (beside.Length == 0) { yield return new("lines", PadElementKind.Reading, new(x, top, width, bottom - top), LinesOf(view, item, told), Text); yield break; }
         const double gap = 20;
         var column = (width - gap) / 2;
-        yield return new("lines", PadElementKind.Reading, new(x, top, column, bottom - top), LinesOf(view, item, told), Text);
+        // The lines of both begin in one row, so that like stands beside like.
+        const double under = 68;
+        yield return new("this", PadElementKind.Label, new(x, top, column, 62), "This one", Text) { Marked = true };
+        yield return new("lines", PadElementKind.Reading, new(x, top + under, column, bottom - top - under), LinesOf(view, item, told), Text);
         var height = (bottom - top) / beside.Length;
         for (var i = 0; i < beside.Length; i++)
         {
             var worn = bag.Describe(beside[i], focused: false);
             yield return new($"worn name {i}", PadElementKind.Label, new(x + column + gap, top + i * height, column, 62), "Worn: " + NameOf(view, beside[i]), Text) { Marked = true };
-            yield return new($"worn lines {i}", PadElementKind.Reading, new(x + column + gap, top + i * height + 68, column, height - 74), LinesOf(view, beside[i], worn), Text);
+            yield return new($"worn lines {i}", PadElementKind.Reading, new(x + column + gap, top + i * height + under, column, height - under - 6), LinesOf(view, beside[i], worn), Text);
         }
     }
 
@@ -226,10 +229,10 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         return string.Join(", ", new[] { kind, colour, view.Grid.Any(thing => thing.Entity == item && thing.Broken) ? "broken" : null }.OfType<string>());
     }
 
-    // The game's own lines of a thing, each once and none that is empty.
+    // The game's own lines of a thing, each once and none that is empty; of a thing whose script declines them the weight alone, which the load above counts too.
     private string LinesOf(AreaInventoryView view, string item, AreaItemDescription? told)
     {
-        var lines = told?.Lines ?? AreaItemLines.Empty;
+        var lines = told?.Lines ?? new AreaItemLines(Weight: bag.Describe(item, focused: false)?.Lines?.Weight ?? string.Empty);
         var heavy = view.HeroRatings is { WeaponTooHeavy: true } ratings && view.Doll.Any(slot => slot.Slot == EquipmentSlot.Weapon && slot.Entity == item) ? bag.Texts.MinimumStrength(ratings.WeaponMinimumStrength) : string.Empty;
         return string.Join("\n", new[] { lines.Second, lines.Speed, lines.Third, lines.ThirdRight, lines.Weight, lines.HitPoints.Length > 0 ? "Condition: " + lines.HitPoints : string.Empty, heavy }.Where(line => line.Length > 0));
     }
