@@ -246,10 +246,13 @@ class HdArchiveTests(unittest.TestCase):
         self.assertNotIn(str(self.tmp), said)
 
     def test_the_upload_words(self):
-        for answer, words in (("[true,true,false]", "uploaded"), ("[true,false,true]", "uploading"), ("[true,false,false]", "not uploaded yet"),
-                              ("[false,null,null]", "upload unknown (not a cloud file for macOS)"), ("", "upload unknown")):
-            with mock.patch.object(ha.subprocess, "run", return_value=mock.Mock(stdout=answer)):
+        for answer, words in (([True, True, False], "uploaded"), ([True, False, True], "uploading"), ([True, False, False], "not uploaded yet"),
+                              ([False, None, None], "upload unknown (not a cloud file for macOS)")):
+            with mock.patch.object(ha, "cloud_flags", return_value=answer):
                 self.assertEqual(ha.upload_state(self.one), words)
+        with mock.patch.object(ha, "cloud_flags", side_effect=OSError("no such library")):
+            self.assertEqual(ha.upload_state(self.one), "upload unknown")
+        self.assertTrue(ha.upload_state(self.one).startswith("upload unknown"), "a plain folder, asked of the real system")
 
     def test_a_wrong_settings_file_is_refused(self):
         for text in ("{", "[]", json.dumps({"schema": 1, "kind": ha.SETTINGS_KIND, "targets": []}),

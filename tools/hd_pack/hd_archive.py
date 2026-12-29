@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import contextlib
+import ctypes
 import fcntl
 import hashlib
 import json
@@ -22,7 +23,6 @@ import re
 import shutil
 import stat
 import struct
-import subprocess
 import sys
 import time
 import zipfile
@@ -447,17 +447,41 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
     return 1 if failed else 0
 
 
-UPLOAD = """function run(a){ObjC.import('Foundation');var u=$.NSURL.fileURLWithPath(a[0]);function get(k){var r=Ref();
-return u.getResourceValueForKeyError(r,$(k),null)?ObjC.deepUnwrap(r[0]):null}
-return JSON.stringify(['NSURLIsUbiquitousItemKey','NSURLUbiquitousItemIsUploadedKey','NSURLUbiquitousItemIsUploadingKey'].map(get))}"""
+CLOUD_KEYS = ("kCFURLIsUbiquitousItemKey", "kCFURLUbiquitousItemIsUploadedKey", "kCFURLUbiquitousItemIsUploadingKey")
+
+
+def cloud_flags(path: Path) -> list[bool | None]:
+    """What macOS knows of a file under CLOUD_KEYS, asked of CoreFoundation; None for what it does not say."""
+    core = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    reference = ctypes.c_void_p
+    core.CFURLCreateFromFileSystemRepresentation.restype = reference
+    core.CFURLCreateFromFileSystemRepresentation.argtypes = [reference, ctypes.c_char_p, ctypes.c_long, ctypes.c_ubyte]
+    core.CFURLCopyResourcePropertyForKey.restype = ctypes.c_ubyte
+    core.CFURLCopyResourcePropertyForKey.argtypes = [reference, reference, ctypes.POINTER(reference), reference]
+    core.CFBooleanGetValue.restype, core.CFBooleanGetValue.argtypes = ctypes.c_ubyte, [reference]
+    core.CFRelease.restype, core.CFRelease.argtypes = None, [reference]
+    raw = os.fsencode(path)
+    url = core.CFURLCreateFromFileSystemRepresentation(None, raw, len(raw), 0)
+    if not url:
+        return [None] * len(CLOUD_KEYS)
+    try:
+        flags: list[bool | None] = []
+        for key in CLOUD_KEYS:
+            value = reference()
+            known = core.CFURLCopyResourcePropertyForKey(url, reference.in_dll(core, key), ctypes.byref(value), None) and value.value
+            flags.append(bool(core.CFBooleanGetValue(value)) if known else None)
+            if known:
+                core.CFRelease(value)
+        return flags
+    finally:
+        core.CFRelease(url)
 
 
 def upload_state(path: Path) -> str:
     """What macOS says of the upload of a file in a cloud folder."""
     try:
-        done = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", UPLOAD, str(path)], capture_output=True, text=True, timeout=30)
-        cloud, uploaded, uploading = json.loads(done.stdout)
-    except (OSError, ValueError, subprocess.SubprocessError):
+        cloud, uploaded, uploading = cloud_flags(path)
+    except (OSError, AttributeError, ValueError):  # no macOS
         return "upload unknown"
     if not cloud:
         return "upload unknown (not a cloud file for macOS)"
