@@ -194,7 +194,8 @@ public partial class ViewerToolsApp
         var wrong = target == EquipmentSlot.Boots ? EquipmentSlot.Helmet : EquipmentSlot.Boots;
         foreach (var place in new[] { wrong, target })
         {
-            await FreeVoicesAsync();
+            // The press plays the pickup sound, the release the drop sound.
+            await FreeVoicesAsync(2);
             var dropSounds = _dropSounds;
             area.PressAt(slotPoint);
             Require(area.Held is { Partner: false } own && own.Entity == item, "a press on the worn item holds it");
