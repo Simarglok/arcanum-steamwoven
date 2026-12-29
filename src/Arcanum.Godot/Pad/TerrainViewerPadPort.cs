@@ -37,7 +37,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
     string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
     string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
-    Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype);
+    Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype, premultipliedAlpha: false);
     string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));

@@ -86,6 +86,7 @@ public partial class ViewerToolsApp
             layers.SetFocus(row); await frames(1);
             require(PadSheet("part 1 needed").Detail.StartsWith("in the bag", StringComparison.Ordinal) && layers.Top.Elements().Any(element => element.Text == "Who builds it" && element.Detail == builder), $"{look}: the sheet tells the parts and who builds: {string.Join(" | ", layers.Top.Elements().Select(element => element.Text + ": " + element.Detail))}");
             require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Picture && PadSchematicsPage.PrototypeOf(mark.Text) is not null && _pad.Canvas.Picture(mark.Text) is not null), $"{look}: a thing has its picture");
+            await PadPicturesHdAsync(look, require, frames);
             var (before, revision, clock) = (held(), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs);
             await press(JoyButton.A);
             var said = AreaSchematics.CompletedText(data, AreaHoverIndex.TextProfile);
@@ -120,6 +121,16 @@ public partial class ViewerToolsApp
         }, () => session.QueryNpcInventory(smith.Npc).Select(item => item.Entity).ToHashSet(StringComparer.Ordinal), SchematicCatalog.LearnedNumber(0, 1));
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the NPC's schematics: {StackText()}");
+    }
+
+    // With HD on and a pack (ARC_HD_PACK) every picture on the page that the pack holds is its HD one, with HD off none is.
+    private async Task PadPicturesHdAsync(string look, Action<bool, string> require, Func<int, Task> frames)
+    {
+        HdInterfaceTexture[] Shown() => [.. _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => _pad.Canvas.Picture(mark.Text)).OfType<HdInterfaceTexture>()];
+        if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack) { require(Shown().All(picture => !picture.IsHd), $"{look}: without HD the pictures are the original's"); return; }
+        bool Held(HdInterfaceTexture picture) => picture.FrameForBoard is { Hd: { } sprite } frame && pack.ResolveSprite(sprite, frame.Rgba).Status == Arcanum.Data.Hd.HdFrameStatus.Hd;
+        for (long until = 0; Shown().Any(picture => !picture.IsHd && Held(picture)) && SmokeWaiting(ref until);) await frames(1);
+        require(Shown().Any(Held) && Shown().Where(Held).All(picture => picture.IsHd), $"{look}: the pictures of the page are the pack's: {Shown().Count(picture => picture.IsHd)} of {Shown().Count(Held)}");
     }
 
     // The window for an NPC as builder, queued as a talk queues it.
@@ -181,17 +192,17 @@ public partial class ViewerToolsApp
         }
         await PadGoToAsync(PadTab.Schematics, require, press);
         await PadPartAsync(1, frames);
-        await save("schematics-hero");
+        await PadPicturesHdAsync("capture", require, frames); await save("schematics-hero");
         await press(JoyButton.B);
         await PadOpenSmithAsync(smith, "capture", require, frames);
         await press(JoyButton.LeftStick);
         await PadPartAsync(0, frames);
-        await save("schematics-can");
+        await PadPicturesHdAsync("capture", require, frames); await save("schematics-can");
         await mouse(); await save("schematics-mouse"); await press(JoyButton.LeftStick);
         await PadPartAsync(3, frames);
         for (var i = 0; i < 3; i++) await press(JoyButton.DpadDown);
         await press(JoyButton.A);
-        await save("schematics-missing");
+        await PadPicturesHdAsync("capture", require, frames); await save("schematics-missing");
         await press(JoyButton.B);
     }
 }

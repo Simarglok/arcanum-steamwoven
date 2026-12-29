@@ -173,11 +173,18 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) _view.DrawTextureRect(thing, Within(On(mark.Box), thing.GetSize()), false); break;
+                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Thing(thing, Within(On(mark.Box), thing.GetSize())); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
             }
         }
+    }
+
+    // The HD picture is made for the size that is claimed before the draw.
+    private void Thing(Texture2D thing, Rect2 place)
+    {
+        ItemPictures.DrawnBy(_view, thing, place.Size.X / thing.GetWidth());
+        _view.DrawTextureRect(thing, place, false);
     }
 
     // As large as the box allows, in the middle of it, with its own proportions.

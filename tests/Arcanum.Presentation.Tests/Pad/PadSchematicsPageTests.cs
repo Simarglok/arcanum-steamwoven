@@ -134,6 +134,16 @@ public sealed class PadSchematicsPageTests
     }
 
     [TestMethod]
+    public void A_part_of_a_craft_the_game_does_not_know_leaves_the_page_whole()
+    {
+        var strange = Sheet(4100, 0, AssemblyButton.ExpertiseLacking, first: new(120, 7, true, false, -20, 9, 1), second: new(121, 8, false, false, 0, -1));
+        var (_, _, page, _, pad) = Open(() => Book with { Sheets = [strange] });
+        Turn(pad);
+        CollectionAssert.AreEqual(new[] { "Skill: too low", "Who builds it: You" }, Facts(page));
+        Assert.IsEmpty(PadLayerCheck.Faults(page));
+    }
+
+    [TestMethod]
     public void A_sheet_is_built_through_the_session_and_leaves_what_can_be_built()
     {
         using var session = AreaSchematicsTests.Hero();

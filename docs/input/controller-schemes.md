@@ -448,7 +448,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
   function that makes a page of the window. The sheet in focus tells its two parts with how many of them the builder has that would serve (`SchematicAssemblyRules.Count`: not worn, broken or changed, ammunition by its units), what comes out, the skill, who builds, and the game's word on it. A opens the window at that sheet and presses its button (`AssembleSheet`): it builds at once, or the game's
   refusal is told beside the prompts. The builder is not chosen; when a talk or a script opened the window for an NPC, the page shows the sheets, parts and name of that one. A record of the data that does not read has no row (the window shows an empty sheet).
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
-- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut and, with `ARC_HD_PACK`, that the pictures of the schematics are the pack's.
 
 #### The HUD (ARC-GPAD-6599)
 

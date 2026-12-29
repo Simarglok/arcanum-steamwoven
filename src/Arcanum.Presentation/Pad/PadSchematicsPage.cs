@@ -31,7 +31,7 @@ public sealed class PadSchematicsPage(IPadSchematicsPort game, PadPageFrame fram
     public const string Build = "build", CanBeBuilt = "Can be built";
     private const string Prototype = "prototype ";
     private const int Parts = AreaSchematics.Disciplines + 1;
-    private const double ListWidth = 800, PanelLeft = 96 + ListWidth + 40, Side = 32, TextTop = 88, PartsTop = 304, PartHeight = 64, PartPitch = 68, FactsTop = 518, FactPitch = 38, SaysTop = 640, TextSize = 24;
+    private const double ListWidth = 800, PanelLeft = 96 + ListWidth + 40, Side = 32, TextTop = 88, PartsTop = 304, PartHeight = PadList.RowHeight, PartPitch = 68, FactsTop = 518, FactPitch = 38, SaysTop = 640, TextSize = 24;
     private static readonly double[] TextSizes = [28, 26, 24];
     private static readonly PadBox Panel = new(PanelLeft, PadPageFrame.Top, 1824 - PanelLeft, PadPageFrame.Bottom - PadPageFrame.Top);
 
@@ -98,14 +98,15 @@ public sealed class PadSchematicsPage(IPadSchematicsPort game, PadPageFrame fram
         if (sheet.Product is { } product) yield return Thing("comes out", 2, product, sheet.Quantity > 1 ? $"comes out, {sheet.Quantity} of them" : "comes out", null);
 
         // A part of technology asks for as much skill in its own craft as its complexity is.
-        var skills = needed.Where(slot => slot.Complexity < 0 && slot.Discipline >= 0).GroupBy(slot => slot.Discipline).ToArray();
+        var skills = needed.Where(slot => slot.Complexity < 0 && slot.Discipline is >= 0 and < AreaSchematics.Disciplines).GroupBy(slot => slot.Discipline).ToArray();
         var fact = 0;
         foreach (var skill in skills)
         {
             var (needs, has) = (skill.Max(slot => -(long)slot.Complexity), book.Expertise[skill.Key]);
             yield return Fact("Skill in " + book.Disciplines[skill.Key], $"{has}, needs {needs}", has < needs ? PadPicture.Red : null);
         }
-        if (skills.Length == 0) yield return Fact("Skill", "none needed", null);
+        // Data that name no craft of the game: its button calls the skill too low then.
+        if (skills.Length == 0) yield return needed.All(slot => slot.ExpertiseOk) ? Fact("Skill", "none needed", null) : Fact("Skill", "too low", PadPicture.Red);
         yield return Fact("Who builds it", npc ?? "You", null);
         yield return new("open says", PadElementKind.Label, new(left, top + SaysTop, width, 80), sheet.Button == AssemblyButton.CanAssemble ? CanBeBuilt : sheet.ButtonText is { Length: > 0 } why ? why : State(sheet), TextSize) { Ink = sheet.Button == AssemblyButton.CanAssemble ? PadPicture.Green : PadPicture.Red };
 
