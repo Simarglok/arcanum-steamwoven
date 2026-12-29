@@ -182,6 +182,17 @@ python3 -B tools/steamwoven_ui/item_batch.py edge --list docs/ui/item-pictures.t
 - **Look at it.** The pull is as narrow as it can be, which bends a long even edge: the collars of the jackets 2026 and 2029 became wavy and needed `--reach 34`, the sleeve 2171 and the worn mail 2074 took 14.
 - A fitted edge is a new picture: the owner sees it (accepted, installed, new) before it replaces an installed one.
 
+## A picture the owner made elsewhere
+
+The Golden Idol of Kree (inventory 9095), which moderation had refused, came as a finished picture that the owner made in another image service ([#6651](https://github.com/Simarglok/arcanum-steamwoven/issues/6651), 2026-12-29). A script of the task turned it into the master by local steps only; no generator was asked and nothing was repainted or added.
+
+- **The source**: a JPEG of 864 x 1152 on green, 8.16 source px a unit. It lay on the original's outline, but had kept the square steps of its pixels and the dark rim along the whole edge.
+- **The ground**: the share of green gives the shape. The green that the JPEG leaves near the edge is held to the larger of red and blue there, and no colour is read from the outermost pixels.
+- **The steps**: the signed distance to the edge is smoothed with a kernel of 1.6 units that keeps thin parts (twice the smoothed field less the field smoothed again). 1.1 units left waves on the mane and the right side; 2.2 passed too, but moved the outline further (`outline_p95` 0.75 against 0.5).
+- **The dark rim**: a smooth shift of one unit, fading inwards, draws the surface under the rim out to the new edge, so no line is painted over.
+- **The colour stays the owner's**: no pull to the original's.
+- **Result**: `misfit` 0, `outline_p95` 0.5, `colour` 4.1, `rim` 0.8, `detail_ratio` 1.83, no pixel cleared by the import's rule.
+
 ## Files
 
 All below the ignored `local/steamwoven-ui/` of the main checkout, never in git:
@@ -246,7 +257,7 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
 | Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
 | Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
-| Quest items and curios, part 1 ([#6216](https://github.com/Simarglok/arcanum-steamwoven/issues/6216)) | 19: 17 drawn; the Golden Idol of Kree 9095 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)); the statue of the goddess Geshtianna 9124 not asked for, by the coordinator's decision, it keeps the original's picture | none; the title of the painting 9077 is not in the picture |
+| Quest items and curios, part 1 ([#6216](https://github.com/Simarglok/arcanum-steamwoven/issues/6216)) | 19: 17 drawn; the Golden Idol of Kree 9095 refused, made later from [the owner's own picture](#a-picture-the-owner-made-elsewhere) ([#6651](https://github.com/Simarglok/arcanum-steamwoven/issues/6651)); the statue of the goddess Geshtianna 9124 not asked for, by the coordinator's decision, it keeps the original's picture | none; the title of the painting 9077 is not in the picture |
 | Quest items and curios, part 2 ([#6217](https://github.com/Simarglok/arcanum-steamwoven/issues/6217)) | 18, all drawn | none; two worn grey rows on the matchbook 9173 stand for its words, which cannot be read at that slant |
 | Grenades and explosives ([#6218](https://github.com/Simarglok/arcanum-steamwoven/issues/6218)) | 15: 9119 by the pilot, 14 drawn; the ores 9061 and 9063 of #6212 drawn anew beside a grenade | none |
 | Heavy guns, part 2 ([#6215](https://github.com/Simarglok/arcanum-steamwoven/issues/6215)) | 20: both views of 213, 214, 216, 219 and 222 drawn, 218 and 221 drawn in the inventory view, worn 215, 217, 220 drawn, the other views from the twin | none |
