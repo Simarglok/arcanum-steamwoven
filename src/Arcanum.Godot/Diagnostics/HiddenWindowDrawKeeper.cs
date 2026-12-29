@@ -90,8 +90,8 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
     {
         // The engine drew this frame itself if the window could draw again by the time it reached its draw.
         if (EngineDraws) return;
-        // ARC-DEV-6652: with graphics resources left to release the engine draws the frame, without presenting it, although no window can draw or its
-        // render loop is off. A second draw here would end a FramePostDraw wait begun in the first one before any node had its next update.
+        // With graphics resources left to release the engine draws the frame, without presenting it, although no window can draw or its render loop is
+        // off. A second draw here would end a FramePostDraw wait begun in the first one before any node had its next update (ARC-DEV-6652).
         if (Engine.GetFramesDrawn() != _engineDraws) return;
         // No buffer swap: nothing is shown, but the viewports render and frame_post_draw fires.
         RenderingServer.ForceDraw(swapBuffers: false, frameStep: delta);

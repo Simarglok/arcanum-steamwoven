@@ -5,8 +5,8 @@ namespace Arcanum.TerrainViewer;
 public static partial class TerrainViewerSelfTest
 {
     /// <summary>
-    /// ARC-DEV-6652: a frame is drawn once while <see cref="HiddenWindowDrawKeeper"/> draws. A released texture makes the engine draw the frame itself although nothing is presented; a second draw of that frame ended a
-    /// FramePostDraw wait begun in the first before any node was updated, and the caller read the picture before its change.
+    /// A frame is drawn once while <see cref="HiddenWindowDrawKeeper"/> draws. A released texture makes the engine draw the frame itself although nothing is presented; a second draw of that frame ended a
+    /// FramePostDraw wait begun in the first before any node was updated, and the caller read the picture before its change (ARC-DEV-6652).
     /// </summary>
     private static async Task AssertOneDrawPerFrameAsync(Node host)
     {
