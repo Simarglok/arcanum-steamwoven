@@ -327,23 +327,26 @@ public partial class ViewerToolsApp
         Require(monitorAndFonts.Display.Monitor == two[1].Choice && Stored() == monitorAndFonts && Lines()[19] == "Monitor: DELL U2720Q", "Reset keeps the monitor: " + Lines()[19]);
         GD.Print("ARC-UI-5789 launcher monitors: one hidden, two listed, stored by Play, kept when taken away and by Reset");
 
-        // The window line: fullscreen by default, each choice shown and stored by Play, Reset gives fullscreen;
+        // The window line: the system's own fullscreen by default, each choice shown and stored by Play, Reset gives the default back;
         // an automated run's own window stays as it is. (ARC-UI-6650)
-        Require(Lines()[21] == "Window: Fullscreen", "fullscreen is the default: " + Lines()[21]);
+        string[] windowLines = ["Window: Fullscreen", "Window: Fullscreen (Windowed)", "Window: Windowed"];
+        var ownLine = windowLines[ViewerFullscreen.Line(LauncherDisplay.Default, OS.GetName())];
+        Require(Lines()[21] == ownLine, "fullscreen is the default: " + Lines()[21]);
         Require(_launcherPanel.WindowFocusForSelfTest() == ("Window0", nameof(RuleMode.Original)), "keys and the pad reach the line from the rules: " + _launcherPanel.WindowFocusForSelfTest());
-        _launcherPanel.PressWindowForSelfTest(fullscreen: false);
-        Require(Lines()[21] == "Window: Windowed", "the line shows the window: " + Lines()[21]);
-        _launcherPanel.ChooseForSelfTest(game);
-        await Play();
-        Require(Stored().Display.WindowMode == LauncherWindowMode.Windowed, "Play stored the window: " + Stored().Display);
-        await Start(true);
-        Require(Lines()[21] == "Window: Windowed", "a stored window is shown: " + Lines()[21]);
-        _launcherPanel.PressWindowForSelfTest(fullscreen: true);
-        Require(Lines()[21] == "Window: Fullscreen", "and is taken back: " + Lines()[21]);
-        _launcherPanel.PressWindowForSelfTest(fullscreen: false);
+        foreach (var (line, chosen) in new[] { (1, LauncherFullscreenKind.Borderless), (0, LauncherFullscreenKind.Exclusive), (2, LauncherFullscreenKind.Exclusive) })
+        {
+            _launcherPanel.PressWindowForSelfTest(line);
+            Require(Lines()[21] == windowLines[line], "the line shows the choice: " + Lines()[21]);
+            _launcherPanel.ChooseForSelfTest(game);
+            await Play();
+            Require(Stored().Display is { } display && display.Kind == chosen && display.WindowMode == (line == 2 ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen),
+                "Play stored the choice, and a window keeps the kind for F11: " + Stored().Display);
+            await Start(true);
+            Require(Lines()[21] == windowLines[line], "the stored choice is shown: " + Lines()[21]);
+        }
         _launcherPanel.ResetForSelfTest();
-        Require(Lines()[21] == "Window: Fullscreen" && Stored().Display.WindowMode == LauncherWindowMode.Fullscreen, "Reset gives fullscreen: " + Lines()[21]);
-        GD.Print("ARC-UI-6650 launcher window line: fullscreen by default, stored by Play, back with the line or Reset");
+        Require(Lines()[21] == ownLine && Stored().Display is { WindowMode: LauncherWindowMode.Fullscreen, Kind: null }, "Reset gives the default: " + Lines()[21]);
+        GD.Print("ARC-UI-6650 launcher window line: three choices shown and stored, the system's own fullscreen by default and after Reset");
 
         // ARC-UI-143, ARC-UI-2174: the HD lines on the launcher: defaults Off / Auto / Off, each choice saved at once in the settings file the
         // start reads (the one hd line), shown again by the next launcher, Custom's folder, and Reset leaving them alone. HD Off/On is one value.

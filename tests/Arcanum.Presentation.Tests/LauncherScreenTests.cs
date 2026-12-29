@@ -50,11 +50,12 @@ public sealed class LauncherScreenTests
         var windowed = stored with { Display = stored.Display with { WindowMode = LauncherWindowMode.Windowed } };
         var screen = new LauncherScreen(Read(windowed), GameFolderStartup.Resolve(windowed, Mac()), LauncherShowReason.Requested);
         Assert.AreEqual(LauncherWindowMode.Windowed, screen.Settings.Display.WindowMode);
-        screen.SetWindowMode(LauncherWindowMode.Fullscreen);
+        screen.SetWindowMode(LauncherWindowMode.Fullscreen, null);
         Assert.AreEqual(stored.Display, screen.Play()!.Display, "only the window mode changed");
-        screen.SetWindowMode(LauncherWindowMode.Windowed);
+        screen.SetWindowMode(LauncherWindowMode.Windowed, LauncherFullscreenKind.Exclusive);
         Assert.AreEqual(LauncherWindowMode.Windowed, screen.Play()!.Display.WindowMode);
-        Assert.AreEqual(LauncherWindowMode.Fullscreen, screen.Reset().Display.WindowMode);
+        Assert.AreEqual(LauncherFullscreenKind.Exclusive, screen.Play()!.Display.Kind, "the kind is kept for F11");
+        Assert.AreEqual(LauncherDisplay.Default, screen.Reset().Display);
         Assert.AreEqual(LauncherWindowMode.Fullscreen, screen.Settings.Display.WindowMode, "the line shows the reset choice");
     }
 

@@ -41,8 +41,8 @@ internal static class LauncherPanelProbes
     internal static void HdTextFontForSelfTest(this LauncherPanel self, HdTextFontChoice choice) => self._fonts.AskForSelfTest(screen => screen.SetHdTextFont(choice));
 
     /// <summary>A press of the button itself, as the mouse, a key and the pad give it. (ARC-UI-6650)</summary>
-    internal static void PressWindowForSelfTest(this LauncherPanel self, bool fullscreen)
-        => self._window.GetChildren().OfType<Button>().ElementAt(fullscreen ? 0 : 1).EmitSignal(BaseButton.SignalName.Pressed);
+    internal static void PressWindowForSelfTest(this LauncherPanel self, int line)
+        => self._window.GetChildren().OfType<Button>().ElementAt(line).EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>The names of the controls an arrow or the pad's cross reaches from the last rules button to the right and back. (ARC-UI-6650)</summary>
     internal static (string? There, string? Back) WindowFocusForSelfTest(this LauncherPanel self)

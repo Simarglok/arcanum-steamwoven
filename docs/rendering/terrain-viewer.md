@@ -258,8 +258,11 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **Screen** (ARC-UI-6535): with HD On the HD row has a list before the monitor's: "Full width" (the default) or
   "Original 4:3", saved at once as the settings line `hd screen`
   ([what it does](../ui/steamwoven-interface-trd.md#hd-with-the-originals-43-screen-arc-ui-6535)).
-- **Window** (ARC-UI-6650): "Fullscreen" (the default) or "Windowed", beside the rules. A press switches the window and stores the choice
-  at once, as F11 does. Escape outside a game only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
+- **Window** (ARC-UI-6650), beside the rules: "Fullscreen" (the engine's exclusive kind: the system's bars stay away), "Fullscreen
+  (Windowed)" (a window without borders over the whole screen, which lets the system's bars and overlays through) or "Windowed". A first
+  start and Reset take the system's own kind: Fullscreen on macOS, Fullscreen (Windowed) elsewhere. A press switches the window and stores
+  the choice at once, as F11 does, which goes between a window and the kind chosen last. The `display` object keeps the kind as
+  `fullscreenKind` (`exclusive`, `borderless`); a file without it, so every older one, means the system's own. Escape outside a game only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
   build stored "windowed" at that Escape too; such a file cannot be told from a wish, so the player chooses "Fullscreen" here once.
   The log names the window's mode, position, size, screen, scale and DPI at the start, at Play, at each switch, after a move to another
   monitor (`ARC-UI-2771 window mode …`, `ARC-UI-6650 window mode …`, `ARC-UI-5789 fullscreen again …`) and after a return from another program (`ARC-UI-6650 window back …`).
@@ -370,7 +373,7 @@ fit/reset, and resize. The initial view fits the complete diagnostic bounds
 with 32-pixel margins. Zoom is bounded to 0.125–8.0 with nearest 1/1024 fit
 rounding. The pan, zoom and actor controls are those of the mode (WORLD below,
 [area](area-viewer.md)). F11 toggles fullscreen and
-Escape leaves it without storing that (fullscreen is the platform's kind: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
+Escape leaves it without storing that (fullscreen is of the kind the launcher's window line chose, else the platform's own: on macOS the exclusive mode, so the Dock and the menu bar stay hidden, also at the
 screen edge; elsewhere the plain one, ARC-UI-2771; the choice of F11 and of the launcher's window line is stored as `display.window` of the launcher settings, and a first start without a
 settings file opens fullscreen; an automated run neither applies nor stores it). The resizable default is 1280x800.
 The smallest viewport of the bound is 528x400, and it holds in every viewport

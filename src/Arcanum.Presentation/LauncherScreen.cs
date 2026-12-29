@@ -143,8 +143,9 @@ public sealed class LauncherScreen
     /// <summary>ARC-UI-5789: the monitor the game opens on; Play stores it and moves the window there.</summary>
     public void SetMonitor(LauncherMonitor monitor) { Settings = Settings with { Display = Settings.Display with { Monitor = monitor } }; Notice = null; }
 
-    /// <summary>Fullscreen or a window, as the window line and F11 chose it; stored by the host at once. (ARC-UI-6650)</summary>
-    public void SetWindowMode(LauncherWindowMode mode) => Settings = Settings with { Display = Settings.Display with { WindowMode = mode } };
+    /// <summary>Fullscreen of either kind or a window, as the window line and F11 chose it; stored by the host at once. (ARC-UI-6650)</summary>
+    public void SetWindowMode(LauncherWindowMode mode, LauncherFullscreenKind? kind)
+        => Settings = Settings with { Display = Settings.Display with { WindowMode = mode, Kind = kind } };
 
     /// <summary>The settings to store and open: the ready folder with its source and identity, the rule mode, "show at start" and the debug mode;
     /// null (with the notice) when no ready folder is chosen.</summary>

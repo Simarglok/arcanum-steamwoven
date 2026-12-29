@@ -146,6 +146,7 @@ public partial class TerrainViewerApp
     private void OpenLauncher(LauncherScreen screen)
     {
         _launcher = screen;
+        screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
             _launcherPanel = new LauncherPanel(); AddChild(_launcherPanel);
@@ -164,7 +165,7 @@ public partial class TerrainViewerApp
             _launcherPanel.SkipStartupMoviesRequested += on => LauncherChange(launcher => launcher.SetSkipStartupMovies(on));
             _launcherPanel._fonts.Asked += LauncherChange;
             _launcherPanel.MonitorRequested += monitor => LauncherChange(launcher => launcher.SetMonitor(monitor));
-            _launcherPanel.FullscreenRequested += on => SwitchWindowMode(on);
+            _launcherPanel.WindowRequested += kind => SwitchWindowMode(kind is not null, kind);
             // ARC-UI-143: the HD lines, saved at once in the settings files.
             _launcherHd = new(_launcherPanel, LauncherHdPort());
             _launcherPanel.InstallRequested += LauncherInstallRequested;
@@ -275,7 +276,7 @@ public partial class TerrainViewerApp
         if (ViewerAutomatedStorage.Automated) return;
         var fullscreen = display.WindowMode == LauncherWindowMode.Fullscreen;
         ApplyMonitor(display.Monitor); // before the mode: fullscreen takes the monitor the window is on, and leaves back to that place
-        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen); // a move under way ends in fullscreen by itself
+        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen ? KindOf(display) : null); // a move under way ends in fullscreen by itself
         GD.Print($"ARC-UI-2771 window mode applied={(fullscreen ? "fullscreen" : "windowed")} {ViewerWindowMode.Describe(GetWindow())}");
     }
 
@@ -314,38 +315,40 @@ public partial class TerrainViewerApp
             if (left.IsCompleted) ViewerScreens.MoveTo(window, screen);
             GD.Print($"ARC-UI-5789 fullscreen move left={left.IsCompleted} after={Time.GetTicksMsec() - start}ms wanted={screen.Number + 1} now={window.CurrentScreen + 1} "
                      + $"window={window.Position}+{window.Size}");
-            ViewerWindowMode.Set(window, true);
+            ViewerWindowMode.Set(window, KindOf(_launcherSettings.Display));
             GD.Print($"ARC-UI-5789 fullscreen again {ViewerWindowMode.Describe(window)}");
         }
         catch (Exception error) when (error is not OperationCanceledException) { GD.PrintErr($"ARC-UI-5789 fullscreen move FAILED: {error.GetType().Name}: {error.Message}"); }
         finally { ViewerScreens.EndLeaveFullscreen(); _monitorMove = null; }
     }
 
-    /// <summary>ARC-UI-2771, ARC-UI-6650: F11 and the launcher's window line switch the window, and the choice is stored as the display at the next start.
+    /// <summary>ARC-UI-2771, ARC-UI-6650: F11 (between a window and the kind of fullscreen chosen last) and the launcher's window line switch the window, and the choice is stored as the display at the next start.
     /// An automated run stores nothing, and its launcher line leaves the window alone.</summary>
-    private void SwitchWindowMode(bool? fullscreen)
+    private void SwitchWindowMode(bool? fullscreen, LauncherFullscreenKind? chosen = null)
     {
         // ARC-UI-5789: the window is between two modes for a moment; the pressed button goes back to the choice that stands.
         if (_monitorMove is not null) { LauncherChange(_ => { }); return; }
         var window = GetWindow();
         var now = fullscreen ?? !ViewerWindowMode.IsFullscreen(window);
         var mode = now ? LauncherWindowMode.Fullscreen : LauncherWindowMode.Windowed;
-        if (_launcher is not null) LauncherChange(launcher => launcher.SetWindowMode(mode));
-        if (fullscreen is null || !ViewerAutomatedStorage.Automated) ViewerWindowMode.Set(window, now);
+        var display = _launcherSettings.Display with { WindowMode = mode, Kind = chosen ?? _launcherSettings.Display.Kind };
+        _launcherSettings = _launcherSettings with { Display = display }; // the choice of this run, also when the file refuses it
+        if (_launcher is not null) LauncherChange(launcher => launcher.SetWindowMode(mode, display.Kind));
+        if (fullscreen is null || !ViewerAutomatedStorage.Automated) ViewerWindowMode.Set(window, now ? KindOf(display) : null);
         if (ViewerAutomatedStorage.Automated || LauncherSettingsPath() is not { } path) return;
-        var display = _launcherSettings.Display with { WindowMode = mode };
         // The file is read again, so another run's stored folder, rules and flags are kept (one field changes).
         var saved = LauncherSettingsFile.Save(path, LauncherSettingsFile.Load(path).Settings with { Display = display });
         GD.Print($"ARC-UI-2771 window mode stored={(now ? "fullscreen" : "windowed")} save={saved} {ViewerWindowMode.Describe(window)}");
-        _launcherSettings = _launcherSettings with { Display = display }; // the choice of this run, also when the file refused it
     }
+
+    private static LauncherFullscreenKind KindOf(LauncherDisplay display) => ViewerFullscreen.Kind(display.Kind, OS.GetName());
 
     /// <summary>The game opens in fullscreen when that is the choice, also after an Escape. It never leaves fullscreen: a window the player made
     /// fullscreen with the system's own button stays so. (ARC-UI-6650)</summary>
     private void ReturnToFullscreen()
     {
         if (ViewerAutomatedStorage.Automated || _monitorMove is not null || _launcherSettings.Display.WindowMode != LauncherWindowMode.Fullscreen) return;
-        ViewerWindowMode.Set(GetWindow(), true);
+        if (!ViewerWindowMode.IsFullscreen(GetWindow())) ViewerWindowMode.Set(GetWindow(), KindOf(_launcherSettings.Display));
         GD.Print($"ARC-UI-6650 window mode for the game {ViewerWindowMode.Describe(GetWindow())}");
     }
 
@@ -353,7 +356,7 @@ public partial class TerrainViewerApp
     private void LeaveFullscreenForNow()
     {
         if (_monitorMove is not null) return;
-        ViewerWindowMode.Set(GetWindow(), false);
+        ViewerWindowMode.Set(GetWindow(), null);
         GD.Print($"ARC-UI-6650 window mode left with Escape, not stored {ViewerWindowMode.Describe(GetWindow())}");
     }
 
