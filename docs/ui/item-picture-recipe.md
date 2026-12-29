@@ -11,6 +11,8 @@ As in the original: a full-colour painted picture with the same light and materi
 Rules learned with the schematic drawings, all of them in the prompt template `tools/steamwoven_ui/prompts/item/`:
 
 - **Name the item first.** The name comes from the game; `words.json` holds a better `subject` and the `details` to keep where the name says too little. Look at every picture of the item before writing them. The tool refuses an item without a name.
+- **Examine the item in the game before drawing it**: the text a character says about it in the dialogs (`.dlg`), the text and the drawing of its schematic, and the pictures of its components. The owner refused the first rings because this was skipped: the bright field on the charged ring 2703 is a capacitor, and the signs on the ring 2702 are the letters G and B.
+- **Jewellery follows real pieces of the time** (about 1850 to 1900): collets with a wall, beaded rims, enamel over an engraved ground. Photos are only looked at; none goes into a request or into git.
 - **The material is seen in the strokes and in the surface.** Every kind of item has its sentence (scratches along a blade, rings with dark gaps, weave and folds). Words such as smooth, quiet or clean bring the plastic look back.
 - **Light and dark first, the surface second.** The first sheet of the pilot asked for strokes alone and came back blotched, one thick daub on every material. The template now asks for the original's large light and dark first, and for a surface weaker than it.
 - **Mail needs a sample, not words.** Two prompts that named round rings still gave knitted loops. Every item of the list `mail` in `words.json` now gets the reference `RINGS`, a piece of mail drawn by rule (`ring_sample`), and the first picture made with it has real rings. The list is made by eye: the census kind `armour-chain` also holds open nets and a jacket of straps, and the chain gloves are `gloves`.
@@ -91,7 +93,11 @@ The limits come from the 18 pictures of the pilot: `misfit` at most 0.1 %, `outl
 
 The owner refused invented letters on 2026-12-27. Writing on a label, letter or paper is real English, spelled correctly, from the game's own texts where it has them, with the maker the game names. The places of the lines, print or handwriting and their strength are those of the original.
 
-The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, and the ink takes the light of the paper and is worn in places; a line that loses more than a tenth of its ink at the edge of the label or beside the item is refused; one lost letter of a long line is not. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+The words are set after the painting with `tools/steamwoven_ui/item_lettering.py` in free-licensed fonts (SIL OFL 1.1, one Apache 2.0; `fetch` gets them into the ignored `item-fonts/`, their hashes are fixed in the tool). `clear` takes painted marks off, `letter` sets the lines: a `quad` lays them on a slanting label, a `Drum` bends them round a tin or a bottle ([below](#writing-on-a-round-side)), and the ink takes the light of the paper and is worn in places; a line that loses more than a tenth of its ink at the edge of the label or beside the item is refused; one lost letter of a long line is not. Check at 4x: spelling, no letter cut or at an edge, no seam where marks were taken off. Compare the strength at the size of the game: a heavy font looks darker than the original's marks, a thin one disappears.
+
+### Writing on a round side
+
+The owner sent back two tins whose words stood straight on a bent label (2026-12-28). A row of letters on a round side follows the arc of the rims at its height, and the letters get narrower towards the outline. `Drum(centre, radius, sag, lying)` does both: read a few points off the drawn rim or label edge above and below the words, `measure_sag` gives the two arcs from them, and the places of a line are those of the picture on the drum's axis. An upright tin seen from above has rows whose middle hangs lower; on a lying one (`lying=True`) the columns bow like its rings. Show the owner the row with the rim's arc laid beside it.
 
 `sheet --notes FILE.json` prints a line under an item, for example the text used.
 
@@ -169,7 +175,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6213/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6208/`, `archive/ARC-UI-6209/`, `archive/ARC-UI-6211/` (chemicals, materials and traps) and `archive/ARC-UI-6213/`, those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -194,9 +200,18 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Chain mail, part 1 ([#6191](https://github.com/Simarglok/arcanum-steamwoven/issues/6191)) | 20: 4 by the pilot, 7 drawn, 9 by rule or script; a second colour of the pilot's four, three more of the four magic ones | none |
 | Machine and gun parts ([#6209](https://github.com/Simarglok/arcanum-steamwoven/issues/6209)) | 28: the gear 9027 by the pilot, 25 drawn; the gun chassis 9045 and the broken flintlock 9117 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Gems, ores, essences ([#6212](https://github.com/Simarglok/arcanum-steamwoven/issues/6212)) | 19, all drawn; the essences 9187 and 9188 show the crystal ball 9082 | none |
+| Chemicals ([#6211](https://github.com/Simarglok/arcanum-steamwoven/issues/6211)) | 22, all drawn | Monroe's Cleaner 4027, Doolittle's Glyceride 4041, ammonia 4043, Nimm's tincture 4046, unknown compound 9170 |
+| Materials and traps ([#6210](https://github.com/Simarglok/arcanum-steamwoven/issues/6210)) | 20: 19 drawn; the Vendigrothian sheet metal 9169 shows the mithril 9058 | none |
 | Pistols ([#6201](https://github.com/Simarglok/arcanum-steamwoven/issues/6201)) | 26: the revolver 126 by the pilot (both views); 5 refused, 18 not asked for, the inventory 129 waits for 128, whose recolour it is | none |
 | Devices and keys ([#6213](https://github.com/Simarglok/arcanum-steamwoven/issues/6213)) | 17, all drawn; the key 6000 was in the pilot already and is drawn a second time | none |
 | Staffs ([#6208](https://github.com/Simarglok/arcanum-steamwoven/issues/6208)) | 16, all drawn: 8 staffs in both views | none |
+| Maces and hammers, part 1 ([#6202](https://github.com/Simarglok/arcanum-steamwoven/issues/6202)) | 16: 14 drawn, the worn 102 by script from the worn 101, the worn 109 from its twin | none |
+| Maces and hammers, part 2 ([#6203](https://github.com/Simarglok/arcanum-steamwoven/issues/6203)) | 15, all drawn | none |
+| Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Axes, part 1 ([#6205](https://github.com/Simarglok/arcanum-steamwoven/issues/6205)) | 15: 12 drawn, the inventory 85 by script from the inventory 81; the inventory 80 and the only picture of 84 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
+| Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
+| Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
+| Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
 
 Common to the first three groups:
 
@@ -258,6 +273,18 @@ Helmets, hats, glasses, boots, shields and gloves:
 - **The recolour rule leaves rainbow patches on polished metal** (2506 from 2505). There the light and shade came from the new picture and the colours, smoothed over about one unit, from the game's own picture.
 - **Matt leather**: hairs, pale seams and stitches off, the shine pulled to the original, then fine pores of about half a master pixel. Coarser grain passes the check too, but looks like wool.
 
+Maces, hammers and bows:
+
+- **Requests**: 59 for 55 pictures. **Moderation** refused 14: two of 31 maces and hammers (worn 102, 109), the second request for two more (worn 101, 114, where the first painting was repaired instead), and ten of 24 bows. A bow refused in one view passed in the other for 160, 163, 165 and 166; 161, 164 and 170 were refused in both.
+- **A bow seldom has a twin**: the worn 165 and the inventory 163 passed the limits; the inventory 160 (overlap 0.68) and 166 (0.83) did not.
+- **The worn 102 is the model of the worn 101** in the original, rusted and with studs of its own. A script of the task took the studs off the new 101, turned it, laid the rust of the new inventory 102 along the rod and set the studs again. The owner refused its first handle, which was not the rusted iron of the inventory view.
+- **Studs are raised half-balls, not pits** (101, 102): dark and light dots of the original read both ways. Look at the side of the light before writing the words, and say "raised round studs, lit at the upper left".
+- **A handle goes into the head**: the first worn 105 looked like two things laid side by side (owner). Name the joint and the shade the head throws on the handle.
+- **Handles come out too thick.** Trim them to the original's width along their whole length and fade the trim out at both ends; a trim between two fixed rows leaves a step, and one of them cut a ring.
+- **Turns of cord and wire have a slope**: say which side is higher, count the turns and look at both views side by side.
+- **The string of a bow** comes thick, wavy or coloured by the rim repair. A script draws it anew as one thin straight cord between the original's two end points; the rim repair then works on the body alone.
+- **Wood is not fur**: the painter's short strokes on limbs were calmed to the broad light, and a few long uneven grain lines were laid along the curve of the limb.
+
 Machine and gun parts, gems and ores:
 
 - **Requests**: 45, one of them cut off by the limit; four parts and ten stones were asked for more than once.
@@ -269,6 +296,19 @@ Machine and gun parts, gems and ores:
 - **Do not smooth facets by script**: medians and tone pulls made for hair strokes also blurred the edges. A script of the task reduces the painter's result once (Lanczos, a light sharpening) and moves the tone only in fields of more than a unit; an edge is then one or two master pixels wide.
 - **Show a small picture as it is**: a master stretched four or five times on the sheet looks soft though it is not. The sheet shows the original, the master at a whole 3x without smoothing and the painter's result at full size.
 - **Steps of the original on top of a stone** (9149, 9178, 9180) are pixels: the painter makes a small slab of them; cut it to an even curve.
+
+Chemicals, materials and traps:
+
+- **Requests**: 46 for 41 pictures, five of them for two or four pictures on one sheet; moderation refused none, the acids, the nitroglycerin and the traps included. Every prompt began by saying that it is one prop of a fantasy game, painted as a still life. Eleven pictures were asked for more than once.
+- **Learn the thing before the words**: the texts of the game (dialogues, `schematic_text.mes`, the drawing of the schematic) named the copper coil of the acid 4020, the museum's fake pelt 9072 and the mithril 9058, which the pixels alone do not tell.
+- **Ribs on a brown cylinder are pressed tin, not hoops**: the stearic acid 9115 was drawn as a wooden keg and the owner sent it back as a tin can. Where the pixels leave the material open, a chemical of this age comes in a tin; an accepted can (4043) as a reference showed the painter the metal.
+- **One view for the whole vessel**: rim, surface of the liquid, its foot, label and writing are seen from the same height. The owner sent back an electrolyte 4025 whose rim was seen from the side, and words that ran straight across a round tin. A blank label bends too (9185). The sheet shows the arc of the rim beside the arc of the words.
+- **The sentence of a surface is copied into the picture**: "coarse uneven stitches" in the sentence for leather gave stitches to straps that have none (9053). An item that differs gets a surface sentence of its own.
+- **Marks of a worn pattern need the pattern**: the gold dashes of the jar 9101, painted one by one, gave a fish and a plus sign. The words that passed name one worn vine, of which only pieces still shine, at the places of the marks.
+- **A white patch in ore is a crystal face**: say that light runs over it from white to grey, with fine growth lines and a dark side face; "white faces" gave scraps of paper (9061).
+- **Two states of one thing share their pixels**: the full trap 9070 is the empty 9069 outside the rabbit and its shadow, taken over by a script of the task.
+- **The black edge pixels are left out, not painted as metal**: look at every master on a light ground as well. On the trap springer 9019 the painter kept the edge as a dark band. Recolouring it made the parts fat and cut its rings at the frame; making it transparent was right.
+- **Lines finer than two master pixels turn into a chequer** on a slanting edge: the five plates of 9028 became two. Windings and layers set by a script are drawn several times finer and averaged.
 
 Pistols:
 
@@ -288,3 +328,25 @@ Devices, keys and staffs:
 - **A shaft made straight leaves the outline**: the pixel steps of a leaning shaft are wide, and the pack import refuses a picture with more than 1 % of its ink farther than one original pixel from the outline. The straightened 261 had 1.1 %; its faint edge was trimmed. Measure this before the sheet.
 - **Look what is installed first**: a pilot picture stays in the group's list as `draw`. Compare the list with `interface/items/pictures/` of the pack before the first request; the dry run of the install found the key 6000 too late.
 - **Both views together**: the worn staff was asked for with the accepted inventory picture beside it, and wood, metal and number of rings matched in all eight.
+
+Axes:
+
+- **Requests**: 31, one a picture. **Moderation** refused three, all in the inventory view: 80, 84 and 85. The worn 80 and 85 passed; 84 has no other view.
+- **The refused 85 is the drawing of 81** in the original, a little smaller and with rust. It was made by a script of the task: the new 81 moved onto the outline of 85, rust, grey wood and light from the original. A picture made this way is resampled and comes out softer than its neighbours; sharpen it before the sheet. For 80 the outlines of the two views are 1.68 units apart (limit 1.25), so it was not made.
+- **A schematic can name another axe as the base**: 88 and 89 are built from the axe 84, but the originals of 88, 89 and 90 show other axes. The original is the measure. The workshop picture of 86 shows the axe 91.
+- **The painter adds age that is not there**: small pits, chips along the edge and torn bites in dark plates. Take them out by script where the original is plain; keep the nicks it has (three on 86) and cut a nick that came out as a smudge as a small sharp notch.
+- **Liquid behind glass** (88) came as glowing embers. It is one clear dark body with a level, a calm lighter place and a dark edge, the same in both views.
+- **A pull to the original's colour drags its black rim along** as dark beads on a pale edge (94), and a wide soft light washes the grain of leather away (91): repair the edge and the grain after the pull, not before it.
+- **Look at the outline on a light ground too**: pinholes and thin green loops at the grip of the worn 95 could not be seen on the dark sheet.
+- **One material in both views**: the cord of the inventory 93 came plaited, that of the worn one twisted; its nine turns were shaded again by script.
+
+Rings and amulets:
+
+- **Requests**: 43 in three rounds. **Moderation** refused none.
+- **A stone keeps the original's colour.** The owner first asked for real gem colours, but in the end chose the original's colour for almost every stone (2705, 2707, 2714, 2824). A script of the task takes the colour as a function of the light from the original's own stone and pulls the mean light to it; the difference of a facet to its neighbours is put back, so the cut stays sharp. Compare the mean and the brightest colour of each stone with the original before the sheet.
+- **Fields and letters on a bent band lie on its surface.** Letters set by a flat quad look printed towards the viewer (2702, refused twice). A script of the task lays a grid on the band (its upper and lower edge, the angle round it), puts equal shields at equal angles and draws rims and letters as a relief on that grid, with the walls and shadows the turn shows. The painter then paints the empty shields after this layout, and the letters are set last on the same grid.
+- **A single pixel at the edge is not a part**: the painter made small blocks of them (2703, 2710, 2714); they are taken off at the full size.
+- **Say which part stays when a frame goes**: the plates of 2703 stand on the band as a raised block with its own thickness, bright upper left edge and shadow.
+- **The sixteen medallions 2805 to 2820 are one setting**: one painted frame, one painted enamel, and the accepted signs of the college tabs, laid over the original's dark pixels by a script of the task. Their chains are whole links where the original has loose pixels, so 3.9 % of the shape misses the outline check on purpose; the owner accepted it with the number on the sheet. The upright of the fire sign 2808 is one pixel thin in the original and stays so.
+- **Chains are built from whole links** along the line of the original; a painted chain comes back in fragments (2821, 2822). Check that a loop is closed at the frame.
+- **The glow of 2825** is light whose opacity is the brightness of the original's patch, as with the charged swords, so it misses the outline check on purpose.
