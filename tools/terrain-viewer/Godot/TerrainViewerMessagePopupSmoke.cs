@@ -21,8 +21,8 @@ public partial class ViewerToolsApp
         try
         {
             Require(_interfaceWindows.Bar.Hidden && !Up(), "the bar hidden and no popup before a message");
-            ClearLevelMessages();
             await FreeVoicesAsync();
+            ClearLevelMessages();
             var played = _interfaceSoundsPlayed;
             PostMessage(AreaLevelMessages.Encumbrance(1, texts), "smoke message");
             await frames(3);

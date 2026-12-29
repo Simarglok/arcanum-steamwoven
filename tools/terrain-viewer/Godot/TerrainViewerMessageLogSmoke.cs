@@ -45,8 +45,8 @@ public partial class ViewerToolsApp
         var texts = LevelTexts(TimeSpan.FromSeconds(60)) ?? AreaLevelTexts.None;
         string Line(int level) => texts.Text(AreaLevelTexts.CritterPath, AreaLevelMessages.EncumbranceMessage + level)
             ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: critter.mes line {AreaLevelMessages.EncumbranceMessage + level} missing");
-        ClearLevelMessages();
         await FreeVoicesAsync(3);
+        ClearLevelMessages();
         var played = _interfaceSoundsPlayed;
         foreach (var level in new[] { 1, 2, 3 }) PostMessage(AreaLevelMessages.Encumbrance(level, texts), "smoke message");
         await Frames(1);
