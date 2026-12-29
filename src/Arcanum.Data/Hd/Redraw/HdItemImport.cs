@@ -48,7 +48,7 @@ public sealed record HdItemBuild(IReadOnlyList<HdBuiltItem> Items, IReadOnlyList
 
 /// <summary>
 /// Checks the redraws of item pictures against the originals the game holds and makes them ready for the pack. A picture is taken as it is, with its own alpha (the entry is <c>masked</c>);
-/// only what the masked rule refuses (ink farther than one original pixel from the original's outline) is cleared, and a picture that loses more than <see cref="MostCut"/> of its ink that way is refused.
+/// only what the masked rule refuses (ink farther than one original pixel from the original's outline) is cleared. Refused is a picture that loses more than <see cref="MostCut"/> of its ink that way, and one where the clearing would show as a step (<see cref="LongestStep"/>, ARC-UI-6635).
 /// </summary>
 public static class HdItemImport
 {
@@ -73,6 +73,12 @@ public static class HdItemImport
             var (ink, cut) = HdAlphaCheck.CutToMasked(rgba, original.Rgba, original.Width, original.Height, plan.Scale);
             if (ink == 0) { problems.Add($"{label}: the picture is empty"); continue; }
             if (cut > ink * MostCut) { problems.Add($"{label}: {cut} of {ink} pixels lie outside the original's outline: another picture, or badly registered"); continue; }
+            var step = LongestStep(picture.Rgba, rgba, width, height);
+            if (step.Length >= plan.Scale)
+            {
+                problems.Add($"{label}: the cut at the original's outline would leave a step of {step.Length} picture pixels at original pixel {step.X / plan.Scale},{step.Y / plan.Scale}; bring the edge inside (item_batch.py edge)");
+                continue;
+            }
             var made = new HdBuiltItem(path, original, rgba, cut);
             // Two names of one file are one entry: the pack's key is the file's content.
             if (keys.TryGetValue((original.Identity.PayloadSha256, original.Palette), out var first))
@@ -85,5 +91,38 @@ public static class HdItemImport
             built.Add(made);
         }
         return new(built, problems, notes);
+    }
+
+    /// <summary>The longest patch of cleared ink the eye can miss: connected pixels (8 neighbours) at least half opaque in <paramref name="before"/> and gone in <paramref name="after"/>. The length is the
+    /// longer side of its bounding box in picture pixels, 0 without such a patch; the place is the middle of the box. The clearing follows the original's pixels, so a patch one of them long is a stair in a
+    /// slanted edge or a blunt end on a thin tip; fainter ink and single pixels go unseen. (ARC-UI-6635)</summary>
+    internal static (int Length, int X, int Y) LongestStep(ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, int width, int height)
+    {
+        var gone = new bool[width * height];
+        for (var i = 0; i < gone.Length; i++) gone[i] = before[i * 4 + 3] >= 128 && after[i * 4 + 3] == 0;
+        var longest = (Length: 0, X: 0, Y: 0);
+        var open = new Stack<int>();
+        for (var start = 0; start < gone.Length; start++)
+        {
+            if (!gone[start]) continue;
+            gone[start] = false;
+            open.Push(start);
+            int left = width, right = -1, top = height, bottom = -1;
+            while (open.TryPop(out var at))
+            {
+                int x = at % width, y = at / width;
+                (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
+                for (var ny = Math.Max(y - 1, 0); ny <= Math.Min(y + 1, height - 1); ny++)
+                for (var nx = Math.Max(x - 1, 0); nx <= Math.Min(x + 1, width - 1); nx++)
+                {
+                    if (!gone[ny * width + nx]) continue;
+                    gone[ny * width + nx] = false;
+                    open.Push(ny * width + nx);
+                }
+            }
+            var length = Math.Max(right - left, bottom - top) + 1;
+            if (length > longest.Length) longest = (length, (left + right) / 2, (top + bottom) / 2);
+        }
+        return longest;
     }
 }
