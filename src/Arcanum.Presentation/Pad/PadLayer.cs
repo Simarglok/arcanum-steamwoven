@@ -112,6 +112,9 @@ public interface IPadPage
 
     void Do(string action, string? focus);
 
+    /// <summary>The page came on top: it opened, or what lay over it is gone.</summary>
+    void OnTop() { }
+
     /// <summary>The word of a row now; the layer's own unless the action changes with the focus.</summary>
     string Word(PromptEntry row, string? focus) => row.Text;
 

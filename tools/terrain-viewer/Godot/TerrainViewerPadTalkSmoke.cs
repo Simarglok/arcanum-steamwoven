@@ -43,7 +43,11 @@ public partial class ViewerToolsApp
                 RequirePadTalk(look, require);
                 await mouse();
                 require(!drawn() && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: with the mouse the original's band and bubble stand there");
-                await shift(); await press(JoyButton.LeftStick);
+                var unanswered = conversation!.Turn;
+                await press(JoyButton.A);
+                require(_pad.Plays && ConversationOpen && conversation.Turn == unanswered && conversation.Phase == DialogConversationPhase.AwaitingSelection, $"{look}: the A that takes the pad in hand gives no answer");
+                RequirePadTalk(look + ", taken in hand with A", require);
+                await mouse(); await shift(); await press(JoyButton.LeftStick);
                 RequirePadTalk(look + ", again with the pad", require);
                 OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
                 require(MainMenuOpen && _pad.Layers.Top is PadMenuPage && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");

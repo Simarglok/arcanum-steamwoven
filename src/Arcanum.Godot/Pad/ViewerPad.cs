@@ -2,6 +2,8 @@ using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Scripting.Dialog;
+using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
 
@@ -122,8 +124,10 @@ internal sealed class ViewerPad
         : !Plays ? intent with { Settings = false, Confirm = intent.Confirm && !OnlyWakes } // the press that takes the pad in hand
         : !Layers.LeavesInputToOriginal ? null : intent with { Settings = false, Cancel = intent.Cancel && !Layers.TakesBack };
 
-    // The mouse or a key is in hand and the box on screen asks for something that would be lost: A by habit is no answer, it only takes the pad in hand.
-    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && _menu.Question is { FirstLoses: true };
+    // The mouse or a key is in hand and the box on screen asks for something that would be lost, or a talk waits for an answer: A by habit is no answer, it only
+    // takes the pad in hand.
+    private bool OnlyWakes => !Plays && Controllers.Settings.Pad == PadScheme.Direct && (_menu.Question is { } question ? question.FirstLoses : TalkWaits);
+    private bool TalkWaits => Screen == PadPages.Of(InterfaceMode.Dialog) && _client.Talk is { IsOpen: true, Conversation.Phase: DialogConversationPhase.AwaitingSelection };
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
     internal int[]? _hostPadsForSelfTest;
