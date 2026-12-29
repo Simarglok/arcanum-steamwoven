@@ -80,7 +80,15 @@
   "curio-leather": "thick old leather with a visible cut edge, fine pores, small creases and rubbed corners, dull; straps lie on the leather with their own small shadow; buckles are cold worn steel with thickness. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
   "old-boot": "old worn smooth-grained calf leather of a real antique boot, dry and dusty, plainly leather and not cloth: a firm closed skin with fine irregular cracks that run across every bend, sharp creases, scuffs and small abrasions; it still has a low dull sheen, a soft broken pale highlight where the ORIGINAL is light, interrupted by cracks and scuffs. Never woven, never fibrous, no denim, no suede, no felt, no even speckle or sprinkled dots over the surface, no rust-coloured spots; never wet, never oiled, no glossy smooth plastic, rubber or vinyl. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
   "dry-vine": "dry dead wood and bark, matt, brittle and rough: knots, stubs, splits and peeling bark drawn one by one. Never a rope from a ropewalk, never even laid strands, never a steel cable, no shine, no fur. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
-  "curio-bone": "old dry bone from a museum shelf: matt, finely porous, with thin sutures, hairline cracks and warm brown age stains; clean and dry. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament."
+  "curio-bone": "old dry bone from a museum shelf: matt, finely porous, with thin sutures, hairline cracks and warm brown age stains; clean and dry. No long hair-like polishing strokes, no blurred white cloud, no plastic, no glow, no added rivets, seams, studs, gold lines or ornament.",
+  "grenade-dark": "dark cast iron and blackened steel with a visible thickness, never a black hole: every part and edge can be told from the next by a dark grey plane, a thin worn edge or a small crisp light; fine cast grain, tiny pits and cloudy mottling in short broken marks; no long hair-like polishing strokes, no mirror, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament.",
+  "grenade-tin": "old tinplate and polished steel: broad crisp lights with a clear border, nearly white where the ORIGINAL is white, cool lilac-grey shade and nearly black reflections beside them; faint small dents, specks of tarnish; no long hair-like polishing strokes, no mirror, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament.",
+  "grenade-rust": "old iron covered with matt brown rust, mottled dark and light brown, fine grain and small pits, a few rubbed spots of duller metal; crisp edges in spite of the rust; no orange paint, no flakes; no long hair-like polishing strokes, no mirror, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament.",
+  "grenade-brass": "warm orange-brown brass and copper with crisp pale yellow lights with a clear border, small dents, brown tarnish in the corners; grey wire is round, whole and has its own small shadow; no long hair-like polishing strokes, no mirror, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament.",
+  "grenade-glass": "glass is clear and hard: one looks through it, its edges are sharp and dark, its lights are narrow and crisp; brass is worn ochre with small bright corners, iron is dark grey with a thin worn edge; no long hair-like polishing strokes, no mirror, no plastic, no blurred white cloud, no added rivets, letters, scrolls or ornament.",
+  "gift-paper": "thick matt wrapping paper, olive yellow, with a fine paper grain, faint soft creases and folded edges; satin ribbon with crisp folds, thin edges and deep soft shadows between the loops; nothing of metal, no gold line along an edge.",
+  "dynamite": "the sticks are rolled in matt waxed red paper with fine wrinkles, small rubbed pale specks and cloudy small changes of red; the string and the cord are twisted fibre, every turn with its own tiny shadow; nothing shines like plastic.",
+  "old-wood-box": "old bare brown wood, dry and matt, with long fine grain along each board, small splits and rubbed pale corners, never short pale hairs; the iron parts are dark grey with a thin worn edge."
  },
  "kinds": {
   "sword": {
@@ -3286,20 +3294,77 @@
    "subject": "a tall carved gravestone of an ancient cult, dark grey stone",
    "details": "a tall upright monument seen straight from the front. On top a wavy crest with one round upright knob in the middle and two rounded shoulders, hollow and dark inside its raised border; at the left and at the right one curved horn that rises outside the arch, open to the inside, and lower down at each side a drooping leaf-like lobe with a raised border; all these belong to the same slab. The arch: a round-headed door frame of twenty-six small square blocks, nine in the left column, eight round the arch, nine in the right column, each block with a raised border and a deep dark square niche. Inside the arch a deep smooth panel, its right side and top in black shade; on it a round wheel in raised relief: a thick round rim, eight thin straight spokes and between them fine worn curls; below it a frame with a flat top and slanting shoulders like a small door, and in it a tall panel with interlaced carving: thin raised bands that knot and weave, with a small worn round shape in the upper middle, left and right alike, pale rosy-grey lights on the bands. Below a concave base with two rows of raised interlaced knots, a smooth ledge above it; at both sides a lower stepped plinth, dark at the left, pale grey-cream rough stone at the right; at the bottom a row of seven plain square stones. The carving is ornament only: no letters, no names, no dates, no words.",
    "surface": "curio-stone"
+  },
+  "inventory:i_time_bomb.art": {
+   "subject": "a wrapped gift box with a big red bow, the \"Gift for Mrs. Regina Halster\" of the game (the game shows its Time Bomb with the same picture), a fantasy game prop",
+   "details": "the box stands on its lower corner edge, seen from above: a flat top in light olive yellow paper, the left side in darker olive paper with faint slanting creases, the right side in full shadow, nearly black, yet still a paper side: a very dark olive brown in which the folded edge, the lower edge and a faint fold can just be told. It is one plain wrapped cube without a lid, step or ledge: each side is one flat sheet from the top edge to the bottom, every upright edge of the outline is one straight line that slants inwards to the bottom. One flat red ribbon runs from the bow to the left over the edge and down the left side, growing dark red below; a second one runs to the right and down the dark side, nearly lost in shadow, with one small red light low on it. On top a full satin bow: about six loops standing up in a fan, bright red outside, black-red inside the loops, a knot in the middle, a tail over the front right edge. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "gift-paper"
+  },
+  "inventory:i_knock_out_gas.art": {
+   "subject": "a Knock Out Gas Grenade: a round dark iron flask with two short necks, a fantasy game prop",
+   "details": "a full round ball of blackened iron; one large round light at the upper left, white in its middle and falling off through grey to near black, its border lying on fine cast grain; a hardly seen thin seam round the ball at the lower side with a few tiny rivet lights only where SOFT shows them; at the top a short broad neck with upright ribs, dark brown iron, cut by the upper border of the picture; at the bottom a like neck, a little narrower, with ribs; the lower right of the ball nearly black but still iron. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-dark"
+  },
+  "inventory:i_smoke_grenade.art": {
+   "subject": "a Smoke Grenade: a tin can with a domed lid on a thin steel rod, a fantasy game prop",
+   "details": "an upright can of polished tinplate with a low domed lid, a thin flat rim that sticks out a little on both sides under the lid, and a thin dark lower rim; its left third one broad white light, then a narrow lilac shade, a thin pinkish brown reflection in the middle, a nearly black band, a cool blue-grey light near the right edge; the lid pale pinkish grey at the left, dark at the right with a small flat knob; below the can a thin round steel rod with a pale narrow light, ending in a slightly wider dark ring with ribs. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-tin"
+  },
+  "inventory:i_concussion_grenade.art": {
+   "subject": "a Concussion Grenade: a short round block of rusty cast iron with round iron studs, on a thin rod, a fantasy game prop",
+   "details": "an upright round block, a little wider at its upper and lower rim, a flat dark cap on top; on the front two round iron studs, one above the other, each a dome that stands out, with a small pale light on it and a dark ring of shadow round it; at each side two more such domes seen from their side, standing out of the outline, the lower ones with a paler grey light; below a thin straight brown iron rod with a small wider knob at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-rust"
+  },
+  "inventory:i_mustard_gas_grenade.art": {
+   "subject": "a Mustard Gas Grenade: a round ball of rusty iron with short ribbed iron caps all round, a fantasy game prop",
+   "details": "a ball of brown rusty iron, seen a little from above, with a thin dark seam round its middle and a broad pale pinkish light above the seam at the left; two short round ribbed caps of dark grey iron on its front, one at the upper right, one at the lower left, and a third hardly seen in the shadow at the lower right: each stands out like a little knob, with a grey light at its upper left; round the outline eight more such caps seen from their side: top, upper right, left, right, lower right, lower left two, bottom; the ones at the top and at the lower left with a nearly white light. They are blunt caps, no spikes. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-rust"
+  },
+  "inventory:i_flash_grenade01.art": {
+   "subject": "a Flash Grenade: a bundle of short brass tubes tied with grey wire, with a bent copper cord on top, a fantasy game prop",
+   "details": "two upright round brass tubes side by side in front, between them a narrow nearly black gap in which others stand behind; the left tube orange at its left edge and pale yellow in its middle, the right tube with a white light on its middle and brown at its right edge; flat orange rims at the top, pale rims at the bottom, short dark feet under them; three thin turns of grey wire run level round both tubes, one above, two below, dipping into the gap; on top nothing but thin copper cord, each strand no thicker than one square of the ORIGINAL: one strand rises from the left tube and bends in an arch to the left and hangs down there to a short pale grey end; a second thin strand leans across under the arch; at the right a small upright loop of the same thin brown cord. No cap, socket, knob or thick pipe among the strands: the dark squares beside them are only their dark edge. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-brass"
+  },
+  "inventory:i_stun_grenade.art": {
+   "subject": "a Stun Grenade: an egg-shaped can of polished steel plates round a dark core, a fantasy game prop",
+   "details": "three curved upright shells of polished steel, like the segments of an orange, stand round an upright dark iron core: a wide shell at the left and a wide one at the right, each one bent sheet of bare mirror-bright steel, rounded like the side of an egg: the white is a broad reflected light on metal, not white paint, cloth, leather or porcelain; it runs out to the outline into a narrow soft grey reflection and into a cool blue-grey one at the lower end, with a few hard-edged thin grey reflections that follow the curve and two small dents; there is no frame, border strip or raised rim round a shell, only the thin cut edge of the sheet beside the core; the third, narrow and grey, stands in the middle left in front of the core; the core is a dark round rod, nearly black with a blue-grey light; two small copper pins join the shells to the core, one high, one low, on the right of the core; flat dark ends at the top and at the bottom; from the top of the core a thin copper cord bends in an arch to the left and ends in a short brown end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-tin"
+  },
+  "inventory:i_hallucination_grenade.art": {
+   "subject": "a Hallucination Grenade: a small lantern-like can of green glass with brass caps on a thin rod, a fantasy game prop",
+   "details": "an upright round can: dark bottle-green glass at the left, in the middle and at the right; two upright round steel tubes stand before it, the left one with a bright narrow light, the right one dull grey; at the top and at the bottom a row of three small ribbed brass caps, ochre, the middle ones brightest; a thin dark rim above and below them; on top a small pale steel knob; below the can a thin brown iron rod that ends in a short ribbed iron foot, dark with one pale light. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-glass"
+  },
+  "inventory:i_electrocution_grenade.art": {
+   "subject": "an Electrocution Grenade: a dark iron ball with seven short metal rods all round, small grey wires between them, on a ribbed handle, a fantasy game prop",
+   "details": "the make of every part comes from DRAWING, its place from the ORIGINAL. A ball of dark grey iron with a soft grey light at its upper left. Seven rods stand out from it: one straight up, two to the left (one slanting up, one nearly level), one to the lower left, one to the lower right, two to the right (one slanting up, one a little down). Every rod sits in a thick dark square-edged collar on the ball, wider than the rod; the rods are stout round bars of dark steel, about two squares of the ORIGINAL thick; each ends in a small arrow-shaped tip of brown brass at the place of the brown squares in the ORIGINAL; the lower right rod is short, its tip close to the handle. Beside the rods short thin whole pieces of light grey wire, each bent like a hook or a small loop and joined at both ends to the ball or to a rod, seven of them: right of the top rod, a small loop near its foot; above the upper left rod, a short bow from the rod to the ball; from the ball level to the left and down to the left rod; from the ball under the left rod to the lower left rod; from the upper right rod straight down and back to the ball; from the right rod down and back to the ball; from the handle under the ball to the lower right rod. Round wire with open ground inside every loop, no flat brackets, no square plates. The handle, upright, in the middle, with the length and the width of the ORIGINAL and the make of DRAWING: a stepped collar under the ball, a narrow brown neck, then a thicker brown part with rings and ribs, two light bands round it, and at the lower end a rounded end with a small round open eye. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-dark"
+  },
+  "inventory:i_paralysis_grenade.art": {
+   "subject": "a Paralysis Grenade: two thin glass tubes held on a copper rod with a dark ball on top, a fantasy game prop",
+   "details": "a thin upright copper-brown rod in the middle, on its top a round nearly black iron ball with one small white light; left and right of the rod an upright thin glass tube, clear and pale grey, held by a cap and two rings, its lower part filled with a pale pink liquid whose level surface is seen; a small brown cross-piece joins them to the rod in the middle; open ground between tube and rod only where the ORIGINAL shows it; below, two short brown arms run together into a round handle of brown metal in ribbed rings, which gets narrower to the lower end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-glass"
+  },
+  "inventory:i_plastique.art": {
+   "subject": "the item named Plastique: a dark can with a stepped lid on a thin rod, with one small green and one small red light, a fantasy game prop",
+   "details": "an upright round can of nearly black metal and dark smoked glass, with a stepped conical lid of grey iron on top, each step a thin ring with a light; in the upper half of the can a soft-edged small sea-green round lamp, below it a slightly larger round lamp of dull copper red, both behind the dark glass; a wide flat rim at the bottom with a pale light on its left half; below a thin dark round rod with a small knob at its end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "grenade-dark"
+  },
+  "inventory:i_detonator.art": {
+   "subject": "the item named Detonator: a small open wooden box with an iron handle, a fantasy game prop",
+   "details": "a long shallow box of old brown boards seen from above at a slant, its near end at the lower left cut to a blunt point like the end of a boat, the long right side of two boards with a dark joint between them; a pale worn upper edge all round; inside it brown boards in shade, a dark iron lever that leans from the middle to the upper right, a small brass spot at its foot, a second dark iron part at the far end; at the far end a square bow handle bent from one thin even bar of dark rusty iron, its top bar one straight line that slopes a little down to the right, two upright ends of the same thickness, open, the ground seen through it; no sleeve, block, lug or thicker place on the bar, the steps of the ORIGINAL there are only its slope; at the right a short pale grey end of wire that sticks out. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "old-wood-box"
+  },
+  "inventory:i_dynamite.art": {
+   "subject": "the item named Dynamite: a bundle of red paper sticks tied with white string, a fantasy game prop",
+   "details": "a thin red stick at the left and a thick one at the right, a third hidden behind them, a deep dark gap between them; flat ends at the top, slightly worn edge at the bottom right; two or three turns of thin whitish twisted string run round the middle of the bundle, bending down over the thick stick and tied at the right edge; from the tops of the sticks three short brown twisted cords meet above the bundle, and one long twisted cord goes from there in an arch to the right and hangs down at the right to a free end. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "dynamite"
+  },
+  "inventory:i_molitov.art": {
+   "subject": "the item named Molotov Cocktail: an old amber glass bottle with a strip of white rag in its neck, a fantasy game prop",
+   "details": "the bottle lies at a slant, its foot at the lower left, its neck at the upper right; clear amber glass: one looks through it, the far wall and the thick foot are seen as dark brown and red-brown shapes; golden brown liquid fills the lower part, its level surface seen as a clear border at the shoulder; two long crisp white-yellow lights along the body, a yellow light on the shoulder; a slim neck with a thick glass lip; a strip of thin white cloth, twisted and frayed, comes out of the lip and hangs straight down at the right in two ends, a long one and a short one. Count the parts in SOFT: every small part and light of it is painted at its place, and none is added.",
+   "surface": "glass"
   }
  },
- "workshop_pictures_of_other_items": [
-  60,
-  61,
-  62,
-  65,
-  68,
-  72,
-  73,
-  79,
-  86,
-  140,
-  160,
-  161
- ]
+ "workshop_pictures_of_other_items": [60, 61, 62, 65, 68, 72, 73, 79, 86, 140, 160, 161]
 }
