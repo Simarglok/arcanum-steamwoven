@@ -31,30 +31,42 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      - name: Find an exported game of this source
+        id: exported
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: exported
+          key: windows-game-${{ hashFiles('src/**', 'Directory.*.props', '.github/workflows/windows-window.yml') }}
       - name: Install Godot
+        if: steps.exported.outputs.cache-hit != 'true'
         run: |
           cd "$RUNNER_TEMP"
           base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
-          curl -sSfL --retry 3 -o godot.zip $base/Godot_v4.7.2-stable_mono_win64.zip &
+          curl -sSfL --retry 3 -o godot.zip $base/Godot_v4.7.2-stable_mono_win64.zip
           curl -sSfL --retry 3 -o templates.zip $base/Godot_v4.7.2-stable_mono_export_templates.tpz
-          wait $!
           echo "a2a48473a7414c5f19fab690518caebb738c09ef9601f6bd2388676a7f53b3c0  godot.zip" | sha256sum -c -
           echo "92f8681e349ef1f90891b792da95e3b2b0bd1ed610b78018c58feb2d87e15a9d  templates.zip" | sha256sum -c -
           7z x -y -bso0 godot.zip && mv Godot_v4.7.2-stable_mono_win64 godot
           7z x -y -bso0 templates.zip 'templates/windows_*_x86_64*' templates/version.txt
           mkdir -p "$APPDATA/Godot/export_templates" && mv templates "$APPDATA/Godot/export_templates/4.7.2.stable.mono"
-          ls "$APPDATA/Godot/export_templates/4.7.2.stable.mono"
+      # Into a file, not a pipe: a build process that stays keeps a pipe open and the step would never end.
       - name: Export the game
+        if: steps.exported.outputs.cache-hit != 'true'
+        timeout-minutes: 12
+        env:
+          MSBUILDDISABLENODEREUSE: '1'
         run: |
           cp assets/app-icon/steamwoven-icon-1024.png src/Arcanum.Godot/app-icon.png
           python -B tools/local_dev/text_fonts.py . src/Arcanum.Godot
-          mkdir -p "$RUNNER_TEMP/game"
+          mkdir -p exported
           godot="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_mono_win64_console.exe"
-          "$godot" --headless --path src/Arcanum.Godot --import 2>&1 | tail -20
-          "$godot" --headless --path src/Arcanum.Godot --export-release "Windows package" "$RUNNER_TEMP/game/Arcanum Steamwoven.exe" 2>&1 | tail -40
-          ls "$RUNNER_TEMP/game"
+          "$godot" --headless --path src/Arcanum.Godot --import > "$RUNNER_TEMP/import.log" 2>&1 || true
+          tail -5 "$RUNNER_TEMP/import.log"; date
+          "$godot" --headless --path src/Arcanum.Godot --export-release "Windows package" "$PWD/exported/Arcanum Steamwoven.exe" > "$RUNNER_TEMP/export.log" 2>&1 || true
+          tail -30 "$RUNNER_TEMP/export.log"; date
+          test -f "exported/Arcanum Steamwoven.exe"
       - name: Measure the window
-        run: python -B tools/local_dev/windows_window.py "$RUNNER_TEMP/game/Arcanum Steamwoven.exe" "$RUNNER_TEMP/out"
+        run: python -B tools/local_dev/windows_window.py "exported/Arcanum Steamwoven.exe" "$RUNNER_TEMP/out"
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

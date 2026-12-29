@@ -104,7 +104,7 @@ def main():
     def start(*args):
         nonlocal runs
         runs += 1
-        return subprocess.Popen([str(a.game), *args], stdout=(a.out / f"run{runs}.log").open("wb"), stderr=subprocess.STDOUT)
+        return subprocess.Popen([str(a.game.resolve()), *args], stdout=(a.out / f"run{runs}.log").open("wb"), stderr=subprocess.STDOUT)
 
     def wait(seconds=60):
         end = time.time() + seconds
