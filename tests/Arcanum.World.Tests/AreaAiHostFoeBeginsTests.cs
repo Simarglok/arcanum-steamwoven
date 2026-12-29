@@ -283,6 +283,17 @@ public sealed class AreaAiHostFoeBeginsTests
         CollectionAssert.AreEqual(new[] { SessionCombatant.Critter(bFirst ? s.B : s.A), SessionCombatant.Critter(bFirst ? s.A : s.B), SessionCombatant.Hero }, Turns(s, 3), "nobody loses its turn in the first round");
     }
 
+    [TestMethod]
+    public void The_party_keeps_its_order_of_the_scan()
+    {
+        using var s = Open();
+        Assert.AreEqual(GameSessionDisposition.Changed, s.Session.ForceJoinParty(s.Session.Version, s.B).Disposition);
+        s.Attacks(s.A);
+        s.Frame(300);
+        Begun(s, s.A, "seen");
+        CollectionAssert.AreEqual(new[] { SessionCombatant.Critter(s.A), SessionCombatant.Critter(s.B), SessionCombatant.Hero }, Turns(s, 3), "the follower before the hero, as the scan lists them");
+    }
+
     private static SessionCombatant[] Turns(Stage s, int count)
     {
         var turns = new SessionCombatant[count];

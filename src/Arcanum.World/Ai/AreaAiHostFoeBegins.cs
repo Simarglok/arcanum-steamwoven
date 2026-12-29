@@ -126,8 +126,13 @@ public sealed partial class AreaAiHost
     // The world of the round's start: the scan with the beginner before all others and the party whole, each of them on the hero's cell, so within the square. Later rounds scan the world itself.
     private sealed class FoeFirstWorld(ISessionCombatWorld world, SessionCombatant foe, SessionCombatant[] party, CellCoord hero) : ISessionCombatWorld
     {
-        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map) =>
-            [new(foe, hero), .. world.ScanCombatants(map).Where(c => c.Combatant != foe && !party.Contains(c.Combatant)), .. party.Select(member => new SessionCombatCandidate(member, hero))];
+        public IReadOnlyList<SessionCombatCandidate> ScanCombatants(SessionMapId map)
+        {
+            var scan = world.ScanCombatants(map);
+            // A follower the scan lists keeps its place in the order; one it does not list comes last.
+            return [new(foe, hero), .. scan.Where(c => c.Combatant != foe).Select(c => party.Contains(c.Combatant) ? new(c.Combatant, hero) : c),
+                .. party.Where(member => scan.All(c => c.Combatant != member)).Select(member => new SessionCombatCandidate(member, hero))];
+        }
 
         public SessionCombatantFacts? CombatantFacts(SessionMapId map, string entity) => world.CombatantFacts(map, entity);
     }
