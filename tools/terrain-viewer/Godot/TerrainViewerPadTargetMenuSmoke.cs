@@ -99,6 +99,7 @@ public partial class ViewerToolsApp
         await kit.Press(JoyButton.B); await kit.Frames(2);
         require(Open() && _attack is null && !HeroInCombatMode, "let be: the menu is back, no weapon is ready");
         await Order(PadTargetOrder.Attack);
+        // frames: presses of the D-pad between two answers
         for (var i = 0; i < 3 && _pad.Layers.Focus != PadQuestionPage.First; i++) await kit.Press(JoyButton.DpadLeft);
         await kit.Press(JoyButton.A);
         require(HeroInCombatMode && _pad.Layers.Top is PadWorldPage, $"the answer attacks with the weapon ready: {_combatModeNotice}, {_pad.Layers.Top.GetType().Name}");
