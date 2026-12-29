@@ -45,6 +45,8 @@ public partial class ViewerToolsApp
                 await PadLogbookAsync(look, require, frames, press, mouse, shift, drawn);
                 await PadBagAsync(look, require, frames, press, mouse, drawn);
                 await PadAmountAsync(look, require, frames, press, drawn);
+                await PadSearchAsync(look, require, frames, press, mouse, drawn);
+                await PadBelongingsAsync(look, require, frames, press);
             }
             await PadRefusalAsync(require, press);
             await PadScriptWindowAsync(require, frames, press);
@@ -214,6 +216,7 @@ public partial class ViewerToolsApp
         await save("logbook-messages");
         await press(JoyButton.Back);
         await PadBagCapturesAsync(require, frames, press, mouse, save);
+        await PadExchangeCapturesAsync(require, frames, press, save);
         await PadGoToAsync(PadTab.Inventory, require, press);
         DropGoldToGround("Gold"); await frames(2);
         await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);

@@ -32,6 +32,9 @@ public sealed class PadPages
     /// <summary>The bag while a spell or an item waits for a thing in it.</summary>
     public const string BagChoice = "bag choice";
 
+    /// <summary>The window of trade while it shows the belongings of a companion of the hero, where nothing has a price.</summary>
+    public const string Belongings = "belongings";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 

@@ -690,8 +690,9 @@ public sealed class AreaBarter
             change = TradeRules.GiftReaction(amount, ReactionRules.Category(_reaction()));
             if (change != 0 && !_adjustReaction(change)) change = 0;
         }
-        var verb = direction == TradeDirection.PcBuys ? "bought" : "sold";
-        return new(result, line.Count, total, change, $"{verb} {line.Text} for {total}" + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
+        // A companion trades for nothing, so there things are taken and given.
+        var told = Merchant.Follower ? $"{(direction == TradeDirection.PcBuys ? "took" : "gave")} {line.Text}" : $"{(direction == TradeDirection.PcBuys ? "bought" : "sold")} {line.Text} for {total}";
+        return new(result, line.Count, total, change, told + AreaInventoryHost.OnTileNote(result, direction == TradeDirection.PcBuys) + (change == 0 ? "" : $" (reaction {change:+0;-0})"));
     }
 
     /// <summary>ARC-UI-3343: the line for <paramref name="units"/> of a stack (the whole line when none is asked); null for a count of 0 (the request returns before any move, QW5) or one above

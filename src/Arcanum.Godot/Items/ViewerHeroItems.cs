@@ -134,6 +134,16 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client)
     /// <summary>What a repair with the skill would do; null when the rules tell nothing ahead.</summary>
     public SessionRepairForecast? RepairForecast(string item) => _scene.Session is { } session && Host.RepairBaseline(session, item, _scene.Kit.Durability) is { } baseline ? session.Chances.Repair(item, baseline) : null;
 
+    /// <summary>What the move of a thing between the hero and the holder an open window shows would meet; null when its facts do not read.</summary>
+    /// <param name="take">The holder's thing would go to the hero; else the hero's to the holder.</param>
+    public AreaExchangeForecast? ExchangeForecast(string holder, string item, bool take) =>
+        _scene.Session is not { } session || _client.InventoryHost is not { } host || KindOf(item) is not { } kind ? null
+        : take ? AreaExchangeForecast.Take(session, host, holder, item, kind) : AreaExchangeForecast.Give(session, host, holder, item, kind);
+
+    /// <summary>The places on the hero's body a thing of the shown holder can be worn on.</summary>
+    public IReadOnlyList<EquipmentSlot> HolderWearSlots(string item) =>
+        _scene.Session is { } session && _client.InventoryHost is { } host && KindOf(item) is { } kind ? AreaInventoryHost.WearSlots(host.HolderItemWearable(session, item, kind)) : [];
+
     /// <inheritdoc cref="IHeroItemsPort.ChoiceNotice"/>
     public string ChoiceNotice => _client.ChoiceNotice;
     public void ForgetChoiceNotice() => _client.ForgetChoiceNotice();

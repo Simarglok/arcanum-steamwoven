@@ -1,0 +1,205 @@
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Equipment;
+using Arcanum.Simulation.Items;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    // What both sides hold, without the places: a move by the pad and by the mouse must agree on it, and on the places of the hero's bag.
+    private string PadSides(string holder) => string.Join(" ", _areaSession!.QueryHolderItems(holder)!.Select(item => $"{item.Entity}:{item.Facts.Quantity}").Order(StringComparer.Ordinal)) + "|" + PadBagState() + "|" + _areaSession.QueryGold();
+
+    // A container near the start, opened as after a press on it; one that a lock or a script keeps shut shows its window all the same.
+    private async Task<string> PadOpenSearchAsync(Action<bool, string> require, Func<int, Task> frames)
+    {
+        var target = SteamwovenLootTarget();
+        require(target is not null, "a container to search");
+        OpenContainer(target!);
+        if (!InventoryOpen) OpenInventory(target!.Entity);
+        await frames(2);
+        require(InventoryOpen && _pad.Layers.Top is PadExchangePage && _pad.Canvas is { Visible: true }, "the search has its page: " + StackText());
+        return target!.Entity;
+    }
+
+    // A search by the pad beside the same moves by the mouse's own releases.
+    private async Task PadSearchAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
+    {
+        var (session, things) = (_areaSession!, PadBagThings(require));
+        var (layers, holder) = (_pad.Layers, await PadOpenSearchAsync(require, frames));
+        var panel = _inventoryPanel!;
+        PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        bool InBag(string item) => session.QueryHeroGrid().Items.Any(placed => placed.Entity == item);
+        void Mouse(PadExchangeOrder order, string item) => panel._area.RightReleaseAt(order == PadExchangeOrder.Give ? AreaInventoryGridArea.CellCentre(panel.CurrentView!.Grid.Single(placed => placed.Entity == item).Slot) : LootAt(item));
+        Vector2 LootAt(string item)
+        {
+            panel._area.SetBodyDoll(false);
+            var at = panel.CurrentView!.LootGrid.Single(placed => placed.Entity == item).Location;
+            panel._area.ScrollLoot(at / 10 - panel._area.LootScroll);
+            return new(AreaLootArtLayout.GridX + (at % 10 + .5f) * AreaLootArtLayout.CellPixels, AreaLootArtLayout.GridY + (at / 10 - panel._area.LootScroll + .5f) * AreaLootArtLayout.CellPixels);
+        }
+
+        var (weapon, start) = (things["weapon"], PadSides(holder));
+        await Go("mine " + weapon); await press(JoyButton.A);
+        require(session.QueryHolderItems(holder)!.Any(item => item.Entity == weapon) && !InBag(weapon) && layers.Focus!.StartsWith("mine ", StringComparison.Ordinal) && layers.Notice!() == _inventoryStatus,
+            $"{look}: A puts the thing in: {_inventoryStatus} {layers.Focus}");
+        var given = PadSides(holder);
+        await PadTriggerAsync(JoyAxis.TriggerLeft, frames);
+        await Go("theirs " + weapon);
+        var room = The(PadExchangePage.Room).Box;
+        await press(JoyButton.A);
+        require(InBag(weapon) && The("mine " + weapon).Box == room, $"{look}: A takes it to the outlined place: {_inventoryStatus}");
+        var taken = PadSides(holder);
+        Mouse(PadExchangeOrder.Give, weapon); await frames(3);
+        require(PadSides(holder) == given, $"{look}: the right button puts in the same: {PadSides(holder)} / {given}");
+        Mouse(PadExchangeOrder.Take, weapon); await frames(3);
+        require(PadSides(holder) == taken, $"{look}: and takes the same: {PadSides(holder)} / {taken}");
+
+        // Coins ask how many on their way in and go whole on their way out.
+        if (session.QueryGold() < 25) { session.GiveGoldToHero(session.Version, 25); panel.Render(InventoryView(holder), ""); }
+        var gold = session.QueryGold();
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
+        require(layers.Top is PadAmountPage && session.QueryGold() == gold, $"{look}: the coins ask how many: {StackText()}");
+        await press(JoyButton.DpadUp); await press(JoyButton.A);
+        require(session.QueryGold() == gold - 10 && layers.Top is PadExchangePage && layers.Notice!() == _inventoryStatus, $"{look}: ten go in: {session.QueryGold()} of {gold} '{layers.Notice!()}'");
+        var pile = session.QueryHolderItems(holder)!.Single(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity;
+        await Go("theirs " + pile);
+        require(The(PadExchangePage.Answer).Text == "It joins what you have", $"{look}: the coins join the pile: {The(PadExchangePage.Answer).Text}");
+        await press(JoyButton.A);
+        require(session.QueryGold() >= gold && layers.Top is PadExchangePage, $"{look}: they come back at once: {session.QueryGold()} of {gold}");
+
+        // Worn from the container at once: what was worn there lies in the bag, and the window's cursor is empty.
+        var worn = session.QueryEquipment().Worn.ToArray();
+        await Go("mine " + weapon); await press(JoyButton.A);
+        await Go("theirs " + weapon); await press(JoyButton.X);
+        layers.SetFocus("do Wear at once"); await frames(2); await press(JoyButton.A);
+        require(session.QueryEquipment().Worn.Any(item => item.Entity == weapon && item.Slot == EquipmentSlot.Weapon) && panel.Held is null, $"{look}: the menu wears it at once: {_inventoryStatus}");
+        TakeOffItem(EquipmentSlot.Weapon); PadWearAgain(worn, require);
+
+        // No room for one thing: Y takes the rest and names it.
+        foreach (var item in new[] { weapon, things["boots"] }) { await Go("mine " + item); await press(JoyButton.A); }
+        try
+        {
+            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, 384u) : InventoryItemArtSize(session, entity, kind));
+            panel.Render(InventoryView(holder), ""); await frames(2);
+            await Go("theirs " + things["boots"]);
+            require(The(PadExchangePage.Answer).Text == "No room in your bag" && The("theirs " + things["boots"]) is { Grey: true, Detail: "no room" } && layers.Top.Elements().All(element => element.Id != PadExchangePage.Room),
+                $"{look}: the reason stands in words: {The(PadExchangePage.Answer).Text}");
+            await press(JoyButton.A);
+            require(!InBag(things["boots"]), $"{look}: A takes nothing for which there is no room");
+            await press(JoyButton.Y);
+            require(InBag(weapon) && !InBag(things["boots"]) && layers.Notice!() is { } told && told.Contains("Left there: ", StringComparison.Ordinal), $"{look}: Y takes the rest and names what stays: '{layers.Notice!()}'");
+        }
+        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); panel.Render(InventoryView(holder), ""); }
+        await press(JoyButton.Y);
+        require(InBag(things["boots"]) && session.QueryHolderItems(holder)!.Count == 0 && layers.Notice!() == "You took everything" && layers.Focus == "theirs nothing", $"{look}: Y takes all: '{layers.Notice!()}' {layers.Focus}");
+
+        var (marks, focus) = (_pad.Canvas!.Marks, layers.Focus);
+        require(!marks.Any(mark => mark.Text.EndsWith('…')), $"{look}: no text is cut: {string.Join(" / ", marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text))}");
+        await mouse();
+        require(!drawn() && panel.Visible, $"{look}: with the mouse the original's window stands there");
+        await press(JoyButton.LeftStick);
+        require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
+        await press(JoyButton.B);
+        require(PadWorldShown(), $"{look}: B leaves the search: {StackText()}");
+
+        // The look into a container.
+        session.GiveItemToContainer(session.Version, holder, weapon, AreaInventoryHost.DiagnosticInsertCheck, null, null);
+        OpenContainerContents(SteamwovenLootTarget()!); await frames(2);
+        require(ContentsWindow && layers.Top is PadExchangePage && layers.Prompts(Arcanum.Input.GlyphFamily.Xbox).Select(prompt => prompt.Id).SequenceEqual([PadLayer.Back]), $"{look}: See Contents only leads back: {StackText()}");
+        var looked = PadSides(holder);
+        foreach (var button in new[] { JoyButton.A, JoyButton.X, JoyButton.Y }) await press(button);
+        require(PadSides(holder) == looked && layers.Top is PadExchangePage, $"{look}: and moves nothing");
+        await press(JoyButton.B);
+        require(PadWorldShown(), $"{look}: B leaves the contents: {StackText()}");
+        require(AreaInventoryHost.Moved(_inventoryHost!.Loot(session, holder, weapon)), $"{look}: the weapon is the hero's again");
+        foreach (var item in things.Values) if (session.QueryMadeItems().Any(made => made.Entity == item)) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+        _padBagThings = null;
+    }
+
+    // A speaker near the start as the hero's companion; false when none joins.
+    private (AreaConversationHost Host, string Entity, int Index)? PadCompanion()
+    {
+        if (_conversationHost is not { } host) return null;
+        for (var index = 0; index < host.Speakers.Count; index++)
+        {
+            var entity = AreaConversationState.EntityId(host.Speakers[index].Row);
+            if (BarterModel(host, entity, index, substitute: false, "pad smoke").Barter is null) continue;
+            if (_areaSession!.QueryCompanion(entity).LedByPc || _areaSession.ForceJoinParty(_areaSession.Version, entity).Disposition != GameSessionDisposition.Rejected) return (host, entity, index);
+        }
+        return null;
+    }
+
+    private async Task PadOpenBelongingsAsync(Action<bool, string> require, Func<int, Task> frames)
+    {
+        var companion = PadCompanion();
+        require(companion is not null, "a companion with belongings");
+        QueueDialogBarter(companion!.Value.Host, (companion.Value.Entity, companion.Value.Index)); TakeDialogBarter(); await frames(2);
+        require(BarterOpen && _barter!.Merchant.Follower && _pad.Layers.Top is PadExchangePage && _pad.Canvas is { Visible: true }, "the belongings have their page: " + StackText());
+    }
+
+    // A companion's belongings: a thing there and back, coins that ask both ways, and the names of the companions.
+    private async Task PadBelongingsAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        var (session, things, layers) = (_areaSession!, PadBagThings(require), _pad.Layers);
+        await PadOpenBelongingsAsync(require, frames);
+        var who = _barter!.Merchant.Entity;
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
+        var ring = things["ring"];
+        await Go("mine " + ring); await press(JoyButton.A);
+        require(Has(ring) && layers.Notice!() is { } gave && gave.StartsWith("gave ", StringComparison.Ordinal), $"{look}: A gives the ring: '{layers.Notice!()}'");
+        await Go("theirs " + ring); await press(JoyButton.A);
+        require(!Has(ring) && layers.Notice!() is { } took && took.StartsWith("took ", StringComparison.Ordinal), $"{look}: and takes it back: '{layers.Notice!()}'");
+        if (session.QueryGold() < 25) session.GiveGoldToHero(session.Version, 25);
+        await frames(2);
+        var gold = session.QueryGold();
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A);
+        require(layers.Top is PadAmountPage, $"{look}: the coins ask how many: {StackText()}");
+        await press(JoyButton.DpadUp); await press(JoyButton.A);
+        require(session.QueryGold() == gold - 10, $"{look}: ten go over: {session.QueryGold()} of {gold}");
+        await Go("theirs " + session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity); await press(JoyButton.A);
+        require(layers.Top is PadAmountPage, $"{look}: a companion's coins ask too: {StackText()}");
+        await press(JoyButton.B);
+        require(layers.Top is PadExchangePage && session.QueryGold() == gold - 10, $"{look}: B takes none");
+        // The names stand there when there is more than one, and RB leads where the window's own button does.
+        IReadOnlyList<PadExchangeCompanion> all = ((IViewerPadPagesHost)this).Companions;
+        var opens = all.Count(one => one.Opens);
+        await press(JoyButton.RightShoulder); await frames(2);
+        require(BarterOpen && layers.Top is PadExchangePage && (opens > 1) == (_barter!.Merchant.Entity != who), $"{look}: RB leads to the next of {opens} of {all.Count}: {_barter?.Merchant.Entity}");
+        await press(JoyButton.B);
+        require(PadWorldShown(), $"{look}: B leaves the belongings: {StackText()}");
+        GD.Print($"pad belongings {look}: companions={all.Count} open={opens}");
+    }
+
+    // The search, the reason why not, the contents and the belongings for the image archive.
+    private async Task PadExchangeCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task> save)
+    {
+        var (session, things, layers) = (_areaSession!, PadBagThings(require), _pad.Layers);
+        async Task Go(string id) { layers.SetFocus(id); await frames(2); }
+        var holder = await PadOpenSearchAsync(require, frames);
+        foreach (var name in new[] { "ring", "boots", "weapon", "food" }) { await Go("mine " + things[name]); await press(JoyButton.A); }
+        await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A); await press(JoyButton.DpadUp); await press(JoyButton.A);
+        // frames: the pictures of the pack are decoded off the main thread
+        await frames(120);
+        await Go("theirs " + things["weapon"]); await save("search");
+        await press(JoyButton.X); await save("search-menu"); await press(JoyButton.B);
+        await PadTriggerAsync(JoyAxis.TriggerRight, frames); await save("search-bag");
+        try
+        {
+            session.AttachItemArtSizes((entity, kind) => entity == things["boots"] ? (320u, 384u) : InventoryItemArtSize(session, entity, kind));
+            _inventoryPanel!.Render(InventoryView(holder), "");
+            await Go("theirs " + things["boots"]); await press(JoyButton.Y); await save("search-no-room");
+        }
+        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); _inventoryPanel!.Render(InventoryView(holder), ""); }
+        await press(JoyButton.Y); await press(JoyButton.B);
+        await PadOpenBelongingsAsync(require, frames);
+        await Go("mine " + things["ring"]); await press(JoyButton.A); await Go("theirs " + things["ring"]); await save("belongings");
+        await press(JoyButton.A); await press(JoyButton.B);
+        foreach (var item in things.Values) session.DestroyItem(session.Version, item, new ItemCondition(20, 0, 0, false));
+        _padBagThings = null;
+    }
+}

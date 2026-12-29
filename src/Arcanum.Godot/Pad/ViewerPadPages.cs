@@ -31,6 +31,12 @@ internal interface IViewerPadPagesHost
     (IAreaQuantityHost Host, string Name)? AskingPile { get; }
     /// <summary>The window of the bag; null before it was opened for the first time.</summary>
     AreaInventoryPanel? Bag { get; }
+    /// <summary>The window of trade while it shows the belongings of a companion of the hero; else null.</summary>
+    AreaBarterPanel? Belongings { get; }
+    /// <summary>The hero's companions in their order, and who of them shows his belongings.</summary>
+    IReadOnlyList<PadExchangeCompanion> Companions { get; }
+    /// <summary>The window's own button to the next companion, or the one before.</summary>
+    void TurnCompanion(bool next);
     ViewerHeroItems HeroItems { get; }
     /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
     Texture2D? ItemPicture(string item);
@@ -44,12 +50,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
     private readonly IViewerPadPagesHost _client;
     private readonly PadAmountPage _amount;
     private readonly ViewerPadBag _bag;
+    private readonly ViewerPadExchange _search, _belongings;
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount) = (new(this), new(this));
         _bag = new(client, Frame) { Seconds = () => Seconds };
+        (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -69,6 +77,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadAmoun
                 new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
+                new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
+                new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
             ];
         }
     }

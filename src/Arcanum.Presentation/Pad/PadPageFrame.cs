@@ -162,8 +162,13 @@ public sealed class PadPageFrame(IPadPagesPort game)
             .. parts.Count == 0 ? [] : Strip("part", PartsTop, parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right)];
     }
 
+    /// <summary>Names in one line where the parts of a page stand, with LB and RB at its ends, for a page that is no tab.</summary>
+    /// <param name="open">The one that is shown.</param>
+    public IReadOnlyList<PadElement> Names(IReadOnlyList<(string Name, bool Grey)> names, int open) =>
+        [.. Strip("name", PartsTop, [.. names.Select(one => one.Name)], open, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, i => names[i].Grey)];
+
     // The names share the width by their length. The open one is a plate, heavy and with a light border.
-    private IEnumerable<PadElement> Strip(string id, double top, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right)
+    private IEnumerable<PadElement> Strip(string id, double top, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right, Func<int, bool>? grey = null)
     {
         const double gap = 6;
         var widths = names.Select(name => game.Measure(name, TabText, true) + 2 * PadPicture.Padding).ToArray();
@@ -174,7 +179,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         for (var i = 0; i < names.Count; i++)
         {
             var width = widths[i] + free;
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, top, width, TabHeight), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open };
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, top, width, TabHeight), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open, Grey = grey?.Invoke(i) == true };
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);
