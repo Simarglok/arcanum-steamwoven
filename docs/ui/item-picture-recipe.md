@@ -11,6 +11,8 @@ As in the original: a full-colour painted picture with the same light and materi
 Rules learned with the schematic drawings, all of them in the prompt template `tools/steamwoven_ui/prompts/item/`:
 
 - **Name the item first.** The name comes from the game; `words.json` holds a better `subject` and the `details` to keep where the name says too little. Look at every picture of the item before writing them. The tool refuses an item without a name.
+- **Examine the item in the game before drawing it**: the text a character says about it in the dialogs (`.dlg`), the text and the drawing of its schematic, and the pictures of its components. The owner refused the first rings because this was skipped: the bright field on the charged ring 2703 is a capacitor, and the signs on the ring 2702 are the letters G and B.
+- **Jewellery follows real pieces of the time** (about 1850 to 1900): collets with a wall, beaded rims, enamel over an engraved ground. Photos are only looked at; none goes into a request or into git.
 - **The material is seen in the strokes and in the surface.** Every kind of item has its sentence (scratches along a blade, rings with dark gaps, weave and folds). Words such as smooth, quiet or clean bring the plastic look back.
 - **Light and dark first, the surface second.** The first sheet of the pilot asked for strokes alone and came back blotched, one thick daub on every material. The template now asks for the original's large light and dark first, and for a surface weaker than it.
 - **Mail needs a sample, not words.** Two prompts that named round rings still gave knitted loops. Every item of the list `mail` in `words.json` now gets the reference `RINGS`, a piece of mail drawn by rule (`ring_sample`), and the first picture made with it has real rings. The list is made by eye: the census kind `armour-chain` also holds open nets and a jacket of straps, and the chain gloves are `gloves`.
@@ -173,7 +175,7 @@ Drawn in the night to 2026-12-27 (local time) from `tools/steamwoven_ui/prompts/
 
 ## Groups drawn
 
-Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
+Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI-6184/`, `archive/ARC-UI-6187/`, `archive/ARC-UI-6189/`, `archive/ARC-UI-6192/`, `archive/ARC-UI-6194/`, `archive/ARC-UI-6195/`, `archive/ARC-UI-6196/`, `archive/ARC-UI-6199/` (with those of #6200), `archive/ARC-UI-6202/` (with #6203 and #6204), `archive/ARC-UI-6205/`, `archive/ARC-UI-6206/`, `archive/ARC-UI-6209/` and `archive/ARC-UI-6211/` (chemicals, materials and traps), those of the pilot in the archive of the pilot, and go into the [HD pack](../workflow/hd-pack.md#item-pictures-arc-ui-6180) right before the merge.
 
 | Group | Pictures | Writing set after the painting |
 | --- | --- | --- |
@@ -206,6 +208,8 @@ Accepted pictures are kept as `final` in `archive/ARC-UI-6181/`, `archive/ARC-UI
 | Bows ([#6204](https://github.com/Simarglok/arcanum-steamwoven/issues/6204)) | 24: 14 drawn, the worn 165 and the inventory 163 from their twins; refused and not made: worn 161, 164, 170, inventory 160, 161, 164, 166, 170 ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Axes, part 1 ([#6205](https://github.com/Simarglok/arcanum-steamwoven/issues/6205)) | 15: 12 drawn, the inventory 85 by script from the inventory 81; the inventory 80 and the only picture of 84 refused, not drawn ([#6367](https://github.com/Simarglok/arcanum-steamwoven/issues/6367)) | none |
 | Axes, part 2 ([#6206](https://github.com/Simarglok/arcanum-steamwoven/issues/6206)) | 16, all drawn | none; no word is seen on the Harrow 95 in the original, so it has none |
+| Rings and amulets, part 1 ([#6199](https://github.com/Simarglok/arcanum-steamwoven/issues/6199)) | 20 and further colours of 2707 (2) and 2708 (1): 2701 by the pilot, 18 drawn, the medallion 2805 and the colours by script | the letters G and B of the signet ring 2702 |
+| Rings and amulets, part 2 ([#6200](https://github.com/Simarglok/arcanum-steamwoven/issues/6200)) | 20 and two further colours of 2824: 2821, 2822 and 2824 drawn, the medallions 2806 to 2820, the diamond necklace 2825, the worn 2821 and the colours by script | none |
 
 Common to the first three groups:
 
@@ -321,3 +325,14 @@ Axes:
 - **A pull to the original's colour drags its black rim along** as dark beads on a pale edge (94), and a wide soft light washes the grain of leather away (91): repair the edge and the grain after the pull, not before it.
 - **Look at the outline on a light ground too**: pinholes and thin green loops at the grip of the worn 95 could not be seen on the dark sheet.
 - **One material in both views**: the cord of the inventory 93 came plaited, that of the worn one twisted; its nine turns were shaded again by script.
+
+Rings and amulets:
+
+- **Requests**: 43 in three rounds. **Moderation** refused none.
+- **A stone keeps the original's colour.** The owner first asked for real gem colours, but in the end chose the original's colour for almost every stone (2705, 2707, 2714, 2824). A script of the task takes the colour as a function of the light from the original's own stone and pulls the mean light to it; the difference of a facet to its neighbours is put back, so the cut stays sharp. Compare the mean and the brightest colour of each stone with the original before the sheet.
+- **Fields and letters on a bent band lie on its surface.** Letters set by a flat quad look printed towards the viewer (2702, refused twice). A script of the task lays a grid on the band (its upper and lower edge, the angle round it), puts equal shields at equal angles and draws rims and letters as a relief on that grid, with the walls and shadows the turn shows. The painter then paints the empty shields after this layout, and the letters are set last on the same grid.
+- **A single pixel at the edge is not a part**: the painter made small blocks of them (2703, 2710, 2714); they are taken off at the full size.
+- **Say which part stays when a frame goes**: the plates of 2703 stand on the band as a raised block with its own thickness, bright upper left edge and shadow.
+- **The sixteen medallions 2805 to 2820 are one setting**: one painted frame, one painted enamel, and the accepted signs of the college tabs, laid over the original's dark pixels by a script of the task. Their chains are whole links where the original has loose pixels, so 3.9 % of the shape misses the outline check on purpose; the owner accepted it with the number on the sheet. The upright of the fire sign 2808 is one pixel thin in the original and stays so.
+- **Chains are built from whole links** along the line of the original; a painted chain comes back in fragments (2821, 2822). Check that a loop is closed at the frame.
+- **The glow of 2825** is light whose opacity is the brightness of the original's patch, as with the charged swords, so it misses the outline check on purpose.
