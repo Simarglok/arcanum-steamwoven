@@ -104,9 +104,11 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
     }
 
     /// <summary>The player takes this thing.</summary>
-    public void Choose(AreaObjectKey key, (long X, long Y) hero)
+    /// <param name="dead">He is dead: one that dies while another body covers him is lost.</param>
+    public void Choose(AreaObjectKey key, (long X, long Y) hero, bool dead = false)
     {
         Set(key, true, hero);
+        _dead = dead;
         _droppedAt = null;
     }
 
@@ -118,8 +120,7 @@ public sealed class PadTarget(PadTargetWeights? weights = null)
         var at = At(near);
         if (at < 0 && by < 0) at = 0;
         var next = near[(int)((((long)at + by) % near.Count + near.Count) % near.Count)];
-        Choose(next.Key, hero);
-        _dead = next.Dead;
+        Choose(next.Key, hero, next.Dead);
         return true;
     }
 

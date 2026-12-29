@@ -414,7 +414,7 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **No rule of its own.** `ViewerPadWorld` (`src/Arcanum.Godot/Pad`) reads `PadNear`, lets `PadTarget` choose, asks `AreaObjectPress.WouldDo` for the word (`PadTargetWords`) and presses with `PressByKey`. When the answer changed since the word was drawn, the
   press does nothing and the new word shows. Under a finger on A and under the question the target does not change.
 - **A at the dead in combat mode** goes with Alt, so it searches; nothing else gets Alt. What the click refuses is said in grey ("a companion, no attack", "not your turn", and "not now" during a cast or with a thing on the cursor), and A does nothing.
-- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. A bed with somebody asleep counts as him. While a question or another layer lies over the world, the sticks move its focus and neither the hero nor the view, until they were let go. This question is the pad's; the mouse asks nothing.
+- **An attack on somebody who is no foe** (he neither fights the hero nor is hostile to him) is asked first, with the focus on the harmless answer; once in a fight for each person. A bed with somebody asleep counts as him. While a question or another layer lies over the world, the sticks move its focus and neither the hero nor the view, until they were let go; only under [the names](#the-names-of-everything-near-arc-gpad-6600) the right one still moves the view. This question is the pad's; the mouse asks nothing.
 - **A covered target** stays for 0.5 s after another body hides it (`PadTargetWeights.CoveredSeconds`), unless the hero, steered by the stick, faces another that is clearly better, as beside a target in view; one that is gone, dead, hidden or out of reach is lost at once.
 - **The plate** (`PadPlate`) covers neither the target, the hero, a text over a head nor the pad's HUD (its usual places, `PadWorldPage.HudPlaces`, and what it shows now) nor what a refused page tells, and keeps its side while that fits: over the target, over what stands there, under it, right, left.
 - **Cost** in a debug build in the town: 0.04 to 0.1 ms a frame. The word is asked again every 0.1 s and at once when the target, his death, the combat mode or the turn changes, because at a body the question takes 0.4 to 0.6 ms.
@@ -461,7 +461,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 
 #### The menu of a target (ARC-GPAD-6602)
 
-- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it at once, so nothing has to be held. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
+- **Buttons:** A held for 0.45 s opens it, with the share so far in the prompt "More", and then does not do what A alone does; X opens it only at the [names](#the-names-of-everything-near-arc-gpad-6600) (D-pad up, then X), so nothing has to be held; in the world X is the first of the slots ([#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611)) and does nothing until they are there. With Pad Holds on Toggle nothing is held, so the names are the only way. Up and down choose, A orders, B goes back. The world's sticks rest while it is open. It closes when its target goes.
 - **Entries** (`PadTargetMenu`), each only where it has a place: what A does, look closely, pick the pocket, pick the lock (the hero holds lockpicks), disarm the trap (the party knows it), attack, draw it nearer, without walking up. What cannot be done now is grey with the reason. Look closely shows the lines of the hover window in the
   same place and nothing more.
 - **No rule of its own.** `ViewerPadTargetMenu` (`src/Arcanum.Godot/Pad`) asks the game for every entry and orders through the functions behind the mouse's press: `PickPocketOn`, `PickLockOn` and `DisarmOn` take the key of the thing, and `AreaObjectPress` attacks (`AttackByKey`) or presses with Shift (`FromHere` tells whether that reaches). An
@@ -474,6 +474,17 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **In a round** the entries stay and show their points, as the game counts them for the pointer, the way included; "without walking up" counts the act alone. A follower's pick is grey then, because the game refuses his start in the hero's turn. In another's turn all but the look is grey.
 - **NOT READY:** the orders to companions ([#6617](https://github.com/Simarglok/arcanum-steamwoven/issues/6617)).
 - **Check:** `./arcanum smoke pr --stages pad-target-menu` (the variables of `pad-target` work here too), `PadTargetMenuTests`, `AreaObjectPressTests`.
+
+#### The names of everything near (ARC-GPAD-6600)
+
+- **What shows:** D-pad up lays the names of what is near over the world, those of the list of `PadNear`, nearest first. Up to six stand over their things; a name that would cover another or the HUD goes up, at most as far as the plate of a target does
+  (`PadNamePlaces`). More than six, or names that moving up does not part, are a list at the right with the steps to each thing. It becomes one also while it is open, and then stays one until it is closed, so it does not jump back and forth. A line below the names tells which one has the focus.
+- **The thing in focus is the marked target** in place of the faced one: the ring of the target is at it, beside the list also its plate. So a name costs nothing of the game's: only the thing in focus is examined, as when the pointer enters it. One whose script keeps it silent then reads "Something".
+- **Buttons:** the D-pad and the left stick move the focus; LB and RB go to the next name, in the list to the next filter (all, people, things, doors and chests; the rest, such as scenery, is under "all" alone). A does what A does in the world with that thing, the question before an attack included, and
+  closes the names; B closes them and leaves the target as it was. X opens the [menu](#the-menu-of-a-target-arc-gpad-6602) of the one in focus, who is the target then; B leads from it into the world.
+- **The world goes on.** The names follow the things and the view, which the right stick still moves; the hero does not walk by the stick meanwhile. What is gone, hidden or out of reach loses its name at once, the thing in focus after the 0.5 s of a covered target, and the next one gets the focus.
+- **Code:** `PadNamesPage` (`src/Arcanum.Presentation/Pad`) over `PadList` and the strip of `PadPageFrame`; `ViewerPadWorld` answers it.
+- **Check:** the stage `pad-target` with the pictures `names` and `names-list`.
 
 #### The sticks in the world (ARC-GPAD-6596)
 

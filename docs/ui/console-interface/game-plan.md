@@ -28,7 +28,7 @@ Folders: G is `src/Arcanum.Godot`, W `src/Arcanum.World`, P `src/Arcanum.Present
 | The hero walks up by himself | **There.** The goal table: `AreaHeroRunsHost` (W `Goals/`); talk from less than 5 cells, a chest or a body from the next cell, a thing on the ground from its own cell | Nothing new | [#6593](https://github.com/Simarglok/arcanum-steamwoven/issues/6593) |
 | Next and previous target | **There since #6595.** `PadTarget.Step` | Over the same list | [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) |
 | B drops the target; it stays dropped until the hero moves | **There since #6595** (`PadWorldPage.GoBack`), a matter of the interface alone. The game's right button stops the hero and turns him: `StopRequest` | B drops the target; while the hero walks by himself it stops him first | [#6595](https://github.com/Simarglok/arcanum-steamwoven/issues/6595) |
-| Names or list of what is near, filters | **Missing.** No key shows names (searched for reveal, highlight all, nearby) | The list of the chooser. The filters go by the kind of object: people, things, doors and chests | [#6600](https://github.com/Simarglok/arcanum-steamwoven/issues/6600) |
+| Names or list of what is near, filters | **There for the pad since #6600** (`PadNamesPage`). No key of the original shows names (searched for reveal, highlight all, nearby) | The list of the chooser. The filters go by the kind of object: people, things, doors and chests | [#6600](https://github.com/Simarglok/arcanum-steamwoven/issues/6600) |
 | Prowl, on the left stick | **There.** `ToggleHeroConcealment` (S `Skills/GameSessionStealth.cs`), saved | Called as the skill bar calls it | [#6596](https://github.com/Simarglok/arcanum-steamwoven/issues/6596) |
 
 ### The menu of a target
@@ -46,7 +46,7 @@ Folders: G is `src/Arcanum.Godot`, W `src/Arcanum.World`, P `src/Arcanum.Present
 | Without walking up | **There.** `Shift` of the request. Out of reach in a round the turn may be lost: `RefusedApproachEndsTurn`, by rule mode | The entry is grey out of reach, so the pad never loses a turn by it |
 | Orders | See [companions](#companions) | Leads there |
 
-Issue [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602). In a round the prototype shuts nearly everything. **The game wins:** a thing is picked up for 1 point, a chest, body or door used for 2 (`ActOnInventoryTarget`, `UseObjectCost`), so these entries stay and show their points. In combat mode the pointer sees through the dead and the companions unless Alt is held (`AreaHover.PickSeesThrough`), so the list of the pad is asked as with Alt, and only the press on the dead goes with Alt: at a chest or a door Alt means attack.
+Issue [#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602). A held opens the menu, X only at the [names](#the-world-and-its-targets), because in the world X is the first of the slots ([prototype](prototype.md)). In a round the prototype shuts nearly everything. **The game wins:** a thing is picked up for 1 point, a chest, body or door used for 2 (`ActOnInventoryTarget`, `UseObjectCost`), so these entries stay and show their points. In combat mode the pointer sees through the dead and the companions unless Alt is held (`AreaHover.PickSeesThrough`), so the list of the pad is asked as with Alt, and only the press on the dead goes with Alt: at a chest or a door Alt means attack.
 
 ## Chances
 

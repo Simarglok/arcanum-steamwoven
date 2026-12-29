@@ -27,9 +27,15 @@ public interface IPadWorldPort : IPadTargetMenuPort
     PadTargetOrder? Asked { get; }
     bool MenuOpen { get; }
     GlyphFamily Family { get; }
+    /// <summary>Something near the hero can be named.</summary>
+    bool HasNear { get; }
+    /// <summary>The names stand at their things, that of the target too.</summary>
+    bool NamesStand { get; }
 
     void Step(int by);
     void Drop();
+    /// <summary>Lays the names of what is near over the world.</summary>
+    void OpenNames();
     void StopHero();
 }
 
@@ -44,23 +50,24 @@ public interface IPadWorldHost
 }
 
 /// <summary>
-/// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held, or X, opens the menu of the target. D-pad left and right take the next one, B stops
+/// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
-/// the right one goes to the next step of the zoom and, held, centres the view. The bags, the slots and the rest of the world's buttons have no row yet.
+/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. The bags, the slots and the rest of the world's buttons have no row yet.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : IPadPage
 {
-    public const string Act = "act", More = "more", MoreAtOnce = "more at once", Previous = "previous target", Next = "next target", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
 
     /// <inheritdoc cref="PadTargetPlate.HudPlaces"/>
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
     private readonly PadTargetPlate _plate = new();
 
-    public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true }, PadLayer.Row(MoreAtOnce, "More", ControllerButtons.X),
+    public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true })
     { StickMovesFocus = false, ShowsHud = true };
@@ -83,8 +90,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     {
         if (port.Target is not { } target) { _plate.Forget(); return []; }
         var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
-        // The menu names the target itself.
-        if (port.MenuOpen) return elements;
+        // The menu names the target itself, and at the names his stands there already.
+        if (port.MenuOpen || port.NamesStand) return elements;
         var button = port.Word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
         elements.AddRange(_plate.Elements(target, port.Word, button, port.KeepInView, port.Free, port.Family, port.Measure));
         return elements;
@@ -93,9 +100,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     public bool Can(string action, string? focus) => action switch
     {
         Act => port.Target is not null && port.Word.Acts,
-        More or MoreAtOnce => port.Target is not null,
+        More => port.Target is not null,
         PadLayer.Back => port.HeroWalks || port.Target is not null,
         Previous or Next => port.HasOthers,
+        Names => port.HasNear,
         Prowl => choice() == PadGaitChoice.Tilt,
         Gait => choice() == PadGaitChoice.Switch,
         Zoom or Centre => true,
@@ -114,9 +122,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         {
             case Act when port.AttacksNoFoe(PadTargetOrder.Act): port.Ask(PadTargetOrder.Act); break;
             case Act: port.Press(PadTargetOrder.Act); break;
-            case More or MoreAtOnce: port.OpenMenu(true); break;
+            case More: port.OpenMenu(true); break;
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
+            case Names: port.OpenNames(); break;
             case Prowl: host.Prowl(); break;
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;

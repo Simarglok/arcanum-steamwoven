@@ -32,8 +32,9 @@ public partial class ViewerToolsApp
         async Task Hold(JoyButton button, bool down) => await kit.Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
         async Task Menu(string what, params PadTargetOrder[] wanted)
         {
-            if (!Open()) await kit.Press(JoyButton.X);
-            require(Open(), $"{what}: X opens the menu: {_pad.Layers.Top.GetType().Name}, target {world.Target?.Name}, {world.Word}");
+            // frames: the 0.45 s of the hold on the stage's own clock
+            if (!Open()) { await Hold(JoyButton.A, true); await kit.Frames(30); await Hold(JoyButton.A, false); await kit.Frames(4); }
+            require(Open(), $"{what}: A held opens the menu: {_pad.Layers.Top.GetType().Name}, target {world.Target?.Name}, {world.Word}");
             require(world.Entries.Select(entry => entry.Order).SequenceEqual(wanted), $"{what}: the entries are {string.Join(", ", wanted)}: {All()}");
             var (elements, body) = (_pad.Layers.Top.Elements(), world.Target!.Body);
             require(wanted.All(order => elements.Any(element => element.Id == PadTargetMenuPage.IdOf(order))), $"{what}: every entry is drawn");

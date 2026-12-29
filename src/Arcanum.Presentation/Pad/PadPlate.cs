@@ -12,7 +12,7 @@ public sealed class PadPlate
     /// <summary>The free space between the plate and the target; another side is only taken where this much is free around the plate.</summary>
     public const double Gap = 14;
     // Farther over the target than this the name would no longer seem to be its own.
-    private const double MostOver = 240;
+    internal const double MostOver = 240;
 
     private PadPlateSide? _side;
 
@@ -72,12 +72,12 @@ public sealed class PadPlate
             && (side != PadPlateSide.Over || target.Y - box.Bottom <= MostOver) && !keep.Any(other => Meet(Around(box, around), other));
     }
 
-    private static PadBox Around(PadBox box, double space) => new(box.X - space, box.Y - space, box.Width + 2 * space, box.Height + 2 * space);
+    internal static PadBox Around(PadBox box, double space) => new(box.X - space, box.Y - space, box.Width + 2 * space, box.Height + 2 * space);
 
-    private static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+    internal static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
 
     private static PadBox Into(PadBox box, PadBox free) => box with { X = Clamp(box.X, free.X, free.Right - box.Width), Y = Clamp(box.Y, free.Y, free.Bottom - box.Height) };
 
     // The first edge wins where the plate is larger than the free part.
-    private static double Clamp(double value, double least, double most) => Math.Max(least, Math.Min(value, most));
+    internal static double Clamp(double value, double least, double most) => Math.Max(least, Math.Min(value, most));
 }

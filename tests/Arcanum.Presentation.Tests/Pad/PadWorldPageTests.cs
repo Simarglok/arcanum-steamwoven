@@ -23,6 +23,10 @@ public sealed class PadWorldPageTests
         public PadTargetWord Word { get; set; } = new("Talk", true);
         public bool HasOthers { get; set; }
         public bool HeroWalks { get; set; }
+        public bool HasNear { get; set; }
+        public bool NamesStand { get; set; }
+        public Action? Names { get; set; }
+        public void OpenNames() => Names!();
         public bool AttacksNoFoe { get; set; }
         bool IPadTargetMenuPort.AttacksNoFoe(PadTargetOrder order) => AttacksNoFoe && order is PadTargetOrder.Act or PadTargetOrder.Attack;
         public IReadOnlyList<PadTargetEntry> Entries { get; set; } = [new(PadTargetOrder.Act, "Talk"), new(PadTargetOrder.Look, "Look closely"), new(PadTargetOrder.PickPocket, "Pick the pocket", "you do not see this one", true), new(PadTargetOrder.Attack, "Attack")];
@@ -63,6 +67,9 @@ public sealed class PadWorldPageTests
         // A pad that is just taken in hand presses nothing until it was seen at rest.
         return (port, new PadDriver(port.Stack, holds).Wait(.1));
     }
+
+    // A held, which opens the menu of the target.
+    private static PadDriver Held(PadDriver pad) => pad.Hold(ControllerButtons.A, .5);
 
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
@@ -148,7 +155,7 @@ public sealed class PadWorldPageTests
         Assert.AreEqual(("Reaction: 60 (Amiable)", "Level: 1"), (Part(port, "line 1")!.Text, Part(port, "line 1")!.Detail));
         Assert.IsTrue(Part(port, "look")!.Box.Y >= Part(port, "name")!.Box.Bottom, "the lines stand under the name");
         Assert.AreEqual(port.Target.Ground, Part(port, "mark")!.Box);
-        Assert.AreEqual("A Talk, X More, B Drop target", pad.Prompts);
+        Assert.AreEqual("A Talk, B Drop target", pad.Prompts);
         Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(port.Page!)));
         var marks = PadPicture.Draw(port.Stack!, GlyphFamily.Xbox, PadHoldMode.Hold, port.Measure);
         Assert.AreEqual(2, marks.Count(mark => mark.Kind == PadMarkKind.Ring), "light on dark");
@@ -204,17 +211,13 @@ public sealed class PadWorldPageTests
         pad.Press(ControllerButtons.A);
         CollectionAssert.AreEqual(new[] { "press" }, port.Done);
         Assert.AreEqual(PadLayer.World, pad.Top);
-        // X opens it at once, also where nothing has to be held.
-        foreach (var holds in Enum.GetValues<PadHoldMode>())
-        {
-            var (other, at) = World(holds);
-            at.Press(ControllerButtons.X);
-            Assert.AreEqual((0, other.Page!.Menu.Layer.Id), (other.Done.Count, at.Top), holds.ToString());
-            at.Press(ControllerButtons.B);
-            Assert.AreEqual((0, PadLayer.World), (other.Done.Count, at.Top), "B leads back and drops no target");
-        }
-        port.Target = null;
+        Held(pad).Press(ControllerButtons.B);
+        Assert.AreEqual((1, PadLayer.World), (port.Done.Count, pad.Top), "B leads back and drops no target");
+        // X is the first of the slots (#6611): here it opens nothing.
         pad.Press(ControllerButtons.X);
+        Assert.AreEqual((1, PadLayer.World), (port.Done.Count, pad.Top));
+        port.Target = null;
+        Held(pad);
         Assert.AreEqual(PadLayer.World, pad.Top, "nothing there, no menu");
     }
 
@@ -223,7 +226,7 @@ public sealed class PadWorldPageTests
     {
         var (port, pad) = World();
         port.Target = Shown("Virgil", ("Reaction: 60 (Amiable)", "Level: 1"), (string.Join(" ", Enumerable.Repeat("A long tale of a thing that nobody has seen since the crash.", 4)), ""));
-        pad.Press(ControllerButtons.X);
+        Held(pad);
         var menu = port.Page!.Menu;
         CollectionAssert.AreEqual(new[] { "Virgil", "Talk", "Look closely", "Pick the pocket", "Attack" }, menu.Elements().Where(element => element.Text.Length > 0).Select(element => element.Text).ToArray());
         Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(menu)));
@@ -242,7 +245,7 @@ public sealed class PadWorldPageTests
         Assert.IsFalse(PadPicture.Draw(port.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, port.Measure).Any(mark => mark.Text.EndsWith('…')), "nothing is cut");
         pad.Press(ControllerButtons.A, ControllerButtons.B);
         Assert.AreEqual((menu.Layer.Id, nameof(PadTargetOrder.Look), 0), (pad.Top, port.Stack.Focus!, port.Done.Count));
-        pad.Press(ControllerButtons.B, ControllerButtons.X);
+        Held(pad.Press(ControllerButtons.B));
         Assert.AreEqual(nameof(PadTargetOrder.Act), port.Stack.Focus, "it opens on its first entry, whatever was chosen before");
     }
 
@@ -251,7 +254,7 @@ public sealed class PadWorldPageTests
     {
         var (port, pad) = World();
         port.AttacksNoFoe = true;
-        pad.Press(ControllerButtons.X, ControllerButtons.DpadUp);
+        Held(pad).Press(ControllerButtons.DpadUp);
         Assert.AreEqual(nameof(PadTargetOrder.Attack), port.Stack!.Focus);
         pad.Press(ControllerButtons.A);
         Assert.AreEqual((0, port.Page!.Question.Layer.Id, PadQuestionPage.Second), (port.Done.Count, pad.Top, port.Stack.Focus!));
@@ -262,7 +265,7 @@ public sealed class PadWorldPageTests
         Assert.AreEqual(PadLayer.World, pad.Top);
         // A foe is not asked about.
         port.AttacksNoFoe = false;
-        pad.Press(ControllerButtons.X, ControllerButtons.DpadUp, ControllerButtons.A);
+        Held(pad).Press(ControllerButtons.DpadUp, ControllerButtons.A);
         Assert.AreEqual(2, port.Done.Count);
     }
 
@@ -273,7 +276,7 @@ public sealed class PadWorldPageTests
         port.Word = PadTargetWords.Of(new(ObjectPressBranch.Attack, Refusal: ObjectPressRefusal.CompanionWithoutLeftAlt));
         var word = Part(port, "word")!;
         Assert.AreEqual(("a companion, no attack", true, ControllerButtons.None), (word.Text, word.Grey, word.Button));
-        Assert.AreEqual("A , X More, B Drop target", pad.Prompts, "A alone does nothing, held it opens the menu");
+        Assert.AreEqual("A , B Drop target", pad.Prompts, "A alone does nothing, held it opens the menu");
         pad.Press(ControllerButtons.A);
         Assert.AreEqual((0, PadLayer.World), (port.Done.Count, pad.Top));
         pad.Down(ControllerButtons.A).Wait(.5);
@@ -287,7 +290,7 @@ public sealed class PadWorldPageTests
         pad.Press(ControllerButtons.DpadRight);
         Assert.AreEqual(0, port.Done.Count, "nobody else is near");
         (port.HasOthers, port.HeroWalks) = (true, true);
-        Assert.AreEqual("A Talk, X More, B Stop, D-pad Left Previous, D-pad Right Next", pad.Prompts);
+        Assert.AreEqual("A Talk, B Stop, D-pad Left Previous, D-pad Right Next", pad.Prompts);
         pad.Press(ControllerButtons.DpadRight, ControllerButtons.DpadLeft, ControllerButtons.B, ControllerButtons.B, ControllerButtons.B);
         CollectionAssert.AreEqual(new[] { "next", "previous", "stop", "drop" }, port.Done, string.Join(",", port.Done));
     }

@@ -161,28 +161,28 @@ public sealed class PadPageFrame(IPadPagesPort game)
     public IReadOnlyList<PadElement> Elements(PadTab tab, IReadOnlyList<string> parts, int part)
     {
         ArgumentNullException.ThrowIfNull(parts);
-        return [.. Strip("tab", TabsTop, Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None),
-            .. parts.Count == 0 ? [] : Strip("part", PartsTop, parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right)];
+        return [.. Strip("tab", new(Left, TabsTop, Width, TabHeight), Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure),
+            .. parts.Count == 0 ? [] : Strip("part", new(Left, PartsTop, Width, TabHeight), parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right, game.Measure)];
     }
 
-    // The names share the width by their length. The open one is a plate, heavy and with a light border.
-    private IEnumerable<PadElement> Strip(string id, double top, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right)
+    // One line of names with a button at each end. The names share the width by their length. The open one is a plate, heavy and with a light border.
+    internal static IEnumerable<PadElement> Strip(string id, PadBox line, IReadOnlyList<string> names, int open, ControllerButtons before, ControllerButtons after, PromptTrigger left, PromptTrigger right, PadMeasure measure)
     {
         const double gap = 6;
-        var widths = names.Select(name => game.Measure(name, TabText, true) + 2 * PadPicture.Padding).ToArray();
-        var free = (Width - 2 * SignWidth - gap * (names.Count + 1) - widths.Sum()) / names.Count;
-        var x = Left;
+        var widths = names.Select(name => measure(name, TabText, true) + 2 * PadPicture.Padding).ToArray();
+        var free = (line.Width - 2 * SignWidth - gap * (names.Count + 1) - widths.Sum()) / names.Count;
+        var x = line.X;
         yield return Sign(id + " before", x, before, left);
         x += SignWidth + gap;
         for (var i = 0; i < names.Count; i++)
         {
             var width = widths[i] + free;
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, top, width, TabHeight), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open };
+            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Centred = true, TakesFocus = false, Marked = i == open };
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);
 
-        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, top, SignWidth, TabHeight)) { Button = button, Trigger = trigger };
+        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger };
     }
 }
 
