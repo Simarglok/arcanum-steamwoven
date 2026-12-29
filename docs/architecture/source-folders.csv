@@ -242,6 +242,7 @@ World,MapResidentRows.cs,Maps
 World,ObjectMark.cs,Residency
 World,OriginalHomeKey.cs,Input
 World,OriginalScroll.cs,Input
+World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
 World,RecordResolver.cs,Maps
@@ -446,6 +447,7 @@ Session,GameSessionWear.cs,Equipment
 Session,GogInstallerUnpacker.cs,Launcher
 Session,HdTextFontChoice.cs,Launcher
 Session,HeroDropRemoval.cs,Items
+Session,HeroTurnForecast.cs,Combat
 Session,InventoryDomain*.cs,Items
 Session,ISpellMissileCaster.cs,Magic
 Session,ItemRefusalMessages.cs,Items
