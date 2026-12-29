@@ -280,7 +280,7 @@ public partial class TerrainViewerApp
             _ => Godot.Input.CursorShape.Arrow,
         };
         // ARC-UI-056: while the original's cursor art is shown these shapes are not (it does not change per target).
-        if (cursor != _hoverCursor) { _hoverCursor = cursor; if (_cursorShown is null) SetCursorShape(cursor); }
+        if (cursor != _hoverCursor) { _hoverCursor = cursor; if (_cursorShown is null) _cursor.SetCursorShape(cursor); }
         // ARC-UI-057: the hovered portal, container, scenery or item is drawn once more, additive (0x43C690).
         // ARC-UI-1281 (HK26): with no object under the pointer, the follower whose portrait it rests on is the hovered one (0x56A9D0 calls 0x57CD60, 0x553BE0 and 0x43C270 for it).
         var hovered = key ?? _portraitHoverKey;

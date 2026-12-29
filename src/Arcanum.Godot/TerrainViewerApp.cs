@@ -372,7 +372,7 @@ public partial class TerrainViewerApp : Node
         lap.Step("canvas");
         _canvas!.ClearScene();
         lap.Step("art");
-        RetireHoverRing();
+        _hoverRing.RetireHoverRing();
         RetireSceneryArt();
         RetireTraitBodies();
         RetireWispGlow();
@@ -439,7 +439,7 @@ public partial class TerrainViewerApp : Node
             }
             // ARC-UI-026: the hero's death, on the frame's real time.
             SyncHeroDeath(delta);
-            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); SyncHoverRing(); ProcessGameCursorItem(); SyncCursorArt();
+            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); _hoverRing.SyncHoverRing(); ProcessGameCursorItem(); _cursor.SyncCursorArt();
             // ARC-DEV-051: the session-event lines of the bug report's log.
             SyncBugReport();
             SyncOwnerQa();
@@ -551,7 +551,7 @@ public partial class TerrainViewerApp : Node
         _coordinator.Dispose();
         cancellation?.Dispose();
         _canvas?.ReleaseHd(); _hdSource?.Dispose();
-        ReleaseCursorArt(); // ARC-DEV-1473: the display server would hold the cursor's texture past the rendering server
+        _cursor.ReleaseCursorArt(); // ARC-DEV-1473: the display server would hold the cursor's texture past the rendering server
         _conversationHost = null; ReleaseConversationContent(); ReleaseShopContent();
         DisposeAudio();
         // ARC-RENDER-3414: the body loaders' open art archives.

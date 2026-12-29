@@ -656,7 +656,7 @@ Godot,TerrainViewerCombatMode.cs,Combat
 Godot,TerrainViewerCompanion*.cs,Party
 Godot,TerrainViewerConversation.cs,Dialog
 Godot,TerrainViewerCreated*.cs,Objects
-Godot,TerrainViewerCursor.cs,Interface
+Godot,TerrainViewerCursorPort.cs,Interface
 Godot,TerrainViewerDebugMode.cs,Diagnostics
 Godot,TerrainViewerDialog*.cs,Dialog
 Godot,TerrainViewerDirectFrameWarm.cs,Hd
@@ -752,12 +752,14 @@ Godot,ViewerBodiesWornCompanion.cs,Party
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerComposition.cs,Hd
+Godot,ViewerCursor.cs,Interface
 Godot,ViewerCursorItem.cs,Combat
 Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerHeroThrow.cs,Combat
+Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
