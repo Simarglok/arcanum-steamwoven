@@ -30,7 +30,7 @@ src/Arcanum.Presentation/Scenario/QuestWorldHooks.cs	ScriptCodeOfCast	row	1	neve
 src/Arcanum.Presentation/Scenario/QuestWorldSave.cs	HeartbeatNpc	row	1	never	kit helper: names an NPC of the map with a heartbeat script
 src/Arcanum.Presentation/Scenario/QuestWorldSave.cs	HeartbeatNpc	seed-holder	1	never	kit helper: names an NPC of the map with a heartbeat script
 src/Arcanum.Session/Items/GameSessionBarter.cs	OpenBarter	actor-seed	1	right	the merchant container of the map; a follower trades from its own list
-src/Arcanum.Session/Items/GameSessionBarter.cs	ShownContainer	actor-seed	1	never	a container of the map
+src/Arcanum.Session/Items/HolderStocks.cs	ShownContainer	actor-seed	1	never	a container of the map
 src/Arcanum.Session/Items/GameSessionBarter.cs	TakeFromContainer	actor-seed	1	never	a container of the map
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CanLayAway	actor-seed	1	right	the seed the body is laid on; the holder itself is found by NpcHolderSeed
 src/Arcanum.Session/Combat/GameSessionBodyDecay.cs	CompanionBodyCell	record-of-map	1	right	the cell recorded on the map the body lies on, found by identity before
@@ -60,7 +60,7 @@ src/Arcanum.Session/GameSessionOwner.cs	QueryItemLooseCell	actor-seed	1	never	an
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapHolder	actor-seed	1	right	the query of one map; its callers are in this census or pass the home map
 src/Arcanum.Session/GameSessionOwner.cs	QueryMapInventory	actor-seed	1	right	the list of one map; its callers are in this census
 src/Arcanum.Session/Items/GameSessionPassRemoveScript.cs	PassItemPoints	actor-seed	1	right	an item of another map gives its points by its row (AttachedItemRow)
-src/Arcanum.Session/Skills/GameSessionPickPocket.cs	PickPocket	record-of-map	1	right	asked under the home map NpcHolderSeed found
+src/Arcanum.Session/Skills/GameSessionPickPocket.cs	FindPocketItem	record-of-map	1	right	asked under the home map NpcHolderSeed found
 src/Arcanum.Session/Items/GameSessionPileInsertScript.cs	RunPileInserts	actor-seed	1	never	a scripted stack on the ground of the map
 src/Arcanum.Session/Items/RestockDomain.cs	Listing	record-of-map	1	right	the away record is asked of the home map NpcHolderSeed names
 src/Arcanum.Session/Scripts/GameSessionScriptItems.cs	AttachedItemRow	actor-seed	1	right	the shown map first, then every attached seed

@@ -953,28 +953,6 @@ public sealed partial class GameSessionOwner
         }
     }
 
-    // The NPC's first gold pile in its list order: its seed piles still in its list (in every attached seed that lists it), then the
-    // piles the session added to it; with the tracked or seed coins and a seed pile's facts.
-    private (string Entity, int Quantity, SessionItemFacts? Facts)? NpcPile(string npc, SessionHolderKind kind = SessionHolderKind.Npc) =>
-        HolderPiles(npc, kind).Select(found => ((string Entity, int Quantity, SessionItemFacts? Facts)?)found).FirstOrDefault();
-
-    // The holder's gold piles in its list order (ARC-WORLD-101: a container's too, when it did not spill, with the piles a barter or a
-    // regeneration added to it).
-    private IEnumerable<(string Entity, int Quantity, SessionItemFacts? Facts)> HolderPiles(string holder, SessionHolderKind kind, bool ownList = false)
-    {
-        // ARC-DEV-4901 (ledger GH1..GH4, Original): the critter's gold is the stack its handle names, whoever lists it; its own list is not looked at.
-        if (!ownList && kind == SessionHolderKind.Npc && _staleGold.Pile(holder) is { } named) { yield return named.Pile; yield break; }
-        if (!ownList && kind == SessionHolderKind.Npc && _staleGold.Active(holder, out _)) yield break;
-        foreach (var (map, seed) in _inventory.Seeds)
-            if (seed.Holders.TryGetValue(holder, out var row) && row.Kind == kind && (kind == SessionHolderKind.Npc || SpillCell(map, seed, holder) is null))
-                foreach (var entity in row.Items)
-                    if (!_inventory.Taken.Contains(entity) && !Dropped(entity) && seed.Items[entity].Facts is { Kind.Type: SessionItemType.Gold } facts)
-                        yield return (entity, _inventory.Piles.TryGetValue(entity, out var tracked) ? tracked : facts.Quantity ?? 0, facts);
-        if (kind == SessionHolderKind.Npc || _inventory.Lists.IsContainer(holder))
-            foreach (var item in _inventory.AddedTo(holder))
-                if (item.Kind.Type == SessionItemType.Gold) yield return (item.Entity, _inventory.Piles[item.Entity], null);
-    }
-
     // ARC-SCRIPT-2827: the script host answers for the rows of a holder the shown map's seed lists with the point. ARC-WORLD-3215: and for a companion carried here (listed with the point by its
     // home map's seed, the original keeps one object wherever it stands), when the host gives its slot under the shown map's number; else its script could not be run and would be passed over.
     private bool HostAnswersHolderScript(ISessionItemScriptHost scripts, string holder, SessionHolderKind kind, int point)

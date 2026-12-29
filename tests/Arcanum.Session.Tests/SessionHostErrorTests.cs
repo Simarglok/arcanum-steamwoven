@@ -65,6 +65,7 @@ public sealed class SessionHostErrorTests
     // A new row needs a try block that calls no host; a catch around a host's call uses SessionHostErrors.
     private static readonly string[] NoHostCalled =
     [
+        "ActionChances.cs|ArgumentException|1",
         "GameSaveLibrary.cs|Exception e when e is JsonException or InvalidOperationException or FormatException or ArgumentException|1",
         "GameSessionAttack.cs|ArgumentException|3",
         "EffectDomain.cs|InvalidOperationException|1",

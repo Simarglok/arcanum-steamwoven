@@ -181,6 +181,33 @@ first, whose subturn takes no press; a one-cell walk costs 2; E passes the turn 
 the grant again; next to the NPC the attack's start charges its cost; a long walk spends the rest, overexerts and is refused,
 which passes the turn on; Space off ends the round and the event pump recovers the overexertion's fatigue as the clock flows.
 
+## When a foe begins the round
+
+Steamwoven only (`TurnBasedFightWaitsForBlow` off, owner decision 2026-12-29, ARC-COMBAT-6641); in Original the round begins with the
+blow. The rule is `AreaAiHostFoeBegins`, for the viewer and the headless quest kit alike.
+
+- **Who**: an NPC that can act, is not led by the hero, and whose danger state is the fight with the hero or a critter he leads. The
+  state is read, not the event that made it, so noticing the hero, a script, an ally's call and a witness all count. One that flees,
+  surrendered or fights somebody else does not begin.
+- **When**: at the head of the perform stage of its AI pass (`Perform`), before any goal starts: the pass ends there and the foe plays
+  a whole pass in its own subturn; and once per frame of the host for every such foe, which finds those that ran no pass and those that
+  only now come into sight (behind a door that opens). An answer is kept until the foe or an observer changes its cell, 250 ms at most.
+- **Seen**: the sight check 0x4AF260 of the hero or a living, conscious follower on the map, with walls, invisibility, blindness and
+  sleep; its range is the Perception, at most 10 tiles. The observer counts as turned toward the foe, so one from behind is noticed. The hero does
+  not see a prowling foe (his check has no margin for one), and a follower whose body the companion group does not hold (`LedOut`) is of the round but
+  sees nothing past the next cell: the host holds no sight facts of it ([#6647](https://github.com/Simarglok/arcanum-steamwoven/issues/6647)). An unseen foe begins with its blow, as in Original.
+- **The start** is the blow's (`HeroIntoCombatMode`, then `SetCombatTurn`): the hero's walk and approaches end, a cast goes on. The
+  foe has its full action points. The first scan finds it before all others, so the others, more foes among them, follow it in the
+  usual order and none loses its first turn (after a blow, as in the original, those that stand before the attacker do). The party's
+  followers outside the scan's square are of the round too. An item the foe's pass would use at once waits for its own subturn.
+- **Not** with a hero that is dead, unconscious or cannot act, in a talk, on the travel map, in the rest window, while a map change or a
+  load waits, or in real time. Afterwards the frame begins it when the foe still means to attack.
+- **Left by hand**: the foes still fighting when the hero leaves combat mode begin again only in the near area where the exit gate
+  would hold him, after they were out of sight, or with their blow. This is not saved.
+- The view does not move to a foe outside the screen, as in every NPC subturn.
+
+Tests: `AreaAiHostFoeBeginsTests`, `QuestScenarioFoeBeginsRealDataTests` (opt-in), smoke stage `foe-begins`.
+
 ## Not ready
 
 - **AI.** With the map's AI host the viewer runs an NPC's subturn hook (`RunAiSubturnHook`, 0x4B7010, ARC-WORLD-084,

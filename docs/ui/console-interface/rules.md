@@ -97,6 +97,7 @@ sticks, or a stick and the D-pad, at once. Sticks can be set by at least ± 50 %
 
 - No action needs two inputs at once. A second row of shortcuts behind a held trigger (6 + 6 in Diablo II) is allowed only if one press can also keep the row open.
 - A hold is at most 0.5 s, shows its progress and has another way. It serves what must not happen by accident: end the turn, drop, sell all.
+  One exception, 1.5 s: the button that puts the bag in order (the owner, 2026-12-29: «Подходит. Можно на удержание на 1,5 сек с анимацией», [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)). Another one needs the owner's word.
 - Moving the camera is never needed while walking: the view follows the hero.
 - After a new line of dialogue the answers take no press for 250 ms, and only a press that began after that counts. No source gives a number; the prototype has to test it.
 - Deadzone and speed of both sticks and hold or toggle are being built with [#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375), pull request [#6413](https://github.com/Simarglok/arcanum-steamwoven/pull/6413).

@@ -14,7 +14,7 @@ public enum PromptTrigger { None, Left, Right }
 public sealed record PromptEntry(string Id, PromptContext Context, string Text, ControllerButtons Button = ControllerButtons.None,
     PromptTrigger Trigger = PromptTrigger.None, string? Touch = null, bool Hold = false, string? HeldId = null, string? HeldText = null)
 {
-    /// <summary>The seconds after which the held action starts; more for one that must not happen by accident.</summary>
+    /// <summary>The seconds after which the held action starts. The rules bound it (docs/ui/console-interface/rules.md, holds).</summary>
     public double HeldAfter { get; init; } = PadActions.HeldAfter;
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
