@@ -54,7 +54,7 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
         if (focused && client.Bag is { Openings: var opening } && (_looked.Item, _looked.Opening) != (item, opening))
         {
             // The examine script of a thing runs once when the focus comes to it, anew after each opening of the bag, and what it prints is told.
-            if (_toldOfLook) { _toldOfLook = false; frame.Tell(string.Empty); }
+            LookAway();
             var last = client.MessageLog.LastPosted;
             _looked = (item, opening, client.HeroItems.Describe(item, examine: true) is not null);
             var posted = client.MessageLog.LastPosted;
@@ -63,6 +63,12 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
             if (_words is not null && ReferenceEquals(_before, last)) _before = posted;
         }
         return focused && !_looked.Told ? null : Facts(item).Told;
+    }
+
+    public void LookAway()
+    {
+        if (_toldOfLook) frame.Tell(string.Empty);
+        (_looked, _words, _toldOfLook) = (default, null, false);
     }
 
     public AreaItemUseFacts? UseFacts(string item) => Facts(item).Use;

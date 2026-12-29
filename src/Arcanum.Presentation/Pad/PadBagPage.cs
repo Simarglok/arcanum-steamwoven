@@ -32,6 +32,8 @@ public interface IPadBagPort
     /// <summary>What the game says of a thing; null when it says nothing.</summary>
     /// <param name="focused">The thing has the focus, which counts as the pointer at rest on it.</param>
     AreaItemDescription? Describe(string item, bool focused);
+    /// <summary>The focus is on no thing.</summary>
+    void LookAway();
     AreaItemUseFacts? UseFacts(string item);
     /// <summary>What a repair with the skill would do; null when nothing is told ahead.</summary>
     SessionRepairForecast? RepairForecast(string item);
@@ -132,7 +134,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         if (choice && ways.Length == 0) elements.Add(new("nothing", PadElementKind.Entry, FreeRow, "Nothing here will do", Text) { Grey = true });
         elements.AddRange(Carried(view));
         elements.Add(new("panel", PadElementKind.Panel, Panel));
-        if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open));
+        if (ThingAt(view, Held) is { } open) elements.AddRange(Details(view, open)); else bag.LookAway();
         return elements;
     }
 

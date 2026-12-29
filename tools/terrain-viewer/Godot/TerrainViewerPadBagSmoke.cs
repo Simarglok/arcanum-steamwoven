@@ -62,6 +62,8 @@ public partial class ViewerToolsApp
         Shown();
         // What the script of a thing prints is told while the focus is on it.
         (string Id, string Words)? said = null;
+        var empty = layers.Top.Elements().First(element => element.Id.StartsWith("worn ", StringComparison.Ordinal) && element.Picture is null).Id;
+        await Go(empty);
         foreach (var id in layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => element.Id).ToArray())
         {
             var (last, posted) = (layers.Notice!(), _messageLog.LastPosted);
@@ -70,6 +72,10 @@ public partial class ViewerToolsApp
             if (!ReferenceEquals(posted, _messageLog.LastPosted) && layers.Notice!() is { Length: > 0 } words) said ??= (id, words);
         }
         require(said is not null, $"{look}: one of the things has words");
+        await Go(said!.Value.Id);
+        require(layers.Notice!() == said.Value.Words, $"{look}: the thing tells its words again: '{layers.Notice!()}'");
+        await Go(empty);
+        require(layers.Notice!() is not { Length: > 0 }, $"{look}: no words on an empty place: '{layers.Notice!()}'");
         require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture");
         require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);

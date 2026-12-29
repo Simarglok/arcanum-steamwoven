@@ -65,6 +65,8 @@ public sealed class PadBagPageTests
             if (focused && (Looked.Count == 0 || Looked[^1] != item)) Looked.Add(item);
             return Silent.Contains(item) && focused ? null : new(null, "The " + item, item == "ring" ? AreaMessageColour.Magick : AreaMessageColour.White) { Lines = new(Speed: "Speed: 5", Second: "D: 1-" + item.Length, Weight: "Weight: 40 stone", HitPoints: focused && item == "dagger" ? "7/9" : "") };
         }
+        public int Away { get; private set; }
+        public void LookAway() => Away++;
         public AreaItemUseFacts? UseFacts(string item) => Of(item) is { } thing ? new(item, (int)thing.Type, thing.Flags, 0, false, thing.Slots.Length > 0) : null;
         public SessionRepairForecast? RepairForecast(string item) => Forecast;
         public bool Fits(string item) => Fitting.Contains(item);
@@ -207,8 +209,12 @@ public sealed class PadBagPageTests
         Go(stack, pad, "worn Weapon");
         Assert.AreEqual("The dagger", The(page, "name").Text);
         Assert.AreEqual("D: 1-6\nSpeed: 5\nWeight: 40 stone\nCondition: 7/9", The(page, "lines").Text);
+        var away = bag.Away;
+        page.Elements();
+        Assert.AreEqual(away, bag.Away, "a thing has the focus");
         Go(stack, pad, "worn Boots");
         Assert.IsFalse(page.Elements().Any(element => element.Id == "name"));
+        Assert.IsTrue(bag.Away > away, "an empty place is a look away");
     }
 
     [TestMethod]
