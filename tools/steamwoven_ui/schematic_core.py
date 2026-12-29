@@ -66,7 +66,7 @@ LOCAL_FLOOR = 0.012                     # luminance: the least local detail of t
 FLAT_CAP, FLAT_MEDIAN, FLAT_SIGMA = 1.0, 11, 3.6
 BROAD_GAIN = (0.4, 2.0)                 # step 3: the least and the most the original's broad shading may scale the drawing's tone
 TAIL_FLOOR = {531: 0.1}                 # per record: the share below which the drawing's darkest pixels all take the same ramp colour (531: no dark blotch in the dark liquid)
-GAIN_BOUNDS = {531: (0.9, 1.0), 535: (0.4, 1.0), 538: (0.4, 1.0), 539: (0.4, 1.2), 541: (0.4, 1.0), 547: (0.4, 1.2), 550: (0.4, 1.0), 551: (0.4, 1.0), 552: (0.4, 1.0), 589: (0.4, 1.15), 593: (0.4, 1.0), 599: (0.4, 1.0), 691: (0.85, 1.1), 713: (0.8, 1.2), 740: (0.8, 1.15), 769: (0.4, 1.0), 790: (0.85, 1.2)}
+GAIN_BOUNDS = {531: (0.9, 1.0), 535: (0.4, 1.0), 538: (0.4, 1.0), 539: (0.4, 1.2), 541: (0.4, 1.0), 547: (0.4, 1.2), 550: (0.4, 1.0), 551: (0.4, 1.0), 552: (0.4, 1.0), 589: (0.4, 1.15), 593: (0.4, 1.0), 599: (0.4, 1.0), 600: (0.4, 1.0), 691: (0.85, 1.1), 713: (0.8, 1.2), 740: (0.8, 1.15), 769: (0.4, 1.0), 790: (0.85, 1.2)}
 # per record: narrower bounds where the owner wants the drawing's own dark body and highlight kept (531: dark liquid with one highlight)
 # (691, ARC-UI-4242: the dark caps would lay a soft shade on the clear glass beside them)
 # (713, ARC-UI-4243: the same for its dark cap and liquid)
