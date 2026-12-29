@@ -23,6 +23,10 @@ public sealed class PadWorldPageTests
         public PadTargetWord Word { get; set; } = new("Talk", true);
         public bool HasOthers { get; set; }
         public bool HeroWalks { get; set; }
+        public bool HasNear { get; set; }
+        public bool NamesStand { get; set; }
+        public Action? Names { get; set; }
+        public void OpenNames() => Names!();
         public bool AttacksNoFoe { get; set; }
         public IReadOnlyList<PadBox> KeepInView { get; set; } = [];
         public PadBox Free { get; set; } = new(96, 54, 1728, 912);

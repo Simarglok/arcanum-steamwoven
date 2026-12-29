@@ -1,0 +1,121 @@
+using System.Diagnostics;
+using Arcanum.Data.Area;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Items;
+using Arcanum.World;
+using GamepadLab.Core;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    /// <summary>The part of the stage "pad-target" for the names of what is near: at the things and as a list, both on the original's map, with the mark at the one in focus; they go with the view, the filters hold
+    /// what they say, B leaves the target as it was and A acts on the one in focus.</summary>
+    /// <param name="stand">Puts the hero beside a thing of the map; false when he cannot stand there.</param>
+    private async Task PadNamesAsync(AreaObjectKey talker, IReadOnlyList<AreaObjectRecord> rows, Func<AreaObjectRecord, bool> stand, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task> picture, Action<bool, string> require)
+    {
+        var world = _pad._world;
+        static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+        string About() => $"{StackText()}, near {world.Near?.Count}, list {_pad.Names?.ListBox}, focus {_pad.Names?.Marked?.SourceIndex}, target {world.Target?.Key.SourceIndex}";
+        PadElement[] Entries() => [.. _pad.Names!.Elements().Where(element => element.Kind == PadElementKind.Entry && element.TakesFocus)];
+        void Check(string when)
+        {
+            require(_pad.Names is not null && world.Near is { Count: > 0 }, $"{when}: the names lie over the world: {About()}");
+            var (names, near) = (_pad.Names!, world.Near!);
+            require(near.All(thing => thing.Name == HoverIndex()!.Name(thing.Key) || thing.Name == "Something"), $"{when}: the names are those of the game");
+            require(names.Marked is { } marked && world.Target?.Key == marked && _pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring), $"{when}: the one in focus is marked: {About()}");
+            var shown = names.Elements().Where(element => !element.Hidden).ToArray();
+            var hud = world.Hud.Concat(PadWorldPage.HudPlaces).ToArray();
+            require(!shown.Any(element => hud.Any(box => Meet(box, element.Box))), $"{when}: nothing covers the HUD: {string.Join(" ", shown.Select(element => $"{element.Id} {element.Box}"))}");
+            if (names.ListBox is { } list) { require(world.Target!.Name.Length == 0 || world.Free.Right <= list.X, $"{when}: the plate of the marked one has its place beside the list"); return; }
+            var boxes = Entries().Select(element => element.Box).ToArray();
+            require(boxes.Length == near.Count && near.Count <= PadNamesPage.Most, $"{when}: {boxes.Length} names for {near.Count} things");
+            for (var i = 0; i < boxes.Length; i++) for (var k = i + 1; k < boxes.Length; k++) require(!Meet(boxes[i], boxes[k]), $"{when}: no name covers another");
+        }
+        // The people nearest to the talker first, so the window of the map seldom moves.
+        var home = SmokeChartCellOf(rows.First(row => row.Key == talker));
+        long Far(AreaObjectRecord row) { var cell = SmokeChartCellOf(row); return Math.Max(Math.Abs(cell.X - home.X), Math.Abs(cell.Y - home.Y)); }
+        async Task OpenAtThings()
+        {
+            // frames: each round is one place and two presses on the stage's own clock
+            foreach (var row in rows.Where(row => row.Type == AreaHoverIndex.NpcType).OrderBy(Far).Take(12))
+            {
+                if (!stand(row)) continue;
+                await frames(2);
+                if (!world.HasNear) continue;
+                await press(JoyButton.DpadUp);
+                if (_pad.Names is { ListBox: null } && world.Near!.Count >= 2) return;
+                await press(JoyButton.B);
+            }
+            require(false, "beside one of the people the names stand at the things");
+        }
+
+        await OpenAtThings(); Check("names"); await picture("names");
+        var before = world.Target!.Key;
+        await press(JoyButton.RightShoulder);
+        require(world.Target?.Key != before, "RB goes to the next name: " + About()); Check("the next name");
+        await press(JoyButton.LeftShoulder);
+        require(world.Target?.Key == before, "and LB back: " + About());
+
+        // The view moves, and the names with it.
+        var at = Entries().ToDictionary(element => element.Id, element => element.Box);
+        _camera!.ResetWorld(WorldAnchor + new Vec2(0, 30), WorldViewport, 1); await frames(2);
+        require(Entries().Any(element => at.TryGetValue(element.Id, out var was) && element.Box.Y < was.Y), "the names go with the view");
+
+        var times = new double[200];
+        for (var i = 0; i < times.Length; i++) { var start = Stopwatch.GetTimestamp(); _pad.FollowWorld(.01); times[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds; }
+        Array.Sort(times);
+        await press(JoyButton.B);
+        require(_pad.Names is null && _pad.Layers.Top is PadWorldPage, "B closes the names: " + About());
+
+        // More than six: things laid on the ground around the talker, and taken out of the game again.
+        var session = _areaSession!;
+        require(stand(rows.First(row => row.Key == talker)), "the hero stands at the talker");
+        var data = await TechSmokeDataAsync();
+        session.AttachItemWeights(data.WeightOf);
+        var made = new List<string>();
+        var middle = session.QueryActor().Cell;
+        var prototypes = Enumerable.Range(15000, 200).Where(prototype => data.Kind(prototype) is { } kind && kind.Type != SessionItemType.Ammo).Take(12).ToArray();
+        (int X, int Y)[] places = [(2, 0), (-2, 0), (0, 2), (0, -2), (2, 2), (-2, -2), (3, -2), (-2, 3), (4, 0), (0, 4), (-4, 1), (1, -4)];
+        for (var i = 0; i < Math.Min(places.Length, prototypes.Length); i++)
+            if (session.CreateGroundItem(session.Version, data.Kind(prototypes[i])!.Value, new SessionMapId(CurrentAreaMap), new(middle.X + places[i].X, middle.Y + places[i].Y), AreaDropMapNow()!, DropOwner.PcSide).Item is { } item) made.Add(item);
+        SyncAreaInventory(); PublishWorldSelection(); await frames(3);
+        await press(JoyButton.DpadUp);
+        require(_pad.Names?.ListBox is not null && world.Near!.Count > PadNamesPage.Most, $"with {made.Count} things laid around the names are a list: {About()}");
+        Check("list"); await picture("names-list");
+        var all = Entries().Length;
+        require(all == world.Near!.Count, $"the list has all {world.Near.Count} things: {all}");
+        var kinds = new[] { PadNearKind.Person, PadNearKind.Thing, PadNearKind.DoorOrChest };
+        foreach (var kind in kinds)
+        {
+            await press(JoyButton.RightShoulder);
+            var wanted = world.Near!.Count(thing => thing.Kind == kind);
+            var shown = Entries();
+            require(wanted > 0 ? shown.Length == wanted && !shown[0].Grey : shown is [{ Grey: true }] && world.Target is null, $"the filter {kind} has {wanted}: {string.Join(", ", shown.Select(element => element.Text))}");
+            if (wanted == 0) await picture("names-none");
+        }
+        await press(JoyButton.RightShoulder);
+        require(Entries().Length == world.Near!.Count, "after the last filter all are there again");
+        // What is gone from the game is gone from the names.
+        var crowd = world.Near!.Count;
+        foreach (var item in made) session.DestroyItem(session.Version, item, new(1, 0, 0, false));
+        SyncAreaInventory(); PublishWorldSelection(); await frames(3);
+        require(world.Near!.Count < crowd && Entries().Length == Math.Max(1, world.Near.Count) && _pad.Names!.ListBox is not null, $"what is gone has no name, and the list stays: {crowd} before, {About()}");
+        await press(JoyButton.B);
+
+        // B leaves the target of the world as it was; A acts on the one in focus.
+        require(stand(rows.First(row => row.Key == talker)), "the hero stands at the talker"); await frames(2);
+        var faced = world.Target?.Key;
+        await press(JoyButton.DpadUp); await press(JoyButton.RightShoulder); await press(JoyButton.B); await frames(1);
+        require(_pad.Names is null && world.Target?.Key == faced, "B leaves the target as it was: " + About());
+        await press(JoyButton.DpadUp);
+        // frames: one press for each name
+        for (var i = 0; i < 40 && world.Target?.Key != talker; i++) await press(_pad.Names!.ListBox is null ? JoyButton.RightShoulder : JoyButton.DpadDown);
+        require(world.Target?.Key == talker && world.Word.Text == "Talk", "the talker is among the names: " + About());
+        await press(JoyButton.A);
+        require(_pad.Names is null && (ShownHeroRunsHost?.TalkRun is not null || ConversationOpen), "A closes the names and begins the talk: " + _conversationNotice);
+        GD.Print($"pad-target names: frame {Math.Round(times[times.Length / 2], 3)} ms");
+    }
+}

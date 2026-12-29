@@ -87,6 +87,13 @@ public sealed class PadNear
     /// <summary>What <see cref="Read"/> left out only because other bodies stand before it: a pointer could name it but for them.</summary>
     public IReadOnlyList<PadNearThing> Covered => _covered;
 
+    /// <summary>The body by which a listed or covered thing was found; null for any other.</summary>
+    public AreaDrawCommand? Body(AreaObjectKey key)
+    {
+        foreach (var (thing, body, _) in _candidates) if (thing.Key == key) return body;
+        return null;
+    }
+
     /// <summary>The list as it is now. The returned list is used again by the next call.</summary>
     public IReadOnlyList<PadNearThing> Read(IPadNearLive live)
     {

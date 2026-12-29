@@ -32,12 +32,18 @@ public interface IPadWorldPort
     /// <summary>The part of the screen where the world shows.</summary>
     PadBox Free { get; }
     GlyphFamily Family { get; }
+    /// <summary>Something near the hero can be named.</summary>
+    bool HasNear { get; }
+    /// <summary>The names stand at their things, that of the target too.</summary>
+    bool NamesStand { get; }
 
     double Measure(string text, double size, bool heavy);
     /// <summary>Does with the target what a click does.</summary>
     void Press();
     void Step(int by);
     void Drop();
+    /// <summary>Lays the names of what is near over the world.</summary>
+    void OpenNames();
     void StopHero();
     /// <summary>Lays the question before an attack over the world, or takes it away.</summary>
     void Ask(bool open);
@@ -56,13 +62,13 @@ public interface IPadWorldHost
 /// <summary>
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
-/// the right one goes to the next step of the zoom and, held, centres the view. The bags, the slots and the rest of the world's buttons have no row yet.
+/// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near. The bags, the slots and the rest of the world's buttons have no row yet.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice) : IPadPage
 {
-    public const string Act = "act", Previous = "previous target", Next = "next target", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
+    public const string Act = "act", Previous = "previous target", Next = "next target", Names = "names", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre";
 
     private const double NameSize = 24, LineSize = 22, Row = 48, Gap = 8, LineHeight = 34, Side = 14;
 
@@ -74,6 +80,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 
     public PadLayer Layer { get; } = new(PadLayer.World, PadLayer.Row(Act, "Act", ControllerButtons.A) with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
+        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp),
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true })
     { StickMovesFocus = false, ShowsHud = true };
@@ -91,6 +98,8 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         if (port.Target is not { } target) { _placed = null; return []; }
         if (_placed != target.Key) { _placed = target.Key; _plate.Forget(); }
         var elements = new List<PadElement> { new("mark", PadElementKind.Ring, target.Ground) };
+        // The name stands there already.
+        if (port.NamesStand) return elements;
         var word = port.Word;
         var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
         double Wide(string text, double size, ControllerButtons sign) => text.Length == 0 ? 0 : PadPicture.PlateWidth(text, size, sign, port.Family, port.Measure);
@@ -120,6 +129,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         Act => port.Target is not null && port.Word.Acts,
         PadLayer.Back => port.HeroWalks || port.Target is not null,
         Previous or Next => port.HasOthers,
+        Names => port.HasNear,
         Prowl => choice() == PadGaitChoice.Tilt,
         Gait => choice() == PadGaitChoice.Switch,
         Zoom or Centre => true,
@@ -140,6 +150,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
             case Act: port.Press(); break;
             case Previous: port.Step(-1); break;
             case Next: port.Step(1); break;
+            case Names: port.OpenNames(); break;
             case Prowl: host.Prowl(); break;
             case Gait: gait.Switch(); break;
             case Zoom: host.NextZoom(); break;

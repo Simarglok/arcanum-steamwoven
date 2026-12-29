@@ -151,6 +151,7 @@ public sealed class PadStack
         var pressed = rows.Select(entry => entry.Row);
         if (OpenPages is not null && page.Layer.Id == PadLayer.World) pressed = pressed.Append(PagesRow);
         _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
+        _steps.See(frame);
         foreach (var action in rows.SelectMany(entry => new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId }).OfType<string>().Where(_actions.Started).ToArray())
         {
             if (action == PadLayer.Back) GoBack();

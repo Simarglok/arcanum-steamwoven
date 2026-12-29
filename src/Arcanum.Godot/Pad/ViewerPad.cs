@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
@@ -59,6 +60,7 @@ internal sealed class ViewerPad
     private readonly ViewerPadPages _pages;
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
+    private readonly PadNamesPage _names;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadHud hud, ViewerPadPages pages)
     {
@@ -67,6 +69,7 @@ internal sealed class ViewerPad
         _pages.PartOf(this);
         _world.PartOf(this);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
+        _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
@@ -156,7 +159,9 @@ internal sealed class ViewerPad
         if (intent.SourceDeviceId < 0) return intent;
         if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
-        return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+        // Under the names the right stick still moves the view, and they go with it.
+        return !_stickWaits ? intent : Layers.Top == _names ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
+            : intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false };
     }
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -291,7 +296,7 @@ internal sealed class ViewerPad
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); return; }
-        _world.Ask(false); _world.Clear();
+        _world.Ask(false); Layers.Close(PadNamesPage.Id); _world.Clear();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -303,6 +308,16 @@ internal sealed class ViewerPad
         if (!open) { Layers.Close(_worldPage.Question.Layer.Id); return; }
         Layers.Open(_worldPage.Question);
         Layers.SetFocus(PadQuestionPage.Second);
+    }
+
+    /// <summary>The names of what is near while they lie over the world; null otherwise.</summary>
+    internal PadNamesPage? Names => Layers.Layers.Contains(_names) ? _names : null;
+
+    /// <summary>The names come, with the focus on the target.</summary>
+    internal void OpenNames(AreaObjectKey? target)
+    {
+        Layers.Open(_names);
+        _names.Begin(target);
     }
 
     /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>

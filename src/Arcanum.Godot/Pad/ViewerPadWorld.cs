@@ -47,7 +47,7 @@ internal interface IViewerPadWorldPort
 /// The target of the pad in the client: once a frame it reads what is near the hero, lets <see cref="PadTarget"/> choose, and answers <see cref="PadWorldPage"/>
 /// with the target where it is drawn now. It names only what the pointer could name and presses by <see cref="AreaObjectPress.PressByKey"/> alone.
 /// </summary>
-internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client) : IPadWorldPort, IPadNearLive
+internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort client) : IPadWorldPort, IPadNamesPort, IPadNearLive
 {
     // What the window tells can change without a revision that says so (the light, the distance), so it is read again after this many seconds.
     private const double ReadAgain = .25;
@@ -61,6 +61,10 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     private readonly PadNear _near = new();
     private readonly PadTarget _target = new();
+    // The thing in focus among the names. It is marked in place of the target, which stays as it is until the player acts.
+    private readonly PadTarget _named = new();
+    // Things whose examine script kept them silent since the names came; they have no name there either.
+    private readonly HashSet<AreaObjectKey> _silent = [];
     private AreaLoadResult? _area;
     private IReadOnlyList<PadNearThing> _list = [];
     private PadNearThing? _thing;
@@ -97,8 +101,16 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _list = _near.Read(this);
         var motion = holds || !chooses ? PadHeroMotion.Sent : client.HeroMotion;
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, _near.Covered, seconds);
+        if (_pad.Names is { } names)
+        {
+            if (names.Marked is not { } marked) _named.Clear(); else if (marked != _named.Key) _named.Choose(marked, hero);
+            _named.Update(_list, hero, (NeighborDirection)client.HeroFacing, PadHeroMotion.Sent, _near.Covered, seconds);
+        }
+        else _named.Clear();
         if (!client.Pick.HeroInCombatMode) _agreed.Clear();
+        MeasureFree();
         Show(now);
+        Near = _pad.Names is null ? null : ReadNames();
     }
 
     internal bool TargetByHandForSelfTest => _target.ByHand;
@@ -107,7 +119,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>For a failed test: what stands near the hero and how the asked thing stands with it.</summary>
     internal string WhyForSelfTest(AreaObjectKey key)
     {
-        if (_index is null || !_index.Contains(key) || Body(key) is not { } body) return "no body";
+        if (_index is null || !_index.Contains(key) || (Body(key) ?? _index.Bodies.FirstOrDefault(other => other.Identity == key)) is not { } body) return "no body";
         IPadNearLive live = this;
         return $"near {_list.Count}, covered {_near.Covered.Count}, target {_target.Key?.SourceIndex}, body {body.MapX},{body.MapY}, name '{_index.Name(key)}', in the pick {live.InPick(body)}, shown {live.Shown(body)}, on screen {live.OnScreen(body)}, view {_view}";
     }
@@ -115,7 +127,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>The scene goes for another window of the same map: its bodies are held no longer, but the target and what the player agreed to stay.</summary>
     public void WindowMoved()
     {
-        (_area, _list, _thing, _told, _wordFor, _lines, _index, Target, Word) = (null, [], null, null, null, [], null!, null, default);
+        (_area, _list, _thing, _told, _wordFor, _lines, _index, Target, Word, Near) = (null, [], null, null, null, [], null!, null, default, null);
         _near.Clear();
     }
 
@@ -123,13 +135,13 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public void Clear()
     {
         WindowMoved();
-        _agreed.Clear(); _target.Clear();
+        _agreed.Clear(); _target.Clear(); _named.Clear();
     }
 
     private void Show(double now)
     {
         _thing = null;
-        if (_target.Key is { } key)
+        if ((_pad.Names is null ? _target : _named).Key is { } key)
             foreach (var thing in _list.Concat(_near.Covered)) if (thing.Key == key) { _thing = thing; break; }
         if (_thing is not { } faced || Body(faced.Key) is not { } body) { (Target, Word, _wordFor, _told) = (null, default, null, null); return; }
         Tell(faced.Key, now);
@@ -146,23 +158,58 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         Target = new(faced.Key, _examined ? faced.Name : string.Empty, _lines, Units(OnView(drawn.Destination)), ground) { Person = faced.Kind == PadNearKind.Person };
         var keep = client.SpeechBoxes().Select(Units).ToList();
         if (client.HeroBody is { } hero) keep.Add(Units(OnView(hero)));
-        if (_pad.Hud.Stands) keep.AddRange(_pad.Hud.Elements.Select(element => element.Box));
+        keep.AddRange(Hud);
         KeepInView = keep;
+    }
+
+    private void MeasureFree()
+    {
         // Not over the edge a television hides, nor over the line of prompts and what is told beside it.
         var free = Units(_view);
         var (left, top) = (Math.Max(free.X, PadPicture.PromptLine.X), Math.Max(free.Y, 54));
         var bottom = _pad.Layers.Notice?.Invoke() is { Length: > 0 } ? PadPicture.NoticeTop : PadPicture.PromptLine.Y;
-        Free = new(left, top, Math.Min(free.Right, PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, bottom) - 12 - top);
+        Free = new(left, top, Math.Min(free.Right, _pad.Names?.ListBox?.X - 12 ?? PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, bottom) - 12 - top);
     }
 
-    // The body as it is drawn: a moved one before the one of the map's plan.
-    private AreaDrawCommand? Body(AreaObjectKey key) =>
-        Moving?.FirstOrDefault(body => body.Identity == key) ?? _index.Bodies.FirstOrDefault(body => body.Identity == key);
+    private AreaDrawCommand? Body(AreaObjectKey key) => _near.Body(key);
+
+    public IReadOnlyList<PadNamed>? Near { get; private set; }
+    public IReadOnlyList<PadBox> Hud => _pad.Hud.Stands ? [.. _pad.Hud.Elements.Select(element => element.Box)] : [];
+    public bool HasNear => _list.Count > 0;
+    public bool NamesStand => _pad.Names is { ListBox: null };
+
+    // The list, and in its place the thing in focus while somebody passes before it: the focus does not jump then.
+    private List<PadNamed> ReadNames()
+    {
+        var names = new List<PadNamed>(_list.Count + 1);
+        foreach (var thing in _list) Add(names.Count, thing);
+        if (_named.Key is { } key && names.All(name => name.Key != key))
+            foreach (var thing in _near.Covered)
+                if (thing.Key == key) { Add(names.TakeWhile(name => name.Steps <= thing.Steps).Count(), thing); break; }
+        return names;
+
+        void Add(int at, PadNearThing thing)
+        {
+            if (Body(thing.Key) is { } body)
+                names.Insert(at, new(thing.Key, _silent.Contains(thing.Key) ? "Something" : thing.Name, thing.Kind, thing.Steps, Units(OnView(Picked(body).Destination))) { Dead = thing.Dead, Follower = thing.Follower });
+        }
+    }
+
+    public void OpenNames()
+    {
+        if (_index is null || _list.Count == 0) return;
+        _silent.Clear();
+        if (_thing is { } faced && !_examined) _silent.Add(faced.Key);
+        Near = ReadNames();
+        _pad.OpenNames(_thing?.Key);
+    }
+
+    public void Choose() { if (_thing is { } thing && client.ActorCell() is { } hero) _target.Choose(thing.Key, hero); }
 
     private void Tell(AreaObjectKey key, double now)
     {
         var entered = _told != key;
-        if (entered) { _told = key; _examined = client.Examine(key); _lines = []; }
+        if (entered) { _told = key; _examined = client.Examine(key); _lines = []; if (!_examined) _silent.Add(key); }
         var revision = scene.Session?.Version.Revision ?? 0;
         if (!_examined || !entered && now - _toldAt < ReadAgain && (revision == _toldRevision || now == _toldAt)) return;
         (_toldAt, _toldRevision) = (now, revision);

@@ -421,6 +421,17 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **NOT READY:** the bags, the slots, the menu of the target and the rest of the world's buttons have no row yet.
 - **Check:** `./arcanum smoke pr --stages pad-target`; `--env ARC_PAD_TARGET_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TARGET_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TARGET_HD=1` draws its interface in HD.
 
+#### The names of everything near (ARC-GPAD-6600)
+
+- **What shows:** D-pad up lays the names of what is near over the world, those of the list of `PadNear`, nearest first. Up to six stand over their things; a name that would cover another or the HUD goes up, at most as far as the plate of a target does
+  (`PadNamePlaces`). More than six, or names that moving up does not part, are a list at the right with the steps to each thing. It becomes one also while it is open, and then stays one until it is closed, so it does not jump back and forth. A line below the names tells which one has the focus.
+- **The thing in focus is the marked target** in place of the faced one: the ring of the target is at it, beside the list also its plate. So a name costs nothing of the game's: only the thing in focus is examined, as when the pointer enters it. One whose script keeps it silent then reads "Something".
+- **Buttons:** the D-pad and the left stick move the focus; LB and RB go to the next name, in the list to the next filter (all, people, things, doors and chests; the rest, such as scenery, is under "all" alone). A does what A does in the world with that thing, the question before an attack included, and
+  closes the names; B closes them and leaves the target as it was. X does what the world's row on X does: the menu of the target ([#6602](https://github.com/Simarglok/arcanum-steamwoven/issues/6602)), once it is there.
+- **The world goes on.** The names follow the things and the view, which the right stick still moves; the hero does not walk by the stick meanwhile. What is gone, hidden or out of reach loses its name at once, the thing in focus after the 0.5 s of a covered target, and the next one gets the focus.
+- **Code:** `PadNamesPage` (`src/Arcanum.Presentation/Pad`) over `PadList` and the strip of `PadPageFrame`; `ViewerPadWorld` answers it.
+- **Check:** the stage `pad-target` with the pictures `names` and `names-list`.
+
 #### The sticks in the world (ARC-GPAD-6596)
 
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
