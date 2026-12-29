@@ -28,6 +28,9 @@ class	Arcanum.TerrainViewer.ViewerCursor	40
 class	Arcanum.TerrainViewer.ViewerHoverRing	40
 class	Arcanum.TerrainViewer.ViewerPad	40
 class	Arcanum.TerrainViewer.ViewerPadWorld	40
+class	Arcanum.TerrainViewer.ViewerPadHud	40
+class	Arcanum.TerrainViewer.ViewerPadPages	40
+class	Arcanum.TerrainViewer.ViewerPadWorld	40
 class	Arcanum.TerrainViewer.FateWindow	40
 shared	Arcanum.Session.SessionCore
 shared	Arcanum.TerrainViewer.ViewerScene

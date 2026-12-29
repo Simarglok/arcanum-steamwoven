@@ -158,6 +158,7 @@ public sealed class PadListTests
             // In the world the HUD stands at the left end of the line.
             var behind = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, 640).Where(mark => mark.Kind == PadMarkKind.Text && mark.Box.X < prompts && mark.Box.Y > 900).ToArray();
             Assert.IsTrue(behind.Length is 1 or 2 && behind.All(mark => mark.Box.X >= 640 && mark.Box.Right < prompts), "behind what the HUD has there");
+            Assert.IsTrue(marks.Where(mark => mark.Kind == PadMarkKind.Fill && mark.Box.Bottom == PadPicture.PromptLine.Bottom).All(mark => mark.Box.Y >= PadPicture.NoticeTop - .01), "and no higher than the plate in the world leaves free");
         }
     }
 

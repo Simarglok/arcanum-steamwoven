@@ -1,14 +1,36 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.World;
+using Godot;
 
 namespace Arcanum.TerrainViewer;
+
+/// <summary>What <see cref="ViewerPadHud"/> asks of the client.</summary>
+internal interface IViewerPadHudPort
+{
+    /// <summary>The game is one the HUD can tell of, and nothing that the strips are needed for is open: no window, no typed order, no menu of a follower.</summary>
+    bool HudFits { get; }
+    /// <summary>Something covers the world for a moment, after which the HUD stands there again.</summary>
+    bool HudWaits { get; }
+    /// <summary>The HUD came or went: the strips and what goes with them follow in the same frame.</summary>
+    void HudChanged();
+    AreaBarLights BarLights { get; }
+    BarCounter3 HeroCounter(GameSessionOwner session);
+    IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
+    string CombatantName(SessionCombatant who);
+    string SpellName(int spell);
+    AreaMessageLog MessageLog { get; }
+    Vector2 ViewSize { get; }
+    void AddLayer(CanvasLayer layer);
+}
 
 /// <summary>
 /// The HUD of the pad in the client: whether it stands now, its canvas and what it shows. While it stands the original's strips and what goes with them (the vials,
 /// the lamps of a round, the frames of the followers, the small windows of a bar the player hid) are not drawn; the player's own F10 is not touched.
 /// </summary>
-internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadPort client)
+internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 {
     // Over the world and under the texts over the heads, the numbers of damage and the bars of life (1).
     private const int Number = 0;
@@ -20,7 +42,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadPort client)
 
     private readonly PadHudMessages _messages = new();
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Godot.Vector2 View)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View)? _stamp;
 
     /// <summary>The HUD stands in place of the strips, by the last frame.</summary>
     public bool Stands { get; private set; }

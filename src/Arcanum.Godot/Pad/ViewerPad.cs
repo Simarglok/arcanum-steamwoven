@@ -1,10 +1,8 @@
 using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
-using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
-using Arcanum.Session;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -12,7 +10,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPad"/> asks of the client.</summary>
-internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IViewerPadPagesHost
+internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost
 {
     ControlSchemeSettings Controls { get; }
     bool AutomatedVisualRun { get; }
@@ -42,18 +40,6 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IViewerPa
     float RestCover { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
-    /// <summary>The game is one the HUD can tell of, and nothing that the strips are needed for is open: no window, no typed order, no menu of a follower.</summary>
-    bool HudFits { get; }
-    /// <summary>Something covers the world for a moment, after which the HUD stands there again.</summary>
-    bool HudWaits { get; }
-    /// <summary>The HUD came or went: the strips and what goes with them follow in the same frame.</summary>
-    void HudChanged();
-    AreaBarLights BarLights { get; }
-    BarCounter3 HeroCounter(GameSessionOwner session);
-    IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
-    string CombatantName(SessionCombatant who);
-    string SpellName(int spell);
-
     /// <summary>The canvas came or went: the pointer goes with it.</summary>
     void SyncPointer();
 }
@@ -74,12 +60,11 @@ internal sealed class ViewerPad
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
 
-    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world)
+    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadHud hud, ViewerPadPages pages)
     {
-        (_scene, _client, _world) = (scene, client, world);
-        Hud = new(scene, client);
+        (_scene, _client, _world, Hud, _pages) = (scene, client, world, hud, pages);
         _menu = new(client);
-        _pages = new(this, client);
+        _pages.PartOf(this);
         _world.PartOf(this);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
@@ -325,7 +310,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _client.ItemPicture });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture });
         return Canvas;
     }
 

@@ -13,7 +13,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // The client's side of the pad: what ViewerPad asks back, and the old names, which only pass on to it. New code goes into that class or into a page of Arcanum.Presentation.Pad.
-public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort
+public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IViewerPadHudPort, IViewerPadPagesHost
 {
     ControlSchemeSettings IViewerPadPort.Controls => _gameSettings.Controls;
     bool IViewerPadPort.AutomatedVisualRun => AutomatedVisualRun;
@@ -96,17 +96,20 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort
     Vector2 IViewerPadPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     void IViewerPadPort.SyncPointer() => SyncPointer();
-    bool IViewerPadPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
+    bool IViewerPadHudPort.HudFits => _readyArea is not null && _readyMode == TerrainViewerMode.Area && _areaSession?.QueryHero() is not null && !(PaletteOpen || AnyWindowOpen || SaveListOpen || MainMenuOpen) && !_orderLine.IsOpen && _followerPortraits is not { MenuShown: true }
         && (!ViewerAutomatedStorage.Automated || _gameBarForSelfTest);
-    bool IViewerPadPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
-    void IViewerPadPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
-    AreaBarLights IViewerPadPort.BarLights => _gameBar.Lights;
-    BarCounter3 IViewerPadPort.HeroCounter(GameSessionOwner session) => HeroCounter3(session);
-    IReadOnlyList<PadHudCompanion> IViewerPadPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
+    bool IViewerPadHudPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
+    void IViewerPadHudPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
+    AreaBarLights IViewerPadHudPort.BarLights => _gameBar.Lights;
+    BarCounter3 IViewerPadHudPort.HeroCounter(GameSessionOwner session) => HeroCounter3(session);
+    IReadOnlyList<PadHudCompanion> IViewerPadHudPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
         : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
             .Select(c => CompanionLife(c) is { } life ? new PadHudCompanion(CompanionName(c), life) : null).OfType<PadHudCompanion>()];
-    string IViewerPadPort.CombatantName(SessionCombatant who) => ParticipantName(who);
-    string IViewerPadPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
+    AreaMessageLog IViewerPadHudPort.MessageLog => _messageLog;
+    Vector2 IViewerPadHudPort.ViewSize => GetViewport().GetVisibleRect().Size;
+    void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+    string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
+    string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 
     AreaHoverIndex? IViewerPadWorldPort.HoverIndex() => HoverIndex();
     TerrainCanvas? IViewerPadWorldPort.WorldCanvas => _canvas;
