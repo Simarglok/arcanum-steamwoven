@@ -62,6 +62,8 @@ public sealed class PadTurnTests
         public CellCoord FoeCell { get; }
         public List<(string What, int Cost, AreaHeroCharge Charge)> Charges { get; } = [];
         public int Swings { get; private set; }
+        /// <summary>The turns begun when the order was planned.</summary>
+        public long TurnsBegun { get; }
         public GameSessionOwner Session => _f.Session;
         public CellCoord At => Grid.State.CommittedCell;
         public int Fatigue => Session.QueryHeroLife()!.Status.Fatigue;
@@ -91,6 +93,7 @@ public sealed class PadTurnTests
             _live.Round = () => Round;
             _live.Push = new AreaHeroPush(this);
             Grid.StepCharge = Round.StepCharge;
+            Grid.StepPassesCritters = (from, to) => _live.RouteOf(Grid)?.GivenStepPassesCritters(from, to) == true;
             if (ground.Doors is { } doors) Grid.Portals = () => doors;
             _strikes = DispatchProxy.Create<IHeroStrikeLive, AreaHeroBlowEventTests.BlowLive>();
             var blows = (AreaHeroBlowEventTests.BlowLive)(object)_strikes;
@@ -106,6 +109,7 @@ public sealed class PadTurnTests
             if (spent > 0) Assert.IsTrue(Round.ChargeAction(spent, "spent"));
             Assert.AreEqual((true, (quick ? 16 : 8) - spent, fatigue ?? Fatigue), (HeroTurn, Points, Fatigue));
             Charges.Clear();
+            TurnsBegun = Session.QueryCombatSubturnStarts();
         }
 
         public AreaCombatTarget Target => _f.Combat.Target(Session, _f.A)!;
@@ -182,7 +186,11 @@ public sealed class PadTurnTests
         public void InterruptForRound() { }
         public void StopRoute(string reason) { _live.Runs.Interrupt(GoalInterruptRules.OrdinaryActions, reason); _live.StopRoute(reason); }
         public void WriteHeroLocation(CellCoord cell) { }
-        public void Charged(string what, int cost, AreaHeroCharge charge) => Charges.Add((what, cost, charge));
+        // A hero whom the running felled pays nothing more.
+        public void Charged(string what, int cost, AreaHeroCharge charge)
+        {
+            if (charge != AreaHeroCharge.Inactive) Charges.Add((what, cost, charge));
+        }
         public void TurnBasedNotice(string text) { }
         public void CombatModeNotice(string text) { }
         public void OutOfFatigue() { }
@@ -213,6 +221,7 @@ public sealed class PadTurnTests
         }
         public void HeroAttackHit(string target) { }
         public bool HeroAttackRepeats(string target) => false;
+        public bool WindowOn(CellCoord from, CellCoord next) => Grid.JumpsWindow(from, next, RoutePlanner.Toward(from, next));
         public void AttackEnds(string target, AiExecutorReason reason) => _goal = null;
     }
 
@@ -231,7 +240,7 @@ public sealed class PadTurnTests
             // Original's fast row pays the cell that stops it as well.
             plan.End == PadTurnEnd.Blocked ? plan.Points - plan.Left : plan.WayCost + (plan.End == PadTurnEnd.Strikes ? plan.BlowCost : 0), fight.Charges.Sum(c => c.Cost), "the cost, " + what);
         if (plan.RefusedAt is null && !plan.KnockedOut) Assert.AreEqual((true, plan.Left), (fight.HeroTurn, fight.Points), "the turn goes on, " + what);
-        else Assert.IsFalse(fight.HeroTurn && fight.Points > 0 && fight.Session.QueryHeroLife()!.Status.IsActive, "the turn is over, " + what);
+        else Assert.IsFalse(fight.Session.QueryCombatSubturnStarts() == fight.TurnsBegun && fight.HeroTurn && fight.Points > 0 && fight.Session.QueryHeroLife()!.Status.IsActive, "the turn is over, " + what);
     }
 
     private static PadTurnPlan Walks(Fight fight, CellCoord to, bool run, string what)
@@ -472,8 +481,78 @@ public sealed class PadTurnTests
     [TestMethod]
     public void A_prowling_beginner_pays_for_walking()
     {
-        using var fight = new Fight();
-        Assert.AreEqual(GameSessionDisposition.Changed, fight.Session.ToggleHeroConcealment(fight.Session.Version).Disposition);
-        Assert.AreEqual(6, fight.Plan.Walk(Cells(3), run: true)!.WayCost);
+        foreach (var fast in new[] { false, true })
+            foreach (var rules in Modes)
+            {
+                var fight = new Fight(rules, run: true, fast: fast);
+                Assert.AreEqual(GameSessionDisposition.Changed, fight.Session.ToggleHeroConcealment(fight.Session.Version).Disposition);
+                var row = fast && rules == RuleMode.Original;
+                Assert.AreEqual(row ? 3 : 6, row ? Walks(fight, Cells(3), true, $"{rules} prowling").WayCost : fight.Plan.Walk(Cells(3), run: true)!.WayCost, "a row is paid by the order's gait");
+                fight.Dispose();
+            }
+    }
+
+    // A passage one cell wide and two long with a window across its middle, after so many cells.
+    private static Ground WindowAfter(int cells) => new(Blocked: [.. from x in new[] { cells, cells + 1 } from y in Enumerable.Range(-14, 29) where y != 0 select new CellCoord(Start.X + x, Start.Y + y)],
+        Pieces: [(new(Start.X + cells, Start.Y), East, AreaStepEdgeRule.WindowJump)]);
+
+    [TestMethod]
+    public void A_window_that_ends_a_segment_ends_the_order_in_Original()
+    {
+        foreach (var rules in Modes)
+        {
+            var original = rules == RuleMode.Original;
+            var way = Walks(new(rules, WindowAfter(7), run: true, quick: true), Cells(10), true, $"{rules} the window is the eighth step");
+            Assert.AreEqual(original ? (PadTurnEnd.WindowOver, 8) : (PadTurnEnd.Arrives, 10), (way.End, way.Walked));
+            var blow = Strikes(new(rules, WindowAfter(1), foe: Cells(3), run: true), $"{rules} the foe right behind the window");
+            Assert.AreEqual((original ? PadTurnEnd.WindowOver : PadTurnEnd.Strikes, original), (blow.End, blow.Chance is null));
+        }
+    }
+
+    [TestMethod]
+    public void A_row_that_fells_him_or_meets_something_stops_before_the_cell()
+    {
+        Fight Row(Ground? ground = null, bool run = false, int spent = 0, int? fatigue = null) => new(RuleMode.Original, ground, run: run, fast: true, spent: spent, fatigue: fatigue);
+        var ran = Walks(Row(run: true, fatigue: 1), Cells(7), true, "the running takes the last fatigue");
+        Assert.AreEqual((PadTurnEnd.KnockedOut, 4, 4), (ran.End, ran.Walked, ran.Left));
+        var paid = Walks(Row(spent: 7, fatigue: 2), Cells(1), false, "the payment takes the last fatigue");
+        Assert.AreEqual((PadTurnEnd.KnockedOut, 0), (paid.End, paid.Walked));
+        Assert.AreEqual((4, 0), Walks(Row(run: true, spent: 4), Cells(6), true, "no points for the step that would tire") is var out4 ? (out4.Walked, out4.RunFatigue) : default);
+        Assert.AreEqual((PadTurnEnd.Blocked, 6), Walks(Row(new(Blocked: [Cells(1)])), Cells(1), false, "the next cell is blocked, and paid") is var next ? (next.End, next.Left) : default);
+    }
+
+    // Any ground, order and state, by seed: the plan is what the round then does.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    public void On_any_ground_the_round_does_what_the_plan_said(RuleMode rules, bool fast)
+    {
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("ARC_PAD_TURN_SEEDS"), out var asked) ? asked : 150;
+        var wrong = new List<string>();
+        for (var seed = 0; seed < seeds; seed++)
+        {
+            var random = new Random(seed);
+            CellCoord Any(int far)
+            {
+                while (true) if (new CellCoord(Start.X + random.Next(-far, far + 1), Start.Y + random.Next(-far, far + 1)) is var cell && cell != Start) return cell;
+            }
+            var strike = random.Next(2) == 0;
+            var (foe, to, blocked) = (Any(strike ? 13 : 5), Any(12), new HashSet<CellCoord>());
+            for (var walls = random.Next(5); walls > 0; walls--)
+            {
+                var (cell, upright) = (Any(8), random.Next(2) == 0);
+                for (var length = random.Next(3, 16); length > 0; length--, cell = upright ? new(cell.X, cell.Y + 1) : new(cell.X + 1, cell.Y)) blocked.Add(cell);
+            }
+            blocked.ExceptWith([Start, foe]);
+            if (random.Next(4) > 0) blocked.Remove(to);
+            var pieces = Enumerable.Range(0, random.Next(3)).Select(_ => (Any(6), East, random.Next(3) == 0 ? AreaStepEdgeRule.Block : AreaStepEdgeRule.WindowJump)).ToArray();
+            var run = strike || random.Next(2) == 0;
+            var fight = new Fight(rules, new([.. blocked], pieces), foe, run, fast, random.Next(3) == 0 ? random.Next(1, 6) : 0, random.Next(6) == 0 ? random.Next(1, 5) : null, random.Next(2) == 0, random.Next(3, 9), random.Next(2) == 0);
+            try { _ = strike ? Strikes(fight, $"seed {seed}, foe {foe}") : Walks(fight, to, run, $"seed {seed}, to {to}"); }
+            catch (AssertFailedException e) { wrong.Add(e.Message); }
+        }
+        Assert.IsTrue(wrong.Count == 0, $"{wrong.Count} of {seeds}: {string.Join("\n", wrong.Take(3))}");
     }
 }

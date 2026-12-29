@@ -24,6 +24,8 @@ public enum PadTurnEnd
     Blocked,
     /// <summary>The fast walk of the Original rules is over after one row of cells (<see cref="NavigationRuleProfile.FastWalkIsOneJump"/>).</summary>
     RowOver,
+    /// <summary>The jump of a window at the end of a segment of the way ends the order behind it, under the Original rules (<see cref="CombatAnomalyProfile.WindowJumpEndsOrder"/>).</summary>
+    WindowOver,
     /// <summary>No way leads there and he takes no step.</summary>
     NoWay,
     /// <summary>The walks to the foe find no clear shot.</summary>
@@ -67,7 +69,7 @@ public sealed record PadTurnPlan(PadTurnEnd End)
     /// <summary>He is out of fatigue at the end and falls.</summary>
     public bool KnockedOut { get; init; }
 
-    /// <summary>The chance of the blow from the cell it is struck on; null when nothing is told or no blow is struck.</summary>
+    /// <summary>The chance of the blow from the cell it is struck on; null when nothing is told or the plan does not end with the blow.</summary>
     public SessionActionChance? Chance { get; init; }
 
     /// <summary>The worst word the rule has for a payment of this order.</summary>
@@ -83,18 +85,18 @@ public sealed record PadTurnReach(IReadOnlyDictionary<CellCoord, int> Walking, I
 /// (<see cref="HeroTurnForecast"/>). It answers for a hero who stands in his own turn, else null. Asking changes nothing.
 /// </summary>
 /// <remarks>
-/// Not foretold: a trap nobody knows, a script on the way, a foe who moves. The way goes round whatever blocks the hero's own walk, also a creature the player does not see.
+/// Not foretold: a trap nobody knows, a script on the way, a foe who moves; and after a way a backstab, since the foe may turn or notice him: only a blow from where he stands counts it. The way goes round whatever blocks the hero's own walk, also a creature the player does not see.
 /// </remarks>
 public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive strikes)
 {
     private readonly record struct Leg(CellCoord To, bool NewSegment, bool Window, bool InRow);
 
-    // The way as the goals of the hero walk it; PaysBlocked: the row of a fast walk pays the cell that then stops it.
+    // The way as the goals of the hero walk it; Refused: the cell that stops the row of a fast walk, which is paid before it is tested.
     private sealed class Route(CellCoord from)
     {
         public readonly List<Leg> Legs = [];
         public CellCoord At = from;
-        public bool PaysBlocked;
+        public Leg? Refused;
     }
 
     private readonly Dictionary<(CellCoord From, NeighborDirection Direction), (bool Open, bool Window)> _steps = [];
@@ -121,7 +123,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         if (AreaHeroAttackSteps.Refusal(session) is not null || session.QueryHeroAttack() is not { } weapon) return new(PadTurnEnd.CannotStrike) { Points = turn.Points, Left = turn.Points };
         var end = Approach(route, target.Row, weapon);
         var plan = Price(turn, route, end, TurnBasedRules.AttackCost(weapon.WeaponSpeed), run: true);
-        return end == PadTurnEnd.Strikes ? plan with { Chance = Chance(target, weapon, World(route.At), aim) } : plan;
+        return plan.End == PadTurnEnd.Strikes ? plan with { Chance = Chance(target, weapon, route, aim) } : plan;
     }
 
     /// <summary>Every cell a walk or a run ends on that the points left pay for, without fatigue in their place. Null when it is not the hero's turn to act.</summary>
@@ -129,7 +131,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     {
         if (Begin() is not { } turn) return null;
         Dictionary<CellCoord, int> walking = [], running = [];
-        var runs = MayRun();
+        var runs = MayRun(row: false) || Jumps && MayRun(row: true);
         foreach (var cell in Near(turn.Points, runs ? TurnBasedRules.RunStepCost : TurnBasedRules.WalkStepCost))
         {
             var route = new Route(Grid.State.CommittedCell);
@@ -194,7 +196,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
             if (AreaHeroAttackSteps.ApproachCell(Grid, route.At, at.X, at.Y) is not { } cell || cell == route.At) return walks == 0 ? PadTurnEnd.NoWay : PadTurnEnd.NoShot;
             var end = Walk(route, cell, ownWalk: false, ranged && !session.Rules.Combat.RangedApproachSkipsClearShot ? InReach : null);
             // A walk that something stops lets the attack look again; a row that is over ends only a shooter's attack.
-            if (end == PadTurnEnd.NoWay || ranged && route.Legs is [.., { InRow: true }]) return end is PadTurnEnd.Arrives ? PadTurnEnd.RowOver : end;
+            if (end is PadTurnEnd.NoWay or PadTurnEnd.WindowOver || ranged && route.Legs is [.., { InRow: true }]) return end is PadTurnEnd.Arrives ? PadTurnEnd.RowOver : end;
         }
         return PadTurnEnd.Strikes;
     }
@@ -205,7 +207,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         if (route.At == goal) return PadTurnEnd.Arrives;
         if (hero.StepsHeld || hero.Entangled || hero.RouteOf(Grid) is not { } feet) return PadTurnEnd.NoWay;
         var rules = hero.Session!.Rules.Navigation;
-        var jump = rules.FastWalkIsOneJump && TurnBasedRules.FastTurn(true, true, hero.FastTurnBased, pc: true, inCombatMode: true, attackGoal: false, backingOff: false);
+        var jump = Jumps;
         var straight = false;
         while (route.At != goal)
         {
@@ -233,15 +235,20 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
                 var direction = RoutePlanner.Toward(route.At, cells[i]);
                 var (open, window) = Step(route.At, direction);
                 var last = i == count - 1;
-                row |= jump && !window;
+                var firstOfRow = jump && !window && !row;
+                row |= firstOfRow;
+                bool Shut() => adapter.ClosedDoorOn(World(route.At), World(cells[i])) is not null;
                 // A planned cell is not tested again for a creature before the segment's last, under the Original rules; a row tests its last cell alone.
-                if (!open && (last || straight || !row && !(rules.MiddleStepPassesCritters && hero.RouteSource(Grid).StepPastCritters(route.At, direction).Open)))
+                if (!open && (last || straight || !row && !(rules.MiddleStepPassesCritters && hero.RouteSource(Grid).StepPastCritters(route.At, direction).Open))
+                    // A row on the straight line goes through no window and no closed door but one before its first cell, which is opened first.
+                    || row && straight && !firstOfRow && (window || Shut()))
                 {
-                    route.PaysBlocked = row && count > 1;
+                    if (row && !(firstOfRow && Shut())) route.Refused = new(cells[i], i == 0, window, true);
                     return PadTurnEnd.Blocked;
                 }
                 route.Legs.Add(new(cells[i], i == 0, window, row));
                 route.At = cells[i];
+                if (last && window && !row && hero.Session.Rules.Combat.WindowJumpEndsOrder) return ownWalk && route.At == goal ? PadTurnEnd.Arrives : PadTurnEnd.WindowOver;
                 if (!row && stopsAt?.Invoke(route.At) == true) return PadTurnEnd.Arrives;
             }
             if (row) return route.At == goal || !ownWalk ? PadTurnEnd.Arrives : PadTurnEnd.RowOver;
@@ -280,12 +287,15 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return _steps[(from, direction)] = (Grid.StepOpen(from, to), Grid.JumpsWindow(from, to, direction));
     }
 
-    // Below this load, and prowling only as a master, he runs (the client's StepGait).
-    private bool MayRun()
+    // The fast walk of the Original rules: a row of cells at once.
+    private bool Jumps => hero.Session!.Rules.Navigation.FastWalkIsOneJump && TurnBasedRules.FastTurn(true, true, hero.FastTurnBased, pc: true, inCombatMode: true, attackGoal: false, backingOff: false);
+
+    // Below this load, and prowling only as a master, he runs (the client's StepGait); a row is paid by the order's own gait, which does not ask for the prowling.
+    private bool MayRun(bool row)
     {
         var session = hero.Session!;
         return session.QueryHeroCarry() is not { CanRun: false }
-            && (!session.IsConcealed(SessionCombatant.Hero) || session.QueryHeroSkills() is { } skills && StealthRules.Gait(skills[Skill.Prowling].Training, fatigueLeft: true).CanRun);
+            && (row || !session.IsConcealed(SessionCombatant.Hero) || session.QueryHeroSkills() is { } skills && StealthRules.Gait(skills[Skill.Prowling].Training, fatigueLeft: true).CanRun);
     }
 
     // Every step pays when it starts (0x430FC0) and the blow when the swing does.
@@ -298,30 +308,50 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         var plan = new PadTurnPlan(end) { Way = [.. route.Legs.Select(leg => leg.To)], Points = turn.Points, BlowCost = blow };
         int cost = 0, walked = 0, counted = 0, tired = 0, exertion = 0;
         int? exertsAt = null, refusedAt = null;
-        run &= MayRun();
+        var (steps, rows) = (run && MayRun(row: false), run && MayRun(row: true));
         for (var i = 0; i < route.Legs.Count; i++)
         {
             var leg = route.Legs[i];
-            run &= turn.Fatigue > 0;
             var free = freeJump && leg.Window && !leg.InRow;
-            if (refusedAt is not null || !turn.Active) { cost += free ? 0 : TurnBasedRules.StepCost(run, turn.Fatigue); continue; }
+            if (refusedAt is not null || !turn.Active) { cost += free ? 0 : Cost(leg); continue; }
+            if (leg.InRow)
+            {
+                cost += Cost(leg);
+                if (PayRow(leg, i)) walked++;
+                continue;
+            }
             if (leg.NewSegment) counted = 0;
-            if (leg.InRow && run) Tire();
-            var step = TurnBasedRules.StepCost(run, turn.Fatigue);
-            if (free && TurnBasedRules.CanAfford(turn.Points, step, true, turn.Fatigue)) { walked++; continue; }
-            cost += step;
-            if (!Pay(step, i)) continue;
+            var step = Cost(leg);
+            if (!free || !TurnBasedRules.CanAfford(turn.Points, step, true, turn.Fatigue))
+            {
+                var runs = Runs(leg);
+                cost += step;
+                if (!Pay(step, i)) continue;
+                if (runs && !free) Tire();
+            }
             walked++;
-            if (!leg.InRow && run && !free) Tire();
         }
         var goesOn = refusedAt is null && turn.Active;
-        if (goesOn && route.PaysBlocked) Pay(TurnBasedRules.StepCost(run, turn.Fatigue), route.Legs.Count);
+        if (goesOn && route.Refused is { } refused) PayRow(refused, route.Legs.Count);
         else if (goesOn && end == PadTurnEnd.Strikes) Pay(blow, route.Legs.Count);
         return plan with
         {
             End = refusedAt is not null ? PadTurnEnd.OutOfPoints : goesOn ? end : PadTurnEnd.KnockedOut,
             WayCost = cost, Walked = walked, Left = turn.Points, ExertsAt = exertsAt, Exertion = exertion, RefusedAt = refusedAt, RunFatigue = tired, KnockedOut = !turn.Active,
         };
+
+        // A runner out of fatigue walks.
+        bool Runs(Leg leg) => (leg.InRow ? rows : steps) && turn.Fatigue > 0;
+        int Cost(Leg leg) => TurnBasedRules.StepCost(Runs(leg), turn.Fatigue);
+
+        // A cell of a row: without points it ends unasked, else the running tires, then the points are paid, and a hero whom either fells stays before the cell.
+        bool PayRow(Leg leg, int at)
+        {
+            if (leg.NewSegment) counted = 0;
+            if (turn.Points == 0) { refusedAt = at; return false; }
+            if (Runs(leg)) Tire();
+            return turn.Active && Pay(Cost(leg), at) && turn.Active;
+        }
 
         bool Pay(int points, int at)
         {
@@ -342,11 +372,13 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     }
 
     // The request the blow itself would make from the cell (AreaHeroBlows.Hit), asked for its chance.
-    private SessionActionChance? Chance(AreaCombatTarget foe, SessionHeroAttack weapon, CellCoord from, HitLocation? aim)
+    private SessionActionChance? Chance(AreaCombatTarget foe, SessionHeroAttack weapon, Route route, HitLocation? aim)
     {
         var session = hero.Session!;
+        var from = World(route.At);
         var line = AreaHeroBlows.RangedPath(weapon) ? AreaHeroStrikes.ShotLine(AreaHeroStrikes.Trace(strikes, session, from, foe.Row), foe.Row) : null;
         var attack = AreaHeroAttackRequests.Critter(strikes, session, foe, aim, (int)AreaHeroBlows.Distance(strikes, foe.Row, from), line);
+        if (route.Legs.Count > 0) attack = attack with { Backstab = null };
         return session.Chances.Blow(attack with { Flight = strikes.ShotFlight(weapon) is not null });
     }
 }
