@@ -207,7 +207,9 @@ public sealed class PadLogbookPageTests
             book.Entries[tab] = [new(number, 1, over, word, text, AreaLogbookStyle.Plain)];
             book.View = book.Of(tab);
             var (title, body) = (page.Elements().SingleOrDefault(element => element.Id == "open title"), The(page, "open text"));
-            if (PadPicture.TextHeight(text, body.Box.Width, body.TextSize, false, book.Measure) > body.Box.Height) faults.Add($"{tab} {number} of {text.Length} letters is cut");
+            // The blank lines around a text are left out, nothing else of it.
+            if (body.Text != text.Trim()) faults.Add($"{tab} {number} shows another text");
+            if (PadPicture.TextHeight(body.Text, body.Box.Width, body.TextSize, false, book.Measure) > body.Box.Height) faults.Add($"{tab} {number} of {text.Length} letters is cut");
             if (title is not null && book.Measure(title.Text, title.TextSize, true) + book.Measure(title.Detail, title.TextSize, true) + 14 > title.Box.Width) faults.Add($"{tab} {number}: the date is cut");
         }
         for (var quest = LogbookTexts.FirstQuest; quest <= LogbookTexts.LastQuest; quest++) foreach (var wit in new[] { 1, 20 }) Check(AreaLogbookTab.Quests, quest, Text(texts.QuestDescription(quest, wit)), date, state);
