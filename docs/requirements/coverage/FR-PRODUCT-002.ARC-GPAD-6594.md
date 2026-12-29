@@ -4,7 +4,7 @@ The rules for the gamepad's target exist without a picture: `PadNear` lists what
 
 A thing is listed only when the pointer's own pick would find it on one of the pixels tried (a net of 4 x 4 points, then 12 x 12), so a hidden creature, an unspotted trap and what a roof, a wall or another body covers get no name. A thing of which only a few pixels are free may be missing.
 
-One reading in a release build at the 40 most crowded places of a map, every creature counted as moved: median 0.03 to 0.13 ms on `crash site cave`, `bates mansion lev 1`, `caladon-castle main floor` and `bmc` (up to 94 bodies within reach); the limit is 0.2 ms (`PadNearOriginalTests`, opt-in). The slowest hundredth took 0.11 to 0.79 ms or more, on a Mac shared with other runs, so it is not shown that every single frame keeps the limit. Roofs, followers and the session's flags were not part of it.
+One reading in a release build, alone on the Mac (`--kind solo`), at the 40 most crowded places of a map with every creature counted as moved: median 0.01 to 0.07 ms, 99 % within 0.03 to 0.20 ms, the slowest 0.29 ms, on `crash site cave`, `bates mansion lev 1`, `caladon-castle main floor` and `bmc` (up to 94 bodies within reach); the limit is 0.2 ms (`PadNearOriginalTests`, opt-in). Roofs, followers and the session's flags were not part of it.
 
 ## Left
 
