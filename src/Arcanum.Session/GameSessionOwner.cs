@@ -71,6 +71,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly DropPlacement _drops;
     private readonly MapPileDecay _mapPiles;
     private readonly StaleGoldHandles _staleGold;
+    private readonly HolderStocks _stocks;
+    private readonly BarterTrades _trades;
+    private readonly GambleDomain _gambling;
     private readonly RestockPlans _restockPlans;
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
@@ -99,6 +102,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _drops = new(_core, inventory, this);
         _mapPiles = new(_core, inventory, this);
         _staleGold = new(_core, inventory, Dropped);
+        _stocks = new(_core, inventory, party, _staleGold, this);
+        _trades = new(_core, hero, inventory, _stocks, limits, this);
+        _gambling = new(_core, hero, life, inventory, _trades, this);
         _restockPlans = new(inventory, hero, limits, this);
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
@@ -187,7 +193,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             saved.Lighting, read.EventSink, read.Events, read.Frame, GameRules.For(read.Options.Rules), read.Options.Difficulty)
         { _sound = read.Sound, _danger = read.Danger, _durability = read.Durability, _foundSchematics = read.FoundSchematics,
           _reputationCatalog = read.Options.Reputations ?? ReputationCatalog.Empty, _hotkeys = read.Hotkeys, _recentActions = read.RecentActions, _scripts = read.Scripts, _pendingHistory = read.PendingHistory,
-          _newspaper = saved.Newspaper, _generators = read.Generators, _barLights = saved.BarLights, _gamblingRoll = saved.GamblingRoll, _spellCollege = saved.SpellCollege, _heroOffset = saved.HeroOffset };
+          _newspaper = saved.Newspaper, _generators = read.Generators, _barLights = saved.BarLights, _spellCollege = saved.SpellCollege, _heroOffset = saved.HeroOffset };
+        owner._gambling.Keep(saved.GamblingRoll);
         owner.RestoreSpellRuns(read.Spells, read.MaintainBar, saved.Spells.LastCost);
         owner.RestoreObjectFlags(read.ObjectFlags);
         owner.RestoreTraitArt(read.TraitArt);
@@ -1267,21 +1274,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     }
 
     /// <summary>
-    /// ARC-DEV-194: the current list of an NPC or container holder (the list its inventory window shows: the seed items still in it, then the made or sold-in items), found on the
-    /// actor's map first, else on the other attached maps in runtime-map order (a companion carried here lists on its home map). Null when no attached seed lists the holder.
-    /// Throws for an invalid entity id.
-    /// </summary>
-    public IReadOnlyList<SessionInventoryItem>? QueryHolderItems(string holder)
-    {
-        ThrowIfDisposed();
-        if (!SessionValidation.Entity(holder)) throw new ArgumentException("Invalid entity id.", nameof(holder));
-        foreach (var (map, seed) in _inventory.Seeds.OrderBy(pair => pair.Key == _actor.Map ? 0 : 1).ThenBy(pair => pair.Key.RuntimeMap))
-            if (seed.Holders.TryGetValue(holder, out var row))
-                return Array.AsReadOnly(_inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).ToArray());
-        return null;
-    }
-
-    /// <summary>
     /// ARC-DEV-087 (MIG6e): the attached seed that lists <paramref name="npc"/> as an NPC holder: the actor's map first, else the other
     /// attached maps in runtime-map order (the home map of a companion carried here, whose seed the host attached). An object lies on one
     /// map, so at most one other seed lists it. The item's origin on a move to the hero is this map, not the actor's.
@@ -1858,7 +1850,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             new(clock.ProfileBinding, clock.GameTimestampMs, clock.PauseDisposition, clock.Revision, _frame.RealMs, _frame.AnimationMs),
             new(flags.Version.Revision, flags.Entries.ToArray()), _actor, maps, _story.Capture(), _party.Capture(), _hero?.State,
             _inventory.Capture(), _equipment.Capture(), _durability.Capture(), new(_foundSchematics), _effects.Capture(), _experience.Capture(), _advancement.Capture(),new(_random.Seed, _random.Draws), _life.Capture(), _reactions.Capture(), _combat.Round?.Capture(_combat.SubturnStarts), CaptureCombatMode(), CaptureConcealment(), _danger.CaptureBits(), CaptureEvents(), _lighting, _sound.Capture(),
-            QueryHotkeys(), _inventory.Objects.Capture().WithState(_maps.CaptureFields()).WithLinks(_danger.CaptureLinks()), _scripts.Capture(_hero), CaptureResidency(), CaptureGoals(), CaptureSpells(), CaptureNewspaper(), CaptureFlights(), CaptureGenerators(), CaptureEncounters(), _barLights, _gamblingRoll, _spellCollege, _heroOffset);
+            QueryHotkeys(), _inventory.Objects.Capture().WithState(_maps.CaptureFields()).WithLinks(_danger.CaptureLinks()), _scripts.Capture(_hero), CaptureResidency(), CaptureGoals(), CaptureSpells(), CaptureNewspaper(), CaptureFlights(), CaptureGenerators(), CaptureEncounters(), _barLights, _gambling.Roll, _spellCollege, _heroOffset);
     }
 
     /// <summary>Idempotent; disposes the clock and flag owners with the session.</summary>
