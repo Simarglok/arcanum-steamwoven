@@ -1,0 +1,155 @@
+using Arcanum.Data;
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
+using Arcanum.Scripting.Dialog;
+using Arcanum.Session;
+using Arcanum.Simulation;
+using Arcanum.World;
+using Arcanum.World.Tests;
+using GamepadLab.Core;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    private const int MostPadTurns = 40;
+    private const string MouseTalk = "talk-mouse"; // the original's picture of the same talk
+
+    private AreaCompanionTemplate PadTalker() => _companionTemplates.First(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker));
+
+    // A talk with somebody of the map, opened by the program as a script opens one, and played to its end by the pad alone.
+    private async Task PadTalkAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
+    {
+        var (session, settings, talker) = (_areaSession!, _gameSettings, PadTalker());
+        var (rules, bubbles) = (session.Rules.Mode, AreaConversationState.EntityId(talker.Speaker.Row));
+        _smokeTakesScriptedConversations = true;
+        AreaSmokePlace(_mapTransfers!.Map, AreaSmokeStandable(_mapTransfers.Map, talker.HomeOrigin, 2));
+        await frames(2);
+        var (turns, ended) = (0, 0);
+        try
+        {
+            foreach (var (mode, hd) in new[] { (RuleMode.Steamwoven, true), (RuleMode.Steamwoven, false), (RuleMode.Original, true), (RuleMode.Original, false) })
+            {
+                var look = $"{mode}, {(hd ? "HD" : "Original look")}";
+                require(session.SelectRules(mode) != GameSessionDisposition.Rejected, look + " chosen");
+                _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd(); await frames(3);
+                BeginConversation(talker.Speaker);
+                AreaSmokeFramesUntilConversation();
+                await press(JoyButton.LeftStick);
+                var conversation = _conversationPanel!.Conversation;
+                require(ConversationOpen && conversation is { Phase: DialogConversationPhase.AwaitingSelection }, $"{look}: the talk opened: {_conversationNotice}");
+                RequirePadTalk(look, require);
+                await mouse();
+                require(!drawn() && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: with the mouse the original's band and bubble stand there");
+                var unanswered = conversation!.Turn;
+                await press(JoyButton.A);
+                require(_pad.Plays && ConversationOpen && conversation.Turn == unanswered && conversation.Phase == DialogConversationPhase.AwaitingSelection, $"{look}: the A that takes the pad in hand gives no answer");
+                RequirePadTalk(look + ", taken in hand with A", require);
+                await mouse(); await shift(); await press(JoyButton.LeftStick);
+                RequirePadTalk(look + ", again with the pad", require);
+                OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
+                require(MainMenuOpen && _pad.Layers.Top is PadMenuPage && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");
+                await press(JoyButton.B);
+                require(!MainMenuOpen, $"{look}: B closed the menu: {StackText()}");
+                RequirePadTalk(look + ", after the menu", require);
+                var given = new HashSet<(DialogNodeId, DialogResponseId)>();
+                // frames: a bound on the answers given, one press each, not a wait
+                for (var turn = 0; turn < MostPadTurns && ConversationOpen && ReferenceEquals(_conversationPanel.Conversation, conversation) && conversation!.Phase == DialogConversationPhase.AwaitingSelection; turn++)
+                {
+                    var before = conversation.Turn;
+                    var options = conversation.Options;
+                    var last = options.LastOrDefault(option => option.Block is null && option.Transition is DialogOptionTransition.Exit or DialogOptionTransition.ScriptLine or DialogOptionTransition.FinalLine) ?? options.Last(option => option.Block is null);
+                    await press(JoyButton.B);
+                    require(conversation.Turn == before && PadFocusText() == AreaConversationText.OptionText(last, false), $"{look}: B went to the last answer and gave none: '{PadFocusText()}'");
+                    // An answer that was not given yet, the last ones first, so the talk does not go in a ring.
+                    var pick = options.Reverse().FirstOrDefault(option => option.Block is null && !given.Contains((conversation.CurrentNode, option.ResponseId))) ?? last;
+                    given.Add((conversation.CurrentNode, pick.ResponseId));
+                    // frames: one press for each answer of the list, not a wait
+                    for (var step = 0; step < options.Count && PadFocusText() != AreaConversationText.OptionText(pick, false); step++) await press(JoyButton.DpadUp);
+                    await press(JoyButton.A); turns++;
+                    require(conversation.Turn > before || conversation.Phase != DialogConversationPhase.AwaitingSelection, $"{look}: A gave the answer {pick.Number}");
+                    require(pick.Transition != DialogOptionTransition.Direct || conversation.Phase != DialogConversationPhase.AwaitingSelection || pick.Target is not { } target || conversation.CurrentNode == target, $"{look}: the talk went where the answer leads: {conversation.CurrentNode}");
+                    if (ConversationOpen && conversation.Phase == DialogConversationPhase.AwaitingSelection) RequirePadTalk($"{look}, turn {conversation.Turn}", require);
+                }
+                if (!ConversationOpen) ended++;
+                EndConversation(); await frames(2);
+                require(!AnyWindowOpen && !drawn(), $"{look}: the world is back: {StackText()}");
+                _floaters?.Bubbles.Remove(bubbles);
+            }
+            require(ended > 0, "an answer of the pad ended a talk");
+            GD.Print($"ARC-GPAD-6597 pad talk turns={turns} ended={ended} of 4");
+        }
+        finally { EndConversation(); session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd(); }
+    }
+
+    private bool PadBubble(string owner) => _floaters?.LayOutBubbles().Any(bubble => bubble.Owner == owner) == true;
+
+    private string? PadFocusText() => _pad.Layers.Top.Elements().FirstOrDefault(element => element.Id == _pad.Layers.Focus)?.Text;
+
+    // The layer shows what the talk holds, and the original's picture of it is away.
+    private void RequirePadTalk(string when, Action<bool, string> require)
+    {
+        var talk = _conversationPanel!.Conversation!;
+        var expected = talk.Options.Select(option => AreaConversationText.OptionText(option, false)).ToList();
+        if (talk.NpcLine is { Text.Length: > 0 } line) expected.Insert(0, line.Text);
+        var shown = _pad.Layers.Top.Elements().Select(element => element.Text).ToArray();
+        require(_pad.Canvas is { Visible: true } && _pad.Layers.Top is PadTalkPage && shown.SequenceEqual(expected), $"{when}: the layer shows the talk: {string.Join("|", shown)}");
+        require(PromptStripForSelfTest.Length == 0 && !_pad.Canvas!.Marks.Any(mark => mark.Text.EndsWith('…') && !expected.Any(text => text.EndsWith('…'))), $"{when}: nothing is cut: '{PromptStripForSelfTest}'");
+        require(!_conversationPanel._band.Visible && !_conversationPanel._panel.Visible && !PadBubble(AreaConversationState.EntityId(_conversationSpeaker!.Row)), $"{when}: the original's band and bubble are away");
+    }
+
+    // The pad gives this answer of the open talk; for a stage that moves its own frames.
+    private async Task PadGivesAnswerAsync(DialogOption option, Action<bool, string> require)
+    {
+        var (settings, clock) = (_gameSettings, 5000.0);
+        ResetControllersForSelfTest();
+        _controllerClockForSelfTest = () => clock;
+        try
+        {
+            _gameSettings = settings with { Pad = PadScheme.Direct, Touch = TouchScheme.Off, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            void Press(JoyButton button)
+            {
+                foreach (var down in new[] { true, false })
+                {
+                    ObserveControllerInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
+                    clock += .3;
+                    SyncControllerPrompts();
+                }
+            }
+            Press(JoyButton.LeftStick);
+            RequirePadTalk("a talk a script opened", require);
+            for (var i = 1; i < option.Number; i++) Press(JoyButton.DpadDown);
+            require(PadFocusText() == AreaConversationText.OptionText(option, false), $"the focus is on answer {option.Number}: '{PadFocusText()}'");
+            Press(JoyButton.A);
+        }
+        finally { _gameSettings = settings; ResetControllersForSelfTest(); ConfigureControllers(); SyncControllerPrompts(); }
+        await Task.CompletedTask;
+    }
+
+    // A talk of our own words with five answers, two of them long, over somebody of the map: with the pad and with the mouse.
+    private async Task PadTalkCaptureAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
+    {
+        const string text = "{1}{You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first. Say what you want, or step back and let the crew work.}{You are standing on my rope.}{}{}{}{}\n"
+            + "{2}{I am looking for a passage up the river, and I can pay for it.}{}{1}{}{1}{}\n{3}{Who asked about the gentleman with the grey case, and what did you tell them?}{}{1}{}{1}{}\n{4}{What do you have to sell?}{}{1}{}{1}{}\n"
+            + "{5}{My friend here says that you once gave back a coin, and I would like to hear how that came about.}{}{1}{}{1}{}\n{6}{Good evening, Captain.}{}{1}{}{0}{}\n";
+        using var session = ConversationSessionFixture.Create();
+        var state = new AreaConversationState(session, new(1), ["oid:synthetic-0"], 50);
+        var talk = DialogConversation.Start(DlgReader.Read(System.Text.Encoding.Latin1.GetBytes(text)),
+            new DialogConversationRequest(new DialogNodeId(1), new DialogParticipants(new DialogId(5), AreaConversationState.PcParticipant, AreaConversationState.Npc(0)),
+                new DialogScriptLine(4), AreaConversationProfile.Diagnostic.Pc, AreaConversationProfile.Diagnostic.Names), new DialogConversationPorts(state, state, session.Flags, state));
+        require(talk.Options.Count == 5, $"the talk of the picture has five answers: {talk.Options.Count} {talk.Failure}");
+        _conversationSpeaker = PadTalker().Speaker;
+        require(ShowConversationPanel("pad capture", talk, null), "the talk of the picture opened");
+        try
+        {
+            await press(JoyButton.LeftStick); await press(JoyButton.DpadDown); await frames(2);
+            await save("talk");
+            await mouse(); await frames(2);
+            await save(MouseTalk);
+            await press(JoyButton.LeftStick); // the pad is in hand again for the next picture
+        }
+        finally { CloseWindowMode(InterfaceMode.Dialog); _floaters?.Bubbles.Remove(AreaConversationState.EntityId(_conversationSpeaker!.Row)); _conversationSpeaker = null; await frames(2); }
+    }
+}

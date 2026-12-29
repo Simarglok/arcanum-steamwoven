@@ -16,6 +16,8 @@ public enum AreaMenuRole
     Exit,
     /// <summary>ARC-UI-012: opens the save list's save window (in play).</summary>
     SaveGame,
+    /// <summary>The quick save (in play, only while the gamepad is in hand).</summary>
+    QuickSave,
     /// <summary>ARC-UI-012: asks whether to quit the game (message 5100); yes goes back to the main menu.</summary>
     Quit,
     /// <summary>ARC-UI-012: closes the in-play menu and play goes on.</summary>

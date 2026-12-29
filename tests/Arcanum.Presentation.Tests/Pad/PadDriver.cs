@@ -11,6 +11,8 @@ internal sealed class PadDriver(PadStack stack, PadHoldMode holds = PadHoldMode.
     private PadFrame _now;
 
     public PadStack Stack { get; } = stack;
+    /// <summary>The seconds that passed.</summary>
+    public double Seconds { get; private set; }
     public string Top => Stack.Top.Layer.Id;
 
     /// <summary>The prompts as a line: "A Use, B Back".</summary>
@@ -31,7 +33,7 @@ internal sealed class PadDriver(PadStack stack, PadHoldMode holds = PadHoldMode.
 
     public PadDriver Wait(double seconds)
     {
-        for (var i = 0; i < Math.Max(1, (int)Math.Round(seconds / Frame)); i++) Stack.Step(_now, holds, Frame);
+        for (var i = 0; i < Math.Max(1, (int)Math.Round(seconds / Frame)); i++) { Seconds += Frame; Stack.Step(_now, holds, Frame); }
         return this;
     }
 

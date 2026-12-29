@@ -20,7 +20,10 @@ public sealed class PadPages
         foreach (var page in pages) if (!_pages.TryAdd(page.Layer.Id, page)) throw new ArgumentException($"two pages for '{page.Layer.Id}'", nameof(pages));
     }
 
-    /// <summary>The menu, the save list and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
+    /// <summary>The game menu with its options, and the list of saves. They lie outside the interface's modes.</summary>
+    public const string Menu = "game menu", Saves = "saves";
+
+    /// <summary>The main menu's other windows and the other panels that are no mode of the interface. What B does differs between them, so no prompt names it.</summary>
     public const string OutsidePanel = "panel";
 
     /// <summary>The id of a mode's screen.</summary>
@@ -47,7 +50,7 @@ public sealed class PadPages
 /// <param name="rows">What the pad does here beside the original's window.</param>
 public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null, params IReadOnlyList<PromptEntry> rows) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen, rows) { OriginalWindow = true, StickMovesFocus = false };
+    public PadLayer Layer { get; } = new(screen, rows) { OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
     public virtual bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;
@@ -55,11 +58,10 @@ public class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action?
     public bool GoBack() { leave?.Invoke(); return true; }
 
     /// <summary>The registry with the original's picture for every screen that is not in <paramref name="pages"/>.</summary>
-    /// <param name="dialogLetsOut">The talk can be left without an answer now.</param>
     /// <param name="leaveChoice">Drops the choice of a target.</param>
-    public static PadPages Pages(Func<bool> dialogLetsOut, Action leaveChoice, params IEnumerable<IPadPage> pages)
+    public static PadPages Pages(Action leaveChoice, params IEnumerable<IPadPage> pages)
     {
         string[] choices = [.. new[] { InterfaceMode.SpellTarget, InterfaceMode.SkillTarget, InterfaceMode.ItemTarget, InterfaceMode.FollowerOrder }.Select(PadPages.Of)];
-        return new(screen => new PadOriginalPage(screen, screen == PadPages.Of(InterfaceMode.Dialog) ? dialogLetsOut : screen == PadPages.OutsidePanel ? () => false : null, choices.Contains(screen) ? leaveChoice : null), pages);
+        return new(screen => new PadOriginalPage(screen, screen == PadPages.OutsidePanel ? () => false : null, choices.Contains(screen) ? leaveChoice : null), pages);
     }
 }

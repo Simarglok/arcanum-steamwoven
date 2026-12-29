@@ -109,6 +109,15 @@ public partial class TerrainViewerApp
         SaveGame(GameSaveLibrary.AutoName, GameSaveLibrary.AutoDescription, CaptureSaveThumbnail(), "F7 ", AreaSaveMessageRoute.QuickKey);
     }
 
+    /// <summary>The in-play menu's line for the pad: the menu waits, unseen, until a frame is drawn without it for the preview, and ends with the save.</summary>
+    private async void QuickSaveAfterDraw()
+    {
+        await NextDrawnFrame();
+        if (_exiting || !QuickKeysActive || _mainMenu is null) return;
+        EndMainMenu("quick save");
+        QuickSave();
+    }
+
     /// <summary>Saves the session into the save list: <paramref name="name"/> is the save to write, or null for a new numbered save.
     /// The HUD and the log say what happened; the written save's name, or null when nothing was saved.</summary>
     /// <param name="messages">ARC-DEV-168: the original's messages in the message window (F7's notes, the save window's result);

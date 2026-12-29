@@ -11,6 +11,8 @@ public sealed class PadLayer
 {
     /// <summary>The action of B on every layer but the lowest: one step back. A layer without such a row gets the usual one.</summary>
     public const string Back = "back";
+    /// <summary>The action of the Menu button on every layer that lets it through (<see cref="MenuActs"/>). No prompt names it.</summary>
+    public const string Menu = "menu";
     /// <summary>The id of the lowest layer: the world and what the hero can do in it.</summary>
     public const string World = "world";
 
@@ -38,6 +40,9 @@ public sealed class PadLayer
     public bool StickMovesFocus { get; init; } = true;
     /// <summary>This screen has no layer of its own yet: the original's picture stays, with the focus it gives the pad, and gets the presses as before.</summary>
     public bool OriginalWindow { get; init; }
+
+    /// <summary>The Menu button opens the game menu here, or closes it. Off where the game waits for an answer.</summary>
+    public bool MenuActs { get; init; } = true;
 
     /// <summary>A row of a layer.</summary>
     public static PromptEntry Row(string id, string text, ControllerButtons button, string? heldId = null, string? heldText = null) =>
@@ -76,6 +81,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public ControllerButtons Button { get; init; }
     /// <summary>The text stands in the middle of the box, not at its left edge.</summary>
     public bool Centred { get; init; }
+    /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
+    public double? Tail { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }
@@ -105,8 +112,16 @@ public interface IPadPage
 
     void Do(string action, string? focus);
 
+    /// <summary>The page came on top: it opened, or what lay over it is gone.</summary>
+    void OnTop() { }
+
     /// <summary>The word of a row now; the layer's own unless the action changes with the focus.</summary>
     string Word(PromptEntry row, string? focus) => row.Text;
+
+    /// <summary>A direction of the D-pad or the stick: true when the page took it itself, such as a menu of the original's that keeps its own focus. Otherwise the
+    /// focus of the layer moves.</summary>
+    /// <param name="again">The direction is held and repeats.</param>
+    bool Move(PadDirection direction, bool again) => false;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;
