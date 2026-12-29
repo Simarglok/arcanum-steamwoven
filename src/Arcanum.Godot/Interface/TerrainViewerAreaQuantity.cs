@@ -23,7 +23,7 @@ public partial class TerrainViewerApp
     private bool TakeStackFromBody(string holder, string item)
     {
         if (InventoryView(holder).Loot.FirstOrDefault(line => line.Entity == item) is not { StackKind: { } kind } line) return false;
-        var move = new AreaQuantityMove(item, _inventoryHost!.Name(item, _hoverNames?.Catalog), holder, kind, line.Units);
+        var move = new AreaQuantityMove(item, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog, holder, kind), holder, kind, line.Units);
         MoveQuantity(move, QuantityBar.Ask((int)kind.Type, line.Units, takenFromLoot: true, takeAll: false)!.Value);
         return true;
     }

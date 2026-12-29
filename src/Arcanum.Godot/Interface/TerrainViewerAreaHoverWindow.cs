@@ -137,7 +137,8 @@ public partial class TerrainViewerApp
             return (entry, portrait, facts is { Dead: true });
         }
         // ARC-UI-107 (OH6, OH10): a portal's and container's lock state and the hit points on the fourth line, read from the session now.
-        var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target) : null;
+        var condition = _areaSession is { } session && ObjectTargets()?.Target(session, hit, AreaTrapped) is { } target ? AreaHoverWindow.Condition(session, target)
+            : _groundOnly.TryGetValue(hit, out var pile) && SessionJunkPile.Number(pile.Entity) is not null ? AreaHoverWindow.JunkPile : null;
         return (AreaHoverWindow.Window(kind, name, AreaHoverWindow.Image(row), condition, _gameBarContent?.Texts), null, false);
     }
 

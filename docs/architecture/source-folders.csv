@@ -59,6 +59,7 @@ World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals
 World,AreaGreeters.cs,Dialog
 World,AreaGreeting.cs,Dialog
+World,AreaGroundRows.cs,Items
 World,AreaGuardWitnesses.cs,Ai
 World,AreaHealingItems.cs,Skills
 World,AreaHeldLight.cs,Lighting

@@ -222,7 +222,7 @@ public partial class TerrainViewerApp
         var result = AreaPickPocket.Attempt(session, _inventoryHost!, victim, direction, item, stack, world, ItemTriggersNow());
         // ARC-COMBAT-020: the charge's round events (a refused charge's next subturn) go to the round log.
         if (result.Charge is { } charge) LogRound(charge.Events);
-        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.Name(item, _hoverNames?.Catalog);
+        var itemName = item == SessionHeroGrid.GoldEntity ? "gold" : _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog, npc);
         AreaPickPocketCaught? caught = null;
         string message;
         if (result.Disposition == GameSessionDisposition.Rejected) message = $"pick pocket refused: {result.Failure}";
