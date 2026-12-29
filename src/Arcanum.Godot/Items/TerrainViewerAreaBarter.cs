@@ -294,7 +294,7 @@ public partial class TerrainViewerApp
     {
         if (!BarterOpen || _barter is null || !BarterActive) return;
         GD.Print($"ARC-UI-3343 quantity-move item={move.Item} count={count} of={move.Units} from=barter-{(move.Bet is not null ? "bet" : sell ? "sell" : "buy")}");
-        if (count == 0) { _barterText.Note($"nothing {(move.Bet is not null ? "staked" : sell ? "sold" : "bought")}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
+        if (count == 0) { _barterText.Note($"nothing {((move.Bet, _barter.Merchant.Follower, sell) switch { (not null, _, _) => "staked", (_, true, true) => "given", (_, true, _) => "taken", (_, _, true) => "sold", _ => "bought" })}: 0 of {move.Name}"); SyncAreaBarter(force: true); }
         else if (move.Bet is { } bet) Gamble(move.Item, count, bet.Thrown);
         else Trade(move.Item, sell, count);
         RefreshReadyStatus();

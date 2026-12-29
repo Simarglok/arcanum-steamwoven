@@ -67,7 +67,9 @@ public sealed partial class AreaLootMovesTests
         var host = new AreaInventoryHost([], prototypeFields: number => { asked.Add(number); return facts; });
         host.HolderItemWearable(loot.Session, "kit:1", kind);
         CollectionAssert.AreEqual(new[] { Plain }, asked, "its prototype is read");
-        Assert.AreEqual(AreaInventoryHost.KindName(kind, null), host.ItemName(loot.Session, "kit:1", null, Chest, kind));
+        Assert.IsNull(host.HolderItemWearable(loot.Session, "oid:elsewhere", kind), "a thing of a map that is not held has facts of its own");
+        CollectionAssert.AreEqual(new[] { Plain }, asked, "and its prototype does not stand in for them");
+        Assert.AreEqual(AreaInventoryHost.KindName(kind, null), host.ItemName(loot.Session, "kit:1", null));
     }
 
     [TestMethod]

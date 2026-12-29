@@ -605,7 +605,7 @@ public partial class TerrainViewerApp
         if (refused is null && TakeStackFromBody(holder, item)) return;
         var result = refused ?? AreaLootMoves.Take(_areaSession!, _inventoryHost!, holder, item);
         _sound.MoveAnswered(item, result);
-        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog, holder));
+        var message = AreaLootMoves.TakenText(result, _inventoryHost!.ItemName(_areaSession!, item, _hoverNames?.Catalog));
         GD.Print($"ARC-UI-004 loot disposition={result.Disposition} failure={result.Failure} pc={_areaSession!.QueryPcInventory().Count}{InsertScriptLog(result)}");
         _inventoryStatus = message;
         _inventoryPanel.Render(InventoryView(holder), message);

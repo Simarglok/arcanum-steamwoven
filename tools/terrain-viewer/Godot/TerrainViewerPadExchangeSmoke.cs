@@ -79,6 +79,20 @@ public partial class ViewerToolsApp
         require(session.QueryEquipment().Worn.Any(item => item.Entity == weapon && item.Slot == EquipmentSlot.Weapon) && panel.Held is null, $"{look}: the menu wears it at once: {_inventoryStatus}");
         TakeOffItem(EquipmentSlot.Weapon); PadWearAgain(worn, require);
 
+        // Another holder in the same state of the game answers for itself: a container has the rows a person has not.
+        var (large, port) = (things["ring"], new ViewerPadExchange(this, new ViewerPadPages(this).Frame, companions: false) { Seconds = () => 0 });
+        var person = AreaConversationState.EntityId(_conversationHost!.Speakers.First(speaker => !SpeakerDead(speaker)).Row);
+        AreaExchangeForecast? Given(string to) { panel.Render(InventoryView(to), ""); return port.Forecast(large, take: false); }
+        try
+        {
+            session.AttachItemArtSizes((entity, kind) => entity == large ? (320u, (InventoryGridRules.CritterRows + 1) * 32u) : InventoryItemArtSize(session, entity, kind));
+            var version = session.Version;
+            var (here, there) = (Given(holder), Given(person));
+            require(here is { Goes: true } && there is { Goes: false } && session.Version == version, $"{look}: each holder has its own answer: {here?.Verdict} / {there?.Verdict}");
+        }
+        finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); panel.Render(InventoryView(holder), ""); }
+        await frames(2);
+
         // No room for one thing: Y takes the rest and names it.
         foreach (var item in new[] { weapon, things["boots"] }) { await Go("mine " + item); await press(JoyButton.A); }
         try
@@ -94,6 +108,8 @@ public partial class ViewerToolsApp
             require(!InBag(things["boots"]), $"{look}: A takes nothing for which there is no room");
             await press(JoyButton.Y);
             require(InBag(weapon) && !InBag(things["boots"]) && layers.Notice!() is { } told && told.Contains("Left there: ", StringComparison.Ordinal), $"{look}: Y takes the rest and names what stays: '{layers.Notice!()}'");
+            _messageLog.Post(AreaMessageEntry.Text(AreaMessageKind.Curse, "pad smoke"), MessageLogNow); await frames(2);
+            require(layers.Notice!()?.Contains("Left there: ", StringComparison.Ordinal) == true, $"{look}: a message of the game does not take its place: '{layers.Notice!()}'");
         }
         finally { session.AttachItemArtSizes((entity, kind) => InventoryItemArtSize(session, entity, kind)); panel.Render(InventoryView(holder), ""); }
         await press(JoyButton.Y);

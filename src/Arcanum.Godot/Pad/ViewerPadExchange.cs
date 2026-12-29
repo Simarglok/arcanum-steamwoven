@@ -8,7 +8,7 @@ namespace Arcanum.TerrainViewer;
 /// <param name="companions">The window of trade on a companion of the hero; else the one of a search.</param>
 internal sealed class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame frame, bool companions) : ViewerPadThings(client, frame), IPadExchangePort
 {
-    private readonly Dictionary<(string, bool), AreaExchangeForecast?> _forecasts = [];
+    private readonly Dictionary<(string Holder, string Item, bool Take), AreaExchangeForecast?> _forecasts = [];
     private readonly Dictionary<string, IReadOnlyList<EquipmentSlot>> _slots = new(StringComparer.Ordinal);
     private IReadOnlyList<PadExchangeCompanion>? _companions;
 
@@ -27,8 +27,9 @@ internal sealed class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame
     public AreaExchangeForecast? Forecast(string item, bool take)
     {
         Fresh();
-        if (!_forecasts.TryGetValue((item, take), out var forecast))
-            _forecasts[(item, take)] = forecast = Window?.CurrentView?.Holder is { } holder ? Client.HeroItems.ExchangeForecast(holder, item, take) : null;
+        // The next companion can stand there in the same state of the game.
+        if (Window?.CurrentView?.Holder is not { } holder) return null;
+        if (!_forecasts.TryGetValue((holder, item, take), out var forecast)) _forecasts[(holder, item, take)] = forecast = Client.HeroItems.ExchangeForecast(holder, item, take);
         return forecast;
     }
 
@@ -46,6 +47,8 @@ internal sealed class ViewerPadExchange(IViewerPadPagesHost client, PadPageFrame
         // The window of trade lays a thing back without a word when the body does not take it; its last line stands there still.
         Act(window, () => window.Exchange(order, item, slot) is var told && order == PadExchangeOrder.Wear && companions && told == before ? string.Empty : told,
             order == PadExchangeOrder.Wear ? () => "It went back: you cannot wear it" : null);
+        // The page itself tells what was taken and what stays; a line of the game about one of the things does not take its place.
+        if (order == PadExchangeOrder.TakeAll) Answered();
     }
 
     public void Turn(bool next) { _companions = null; Client.TurnCompanion(next); }

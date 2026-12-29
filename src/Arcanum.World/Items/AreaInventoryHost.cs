@@ -1080,11 +1080,13 @@ public sealed class AreaInventoryHost
     {
         ArgumentNullException.ThrowIfNull(session);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        return HolderItemFields(entity, kind) is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
+        return HolderItemFields(session, entity, kind) is { } fields ? SessionEquipmentFacts.Wearable(kind, fields) : null;
     }
 
     // An item without a row, made by the session or of the hero's kit, is a copy of its prototype, whoever holds it.
-    private CombatFields? HolderItemFields(string entity, SessionItemKind kind) => HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields : _prototypeFields?.Invoke(kind.Prototype);
+    // One of a map that is not held has a row of its own that is not known here, so it has no facts.
+    private CombatFields? HolderItemFields(GameSessionOwner session, string entity, SessionItemKind kind) => HeldRow(entity) is { } row ? CombatFieldReader.Read(row).Fields
+        : session.QueryPrototypeItemKind(entity) is not null ? _prototypeFields?.Invoke(kind.Prototype) : null;
 
     /// <summary>
     /// What the wear test (0x464D20) reads of an item another holder shows: <see cref="HolderItemWearable"/>, and for coins, ammunition and every other type without a wear slot (0x4655D0) its complexity
@@ -1095,7 +1097,7 @@ public sealed class AreaInventoryHost
         ArgumentNullException.ThrowIfNull(session);
         if (kind.Type is SessionItemType.Weapon or SessionItemType.Armor or SessionItemType.Generic) return HolderItemWearable(session, entity, kind);
         if (session.QueryHero() is null || session.IsItemDestroyed(entity)) return null;
-        var fields = HolderItemFields(entity, kind);
+        var fields = HolderItemFields(session, entity, kind);
         return new(kind, [], false, new EquipmentItem
         {
             Kind = EquipmentItemKind.Generic,
@@ -1146,8 +1148,8 @@ public sealed class AreaInventoryHost
             System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 ? number : null;
 
     /// <summary>ARC-UI-015: the shown name of an item the PC holds: a kit or made item's by its kind, a taken item's by its row.
-    /// Any other item without a row (one the session made or placed that lies on the ground or that <paramref name="holder"/> holds) is named by its kind too, <paramref name="listed"/> when the session does not say it.</summary>
-    public string ItemName(GameSessionOwner session, string entity, ObjectDescriptionCatalog? catalog, string? holder = null, SessionItemKind? listed = null)
+    /// Any other item without a row (a made or kit item on the ground or in another's list, one laid here from a map no longer held) is named by the kind the session has of it.</summary>
+    public string ItemName(GameSessionOwner session, string entity, ObjectDescriptionCatalog? catalog)
     {
         ArgumentNullException.ThrowIfNull(session);
         // ARC-UI-090: the hero's gold pile has no map row to name it; the project labels it with its coins.
@@ -1156,7 +1158,7 @@ public sealed class AreaInventoryHost
         if (kit.Entity is not null) return KitName(kit, catalog);
         var made = session.QueryMadeItems().FirstOrDefault(item => item.Entity == entity);
         if (made.Entity is not null) return KindName(made.Kind, catalog);
-        return HeldRow(entity) is null && (AreaMadeItems.ThrownKind(session, entity, holder) ?? listed) is { } kind ? KindName(kind, catalog) : Name(entity, catalog);
+        return HeldRow(entity) is null && (session.QueryPrototypeItemKind(entity) ?? session.QueryPlacedItems().FirstOrDefault(item => item.Entity == entity)?.Kind) is { } kind ? KindName(kind, catalog) : Name(entity, catalog);
     }
 
     /// <summary>ARC-UI-015: a wear slot's shown name.</summary>

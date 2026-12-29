@@ -20,7 +20,7 @@ public partial class TerrainViewerApp
     {
         if (!InventoryOpen || !InventoryActive || _inventoryPanel!.Holder is not { } holder || _areaSession is not { } session) return;
         var (item, slot) = (drop.Held.Entity, drop.Slot!.Value);
-        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog, listed: InventoryItemKind(session, item));
+        var name = _inventoryHost!.ItemName(session, item, _hoverNames?.Catalog);
         string Back(string why) => $"{name} went back to its place ({why})";
         // The wear test (the slot, a two-handed weapon against a shield, race and gender of an armour) refuses before anything moves, coins and ammunition too, and the player reads its line.
         var refusal = InventoryItemKind(session, item) is { } kind ? AreaLootMoves.RefusedOnHeroSlot(session, _inventoryHost, item, kind, slot, HeroWearArt(session)) : null;

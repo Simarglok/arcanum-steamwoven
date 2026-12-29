@@ -109,6 +109,9 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
         if (window.IsOpen) frame.Tell(told.Length == 0 && !_asked && instead is not null ? instead() : told);
     }
 
+    /// <summary>What was told of the last act is the answer: no message of the game is awaited for it.</summary>
+    protected void Answered() => _until = 0;
+
     protected (AreaItemDescription? Told, AreaItemUseFacts? Use) Facts(string item)
     {
         Fresh();

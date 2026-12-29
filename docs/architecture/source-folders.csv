@@ -44,6 +44,7 @@ World,AreaEncounter*.cs,Travel
 World,AreaEquipBestShow.cs,Equipment
 World,AreaEvents.cs,Events
 World,AreaExamine*.cs,Scripts
+World,AreaExchangeForecast.cs,Items
 World,AreaEyeCandyHost.cs,Animation
 World,AreaEyeCandyPlaces.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
