@@ -73,16 +73,19 @@ internal sealed class ViewerPad
     private readonly ViewerPadPages _pages;
     internal readonly ViewerPadWorld _world;
     private readonly PadWorldPage _worldPage;
+    internal readonly ViewerPadChoice _choice;
+    private readonly PadChoicePage _choicePage;
 
-    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world)
+    public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice)
     {
         (_scene, _client, _world) = (scene, client, world);
+        _choicePage = new(_choice = new(choice, world));
         Hud = new(scene, client);
         _menu = new(client);
         _pages = new(this, client);
         _world.PartOf(this);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait);
-        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
+        Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _choicePage, new PadTalkPage(new ViewerPadTalk(this, client), id => Layers!.SetFocus(id)), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice,
         };
@@ -171,7 +174,9 @@ internal sealed class ViewerPad
         if (intent.SourceDeviceId < 0) return intent;
         if (Plays && Layers.Top != _worldPage && !Layers.LeavesInputToOriginal) _stickWaits = true;
         else if (!Plays || intent.SourceDeviceId == _pad && !intent.ActorActive && !intent.CameraActive) _stickWaits = false;
-        return _stickWaits ? intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false } : intent;
+        // Over the choice of a target the right stick still moves the view, as the target may stand out of it.
+        return !_stickWaits ? intent : Layers.Top == _choicePage ? intent with { Movement = default, StickTilt = 0, ActorActive = false }
+            : intent with { Movement = default, StickTilt = 0, CameraPan = default, ActorActive = false, CameraActive = false };
     }
 
     /// <summary>A test's stand-in for the pads connected to the machine.</summary>
@@ -299,14 +304,16 @@ internal sealed class ViewerPad
         var world = Plays && Layers.Layers[0] == _worldPage;
         _world.Update(world, Layers.Top == _worldPage, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds);
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(false);
-        if (world) ShowCanvas();
+        var choice = Plays && Layers.Layers[0] == _choicePage;
+        _choice.Update(choice, ControllerNow);
+        if (world || choice) ShowCanvas();
     }
 
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); return; }
-        _world.Ask(false); _world.Clear();
+        _world.Ask(false); _world.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>

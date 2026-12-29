@@ -31,6 +31,7 @@ public partial class TerrainViewerApp
     // ARC-UI-020: the hovered critter's health and fatigue bars under its name.
     private protected AreaHoverLifeBars? _hoverBars;
     private protected object? _hoverStamp;
+    void IViewerPadChoicePort.HoverAnew() => _hoverStamp = null;
     private protected AreaHoverAction _hoverAction;
     private protected AreaObjectKey? _hoverKey;
     private protected string? _hoverText;
@@ -142,6 +143,7 @@ public partial class TerrainViewerApp
     /// <param name="mask">What the pointer asks of an object, by which a hidden body is refused for the objects of the pointer's tile (<see cref="AreaPointerPick"/>); 0 for a cursor that runs its own target test.</param>
     private protected AreaObjectKey? AreaObjectAtScreen(Vector2 screen, bool roofs = true, Func<AreaObjectKey, bool>? spared = null, ulong mask = AreaPointerPick.PressMask)
     {
+        if (_pressAim is { } aim) return aim.Key;
         if (_readyArea is not { } area || HoverIndex() is not { } index) return null;
         spared ??= _pressSpared;
         // ARC-RENDER-022: a drawn roof pixel picks nothing (RF10's hit test); the pick does not test the roof cover.

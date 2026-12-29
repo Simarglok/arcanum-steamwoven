@@ -1,6 +1,8 @@
 using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
@@ -158,5 +160,24 @@ public sealed class PadChoicePageTests
         Assert.AreEqual(("Resisted in part", "35%"), PadChoicePage.ResistLine(new(ActionChanceWord.Percent, 35, InPart: true), harms: true));
         Assert.AreEqual(("Resisted", "never"), PadChoicePage.ResistLine(new(ActionChanceWord.Never), harms: true));
         Assert.IsNull(PadChoicePage.ResistLine(new(ActionChanceWord.Never), harms: false), "nobody resists being healed");
+    }
+
+    [TestMethod]
+    public void A_warning_is_the_answer_the_cast_would_give()
+    {
+        Assert.IsNull(PadChoicePage.Warning(new(SpellCastAttemptOutcome.Started)));
+        Assert.AreEqual("Not enough strength for it", PadChoicePage.Warning(new(SpellCastAttemptOutcome.CannotAfford)));
+        Assert.AreEqual("No clear line", PadChoicePage.Warning(new(SpellCastAttemptOutcome.NoLineOfFire)));
+        Assert.AreEqual("No clear line", PadChoicePage.Warning(new(SpellCastAttemptOutcome.Refused, SpellInvocationRefusal.NoLineOfFire)));
+        Assert.AreEqual(PadChoicePage.TooFar, PadChoicePage.Warning(new(SpellCastAttemptOutcome.Refused, SpellInvocationRefusal.OutOfRange)));
+        Assert.AreEqual("It would fail there", PadChoicePage.Warning(new(SpellCastAttemptOutcome.Refused, SpellInvocationRefusal.None)));
+        foreach (var why in Enum.GetValues<GameSessionFailure>()) Assert.IsTrue(PadChoicePage.Refused(why).Length is > 0 and < 32, why.ToString());
+    }
+
+    [TestMethod]
+    public void The_box_around_boxes_holds_them_all()
+    {
+        Assert.AreEqual(new PadBox(10, 5, 90, 65), PadBox.Around([new(10, 20, 30, 50), new(60, 5, 40, 10)]));
+        Assert.AreEqual(default, PadBox.Around([]));
     }
 }

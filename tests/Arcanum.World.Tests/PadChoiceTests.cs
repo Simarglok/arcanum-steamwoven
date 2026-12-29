@@ -26,7 +26,7 @@ public sealed class PadChoiceTests
     [TestMethod]
     [DataRow(PadChoiceSide.Foe, "3 4 1 2 5 0", "thing 3")]
     [DataRow(PadChoiceSide.Friend, "2 5 0 1 3 4", "thing 2")]
-    [DataRow(PadChoiceSide.Other, "1 2 3 4 5 0", "thing 1")]
+    [DataRow(PadChoiceSide.Other, "1 3 4 2 5 0", "thing 1")]
     public void The_nearest_of_the_wanted_side_is_meant_first(PadChoiceSide wanted, string order, string first)
     {
         var choice = Opened(wanted, things: Mixed);

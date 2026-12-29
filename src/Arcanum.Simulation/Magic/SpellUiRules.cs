@@ -36,10 +36,10 @@ public readonly record struct SpellPick(SpellTargetObject? Object, SpellLocation
 /// </summary>
 public static class SpellUiRules
 {
-    /// <summary>Target-mask bits the UI tests: <c>Tgt_Self</c>, the object bit (<c>Tgt_Object</c>), <c>Tgt_Obj_Radius</c>, the
+    /// <summary>Target-mask bits the UI tests: <c>Tgt_Self</c>, the object bit (<c>Tgt_Object</c>), <c>Tgt_Obj_Radius</c>, <c>Tgt_Obj_ST_Critter</c>'s own bit, the
     /// <c>Tgt_Obj_Damaged</c> test's own bit, the inventory bit of <c>Tgt_Obj_Inven</c>, <c>Tgt_Obj_No_Self</c>'s own bit, the tile
     /// bit (<c>Tgt_Tile</c>) and <c>Tgt_Non_Party_Critters</c>'s own bit.</summary>
-    public const ulong SelfBit = 0x1, ObjectBit = 0x4, RadiusBit = 0x10, DamagedBit = 0x100000, InventoryBit = 0x2000000, NoSelfBit = 0x10000000,
+    public const ulong SelfBit = 0x1, ObjectBit = 0x4, RadiusBit = 0x10, CritterBit = 0x40, DamagedBit = 0x100000, InventoryBit = 0x2000000, NoSelfBit = 0x10000000,
         TileBit = 0x8000UL << 32, NonPartyBit = 0x10000000UL << 32;
 
     /// <summary>spell.mes messages of the UI: the caster cannot afford the spell (600), no line of fire (604), a target that is not

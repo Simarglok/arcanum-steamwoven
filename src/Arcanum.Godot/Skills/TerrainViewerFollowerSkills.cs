@@ -1,3 +1,5 @@
+using Arcanum.Data.Area;
+using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
@@ -55,14 +57,8 @@ public partial class TerrainViewerApp
     /// </summary>
     private bool HandOverLockpick(string target, string name)
     {
-        if (!FollowerSkillsAllowed()) return false;
-        var session = _areaSession!; var host = AreaAiHostNow()!;
-        // 0x571CB0 returns before the chooser for a hero that is gone or down.
-        if (session.QueryHeroLife() is not { Status.IsActive: true }) return false;
-        // ARC-COMBAT-1878 (0x571CB0 → 0x462760): every candidate is scored with the PC's first lockpicks in inventory order (none: without), not with the ones the hero armed.
-        if (AiPickLockTarget(target) is not { } lockTarget || _inventoryHost is null) return false;
-        var lockpick = _inventoryHost.FirstLockpicks(session, _areaKitLockpicks);
-        if (host.ChooseSkillUser(FollowerSkillsScoreForSelfTest ?? (user => session.QueryPickLockScore(user, lockTarget, lockpick))) is not { } chosen) return false;
+        if (LockpickFollower(target) is not { } chosen) return false;
+        var host = AreaAiHostNow()!;
         var follower = chosen.Loaded.Entity;
         // 0x571CB0 returns after the follower's starter whatever it answers: a start the table or the gate refuses (the hero's own turn in a round) leaves the press handled with nothing started, and the hand-over line was already said.
         var started = host.StartPickLocks(follower, target, host.FirstLockpicks(follower));
@@ -81,6 +77,24 @@ public partial class TerrainViewerApp
         return true;
     }
 
+    /// <summary>The follower who picks this lock instead of the hero; null: the hero picks it.</summary>
+    private SessionNpcSkillUser? LockpickFollower(string target)
+    {
+        if (!FollowerSkillsAllowed()) return null;
+        var session = _areaSession!;
+        // 0x571CB0 returns before the chooser for a hero that is gone or down.
+        if (session.QueryHeroLife() is not { Status.IsActive: true }) return null;
+        // ARC-COMBAT-1878 (0x571CB0 → 0x462760): every candidate is scored with the PC's first lockpicks in inventory order (none: without), not with the ones the hero armed.
+        if (AiPickLockTarget(target) is not { } lockTarget || _inventoryHost is null) return null;
+        var lockpick = _inventoryHost.FirstLockpicks(session, _areaKitLockpicks);
+        return AreaAiHostNow()!.ChooseSkillUser(FollowerSkillsScoreForSelfTest ?? (user => session.QueryPickLockScore(user, lockTarget, lockpick)));
+    }
+
+    /// <summary>The follower who disarms this trap instead of the hero; null: the hero does it.</summary>
+    private SessionNpcSkillUser? DisarmFollower(AreaObjectRecord row, AreaTraps traps) =>
+        FollowerSkillsAllowed(eitherCtrl: true) && traps.NpcDisarmReady && _inventoryHost is not null && traps.DisarmScoreInputs(row) is { } inputs
+            ? AreaAiHostNow()!.ChooseSkillUser(FollowerSkillsScoreForSelfTest ?? (user => _areaSession!.QueryDisarmScore(user, inputs.Trapped, inputs.Baseline, inputs.Difficulty, inputs.Light))) : null;
+
     /// <summary>
     /// The Disarm Traps press on <paramref name="row"/>: the chooser (either Ctrl skips it) may pick a follower; the disarm is then its roll through the session, the hero's press having paid its action points, and the hand-over line floats over it. Null: the
     /// hero does it.
@@ -88,15 +102,12 @@ public partial class TerrainViewerApp
     private AreaTrapDisarm? DisarmByFollower(Arcanum.Data.Area.AreaObjectRecord row, AreaTraps traps, out bool refused)
     {
         refused = false;
-        if (!FollowerSkillsAllowed(eitherCtrl: true) || !traps.NpcDisarmReady || _inventoryHost is null) return null;
-        var session = _areaSession!; var host = AreaAiHostNow()!;
-        if (traps.DisarmScoreInputs(row) is not { } inputs) return null;
-        if (host.ChooseSkillUser(FollowerSkillsScoreForSelfTest ?? (user => session.QueryDisarmScore(user, inputs.Trapped, inputs.Baseline, inputs.Difficulty, inputs.Light))) is not { } chosen) return null;
+        if (DisarmFollower(row, traps) is not { } chosen) return null;
         var follower = chosen.Loaded.Entity;
         // The press's own charge (0x57A320: 4 action points of the PC in a turn-based round) is the hero's, whoever acts.
         ResumeLoadedRound();
         if (!ChargeHeroAction(Arcanum.Simulation.Combat.TurnBasedRules.UseSkillCost, "disarm traps")) { _areaUseStatus = "disarm traps: " + _turnBasedNotice; RefreshAreaStatus(); refused = true; return null; }
-        var disarm = traps.DisarmByNpc(row, chosen, _inventoryHost.InsertCheck);
+        var disarm = traps.DisarmByNpc(row, chosen, _inventoryHost!.InsertCheck);
         if (disarm is null) return null;
         LastFollowerSkillHandOver = follower;
         SayFollowerLine(follower, FollowerSkillRules.HandOverLines);

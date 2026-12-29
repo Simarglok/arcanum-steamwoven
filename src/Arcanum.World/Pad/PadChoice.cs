@@ -17,7 +17,7 @@ public readonly record struct PadChoiceAim(PadChoiceThing? Thing, (long X, long 
 
 /// <summary>
 /// The choice of a target with the pad, for spells, items, skills, throws and orders alike: one of the things the game's own test passes, the hero himself among them, or a mark that goes over the ground cell by cell. It has
-/// no rule about what may be chosen: the list it gets is asked of the game. The nearest of the wanted side comes first, then the others, the hero himself last.
+/// no rule about what may be chosen: the list it gets is asked of the game. The nearest of the wanted side comes first, then the others, the hero himself last but for what helps.
 /// </summary>
 public sealed class PadChoice
 {
@@ -112,8 +112,8 @@ public sealed class PadChoice
         _things.AddRange(ordered);
     }
 
-    // Of what helps a friend the hero comes before the strangers.
-    private int Order(PadChoiceThing thing) => thing.Side == _wanted ? 0 : thing.Side != PadChoiceSide.Myself ? 2 : _wanted == PadChoiceSide.Friend ? 1 : 3;
+    // Of what helps a friend the hero comes before the strangers. What neither harms nor helps goes to the nearest who is not of the party: a friend is entangled only by choice.
+    private int Order(PadChoiceThing thing) => thing.Side == _wanted || _wanted == PadChoiceSide.Other && thing.Side == PadChoiceSide.Foe ? 0 : thing.Side != PadChoiceSide.Myself ? 2 : _wanted == PadChoiceSide.Friend ? 1 : 3;
 
     private void Take(int at) => (_onGround, _chosen, _key) = (false, true, _things[at].Key);
 

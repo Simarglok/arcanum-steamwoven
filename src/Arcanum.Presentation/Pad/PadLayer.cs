@@ -64,6 +64,15 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
     public double Bottom => Y + Height;
     public double CentreX => X + Width / 2;
     public double CentreY => Y + Height / 2;
+
+    /// <summary>The box that holds all of these.</summary>
+    public static PadBox Around(IReadOnlyList<PadBox> boxes)
+    {
+        ArgumentNullException.ThrowIfNull(boxes);
+        if (boxes.Count == 0) return default;
+        var (x, y) = (boxes.Min(box => box.X), boxes.Min(box => box.Y));
+        return new(x, y, boxes.Max(box => box.Right) - x, boxes.Max(box => box.Bottom) - y);
+    }
 }
 
 /// <summary>What an element is, a ring being the mark on the ground around a thing in the world and a ground a part of the ground itself, one cell or a square of them; the sizes of its text go by it (docs/ui/console-interface/rules.md).</summary>

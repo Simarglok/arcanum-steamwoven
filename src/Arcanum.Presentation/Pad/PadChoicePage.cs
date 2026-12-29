@@ -1,4 +1,6 @@
 using Arcanum.Input;
+using Arcanum.Session;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
@@ -141,6 +143,27 @@ public sealed class PadChoicePage(IPadChoicePort port) : IPadPage
     /// <summary>The chance that a spell is resisted. A spell nobody resists, which harms nobody, tells nothing.</summary>
     public static (string Text, string Detail)? ResistLine(ActionChance? chance, bool harms) =>
         chance is null || !harms && chance.Word == ActionChanceWord.Never ? null : (chance.InPart ? "Resisted in part" : "Resisted", Told(chance));
+
+    /// <summary>The way is longer than the act reaches.</summary>
+    public const string TooFar = "Too far";
+
+    /// <summary>Why a cast there would not begin, by its own answer; null when it would.</summary>
+    public static string? Warning(SpellCastForecast forecast) => forecast switch
+    {
+        { Outcome: SpellCastAttemptOutcome.CannotAfford } => "Not enough strength for it",
+        { Outcome: SpellCastAttemptOutcome.NoLineOfFire } or { Refusal: SpellInvocationRefusal.NoLineOfFire } => "No clear line",
+        { Refusal: SpellInvocationRefusal.OutOfRange } => TooFar,
+        { Outcome: SpellCastAttemptOutcome.Refused } => "It would fail there",
+        _ => null,
+    };
+
+    /// <summary>Why an attempt could not be made, by its own answer.</summary>
+    public static string Refused(GameSessionFailure why) => why switch
+    {
+        GameSessionFailure.InvalidLockpick => "The lockpicks are of no use",
+        GameSessionFailure.ItemNotDroppable => "It stays with you",
+        _ => "Not possible now",
+    };
 
     private static string Told(ActionChance chance) => chance.Word switch
     {
