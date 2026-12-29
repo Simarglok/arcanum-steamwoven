@@ -1,0 +1,31 @@
+This is an art asset for a fantasy role-playing computer game: two drawings for the game's book of schematics, redrawn at a higher resolution in the style of the game's own book. The game is Arcanum, set in an invented 19th-century world of steam engines and magic, with elves, dwarves and wizards. Each drawing shows one fictional object of the game as a still-life prop, lying by itself on a plain flat background: no people, no hands, no scene, nobody uses it. They are only pictures for a page of a book in the game and explain nothing about how such a thing is made.
+
+Draw 2 separate objects on one upright picture (3:4), one in the UPPER FIELD and one in the LOWER FIELD.
+
+References, with their roles:
+LAYOUT = the two old drawings on one sheet with the same two fields, enlarged: the truth for place, size, angle, outline and for light and dark of both objects. Its white is empty background. The upper one is an old file of only 295 x 225 pixels: its stepped edges and grains are pixels, not shapes.
+DETAIL = {detail}
+STYLE = three finished drawings of other objects from the same book, each whole above and as an enlarged piece below. Copy only their hand: how pen strokes, hatching, scratches and wash model metal, wood and glass. Take no object from them, and not their white background.
+CONTEXT = other things of the same game: they show the world this book belongs to. Do not draw any of them, and take no shape, part or colour from them.
+
+Geometry is strict: your picture has the format of LAYOUT and corresponds exactly to it. Laid over each other, every outline of your two objects lies on the outline in LAYOUT: the same place, size, angle and view. Do not centre, enlarge, straighten, turn or mirror an object, even where it comes near the edge of the picture. Add no part and leave none out. Draw straight edges straight and rings round. Where an old drawing is very pale or its outline breaks off, the object is lit strongly there: it goes on, so draw it pale with a thin complete outline. Empty ground lies between the two fields; draw no line there.
+
+UPPER FIELD: {title}. {what}
+It is the whole width of the picture and the upper {upper} of its height. The places below are shares of THIS FIELD: x from its left edge, y from its top edge down to its lower edge.
+{parts}
+Surface: {surface}
+
+LOWER FIELD: {companion}
+
+STYLE OF BOTH
+A 19th-century engineering drawing in pen and wash, made by hand with a steel pen, brown ink and a nearly dry brush. All in brown ink tones, from nearly black to very pale, no other colours. The form of every part is modelled by VISIBLE SEPARATE STROKES in several directions: hatching that follows the form, ink lines that swell and break, dry brush marks, small blots. Metal is mottled and worn, with scratches, dents, pits and broken highlights, and reads as metal, never as wood or stone; wood shows its grain as drawn lines; springs and ribbed hoses have even, round, equally spaced turns. Pale surfaces have a few strokes too.
+NOT wanted: smooth gradients, airbrush, surfaces like plastic or porcelain, a 3D render, a photograph, gloss; and no dense rows of even parallel hatching, which look like fur.
+
+LIGHT
+The light falls from the upper left. Keep the large light and dark areas where LAYOUT has them: pale parts stay pale, dark parts stay dark. No shadow of an object on the background.
+
+BACKGROUND
+Everything that is not an object, also every opening and gap between its parts, is one flat pure green, #00FF00: no paper, no texture, no grid, no frame, no gradient, no transparency. The objects have a clean sharp edge without a glow, and there is no green in the objects themselves. Pale metal and glass are painted; the green does not show through them.
+No text, no letters, no numbers, no arrows, no signature.
+
+Output: one PNG, 3:4 upright, as large as you can.
