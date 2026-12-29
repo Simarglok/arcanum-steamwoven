@@ -1,3 +1,5 @@
+using Arcanum.Data.Content;
+using Arcanum.Data.Magic;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -21,13 +23,14 @@ public sealed class PadSpellsPageTests
         public List<string> Asked { get; } = [];
         public string? Refuses { get; set; }
         public bool Mastered { get; set; }
+        public SpellData? Data { get; set; }
 
         public AreaSpellsPageView? Book
         {
             get
             {
-                var view = AreaSpellsPage.BuildFor(null, College, Ranks, Mastered ? College : -1, CharacterRace.Human, AutoLevelRules.DefaultSpellWillpower, null, 0);
-                return view with { Spells = [.. view.Spells.Select(row => row with { Cost = 5 * row.Rank, MaintainCost = row.Rank == 2 ? 1 : null, MaintainPeriod = row.Rank == 2 ? 10 : null, Description = $"What spell {row.Spell} does." })] };
+                var view = AreaSpellsPage.BuildFor(Data, College, Ranks, Mastered ? College : -1, CharacterRace.Human, AutoLevelRules.DefaultSpellWillpower, null, 0);
+                return Data is not null ? view : view with { Spells = [.. view.Spells.Select(row => row with { Cost = 5 * row.Rank, MaintainCost = row.Rank == 2 ? 1 : null, MaintainPeriod = row.Rank == 2 ? 10 : null, Description = $"What spell {row.Spell} does." })] };
             }
         }
         public void Choose(int college) { Asked.Add($"choose {college}"); College = college; }
@@ -138,6 +141,29 @@ public sealed class PadSpellsPageTests
     }
 
     [TestMethod]
+    public void The_way_up_and_down_beside_the_colleges_never_leads_into_them()
+    {
+        for (var college = 0; college < SpellBookRules.Colleges; college++)
+            for (var kept = 0; kept <= 5; kept++)
+                for (var held = -1; held <= 5; held++)
+                {
+                    var play = new Play(mage =>
+                    {
+                        (mage.College, mage.Ranks[college]) = (college, 5);
+                        for (var i = 0; i < kept; i++) mage.Keep(i, 10 + i);
+                        if (held >= 0) mage.Held = new("Staff", "3 charges", [.. Enumerable.Range(0, held).Select(i => new PadHeldSpell(i, 30 + i, $"Own {i}", true, "icon 1"))]);
+                    });
+                    play.Pad.Hold(DpadUp, .6);
+                    Assert.AreEqual($"spell {college * SpellBookRules.Ranks}", play.Stack.Focus);
+                    play.Pad.Hold(DpadDown, 4).Press(DpadDown);
+                    Assert.AreEqual(held > 0 ? $"held {held - 1}" : held == 0 ? "held nothing" : kept > 0 ? $"kept {kept - 1}" : "kept nothing", play.Stack.Focus, $"college {college}, {kept} kept, {held} held");
+                    play.Pad.Hold(DpadUp, 4).Press(DpadUp);
+                    Assert.AreEqual($"spell {college * SpellBookRules.Ranks}", play.Stack.Focus);
+                    Assert.IsEmpty(play.Mage.Asked);
+                }
+    }
+
+    [TestMethod]
     public void A_casts_a_known_spell_after_the_page_has_closed()
     {
         var play = new Play().Press(DpadDown, A);
@@ -243,5 +269,38 @@ public sealed class PadSpellsPageTests
                         Assert.IsTrue(ReferenceEquals(one, other) || one.Box.Right <= other.Box.X || other.Box.Right <= one.Box.X || one.Box.Bottom <= other.Box.Y || other.Box.Bottom <= one.Box.Y, $"{kept} kept, {held} held: {one.Id} over {other.Id}");
                 Assert.IsLessThanOrEqualTo(PadPageFrame.Bottom, shown.Max(element => element.Box.Bottom));
             }
+    }
+
+    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed name and explanation of the sixteen colleges and their spells stands whole on the page. Only sizes are compared.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Every_installed_text_of_the_spells_fits_whole()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in check of the spells; this is not a synthetic pass.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        var data = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!;
+        var (faults, texts) = (new List<string>(), 0);
+        foreach (var rank in new[] { 0, SpellBookRules.Ranks })
+            for (var college = 0; college < SpellBookRules.Colleges; college++)
+            {
+                var play = new Play(mage => { (mage.Data, mage.College, mage.Mastered) = (data, college, rank > 0); mage.Ranks[college] = rank; });
+                for (var kept = 0; rank > 0 && kept < SpellBookRules.Ranks; kept++) play.Mage.Keep(kept, college * SpellBookRules.Ranks + kept);
+                foreach (var focus in Enumerable.Range(college * SpellBookRules.Ranks, SpellBookRules.Ranks).Select(spell => $"spell {spell}").Append($"college {college}"))
+                {
+                    play.Stack.SetFocus(focus); play.Pad.Wait(.02);
+                    Assert.AreEqual(focus, play.Stack.Focus);
+                    foreach (var element in play.Page.Elements().Where(element => element.Text.Length > 0 && !element.Id.StartsWith("tab", StringComparison.Ordinal)))
+                    {
+                        var (width, heavy) = (element.Box.Width - (element.Kind == PadElementKind.Entry ? 2 * PadPicture.Padding : 0) - (element.Picture is null ? 0 : 102), element.Id == focus || element.Kind == PadElementKind.Title);
+                        var wide = element.Kind != PadElementKind.Reading && play.Mage.Measure(element.Text, element.TextSize, heavy) + (element.Detail.Length == 0 ? 0 : 14 + play.Mage.Measure(element.Detail, element.TextSize, heavy)) > width;
+                        var high = element.Kind == PadElementKind.Reading && PadPicture.TextHeight(element.Text, width, element.TextSize, false, play.Mage.Measure) > element.Box.Height;
+                        if (wide || high) faults.Add($"{element.Id} at {focus}, rank {rank}");
+                        texts++;
+                    }
+                }
+            }
+        Console.WriteLine($"texts={texts} faults={faults.Count} {string.Join("; ", faults.Distinct().Take(12))}");
+        Assert.IsGreaterThan(1000, texts);
+        Assert.IsEmpty(faults, string.Join("; ", faults.Distinct().Take(12)));
     }
 }

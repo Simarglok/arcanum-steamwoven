@@ -57,7 +57,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
     /// <summary>The actions of A, each for one kind of row.</summary>
     public const string Cast = "cast", End = "end", Enter = "enter";
 
-    private const double Left = 96, Right = 1824, Top = 134, CollegeWidth = 340, Gap = 32, MiddleWidth = 680, Head = 44, Side = 32, TitleSize = 34, FactSize = 24, FactPitch = 40;
+    private const double Left = 96, Right = 1824, Top = 134, CollegeWidth = 380, Gap = 32, MiddleWidth = 710, Head = 44, Side = 32, TitleSize = 34, FactSize = 24, FactPitch = 40;
     private const double MiddleLeft = Left + CollegeWidth + Gap, PanelLeft = MiddleLeft + MiddleWidth + Gap, Pitch = PadList.RowHeight + PadList.Gap;
     // The rows for the kept-up spells and those of the held thing together; with more of them each list scrolls.
     private const int LowerRows = 5;
@@ -100,27 +100,30 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         _seen = now;
         var (kept, thing, college) = (spells.Kept, spells.Held, College + book.College);
         Share(kept.Count, thing?.Spells.Count);
-        // The two lists below the book scroll, so their neighbours are named: a row out of sight may lie over the other list.
+        // The two lists below the book scroll, so their neighbours are named: a row out of sight may lie over the other list. The first and the last row of the three lists name themselves: beyond them lies only a college, and the
+        // focus would choose it.
         var lastKept = kept.Count > 0 ? Kept + kept[^1].Run : _kept.Nothing;
         // The thing left the hand: the focus goes to the list above, not to the first college, which would choose it.
         if (thing is null && now is not null && now.StartsWith(Held, StringComparison.Ordinal)) focus(lastKept);
         var firstHeld = thing is null ? null : thing.Spells.Count > 0 ? Held + thing.Spells[0].Slot : _held.Nothing;
+        var last = thing is null ? lastKept : thing.Spells.Count > 0 ? Held + thing.Spells[^1].Slot : _held.Nothing;
+        var first = Spell + book.Spells[0].Spell;
         var elements = new List<PadElement>(frame.Elements(PadTab.Spells, [], 0));
         elements.AddRange(_colleges.Elements([.. book.Colleges.Select(tab => new PadListRow(College + tab.College, tab.Name) { Detail = tab.Mastered ? "mastered" : tab.Rank > 0 ? $"{tab.Rank} of {AreaSpellsPage.Ranks}" : string.Empty, Grey = tab.Rank == 0 })])
-            .Select(element => element.Kind == PadElementKind.Entry ? element with { Right = Spell + book.Spells[0].Spell, Marked = element.Id == college && element.Id != now } : element));
+            .Select(element => element.Kind == PadElementKind.Entry ? element with { Right = first, Marked = element.Id == college && element.Id != now } : element));
         elements.AddRange(_book.Elements([.. book.Spells.Select(row => new PadListRow(Spell + row.Spell, row.Name)
         {
             Picture = spells.Picture(row.Spell), Grey = row.State != AreaSpellState.Known,
             Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, row.Cost is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
-        })]).Select(element => element with { Left = college, Marked = false }));
+        })]).Select(element => element with { Left = college, Marked = false, Up = element.Id == first ? first : null }));
         elements.Add(Heading("kept head", LowerTop, $"Kept up now: {kept.Count} of {spells.Places}", string.Empty));
         elements.AddRange(_kept.Elements([.. kept.Select(run => new PadListRow(Kept + run.Run, run.Name) { Picture = run.Picture, Grey = run.Ending, Detail = run.Ending ? "ending" : string.Empty })])
-            .Select(element => element with { Left = college, Marked = false, Down = element.Id == lastKept ? firstHeld : null }));
+            .Select(element => element with { Left = college, Marked = false, Down = element.Id == lastKept ? firstHeld ?? last : null }));
         if (thing is not null)
         {
             elements.Add(Heading("held head", LowerTop + Head + _shares.Kept * Pitch, thing.Name, thing.Charges));
             elements.AddRange(_held.Elements([.. thing.Spells.Select(row => new PadListRow(Held + row.Slot, row.Name) { Picture = row.Picture, Grey = !row.Activates, Detail = row.Activates ? string.Empty : "acts by itself" })])
-                .Select(element => element with { Left = college, Marked = false, Up = element.Id == firstHeld ? lastKept : null }));
+                .Select(element => element with { Left = college, Marked = false, Up = element.Id == firstHeld ? lastKept : null, Down = element.Id == last ? last : null }));
         }
         elements.Add(new("panel", PadElementKind.Panel, Panel));
         elements.AddRange(Explained(book, kept, thing, now));

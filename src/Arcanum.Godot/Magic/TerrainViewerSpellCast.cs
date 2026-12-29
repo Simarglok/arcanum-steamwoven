@@ -336,7 +336,7 @@ public partial class TerrainViewerApp
 
     /// <param name="alt">An aggressive spell may pick the hero's party (the Alt keys).</param>
     /// <param name="shift">A spell that may be cast at the hero is, at once (the Shift keys).</param>
-    /// <returns>The cursor opened or the cast was tried; false: the activation was refused, <see cref="_spellNotice"/> says why.</returns>
+    /// <returns>The cursor opened or the cast began; false: the activation was refused, <see cref="_spellNotice"/> says why.</returns>
     private protected bool ActivateSpell(int spell, string? item, bool alt, bool shift)
     {
         if (_spellTargeting is not null) CancelSpellTargeting(null);
@@ -361,7 +361,7 @@ public partial class TerrainViewerApp
                 PostActionPointRefusal(spell);
                 break;
             case SpellActivationKind.CastAtCaster:
-                if (HeroWorldCell() is { } cell) CastSpell(spell, null, AreaSpellCastMap.Location(cell), item);
+                acts = HeroWorldCell() is { } cell && CastSpell(spell, null, AreaSpellCastMap.Location(cell), item);
                 break;
             case SpellActivationKind.Target:
             case SpellActivationKind.CastAtPlayer:
@@ -373,7 +373,7 @@ public partial class TerrainViewerApp
                     _hoverStamp = null;
                 }
                 else if (activation.Kind != SpellActivationKind.CastAtPlayer) { acts = false; break; }
-                if (activation.Kind == SpellActivationKind.CastAtPlayer) CastSpell(spell, SessionSpellCaster.Hero, SpellLocation.None, item);
+                if (activation.Kind == SpellActivationKind.CastAtPlayer) acts = CastSpell(spell, SessionSpellCaster.Hero, SpellLocation.None, item);
                 break;
         }
         RefreshAreaStatus();
@@ -546,9 +546,10 @@ public partial class TerrainViewerApp
     // ---- the cast and its goal ----
 
     /// <summary>The cast at a target (0x57C110) and, when the run starts, its casting goal's start (0x429B50).</summary>
-    private protected void CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
+    /// <returns>A run began.</returns>
+    private protected bool CastSpell(int spell, string? target, SpellLocation tile, string? item = null, Func<SessionSpellCaster, SpellCastAttempt>? script = null)
     {
-        if (SpellCasterNow() is not { } caster) return;
+        if (SpellCasterNow() is not { } caster) return false;
         // ARC-DEV-318: a restored cast not adopted yet is the playing one; this host has seen the session's casts from now on.
         HeroCast.SeeSession();
         // ARC-DEV-244: a script's cast by the PC (script) starts the run through the script entry point (no cost test, the free and unresistable flags) and then plays the same casting goal.
@@ -566,9 +567,10 @@ public partial class TerrainViewerApp
                 _ => null,
             });
             RefreshAreaStatus();
-            return;
+            return false;
         }
         HeroCast.Cast(caster, run, spell, target, tile, byPlayer: script is null);
+        return true;
     }
 
     /// <summary>
