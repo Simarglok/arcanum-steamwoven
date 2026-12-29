@@ -104,6 +104,7 @@ internal static class HdFramePlaces
         // A hidden control draws again when it is shown.
         foreach (var known in Items.Values) if (GodotObject.IsInstanceValid(known.Canvas) && !known.Canvas.IsVisibleInTree()) known.Shown.Clear();
         InterfaceHd.DropPlacedOfEarlierSizes();
+        ItemPictures.DropEarlierSizes();
     }
 
     /// <summary>One frame: at rest it compares places only, and allocates nothing.</summary>

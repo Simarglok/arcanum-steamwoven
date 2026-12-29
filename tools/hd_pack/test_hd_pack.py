@@ -233,6 +233,20 @@ class HdPackTests(unittest.TestCase):
         self.assertTrue((dst / "orphan.txt").exists())
         self.assertIn("up to date", run("mirror", "--src", self.inst, "--dst", dst)[1])
 
+    def test_mirror_dry_run_names_every_file(self):
+        dst = self.tmp / "drive" / "interface-redraw-4x"
+        self.assertEqual(run("mirror", "--src", self.inst, "--dst", dst)[0], 0)
+        added = [f"notes/{n:02d}.txt" for n in range(30)]
+        (self.inst / "notes").mkdir()
+        for name in added:
+            (self.inst / name).write_text(name)
+        before = tree(dst)
+        rc, out, _ = run("mirror", "--src", self.inst, "--dst", dst, "--dry-run")
+        self.assertEqual(rc, 0)
+        self.assertEqual([line.split(" copy ", 1)[1] for line in out.splitlines() if line.startswith("  copy ")], added)
+        self.assertIn("30 files to copy", out)
+        self.assertEqual(tree(dst), before)
+
     def test_mirror_notices_same_name_same_size_content_change(self):
         dst = self.tmp / "drive" / "interface-redraw-4x"
         self.assertEqual(run("mirror", "--src", self.inst, "--dst", dst)[0], 0)

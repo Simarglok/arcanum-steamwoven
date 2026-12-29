@@ -57,16 +57,16 @@ public partial class ViewerToolsApp
             SyncInterfaceHd();
             if (original)
             {
-                _originalCompositionForced = true; _originalCompositionTarget = size;
+                _composition._forced = true; _composition._target = size;
                 var (width, height) = OriginalComposition.VirtualSize(size.X, size.Y);
-                SyncOriginalComposition();
-                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncOriginalComposition(); await frames(1); }
+                SyncComposition();
+                for (long until = 0; (Vector2I)window.GetVisibleRect().Size != new Vector2I(width, height) && SmokeWaiting(ref until);) { SyncComposition(); await frames(1); }
                 require((Vector2I)window.GetVisibleRect().Size == new Vector2I(width, height), $"[{tag}] the original look's viewport is {width}x{height}, got {window.GetVisibleRect().Size}");
             }
             else
             {
-                _originalCompositionForced = null; _originalCompositionTarget = null;
-                SyncOriginalComposition();
+                _composition._forced = null; _composition._target = null;
+                SyncComposition();
                 window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedContentSize; window.ContentScaleFactor = savedContentFactor;
                 await frames(2);
             }
@@ -93,7 +93,7 @@ public partial class ViewerToolsApp
                     await frames(4);
                     if (target.Posed is { } posed) await posed(look);
                     using var shot = GetViewport().GetTexture().GetImage();
-                    using var composed = _originalCompositionTarget is { } composition && OriginalCompositionFactor > 0 ? ComposeOriginalCapture(shot, composition) : null;
+                    using var composed = _composition._target is { } composition && OriginalCompositionFactor > 0 ? ComposeOriginalCapture(shot, composition) : null;
                     var image = composed ?? shot;
                     // The art box in the saved picture: the viewport's points through the composition's reduction when it is on.
                     Vector2 Saved(Vector2 point)
@@ -125,8 +125,8 @@ public partial class ViewerToolsApp
         {
             AreaKitRingFaces.SuppressedForSelfTest.Clear();
             AreaKitFlatFaces.SuppressedForSelfTest.Clear();
-            _originalCompositionForced = null; _originalCompositionTarget = null;
-            SyncOriginalComposition();
+            _composition._forced = null; _composition._target = null;
+            SyncComposition();
             window.ContentScaleMode = savedMode; window.ContentScaleAspect = savedAspect; window.ContentScaleSize = savedContentSize; window.ContentScaleFactor = savedContentFactor;
             _gameSettings = _gameSettings with { HdInterface = savedHd };
             SteamwovenHud.Suspended = savedSuspended;

@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
                 if (BarWindowWanted("map")) await CheckKitWorldMapAsync(tag, panel._plan!, panel, frames, require, null, () => SteamwovenKitStore.UseRoot(root), size);
                 if (BarWindowWanted("reading")) await CheckKitReadingAsync(panel, panel._plan!, tag, frames, require);
             }
+            if (BarWindowWanted("items")) await CheckItemPicturesOverSizesAsync(panel, window, frames, require);
         }
         finally
         {
