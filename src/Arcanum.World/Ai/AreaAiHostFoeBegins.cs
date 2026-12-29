@@ -101,7 +101,7 @@ public sealed partial class AreaAiHost
     }
 
     /// <summary>
-    /// Whether the hero or a living, conscious follower sees the foe: the game's own sight check (0x4AF260). The observer counts as turned toward the foe, so the party notices one from behind too (a project choice: the
+    /// Whether the hero or a living, conscious follower sees the foe: the game's own sight check (<see cref="See"/>). The observer counts as turned toward the foe, so the party notices one from behind too (a project choice: the
     /// original's check refuses what lies behind the observer, for which <see cref="See"/> would stand here). The hero's check has no margin for a prowling target, so the hero does not see a prowler.
     /// </summary>
     private bool PartySees(string foe) => PartyHere().Any(member => (member != Pc || Find(foe) is { } facts && !HeroSeesProwler(foe, facts)) && SeeToward(member, foe).Excess == 0);
