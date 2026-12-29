@@ -26,7 +26,7 @@ Rules learned with the schematic drawings, all of them in the prompt template `t
 - **A blade has even edges that taper to the point.** Say so in the `details`: the painter follows the original's coarse steps as notches and blunt tips. A lacquered or painted handle stays matt, with only the few pale points of the original.
 - **What the frame cuts off gets a natural end.** Where the original's outline is straight only because its frame or its coarse pixels end there, the drawing ends as the thing would (a leaf tip, a cork), inside the same frame. The owner refused a coca leaf cut straight.
 - **The painter invents letters.** An item whose original shows writing has `"text": "blank"` in `words.json`: the painter leaves the place empty (the empty plate of the tea 4074 is named in its `details`). See [Writing](#writing).
-- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this once, for the seven pictures of #6367 only ([the wording that passed](#the-wording-that-passed)).
+- **A refusal by moderation is set aside at once**: no second attempt and no other wording (owner decision 2026-12-26). The owner lifted this twice: for the seven pictures of #6367 ([the wording that passed](#the-wording-that-passed)) and for the four refused pistols of #6201 (one more request each, see "Pistols" under the lessons of the groups).
 
 ## Steps of a group
 
@@ -134,7 +134,7 @@ In the game, chosen by the owner on 2026-12-28: 53 and 153 from the twin; 21, 26
 
 ### The wording that passed
 
-The owner asked on 2026-12-28 for a few more tries with the painter, with a prompt that says it is an asset for a fantasy game. This is an exception for the seven pictures of #6367; the rule for every other refusal stands. All seven were drawn at the first request with the new wording, **0 refusals in 8 requests**; the eighth was for the shape of the stiletto 53, whose blade tapered too much. One run of seven does not show whether the words or chance did it: the old prompt also named a fantasy video game, and each picture had been refused only once.
+The owner asked on 2026-12-28 for a few more tries with the painter, with a prompt that says it is an asset for a fantasy game. This was an exception for the seven pictures of #6367; the only other one is for the four refused pistols of #6201, and the rule for every other refusal stands. All seven were drawn at the first request with the new wording, **0 refusals in 8 requests**; the eighth was for the shape of the stiletto 53, whose blade tapered too much. One run of seven does not show whether the words or chance did it: the old prompt also named a fantasy video game, and each picture had been refused only once.
 
 The first paragraph of the prompt became:
 
