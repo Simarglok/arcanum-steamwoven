@@ -231,8 +231,8 @@ public sealed partial class AreaProjectileFlights
     }
 
     /// <summary>The struck object takes the hero's shot through the session: an NPC with combat values (<see cref="GameSessionOwner.LandShot"/>), a door, window, container, scenery or trap
-    /// (<see cref="GameSessionOwner.LandShotOnObject"/>), a wall; a companion or an NPC without combat values is not ready (the shot ends without a strike). ARC-COMBAT-017: a thrown item then lands on the tile left
-    /// (the original lands it just before the hit, PF8; nothing of the hit reads it). ARC-DEV-140 (B14): the projectile's item then attacks the struck object's tile (0x4CBDB0, PF8, PF10): a grenade's own item spell goes
+    /// (<see cref="GameSessionOwner.LandShotOnObject"/>), a wall; a companion or an NPC without combat values is not ready (the shot ends without a strike). ARC-COMBAT-017: a thrown item lands on the tile left
+    /// and runs its hit script before the damage step (<see cref="LandBeforeDamage"/>; PF8, 0x4B2F60). ARC-DEV-140 (B14): the projectile's item then attacks the struck object's tile (0x4CBDB0, PF8, PF10): a grenade's own item spell goes
     /// off there. A boomerang turns back instead of ending.</summary>
     private ProjectileCrossResult HeroStrike(AreaProjectile projectile, ProjectileStrikeKind kind, AreaObjectRecord struck)
     {
@@ -249,13 +249,16 @@ public sealed partial class AreaProjectileFlights
         {
             var entity = goal.Target.Entity;
             if (aimedCritter is not null) ThrownItemStrikes(projectile, kind, entity);
-            var result = owner.LandShot(owner.Version, projectile.Shot, AreaHeroAttackRequests.Critter(live, owner, goal.Target, goal.Aim, 1, null));
+            var request = AreaHeroAttackRequests.Critter(live, owner, goal.Target, goal.Aim, 1, null);
+            // A stray strike's attack event comes with the projectile's end too (0x4B2690), so before the item's script.
+            var landed = LandBeforeDamage(projectile, entity, request.HitScripts, aimedCritter is null ? () => live.AiBuilt?.HeroStrayAttacked(entity) : null);
+            var result = owner.LandShot(owner.Version, projectile.Shot, request with { HitScripts = landed.Scripts });
             Ended(projectile, kind, entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} damage={result.Life?.HitPointDamage}");
-            // A refused strike leaves the shot in the session: it ends there too (a boomerang turns back). ARC-MAGIC-042: a thrown item's hit script runs for a hit, its miss script for anything else.
-            var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), entity);
+            // A refused strike leaves the shot in the session: it ends there too (a boomerang turns back), and a thrown item runs its miss script (ARC-MAGIC-042).
+            var end = landed.End() ?? StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), entity);
             // ARC-DEV-292: the attack event of the aimed NPC was raised at the shot; an NPC the arrow met on the way gets its own at the strike (as an NPC's stray shot does, AreaAiHost.LandShot), before its pass.
             // ARC-AI-1516 (EX14): the stray strike's event carries the accidental bit.
-            if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && aimedCritter is null) live.AiBuilt?.HeroStrayAttacked(entity);
+            if (result.Disposition != GameSessionDisposition.Rejected && result.Resolution?.Refusal == AttackRefusal.None && aimedCritter is null && landed.End() is null) live.AiBuilt?.HeroStrayAttacked(entity);
             if (result.Disposition != GameSessionDisposition.Rejected) live.CritterHit(goal.Target, result, aimedCritter is not null, false,
                 // A flight restored from a save keeps no weapon: a thrown item is read again (the original keeps it on the projectile), a shot reads the wielded weapon.
                 projectile.Weapon ?? (projectile.Thrown is { } restored ? ValueTuple.Create(ThrownWeaponPrototype(owner, restored.Item)) : null), strikeWeapon);
@@ -265,13 +268,14 @@ public sealed partial class AreaProjectileFlights
                 : live.ObjectTargets?.Target(owner, struck.Key, live.Trapped) is { Refusal: null } found && found.Kind is not DamageableObjectKind.Item ? found : null) is { } target)
         {
             if (live.ObjectTargets?.Target(owner, target.Row.Key, live.Trapped) is { Refusal: null } now) target = now;
+            var landed = LandBeforeDamage(projectile, target.Entity, live.HeroHitScripts(target.Entity));
             var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
                 target.Attack(1, null, live.Combat?.HeroWornNow(owner, live.KitDurability)) with
                 {
-                    DropMap = live.DropMap(), TakingDamage = () => live.TakingDamageGoesOn(target.Entity, SessionSpellCaster.Hero), HitScripts = live.HeroHitScripts(target.Entity), ArmourScripts = live.HeroArmourScripts(target.Entity),
+                    DropMap = live.DropMap(), TakingDamage = () => live.TakingDamageGoesOn(target.Entity, SessionSpellCaster.Hero), HitScripts = landed.Scripts, ArmourScripts = live.HeroArmourScripts(target.Entity),
                 });
             Ended(projectile, kind, target.Entity, $"disposition={result.Disposition} failure={result.Failure} outcome={result.Resolution?.Outcome} damage={result.Object?.Damage}");
-            var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), target.Entity);
+            var end = landed.End() ?? StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), target.Entity);
             AreaHeroAttackEvents.ObjectShot(live, result, target, aimed: struck.Key == projectile.Target.Key);
             if (result.Disposition != GameSessionDisposition.Rejected) live.ObjectHit(target, result, strikeWeapon);
             return end;
@@ -279,16 +283,17 @@ public sealed partial class AreaProjectileFlights
         if (struck.Type == 0)
         {
             var id = AreaUseScriptHost.EntityId(struck);
+            var landed = LandBeforeDamage(projectile, id, live.HeroHitScripts(id));
             var result = owner.LandShotOnObject(owner.Version, projectile.Shot,
                 new SessionObjectAttack
                 {
                     Wall = true, HeroWorn = live.Combat?.HeroWornNow(owner, live.KitDurability), DropMap = live.DropMap(),
                     // ARC-COMBAT-1973 (RH5): the strike offers the weapon's hit scripts and the wall's taking-damage script as any object's.
-                    TakingDamage = () => live.TakingDamageGoesOn(id, SessionSpellCaster.Hero), HitScripts = live.HeroHitScripts(id), ArmourScripts = live.HeroArmourScripts(id),
+                    TakingDamage = () => live.TakingDamageGoesOn(id, SessionSpellCaster.Hero), HitScripts = landed.Scripts, ArmourScripts = live.HeroArmourScripts(id),
                 });
             Ended(projectile, kind, $"wall:{struck.Key.SourceIndex}", $"disposition={result.Disposition} failure={result.Failure} prevented={result.Resolution?.Damage?.Prevented}");
             // ARC-COMBAT-1973 (RH5): a wall is hit without a roll, so a thrown item's hit script (not its miss script) ends the flight, with the wall as the target.
-            var end = StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), id);
+            var end = landed.End() ?? StruckEnd(projectile, Landed(result.Disposition, result.Resolution?.Outcome), id);
             if (result.Disposition != GameSessionDisposition.Rejected) live.WallHit(struck, result, strikeWeapon);
             live.RefreshStatus();
             return end;
@@ -299,6 +304,25 @@ public sealed partial class AreaProjectileFlights
             live.Notice = "the shot struck " + (live.IsCompanion(struck.Key) ? "a companion" : "an object") + ": striking it is not ready";
         live.RefreshStatus();
         return unready;
+    }
+
+    /// <summary>
+    /// The hit scripts of a strike with the landing of a thrown item in front of them (0x4B2690, then 0x4B2F60; ledger R6517-1): once the session says the strike hits, and before its damage step, the item lies down on the tile left, its hit script
+    /// (7) runs with <paramref name="target"/> as the extra object, and the other scripts (34 of a critical) follow. <paramref name="alert"/> is the attack event the landing raises. The end is the flight's, null while nothing landed: a shot
+    /// that is no thrown item, a refused strike.
+    /// </summary>
+    private (Action<SessionHitScriptEvent> Scripts, Func<ProjectileCrossResult?> End) LandBeforeDamage(AreaProjectile projectile, string target, Action<SessionHitScriptEvent>? scripts, Action? alert = null)
+    {
+        ProjectileCrossResult? end = null;
+        return (hit =>
+        {
+            if (projectile.Thrown is not null)
+            {
+                alert?.Invoke();
+                end = StruckEnd(projectile, hit: true, target);
+            }
+            scripts?.Invoke(hit);
+        }, () => end);
     }
 
     /// <summary>ARC-COMBAT-019, ARC-COMBAT-3666 (the second end of 0x4B2690 -> 0x4A9AD0 with the hero and the goal's target object): back in the hand, the hero responds to what the shot was fired at (the goal's target

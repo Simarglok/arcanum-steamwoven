@@ -129,12 +129,19 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool UnsettledBetUsesRoll { get; init; }
 
+    /// <summary>
+    /// Ledger R6545-1 (0x461F80, 0x579840, 0x578EA0): a merchant's coins may be staked on the bet box. Their price is always 0, so the limit and the coins test of the gate let them through whatever the hero's
+    /// skill: a win takes the chosen coins for nothing and a loss costs nothing, as the retail executable does. In Steamwoven the merchant refuses them (doubtful behaviour, owner rule 2026-12-27: a bet
+    /// needs something to lose).
+    /// </summary>
+    public bool MerchantCoinsAreAFreeBet { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, UnsettledBetUsesRoll = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, UnsettledBetUsesRoll = true, MerchantCoinsAreAFreeBet = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };

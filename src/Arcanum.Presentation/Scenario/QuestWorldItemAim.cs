@@ -164,6 +164,7 @@ public sealed class QuestItemAimLive(QuestWorld world) : IItemAimLive
 
     public bool WindowOpen => WindowIsOpen;
     public void CloseWindow() => WindowIsOpen = false;
+    public void OpenWindow() => WindowIsOpen = true;
     public void WindowStatus(string text) => WindowStatuses.Add(text);
     public bool OpenCursor(bool overInventory) => CursorIsOpen = true;
     public void CloseCursor()

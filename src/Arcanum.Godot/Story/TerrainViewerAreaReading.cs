@@ -58,9 +58,8 @@ public partial class TerrainViewerApp
     /// window in place of the inventory. The use ran the use script itself when <paramref name="scriptRan"/>.</summary>
     private protected void ReadItem(string item, bool scriptRan)
     {
-        if (!InventoryOpen || !InventoryActive) return;
+        if (!InventoryActive) return;
         AdoptReadingData();
-        var holder = _inventoryPanel!.Holder;
         string message;
         if (_readingData?.Data is not { } data) message = "not read: the written texts are " + (_readingData is null ? "still loading" : $"unavailable ({_readingData.Status})");
         else if (_inventoryHost!.WrittenFacts(_areaSession!, item, data) is not { } facts) message = "not read: not a written item the hero holds";
@@ -85,8 +84,8 @@ public partial class TerrainViewerApp
                 return;
             }
         }
-        _readingStatus = message; _inventoryStatus = message;
-        _inventoryPanel.Render(InventoryView(holder), message);
+        _readingStatus = message;
+        TellItemUse(message);
         SyncAreaInventory(); RefreshReadyStatus();
     }
 
