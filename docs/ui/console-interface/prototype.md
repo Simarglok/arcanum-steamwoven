@@ -6,7 +6,8 @@ Part of the [gamepad interface concept](README.md), [#6431](https://github.com/S
 - **File:** [prototype.html](prototype/prototype.html). Complete in itself: no network, no library, no font to install. Open it in Edge or Chrome, press F11.
 - **For the owner:** how to copy it to the handheld, what to do in ten minutes and what to say: [owner check](../../project/owner-rechecks/ARC-GPAD-6431.md).
 - **What to look for** is a line of the game menu: sixteen open questions, and A leads to the place where each can be tried. "Start again" is there too.
-- **Not tried here:** a real pad and the handheld. The tests drive Chrome with a simulated pad, keys and touch.
+- **Tried by the owner** on the ROG Ally X with its own pad on 2026-12-28 and accepted; only the walk in the bag's grid was missed. It was added by [#6576](https://github.com/Simarglok/arcanum-steamwoven/issues/6576) and has not been
+  tried in the hands yet. The tests drive Chrome with a simulated pad, keys and touch.
 
 All boxes are grey; the names, all numbers, the prices and the money are invented. Only the points of a turn follow the [rules of the round](../../world/turn-based-round-runtime.md): 2 for a step, 4 for a spell, skill or item, an attack by the speed of the weapon,
 and who has too few overreaches for 2 fatigue. A throw takes 2, as in Steamwoven. Running for 1 point a step is not in the prototype.
@@ -16,7 +17,7 @@ and who has too few overreaches for 2 fatigue. A throw takes 2, as in Steamwoven
 | Pad | Keys | Does |
 | --- | --- | --- |
 | Left stick | W A S D, with Shift slowly | Walks, moves the marker, the focus |
-| Right stick, pressed | I J K L, B | Camera, zoom |
+| Right stick, pressed | I J K L, B | Camera, zoom; pressed in the bag: takes the thing up |
 | D-pad | Arrows | See the table in the prototype, "What every button does" |
 | A, B, X, Y | Enter, Esc, F, R | |
 | LB, RB, LT, RT | Q, E, Z, C | |
@@ -46,7 +47,8 @@ Touch: an element is chosen and used at once, a sign at the bottom is its button
 | Gamble | trade, X, Stake coins for it | B | yes, as a question |
 | Loot: body, chest, crate | A on it | B | yes, Y takes all |
 | Stealing | menu of a person, or the slot | B | yes, one attempt for each thing |
-| Inventory | View, LB and RB | B or View | yes |
+| Inventory | View, LB and RB | B or View | yes, [list and grid](#the-bag-list-and-grid) |
+| Moving a thing by hand | the right stick pressed; X, Move in the bag | A puts it down, B lays it back | yes |
 | Character sheet, schemes | the same; Y | B; B asks first when points were spent | yes |
 | Spells, kept-up spells | the same | B | yes |
 | Put on a button | Y on a spell or a thing | A or the button itself; B | yes |
@@ -85,6 +87,21 @@ No source shows trade on a pad ([references](references.md#not-found)), so two w
 words and the question before each theft differ. LT and RT, or left and right, go to a side and to the row where the focus was; LB and RB choose who of the party deals. A buys one thing at once, a pile asks how many. The
 game's rules know no taking back of a sale, so a thing bought by mistake costs the difference.
 
+## The bag: list and grid
+
+The focus has two places on the page Inventory: the list (or the body, in the part Worn) at the left and the grid beside it. The chosen thing is one and the same: in focus here, framed there, described at the right.
+
+- **Between them.** Right leads into the grid, onto the thing chosen in the list; left, where nothing lies further left, leads back to its row or to the last place on the body. From the body, right goes into the grid from its right edge. The page remembers which place was used last, also when it was closed.
+- **From thing to thing.** A step goes to the nearest thing that lies wholly on the pressed side, never cell by cell; empty cells are passed over. What lies straight ahead comes before what lies aside, unless that is much nearer (a cell aside counts as three ahead). When nothing lies on that side the focus stays. The same press on the same thing
+  always leads to the same place, whatever way one came.
+- **Nothing is left out.** By that rule alone about one bag in 200 has a thing that is the nearest of none. Then the one step that has to change least is turned to it. Some 53,000 bags made by chance, full and thinly lit, had no thing out of reach.
+- **Held.** The stick and the D-pad repeat as in the lists; a held direction stops at the border of the two places, a new press crosses it.
+- **Buttons.** A, X and Y do in the grid what they do in the list. The right stick pressed takes the thing up at once, in either place; then the D-pad or the left stick moves it by cells, A puts it down, B lays it back. Afterwards filter and focus are as before.
+- **With a filter** the things that do not fit are dim and passed over. LT and RT leave the focus in the grid, on the same thing or the nearest one that fits. A finger on a dim thing shows all again.
+- **A thing that goes** (worn, dropped) hands the focus to the one nearest to where it lay.
+
+Trade, loot and stealing keep their two lists; the grid between them is a picture.
+
 ## Decided while building
 
 Small choices of ours [O]; each is easy to change.
@@ -103,6 +120,7 @@ Small choices of ours [O]; each is easy to change.
 11. An empty list keeps a row with the focus, "Nothing of this kind".
 12. In a round nobody is talked to, searched or robbed: the menu of a target keeps only the look, the attack and the orders, since the way there would cost points.
 13. After a fight the camera, the weapon and the target start afresh; the party does not heal by itself.
+14. The button that takes a thing up is the right stick pressed: the other buttons all have a use on this page, and the left stick, which moves the thing, stays free.
 
 ## How it is built
 
@@ -113,22 +131,23 @@ data do not know the pages. Another concept would change the HUD, the abilities 
 
 ```sh
 node docs/ui/console-interface/prototype/check.mjs                      # everything, about half a minute
-node docs/ui/console-interface/prototype/check.mjs --only measure       # measure, faults, monkey, play or touch
+node docs/ui/console-interface/prototype/check.mjs --only measure       # measure, faults, bag, monkey, play or touch
 node docs/ui/console-interface/prototype/check.mjs --pictures FOLDER    # a picture of every screen; never into git
 ```
 
-It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and not on GitHub. The results of 2026-12-28 in Chrome 159:
+It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and not on GitHub. The results of 2026-12-29 in Chrome 159:
 
 | Test | Result | Rule |
 | --- | --- | --- |
-| Screens and states measured | 61 | |
+| Screens and states measured | 66 | |
 | Smallest text | 22.1 px | [18, 22 for labels](rules.md#text) |
 | Lowest contrast | 5.2 : 1 | [4.5 : 1](rules.md#contrast) |
 | Smallest touch target | 48 px | [48](rules.md#touch) |
 | Text outside 96 px at the sides and 54 px above and below, cut, covered or on the bare world; targets over each other | 0 | 0 |
-| Elements reached with the D-pad | all 535 | [focus](rules.md#focus) |
-| Screens from which B leads back to the world; in a talk B leads to the last answer and A ends it | all 61 | |
-| Planted faults: a dead direction, a dead B, a lost focus | all 3 found | |
+| Elements reached with the D-pad | all 652 | [focus](rules.md#focus) |
+| Screens from which B leads back to the world; in a talk B leads to the last answer and A ends it | all 66 | |
+| The grid: own bag, four full ones with a one-cell thing between two large ones, a bag with one thing, each in all seven parts: every lit thing reached from every other, every step to the pressed side; the focus stays when a part is empty or the last thing goes | pass | |
+| Planted faults: a dead direction, a dead B, a lost focus; in the grid a dead direction and a wrong one | all 5 found | |
 | Presses by chance, three runs of 2,000 | no error, no state without a focus | |
 | All tasks of the issue played with a simulated pad; keys and touch at 1280 × 800 | pass | |
 
