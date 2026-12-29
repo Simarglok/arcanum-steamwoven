@@ -80,6 +80,17 @@ public partial class ViewerToolsApp
         var target = Enumerable.Range(1, data.TravelAreas.Count - 1).First(a => data.TravelAreas[a].Location is { X: > 0, Y: > 0 } at
             && host.Allowed(SessionSpellCaster.Hero, new(unchecked((uint)at.X), unchecked((uint)at.Y))));
         require(session.DiscoverArea(session.Version, target).Disposition != GameSessionDisposition.Rejected, "the target area was made known");
+        CastTeleportationForSmoke(require);
+        require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
+        for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the start map loaded with the session carried");
+        require(session.QueryActor().Map.RuntimeMap == data.StartRuntime && CurrentAreaMap == data.StartRuntime, $"the hero landed on the start map: {session.QueryActor().Map.RuntimeMap}");
+        return target;
+    }
+
+    /// <summary>The hero's Teleportation spell, by the cast host: the world map opens in its teleport mode.</summary>
+    private void CastTeleportationForSmoke(Action<bool, string> require)
+    {
         var caster = SpellCasterNow() ?? throw new InvalidOperationException("ARC-UI-6348: no cast host");
         var hero = caster.RunObject(SessionSpellCaster.Hero) ?? throw new InvalidOperationException("ARC-UI-6348: no hero");
         var (x, y) = PcCell();
@@ -90,11 +101,6 @@ public partial class ViewerToolsApp
             FlushSpellLog(null);
         }
         require(WorldMapOpen && _teleportMode is { Spell: 4 }, "the cast opened the world map in its teleport mode: " + _worldMapStatus);
-        require(TeleportPick(data.TravelAreas[target].Location) && !WorldMapOpen && _mapHandoff is not null, "the pick started the landing: " + _worldMapStatus);
-        for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        require(_mapHandoff is null && ReferenceEquals(_areaSession, session), "the start map loaded with the session carried");
-        require(session.QueryActor().Map.RuntimeMap == data.StartRuntime && CurrentAreaMap == data.StartRuntime, $"the hero landed on the start map: {session.QueryActor().Map.RuntimeMap}");
-        return target;
     }
 
     private async Task WorldMapInteriorShotAsync(string name)

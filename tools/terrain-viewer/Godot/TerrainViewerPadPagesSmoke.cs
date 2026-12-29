@@ -62,7 +62,6 @@ public partial class ViewerToolsApp
         }
     }
 
-    private static bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Logbook or PadTab.Rest or PadTab.Fate;
     private PadTab? PadPageShown() => PadPageFrame.TabOf(_pad.Layers.Top.Layer.Id);
     private bool PadWorldShown() => _pad.Layers.Top.Layer.Id == PadLayer.World && !AnyWindowOpen && !FateOpen && _spellPane is not { Shown: true };
 
@@ -78,6 +77,8 @@ public partial class ViewerToolsApp
         require(open.Where(entry => entry.Value).Select(entry => entry.Key).SequenceEqual([tab]), $"{look}: the window of {tab} alone is open: {StackText()}");
         require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
+
+    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Logbook or PadTab.Rest or PadTab.Fate || tab == PadTab.Map && _pad.Layers.Top.Layer.Id != PadPages.TownMap;
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
     {

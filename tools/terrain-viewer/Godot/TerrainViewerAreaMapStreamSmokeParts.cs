@@ -164,6 +164,7 @@ public partial class ViewerToolsApp
         "press-ladder",
         "weapon-hit",
         "encounters",
+        "pad-map",
         "worn-light",
         "relight",
         "critter-light",

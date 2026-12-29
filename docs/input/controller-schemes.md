@@ -491,6 +491,18 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **NOT READY:** throwing and the choice of a target in the world ([#6610](https://github.com/Simarglok/arcanum-steamwoven/issues/6610)); a thing on a button ([#6613](https://github.com/Simarglok/arcanum-steamwoven/issues/6613)); the bag beside a body, a chest or a companion ([#6606](https://github.com/Simarglok/arcanum-steamwoven/issues/6606)).
 - **Check:** the stage `pad` in both rule modes, with HD on and off; `PadBagPageTests`, `PadWalkTests`, `PadBagPlacesTests` (pad and mouse save the same places).
 
+#### The map of the land (ARC-GPAD-6620)
+
+- **The page** (`PadLandMapPage`): at the left the known places by name and after them the points of the way, under them the way (how many of 30 points, its hours), at the right the original's map, one of its pixels for one unit of 1920 × 1080, with HD on in HD. It opens on the hero, the list on the place nearest to him, and moves only as far as the focus asks. Names stand in our font; one that
+  finds no room is left out until its place has the focus. The way is drawn from point to point, as the original draws it.
+- **Buttons:** A sets a point at a place, or takes the point in focus back; X frees the cursor (`PadLandMapPage.LandCursor`, a layer over the page: left stick, D-pad by small steps, X takes back the point under it or the last); Y travels. On the way only B acts: the hero stops where he stands.
+- **Rules:** `AreaWorldMap` keeps every one. `ViewerPadLandMap` orders what a click on the original's window orders and tells the game's own message, else the line of that window. Where the original is silent the page speaks itself: at the thirty-first point, and when the next point cannot be reached without the one that should go.
+- **A teleport spell** opens the same page: A is the choice of its place, without cursor and journey.
+- **A town:** where the game opens the map of a town, its window stays the original's (`PadPages.TownMap`) until [#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621).
+- **Opening:** refused in the words of the game (after an encounter, under attack, in a blocked place). While the map's files are still read the pad says so and the map opens by itself.
+- **NOT READY:** the notes of the map are neither shown nor written here ([#6621](https://github.com/Simarglok/arcanum-steamwoven/issues/6621)).
+- **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
+
 #### The HUD (ARC-GPAD-6599)
 
 With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the

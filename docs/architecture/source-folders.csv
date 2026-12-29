@@ -765,6 +765,7 @@ Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadHud.cs,Pad
 Godot,ViewerPadMenu.cs,Pad
+Godot,ViewerPadLandMap.cs,Pad
 Godot,ViewerPadPages.cs,Pad
 Godot,ViewerPadReading.cs,Pad
 Godot,ViewerPadTalk.cs,Pad

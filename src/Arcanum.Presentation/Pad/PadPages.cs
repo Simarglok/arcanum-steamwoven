@@ -32,6 +32,9 @@ public sealed class PadPages
     /// <summary>The bag while a spell or an item waits for a thing in it.</summary>
     public const string BagChoice = "bag choice";
 
+    /// <summary>The map while it shows the town the hero stands in: the same window of the game as the map of the land.</summary>
+    public const string TownMap = "town map";
+
     /// <summary>The id of a mode's screen.</summary>
     public static string Of(InterfaceMode mode) => mode == InterfaceMode.Game ? PadLayer.World : "mode " + mode;
 

@@ -7,6 +7,7 @@ using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -26,6 +27,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
         : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? MainMenuOpen && PadMenuPage.Shows(menu.Window) ? PadPages.Menu : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? PadPages.Of(modes[^2])
+        : modes[^1] == InterfaceMode.WorldMap && _worldMapPanel is { ArtMode: true, ArtView.Kind: AreaWorldMapKind.Town } ? PadPages.TownMap
         : modes[^1] == InterfaceMode.Game && FateOpen ? PadPages.Fate : PadPages.Of(modes[^1]);
     (IAreaQuantityHost Host, string Name)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move.Name) : null;
@@ -48,6 +50,15 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadWorldPort, IVi
     bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
     bool IViewerPadPagesHost.FateOpen => FateOpen;
     bool IViewerPadPagesHost.MapComes => _worldMapPress is not null;
+    bool IViewerPadPagesHost.MapIsRead => _worldMapPress is { ForStep: false };
+    AreaWorldMap? IViewerPadLandMapHost.LandMap => WorldMapOpen ? _worldMap : null;
+    bool IViewerPadLandMapHost.LandMapTeleports => _teleportMode is not null;
+    string? IViewerPadLandMapHost.LandMapNote => _worldMapMessage;
+    AreaWorldMapPanel? IViewerPadLandMapHost.LandMapWindow => _worldMapPanel;
+    void IViewerPadLandMapHost.ChooseLandMapPlace(int area) => ChooseWorldMapArea(area);
+    void IViewerPadLandMapHost.AddLandMapPoint(WorldMapPixel pixel) => ChooseWorldMapPixel(pixel);
+    void IViewerPadLandMapHost.RemoveLandMapPoint(int index) { if (_worldMap?.Select(index) == true) WorldMapRemoveWaypoint(); }
+    void IViewerPadLandMapHost.TravelLandMap() => StartWorldMapTravel();
     bool IViewerPadPagesHost.AnotherHasTheTurn => AnotherHasTheTurn;
     (bool Dead, bool Unconscious) IViewerPadPagesHost.HeroDown => HeroDownState();
     // The menu and the list behind them ask the pad nothing.
