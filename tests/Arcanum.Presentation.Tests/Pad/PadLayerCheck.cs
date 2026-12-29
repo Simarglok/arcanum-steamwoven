@@ -34,6 +34,25 @@ internal static class PadLayerCheck
         return faults;
     }
 
+    /// <summary>The part of the screen that lies under the boxes, 0 to 1; what lies under two of them counts once.</summary>
+    public static double Covered(IReadOnlyList<PadBox> boxes)
+    {
+        double[] edges = [.. boxes.SelectMany(box => new[] { box.X, box.Right }).Select(x => Math.Clamp(x, 0, Width)).Distinct().Order()];
+        var area = 0d;
+        for (var i = 1; i < edges.Length; i++)
+        {
+            var end = 0d;
+            foreach (var box in boxes.Where(box => box.X <= edges[i - 1] && box.Right >= edges[i]).OrderBy(box => box.Y))
+            {
+                var (top, bottom) = (Math.Max(end, box.Y), Math.Min(Height, box.Bottom));
+                if (bottom <= top) continue;
+                area += (bottom - top) * (edges[i] - edges[i - 1]);
+                end = bottom;
+            }
+        }
+        return area / (Width * Height);
+    }
+
     private static HashSet<string> Reached(IPadPage page)
     {
         var focus = new PadFocus(page.Layer.FirstFocus);

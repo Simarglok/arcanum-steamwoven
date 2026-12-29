@@ -46,7 +46,7 @@ public sealed class PadPages
 /// <param name="leave">Goes back where the original's window does not do it itself.</param>
 public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, Action? leave = null) : IPadPage
 {
-    public PadLayer Layer { get; } = new(screen) { OriginalWindow = true, StickMovesFocus = false };
+    public PadLayer Layer { get; } = new(screen) { OriginalWindow = true, StickMovesFocus = false, ShowsHud = screen == PadLayer.World || leave is not null };
     public bool TakesBack => leave is not null;
     public IReadOnlyList<PadElement> Elements() => [];
     public bool Can(string action, string? focus) => canLeave?.Invoke() ?? true;

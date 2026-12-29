@@ -1,0 +1,155 @@
+using Arcanum.Input;
+using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Party;
+using Arcanum.World;
+using Godot;
+
+namespace Arcanum.TerrainViewer;
+
+public partial class ViewerToolsApp
+{
+    private string PadHudTexts => string.Join(" | ", _pad.Hud.Elements.Where(element => element.Text.Length > 0).Select(element => (element.Text + " " + element.Detail).Trim()));
+
+    /// <summary>The part of the stage "pad" for the HUD: in both looks and both rule modes it stands with the pad and the strips with the mouse or a key; its values are those of the game; F10 of the player
+    /// is left alone; a window brings the strips; the texts of the world lie over it.</summary>
+    private async Task PadHudAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift)
+    {
+        var session = _areaSession!;
+        bool Strips() => _gameBarPanel is { Visible: true };
+        bool Compact() => _hiddenHotkeys is { Visible: true } || _messagePopupView is { Visible: true } || _heroGauges is { Visible: true } && !Strips();
+        bool Hud() => _pad.Hud.Stands && _pad.Hud.Canvas is { Visible: true } && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden;
+        void Shows(string text, string why) => require(PadHudTexts.Contains(text, StringComparison.Ordinal), $"{why}: \"{text}\" in \"{PadHudTexts}\"");
+        foreach (var (hd, rules) in new[] { (true, RuleMode.Steamwoven), (false, RuleMode.Original), (true, RuleMode.Original), (false, RuleMode.Steamwoven) })
+        {
+            _gameSettings = _gameSettings with { HdInterface = hd }; SyncInterfaceHd();
+            require(session.SelectRules(rules) != GameSessionDisposition.Rejected, $"the rules {rules} are chosen");
+            var look = $"HUD, {(hd ? "HD" : "Original look")}, rules {rules}";
+            foreach (var (device, change) in new[] { ("the mouse", mouse), ("a key", shift) })
+            {
+                await press(JoyButton.LeftStick); await frames(2);
+                require(Hud() && !Strips() && !Compact(), $"{look}: with the pad the HUD stands and the strips do not: {_pad.Hud.Stands} {Strips()}");
+                await change(); await frames(2);
+                require(!_pad.Hud.Stands && _pad.Hud.Canvas is { Visible: false } && Strips(), $"{look}: with {device} the strips are back");
+            }
+            // A bar that the player hid stays hidden, and neither device changes that.
+            _interfaceWindows.Bar.Toggle(); await frames(2);
+            require(_interfaceWindows.Bar.Hidden && !Strips() && _hiddenHotkeys is { Visible: true }, $"{look}: F10 hid the bar");
+            await press(JoyButton.LeftStick); await frames(2);
+            require(Hud() && !Compact() && _interfaceWindows.Bar.Hidden, $"{look}: the HUD stands alone over a hidden bar");
+            await mouse(); await frames(2);
+            require(_interfaceWindows.Bar.Hidden && !Strips() && _hiddenHotkeys is { Visible: true }, $"{look}: the bar is still hidden, with its small windows");
+            _interfaceWindows.Bar.Toggle(); await press(JoyButton.LeftStick); await frames(2);
+            require(Hud(), $"{look}: the HUD is back");
+        }
+
+        var life = AreaLife.From(session.QueryHeroLife()!);
+        Shows($"Health{(LifeBarRules.PortraitTinted(life.Health, life.MaxHealth) ? ", low" : "")} {life.Health} of {life.MaxHealth}", "the health of the game");
+        Shows($"Fatigue {life.Fatigue} of {life.MaxFatigue}", "the fatigue of the game");
+        Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
+        Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
+        Shows($" {((IViewerPadPort)this).HeroCounter(session).Value}", "the counter of the strip");
+        require(_floaters is null || _pad.Hud.Canvas!.Layer < _floaters.Layer, $"the texts of the world lie over the HUD: {_pad.Hud.Canvas!.Layer} under {_floaters?.Layer}");
+
+        require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 35).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
+        await frames(2); Shows("Poison 35", "the poison");
+        session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 0);
+        if (session.ToggleHeroConcealment(session.Version).Disposition != GameSessionDisposition.Rejected)
+        {
+            await frames(2); Shows("Prowling", "the sign of prowling");
+            session.ToggleHeroConcealment(session.Version);
+        }
+        var fought = HeroInCombatMode;
+        if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
+        await frames(2); Shows("Combat", "the sign of a fight");
+        if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+        var log = _messageLog.Keep();
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "The pad reads this."), "pad smoke");
+        await frames(2); Shows("The pad reads this.", "a message");
+        log();
+
+        // A companion: nothing while they are well, then name and health; the frames of the original with the mouse alone.
+        var companion = PadCompanionJoins(require);
+        try
+        {
+            await frames(20);
+            require(!_pad.Hud.Elements.Any(element => element.Id.StartsWith("companion", StringComparison.Ordinal)) && _followerPortraits is not { Visible: true }, $"a companion who is well does not stand there: {PadHudTexts}");
+            var hurt = PadCompanionHurt(require, new LifeDamage { HitPoints = 1 });
+            await frames(20); Shows($"{hurt.Health}/{hurt.MaxHealth}", "the hurt companion");
+            await mouse(); await frames(2);
+            require(_followerPortraits is { Visible: true }, "with the mouse the frames of the followers are back");
+            await press(JoyButton.LeftStick); await frames(2);
+            require(Hud() && _followerPortraits is not { Visible: true }, "with the pad they are not");
+            session.Heal(session.Version, _combatHost!.Build(session, companion).Combat!.Target, new LifeHeal { HitPoints = 1000 });
+        }
+        finally { session.LeaveParty(session.Version, companion, new PartyLeave(Force: true)); BindAreaCompanions(); }
+
+        OpenInventory(); await frames(2);
+        require(InventoryOpen && !_pad.Hud.Stands && Strips(), "a window of the original brings its strips");
+        await press(JoyButton.B); await frames(2);
+        require(!InventoryOpen && Hud(), "B leads back to the HUD");
+        require(OpenTargetMode(InterfaceMode.SkillTarget), "a choice of a target opened"); await frames(2);
+        require(Hud() && !Strips() && PromptStripForSelfTest == "B Back", $"the HUD stays in the choice of a target: \"{PromptStripForSelfTest}\"");
+        await press(JoyButton.B); await frames(2);
+        require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
+        GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
+    }
+
+    private string PadCompanionJoins(Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        var template = _companionTemplates.FirstOrDefault(t => t.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(t.Speaker) && session.QueryCompanion(t.Entity).Standing == CompanionStanding.Free);
+        require(template is not null && session.ForceJoinParty(session.Version, template.Entity).Disposition != GameSessionDisposition.Rejected, "a companion joined");
+        BindAreaCompanions();
+        return template!.Entity;
+    }
+
+    private AreaLife PadCompanionHurt(Action<bool, string> require, LifeDamage damage)
+    {
+        var session = _areaSession!;
+        var companion = _areaCompanions!.Companions.FirstOrDefault(c => c.Standing == CompanionStanding.Following);
+        require(companion is not null && _combatHost!.Build(session, companion.Entity).Combat is not null, "the companion follows and has a life: " + _areaCompanions.Status());
+        require(session.ApplyDamage(session.Version, _combatHost!.Build(session, companion!.Entity).Combat!.Target, damage).Disposition == GameSessionDisposition.Changed, "the companion is hurt");
+        return CompanionLife(companion)!.Value;
+    }
+
+    /// <summary>The pictures of the HUD: by day and by night, in peace and in a round, with a hurt companion, a kept-up spell, poison and a message. The game is changed for them and not put back.</summary>
+    private async Task PadHudCapturesAsync(string prefix, string size, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        async Task Shot(string name)
+        {
+            await press(JoyButton.LeftStick); await frames(20);
+            require(_pad.Hud.Stands, "the HUD stands for the picture " + name);
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            var path = System.IO.Path.GetFullPath($"{prefix}-{size}-hud-{name}.png");
+            require(image.SavePng(path) == Error.Ok, "saved " + path);
+            GD.Print($"ARC-GPAD-6599 capture {size}-hud-{name}: {PadHudTexts}");
+        }
+        async Task Hour(int hour)
+        {
+            for (var h = 0; h < 24 && _areaAmbient!.Clock.Hour != hour; h++) { _areaAmbient.AdvanceHours(1, AmbientSector()); LogAreaEvents(_areaAmbient); }
+            PushAreaAmbient(); await frames(4);
+        }
+        await Hour(13); await Shot("day-calm");
+        await Hour(23); await Shot("night-calm");
+        if (_areaCompanions!.Companions.All(c => c.Standing != CompanionStanding.Following)) PadCompanionJoins(require);
+        PadCompanionHurt(require, new LifeDamage { HitPoints = 9, Fatigue = 6, Poison = 4 });
+        StartMaintainedSpellForSmoke(session, SessionSpellCaster.Hero);
+        if (AreaLife.From(session.QueryHeroLife()!) is { Health: > 6 } life) session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { HitPoints = life.Health - Math.Max(1, life.MaxHealth / 8), Fatigue = 5, Poison = 12 });
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "Your blade is in poor condition and will soon break. Somebody with the skill could mend it."), "pad smoke");
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "The chest is locked."), "pad smoke");
+        require(session.QueryCombatRound() is not null || session.StartCombatRound(session.Version, AreaCombatWorldNow()).Disposition == GameSessionDisposition.Changed, "a round runs");
+        await Shot("night-round");
+        await Hour(13);
+        PostMessage(AreaMessageEntry.Text(AreaMessageKind.Plain, "The chest is locked."), "pad smoke");
+        await Shot("day-round");
+        session.EndCombatRound(session.Version);
+        session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { HitPoints = 1000, Fatigue = 1000 }); session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 0);
+        await frames(4);
+    }
+}

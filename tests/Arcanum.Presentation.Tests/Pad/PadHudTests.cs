@@ -1,0 +1,195 @@
+using Arcanum.Presentation.Hud;
+using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Character;
+using Arcanum.World;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Arcanum.Presentation.Tests.Pad;
+
+/// <summary>The HUD of the pad: every value of the original strips has a place and a word, the plates stay at the edges, and a message stands for its seconds.</summary>
+[TestClass]
+public sealed class PadHudTests
+{
+    private const long Hour = 3_600_000;
+
+    // As wide as the font of the project is at most.
+    private static double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5);
+
+    private static PadHudFacts Calm => new(new(52, 60, 41, 50, 0), new(2, 0), new(24, BarCounterRules.AmmoIcons[1]), 14 * Hour + 5 * 60_000);
+
+    private static PadHudFacts Full => Calm with
+    {
+        Life = new(9, 60, 3, 50, 35), Fate = new(100, 0b101), Prowls = true, Fights = true, Points = 14, News = ["level up", "logbook", "bag", "map"],
+        Spells = ["Shield of Protection", "Agility of Fire", "Invisibility", "Familiar", "Hasten"],
+        Companions = [.. Enumerable.Range(0, 10).Select(i => new PadHudCompanion("Magnus Shale", new(i * 12, 120, 60, 80, i % 2)))],
+    };
+
+    private static IReadOnlyList<PadElement> Elements(PadHudFacts facts, params string[] messages) => PadHud.Elements(facts, messages, Measure);
+
+    private static string Texts(PadHudFacts facts) => string.Join(" | ", Elements(facts).Where(element => element.Text.Length > 0).Select(element => (element.Text + " " + element.Detail).Trim()));
+
+    private static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+
+    private static PadBox[] Plates(PadHudFacts facts, params string[] messages) => [.. PadPicture.DrawHud(Elements(facts, messages), Measure)
+        .Where(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.Plate).Select(mark => mark.Box)];
+
+    [TestMethod]
+    public void The_facts_are_those_of_the_running_game()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var lights = new AreaBarLights();
+        lights.Light(AreaLightSlot.Logbook, true, windowOpen: false);
+        PadHudFacts? Read() => PadHudFacts.Read(session, new(3, BarCounterRules.GoldIcon), lights, [], who => who.IsHero ? "hero" : who.Entity!, number => "spell " + number);
+        var (facts, life) = (Read()!, AreaLife.From(session.QueryHeroLife()!));
+        Assert.AreEqual(life, facts.Life);
+        Assert.AreEqual(session.QueryClockSnapshot().GameTimestampMs, facts.GameMs);
+        Assert.AreEqual(session.QueryHeroFate()?.Points ?? 0, facts.Fate.Points);
+        CollectionAssert.AreEqual(new[] { "logbook" }, facts.News.ToArray());
+        Assert.IsFalse(facts.Prowls || facts.Fights);
+        Assert.IsNull(facts.Points);
+        Assert.IsEmpty(facts.Spells);
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, session.ToggleHeroConcealment(session.Version).Disposition);
+        Assert.IsTrue(Read()!.Prowls);
+    }
+
+    [TestMethod]
+    public void In_calm_play_the_values_stand_in_words_and_numbers() =>
+        Assert.AreEqual("Fatigue 41 of 50 | Health 52 of 60 | Bullets 24 | Day, 14:05 | Fate 2", Texts(Calm));
+
+    [TestMethod]
+    public void The_counter_names_what_it_counts()
+    {
+        foreach (var (icon, word) in new (int?, string)[] { (250, "Arrows 7"), (251, "Bullets 7"), (252, "Charges 7"), (253, "Fuel 7"), (469, "Mana 7"), (474, "Gold 7"), (null, "Ammunition 7") })
+            StringAssert.Contains(Texts(Calm with { Counter = new(7, icon) }), word);
+    }
+
+    [TestMethod]
+    [DataRow(0, "Night, 00:00")]
+    [DataRow(5, "Night, 05:00")]
+    [DataRow(6, "Day, 06:00")]
+    [DataRow(17, "Day, 17:00")]
+    [DataRow(18, "Night, 18:00")]
+    [DataRow(30, "Day, 06:00")]
+    public void The_clock_tells_day_and_night(int hour, string text) => Assert.AreEqual(text, PadHud.TimeOf(hour * Hour));
+
+    [TestMethod]
+    public void Low_health_and_poison_are_told_by_words_and_not_by_colour_alone()
+    {
+        var text = Texts(Calm with { Life = new(9, 60, 41, 50, 35) });
+        StringAssert.Contains(text, "Health, low 9 of 60");
+        StringAssert.Contains(text, "Poison 35");
+        var column = Elements(Calm with { Life = new(9, 60, 41, 50, 35) }).Single(element => element.Id == "health column");
+        Assert.AreEqual(.15, column.Part, .0001);
+        Assert.AreEqual(PadHud.Poison, column.Colour);
+        Assert.AreEqual(0, Elements(Calm with { Life = new(-4, 60, 41, 50, 0) }).Single(element => element.Id == "health column").Part);
+    }
+
+    [TestMethod]
+    public void What_holds_now_stands_as_a_sign()
+    {
+        var text = Texts(Full);
+        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn: 14 points" }) StringAssert.Contains(text, part);
+        StringAssert.Contains(Texts(Calm with { Acting = "Virgil" }), "Virgil acts");
+        StringAssert.Contains(Texts(Calm with { Points = 1 }), "Your turn: 1 point");
+        Assert.IsFalse(Texts(Calm).Contains("Combat", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void The_lights_of_the_buttons_are_told_in_words()
+    {
+        var lights = new AreaBarLights();
+        Assert.IsEmpty(PadHudFacts.NewsOf(lights));
+        foreach (var slot in Enum.GetValues<AreaLightSlot>()) lights.Light(slot, true, windowOpen: false);
+        CollectionAssert.AreEqual(new[] { "level up", "logbook", "bag", "map" }, PadHudFacts.NewsOf(lights).ToArray());
+    }
+
+    [TestMethod]
+    public void Companions_stand_there_while_one_is_hurt_or_a_fight_goes_on()
+    {
+        PadHudFacts With(params AreaLife[] lives) => Calm with { Companions = [.. lives.Select((life, i) => new PadHudCompanion("Virgil", life))] };
+        var well = new AreaLife(60, 60, 20, 50, 0);
+        Assert.IsFalse(PadHud.ShowsCompanions(With(well, well)));
+        Assert.IsTrue(PadHud.ShowsCompanions(With(well, well) with { Fights = true }));
+        Assert.IsTrue(PadHud.ShowsCompanions(With(well, well with { Health = 59 })));
+        Assert.IsTrue(PadHud.ShowsCompanions(With(well with { Poison = 3 })));
+        Assert.IsTrue(PadHud.ShowsCompanions(With(well with { Fatigue = -2 })));
+        Assert.IsFalse(PadHud.ShowsCompanions(Calm with { Fights = true }));
+        var text = Texts(With(well with { Health = 5 }, well with { Health = 30, Poison = 3 }, well with { Fatigue = 0 }));
+        foreach (var part in new[] { "Virgil", "! 5/60", "30/60", "poison", "down" }) StringAssert.Contains(text, part);
+    }
+
+    [TestMethod]
+    public void The_plates_keep_the_rules_of_text_and_edge_and_leave_the_middle_free()
+    {
+        var message = string.Concat(Enumerable.Repeat("A word of it ", 15)).Trim();
+        foreach (var facts in new[] { Calm, Full })
+        {
+            var elements = Elements(facts, message, "You have gained a level.", "Short.");
+            Assert.IsEmpty(PadLayerCheck.Faults(new TestPage(new PadLayer(PadLayer.World), [.. elements])));
+            Assert.IsTrue(elements.All(element => element.Box is { X: >= 96, Y: >= 54, Right: <= 1824, Bottom: <= 1026 }), "inside the edge of a television");
+            var middle = new PadBox(600, 180, 750, 560);
+            Assert.IsFalse(elements.Any(element => Meet(element.Box, middle)), "over the middle");
+            // The ten slots, the points of a turn and the order of the turns come later.
+            Assert.IsFalse(elements.Any(element => Meet(element.Box, new(1140, 718, 684, 308)) || Meet(element.Box, new(582, 118, 760, 60))), "in a place that is kept free");
+            var plates = Plates(facts, message, "You have gained a level.", "Short.");
+            for (var i = 0; i < plates.Length; i++) for (var j = 0; j < i; j++) Assert.IsFalse(Meet(plates[i], plates[j]), $"{plates[i]} over {plates[j]}");
+        }
+    }
+
+    [TestMethod]
+    public void In_calm_play_the_plates_cover_less_than_the_prototype()
+    {
+        // 11 % of the world in the prototype, with its four near slots; they take 684 x 308 units at the most.
+        var covered = PadLayerCheck.Covered(Plates(Calm));
+        Assert.IsTrue(covered is > .01 and < .03, $"{covered:P1}");
+        Assert.IsTrue(covered + 4 * 224 * 72 / (1920d * 1080) < .11, $"{covered:P1} with the near slots");
+    }
+
+    [TestMethod]
+    public void A_message_stands_for_its_seconds_and_the_log_keeps_it()
+    {
+        var (log, messages) = (new AreaMessageLog(), new PadHudMessages());
+        void Post(string text, double at) => log.Post(AreaMessageEntry.Text(AreaMessageKind.Message, text), (long)(at * 1000));
+        messages.Step(log, 0);
+        Assert.IsEmpty(messages.Shown);
+        Post("The door is locked.", 1); messages.Step(log, 1);
+        CollectionAssert.AreEqual(new[] { "The door is locked." }, messages.Shown.ToArray());
+        var over = 1 + PadHudMessages.SecondsFor("The door is locked.");
+        messages.Step(log, over - .01);
+        Assert.HasCount(1, messages.Shown);
+        messages.Step(log, over);
+        Assert.IsEmpty(messages.Shown);
+        Assert.HasCount(1, log.History);
+        // The same again is not stored a second time, but it is told.
+        Post("The door is locked.", 20); messages.Step(log, 20);
+        Assert.HasCount(1, messages.Shown);
+        // The explanation of a thing under the pointer is no message.
+        log.Post(AreaMessageEntry.Text(AreaMessageKind.Hover, "Inventory"), 60_000); messages.Step(log, 60);
+        Assert.IsEmpty(messages.Shown);
+        for (var i = 0; i < 5; i++) Post("Message " + i, 70);
+        messages.Step(log, 70);
+        CollectionAssert.AreEqual(new[] { "Message 2", "Message 3", "Message 4" }, messages.Shown.ToArray());
+        Assert.HasCount(6, log.History);
+        log.Clear(); messages.Step(log, 70.1);
+        Assert.IsEmpty(messages.Shown);
+    }
+
+    [TestMethod]
+    public void The_hud_stands_with_the_world_and_a_choice_of_a_target_and_not_behind_a_window()
+    {
+        var stack = new PadStack(PadOriginalPage.Pages(() => true, () => { }));
+        Assert.IsTrue(stack.ShowsHud);
+        stack.Open(new TestPage(new PadLayer("menu")));
+        Assert.IsTrue(stack.ShowsHud, "under a layer that leaves the world in view");
+        stack.Open(new TestPage(new PadLayer("page") { CoversWorld = true }));
+        Assert.IsFalse(stack.ShowsHud);
+        foreach (var (mode, shows) in new[] { (InterfaceMode.SpellTarget, true), (InterfaceMode.FollowerOrder, true), (InterfaceMode.Inventory, false), (InterfaceMode.Dialog, false) })
+        {
+            stack.Follow(PadPages.Of(mode));
+            Assert.AreEqual(shows, stack.ShowsHud, mode.ToString());
+        }
+        stack.Follow(PadPages.OutsidePanel);
+        Assert.IsFalse(stack.ShowsHud);
+    }
+}

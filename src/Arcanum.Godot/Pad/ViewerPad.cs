@@ -1,7 +1,9 @@
 using Arcanum.Input;
 using Arcanum.Input.Godot;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using GamepadLab.Core;
 using Godot;
 
@@ -36,6 +38,19 @@ internal interface IViewerPadPort
     float RestCover { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
+    /// <summary>The game is one the HUD can tell of, and nothing that the strips are needed for is open: no window, no typed order, no menu of a follower.</summary>
+    bool HudFits { get; }
+    /// <summary>Something covers the world for a moment, after which the HUD stands there again.</summary>
+    bool HudWaits { get; }
+    /// <summary>The HUD came or went: the strips and what goes with them follow in the same frame.</summary>
+    void HudChanged();
+    AreaMessageLog Messages { get; }
+    AreaBarLights BarLights { get; }
+    BarCounter3 HeroCounter(GameSessionOwner session);
+    IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
+    string CombatantName(SessionCombatant who);
+    string SpellName(int spell);
+
     /// <summary>The canvas came or went: the pointer goes with it.</summary>
     void SyncPointer();
 }
@@ -55,11 +70,15 @@ internal sealed class ViewerPad
     public ViewerPad(ViewerScene scene, IViewerPadPort client)
     {
         (_scene, _client) = (scene, client);
+        Hud = new(scene, client);
         Layers = new(PadOriginalPage.Pages(() => _client.DialogLetsOut, () => _client.LeaveChoice()));
     }
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
+
+    /// <summary>The values of the hero over the world.</summary>
+    public ViewerPadHud Hud { get; }
 
     // The pad's frames since the last step, one for each change of its buttons, so a press shorter than a frame is not lost.
     private const int MostFrames = 32;
@@ -222,18 +241,19 @@ internal sealed class ViewerPad
     private bool ShowCanvas()
     {
         var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
+        Hud.Sync(Plays && Layers.ShowsHud, ControllerNow, 1 - _client.RestCover);
         if (shows)
         {
             if (Canvas is null) _client.AddLayer(Canvas = new());
             Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
         }
         else Canvas?.Clear();
-        if (shown != shows) _client.SyncPointer();
+        if (shown != HidesPointer) _client.SyncPointer();
         return shows;
     }
 
-    /// <summary>The pointer belongs to the mouse: over the canvas there is none.</summary>
-    internal bool HidesPointer => Canvas is { Visible: true };
+    /// <summary>The pointer belongs to the mouse: over the canvas and beside the HUD there is none.</summary>
+    internal bool HidesPointer => Canvas is { Visible: true } || Hud.Stands;
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty

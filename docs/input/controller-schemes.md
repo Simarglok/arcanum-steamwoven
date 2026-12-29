@@ -331,7 +331,7 @@ Settings.Preferences.Holds, context, target)` and asks `Started`, `Active` and `
 ### The gamepad interface behind "A Direct" (ARC-GPAD-6592)
 
 "A Direct" switches the unfinished gamepad interface of [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) on; the prompt line says "unfinished". Its frame
-is built; no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
+is built; over the world stands the [HUD](#the-hud-arc-gpad-6599), and no screen of the game has a layer of its own yet. All of it but `ViewerPad` and the [canvas](#the-canvas-arc-gpad-6639) is free of Godot, in
 `src/Arcanum.Presentation/Pad`:
 
 - **A layer is data** (`PadLayer`): its rows (`PromptEntry`: button, word, action), first focus, whether it covers and whether it stops the world. Of two rows on one button the first that can act takes the press.
@@ -361,8 +361,37 @@ is built; no screen of the game has a layer of its own yet. All of it but `Viewe
 | 1920 × 1080 | 18.9 px | 22.9 px | 26.9 px |
 | 1280 × 800 | 12.9 px | 14.9 px | 17.9 px |
 
-- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. The original's strips stay in the world until the HUD of the pad ([#6599](https://github.com/Simarglok/arcanum-steamwoven/issues/6599)). A prompt is not a touch target yet.
+- **NOT READY:** the pad's interface is to use the whole window always, never a 4:3 picture (owner decision 2026-12-29, [#6646](https://github.com/Simarglok/arcanum-steamwoven/issues/6646)); until then the Original look keeps its picture. A prompt is not a touch target yet.
 - **Check:** `./arcanum smoke pr --stages pad`; `--env ARC_PAD_CAPTURE=PREFIX` saves pictures of a sample layer.
+
+#### The HUD (ARC-GPAD-6599)
+
+With the pad in hand the values of the original's two strips stand over the world as small plates, and the strips do not. `PadHud` lays them out as elements, `PadHudFacts` reads them from the running game, `PadHudMessages` keeps the
+messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`src/Arcanum.Godot/Pad`) decides when they stand.
+
+| Today on the strips | In the HUD |
+| --- | --- |
+| Health and fatigue with their numbers, poison | Left below: a column with word and number over it. Below 20 % the word is "Health, low"; poison has a plate with its number and turns the column green |
+| Counter beside the weapon | Left, over the health: "Bullets 24", "Mana 50" or "Gold 312", what the strip counts |
+| Fate points | Right above, beside the clock, with the number of armed ones, which the strip does not tell |
+| Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
+| Lit buttons of character, logbook, bag, map | Right: "New: level up, logbook, bag, map", until the window was opened |
+| Places of the kept-up spells | Right: one plate for each, "Kept up: ...". Empty and closed places are not told |
+| Message window | Left above: each new message of the log for 4 seconds and one more for every 18 letters, three at once. Explanations under the pointer are not shown |
+| Frames of the followers (not on the strips) | Left, over the values: name, health as a number, columns of health and fatigue; only while one is hurt, poisoned or down, or a fight goes on. "!" is low health, "down" is dead or unconscious |
+| Lamps of the points in a round | "Your turn: 14 points", or who acts. Cost, order of the turns and the button to end it come with [#6615](https://github.com/Simarglok/arcanum-steamwoven/issues/6615) |
+| Combat button | The sign "Combat" while the hero is in combat mode or a round runs |
+| (told nowhere on the strips) | The sign "Prowling" |
+| Ten hotkeys | Come with [#6611](https://github.com/Simarglok/arcanum-steamwoven/issues/6611); their place right below is free |
+| Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
+| Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
+| Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
+
+- **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
+  flash up behind a fade or the question whether to quit.
+- **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
+- **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10.
+- **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
 
 ## 5. Test protocol (human test)
 

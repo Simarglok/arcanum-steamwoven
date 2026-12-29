@@ -40,7 +40,8 @@ public partial class TerrainViewerApp
 
     // ARC-UI-3344: the barter, identify and repair windows and a reading keep the bars in both looks (the original's windows cover only the view
     // between the strips and show a hidden bar, ledger IB20); the screens with their own strips (the main menu, the save list) and the palette hide them.
-    private protected bool GameBarActive => AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces());
+    // With the pad in hand its own HUD tells what the strips tell.
+    private protected bool GameBarActive => !_pad.Hud.Stands && AreaGameBarRules.Shown(InterfaceBarsOn, BarSurfaces());
 
     /// <summary>ARC-DEV-4737: what the bar's button rules read.</summary>
     private AreaBarSurfaces BarSurfaces() => new(PaletteOpen, ConversationOpen, SaveListOpen, MainMenuOpen, WorldMapOpen, BarterOpen, ItemServiceOpen,
@@ -57,7 +58,7 @@ public partial class TerrainViewerApp
         // ARC-UI-1111: the clock's chain runs under the session whether the bars show or not (the original's interface stays made).
         SyncGameClock();
         // ARC-UI-3741: a spell pane left open when F10 hid the bar is not drawn (the original draws it into the hidden strip).
-        if (_spellPane is not null) _spellPane.Concealed = _interfaceWindows.Bar.Hidden;
+        if (_spellPane is not null) _spellPane.Concealed = _interfaceWindows.Bar.Hidden || _pad.Hud.Stands;
         if (!GameBarActive)
         {
             if (_gameBarPanel is { Visible: true } hidden)

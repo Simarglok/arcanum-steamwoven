@@ -6,13 +6,13 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// The one canvas of the pad's interface. It draws the marks of <see cref="PadPicture"/> and decides nothing. Every size goes with the height of the view (its width where that is
+/// A canvas of the pad's interface: one for its layers, and one under the texts of the world for the HUD. It draws the marks of <see cref="PadPicture"/> and decides nothing. Every size goes with the height of the view (its width where that is
 /// the narrower side), so a text is made at the pixels it is shown at. The font is Alegreya, which every package carries, with Latin and Cyrillic.
 /// </summary>
 internal sealed partial class PadCanvas : CanvasLayer
 {
     // Over the bars, the windows and what goes with the pointer (9), under the panels that own the input (19 and up).
-    private const int Number = 10;
+    private const int LayersNumber = 10;
     private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
 
     private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
@@ -23,9 +23,9 @@ internal sealed partial class PadCanvas : CanvasLayer
     private (double Scale, double X, double Y) _place;
     private Vector2 _size;
 
-    public PadCanvas()
+    public PadCanvas(string name = "PadCanvas", int number = LayersNumber)
     {
-        (Name, Layer, Visible) = ("PadCanvas", Number, false);
+        (Name, Layer, Visible) = (name, number, false);
         AddChild(_view);
         _view.Draw += Draw;
         ReadFont();
@@ -57,8 +57,21 @@ internal sealed partial class PadCanvas : CanvasLayer
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
     }
 
+    /// <summary>Draws the HUD, laid out by the widths of this canvas's font.</summary>
+    public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut)
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        var resized = size != _size;
+        if (resized) { (_size, _place) = (size, PadPicture.Place(size.X, size.Y)); _widths.Clear(); }
+        var marks = PadPicture.DrawHud(layOut(Measure), Measure);
+        if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
+    }
+
+    /// <summary>The picture drawn last stands there.</summary>
+    public void Stand(float opacity) { _view.Modulate = new(1, 1, 1, opacity); Visible = true; }
+
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
-    public void Clear() { Visible = false; CoverHint(false); }
+    public void Clear() { Visible = false; if (Layer == LayersNumber) CoverHint(false); }
 
     // The hint at the resting pointer is the one part of the original's windows that lies over this canvas.
     private void CoverHint(bool covered)

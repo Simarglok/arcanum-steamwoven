@@ -55,6 +55,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.EndsWith("A Direct, unfinished", StringComparison.Ordinal) && !Drawn(), $"the world has no layer yet: '{PromptStripForSelfTest}'");
             var seen = await PadWindowsAsync(Require, Frames, Press);
+            await PadHudAsync(Require, Frames, Press, Mouse, Shift);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadCanvasAsync(Require, Frames, Press, Stick, Mouse, Shift, Drawn);
             _gameSettings = _gameSettings with { Pad = PadScheme.Pointer }; ConfigureControllers();
@@ -173,7 +174,7 @@ public partial class ViewerToolsApp
 
             // Without the window's focus nothing is pressed, and a screen that changes takes the layer away.
             _worldFocused = false; EndInventory(); await frames(2);
-            require(!drawn() && !PointerHidden(), $"{look}: the layer went with its screen while the window had no focus");
+            require(!drawn() && _pad.Hud.Stands, $"{look}: the layer went with its screen while the window had no focus");
             _worldFocused = true; OpenInventory(); await frames(2);
             _pad.Layers.Open(page); await press(JoyButton.LeftStick);
 
@@ -228,6 +229,7 @@ public partial class ViewerToolsApp
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                     _pad.Layers.Close(pages[0].Layer.Id);
                 }
+                await PadHudCapturesAsync(prefix, name, frames, press, require);
             }
         }
         finally
