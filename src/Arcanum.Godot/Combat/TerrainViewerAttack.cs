@@ -108,10 +108,6 @@ public partial class TerrainViewerApp
         return null;
     }
 
-    /// <summary>The NPC under the screen point while the hero is in combat mode (ARC-UI-005 pick; an occupied bed gives its sleeper), or null.</summary>
-    private AreaCombatTarget? CombatTargetAt(Vector2 screen) =>
-        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key ? Flights.PressedSleeper(key) ?? AreaTargetOf(key) : null;
-
     /// <summary>ARC-DEV-076 (MIG3): the NPC drawn as <paramref name="key"/> by identity: a row of a held map, else a companion carried
     /// here whose home map is not held (asked by its entity, which reads that map once).</summary>
     private protected AreaCombatTarget? AreaTargetOf(AreaObjectKey key) =>
@@ -124,15 +120,18 @@ public partial class TerrainViewerApp
     /// True when the hero entered combat mode (the caller's attack branch then takes the press).
     /// </summary>
     // (The original does it before the type switch of its click decision, 0x54ED30.)
-    private protected bool EnterCombatModeForAttacker(Vector2 screen, bool alt, bool shift)
+    bool IObjectPressPort.EnterCombatMode(AreaObjectKey key, ObjectPressKeys keys)
     {
-        if (HeroInCombatMode || !AttackMapActive || _areaSession is not { } session || _combatHost is null || session.QueryHero() is null) return false;
-        if (AreaObjectAtScreen(screen) is not { } key || AreaTargetOf(key) is not { } target) return false;
-        if (!AreaHeroAttackerClick.EntersCombatMode(session, HeroActing(session), target.Entity, target.Dead, alt, shift)) return false;
+        if (AttackerPressed(key, keys) is not { } target) return false;
         ToggleCombatMode();
         GD.Print($"ARC-COMBAT-1944 click on an attacker entered combat mode target={target.Entity} in={HeroInCombatMode}");
         return HeroInCombatMode;
     }
+
+    /// <summary>The creature whose press takes the hero into combat mode first; null for any other object.</summary>
+    private AreaCombatTarget? AttackerPressed(AreaObjectKey key, ObjectPressKeys keys) =>
+        !HeroInCombatMode && AttackMapActive && _areaSession is { } session && session.QueryHero() is not null && AreaTargetOf(key) is { } target
+            && AreaHeroAttackerClick.EntersCombatMode(session, HeroActing(session), target.Entity, target.Dead, keys.Alt, keys.Shift) ? target : null;
 
     /// <summary>ARC-COMBAT-1943: the hero's Body of Air (spell flag 0x4) and polymorph (0x20000) flags the click rules read (what the spells wrote on the hero; false with no session).</summary>
     private protected (bool BodyOfAir, bool Polymorphed) HeroClickSpells() => AreaSpellHolds.HeroForms(_areaSession);
@@ -170,20 +169,24 @@ public partial class TerrainViewerApp
         RefreshAreaStatus();
     }
 
-    /// <summary>A guarded left press (see <c>WorldRouteClick</c>) in combat mode on an NPC: true when the press belongs to combat
+    /// <summary>The creature a press in combat mode is for; an occupied bed gives its sleeper.</summary>
+    AreaCombatTarget? IObjectPressPort.Foe(AreaObjectKey key) => Flights.PressedSleeper(key) ?? AreaTargetOf(key);
+
+    /// <summary>A press (<see cref="AreaObjectPress.Press"/>) in combat mode on an NPC: true when the press belongs to combat
     /// (an attack, a refused one). ARC-INPUT-1937: with no Alt key held the pick has already seen through the followers and the dead, so a corpse or follower reaches here only with an Alt key (a corpse with Alt is looted, a follower attacked with left Alt; right Alt gets the refusal below, FA2). A follower asleep in a bed would get that refusal without Alt too, where the original walks to the tile; no follower is seated in a bed here.</summary>
-    private bool TryAreaAttack(Vector2 screen, bool alt, bool shift = false)
+    bool IObjectPressPort.Attack(AreaObjectKey key, ObjectPressKeys keys)
     {
+        if (!AttackMapActive || !HeroInCombatMode) return false;
         // ARC-COMBAT-008: an object is attacked only with Alt held (ledger OD14); without it the click uses the object as out of combat.
-        if (CombatTargetAt(screen) is not { } target) return alt && TryAreaObjectAttack(screen, shift);
-        return AttackCritterClick(target, alt, shift);
+        if (((IObjectPressPort)this).Foe(key) is not { } target) return keys.Alt && AreaObjectAttackClick(key, keys.Shift, keys.Aim);
+        return AttackCritterClick(target, keys);
     }
 
     /// <summary>
     /// The combat-mode click on the NPC <paramref name="target"/> (a press on its body, or ARC-COMBAT-1945 the release over a follower's portrait, 0x56A9D0 → 0x54EA80 → 0x54ED30): true when the click belongs to combat (an attack, a
     /// refused one). A follower, a companion that moves with its own actor included, is attacked only with left Alt held.
     /// </summary>
-    private protected bool AttackCritterClick(AreaCombatTarget target, bool alt, bool shift)
+    private protected bool AttackCritterClick(AreaCombatTarget target, ObjectPressKeys keys)
     {
         // FA6: a hero that cannot act (stoned, stunned, paralysed, unconscious, dead) does nothing with the click.
         if (_areaSession!.QueryHeroLife() is not { Status.IsActive: true })
@@ -195,12 +198,12 @@ public partial class TerrainViewerApp
         if (target.Dead)
         {
             // FA3: a corpse in combat mode is looted with Alt; the no-Alt branch is never reached (the pick sees through the corpse, ARC-INPUT-1937).
-            if (alt) return false;
+            if (keys.Alt) return false;
             _attackNotice = "a corpse in combat mode: Alt+click loots it";
             RefreshAreaStatus();
             return true;
         }
-        if (target.Follower && !LeftAltHeld)
+        if (target.Follower && !keys.LeftAlt)
         {
             _attackNotice = "a follower is attacked only with left Alt held";
             RefreshAreaStatus();
@@ -223,9 +226,9 @@ public partial class TerrainViewerApp
         }
         CancelTalkApproach("an attack replaced it"); CancelAreaUseApproach("an attack replaced it"); CancelInventoryApproach("an attack replaced it");
         // ARC-COMBAT-1949 (VC62): the same target clicked again goes through the start branch of 0x54ED30 (an equal goal is ignored with the auto attack option on, queued beneath the running attack with it off).
-        if (_attack is { } running && running.Entity == target.Entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
+        if (_attack is { } running && running.Entity == target.Entity && !running.Stop) { RepeatAttackClick(running, keys.Shift); return true; }
         CancelAreaAttack(null);
-        _attack = new(target, combat, HeldAim()) { NoWalk = shift };
+        _attack = new(target, combat, keys.Aim) { NoWalk = keys.Shift };
         StartAttackGoal(_attack);
         return true;
     }
@@ -278,18 +281,19 @@ public partial class TerrainViewerApp
         return _objectTargets.Of(area);
     }
 
-    /// <summary>ARC-COMBAT-008: a guarded left press with Alt in combat mode on a door, window, container, scenery or (ARC-COMBAT-1941) a wall, Shift picking the attempt attack without a walk: the original's click
+    AreaHeroObjectClick IObjectPressPort.ThingAttack(AreaObjectKey key)
+    {
+        var (bodyOfAir, polymorphed) = HeroClickSpells();
+        return AreaHeroObjectClick.Decide(HeroAttackPorts, _areaSession!, key, bodyOfAir, polymorphed, HeroTakesDefaultThrow());
+    }
+
+    /// <summary>ARC-COMBAT-008: a press with Alt in combat mode on a door, window, container, scenery or (ARC-COMBAT-1941) a wall, Shift picking the attempt attack without a walk: the original's click
     /// gives these the attack goal (ledger OD14; an item on the ground is picked up and a trap walked to, as without combat mode): true
     /// when the press belongs to combat.</summary>
-    private bool TryAreaObjectAttack(Vector2 screen, bool shift = false) =>
-        AttackMapActive && HeroInCombatMode && AreaObjectAtScreen(screen) is { } key && AreaObjectAttackClick(key, shift);
-
-    /// <summary>The Alt attack click on the object <paramref name="key"/> once the press picked it (<see cref="TryAreaObjectAttack"/>): true when the click belongs to combat.</summary>
-    private protected bool AreaObjectAttackClick(AreaObjectKey key, bool shift)
+    private protected bool AreaObjectAttackClick(AreaObjectKey key, bool shift, HitLocation? aim = null)
     {
         if (!AttackMapActive || !HeroInCombatMode) return false;
-        var (bodyOfAir, polymorphed) = HeroClickSpells();
-        var click = AreaHeroObjectClick.Decide(HeroAttackPorts, _areaSession!, key, bodyOfAir, polymorphed, HeroTakesDefaultThrow());
+        var click = ((IObjectPressPort)this).ThingAttack(key);
         switch (click.Kind)
         {
             case AreaHeroObjectClickKind.NotAttack: return false;
@@ -312,7 +316,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-1949 (VC62): the same target clicked again goes through the start branch of 0x54ED30, as for a creature.
         if (_attack is { } running && running.Entity == click.Entity && !running.Stop) { RepeatAttackClick(running, shift); return true; }
         CancelAreaAttack(null);
-        _attack = click.Target is { } thing ? new(thing, HeldAim()) { NoWalk = shift } : new(click.Wall!, HeldAim()) { NoWalk = shift };
+        _attack = click.Target is { } thing ? new(thing, aim) { NoWalk = shift } : new(click.Wall!, aim) { NoWalk = shift };
         StartAttackGoal(_attack);
         return true;
     }
