@@ -53,7 +53,7 @@ public static class AttackChanceRules
         return new(percent, reasons, magickTech);
     }
 
-    /// <summary>How often the weapon's magic is cancelled between the two (0x461620): 0 for bare hands and a throw.</summary>
+    /// <summary>How often the weapon's magic is cancelled between the two (<see cref="AttackRules.MagickCancelChance"/>): 0 for bare hands and a throw.</summary>
     internal static int CancelChance(AttackRequest request) => request.Weapon.Kind == WeaponKind.Unarmed || request.Skill == CombatSkill.Throwing ? 0
         : AttackRules.MagickCancelChance(request.Weapon.MagickTechComplexity, request.Attacker.MagickTechAptitude, request.Target.MagickTechAptitude);
 }
