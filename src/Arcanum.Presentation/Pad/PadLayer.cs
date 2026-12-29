@@ -32,7 +32,7 @@ public sealed class PadLayer
     public string? FirstFocus { get; init; }
     /// <summary>The layer hides the world and the original's strips behind it.</summary>
     public bool CoversWorld { get; init; }
-    /// <summary>Real time stands still while the layer is open, as the option Pad Pause allows.</summary>
+    /// <summary>Real time stands still while the layer is open, as the option Pad Pause allows. What lies behind it is shaded.</summary>
     public bool StopsWorld { get; init; }
     /// <summary>The left stick moves the focus as the D-pad does. Off where the stick walks or moves a mark.</summary>
     public bool StickMovesFocus { get; init; } = true;
@@ -69,6 +69,13 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool TakesFocus { get; init; } = Kind == PadElementKind.Entry;
     /// <summary>The element cannot act now. It still takes the focus, so the player can read why.</summary>
     public bool Grey { get; init; }
+
+    /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
+    public string Detail { get; init; } = string.Empty;
+    /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
+    public ControllerButtons Button { get; init; }
+    /// <summary>The text stands in the middle of the box, not at its left edge.</summary>
+    public bool Centred { get; init; }
 
     /// <summary>The neighbours by name, where the nearest one by place would be wrong.</summary>
     public string? Up { get; init; }

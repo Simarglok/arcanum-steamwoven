@@ -36,6 +36,8 @@ internal interface IViewerPadPort
     float RestCover { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
+    /// <summary>The canvas came or went: the pointer goes with it.</summary>
+    void SyncPointer();
 }
 
 /// <summary>
@@ -43,7 +45,7 @@ internal interface IViewerPadPort
 /// be device 0), the mouse, the keyboard and the touch screen goes to the active-device tracker ("last meaningful input wins", 250 ms hysteresis). While the
 /// mouse or keyboard is in hand the line is empty and the layers get nothing, so the original controls are unchanged (KM-01). With "A Direct" on the line
 /// Controls of the Options window and a pad in hand the layers take its presses (docs/input/controller-schemes.md); a screen without a layer of its own
-/// leaves them to the original's window.
+/// leaves them to the original's window. What has a layer is drawn by <see cref="PadCanvas"/>.
 /// </summary>
 internal sealed class ViewerPad
 {
@@ -165,7 +167,7 @@ internal sealed class ViewerPad
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // The bottom line of every open window, else the plain play line; the near-target prompt waits for a scheme's target highlight.
         var context = _client.WindowOverWorld ? PromptContext.Modal : PromptContext.Play;
-        var text = LayerPrompts() is { Length: > 0 } prompts ? prompts : controllers.Strip(context);
+        var text = ShowCanvas() ? string.Empty : LayerPrompts() is { Length: > 0 } prompts ? prompts : controllers.Strip(context);
         PlacePromptStrip();
         // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).
         var fonts = text.Length == 0 ? null : _client.TextFonts();
@@ -205,11 +207,33 @@ internal sealed class ViewerPad
         _stepped = now;
         var plays = Plays && _client.WindowFocused;
         if (plays != _played) { _played = plays; if (plays) { Layers.Changed(); _frames.Clear(); } else ForgetPad(); }
-        if (!plays) { _frames.Clear(); return; }
+        // Without the window's focus nothing is pressed, but the picture still belongs to the screen the game shows now.
+        if (!plays) { _frames.Clear(); if (Plays) Layers.Follow(Screen); return; }
         Layers.Play(Screen, _frames, _now, Controllers.Settings.Preferences.Holds, seconds);
         _frames.Clear();
         Layers.Follow(Screen);
     }
+
+    /// <summary>What the pad's layers are drawn on; null until the first one is.</summary>
+    internal PadCanvas? Canvas { get; private set; }
+
+    // The picture follows the device in hand: with the pad the layers stand there, with the mouse, a key or a finger the original interface, and so it does on a
+    // screen without a layer of its own. Nothing opens or closes by it. True while the layers are drawn, with their prompts.
+    private bool ShowCanvas()
+    {
+        var (shown, shows) = (HidesPointer, Plays && !Layers.LeavesInputToOriginal);
+        if (shows)
+        {
+            if (Canvas is null) _client.AddLayer(Canvas = new());
+            Canvas.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, 1 - _client.RestCover);
+        }
+        else Canvas?.Clear();
+        if (shown != shows) _client.SyncPointer();
+        return shows;
+    }
+
+    /// <summary>The pointer belongs to the mouse: over the canvas there is none.</summary>
+    internal bool HidesPointer => Canvas is { Visible: true };
 
     // The prompts of the top layer as the line of the original's font; empty when the layers do not play or name no button.
     private string LayerPrompts() => !Plays ? string.Empty
