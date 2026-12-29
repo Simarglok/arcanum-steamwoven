@@ -16,8 +16,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
 
     private readonly PadNear _near = new();
     private readonly PadChoice _choice = new();
-    // Whether somebody is a foe may ask a script of theirs, so it is asked once in a choice.
+    // Whether somebody is a foe may ask a script of theirs, so it is asked once until a press, a cast that ended or the combat mode may have changed it.
     private readonly Dictionary<AreaObjectKey, bool> _foes = [];
+    private (bool, bool) _foesFor;
     private ViewerPadChoiceOpen? _open;
     private (long X, long Y) _hero;
     private double _now, _listedAt, _toldAt;
@@ -47,11 +48,19 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     {
         if (!plays || asks.Open() is not { } open || world.SeeForChoice() is not { } hero) { Close(); return; }
         (_now, _hero) = (now, hero);
-        var goesOn = _open is { } last && last.For == open.For && last.Token.Equals(open.Token);
-        _open = open;
-        if (!goesOn) Begin(open);
+        if (asks.FoesFor is var foesFor && foesFor != _foesFor) { _foesFor = foesFor; _foes.Clear(); }
+        if (!Still()) Begin(open);
         else if (Math.Abs(now - _listedAt) >= ListAgain) List();
+        _choice.KeepMark(world.AwayFromView);
         Show(open);
+    }
+
+    // The choice that was drawn is open still, with what its cursor takes now. An act can close it, and a key open another, before the next frame is drawn: nothing may be done for that one, nor in the world behind.
+    private bool Still()
+    {
+        if (_open is not { } drawn || asks.Open() is not { } open || open.For != drawn.For || !open.Token.Equals(drawn.Token)) return false;
+        _open = open;
+        return true;
     }
 
     /// <summary>Nothing of the choice or the map is held.</summary>
@@ -64,13 +73,17 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
 
     private void Begin(ViewerPadChoiceOpen open)
     {
+        _open = open;
         _foes.Clear(); _choice.Clear();
         _toldFor = null;
-        var things = Things(open);
-        (long X, long Y)? ground = things.Count > 0 || !ViewerPadChoiceAsks.TakesGround(open) ? null
-            : PadChoice.StartOfMark(open.For == PadChoiceFor.Walk ? _hero : NearestFoe() ?? _hero, _hero, cell => world.InView(cell) && asks.FitsCell(open, cell));
-        _choice.Open(things, asks.Wanted(open), world.Faced, ground);
+        Anew(open, Things(open), world.Faced);
     }
+
+    private void Anew(ViewerPadChoiceOpen open, IReadOnlyList<PadChoiceThing> things, AreaObjectKey? faced) =>
+        _choice.Open(things, asks.Wanted(open), faced, things.Count > 0 || !ViewerPadChoiceAsks.TakesGround(open) ? null : StartOfMark(open));
+
+    private (long X, long Y) StartOfMark(ViewerPadChoiceOpen open) =>
+        PadChoice.StartOfMark(open.For == PadChoiceFor.Walk ? _hero : NearestFoe() ?? _hero, _hero, cell => world.InView(cell) && asks.FitsCell(open, cell));
 
     private void List() { if (_open is { } open) _choice.Update(Things(open)); }
 
@@ -134,15 +147,21 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         return form.Radius > 0 || aim.Mark is not null ? [world.GroundBox(cell, form.Radius)] : [];
     }
 
-    public void Step(int by) { List(); _choice.Step(by); }
+    public void Step(int by)
+    {
+        if (!Still()) return;
+        List();
+        _choice.Step(by);
+    }
 
     public void MoveMark(NeighborDirection to)
     {
-        if (_open is { } open && ViewerPadChoiceAsks.TakesGround(open)) _choice.MoveMark(PadTarget.Vector(to), _hero, world.InView);
+        if (Still() && ViewerPadChoiceAsks.TakesGround(_open!)) _choice.MoveMark(PadTarget.Vector(to), _choice.Aim.None ? StartOfMark(_open!) : _hero, world.InView);
     }
 
     public void Press()
     {
+        if (!Still()) return;
         // The world may have changed since the frame was drawn; nobody else takes the place of the meant one under the press.
         var meant = _choice.Aim;
         List();
@@ -151,16 +170,17 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         Godot.GD.Print($"Pad choice press: {_open!.For} at {(now.Thing is { } thing ? $"'{thing.Name}' {thing.Key?.SourceIndex}" : $"the cell {cell.X},{cell.Y}")}");
         asks.Press(now.Thing?.Key is { } key ? new(key, null) : new(null, world.ChartCell(cell)));
         _toldFor = null;
+        _foes.Clear();
     }
 
     public void SpareParty(bool on)
     {
+        if (!Still()) return;
         asks.SpareParty(on);
-        if (asks.Open() is not { } open) return;
-        _open = open;
+        if (!Still()) return;
         List();
         // With nobody meant any more the choice begins anew at the nearest that still fits.
-        if (_choice.Aim.None) _choice.Open([.. _choice.Things], asks.Wanted(open), null, null);
+        if (_choice.Aim.None) Anew(_open!, [.. _choice.Things], null);
     }
 
     public void Leave() => asks.Leave();

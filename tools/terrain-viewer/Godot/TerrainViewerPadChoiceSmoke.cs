@@ -209,6 +209,15 @@ public partial class ViewerToolsApp
             await Press(JoyButton.DpadUp);
             PadChoiceRequire(choice.AimForSelfTest.Mark == (from.X - 1, from.Y - 1), "the D-pad moves the mark too: " + State());
             await Picture("wall");
+            // The right stick moves the view away from the mark: it stays where the player sees it, and there the act goes.
+            from = choice.AimForSelfTest.Mark!.Value;
+            for (var i = 0; i < 120 && choice.AimForSelfTest.Mark == from; i++) { _camera!.Pan(new(24, 0)); await Frames(1); } // frames: the view moves a step a frame, as the stick moves it
+            await Frames(2);
+            PadChoiceRequire(choice.AimForSelfTest.Mark is { } seen && seen != from && _pad._world.InView(seen), $"the mark goes with the view from {from}: " + State());
+            // The map goes and another comes: nothing of the choice is held, and it begins anew.
+            _pad.LeaveMap(windowMove: false);
+            PadChoiceRequire(choice.View is null && choice.OpenForSelfTest is null && choice.AimForSelfTest.None && choice.ThingsForSelfTest.Count == 0, "a map that is left takes the choice along: " + State());
+            await Press(JoyButton.Misc1); await Frames(3);
             await Press(JoyButton.B); Settle(); done.Add("wall");
 
             // ---- the thing in the hand ----
@@ -296,7 +305,7 @@ public partial class ViewerToolsApp
             Settle(); done.Add("pocket");
 
             // ---- an order: no follower stands here, so the press only ends the choice ----
-            foreach (var (type, word) in new[] { (CompanionOrderType.WalkHere, "Go there"), (CompanionOrderType.Attack, "Attack") })
+            foreach (var (type, word, acts) in new[] { (CompanionOrderType.WalkHere, "Go there", true), (CompanionOrderType.Attack, "Attack", false), (CompanionOrderType.Attack, "Attack", true) })
             {
                 PadChoiceRequire(OpenOverlayMode(InterfaceMode.FollowerOrder, _ => _pendingOrder = null), "the order's mode");
                 _pendingOrder = ("smoke:nobody", type);
@@ -304,7 +313,19 @@ public partial class ViewerToolsApp
                 PadChoiceRequire(_pad.Layers.Top is PadChoicePage && choice.OpenForSelfTest?.For == (type == CompanionOrderType.Attack ? PadChoiceFor.Attack : PadChoiceFor.Walk), "the order asks for its target: " + State());
                 PadChoiceRequire(type == CompanionOrderType.Attack ? choice.AimForSelfTest.Mark is null : choice.ThingsForSelfTest.Count == 0 && choice.AimForSelfTest.Mark is not null, "a walk to a place, an attack on somebody: " + State());
                 await Picture(type == CompanionOrderType.Attack ? "order-attack" : "order-walk");
-                await Press(type == CompanionOrderType.Attack ? JoyButton.B : JoyButton.A);
+                if (acts)
+                {
+                    PadChoiceRequire(!choice.AimForSelfTest.None, $"{word}: something is meant: " + State());
+                    // Two presses in one frame: the first ends the choice, and the second must not become a click in the world behind it.
+                    _worldRouteClick = "none";
+                    IPadChoicePort pressed = choice;
+                    pressed.Press();
+                    PadChoiceRequire(_pendingOrder is null && choice.View is not null, $"{word}: A gives the order, the frame is still the old one: " + State());
+                    pressed.Press(); pressed.Step(1); pressed.MoveMark(NeighborDirection.XPlusYPlus); pressed.SpareParty(false);
+                    PadChoiceRequire(_worldRouteClick == "none" && HeroRunsHost()?.TalkRun is null && !ConversationOpen, $"{word}: the second press does nothing: {_worldRouteClick} " + State());
+                    await Frames(2);
+                }
+                else await Press(JoyButton.B);
                 PadChoiceRequire(_pendingOrder is null && _pad.Layers.Top is PadWorldPage, $"{word}: the choice is over: " + State());
                 Settle();
             }
@@ -316,7 +337,7 @@ public partial class ViewerToolsApp
             {
                 ActivateSpell(harm, null, alt: false, shift: false);
                 await Opened("original", PadChoiceFor.Spell, "Cast");
-                PadChoiceRequire(choice.AimForSelfTest.None || choice.View!.Target!.Lines.All(line => !line.Text.StartsWith("Resisted", StringComparison.Ordinal) && line.Detail != "No clear line"), "the original's rules tell nothing: " + State());
+                PadChoiceRequire(!choice.AimForSelfTest.None && Warned() is null && choice.View!.Target!.Lines.All(line => !line.Text.StartsWith("Resisted", StringComparison.Ordinal)), "the original's rules tell nothing: " + State());
                 await Picture("original");
             }
             finally { session.SelectRules(RuleMode.Steamwoven); }

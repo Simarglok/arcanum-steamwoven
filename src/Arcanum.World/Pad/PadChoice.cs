@@ -21,12 +21,16 @@ public readonly record struct PadChoiceAim(PadChoiceThing? Thing, (long X, long 
 /// </summary>
 public sealed class PadChoice
 {
+    // More cells than a pan of one frame moves the view by.
+    private const int FarthestMark = 400;
+    // The straight ones first: of two that come equally near the mark takes the one that leaves it more where it was.
+    private static readonly (int X, int Y)[] Steps = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
     private readonly List<PadChoiceThing> _things = [];
     private PadChoiceSide _wanted;
     private bool _onGround;
     private (long X, long Y) _mark;
     private AreaObjectKey? _key;
-    private bool _chosen;
+    private bool _chosen, _chosenDead;
 
     /// <summary>The things in the order the player goes through them.</summary>
     public IReadOnlyList<PadChoiceThing> Things => _things;
@@ -48,13 +52,13 @@ public sealed class PadChoice
     }
 
     /// <summary>
-    /// The things as they are now. When the chosen one is gone (it died, went out of sight, or is spared now), the next of the wanted side takes its place. Nobody else does: the next press would strike somebody the player
-    /// never meant.
+    /// The things as they are now. When the chosen one is gone (it died since it was chosen, went out of sight, or is spared now), the next of the wanted side takes its place. Nobody else does: the next press would strike
+    /// somebody the player never meant. A dead one stays when it was dead as it was chosen.
     /// </summary>
     public void Update(IEnumerable<PadChoiceThing> things)
     {
         Put(things);
-        if (!_chosen || At() >= 0) return;
+        if (!_chosen || At() is var at and >= 0 && _things[at].Dead == _chosenDead) return;
         _chosen = false;
         if (_wanted != PadChoiceSide.Other && _things.Count > 0 && _things[0].Side == _wanted) Take(0);
     }
@@ -80,6 +84,22 @@ public sealed class PadChoice
         if (!allowed(to)) return false;
         (_onGround, _mark, _chosen, _key) = (true, to, false, null);
         return true;
+    }
+
+    /// <summary>Keeps the mark where the player sees it: from outside it goes to the edge of the view, cell by cell.</summary>
+    /// <param name="away">How far a cell is from the view; 0 inside it.</param>
+    public void KeepMark(Func<(long X, long Y), double> away)
+    {
+        ArgumentNullException.ThrowIfNull(away);
+        if (!_onGround) return;
+        for (var (at, steps) = (away(_mark), 0); at > 0 && steps < FarthestMark; steps++)
+        {
+            var (best, near) = (_mark, at);
+            foreach (var (x, y) in Steps)
+                if ((_mark.X + x, _mark.Y + y) is var cell && away(cell) is var there && there < near) (best, near) = (cell, there);
+            if (near >= at) return;
+            (_mark, at) = (best, near);
+        }
     }
 
     public void Clear()
@@ -115,7 +135,7 @@ public sealed class PadChoice
     // Of what helps a friend the hero comes before the strangers. What neither harms nor helps goes to the nearest who is not of the party: a friend is entangled only by choice.
     private int Order(PadChoiceThing thing) => thing.Side == _wanted || _wanted == PadChoiceSide.Other && thing.Side == PadChoiceSide.Foe ? 0 : thing.Side != PadChoiceSide.Myself ? 2 : _wanted == PadChoiceSide.Friend ? 1 : 3;
 
-    private void Take(int at) => (_onGround, _chosen, _key) = (false, true, _things[at].Key);
+    private void Take(int at) => (_onGround, _chosen, _key, _chosenDead) = (false, true, _things[at].Key, _things[at].Dead);
 
     private int At() => _things.FindIndex(thing => thing.Key == _key);
 }

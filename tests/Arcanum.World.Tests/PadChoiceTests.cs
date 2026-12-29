@@ -67,6 +67,38 @@ public sealed class PadChoiceTests
     }
 
     [TestMethod]
+    public void One_that_died_is_gone_even_where_the_dead_may_be_chosen()
+    {
+        PadChoiceThing[] After(int dead) => [.. Mixed.Select(thing => thing.Key == Key(dead) ? thing with { Dead = true, Side = PadChoiceSide.Other } : thing)];
+        var choice = Opened(PadChoiceSide.Foe, things: Mixed);
+        choice.Update(After(3));
+        Assert.AreEqual("thing 4", Meant(choice), "the next foe, and not the body");
+        var any = Opened(PadChoiceSide.Other, things: Mixed);
+        any.Update(After(1));
+        Assert.IsTrue(any.Aim.None, "without a side nobody takes his place");
+        any.Step(1);
+        while (Meant(any) != "thing 1") any.Step(1);
+        any.Update(After(1));
+        Assert.AreEqual("thing 1", Meant(any), "a body that was chosen as one stays");
+    }
+
+    [TestMethod]
+    public void The_mark_stays_in_a_view_that_moves()
+    {
+        static double Away((long X, long Y) cell) => Math.Max(0, Math.Max(100 - cell.X, cell.X - 110)) + Math.Max(0, Math.Max(40 - cell.Y, cell.Y - 45));
+        var choice = Opened(PadChoiceSide.Foe, null, (60, 61));
+        choice.KeepMark(_ => 0);
+        Assert.AreEqual("60,61", Meant(choice));
+        choice.KeepMark(Away);
+        Assert.AreEqual("100,45", Meant(choice), "the nearest cell that is seen");
+        choice.KeepMark(_ => 5);
+        Assert.AreEqual("100,45", Meant(choice), "where no cell is nearer it stays");
+        var thing = Opened(PadChoiceSide.Foe, things: Mixed);
+        thing.KeepMark(Away);
+        Assert.AreEqual("thing 3", Meant(thing), "somebody who is meant is no mark");
+    }
+
+    [TestMethod]
     public void The_mark_goes_cell_by_cell_from_the_target_and_the_things_are_a_step_away()
     {
         var choice = Opened(PadChoiceSide.Foe, things: Mixed);

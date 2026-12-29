@@ -34,6 +34,10 @@ internal interface IViewerPadChoicePort : IViewerPadWorldPort
     void PressAim(ViewerPressAim aim);
     void CancelTargetModes(string why);
     bool AnyWindowOpen { get; }
+    /// <summary>The hero casts, or a missile of a spell flies.</summary>
+    bool CastPlays { get; }
+    /// <summary>What a press of the mouse without Alt sees through; null: nothing.</summary>
+    Func<AreaObjectKey, bool>? PressSpares();
     /// <summary>What the pointer names is asked anew.</summary>
     void HoverAnew();
 
@@ -120,6 +124,7 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
     /// <summary>The map objects the pick sees through; null: none.</summary>
     public Func<AreaObjectKey, bool>? Spares(ViewerPadChoiceOpen open)
     {
+        if (open.For == PadChoiceFor.Throw) return client.PressSpares();
         if (!Picks(open) || client.Caster is not { } caster || client.CastMap is not { } map) return null;
         var spared = caster.PickSpared(SessionSpellCaster.Hero, open.Mask);
         return key => map.IdOf(key) is { } id && spared(id);
@@ -170,6 +175,8 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
     private static bool Helps(SessionSpellRecord record, ulong mask) => record.Data.Info == Arcanum.Data.Magic.SpellInfo.Friendly || (mask & (SpellUiRules.CritterBit | SpellUiRules.NoSelfBit)) == SpellUiRules.CritterBit;
 
     public bool IsFoe(AreaObjectKey key) => client.IsFoe(key);
+    /// <summary>With another value people may have turned into foes, or stopped being some.</summary>
+    public (bool, bool) FoesFor => (client.CastPlays, client.Pick.HeroInCombatMode);
     public bool AnotherHasTheTurn => client.AnotherHasTheTurn;
 
     /// <summary>The ground the act reaches around the meant cell, from the spell's own record; a thrown thing's is the area of the spell it casts where it lands.</summary>

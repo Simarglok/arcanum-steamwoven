@@ -154,7 +154,10 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     }
 
     /// <summary>The middle of the cell is in the part of the view where a mark is seen.</summary>
-    internal bool InView((long X, long Y) cell) => GroundBox(cell) is var box && box.CentreX >= Free.X && box.CentreX <= Free.Right && box.CentreY >= Free.Y && box.CentreY <= Free.Bottom;
+    internal bool InView((long X, long Y) cell) => AwayFromView(cell) <= 0;
+
+    /// <summary>How far the middle of the cell is from that part; 0 inside it.</summary>
+    internal double AwayFromView((long X, long Y) cell) => GroundBox(cell) is var box ? Math.Max(0, Math.Max(Free.X - box.CentreX, box.CentreX - Free.Right)) + Math.Max(0, Math.Max(Free.Y - box.CentreY, box.CentreY - Free.Bottom)) : 0;
 
     private Vector2 Middle((long X, long Y) cell) => AreaCellPicking.Center(ChartCell(cell)) is var at ? new((float)at.X, (float)at.Y) : default;
 

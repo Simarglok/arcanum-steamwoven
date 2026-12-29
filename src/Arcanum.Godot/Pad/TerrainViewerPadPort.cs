@@ -85,7 +85,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (WorldZoomPolicy.NextStep(_camera.State.Zoom, steps, _camera.ZoomFloor(WorldViewport) / _camera.ZoomScale) is { } zoom) SetPreferredWorldZoom(zoom);
     }
     PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
-        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering || _spellTargeting is not null && (_spellGoal is not null || _spellMissiles.Count > 0),
+        worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || _pickPocketTrying || HeroDeathCovering || _spellTargeting is not null && CastPlays,
         thingInHand: _pad._choice.Throws);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
     bool IViewerPadPort.WorldMenuPause => WorldMenuPause;
@@ -121,6 +121,9 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     string IViewerPadChoicePort.SpellName(int spell) => ((IViewerPadHudPort)this).SpellName(spell);
     void IViewerPadChoicePort.CancelTargetModes(string why) => CancelTargetModes(why);
     bool IViewerPadChoicePort.AnyWindowOpen => AnyWindowOpen;
+    bool IViewerPadChoicePort.CastPlays => CastPlays;
+    private bool CastPlays => _spellGoal is not null || _spellMissiles.Count > 0;
+    Func<AreaObjectKey, bool>? IViewerPadChoicePort.PressSpares() => PressPickSpared(false);
     SpellTargeting? IViewerPadChoicePort.Spell => _spellTargeting;
     AreaItemAimHost IViewerPadChoicePort.ItemAim => ItemAimHost;
     string? IViewerPadChoicePort.ArmedLockpicks => _lockpickArmed;
