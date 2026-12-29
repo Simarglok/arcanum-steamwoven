@@ -94,7 +94,7 @@ The cover 341 is drawn from the game's art, and in the Generated interface as `p
 
 The steal window (done: ARC-UI-065, rows [IW35–IW36](../research/ledger/ui-audio.md#steal-window-arc-ui-065)): mode 3 draws the loot
 window's frame, image and grids without the Take all button (made in mode 2 alone, IW30). In the original look of the viewer the
-victim's item pressed and released on the hero's grid is one theft attempt and the hero's item released on the victim's grid one plant
+victim's item pressed and released on the hero's grid is one theft attempt and the hero's item released on the victim's grid, or on an empty slot of its doll that takes it ([R6523-1](../research/ledger/ARC-UI-6523.md)), one plant
 attempt (0x574EB8 → 0x575180 / 0x575100; no quantity window, PP10); a right release on an item with nothing held makes the same
 attempt (0x574262..0x574430: in modes 1–3 the right release moves the item to the other side). The boxes refuse the victim's items
 (348 / 347) and drop or use the hero's as in mode 0. PROJECT: a stolen or planted item goes to the receiving side's first free place;

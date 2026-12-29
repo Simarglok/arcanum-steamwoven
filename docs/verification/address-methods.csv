@@ -904,6 +904,7 @@ Arcanum.World,Attack,AreaHeroRunsHost,pending,
 Arcanum.World,Attack,AreaTraps,pending,
 Arcanum.World,AttackEnded,,exempt,host
 Arcanum.World,AttackRefusal,,exempt,host
+Arcanum.World,Attempt,,exempt,host
 Arcanum.World,AttemptSkillWithItem,,exempt,host
 Arcanum.World,BackstabFacts,,exempt,host
 Arcanum.World,BedOccupant,,exempt,host
